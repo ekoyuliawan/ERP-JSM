@@ -1,13 +1,15 @@
-import { Alert, Flex, Spin, theme } from 'antd';
+import { Alert, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useMe } from '../hooks/useAuth';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type { Me } from '../lib/api/client';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { documentFailure } from '../lib/queryState';
 import {
   type SourceDocumentAdapter,
   cycleText,
@@ -16,10 +18,13 @@ import {
 } from '../lib/sourceDocuments';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Forbidden } from './Forbidden';
+import { LoadFailed } from './LoadFailed';
+import { PrintedLoading, PrintedNotice } from './PrintedPage';
 import { RequirePermission } from './RequirePermission';
 
 /** What the print of a document says when it cannot be printed. */
 export interface PrintedDocumentText {
+  title: string;
   notFound: string;
   loadFailed: string;
   notPrintable: string;
@@ -55,27 +60,22 @@ function LoadedDocument<Document extends CycleDocument>({
 }: PrintedSourceDocumentProps<Document>) {
   const query = useSourceDocument(document, id);
   const me = useMe();
+  const error = useLoadFailure(query);
   const code = query.data?.number ?? query.data?.draft_code;
   usePageSubject(code === undefined ? undefined : cycleText(document).detailTitle(code));
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
-  if (query.isError) {
+  if (error !== null) {
     return (
-      <Alert
-        type="error"
-        showIcon
-        title={query.error instanceof NotFoundError ? text.notFound : text.loadFailed}
-      />
+      <PrintedNotice title={text.title}>
+        <LoadFailed {...documentFailure(error, query, text)} />
+      </PrintedNotice>
     );
   }
   if (query.data === undefined || me.data === undefined) {
-    return (
-      <Flex justify="center">
-        <Spin />
-      </Flex>
-    );
+    return <PrintedLoading title={text.title} />;
   }
   if (!isPrintable(query.data)) {
     return <Alert type="warning" showIcon title={text.notPrintable} />;

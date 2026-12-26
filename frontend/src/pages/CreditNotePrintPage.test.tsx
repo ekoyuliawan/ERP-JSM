@@ -22,7 +22,9 @@ async function openPrint(document: CreditNote) {
     http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) => response(200).json(document)),
   );
   renderApp(`/print/sales/credit-notes/${document.id}`);
-  return screen.findByRole('heading', { name: text.title });
+  // The heading also stands while it loads; only the loaded print has the button.
+  await screen.findByRole('button', { name: messages.reports.print });
+  return screen.getByRole('heading', { name: text.title });
 }
 
 /** The value next to a label in the document's heading block. */

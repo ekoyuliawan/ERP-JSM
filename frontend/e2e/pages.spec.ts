@@ -2,6 +2,8 @@
 // What only a real browser can see (spec #262, Testing Decisions): contrast, layout at the two
 // desktop widths, motion, fonts, and the look of each kind of page. The API is answered here with
 // fixed data, so a run never depends on what the Instance holds or on today's date.
+import { readFileSync } from 'node:fs';
+
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, type Route, expect, test } from '@playwright/test';
 
@@ -9,6 +11,15 @@ import type { components } from '../src/lib/api/schema.d.ts';
 import { messages } from '../src/lib/messages.ts';
 
 type Schemas = components['schemas'];
+
+/** A route of the router, opened by `setiap halaman` at the end of this file with these answers. */
+interface Visit {
+  route: string;
+  path: string;
+  instead?: Record<string, unknown>;
+}
+/** Filled by the descriptions that hold their own fixtures. */
+const visits: Visit[] = [];
 
 const widths = [1200, 1024];
 const wcag = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -864,6 +875,92 @@ async function answer(target: Pick<Page, 'route'>, instead: Record<string, unkno
   );
 }
 
+const worstText = new Set([
+  'name',
+  'legal_name',
+  'address',
+  'billing_address',
+  'description',
+  'memo',
+  'notes',
+  'reason',
+  'reference',
+  'customer_reference',
+  'payee',
+  'payer',
+  'invoice_number',
+]);
+const worstFigure = new Set([
+  'amount',
+  'amount_base',
+  'amount_tx',
+  'available',
+  'balance',
+  'book_balance',
+  'cash',
+  'cash_received',
+  'difference',
+  'dpp_amount',
+  'estimated_pph23',
+  'invoice_line_amount',
+  'net_total',
+  'outstanding',
+  'outstanding_amount',
+  'ppn_amount',
+  'settled',
+  'statement_balance',
+  'subtotal',
+  'total',
+  'total_credit',
+  'total_debit',
+  'total_dpp',
+  'total_ppn',
+  'total_settled',
+  'unit_price',
+]);
+
+/**
+ * `value` as bad as it gets: names of 100 characters with no space to turn at, figures of 13
+ * digits, and 60 of every list of rows or lines.
+ */
+function worstOf<T>(value: T): T {
+  return worsened(value, '') as T;
+}
+
+function worsened(value: unknown, key: string): unknown {
+  if (typeof value === 'string') {
+    if (worstText.has(key)) {
+      return unbroken;
+    }
+    return worstFigure.has(key) ? huge : value;
+  }
+  if (Array.isArray(value)) {
+    const rows = ['items', 'lines', 'allocations'].includes(key) && value.length > 0;
+    return Array.from({ length: rows ? 60 : value.length }, (_, index) => {
+      const each = worsened(value[index % value.length], '');
+      if (!rows || typeof each !== 'object' || each === null) {
+        return each;
+      }
+      // A row is told from another by its own id or line number.
+      const suffix = String(index).padStart(3, '0');
+      return {
+        ...each,
+        ...('line_no' in each ? { line_no: index + 1 } : {}),
+        ...('invoice_line_no' in each ? { invoice_line_no: index + 1 } : {}),
+        ...('id' in each && typeof each.id === 'string'
+          ? { id: `${each.id.slice(0, -3)}${suffix}` }
+          : {}),
+      };
+    });
+  }
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([name, each]) => [name, worsened(each, name)]),
+    );
+  }
+  return value;
+}
+
 /** Fixes the clock, stills the page so nothing is read halfway through a fade, and opens `path`. */
 async function open(page: Page, path: string, instead: Record<string, unknown> = {}) {
   await page.clock.setFixedTime(today);
@@ -1171,6 +1268,21 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
     ],
     ['Bukti Potong', '/sales/withholding-certificates', certificateText.receivedDateLabel],
   ] as const;
+
+  visits.push(
+    { route: '/cash-bank/reconciliations', path: '/cash-bank/reconciliations', instead },
+    {
+      route: '/cash-bank/reconciliations/$bankReconciliationId',
+      path: `/cash-bank/reconciliations/${reconciliation.id}`,
+      instead,
+    },
+    { route: '/sales/withholding-certificates', path: '/sales/withholding-certificates', instead },
+    {
+      route: '/print/cash-bank/reconciliations/$bankReconciliationId',
+      path: `/print/cash-bank/reconciliations/${reconciliation.id}`,
+      instead,
+    },
+  );
 
   test('Bukti Potong terpilih tetap terbaca saat ditunjuk', async ({ page }) => {
     await openPage(page, '/sales/withholding-certificates', 1200);
@@ -3436,6 +3548,18 @@ test.describe('laporan', () => {
     },
   ] as const;
 
+  // Paper has one width, so a print is opened with figures and names of an ordinary length.
+  const ordinary = JSON.parse(
+    JSON.stringify(answers).replaceAll(big, '1284990000').replaceAll(unbroken, longName),
+  ) as Record<string, unknown>;
+  for (const { path, print } of reports) {
+    const route = path.split('?')[0] ?? path;
+    visits.push({ route, path, instead: answers });
+    if (print) {
+      visits.push({ route: `/print${route}`, path: `/print${path}`, instead: ordinary });
+    }
+  }
+
   const reportNamed = (name: (typeof reports)[number]['name']) => {
     const found = reports.find((each) => each.name === name);
     if (found === undefined) {
@@ -4024,6 +4148,13 @@ test.describe('master', () => {
   ];
   const title = (page: Page) => page.getByRole('heading', { level: 1 });
   const rowsIn = (page: Page) => page.locator('tbody tr.ant-table-row');
+  visits.push(
+    ...masters.map(({ path }) => ({
+      route: path,
+      path,
+      instead: answers(worst, worstTerms, accounts(huge, unbroken)),
+    })),
+  );
   const openMaster = async (
     page: Page,
     path: string,
@@ -4327,6 +4458,7 @@ test.describe('halaman berpola sendiri', () => {
     await page.setViewportSize({ width, height: 800 });
     await openAt(page, path, page.getByText(shown).first(), instead);
   };
+  visits.push(...pages.map(({ path }) => ({ route: path, path, instead: worstOf(instead) })));
 
   for (const width of widths) {
     for (const { name, path, title, shown } of pages) {
@@ -4537,5 +4669,258 @@ test.describe('isian salah yang berfokus', () => {
     await expect.poll(() => mark(from)).toBe(thickened);
     await from.blur();
     await expect.poll(() => mark(from)).toBe('none');
+  });
+});
+
+// Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both
+// desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
+// since paper has one width. Descriptions above with their own fixtures add their pages to
+// `visits`; the rest are here. The last test holds the list to the router.
+test.describe('setiap halaman', () => {
+  const everything: Schemas['Me'] = {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'opening_receivable.create',
+      'opening_receivable.submit',
+      'customer_payment.create',
+      'customer_payment.submit',
+      'customer_refund.create',
+      'customer_refund.submit',
+      'credit_note.create',
+      'credit_note.submit',
+      'sales_invoice.submit',
+      'cash_receipt.create',
+      'cash_receipt.submit',
+      'cash_disbursement.create',
+      'cash_disbursement.submit',
+      'cash_transfer.create',
+      'cash_transfer.submit',
+      'manual_journal.create',
+      'manual_journal.submit',
+    ],
+  };
+  const cashForm = {
+    currency: idr,
+    cash_accounts: [bankAccount],
+    accounts: [longAccount],
+    cost_centers: [costCenter],
+  };
+  const formAnswers = {
+    '/api/v1/me': everything,
+    '/api/v1/customer-payments/form-options': {
+      currency: idr,
+      customers: [customer],
+      cash_accounts: [bankAccount],
+    },
+    '/api/v1/customer-payments/open-invoices': { items: [] },
+    [`/api/v1/customers/${customer.id}/credit`]: { currency: idr, available: '0', sources: [] },
+    '/api/v1/customer-refunds/form-options': {
+      currency: idr,
+      customers: [customer],
+      cash_accounts: [bankAccount],
+    },
+    '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
+    '/api/v1/credit-notes/invoice-lines': {
+      items: worstOf(note).lines.map((each, index) => ({
+        invoice_line_no: index + 1,
+        item: each.item,
+        description: each.description,
+        tax_code: formOptions.tax_codes[0],
+        amount: each.invoice_line_amount,
+        cancelled: '0',
+        revenue_account: each.revenue_account,
+      })),
+    },
+    '/api/v1/cash-receipts/form-options': cashForm,
+    '/api/v1/cash-disbursements/form-options': cashForm,
+    '/api/v1/cash-transfers/form-options': {
+      currency: idr,
+      cash_accounts: [bankAccount],
+      fee_accounts: [longAccount],
+      cost_centers: [costCenter],
+    },
+    '/api/v1/manual-journals/form-options': {
+      currency: idr,
+      accounts: [longAccount],
+      cost_centers: [costCenter],
+    },
+    '/api/v1/opening-receivables/form-options': { currency: idr, customers: [customer] },
+  };
+
+  /** A Draf of `document` with the worst data, and the answer that gives it. */
+  const worstDraftOf = (api: string, document: { id: string }) => {
+    const id = `${document.id.slice(0, -3)}f${document.id.slice(-2)}`;
+    return {
+      id,
+      instead: {
+        ...formAnswers,
+        [`/api/v1/${api}/${id}`]: {
+          ...worstOf(document),
+          id,
+          status: 'DRAFT',
+          number: undefined,
+        },
+      },
+    };
+  };
+
+  const documents = [
+    { at: '/sales/invoices', api: 'sales-invoices', param: 'salesInvoiceId', document: draft },
+    {
+      at: '/sales/opening-receivables',
+      api: 'opening-receivables',
+      param: 'openingReceivableId',
+      document: opening,
+    },
+    {
+      at: '/sales/customer-payments',
+      api: 'customer-payments',
+      param: 'customerPaymentId',
+      document: payment,
+    },
+    {
+      at: '/sales/customer-refunds',
+      api: 'customer-refunds',
+      param: 'customerRefundId',
+      document: refund,
+    },
+    { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
+    {
+      at: '/cash-bank/receipts',
+      api: 'cash-receipts',
+      param: 'cashReceiptId',
+      document: receipt,
+    },
+    {
+      at: '/cash-bank/disbursements',
+      api: 'cash-disbursements',
+      param: 'cashDisbursementId',
+      document: disbursement,
+    },
+    {
+      at: '/cash-bank/transfers',
+      api: 'cash-transfers',
+      param: 'cashTransferId',
+      document: transfer,
+    },
+    {
+      at: '/finance/manual-journals',
+      api: 'manual-journals',
+      param: 'manualJournalId',
+      document: journal,
+    },
+  ];
+  const printed = [
+    'salesInvoiceId',
+    'customerPaymentId',
+    'creditNoteId',
+    'cashReceiptId',
+    'cashDisbursementId',
+  ];
+
+  const own: Visit[] = [
+    { route: '/login', path: '/login' },
+    { route: '/', path: '/', instead: worstOf({ ...responses, '/api/v1/me': everything }) },
+    { route: '/settings/health', path: '/settings/health' },
+    {
+      route: '/print/sales/unreceived-withholding-certificates',
+      path: '/print/sales/unreceived-withholding-certificates',
+    },
+  ];
+  for (const { at, api, param, document } of documents) {
+    const detail = `${at}/$${param}`;
+    const postedOne = {
+      ...worstOf(document),
+      id: document.id,
+      status: 'POSTED',
+    };
+    const instead = { '/api/v1/me': everything, [`/api/v1/${api}/${document.id}`]: postedOne };
+    const draftOf = worstDraftOf(api, document);
+    own.push(
+      {
+        route: at,
+        path: at,
+        instead: {
+          '/api/v1/me': everything,
+          [`/api/v1/${api}`]: worstOf(responses[`/api/v1/${api}`]),
+        },
+      },
+      { route: `${at}/new`, path: `${at}/new`, instead: worstOf(formAnswers) },
+      { route: detail, path: `${at}/${document.id}`, instead },
+      { route: `${detail}/edit`, path: `${at}/${draftOf.id}/edit`, instead: draftOf.instead },
+    );
+    if (printed.includes(param)) {
+      own.push({
+        route: `/print${detail}`,
+        path: `/print${at}/${document.id}`,
+        instead: { [`/api/v1/${api}/${document.id}`]: { ...document, status: 'POSTED' } },
+      });
+    }
+  }
+
+  const every = [...visits, ...own];
+  for (const { route, path, instead } of every) {
+    test(`${route} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
+      const unanswered: string[] = [];
+      page.on('response', (response) => {
+        if (response.status() === 500) {
+          unanswered.push(response.url());
+        }
+      });
+      await page.route('**/healthz', (health) =>
+        health.fulfill({ json: { status: 'ok', database: 'ok' } }),
+      );
+      await page.setViewportSize({ width: widths[0] ?? 1200, height: 800 });
+      await open(page, path, instead);
+      const loaded =
+        route === '/login'
+          ? page.getByRole('button', { name: messages.auth.submit })
+          : page.getByRole('heading', { level: 1 }).first();
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 800 });
+        await expect(loaded).toBeVisible();
+        await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+        await page.evaluate(() => document.fonts.ready);
+        // The page is what it shows when loaded, not why it could not be.
+        await expect(page.locator('.ant-alert-error, .ant-result')).toHaveCount(0);
+        await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(0);
+
+        expect
+          .soft(
+            (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations.map(
+              ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
+            ),
+            `axe pada ${String(width)}px`,
+          )
+          .toEqual([]);
+        expect
+          .soft(await pageOverflow(page), `meluap pada ${String(width)}px`)
+          .toBeLessThanOrEqual(0);
+      }
+      expect(unanswered).toEqual([]);
+    });
+  }
+
+  test('Coba lagi di halaman cetak yang gagal tidak ikut tercetak', async ({ page }) => {
+    // With no fixture for the report, its load fails.
+    await open(page, '/print/finance/trial-balance', {
+      '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+    });
+    const retry = page.getByRole('button', { name: messages.retry });
+    await expect(retry).toBeVisible();
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(retry).toBeHidden();
+  });
+
+  test('daftar halaman di atas sama dengan rute aplikasi', () => {
+    const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');
+    const routes = [...router.matchAll(/getParentRoute: \(\) => (\w+),\s+path: '([^']+)'/g)]
+      .map(([, parent, path]) => (parent === 'printRoute' ? `/print${path}` : path))
+      .filter((path) => path !== '/print');
+
+    expect([...new Set(every.map(({ route }) => route))].sort()).toEqual(routes.sort());
   });
 });

@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { RequirePermission } from '../components/RequirePermission';
 import { UnreceivedWithholdingCertificatesTable } from '../components/UnreceivedWithholdingCertificatesTable';
@@ -36,15 +36,11 @@ function UnreceivedWithholdingCertificatesPrint() {
       currencyCode={report.data?.currency.code}
       orientation="landscape"
     >
-      {report.isError && <Alert type="error" showIcon title={text.reportLoadFailed} />}
-      {/* A table with nothing loaded would claim there is nothing to show. */}
-      {(report.data !== undefined || !report.isError) && (
-        <UnreceivedWithholdingCertificatesTable
-          data={report.data}
-          loading={report.isFetching}
-          printed
-        />
-      )}
+      <LoadedContent message={text.reportLoadFailed} query={report}>
+        {(loading) => (
+          <UnreceivedWithholdingCertificatesTable data={report.data} loading={loading} printed />
+        )}
+      </LoadedContent>
     </PrintedReport>
   );
 }

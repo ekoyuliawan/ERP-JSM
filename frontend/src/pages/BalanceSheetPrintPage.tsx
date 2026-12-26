@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert } from 'antd';
 
 import { Forbidden } from '../components/Forbidden';
+import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatementTable } from '../components/StatementTable';
@@ -57,18 +57,21 @@ function BalanceSheetPrint() {
       currencyCode={data?.currency.code}
       orientation="portrait"
     >
-      {report.error !== null && <Alert type="error" showIcon title={failure(report.error)} />}
-      <StatementTable
-        title={text.balanceSheetTitle}
-        printed
-        rows={data?.rows ?? []}
-        minorUnit={data?.currency.minor_unit ?? 0}
-        amountTitle={data === undefined ? '' : formatDate(data.as_of)}
-        comparativeTitle={
-          data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
-        }
-        loading={report.isFetching}
-      />
+      <LoadedContent message={failure} query={report}>
+        {(loading) => (
+          <StatementTable
+            title={text.balanceSheetTitle}
+            printed
+            rows={data?.rows ?? []}
+            minorUnit={data?.currency.minor_unit ?? 0}
+            amountTitle={data === undefined ? '' : formatDate(data.as_of)}
+            comparativeTitle={
+              data?.comparative_as_of == null ? undefined : formatDate(data.comparative_as_of)
+            }
+            loading={loading}
+          />
+        )}
+      </LoadedContent>
     </PrintedReport>
   );
 }

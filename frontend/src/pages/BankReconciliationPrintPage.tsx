@@ -1,9 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex, Spin, Table, theme } from 'antd';
+import { Table, theme } from 'antd';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { FigureList } from '../components/FigureList';
-import { PrintedPage } from '../components/PrintedPage';
+import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
+import { PrintedLoading, PrintedNotice, PrintedPage } from '../components/PrintedPage';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
 import { usePageSubject } from '../hooks/usePageSubject';
 import type { BankReconciliation, BankReconciliationLine, Me } from '../lib/api/client';
@@ -16,19 +17,17 @@ const route = getRouteApi('/print/cash-bank/reconciliations/$bankReconciliationI
 
 export function BankReconciliationPrintPage() {
   const { bankReconciliationId } = route.useParams();
-  const failed = (message: string) => <Alert type="error" showIcon title={message} />;
+  const failed = (failure: LoadFailure) => (
+    <PrintedNotice title={text.printTitle}>
+      <LoadFailed {...failure} />
+    </PrintedNotice>
+  );
   return (
     <BankReconciliationLoader
       id={bankReconciliationId}
       // The print stands alone without the shell, so it has no title to keep.
       fallback={(failure) =>
-        failure === undefined ? (
-          <Flex justify="center">
-            <Spin />
-          </Flex>
-        ) : (
-          failed(failure.message)
-        )
+        failure === undefined ? <PrintedLoading title={text.printTitle} /> : failed(failure)
       }
     >
       {(reconciliation, me, reloadFailure) =>
@@ -36,7 +35,7 @@ export function BankReconciliationPrintPage() {
         reloadFailure === undefined ? (
           <PrintedReconciliation reconciliation={reconciliation} company={me.company} />
         ) : (
-          failed(reloadFailure.message)
+          failed(reloadFailure)
         )
       }
     </BankReconciliationLoader>

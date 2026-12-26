@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Spin, Tag, Typography } from 'antd';
+import { Spin, Typography } from 'antd';
 import { useId } from 'react';
 
 import { useEveryCashAccount } from '../hooks/useCashAccounts';
@@ -7,6 +7,7 @@ import type { CashAccount } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { generalLedgerSearchDefaults } from '../lib/reportSearch';
+import { ActiveStatus } from './ActiveStatus';
 import { Amount } from './Amount';
 import styles from './Home.module.css';
 import { LoadedContent } from './LoadedContent';
@@ -72,7 +73,7 @@ export function CashPosition({ ledger }: { ledger: boolean }) {
                         {!each.is_active && (
                           <>
                             {' '}
-                            <Tag>{text.inactive}</Tag>
+                            <ActiveStatus active={false} text={messages.cashAccounts} />
                           </>
                         )}
                       </span>

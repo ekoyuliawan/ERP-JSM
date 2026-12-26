@@ -1,11 +1,11 @@
-import { type TableColumnsType, theme } from 'antd';
+import { Table, type TableColumnsType, theme } from 'antd';
 
 import type { CashMovementLine, Me } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { terbilangRupiah } from '../lib/terbilang';
-import { type CashMovement, CashMovementLinesTable, type Counterparty } from './CashMovementDetail';
+import type { CashMovement, Counterparty } from './CashMovementDetail';
 import { PrintedPage } from './PrintedPage';
 import {
   CompanyLetterhead,
@@ -77,7 +77,7 @@ interface CashMovementVoucherProps<Movement extends CashMovement> {
 }
 
 /** The Bukti Kas Keluar or Kas Masuk kept with the movement: A4 portrait, from the posted document. */
-export function CashMovementVoucher<Movement extends CashMovement>({
+export function PrintedCashMovementVoucher<Movement extends CashMovement>({
   movement,
   company,
   text,
@@ -88,6 +88,7 @@ export function CashMovementVoucher<Movement extends CashMovement>({
   const minorUnit = movement.currency.minor_unit;
   const { cash_account: cashAccount } = movement;
   const party = counterparty.of(movement);
+  const columns = lineColumns(text, minorUnit);
   const heading = [
     { label: text.numberLabel, value: movement.number ?? movement.draft_code },
     { label: text.dateLabel, value: formatDate(movement.document_date) },
@@ -107,10 +108,21 @@ export function CashMovementVoucher<Movement extends CashMovement>({
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {movement.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />
-      <CashMovementLinesTable
-        movement={movement}
-        columns={lineColumns(text, minorUnit)}
-        netTotalLabel={text.netTotalLabel}
+      <Table<CashMovementLine>
+        rowKey="line_no"
+        columns={columns}
+        dataSource={movement.lines}
+        pagination={false}
+        summary={() => (
+          <Table.Summary.Row>
+            <Table.Summary.Cell index={0} colSpan={columns.length - 1}>
+              {text.netTotalLabel}
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={columns.length - 1} align="right">
+              {formatAmount(movement.net_total, minorUnit)}
+            </Table.Summary.Cell>
+          </Table.Summary.Row>
+        )}
       />
       {movement.currency.code === 'IDR' && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>

@@ -25,7 +25,9 @@ async function openPrint(document: CustomerPayment) {
     ),
   );
   renderApp(`/print/sales/customer-payments/${document.id}`);
-  return screen.findByRole('heading', { name: text.title });
+  // The heading also stands while it loads; only the loaded print has the button.
+  await screen.findByRole('button', { name: messages.reports.print });
+  return screen.getByRole('heading', { name: text.title });
 }
 
 /** Every row of the table inside an element, header and total included, as its cells' text. */

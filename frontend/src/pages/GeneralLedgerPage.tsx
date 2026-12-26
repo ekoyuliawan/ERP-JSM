@@ -1,5 +1,6 @@
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Flex, Tag, Typography, theme, type TableColumnsType } from 'antd';
+import { Alert, Flex, Typography, theme, type TableColumnsType } from 'antd';
 
 import { AccountFilter } from '../components/AccountFilter';
 import { CostCenterFilter } from '../components/CostCenterFilter';
@@ -12,6 +13,7 @@ import { codeClass, wholeClass } from '../components/pageTable';
 import { ReportPage } from '../components/ReportPage';
 import { ReportName, ReportTable } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
+import { StatusLabel } from '../components/StatusLabel';
 import { useGeneralLedger, useGeneralLedgerOptions } from '../hooks/useReports';
 import { exportGeneralLedger } from '../hooks/useReportExports';
 import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/client';
@@ -67,7 +69,11 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
       render: (_, line) => (
         <Flex gap="small" align="center" wrap>
           <SourceLink line={line} />
-          {line.entry_kind === 'REVERSAL' && <Tag color="warning">{text.reversal}</Tag>}
+          {line.entry_kind === 'REVERSAL' && (
+            <StatusLabel Icon={ArrowUUpLeftIcon} tone="submitted">
+              {text.reversal}
+            </StatusLabel>
+          )}
         </Flex>
       ),
     },

@@ -87,11 +87,6 @@ export function clearedFilters<Search extends DocumentSearch>(search: Search): P
   return { ...Object.fromEntries(cleared), page: 1 } as Partial<Search>;
 }
 
-/** Whether the search narrows the list at all, whatever page it shows. */
-export function isFiltered(search: DocumentSearch): boolean {
-  return activeFilters(search).length > 0;
-}
-
 /** The list query of a search: its page, and only the filters it sets. */
 export interface DocumentListQuery {
   page: number;

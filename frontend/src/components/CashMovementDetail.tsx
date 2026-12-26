@@ -1,4 +1,4 @@
-import { Table, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/client';
@@ -161,36 +161,4 @@ function lineColumns(
       render: (_, { amount }) => <Amount shown={formatAmount(amount, minorUnit)} />,
     },
   ];
-}
-
-interface CashMovementLinesTableProps {
-  movement: CashMovement;
-  columns: TableColumnsType<CashMovementLine>;
-  netTotalLabel: string;
-}
-
-/** The lines of a printed Kas Keluar or Kas Masuk, in the columns its voucher gives, with the net total under them. */
-export function CashMovementLinesTable({
-  movement,
-  columns,
-  netTotalLabel,
-}: CashMovementLinesTableProps) {
-  return (
-    <Table<CashMovementLine>
-      rowKey="line_no"
-      columns={columns}
-      dataSource={movement.lines}
-      pagination={false}
-      summary={() => (
-        <Table.Summary.Row>
-          <Table.Summary.Cell index={0} colSpan={columns.length - 1}>
-            {netTotalLabel}
-          </Table.Summary.Cell>
-          <Table.Summary.Cell index={columns.length - 1} align="right">
-            {formatAmount(movement.net_total, movement.currency.minor_unit)}
-          </Table.Summary.Cell>
-        </Table.Summary.Row>
-      )}
-    />
-  );
 }

@@ -1,6 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { CashMovementVoucher } from '../components/CashMovementVoucher';
+import { PrintedCashMovementVoucher } from '../components/PrintedCashMovementVoucher';
 import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { CashReceipt } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -16,7 +16,7 @@ export function CashReceiptPrintPage() {
   return (
     <PrintedSourceDocument document={cashReceipts} id={cashReceiptId} text={text}>
       {(receipt, company) => (
-        <CashMovementVoucher
+        <PrintedCashMovementVoucher
           movement={receipt}
           company={company}
           text={text}
