@@ -14,6 +14,7 @@ import { HeaderFields } from '../components/HeaderFields';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { NominalTotal } from '../components/NominalTotal';
+import { SettledWarning } from '../components/SettledWarning';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerRefundFormApi } from '../hooks/useCustomerRefunds';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -143,11 +144,14 @@ function CreditTotals({ form, currency }: PartProps) {
             {text.chooseCustomerAndDate}
           </Typography.Text>
         )}
-        {available !== undefined && left !== undefined && compareAmounts(left, '0') < 0 && (
-          <Typography.Text type="danger" role="status">
-            {text.creditExceeds(format(available))}
-          </Typography.Text>
-        )}
+        <SettledWarning
+          type="danger"
+          message={
+            available !== undefined && left !== undefined && compareAmounts(left, '0') < 0
+              ? text.creditExceeds(format(available))
+              : null
+          }
+        />
       </DocumentTotals>
     </>
   );

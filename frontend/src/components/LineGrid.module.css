@@ -65,17 +65,20 @@
   white-space: nowrap;
 }
 
-/* What is said under a line, such as a warning about a figure; a line with nothing to say has no
-   second row, and one that speaks shares the line's rule below. */
+/* What is said under a line, such as a warning about a figure; a line that speaks shares its rule
+   with what is said. */
 .grid .note > td {
   padding: 0 var(--ant-padding-xs) var(--ant-padding-xxs);
 }
 
-.note:has(> td:last-child:empty) {
-  display: none;
+/* A line with nothing to say has a second row of no height: it keeps the warnings' regions on the
+   page, so what they come to say is read out. */
+.grid .note:not(:has([role='status']:not(:empty))) > td {
+  padding-block: 0;
+  border-bottom: none;
 }
 
-.grid tr:has(+ .note > td:last-child:not(:empty)) > td {
+.grid tr:has(+ .note [role='status']:not(:empty)) > td {
   border-bottom: none;
 }
 

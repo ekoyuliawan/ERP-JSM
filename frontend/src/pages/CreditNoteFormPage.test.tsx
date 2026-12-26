@@ -14,6 +14,7 @@ import type {
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
+import { listenToRegions } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
@@ -323,7 +324,7 @@ describe('Form Nota Kredit', () => {
     expect(amountOf(2)).toHaveFocus();
     await user.clear(amountOf(2));
     await user.type(amountOf(2), '1500000');
-    expect(within(grid).getByText(text.exceedsLine('1.000.000,00'))).toHaveAttribute(
+    expect(await within(grid).findByText(text.exceedsLine('1.000.000,00'))).toHaveAttribute(
       'role',
       'status',
     );
@@ -430,9 +431,17 @@ describe('Form Nota Kredit', () => {
     // The full 12.100.000 is more than the 9.000.000 the invoice still has: 9.000.000 reduces it, the rest is credit.
     expect(figure(text.reductionLabel)).toBe('9.000.000,00');
     expect(figure(text.creditMadeLabel)).toBe('3.100.000,00');
+    const said = listenToRegions();
     await user.clear(amountOf(2));
     await user.type(amountOf(2), '1500000');
-    expect(screen.getByText(text.exceedsLine('1.000.000,00'))).toBeInTheDocument();
+    expect(said().filter((sentence) => sentence === text.exceedsLine('1.000.000,00'))).toEqual([]);
+    expect(await screen.findByText(text.exceedsLine('1.000.000,00'))).toBeInTheDocument();
+    expect(said().filter((sentence) => sentence === text.exceedsLine('1.000.000,00'))).toHaveLength(
+      1,
+    );
+
+    await user.clear(amountOf(2));
+    expect(screen.queryByText(text.exceedsLine('1.000.000,00'))).not.toBeInTheDocument();
   });
 
   it.each([

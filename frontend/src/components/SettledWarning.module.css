@@ -1,0 +1,4 @@
+/* On the page before its words, and taking no room, or a gap beside it, until it has them. */
+.region:empty {
+  position: absolute;
+}
