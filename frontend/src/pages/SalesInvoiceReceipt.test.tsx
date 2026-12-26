@@ -503,6 +503,39 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(invoiceOf(1)).toHaveTextContent(source.number);
   });
 
+  it('tidak mengubah pemberitahuan faktur asal saat pilihan form dimuat ulang sesudah simpan ditolak', async () => {
+    let refused = false;
+    server.use(
+      signedInAs(admin),
+      // The Pelanggan is deactivated by the time the choices are loaded again.
+      http.get('/api/v1/customer-payments/form-options', ({ response }) =>
+        refused ? response(200).json({ ...formOptions, customers: [] }) : undefined,
+      ),
+      http.post('/api/v1/customer-payments', ({ response }) => {
+        refused = true;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+      serveInvoice(salesInvoice.posted({ settlement: unpaid })),
+      ...serveReceiptForm(),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`/sales/customer-payments/new?sales_invoice_id=${invoiceId}`);
+    await screen.findByRole('form', { name: text.newTitle });
+    const said = sourceLink().closest('[role="alert"]')?.textContent;
+    await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
+    await user.click(await screen.findByTitle(shared.refLabel(bcaRef.code, bcaRef.name)));
+    await user.type(receivedField(), '12980000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.saveFailed)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(said).toBeTruthy();
+    expect(sourceLink().closest('[role="alert"]')).toHaveTextContent(said ?? '');
+  });
+
   it('tidak menawarkan Coba lagi untuk faktur yang tidak ditemukan', async () => {
     server.use(
       signedInAs(admin),

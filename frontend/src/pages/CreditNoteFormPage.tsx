@@ -508,7 +508,7 @@ export function NewCreditNotePage() {
   ) : (
     // DocumentFormPage asks the same, but only after NewCreditNoteFrom has read the invoice's lines.
     <RequirePermission permission={documentPermission(creditNotes, 'create')}>
-      <NewCreditNoteFrom invoiceId={sales_invoice_id} />
+      <NewCreditNoteFrom key={sales_invoice_id} invoiceId={sales_invoice_id} />
     </RequirePermission>
   );
 }

@@ -55,7 +55,8 @@ interface FilledDocumentFormProps<
 /**
  * The form of a new document filled from another one. It opens only once what it is filled from
  * has been read after this page opened, as a form reads its values only once. From then on a load
- * that fails says nothing, save one refused for lack of permission.
+ * that fails says nothing, save one refused for lack of permission. What it opened with is kept,
+ * so a page keys it by the id of the document it is filled from.
  */
 export function FilledDocumentForm<
   Document extends CycleDocument,

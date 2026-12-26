@@ -76,9 +76,9 @@ const copyPath = (id: string) => `/sales/invoices/new?copy_of=${id}`;
 
 async function openCopy(source: SalesInvoice = december) {
   const user = userEvent.setup();
-  const { queryClient } = renderApp(copyPath(source.id));
+  renderApp(copyPath(source.id));
   await screen.findByRole('button', { name: shared.save });
-  return Object.assign(user, { queryClient });
+  return user;
 }
 
 const description = (line: number) =>
@@ -381,7 +381,9 @@ describe('Salin faktur', () => {
         response.untyped(new HttpResponse(null, { status: 500 })),
       ),
     );
-    const user = await openCopy();
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(copyPath(december.id));
+    await screen.findByRole('button', { name: shared.save });
     await user.type(screen.getByLabelText(text.customerReferenceLabel), 'PO-BARU');
 
     failing = true;
@@ -390,9 +392,31 @@ describe('Salin faktur', () => {
     expect(await screen.findByText(text.saveFailed)).toBeVisible();
     await waitFor(() => {
       expect(reloads).toBe(1);
-      expect(user.queryClient.isFetching()).toBe(0);
+      expect(queryClient.isFetching()).toBe(0);
     });
     expect(screen.queryByText(text.sourceLoadFailed)).not.toBeInTheDocument();
     expect(screen.getByLabelText(text.customerReferenceLabel)).toHaveValue('PO-BARU');
+  });
+
+  it('menampilkan 403 bila faktur asalnya tidak lagi boleh dibaca sesudah form terbuka', async () => {
+    let revoked = false;
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        revoked
+          ? response.untyped(HttpResponse.json(permissionDenied, { status: 403 }))
+          : response(200).json(december),
+      ),
+      http.post('/api/v1/sales-invoices', ({ response }) => {
+        revoked = true;
+        return response.untyped(new HttpResponse(null, { status: 500 }));
+      }),
+    );
+    const user = await openCopy();
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeVisible();
   });
 });
