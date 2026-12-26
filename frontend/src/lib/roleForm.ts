@@ -1,0 +1,37 @@
+import { z } from 'zod';
+
+import type { CreateRoleRequest, Permission, RoleDetail } from './api/client';
+import { documentText } from './documentForm';
+import { messages } from './messages';
+import { rowsMissingRead } from './permissionTable';
+
+const text = messages.roles;
+
+export const roleSchema = z.object({
+  name: documentText('short', text.nameRequired),
+  // The table ticks each Lihat with the box that needs it, so only a Role written without the
+  // screen lacks one. It is said here in the table's names, before the server says it in codes.
+  permissions: z
+    .array(z.custom<Permission>((value) => typeof value === 'string'))
+    .superRefine((held, context) => {
+      const rows = rowsMissingRead(held);
+      if (rows.length > 0) {
+        context.addIssue({ code: 'custom', message: text.missingRead(rows.join(', ')) });
+      }
+    }),
+}) satisfies z.ZodType<CreateRoleRequest>;
+
+export type RoleValues = z.infer<typeof roleSchema>;
+
+export const roleFields = ['name', 'permissions'] as const;
+
+export function roleDefaults(role: RoleDetail | undefined): RoleValues {
+  return role === undefined
+    ? { name: '', permissions: [] }
+    : { name: role.name, permissions: [...role.permissions].sort() };
+}
+
+/** The name a Role goes by on screen: ADMINISTRATOR has a Label UI of its own. */
+export function roleName(role: { name: string; is_system: boolean }): string {
+  return role.is_system ? text.administratorName : role.name;
+}

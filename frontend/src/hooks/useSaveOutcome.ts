@@ -8,24 +8,38 @@ declare module '@tanstack/react-router' {
   interface HistoryState {
     /** Set by the form that leads to a document's page, which says it once. */
     saveOutcome?: SaveOutcome | undefined;
+    /** Said once by the page a save or a removal led to, in its own words. */
+    notice?: string | undefined;
   }
 }
 
 /**
- * What the form that led to this page saved, until `forget` is called. It is read once and taken
- * out of the history entry, so neither a reload nor the way back here says it again.
+ * What the page that led here left in the history entry under `key`. It is read once and taken
+ * out of the entry, so neither a reload nor the way back here says it again.
  */
-export function useSaveOutcome() {
+function useArrivalState<Key extends 'saveOutcome' | 'notice'>(key: Key) {
   const { history } = useRouter();
-  const [outcome, setOutcome] = useState(() => history.location.state.saveOutcome);
+  const arrived = useState(() => history.location.state[key]);
   useEffect(() => {
     const { href, state } = history.location;
-    if (state.saveOutcome !== undefined) {
-      history.replace(href, { ...state, saveOutcome: undefined });
+    if (state[key] !== undefined) {
+      history.replace(href, { ...state, [key]: undefined });
     }
-  }, [history]);
+  }, [history, key]);
+  return arrived;
+}
+
+/** The notice the page that led here left. */
+export function useArrivalNotice(): string | undefined {
+  const [notice] = useArrivalState('notice');
+  return notice;
+}
+
+/** What the form that led to this page saved, until `forget` is called. */
+export function useSaveOutcome() {
+  const [outcome, setOutcome] = useArrivalState('saveOutcome');
   const forget = useCallback(() => {
     setOutcome(undefined);
-  }, []);
+  }, [setOutcome]);
   return { outcome, forget };
 }

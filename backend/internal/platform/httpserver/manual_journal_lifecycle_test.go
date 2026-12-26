@@ -14,7 +14,7 @@ import (
 func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 	w := newWorld(t)
 	pool := w.Pool
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"manual_journal.read", "manual_journal.submit"}})
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"manual_journal.read", "manual_journal.submit"}})
 	grantUser(t, pool, "pemeriksa@jsm.co.id", map[string][]string{"Pemeriksa": {"manual_journal.read", "manual_journal.post"}})
 	srv := w.srv
 	admin := w.admin

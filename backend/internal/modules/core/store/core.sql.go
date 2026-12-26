@@ -60,6 +60,17 @@ func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, 
 	return count, err
 }
 
+const countUsersOfRole = `-- name: CountUsersOfRole :one
+SELECT count(*) FROM core_user_roles WHERE role_id = $1
+`
+
+func (q *Queries) CountUsersOfRole(ctx context.Context, roleID uuid.UUID) (int64, error) {
+	row := q.db.QueryRow(ctx, countUsersOfRole, roleID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const createDocumentSequence = `-- name: CreateDocumentSequence :exec
 INSERT INTO core_document_sequences (document_type, scope_key, format, reset_rule)
 VALUES ($1, $2, $3, $4)
@@ -96,6 +107,15 @@ func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, erro
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const deleteRole = `-- name: DeleteRole :exec
+DELETE FROM core_roles WHERE id = $1
+`
+
+func (q *Queries) DeleteRole(ctx context.Context, id uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteRole, id)
+	return err
 }
 
 const getBaseCurrencyCode = `-- name: GetBaseCurrencyCode :one
@@ -232,6 +252,44 @@ func (q *Queries) GetItem(ctx context.Context, id uuid.UUID) (GetItemRow, error)
 	return i, err
 }
 
+const getRole = `-- name: GetRole :one
+SELECT r.id, r.name, r.is_system, r.version, r.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name,
+       (SELECT count(*) FROM core_user_roles ur WHERE ur.role_id = r.id) AS user_count
+FROM core_roles r
+LEFT JOIN core_users u ON u.id = r.updated_by_user_id
+WHERE r.id = $1
+`
+
+type GetRoleRow struct {
+	ID             uuid.UUID
+	Name           string
+	IsSystem       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    *uuid.UUID
+	UpdatedByEmail *string
+	UpdatedByName  *string
+	UserCount      int64
+}
+
+func (q *Queries) GetRole(ctx context.Context, id uuid.UUID) (GetRoleRow, error) {
+	row := q.db.QueryRow(ctx, getRole, id)
+	var i GetRoleRow
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.IsSystem,
+		&i.Version,
+		&i.UpdatedAt,
+		&i.UpdatedByID,
+		&i.UpdatedByEmail,
+		&i.UpdatedByName,
+		&i.UserCount,
+	)
+	return i, err
+}
+
 const grantEntireCatalog = `-- name: GrantEntireCatalog :exec
 INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT $1, code FROM core_permissions
@@ -239,6 +297,21 @@ SELECT $1, code FROM core_permissions
 
 func (q *Queries) GrantEntireCatalog(ctx context.Context, roleID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, grantEntireCatalog, roleID)
+	return err
+}
+
+const grantPermissions = `-- name: GrantPermissions :exec
+INSERT INTO core_role_permissions (role_id, permission_code)
+SELECT $1, unnest($2::text[])
+`
+
+type GrantPermissionsParams struct {
+	RoleID          uuid.UUID
+	PermissionCodes []string
+}
+
+func (q *Queries) GrantPermissions(ctx context.Context, arg GrantPermissionsParams) error {
+	_, err := q.db.Exec(ctx, grantPermissions, arg.RoleID, arg.PermissionCodes)
 	return err
 }
 
@@ -315,6 +388,24 @@ func (q *Queries) InsertItem(ctx context.Context, arg InsertItemParams) (uuid.UU
 		arg.Now,
 		arg.By,
 	)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertRole = `-- name: InsertRole :one
+INSERT INTO core_roles (name, updated_at, updated_by_user_id) VALUES ($1, $2, $3)
+RETURNING id
+`
+
+type InsertRoleParams struct {
+	Name            string
+	UpdatedAt       time.Time
+	UpdatedByUserID *uuid.UUID
+}
+
+func (q *Queries) InsertRole(ctx context.Context, arg InsertRoleParams) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, insertRole, arg.Name, arg.UpdatedAt, arg.UpdatedByUserID)
 	var id uuid.UUID
 	err := row.Scan(&id)
 	return id, err
@@ -751,6 +842,108 @@ func (q *Queries) ListItems(ctx context.Context, arg ListItemsParams) ([]ListIte
 	return items, nil
 }
 
+const listPermissionCodes = `-- name: ListPermissionCodes :many
+SELECT code FROM core_permissions
+`
+
+func (q *Queries) ListPermissionCodes(ctx context.Context) ([]string, error) {
+	rows, err := q.db.Query(ctx, listPermissionCodes)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var code string
+		if err := rows.Scan(&code); err != nil {
+			return nil, err
+		}
+		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRolePermissions = `-- name: ListRolePermissions :many
+SELECT permission_code FROM core_role_permissions
+WHERE role_id = $1
+ORDER BY permission_code
+`
+
+func (q *Queries) ListRolePermissions(ctx context.Context, roleID uuid.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listRolePermissions, roleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var permission_code string
+		if err := rows.Scan(&permission_code); err != nil {
+			return nil, err
+		}
+		items = append(items, permission_code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRoles = `-- name: ListRoles :many
+SELECT r.id, r.name, r.is_system, r.version, r.updated_at,
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name,
+       (SELECT count(*) FROM core_user_roles ur WHERE ur.role_id = r.id) AS user_count
+FROM core_roles r
+LEFT JOIN core_users u ON u.id = r.updated_by_user_id
+ORDER BY lower(r.name), r.id
+`
+
+type ListRolesRow struct {
+	ID             uuid.UUID
+	Name           string
+	IsSystem       bool
+	Version        int32
+	UpdatedAt      time.Time
+	UpdatedByID    *uuid.UUID
+	UpdatedByEmail *string
+	UpdatedByName  *string
+	UserCount      int64
+}
+
+// Case-insensitive, like the uniqueness of names.
+func (q *Queries) ListRoles(ctx context.Context) ([]ListRolesRow, error) {
+	rows, err := q.db.Query(ctx, listRoles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRolesRow
+	for rows.Next() {
+		var i ListRolesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Name,
+			&i.IsSystem,
+			&i.Version,
+			&i.UpdatedAt,
+			&i.UpdatedByID,
+			&i.UpdatedByEmail,
+			&i.UpdatedByName,
+			&i.UserCount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUserRefs = `-- name: ListUserRefs :many
 SELECT id, email, name
 FROM core_users
@@ -952,6 +1145,25 @@ func (q *Queries) LockItemRefs(ctx context.Context, ids []uuid.UUID) ([]LockItem
 	return items, nil
 }
 
+const lockRole = `-- name: LockRole :one
+SELECT is_system, version FROM core_roles
+WHERE id = $1
+FOR UPDATE
+`
+
+type LockRoleRow struct {
+	IsSystem bool
+	Version  int32
+}
+
+// FOR UPDATE also holds off a User being given the Role, whose foreign key locks it.
+func (q *Queries) LockRole(ctx context.Context, id uuid.UUID) (LockRoleRow, error) {
+	row := q.db.QueryRow(ctx, lockRole, id)
+	var i LockRoleRow
+	err := row.Scan(&i.IsSystem, &i.Version)
+	return i, err
+}
+
 const lockUserForLogin = `-- name: LockUserForLogin :one
 SELECT id, email, name, password_hash, is_active, locked_until FROM core_users
 WHERE lower(email) = lower($1)
@@ -1089,6 +1301,15 @@ type RevokeOtherSessionsOfUserParams struct {
 
 func (q *Queries) RevokeOtherSessionsOfUser(ctx context.Context, arg RevokeOtherSessionsOfUserParams) error {
 	_, err := q.db.Exec(ctx, revokeOtherSessionsOfUser, arg.Now, arg.UserID, arg.KeptTokenHash)
+	return err
+}
+
+const revokeRolePermissions = `-- name: RevokeRolePermissions :exec
+DELETE FROM core_role_permissions WHERE role_id = $1
+`
+
+func (q *Queries) RevokeRolePermissions(ctx context.Context, roleID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, revokeRolePermissions, roleID)
 	return err
 }
 
@@ -1263,4 +1484,27 @@ func (q *Queries) UpdateItem(ctx context.Context, arg UpdateItemParams) (int64, 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const updateRole = `-- name: UpdateRole :exec
+UPDATE core_roles
+SET name = $1, version = version + 1, updated_at = $2, updated_by_user_id = $3
+WHERE id = $4
+`
+
+type UpdateRoleParams struct {
+	Name            string
+	UpdatedAt       time.Time
+	UpdatedByUserID *uuid.UUID
+	ID              uuid.UUID
+}
+
+func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) error {
+	_, err := q.db.Exec(ctx, updateRole,
+		arg.Name,
+		arg.UpdatedAt,
+		arg.UpdatedByUserID,
+		arg.ID,
+	)
+	return err
 }

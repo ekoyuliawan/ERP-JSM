@@ -200,7 +200,7 @@ func TestTheBalanceSheetOfTheFirstFiscalYearHasNoComparative(t *testing.T) {
 
 func TestTheBalanceSheetRejectsWhatItCannotReport(t *testing.T) {
 	books := newWorld(t, balanceSheetYears, balanceSheetMappings)
-	grantUser(t, books.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"journal_entry.read"}})
+	grantUser(t, books.Pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"journal_entry.read"}})
 	srv, admin := books.srv, books.admin
 	postBalanceSheetBooks(t, books)
 

@@ -77,6 +77,8 @@ import { CostCentersPage } from './pages/CostCentersPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { ItemsPage } from './pages/ItemsPage';
 import { PaymentTermsPage } from './pages/PaymentTermsPage';
+import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
+import { RolesPage } from './pages/RolesPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
@@ -167,6 +169,24 @@ const companySettingsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/company',
   component: CompanySettingsPage,
+});
+
+const rolesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/roles',
+  component: RolesPage,
+});
+
+const newRoleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/roles/new',
+  component: NewRolePage,
+});
+
+const roleRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/settings/roles/$roleId',
+  component: EditRolePage,
 });
 
 const chartOfAccountsRoute = createRoute({
@@ -639,6 +659,9 @@ const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     indexRoute,
     companySettingsRoute,
+    rolesRoute,
+    newRoleRoute,
+    roleRoute,
     healthRoute,
     chartOfAccountsRoute,
     costCentersRoute,

@@ -27,6 +27,20 @@ type Service interface {
 	ChangePassword(ctx context.Context, change PasswordChange) error
 	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
 	DeactivateUser(ctx context.Context, userID uuid.UUID) error
+	// Roles lists every Role, the system one included, ordered by name.
+	Roles(ctx context.Context) ([]Role, error)
+	// Role reads one Role with its Permissions; ErrRoleNotFound if none has id.
+	Role(ctx context.Context, id uuid.UUID) (RoleDetail, error)
+	// CreateRole adds a Role on behalf of the User by. A taken or missing name, and Permissions
+	// a Role may not hold (ADR 0020), are a *ValidationError.
+	CreateRole(ctx context.Context, by uuid.UUID, in NewRole) (RoleDetail, error)
+	// UpdateRole replaces a Role's name and Permissions on behalf of the User by, provided
+	// change.Version is still current (ErrVersionConflict otherwise). It is in force from the
+	// next request of each User holding the Role. The system Role cannot change.
+	UpdateRole(ctx context.Context, by uuid.UUID, id uuid.UUID, change RoleChange) (RoleDetail, error)
+	// DeleteRole removes a Role no User holds, active or not, provided version is still
+	// current. The system Role cannot be removed.
+	DeleteRole(ctx context.Context, id uuid.UUID, version int) error
 	CompanySettings(ctx context.Context) (CompanySettings, error)
 	// UpdateCompanySettings applies change on behalf of the User by, provided change.Version
 	// is still the current version; otherwise it fails with ErrCompanySettingsVersionConflict.
@@ -113,6 +127,36 @@ type CompanySettingsChange struct {
 // catalog itself is the Permission enum of api/openapi.yaml.
 type Permission string
 
+// Role is a named set of Permissions given to Users.
+type Role struct {
+	ID   uuid.UUID
+	Name string
+	// IsSystem marks ADMINISTRATOR, which holds every Permission and cannot change.
+	IsSystem bool
+	// UserCount counts every User holding the Role, inactive ones included.
+	UserCount int64
+	Version   int32
+	UpdatedAt time.Time
+	// UpdatedBy is nil while the Role is as Provisioning or a migration wrote it.
+	UpdatedBy *UserRef
+}
+
+type RoleDetail struct {
+	Role
+	Permissions []Permission
+}
+
+type NewRole struct {
+	Name        string
+	Permissions []Permission
+}
+
+type RoleChange struct {
+	Name        string
+	Permissions []Permission
+	Version     int
+}
+
 type ProvisionInput struct {
 	LegalName        string
 	NPWP             string
@@ -191,6 +235,7 @@ var (
 	// based on. Company Settings keep their own, older error.
 	ErrVersionConflict    = errors.New("data sudah diubah orang lain")
 	ErrCostCenterNotFound = NotFound("pusat biaya tidak ditemukan")
+	ErrRoleNotFound       = NotFound("role tidak ditemukan")
 )
 
 // ErrNotFound is what the "not found" error of every entity in every module wraps, so the HTTP

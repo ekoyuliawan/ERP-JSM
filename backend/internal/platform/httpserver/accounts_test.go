@@ -280,7 +280,7 @@ func smallChart(t *testing.T, baseURL string, cookie *http.Cookie) chart {
 func TestEditingAnAccountWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *testing.T) {
 	in := newInstance(t)
 	pool := in.Pool
-	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan": {"account.read", "account.update"}})
+	grantUser(t, pool, "akuntan@jsm.co.id", map[string][]string{"Akuntan Uji": {"account.read", "account.update"}})
 	srv := in.srv
 	c := smallChart(t, srv.URL, in.admin)
 

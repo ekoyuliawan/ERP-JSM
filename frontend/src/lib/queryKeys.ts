@@ -36,6 +36,7 @@ export const queryKeys = {
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
+  roles: entityKeys('roles'),
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
   openingReceivables: entityKeys('opening-receivables'),
