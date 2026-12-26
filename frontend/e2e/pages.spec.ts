@@ -4385,6 +4385,8 @@ test.describe('isian salah yang berfokus', () => {
   /** Focused, a wrong isian is marked and stays where it was; left, the mark goes with it. */
   const expectMarkedOnFocus = async (input: Locator) => {
     await expect(input).toHaveAttribute('aria-invalid', 'true');
+    // A dialog still zooming in draws its isian smaller: measured there, it seems to have moved.
+    await expect(input.page().locator('.ant-zoom-appear')).toHaveCount(0);
     await input.blur();
     await expect.poll(() => mark(input)).not.toBe(thickened);
     const before = await input.boundingBox();
