@@ -52,10 +52,10 @@ const reconciliation: BankReconciliation = {
   ],
   currency: { code: 'IDR', minor_unit: 2 },
   version: 3,
-  completed_by: { id: admin.id, email: admin.email },
+  completed_by: { id: admin.id, email: admin.email, name: admin.name },
   completed_at: '2026-12-02T03:00:00Z',
   updated_at: '2026-12-02T03:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
+  updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 describe('Laporan Rekonsiliasi Bank', () => {

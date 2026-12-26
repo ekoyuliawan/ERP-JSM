@@ -33,9 +33,7 @@ func TestMigratingAnOlderInstanceGrantsNewPermissionsToTheAdministrator(t *testi
 	if _, err := provider.UpTo(ctx, firstRelease); err != nil {
 		t.Fatalf("migrate to the first release: %v", err)
 	}
-	if err := provision(t, pool, provisionArgs(), adminPassword); err != nil {
-		t.Fatalf("provision on the first release: %v", err)
-	}
+	provisionBeforeUserNames(t, pool)
 
 	if err := runMigrate(ctx, pool, []string{"up"}, io.Discard); err != nil {
 		t.Fatalf("migrate up: %v", err)

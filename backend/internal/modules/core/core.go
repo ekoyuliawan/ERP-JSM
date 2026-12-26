@@ -115,12 +115,15 @@ type ProvisionInput struct {
 	NITKU            string
 	BaseCurrencyCode string
 	AdminEmail       string
-	AdminPassword    string
+	// AdminName is optional; empty names the administrator after AdminEmail.
+	AdminName     string
+	AdminPassword string
 }
 
 type User struct {
 	ID    uuid.UUID
 	Email string
+	Name  string
 	// Permissions are the effective Permissions: the union over all of the User's Roles.
 	Permissions []Permission
 }
@@ -133,6 +136,7 @@ func (u User) Can(p Permission) bool {
 type UserRef struct {
 	ID    uuid.UUID
 	Email string
+	Name  string
 }
 
 type CompanySettings struct {

@@ -8971,12 +8971,15 @@ components:
     UserRef:
       type: object
       additionalProperties: false
-      required: [id, email]
+      required: [id, email, name]
       properties:
         id:
           type: string
           format: uuid
         email:
+          type: string
+        name:
+          description: Nama User saat ini, yang tampil di layar, cetakan, dan ekspor
           type: string
     CompanySettings:
       type: object
@@ -9065,12 +9068,14 @@ components:
     Me:
       type: object
       additionalProperties: false
-      required: [id, email, permissions, fiscal_year_start_month, company, uses_cost_centers]
+      required: [id, email, name, permissions, fiscal_year_start_month, company, uses_cost_centers]
       properties:
         id:
           type: string
           format: uuid
         email:
+          type: string
+        name:
           type: string
         permissions:
           description: Permission efektif, gabungan seluruh Role milik User

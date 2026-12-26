@@ -26,7 +26,7 @@ import { FormDialog } from '../components/FormDialog';
 import { LoadedData } from '../components/LoadedContent';
 import { requiredMark } from '../components/RequiredMark';
 import { NoData, Page } from '../components/Page';
-import { pageTableLook, rowActionClass } from '../components/pageTable';
+import { nameClass, pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { refusalAlert } from '../components/RefusalAlert';
 import { SaveErrors } from '../components/SaveErrors';
@@ -393,13 +393,13 @@ function FiscalYearSection({
 function History({ period }: { period: FiscalPeriod }) {
   const lines: string[] = [];
   if (period.closed_at !== undefined && period.closed_by !== undefined) {
-    lines.push(text.closedBy(formatDateTime(period.closed_at), period.closed_by.email));
+    lines.push(text.closedBy(formatDateTime(period.closed_at), period.closed_by.name));
   }
   if (period.reopened_at !== undefined && period.reopened_by !== undefined) {
-    lines.push(text.reopenedBy(formatDateTime(period.reopened_at), period.reopened_by.email));
+    lines.push(text.reopenedBy(formatDateTime(period.reopened_at), period.reopened_by.name));
   }
   return (
-    <Flex vertical>
+    <Flex vertical className={nameClass}>
       {lines.map((line) => (
         <Typography.Text key={line} type="secondary">
           {line}

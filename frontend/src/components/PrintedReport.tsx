@@ -51,7 +51,7 @@ export function PrintedReport({
         <div>{period}</div>
         {currencyCode !== undefined && <div>{text.printCurrency(currencyCode)}</div>}
         {costCenter != null && <div>{text.printCostCenter(costCenter.code, costCenter.name)}</div>}
-        <div>{text.printedBy(formatPrintedAt(printedAt), me.data.email)}</div>
+        <div>{text.printedBy(formatPrintedAt(printedAt), me.data.name)}</div>
       </header>
       {children}
     </PrintedPage>

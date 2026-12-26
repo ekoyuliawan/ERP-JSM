@@ -97,8 +97,8 @@ interface Cycle<D extends SourceDocument> {
   onSubmit?: Partial<D>;
 }
 
-function actor(me: Me): { id: string; email: string } {
-  return { id: me.id, email: me.email };
+function actor(me: Me): DocumentTrail['created_by'] {
+  return { id: me.id, email: me.email, name: me.name };
 }
 
 /** The builders post at rate 1 only, so the base amount is the transaction amount. */

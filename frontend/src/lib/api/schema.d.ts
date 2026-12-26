@@ -4460,6 +4460,8 @@ export interface components {
       /** Format: uuid */
       id: string;
       email: string;
+      /** @description Nama User saat ini, yang tampil di layar, cetakan, dan ekspor */
+      name: string;
     };
     CompanySettings: {
       legal_name: string;
@@ -4505,6 +4507,7 @@ export interface components {
       /** Format: uuid */
       id: string;
       email: string;
+      name: string;
       /** @description Permission efektif, gabungan seluruh Role milik User */
       permissions: components['schemas']['Permission'][];
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */

@@ -244,7 +244,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           showIcon
           style={{ marginBottom: token.marginMD }}
           title={text.completedBy(
-            reconciliation.completed_by.email,
+            reconciliation.completed_by.name,
             formatDateTime(reconciliation.completed_at),
           )}
         />

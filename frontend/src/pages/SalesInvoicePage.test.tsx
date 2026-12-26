@@ -70,6 +70,7 @@ const reviewer: Me = {
   ...salesInvoiceReader,
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e34',
   email: 'pemeriksa@jsm.co.id',
+  name: 'Pemeriksa JSM',
   permissions: ['sales_invoice.read', 'sales_invoice.post'],
 };
 
@@ -546,7 +547,7 @@ describe('Detail Faktur Penjualan', () => {
       const voidStep = trailStep(cycle.voidedLabel);
       expect(voidStep).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
       expect(voidStep).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
-      expect(voidStep).toHaveTextContent(admin.email);
+      expect(voidStep).toHaveTextContent(admin.name);
       const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(
         within(reversal)

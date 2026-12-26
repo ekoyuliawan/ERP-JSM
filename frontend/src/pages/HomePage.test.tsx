@@ -20,7 +20,7 @@ const holding = (...permissions: Permission[]): Me => ({ ...admin, permissions }
 
 const trail = {
   updated_at: '2026-04-01T02:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
+  updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 function cashAccount(over: Partial<CashAccount> & { code: string; name: string }): CashAccount {

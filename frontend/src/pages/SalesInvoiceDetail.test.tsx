@@ -23,7 +23,7 @@ const taxInvoice: SalesInvoice['tax_invoice'] = {
   number: '04002600000012345',
   date: '2026-03-12',
   recorded_at: '2026-03-12T03:00:00Z',
-  recorded_by: { id: admin.id, email: admin.email },
+  recorded_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 /** 100.000 of 13.320.000 received: 0,75%. */
@@ -250,7 +250,7 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
     ]);
     const voided = steps.at(-1);
     expect(voided).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
-    expect(voided).toHaveTextContent(admin.email);
+    expect(voided).toHaveTextContent(admin.name);
     expect(voided).toHaveTextContent(`${cycle.voidDateLabel}: ${formatDate('2026-04-02')}`);
     expect(voided).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
   });

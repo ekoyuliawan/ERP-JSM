@@ -347,7 +347,7 @@ func TestUnreceivedBuktiPotongExportToExcelWithOneRowPerCustomerAndTheTotalPPh23
 		"Bukti Potong belum diterima",
 		"Per 15 April 2026",
 		"(Dinyatakan dalam Rupiah)",
-	}, adminEmail)
+	}, adminName)
 	want := []string{
 		"Pelanggan | Jumlah | 0–30 hari | 31–60 hari | 61–90 hari | Lebih dari 90 hari | Total PPh 23",
 		"DUA " + other.Name + " | 1 | 0.00 | 0.00 | 1,600,000.00 | 0.00 | 1,600,000.00",

@@ -19,8 +19,8 @@ func grantUser(t *testing.T, pool *pgxpool.Pool, email string, roles map[string]
 	t.Helper()
 	ctx := context.Background()
 	var userID string
-	err := pool.QueryRow(ctx, `INSERT INTO core_users (email, password_hash, created_at)
-		SELECT $1, password_hash, now() FROM core_users WHERE email = $2 RETURNING id`, email, adminEmail).Scan(&userID)
+	err := pool.QueryRow(ctx, `INSERT INTO core_users (email, name, password_hash, created_at)
+		SELECT $1, $1, password_hash, now() FROM core_users WHERE email = $2 RETURNING id`, email, adminEmail).Scan(&userID)
 	if err != nil {
 		t.Fatalf("create user %s: %v", email, err)
 	}
@@ -81,6 +81,7 @@ type companySettings struct {
 	UpdatedAt                  string  `json:"updated_at"`
 	UpdatedBy                  *struct {
 		Email string `json:"email"`
+		Name  string `json:"name"`
 	} `json:"updated_by"`
 }
 

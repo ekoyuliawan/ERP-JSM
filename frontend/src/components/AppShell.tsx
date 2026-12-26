@@ -192,7 +192,12 @@ export function AppShell() {
                           {
                             key: 'user',
                             type: 'group',
-                            label: me.data.email,
+                            label: (
+                              <div className={styles.account}>
+                                <div className={styles.accountName}>{me.data.name}</div>
+                                <div>{me.data.email}</div>
+                              </div>
+                            ),
                             children: [
                               {
                                 key: 'shortcuts',
@@ -220,11 +225,11 @@ export function AppShell() {
                         ref={userButton}
                         type="text"
                         shape="circle"
-                        aria-label={me.data.email}
-                        title={me.data.email}
+                        aria-label={me.data.name}
+                        title={me.data.name}
                       >
                         <Avatar aria-hidden className={styles.initial ?? ''}>
-                          {me.data.email.charAt(0).toUpperCase()}
+                          {Array.from(me.data.name)[0]?.toUpperCase()}
                         </Avatar>
                       </Button>
                     </Dropdown>

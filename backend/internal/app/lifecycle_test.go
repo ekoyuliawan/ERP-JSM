@@ -779,7 +779,7 @@ func TestTwoConcurrentPostsOfOneDocumentPostItExactlyOnce(t *testing.T) {
 	})
 }
 
-// trailView is a Document Trail as the suite compares it: each stamp as "email at RFC 3339" or ""
+// trailView is a Document Trail as the suite compares it: each stamp as "name at RFC 3339" or ""
 // while the action has not happened, and the entries by what they are.
 type trailView struct {
 	Created, Updated, Submitted, Posted, Voided string
@@ -789,7 +789,7 @@ type trailView struct {
 }
 
 func viewOf(trail finance.DocumentTrail) trailView {
-	stamp := func(at time.Time, by core.UserRef) string { return by.Email + " at " + at.UTC().Format(time.RFC3339) }
+	stamp := func(at time.Time, by core.UserRef) string { return by.Name + " at " + at.UTC().Format(time.RFC3339) }
 	optional := func(at *time.Time, by *core.UserRef) string {
 		if at == nil || by == nil {
 			return ""
@@ -821,7 +821,7 @@ func TestTheDocumentTrailRecordsWhoTookEachActionWhenAndTheEntriesItPosted(t *te
 			var clock atomic.Int64
 			at := func(hour int) string {
 				clock.Store(time.Date(2026, time.March, 15, hour, 0, 0, 0, time.UTC).UnixNano())
-				return apptest.AdminEmail + " at " + time.Unix(0, clock.Load()).UTC().Format(time.RFC3339)
+				return apptest.AdminName + " at " + time.Unix(0, clock.Load()).UTC().Format(time.RFC3339)
 			}
 			at(0)
 			in := instance{apptest.New(t, apptest.WithClock(func() time.Time { return time.Unix(0, clock.Load()).UTC() }))}

@@ -265,7 +265,7 @@ describe('Neraca Saldo tercetak', () => {
       'Neraca Saldo',
       '1 Maret 2026 s.d. 31 Maret 2026',
       '(Dinyatakan dalam Rupiah)',
-      'Dicetak 12 Desember 2026 09:05 oleh pembaca@jsm.co.id',
+      'Dicetak 12 Desember 2026 09:05 oleh Pembaca JSM',
     ]);
     expect(cells('1101', 'Kas')).toEqual([
       '1101 — Kas',

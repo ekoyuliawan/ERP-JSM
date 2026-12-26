@@ -39,7 +39,7 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 	}
 	checkKop(t, book.kop(t), []string{
 		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026", "(Dinyatakan dalam Rupiah)",
-	}, adminEmail)
+	}, adminName)
 	want := []string{
 		"Pos / Akun | 1 Januari 2026 s.d. 31 Maret 2026 | 1 Januari 2025 s.d. 31 Maret 2025",
 		"Pendapatan | 10,000,000.00 | 8,000,000.00",
@@ -78,7 +78,7 @@ func TestTheProfitAndLossExportsItsLinesFoldedUnderTheirReportLines(t *testing.T
 	checkKop(t, bpo.kop(t), []string{
 		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Laporan Laba Rugi", "1 Januari 2026 s.d. 31 Maret 2026", "(Dinyatakan dalam Rupiah)",
 		"Pusat Biaya BPO Business Process Outsourcing",
-	}, adminEmail)
+	}, adminName)
 	table := bpo.outline(t)
 	if table[0] != "Pos / Akun | 1 Januari 2026 s.d. 31 Maret 2026" || table[len(table)-1] != "Laba (Rugi) Bersih | 1,500,000.00" {
 		t.Errorf("BPO table starts %q and ends %q, want one column ending at 1,500,000.00", table[0], table[len(table)-1])
@@ -104,7 +104,7 @@ func TestTheBalanceSheetExportsItsGroupsSubtotalsAndTotals(t *testing.T) {
 	}
 	checkKop(t, book.kop(t), []string{
 		"PT Jaya Sentosa Makmur", "NPWP 0123456789012345", "Neraca", "Per 31 Maret 2027", "(Dinyatakan dalam Rupiah)",
-	}, adminEmail)
+	}, adminName)
 	want := []string{
 		"Pos / Akun | 31 Maret 2027 | 31 Desember 2026",
 		"Aset Lancar",

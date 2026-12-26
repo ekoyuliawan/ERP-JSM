@@ -2886,6 +2886,49 @@ test.describe('isian salah yang berfokus', () => {
   });
 });
 
+test.describe('nama User 100 karakter tanpa spasi', () => {
+  const name = 'W'.repeat(100);
+  const by = { ...user, name };
+  const instead = {
+    '/api/v1/me': { ...me, name },
+    [`/api/v1/sales-invoices/${posted.id}`]: {
+      ...posted,
+      trail: { ...posted.trail, created_by: by, updated_by: by, posted_by: by },
+    },
+  };
+
+  for (const width of [1200, 1024]) {
+    test(`tidak melebarkan menu akun dan Jejak Dokumen pada lebar ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(
+        page,
+        `/sales/invoices/${posted.id}`,
+        page.getByRole('heading', { level: 1 }),
+        instead,
+      );
+      await expect(page.getByText(name).first()).toBeVisible();
+      expect(await pageOverflow(page)).toBe(0);
+
+      await page.getByRole('button', { name }).click();
+
+      await expect(page.getByRole('menu')).toBeVisible();
+      await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('turun baris di kop cetakan', async ({ page }) => {
+    await open(page, '/print/finance/trial-balance', {
+      ...reportData.answers,
+      '/api/v1/me': { ...reportData.answers['/api/v1/me'], name },
+    });
+    await expect(page.getByText(name)).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+  });
+});
+
 // Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both
 // desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
 // since paper has one width. The pages and their answers are in visits.ts, and the last test holds

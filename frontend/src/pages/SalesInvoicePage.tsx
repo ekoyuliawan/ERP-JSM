@@ -226,7 +226,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
           ? undefined
           : text.taxInvoiceRecordedBy(
               formatDateTime(invoice.tax_invoice.recorded_at),
-              invoice.tax_invoice.recorded_by.email,
+              invoice.tax_invoice.recorded_by.name,
             ),
     },
   ];

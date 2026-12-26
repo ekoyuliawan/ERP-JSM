@@ -32,7 +32,7 @@ const taxInvoice: SalesInvoice['tax_invoice'] = {
   number,
   date: '2026-03-12',
   recorded_at: '2026-03-12T03:00:00Z',
-  recorded_by: { id: admin.id, email: admin.email },
+  recorded_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 function serve(invoice: SalesInvoice) {
@@ -144,7 +144,7 @@ describe('Catat Faktur Pajak', () => {
     expect(figure()).toHaveTextContent(number);
     expect(figure()).toHaveTextContent(formatDate('2026-03-12'));
     expect(screen.getByText(text.taxInvoiceRecordedLabel).nextElementSibling).toHaveTextContent(
-      text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.email),
+      text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.name),
     );
     // The button that opened the dialog is gone with the first record: the focus stays in the page.
     expect(screen.getByRole('main')).toHaveFocus();
