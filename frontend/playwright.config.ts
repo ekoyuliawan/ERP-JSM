@@ -10,6 +10,8 @@ const cloud = process.env.CLAUDE_CODE_REMOTE === 'true';
 
 export default defineConfig({
   testDir: 'e2e',
+  // The NVDA tasks need Windows and their own config (playwright.nvda.config.ts).
+  testIgnore: 'nvda/**',
   // pages.spec.ts holds nearly every test: without this, one file is one worker and one CI shard.
   fullyParallel: true,
   forbidOnly: true,
