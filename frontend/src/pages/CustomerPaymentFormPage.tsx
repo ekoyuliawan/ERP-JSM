@@ -12,7 +12,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { Forbidden } from '../components/Forbidden';
+import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
@@ -24,16 +24,17 @@ import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
-import { Loading, Unavailable } from '../components/Unavailable';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useFollowingCash } from '../hooks/useFollowingCash';
-import { useDocumentFormOptions, useSourceDocument } from '../hooks/useSourceDocument';
+import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   CustomerPayment,
   CustomerPaymentFormOptions,
   CustomerPaymentInput,
+  OpenInvoice,
+  SalesInvoice,
 } from '../lib/api/client';
 import {
   type CustomerPaymentValues,
@@ -57,7 +58,6 @@ import {
   withheldOf,
   withheldTotal,
 } from '../lib/customerPaymentForm';
-import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
 import { formatDate, isDate, today } from '../lib/dates';
 import { lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
@@ -68,13 +68,7 @@ import {
   parseAmount,
   subtractAmounts,
 } from '../lib/money';
-import { documentFailure } from '../lib/queryState';
-import {
-  customerPayments,
-  cycleText,
-  documentPermission,
-  salesInvoices,
-} from '../lib/sourceDocuments';
+import { customerPayments, documentPermission, salesInvoices } from '../lib/sourceDocuments';
 import { SelectInput } from '../components/SelectInput';
 
 const text = messages.customerPayments;
@@ -590,30 +584,28 @@ function SourceNotice({
   message: string;
 }) {
   const { token } = theme.useToken();
+  // Kept as the form opened with it: choices loaded again later do not refill the form.
+  const [said] = useState({ filled, message });
   return (
     <Alert
-      type={filled ? 'info' : 'warning'}
+      type={said.filled ? 'info' : 'warning'}
       showIcon
       style={{ marginBottom: token.marginMD }}
-      title={message}
+      title={said.message}
       action={<Link {...salesInvoices.routes.detail(invoiceId)}>{text.openSource}</Link>}
     />
   );
 }
 
 /**
- * The form of a Penerimaan Pelanggan opened from a Faktur Penjualan: it waits for that invoice, the
- * choices and the Pelanggan's open invoices as read after this page opened, as the form reads its
- * values only once.
+ * The form of a Penerimaan Pelanggan opened from a Faktur Penjualan, filled from that invoice and
+ * the Pelanggan's open invoices.
  */
 function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
   const source = useSourceDocument(salesInvoices, invoiceId);
-  const options = useDocumentFormOptions(customerPayments, customerPaymentFormApi.fetchOptions);
   // The day of the receipt, the same for its date and for the invoices asked for.
   const [day] = useState(today);
   const open = useOpenInvoices(source.data?.customer.id ?? '', day);
-  const sourceError = useLoadFailure(source);
-  const openError = useLoadFailure(open);
   const [follows, setFollows] = useState(true);
   const cashFollows = useMemo(
     () => ({
@@ -624,72 +616,25 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
     }),
     [follows, invoiceId],
   );
-  const openedFrom = { to: salesInvoices.routes.detail(invoiceId), backLabel: text.backToSource };
-  // Kept from the moment the form opens: a load that fails or changes afterwards says nothing.
-  const [prefill, setPrefill] = useState<ReturnType<typeof customerPaymentFrom>>();
-  if (prefill === undefined) {
-    if (source.error instanceof PermissionDeniedError) {
-      return <Forbidden />;
-    }
-    // A query with data keeps an earlier failure while it loads again for this page.
-    const lost = source.data !== undefined && !source.isFetchedAfterMount ? null : sourceError;
-    const unlisted = open.data !== undefined && !open.isFetchedAfterMount ? null : openError;
-    const failure =
-      lost !== null
-        ? documentFailure(lost, source, {
-            notFound: text.sourceNotFound,
-            loadFailed: text.sourceLoadFailed,
-          })
-        : unlisted !== null
-          ? { message: text.openInvoicesFailed, retry: [open] }
-          : undefined;
-    if (failure !== undefined) {
-      // An invoice that is gone has no page to go back to.
-      const back =
-        lost instanceof NotFoundError
-          ? {
-              to: customerPayments.routes.list,
-              backLabel: cycleText(customerPayments).backToList,
-            }
-          : openedFrom;
-      return (
-        <Unavailable
-          title={text.newTitle}
-          framed
-          message={failure.message}
-          retry={failure.retry}
-          back={back.to}
-          backLabel={back.backLabel}
-        />
-      );
-    }
-    if (!source.isFetchedAfterMount || !options.isFetchedAfterMount || !open.isFetchedAfterMount) {
-      return <Loading title={text.newTitle} framed />;
-    }
-    if (source.data !== undefined && open.data !== undefined && options.data !== undefined) {
-      setPrefill(
-        customerPaymentFrom(
-          source.data,
-          options.data.customers,
-          open.data,
-          day,
-          options.data.currency.minor_unit,
-        ),
-      );
-    }
-  }
-  // Without the choices, the form itself says they failed to load and offers to try again.
+  const filledFrom = (
+    { invoice, invoices }: { invoice: SalesInvoice; invoices: OpenInvoice[] },
+    { customers, currency }: CustomerPaymentFormOptions,
+  ) => customerPaymentFrom(invoice, customers, invoices, day, currency.minor_unit);
   return (
     <CashFollows value={cashFollows}>
-      <DocumentFormPage
-        form={{
-          ...customerPaymentForm,
-          ...(prefill !== undefined && { defaults: () => prefill.values }),
-          openedFrom,
-          notice: prefill !== undefined && (
-            <SourceNotice invoiceId={invoiceId} {...prefill.notice} />
-          ),
+      <FilledDocumentForm
+        form={customerPaymentForm}
+        openedFrom={{
+          to: salesInvoices.routes.detail(invoiceId),
+          backLabel: text.backToSource,
         }}
+        source={{ query: source, notFound: text.sourceNotFound, loadFailed: text.sourceLoadFailed }}
+        list={{ query: open, loadFailed: text.openInvoicesFailed }}
+        fill={() => source.data && open.data && { invoice: source.data, invoices: open.data }}
+        values={(from, options) => filledFrom(from, options).values}
+        notice={(from, options) => (
+          <SourceNotice invoiceId={invoiceId} {...filledFrom(from, options).notice} />
+        )}
       />
     </CashFollows>
   );
