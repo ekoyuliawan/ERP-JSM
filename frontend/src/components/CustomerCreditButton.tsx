@@ -20,6 +20,7 @@ import type { CreditSource, Customer, CustomerCredit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { ReadValue } from './ReadValue';
 import { textColumn } from './listColumns';
 import { LoadFailed } from './LoadFailed';
 import { rowActionClass, wholeClass } from './pageTable';
@@ -81,9 +82,9 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
     <Flex vertical gap={token.margin}>
       <Descriptions column={1} size="small">
         <Descriptions.Item label={text.creditAvailableLabel}>
-          <output aria-label={text.creditAvailableLabel}>
+          <ReadValue aria-label={text.creditAvailableLabel}>
             {formatAmount(credit.available, minorUnit)}
-          </output>
+          </ReadValue>
         </Descriptions.Item>
       </Descriptions>
       <div ref={scrollRegion}>
