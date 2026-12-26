@@ -1,5 +1,6 @@
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
-import { ConfigProvider, Empty, Flex } from 'antd';
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
+import { ConfigProvider, Empty, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { frameTheme } from '../theme';
@@ -60,19 +61,26 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
   );
 }
 
-/** What stands where there is nothing to show: nothing yet, or nothing the filters let through. */
-export function NoData({ filtered, children }: { filtered: boolean; children: ReactNode }) {
+interface NoDataProps {
+  filtered?: boolean;
+  /** Inside a control, such as the choices of a select, where it keeps less room around it. */
+  small?: boolean;
+  children?: ReactNode;
+}
+
+/**
+ * What stands where there is nothing to show: nothing yet, or nothing the filters let through. One
+ * icon of the theme's, not AntD's drawing, whose shadow this theme paints black.
+ */
+export function NoData({ filtered = false, small = false, children }: NoDataProps) {
+  const { token } = theme.useToken();
+  const Icon = filtered ? FunnelIcon : TrayIcon;
   return (
     <Empty
       // AntD keeps the height of its drawing, which the one icon leaves mostly blank.
-      {...(filtered && { styles: { image: { height: 'auto' } } })}
-      image={
-        filtered ? (
-          <FunnelIcon aria-hidden size="1em" className={styles.filtered} />
-        ) : (
-          Empty.PRESENTED_IMAGE_SIMPLE
-        )
-      }
+      styles={{ image: { height: 'auto' } }}
+      {...(small && { style: { marginBlock: token.marginXS } })}
+      image={<Icon aria-hidden size="1em" className={styles.emptyIcon} />}
       description={children}
     />
   );

@@ -22,6 +22,7 @@ import {
   pageOverflow,
   printInArial,
   rowSlack,
+  busy,
 } from './browser.ts';
 import {
   type Schemas,
@@ -2417,7 +2418,7 @@ test.describe('Beranda', () => {
   /** Beranda with every part loaded: the last line of each is on screen. */
   async function openHome(page: Page, instead: Record<string, unknown> = {}) {
     await openAt(page, '/', page.getByRole('heading', { level: 1 }), instead);
-    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+    await expect(page.locator(busy)).toHaveCount(0);
   }
   const problems = async (page: Page) => ({
     overflow: await pageOverflow(page),
@@ -2514,7 +2515,7 @@ test.describe('Beranda', () => {
     });
     await page.getByRole('link', { name: text.unreceivedCertificates }).click();
     await expect(page.getByRole('row')).not.toHaveCount(0);
-    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+    await expect(page.locator(busy)).toHaveCount(0);
     await expect(
       page.getByRole('heading', { name: messages.withholdingCertificates.reportTitle }),
     ).toBeInViewport();
@@ -2541,7 +2542,7 @@ test.describe('master', () => {
   ) => {
     await page.setViewportSize({ width, height: 800 });
     await openAt(page, path, title(page), instead);
-    await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+    await expect(page.locator(busy)).toHaveCount(0);
   };
   const violations = async (page: Page) =>
     (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations;
@@ -2956,7 +2957,7 @@ test.describe('setiap halaman', () => {
       for (const width of widths) {
         await page.setViewportSize({ width, height: 800 });
         await expect(loaded).toBeVisible();
-        await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+        await expect(page.locator(busy)).toHaveCount(0);
         await page.evaluate(() => document.fonts.ready);
         // The page is what it shows when loaded, not why it could not be.
         await expect(page.locator('.ant-alert-error, .ant-result')).toHaveCount(0);
@@ -2988,7 +2989,7 @@ test.describe('setiap halaman', () => {
       await page.setViewportSize({ width: paper.landscape, height: 800 });
       await open(page, path, worst);
       await expect(page.locator('td').first()).toBeVisible();
-      await expect(page.locator('.ant-spin-spinning')).toHaveCount(0);
+      await expect(page.locator(busy)).toHaveCount(0);
       await printInArial(page);
       await page.emulateMedia({ media: 'print' });
       const landscape = (await page.locator('style').allTextContents()).some((css) =>
@@ -3005,18 +3006,23 @@ test.describe('setiap halaman', () => {
     });
   }
 
-  test('Coba lagi di halaman cetak yang gagal tidak ikut tercetak', async ({ page }) => {
-    // With no fixture for the report, its load fails.
-    await open(page, '/print/finance/trial-balance', {
-      '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+  // With no fixture for what it prints, its load fails: a report, then a Source Document.
+  for (const path of [
+    '/print/finance/trial-balance',
+    '/print/sales/invoices/0190f1d2-0000-7000-8000-000000000999',
+  ]) {
+    test(`Coba lagi di ${path} yang gagal tidak ikut tercetak`, async ({ page }) => {
+      await open(page, path, {
+        '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
+      });
+      const retry = page.getByRole('button', { name: messages.retry });
+      await expect(retry).toBeVisible();
+
+      await page.emulateMedia({ media: 'print' });
+
+      await expect(retry).toBeHidden();
     });
-    const retry = page.getByRole('button', { name: messages.retry });
-    await expect(retry).toBeVisible();
-
-    await page.emulateMedia({ media: 'print' });
-
-    await expect(retry).toBeHidden();
-  });
+  }
 
   test('daftar halaman di atas sama dengan rute aplikasi', () => {
     const router = readFileSync(new URL('../src/router.tsx', import.meta.url), 'utf8');

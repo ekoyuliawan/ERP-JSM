@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Spin, Typography } from 'antd';
+import { Typography } from 'antd';
 
 import { useReceivablesAging } from '../hooks/useReports';
 import { ageGroups, creditDeduction } from '../lib/aging';
@@ -10,7 +10,7 @@ import { formatStatementAmount, isPositive, sumAmounts, wholePercentOf } from '.
 import { Amount } from './Amount';
 import styles from './Home.module.css';
 import { HomeSection } from './HomeSection';
-import { LoadedContent } from './LoadedContent';
+import { LoadedData } from './LoadedContent';
 
 const text = messages.home;
 const aged = messages.receivablesAging;
@@ -22,9 +22,9 @@ export function AgingSummary() {
   const query = useReceivablesAging({ as_of: today() });
   return (
     <HomeSection title={text.aging} more={<Link to={report}>{text.openAging}</Link>}>
-      <LoadedContent message={text.agingLoadFailed} query={query}>
-        {() => (query.data === undefined ? <Spin /> : <Figures report={query.data} />)}
-      </LoadedContent>
+      <LoadedData message={text.agingLoadFailed} query={query}>
+        {(report) => <Figures report={report} />}
+      </LoadedData>
     </HomeSection>
   );
 }

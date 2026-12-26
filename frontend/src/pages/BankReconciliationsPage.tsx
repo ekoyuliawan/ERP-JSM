@@ -7,6 +7,7 @@ import { BankReconciliationStatusLabel } from '../components/BankReconciliationS
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
+import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -137,16 +138,14 @@ function BankReconciliationList() {
       <ListContent message={text.loadFailed} query={query}>
         {(shown) => (
           <Table<BankReconciliationSummary>
-            {...shown}
+            {...tableContent(
+              shown,
+              <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>,
+            )}
             rowKey="id"
             columns={columns(minorUnit)}
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
-            locale={{
-              emptyText: (
-                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
-              ),
-            }}
             pagination={{
               current: search.page,
               pageSize: bankReconciliationPageSize,

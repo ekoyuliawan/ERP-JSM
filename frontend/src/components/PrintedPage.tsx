@@ -13,6 +13,10 @@ interface PrintedPageProps {
   children: ReactNode;
 }
 
+/** Nothing on paper is there to be clicked, such as Coba lagi. */
+const noButtonsOnPaper = (root: string) =>
+  `@media print { .${root} button { display: none !important; } }`;
+
 /**
  * A page laid out for the browser's print dialog, which also saves it as a PDF: A4 pages
  * numbered in their margin, a Cetak button that is not printed, and nothing of the
@@ -37,8 +41,7 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
       }
     }
     @media print { .printed-report-controls { display: none !important; } }
-    /* Nor is anything else there to be clicked, such as Coba lagi. */
-    @media print { .printed-report button { display: none !important; } }
+    ${noButtonsOnPaper('printed-report')}
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
@@ -91,7 +94,8 @@ export function PrintedName({ children }: { children: ReactNode }) {
 export function PrintedNotice({ title, children }: { title: string; children: ReactNode }) {
   const { token } = theme.useToken();
   return (
-    <div style={{ padding: token.paddingLG }}>
+    <div className="printed-notice" style={{ padding: token.paddingLG }}>
+      <style>{noButtonsOnPaper('printed-notice')}</style>
       <h1 style={{ fontSize: token.fontSizeHeading4, marginTop: 0 }}>{title}</h1>
       {children}
     </div>

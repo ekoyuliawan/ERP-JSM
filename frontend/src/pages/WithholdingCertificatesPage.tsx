@@ -10,6 +10,7 @@ import { DateFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
+import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
@@ -283,7 +284,12 @@ function WithholdingCertificates() {
           {(shown) => (
             <div ref={scrollRegion}>
               <Table<WithholdingCertificate>
-                {...shown}
+                {...tableContent(
+                  shown,
+                  <NoData filtered={isWithholdingFiltered(search)}>
+                    {isWithholdingFiltered(search) ? text.emptyFiltered : text.empty}
+                  </NoData>,
+                )}
                 rowKey="id"
                 columns={columns(query.data?.currency.minor_unit ?? 0)}
                 // Its eight columns turn their heads to a second line before the table scrolls.
@@ -310,13 +316,6 @@ function WithholdingCertificates() {
                     }),
                   },
                 })}
-                locale={{
-                  emptyText: (
-                    <NoData filtered={isWithholdingFiltered(search)}>
-                      {isWithholdingFiltered(search) ? text.emptyFiltered : text.empty}
-                    </NoData>
-                  ),
-                }}
                 pagination={{
                   current: search.page,
                   pageSize: withholdingCertificatePageSize,

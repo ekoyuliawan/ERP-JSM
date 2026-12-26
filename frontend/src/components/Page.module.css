@@ -28,8 +28,8 @@
   flex-direction: column;
 }
 
-/* The one icon standing for "nothing matches" is drawn as large as the drawing for "nothing yet". */
-.filtered {
+/* The one icon standing for nothing to show. */
+.emptyIcon {
   font-size: var(--ant-font-size-heading-4);
   color: var(--ant-color-text-secondary);
 }

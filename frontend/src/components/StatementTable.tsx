@@ -81,7 +81,8 @@ function tableRows(rows: StatementSourceRow[], opened: ReadonlySet<string>): Tab
 interface StatementTableProps {
   /** The statement's title, which names the box the table scrolls in. */
   title: string;
-  rows: StatementSourceRow[];
+  /** Undefined while there is no report to show. */
+  rows: StatementSourceRow[] | undefined;
   minorUnit: number;
   amountTitle: string;
   /** Title of the comparative column; without it there is no such column. */
@@ -109,7 +110,7 @@ export function StatementTable({
 }: StatementTableProps) {
   const { token } = theme.useToken();
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());
-  const opened = printed ? new Set(rows.map((row) => row.code)) : chosen;
+  const opened = printed ? new Set(rows?.map((row) => row.code)) : chosen;
   const toggle = (key: string) => {
     setChosen((prev) => {
       const next = new Set(prev);
@@ -214,7 +215,7 @@ export function StatementTable({
       printed={printed}
       rowKey="key"
       columns={columns}
-      dataSource={tableRows(rows, opened)}
+      dataSource={rows === undefined ? undefined : tableRows(rows, opened)}
       loading={loading}
       // Laporan Laba Rugi ends on a subtotal of its own, which is its final total.
       rowClassName={(row) =>

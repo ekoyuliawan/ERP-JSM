@@ -9,7 +9,7 @@ import { type Page, chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 
 import config from '../playwright.config.ts';
-import { still } from './browser.ts';
+import { busy, still } from './browser.ts';
 import { healthy } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
 import { type Visit, visits } from './visits.ts';
@@ -166,7 +166,7 @@ async function serve(page: Page, state: string | undefined, bodyFor: (path: stri
 
 /**
  * Waits until nothing has been asked for a while, longer than the second before a failed read is
- * tried again, and nothing spins, unless the page is meant to be loading.
+ * tried again, and nothing is still on its way, unless the page is meant to be loading.
  */
 async function settle(page: Page, seen: { asked: number }, state: string | undefined) {
   const deadline = Date.now() + 30_000;
@@ -174,7 +174,7 @@ async function settle(page: Page, seen: { asked: number }, state: string | undef
   for (;;) {
     await page.waitForTimeout(100);
     const quiet = Date.now() - seen.asked >= 1500;
-    if (quiet && (state === 'memuat' || (await page.locator('.ant-spin-spinning').count()) === 0)) {
+    if (quiet && (state === 'memuat' || (await page.locator(busy).count()) === 0)) {
       break;
     }
     if (Date.now() > deadline) {

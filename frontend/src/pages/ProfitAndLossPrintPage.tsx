@@ -42,9 +42,9 @@ function ProfitAndLossPrint() {
     <StatementTable
       title={text.profitAndLossTitle}
       printed
-      rows={data?.rows ?? []}
+      rows={data?.rows}
       minorUnit={data?.currency.minor_unit ?? 0}
-      amountTitle={data === undefined ? '' : formatRange(data)}
+      amountTitle={formatRange(data ?? range)}
       comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
       loading={loading}
     />

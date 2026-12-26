@@ -163,7 +163,7 @@ export function ReceivablesAgingTable({
       columns={columns(minorUnit, printed)}
       dataSource={data === undefined ? undefined : rowsOf(data)}
       loading={loading}
-      locale={{ emptyText: text.empty }}
+      emptyText={text.empty}
       summary={() => {
         if (data === undefined || data.customers.length === 0) {
           return null;

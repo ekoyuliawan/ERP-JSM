@@ -6,6 +6,9 @@ import { type Locator, type Page, type Route, expect } from '@playwright/test';
 import { healthy, huge, today, unbroken } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
 
+/** What a page shows while something is still on its way: a spinner, or rows in outline. */
+export const busy = '.ant-spin-spinning, .ant-skeleton';
+
 /** Answers the API; a request without an answer here fails the page loudly. */
 export async function answer(target: Pick<Page, 'route'>, instead: Record<string, unknown>) {
   await target.route(

@@ -97,7 +97,7 @@ export function UnreceivedWithholdingCertificatesTable({
       columns={columns(minorUnit)}
       dataSource={data?.rows}
       loading={loading}
-      locale={{ emptyText: text.reportEmpty }}
+      emptyText={text.reportEmpty}
       summary={() =>
         data === undefined || data.rows.length === 0 ? null : (
           <Table.Summary fixed>
