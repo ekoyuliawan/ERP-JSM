@@ -33,7 +33,7 @@ import {
   salesInvoice,
 } from '../test/documents';
 import { reconnectAndSettle } from '../test/reconnect';
-import { renderApp } from '../test/renderApp';
+import { reloadApp, renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
 const conflict = {
@@ -357,6 +357,36 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));
     expect(within(announcements()[0] ?? window.document.body).queryAllByRole('img')).toEqual([]);
+  });
+
+  it('mengatakan Draf sudah dihapus di daftar, sekali saja', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(
+        `${window.location.origin}${api}/:id`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = userEvent.setup();
+    const { unmount } = renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+
+    const said = `${document.label} ${fixtures.draft().draft_code} sudah dihapus.`;
+    const message = await screen.findByText(said);
+    const region = message.closest('[role="status"]');
+    await waitFor(() => {
+      expect(region).toHaveFocus();
+    });
+    expect(window.location.pathname).toBe(page);
+
+    unmount();
+    reloadApp();
+    await screen.findByRole('table');
+    expect(screen.queryByText(said)).not.toBeInTheDocument();
   });
 
   it('mengumumkan setiap aksi yang berhasil dan memindahkan fokus ke pesannya', async () => {
@@ -805,12 +835,64 @@ describe('Siklus Source Document', () => {
     await askByKeyboard(user, remove);
     await approveByKeyboard(user);
 
-    // The button left with its document: the focus stays in the page, now the list.
+    // The button left with its document: the focus is on what the list says about it.
     await waitFor(() => {
       expect(window.location.pathname).toBe(page);
-      expect(screen.getByRole('main')).toHaveFocus();
+      expect(
+        screen
+          .getByText(`${document.label} ${draft_code} sudah dihapus.`)
+          .closest('[role="status"]'),
+      ).toHaveFocus();
     });
     expect(deletes).toEqual([id]);
+  });
+
+  it.each([
+    {
+      way: 'filter diganti',
+      change: async (user: UserEvent) => {
+        await user.click(
+          screen.getByRole('combobox', {
+            name: messages.sourceDocument(document.label).statusLabel,
+          }),
+        );
+        await user.click(await screen.findByTitle(messages.documentStatus.POSTED));
+      },
+    },
+    {
+      way: 'halaman daftar diganti',
+      change: async (user: UserEvent) => {
+        await user.click(within(screen.getByTitle('2')).getByRole('button'));
+      },
+    },
+  ])('membuang pesan Draf dihapus begitu $way', async ({ change }) => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(
+        `${window.location.origin}${api}/:id`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.get(`${window.location.origin}${api}`, () =>
+        HttpResponse.json({
+          items: [{ ...manualJournal.draft(), total_debit: '0' }],
+          total: 60,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+    const said = `${document.label} ${draft_code} sudah dihapus.`;
+    await screen.findByText(said);
+    await screen.findByRole('link', { name: draft_code });
+
+    await change(user);
+
+    await waitFor(() => {
+      expect(screen.queryByText(said)).not.toBeInTheDocument();
+    });
   });
 
   it('memindahkan fokus ke pesan gagal bila tombolnya hilang sesudah Hapus Draf ditolak', async () => {

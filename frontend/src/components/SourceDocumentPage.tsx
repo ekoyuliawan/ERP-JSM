@@ -247,7 +247,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     await remove.mutateAsync(version);
     // Not awaited: the confirmation gives the focus back to the button first, and the page
     // then keeps it as the document leaves.
-    void navigate(document.routes.list);
+    void navigate({ ...document.routes.list, state: { notice: text.deleted(current.draft_code) } });
   };
 
   const startVoid = () => {

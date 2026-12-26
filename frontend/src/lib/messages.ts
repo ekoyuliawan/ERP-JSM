@@ -113,6 +113,7 @@ export const messages = {
     deleteConfirm: (code: string) => `Hapus ${label} ${code}?`,
     deleteHelp: 'Draf dan seluruh barisnya dihapus permanen.',
     confirmDelete: 'Ya, hapus',
+    deleted: (code: string) => `${label} ${code} sudah dihapus.`,
     draftSaved: `Draf ${label} tersimpan.`,
     submitted: `${label} sudah diajukan.`,
     posted: (number: string) => `${label} sudah diposting dengan nomor ${number}.`,

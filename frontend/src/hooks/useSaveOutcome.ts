@@ -29,10 +29,13 @@ function useArrivalState<Key extends 'saveOutcome' | 'notice'>(key: Key) {
   return arrived;
 }
 
-/** The notice the page that led here left. */
-export function useArrivalNotice(): string | undefined {
-  const [notice] = useArrivalState('notice');
-  return notice;
+/** The notice the page that led here left, until `forget` is called. */
+export function useArrivalNotice() {
+  const [notice, setNotice] = useArrivalState('notice');
+  const forget = useCallback(() => {
+    setNotice(undefined);
+  }, [setNotice]);
+  return { notice, forget };
 }
 
 /** What the form that led to this page saved, until `forget` is called. */
