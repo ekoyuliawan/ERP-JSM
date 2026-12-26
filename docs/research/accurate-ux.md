@@ -662,7 +662,7 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Syarat pembayaran dan jatuh tempo otomatis | Adopsi (Payment Term) | Ada (#145); di form jatuh tempo selalu mengikuti Termin (#329) | selesai |
 | Piutang awal per faktur lama | Adaptasi (Opening Receivable) | Ada (Saldo Awal Piutang) | selesai |
 | Prasyarat Void terlihat sebelum aksi | Lampaui | Ada untuk Faktur Penjualan (dialog menyebut dokumen penghalang); dokumen lain ditolak server | dokumen lain: belum dijadwalkan |
-| Pengguna dan Akses Grup | belum dinilai | User, Role, dan Permission ada; layar mengelolanya dan ganti password belum | belum dijadwalkan |
+| Pengguna dan Akses Grup | belum dinilai | User, Role, dan Permission ada; layar mengelolanya dan ganti password belum | #390 |
 | Kode transaksi Faktur Pajak dari Tax Code | Lampaui | Belum (nomor Faktur Pajak dicatat manual) | belum dijadwalkan |
 | Kode objek PPh 23 di Kode Pajak | Adopsi | Belum | belum dijadwalkan |
 | Batas kredit dan umur piutang Pelanggan | Adopsi | Belum | belum dijadwalkan |
