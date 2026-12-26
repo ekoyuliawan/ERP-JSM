@@ -38,17 +38,6 @@ function ProfitAndLossPrint() {
     return <Forbidden />;
   }
   const data = rangeValid ? report.data : undefined;
-  const table = (loading: boolean) => (
-    <StatementTable
-      title={text.profitAndLossTitle}
-      printed
-      rows={data?.rows}
-      minorUnit={data?.currency.minor_unit ?? 0}
-      amountTitle={formatRange(data ?? range)}
-      comparativeTitle={data?.comparative == null ? undefined : formatRange(data.comparative)}
-      loading={loading}
-    />
-  );
   return (
     <PrintedReport
       title={text.profitAndLossTitle}
@@ -57,13 +46,24 @@ function ProfitAndLossPrint() {
       currencyCode={data?.currency.code}
       orientation="portrait"
     >
-      {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
       {rangeValid ? (
         <LoadedContent message={text.loadFailed} query={report}>
-          {table}
+          {(loading) => (
+            <StatementTable
+              title={text.profitAndLossTitle}
+              printed
+              rows={data?.rows}
+              minorUnit={data?.currency.minor_unit ?? 0}
+              amountTitle={formatRange(data ?? range)}
+              comparativeTitle={
+                data?.comparative == null ? undefined : formatRange(data.comparative)
+              }
+              loading={loading}
+            />
+          )}
         </LoadedContent>
       ) : (
-        table(report.isFetching)
+        <Alert type="warning" showIcon title={text.invalidRange} />
       )}
     </PrintedReport>
   );

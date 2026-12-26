@@ -1,4 +1,5 @@
-import { Button, Flex, Form, Input, theme } from 'antd';
+import { Button, ConfigProvider, Flex, Form, Input, theme } from 'antd';
+import idID from 'antd/locale/id_ID';
 import { type ReactNode, useCallback } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
@@ -19,10 +20,30 @@ const text = messages.password;
 const idPrefix = 'password';
 const requirementsId = `${idPrefix}-requirements`;
 
+/** AntD names the eye button from the locale alone, the same for every password input. */
+function toggleLocale(field: string) {
+  return { ...idID, global: { ...idID.global, show: text.show(field), hide: text.hide(field) } };
+}
+
 const inputs = [
-  { name: 'current_password', label: text.current, autoComplete: 'current-password' },
-  { name: 'new_password', label: text.new, autoComplete: 'new-password' },
-  { name: 'repeat_password', label: text.repeat, autoComplete: 'new-password' },
+  {
+    name: 'current_password',
+    label: text.current,
+    autoComplete: 'current-password',
+    locale: toggleLocale(text.currentToggle),
+  },
+  {
+    name: 'new_password',
+    label: text.new,
+    autoComplete: 'new-password',
+    locale: toggleLocale(text.newToggle),
+  },
+  {
+    name: 'repeat_password',
+    label: text.repeat,
+    autoComplete: 'new-password',
+    locale: toggleLocale(text.repeatToggle),
+  },
 ] as const;
 
 interface ChangePasswordFormProps {
@@ -78,7 +99,7 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
           onFinish={() => void onSubmit()}
           noValidate
         >
-          {inputs.map(({ name, label, autoComplete }) => {
+          {inputs.map(({ name, label, autoComplete, locale }) => {
             const id = `${idPrefix}-${name}`;
             const described = name === 'new_password';
             return (
@@ -93,24 +114,26 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
                 extra={described ? <span id={requirementsId}>{text.requirements}</span> : undefined}
               >
                 {(field, describedBy) => (
-                  <Input.Password
-                    {...field}
-                    {...describedBy}
-                    aria-describedby={
-                      [described && requirementsId, describedBy['aria-describedby']]
-                        .filter(Boolean)
-                        .join(' ') || undefined
-                    }
-                    id={id}
-                    autoComplete={autoComplete}
-                    onChange={(event) => {
-                      field.onChange(event);
-                      // The repeat is judged against this: its complaint goes once it is met.
-                      if (described && getFieldState('repeat_password').invalid) {
-                        void trigger('repeat_password');
+                  <ConfigProvider locale={locale}>
+                    <Input.Password
+                      {...field}
+                      {...describedBy}
+                      aria-describedby={
+                        [described && requirementsId, describedBy['aria-describedby']]
+                          .filter(Boolean)
+                          .join(' ') || undefined
                       }
-                    }}
-                  />
+                      id={id}
+                      autoComplete={autoComplete}
+                      onChange={(event) => {
+                        field.onChange(event);
+                        // The repeat is judged against this: its complaint goes once it is met.
+                        if (described && getFieldState('repeat_password').invalid) {
+                          void trigger('repeat_password');
+                        }
+                      }}
+                    />
+                  </ConfigProvider>
                 )}
               </FormField>
             );

@@ -76,6 +76,18 @@ describe('dialog ganti password', () => {
     }
   });
 
+  it('menamai tiap tombol mata menurut isiannya, sebelum dan sesudah ditekan', async () => {
+    server.use(signedIn, healthy);
+    const { user, dialog } = await openDialog();
+
+    for (const name of ['password lama', 'password baru', 'ulangan password baru']) {
+      await user.click(within(dialog).getByRole('button', { name: `Tampilkan ${name}` }));
+      expect(
+        within(dialog).getByRole('button', { name: `Sembunyikan ${name}` }),
+      ).toBeInTheDocument();
+    }
+  });
+
   it('mengirim password lama dan baru, mengatakan berhasil, dan kembali ke tombol akun', async () => {
     const sent = accepting();
     const { user, account, dialog, fill } = await openDialog();

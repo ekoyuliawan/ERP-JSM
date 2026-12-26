@@ -279,6 +279,8 @@ describe('laporan', () => {
   it.each([
     ['/finance/profit-and-loss', text.profitAndLossTitle],
     ['/finance/trial-balance', text.trialBalanceTitle],
+    ['/print/finance/profit-and-loss', text.profitAndLossTitle],
+    ['/print/finance/trial-balance', text.trialBalanceTitle],
   ])('tidak menampilkan tabel untuk rentang terbalik di %s', async (path, title) => {
     server.use(signedInAs(admin), options);
     renderApp(`${path}?date_from=2026-03-31&date_to=2026-03-01`);
