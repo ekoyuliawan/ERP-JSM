@@ -7,6 +7,7 @@ import { Forbidden } from '../components/Forbidden';
 import { FormColumn } from '../components/FormColumn';
 import { LoadedData } from '../components/LoadedContent';
 import { Page } from '../components/Page';
+import { ReloadableConflict } from '../components/ReloadableConflict';
 import { RequirePermission } from '../components/RequirePermission';
 import { FailureMessage } from '../components/FailureMessage';
 import { SaveErrors } from '../components/SaveErrors';
@@ -17,7 +18,11 @@ import { useAccountMappings, useUpdateAccountMapping } from '../hooks/useAccount
 import { useMe } from '../hooks/useAuth';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { AccountMapping, AccountMappingCode, AccountRef } from '../lib/api/client';
-import { AccountMappingLockedError, PermissionDeniedError } from '../lib/api/errors';
+import {
+  AccountMappingLockedError,
+  PermissionDeniedError,
+  VersionConflictError,
+} from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 
@@ -36,12 +41,28 @@ function AccountMappingsContent() {
   const { token } = theme.useToken();
   const me = useMe();
   const query = useAccountMappings();
-  const mutation = useUpdateAccountMapping();
-  // What was chosen and not yet saved, of one version of each mapping: newer data starts over.
-  const [choices, setChoices] = useState<ReadonlyMap<string, string>>(new Map());
-  const versionKey = ({ code, version }: AccountMapping) => `${code}@${String(version)}`;
+  // What was chosen and not yet saved, with the version each choice started from: newer data does
+  // not take its place, and saving it over someone else's change is reported as a conflict.
+  const [choices, setChoices] = useState<ReadonlyMap<AccountMappingCode, Choice>>(new Map());
+  const mutation = useUpdateAccountMapping((saved) => {
+    // What was chosen while this save ran starts from what it saved.
+    setChoices((current) => {
+      const choice = current.get(saved.code);
+      return choice === undefined
+        ? current
+        : new Map(current).set(saved.code, { ...choice, version: saved.version });
+    });
+  });
+  // A choice the server now holds, saved here or elsewhere, is no longer unsaved.
+  const settled = (query.data ?? []).filter((mapping) => {
+    const choice = choices.get(mapping.code);
+    return choice !== undefined && choice.accountId === mapping.account?.id;
+  });
+  if (settled.length > 0) {
+    setChoices((current) => without(current, ...settled.map(({ code }) => code)));
+  }
   const chosenFor = (mapping: AccountMapping) =>
-    choices.get(versionKey(mapping)) ?? mapping.account?.id ?? null;
+    choices.get(mapping.code)?.accountId ?? mapping.account?.id ?? null;
   // A refused read takes the page, and what was chosen on it, off the screen.
   const forbidden = query.error instanceof PermissionDeniedError;
   const canUpdate = !forbidden && me.data !== undefined && can(me.data, 'account_mapping.update');
@@ -63,11 +84,28 @@ function AccountMappingsContent() {
     return null;
   }
 
+  const reload = async () => {
+    const code = mutation.variables?.code;
+    // A load that fails keeps what was chosen, and the message with its button.
+    const { isSuccess } = await query.refetch();
+    if (isSuccess && code !== undefined) {
+      mutation.reset();
+      setChoices((current) => without(current, code));
+    }
+  };
+
   return (
     <Page title={text.title}>
       <UnsavedChangesDialog changes={unsaved} />
       {mutation.isSuccess && <SuccessMessage message={text.saved} />}
-      {mutation.error instanceof AccountMappingLockedError ? (
+      {mutation.error instanceof VersionConflictError ? (
+        <ReloadableConflict
+          failure={mutation.error}
+          message={text.conflict}
+          reloading={query.isFetching}
+          onReload={() => void reload()}
+        />
+      ) : mutation.error instanceof AccountMappingLockedError ? (
         <FailureMessage failure={mutation.error}>
           <Alert
             type="error"
@@ -90,17 +128,25 @@ function AccountMappingsContent() {
             mappings.map((mapping) =>
               editable(mapping) ? (
                 <MappingEditor
-                  key={versionKey(mapping)}
+                  key={mapping.code}
                   mapping={mapping}
                   chosen={chosenFor(mapping)}
                   onChoose={(accountId) => {
-                    setChoices((current) => new Map(current).set(versionKey(mapping), accountId));
+                    setChoices((current) =>
+                      new Map(current).set(mapping.code, {
+                        accountId,
+                        version: current.get(mapping.code)?.version ?? mapping.version,
+                      }),
+                    );
                   }}
                   saving={mutation.isPending}
                   onSave={(accountId) => {
                     mutation.mutate({
                       code: mapping.code,
-                      body: { account_id: accountId, version: mapping.version },
+                      body: {
+                        account_id: accountId,
+                        version: choices.get(mapping.code)?.version ?? mapping.version,
+                      },
                     });
                   }}
                 />
@@ -113,6 +159,22 @@ function AccountMappingsContent() {
       </FormColumn>
     </Page>
   );
+}
+
+interface Choice {
+  accountId: string;
+  version: number;
+}
+
+function without(
+  choices: ReadonlyMap<AccountMappingCode, Choice>,
+  ...codes: AccountMappingCode[]
+): ReadonlyMap<AccountMappingCode, Choice> {
+  const rest = new Map(choices);
+  for (const code of codes) {
+    rest.delete(code);
+  }
+  return rest;
 }
 
 function accountLabel({ code, name }: AccountRef): string {

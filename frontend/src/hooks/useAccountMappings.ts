@@ -33,9 +33,9 @@ async function updateAccountMapping({ code, body }: AccountMappingUpdate): Promi
   );
 }
 
-// A failed save reloads too: after a version conflict the page must show the newer mapping,
-// or saving again would send the same stale version.
-export function useUpdateAccountMapping() {
+// A failed save reloads too, so a mapping locked meanwhile shows as such. `onSaved` runs for
+// every save that goes through, also one another save has since replaced.
+export function useUpdateAccountMapping(onSaved: (saved: AccountMapping) => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: updateAccountMapping,
@@ -44,6 +44,7 @@ export function useUpdateAccountMapping() {
       queryClient.setQueryData<AccountMapping[]>(queryKeys.accountMappings.all, (mappings) =>
         mappings?.map((mapping) => (mapping.code === saved.code ? saved : mapping)),
       );
+      onSaved(saved);
     },
     onSettled: () => invalidateEntity(queryClient, 'accountMappings'),
   });
