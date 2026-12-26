@@ -302,8 +302,8 @@ describe('Form Nota Kredit', () => {
     {
       case: 'mengambil seluruh sisa DPP dan PPN baris faktur saat membatalkan sisa nilainya',
       typed: '50',
-      dpp: '46,00',
-      ppn: '5,00',
+      dpp: '47,00',
+      ppn: '7,00',
     },
     {
       case: 'tidak melebihi sisa DPP dan PPN baris faktur saat membatalkan sebagian',
@@ -312,7 +312,7 @@ describe('Form Nota Kredit', () => {
       ppn: '4,00',
     },
   ])('$case', async ({ typed, dpp, ppn }) => {
-    const partly = { ...taxedLine, amount: '100', cancelled: '50', dpp_left: '46', ppn_left: '5' };
+    const partly = { ...taxedLine, amount: '100', cancelled: '50', dpp_left: '47', ppn_left: '7' };
     server.use(
       signedInAs(admin),
       serveOptions(),
