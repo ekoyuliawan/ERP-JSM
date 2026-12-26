@@ -70,7 +70,8 @@ export function beforeIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void
 /** The form's onKeyDown: what follows once the isian has read the key. */
 export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void): void {
   const { target, currentTarget: form, key } = event;
-  if (!(target instanceof HTMLInputElement) || !form.contains(target) || !isPlain(event)) {
+  const isIsian = target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement;
+  if (!isIsian || !form.contains(target) || !isPlain(event)) {
     return;
   }
   if (key === 'Enter' && !event.shiftKey) {

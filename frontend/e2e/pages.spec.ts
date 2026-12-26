@@ -904,6 +904,33 @@ function clippedText(page: Page) {
   });
 }
 
+/**
+ * How much taller each row is than its text area, or than one isian where it has none: the room
+ * of the line around it. More is something else making the row taller, such as a second isian
+ * under a first.
+ */
+function rowSlack(rows: Locator) {
+  return rows.evaluateAll((all) =>
+    all.map((row) => {
+      const text = row.querySelector('textarea')?.getBoundingClientRect().height;
+      return row.getBoundingClientRect().height - (text ?? 38);
+    }),
+  );
+}
+
+/** The text areas of `rows` that hold more than they show. */
+function cutTexts(rows: Locator) {
+  return rows
+    .locator('textarea')
+    .evaluateAll((all) =>
+      all
+        .filter(
+          (each) => each.scrollHeight > each.clientHeight || each.scrollWidth > each.clientWidth,
+        )
+        .map((each) => each.textContent),
+    );
+}
+
 /** Elements that still move: an animation that repeats or lasts, or a transition that lasts. */
 function moving(page: Page) {
   return page.evaluate(() => {
@@ -2405,15 +2432,14 @@ test.describe('form dokumen', () => {
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
 
-    test(`setiap baris dokumen satu baris layar pada ${String(width)}px`, async ({ page }) => {
+    test(`setiap baris dokumen setinggi teksnya, tanpa yang terpotong, pada ${String(width)}px`, async ({
+      page,
+    }) => {
       await openForm(page, width);
 
       await expect(rows(page)).toHaveCount(draftLines.length);
-      const heights = await rows(page).evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      // One isian and the line around it: a second isian under it would double this.
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+      expect(await cutTexts(rows(page))).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
       // The sums under the grid stand under the Jumlah column.
@@ -2434,6 +2460,67 @@ test.describe('form dokumen', () => {
       }
     });
   }
+
+  for (const width of [1440, ...widths]) {
+    test(`Deskripsi panjang turun baris di selnya, sejajar baris pertama, pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width);
+      const description = page.getByRole('textbox', {
+        name: shared.inLine(text.descriptionLabel, 1),
+      });
+      const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
+      const height = async () => (await description.boundingBox())?.height ?? 0;
+
+      // A short one is a single line, as tall as the isian beside it.
+      await description.fill('Jasa');
+      const single = await height();
+      expect(single).toBe((await quantity.boundingBox())?.height);
+      // It grows while it is typed in.
+      await description.pressSequentially(' pengamanan gudang Desember 2026');
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026');
+      expect(await cutTexts(rows(page))).toEqual([]);
+      expect((await quantity.boundingBox())?.y).toBe((await description.boundingBox())?.y);
+      // A new line typed or pasted stays out, and the caret where it was.
+      await description.press('Shift+Enter');
+      await description.press('ArrowLeft');
+      await page.keyboard.insertText('\n');
+      await page.keyboard.type('.');
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 202 .6');
+      await description.fill('Jasa');
+      await expect.poll(height).toBe(single);
+    });
+  }
+
+  test('tempelan berbaris-baris masuk sebagai satu baris dan bisa diurungkan dengan Ctrl+Z', async ({
+    context,
+    page,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await openForm(page, 1200);
+    const description = page.getByRole('textbox', {
+      name: shared.inLine(text.descriptionLabel, 1),
+    });
+    await description.fill('');
+    await description.pressSequentially('ac');
+    await description.press('ArrowLeft');
+    // As a cell copied from a spreadsheet: a line break inside it and one after it.
+    await page.evaluate(() => navigator.clipboard.writeText('b\r\nb\r\n'));
+
+    await page.keyboard.press('Control+V');
+
+    await expect(description).toHaveValue('ab b c');
+    await page.keyboard.press('Control+Z');
+    await expect(description).toHaveValue('ac');
+  });
+
+  test('Deskripsi diukur ulang saat jendela menyempit', async ({ page }) => {
+    await openForm(page, 1440);
+    await page.setViewportSize({ width: 1024, height: 900 });
+
+    await expect.poll(() => cutTexts(rows(page))).toEqual([]);
+    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+  });
 
   test('Total dan tombol simpan terlihat, dan kepala kolom tetap, pada 60 baris', async ({
     page,
@@ -2495,10 +2582,14 @@ test.describe('form dokumen', () => {
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
-      const heights = await rows(page).evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+      // A Deskripsi of 100 characters without a space is read whole, and widens nothing.
+      expect(await cutTexts(rows(page))).toEqual([]);
+      expect(
+        await lines(page).evaluate(
+          (table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0),
+        ),
+      ).toBeLessThanOrEqual(0);
       for (const part of [
         bar(page).getByLabel(text.totalLabel),
         bar(page).getByRole('button', { name: shared.save }),
@@ -2863,7 +2954,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   }
 
   for (const [kind, path] of gridForms) {
-    test(`baris ${kind} tetap satu baris layar pada 1200px, juga untuk data terburuk`, async ({
+    test(`baris ${kind} setinggi teksnya pada 1200px, juga untuk data terburuk`, async ({
       page,
     }) => {
       await openForm(page, 1200, path);
@@ -2871,10 +2962,8 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
       const rows = grid.locator('tbody tr');
       await expect(rows).toHaveCount(60);
 
-      const heights = await rows.evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(Math.max(...(await rowSlack(rows)))).toBeLessThanOrEqual(10);
+      expect(await cutTexts(rows)).toEqual([]);
       // A column name wider than its column would run into the next one.
       const spilled = await grid
         .locator('thead th')
@@ -2886,6 +2975,34 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
       expect(cut).toBe(0);
     });
+  }
+
+  // A text area is as tall as its placeholder needs while it is empty.
+  for (const width of widths) {
+    for (const [kind, path] of [
+      ['Faktur Penjualan', '/sales/invoices/new'],
+      ['Kas Keluar', '/cash-bank/disbursements/new'],
+      ['Jurnal Umum', '/finance/manual-journals/new'],
+      ['Saldo Awal Piutang', '/sales/opening-receivables/new'],
+    ] as const) {
+      test(`baris ${kind} yang kosong setinggi satu isian pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await page.setViewportSize({ width, height: 900 });
+        await openAt(page, path, page.getByText(shared.save, { exact: true }), {
+          ...instead,
+          '/api/v1/me': {
+            ...creator,
+            permissions: [...creator.permissions, 'sales_invoice.create'],
+          },
+        });
+        const texts = page.getByRole('table', { name: shared.linesTitle }).locator('textarea');
+
+        await expect(texts.first()).toBeVisible();
+        const heights = await texts.evaluateAll((all) => all.map((each) => each.clientHeight));
+        expect(new Set(heights)).toEqual(new Set([38]));
+      });
+    }
   }
 
   // With the browser's own timers: the fixed clock of the other checks runs a timer late enough to
@@ -3058,6 +3175,43 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     ['Penerimaan Pelanggan', `/sales/customer-payments/${worstPayment.id}/edit`],
     ['Nota Kredit', `/sales/credit-notes/${worstNote.id}/edit`],
   ] as const;
+
+  const deductionLabels = [
+    messages.customerPayments.discountLabel,
+    messages.customerPayments.pph23Label,
+    messages.customerPayments.creditUsedLabel,
+  ];
+  const deductionInput = (page: Page, label: string) =>
+    page.getByRole('textbox', { name: shared.inLine(label, 1), exact: true });
+
+  test('potongan 9.999.999.999,99 dan nomor faktur terbaca utuh pada 1440px', async ({ page }) => {
+    await openForm(page, 1440, forms[0][1]);
+    for (const label of deductionLabels) {
+      const input = deductionInput(page, label);
+      await input.fill('9999999999,99');
+      await input.blur();
+      await expect(input).toHaveValue('9.999.999.999,99');
+      expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    }
+    const number = rows(page).first().locator('output').first();
+    await expect(number).toHaveText('INV/2026/12/1000');
+    expect(await number.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
+    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  for (const width of [1439, ...widths]) {
+    test(`kolom potongan tetap selebar sebelumnya pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width, forms[0][1]);
+
+      for (const label of deductionLabels) {
+        const cell = lines(page)
+          .locator('tbody td')
+          .filter({ has: deductionInput(page, label) });
+        expect((await cell.boundingBox())?.width).toBeCloseTo(112, 0);
+      }
+    });
+  }
 
   for (const [kind, path] of forms) {
     for (const width of widths) {

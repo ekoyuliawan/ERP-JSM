@@ -1117,7 +1117,9 @@ describe.each(cases)(
           const remove = screen.getByRole('button', { name: text.removeLine(line) });
           return remove.closest('tr') ?? remove.parentElement;
         };
-        const last = [...(lineOf(count)?.querySelectorAll('input') ?? [])].at(-1);
+        const last = [
+          ...(lineOf(count)?.querySelectorAll<HTMLElement>('input, textarea') ?? []),
+        ].at(-1);
 
         last?.focus();
         await user.keyboard('{Enter}');

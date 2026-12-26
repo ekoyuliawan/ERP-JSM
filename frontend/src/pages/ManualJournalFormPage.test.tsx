@@ -22,6 +22,7 @@ import { amountText } from '../test/amount';
 import { confirmPosting } from '../test/cycle';
 import { manualJournal } from '../test/documents';
 import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
+import { expectOneLineCell } from '../test/lineText';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { trailStep } from '../test/trail';
@@ -155,6 +156,21 @@ describe('Form Jurnal Umum', () => {
     }
     expect(screen.getByLabelText(text.referenceLabel)).not.toBeRequired();
     expect(field(text.memoLabel, 1)).not.toBeRequired();
+  });
+
+  it('menjadikan Memo baris satu isian yang bisa turun baris', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('button', { name: shared.save });
+    // A new journal starts with two lines.
+    await user.click(screen.getByRole('button', { name: shared.removeLine(2) }));
+
+    await expectOneLineCell(
+      user,
+      (line) => field(text.memoLabel, line),
+      () => screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
+    );
   });
 
   it('berpindah, menghapus, dan mengurungkan baris dengan pintasan kisi', async () => {

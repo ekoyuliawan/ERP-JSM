@@ -358,17 +358,17 @@ function LineWarnings(props: LineCellProps) {
 
 const lineColumns: readonly LineColumn<LineCellProps>[] = [
   { key: 'invoice-line', title: text.invoiceLineLabel, required: true, Cell: InvoiceLineCell },
-  { key: 'left', title: text.lineLeftLabel, align: 'end', holdsFigure: true, Cell: LeftCell },
+  { key: 'left', title: text.lineLeftLabel, align: 'end', holds: 'figure', Cell: LeftCell },
   {
     key: 'amount',
     title: text.amountLabel,
     required: true,
     align: 'end',
-    holdsFigure: true,
+    holds: 'figure',
     Cell: AmountCell,
   },
-  { key: 'dpp', title: text.dppLabel, align: 'end', holdsFigure: true, Cell: DppCell },
-  { key: 'ppn', title: text.ppnLabel, align: 'end', holdsFigure: true, Cell: PpnCell },
+  { key: 'dpp', title: text.dppLabel, align: 'end', holds: 'figure', Cell: DppCell },
+  { key: 'ppn', title: text.ppnLabel, align: 'end', holds: 'figure', Cell: PpnCell },
 ];
 
 /** The totals of the lines typed so far; unknown while the chosen invoice's lines are not in. */

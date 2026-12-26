@@ -19,6 +19,12 @@ import { RequiredMark } from './RequiredMark';
 
 const text = messages.documentForm;
 
+const heldWidths = {
+  name: styles.nameColumn,
+  figure: styles.figureColumn,
+  deduction: styles.deductionColumn,
+};
+
 export interface LineColumn<Props> {
   key: string;
   title: string;
@@ -30,12 +36,13 @@ export interface LineColumn<Props> {
   /** The columns without one share what is left. */
   width?: string;
   /**
-   * The column that names the line: from 1200px wide enough for a name, the rest going to the
-   * other column without a width; below that the two share alike.
+   * What the column holds, where the width of the window decides its own:
+   * - name: what names the line, from 1200px wide enough for a name, the rest going to the other
+   *   column without a width; below that the two share alike.
+   * - figure: amounts, narrower below 1200px, on a grid with many of them.
+   * - deduction: a deduction from such an amount, narrower still and wider from 1440px.
    */
-  holdsName?: boolean;
-  /** A column of amounts that is narrower below 1200px, on a grid with many of them. */
-  holdsFigure?: boolean;
+  holds?: keyof typeof heldWidths;
   /** A function, so a column made for fewer props than a document gives still fits. */
   Cell: FunctionComponent<Props>;
 }
@@ -154,16 +161,10 @@ export function LineGrid<Shared extends object>({
         >
           <colgroup>
             <col className={styles.numberColumn} />
-            {columns.map(({ key, width, holdsName, holdsFigure }) => (
+            {columns.map(({ key, width, holds }) => (
               <col
                 key={key}
-                className={
-                  holdsName === true
-                    ? styles.nameColumn
-                    : holdsFigure === true
-                      ? styles.figureColumn
-                      : undefined
-                }
+                className={holds === undefined ? undefined : heldWidths[holds]}
                 style={width === undefined ? {} : { width }}
               />
             ))}

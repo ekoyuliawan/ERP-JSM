@@ -374,7 +374,7 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
 }
 
 const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'item', title: text.itemLabel, required: true, holdsName: true, Cell: ItemCell },
+  { key: 'item', title: text.itemLabel, required: true, holds: 'name', Cell: ItemCell },
   { key: 'description', title: text.descriptionLabel, required: true, Cell: DescriptionCell },
   {
     key: 'quantity',

@@ -14,6 +14,7 @@ import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { cashDisbursement } from '../test/documents';
 import { bcaRef, bpo, cash, idr, kasKecilRef, rent, salaries } from '../test/fixtures';
+import { expectOneLineCell } from '../test/lineText';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -102,6 +103,33 @@ describe('Form Kas Keluar', () => {
       expect(required).toBeRequired();
     }
     expect(field(text.descriptionLabel, 1)).not.toBeRequired();
+  });
+
+  it('menjadikan Keterangan baris satu isian yang bisa turun baris', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/cash-bank/disbursements/new');
+    await screen.findByRole('button', { name: shared.save });
+
+    await expectOneLineCell(
+      user,
+      (line) => field(text.descriptionLabel, line),
+      () => screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 2) }),
+    );
+  });
+
+  it('melewati tombol pengosong Pusat Biaya saat Shift+Tab dari Keterangan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp('/cash-bank/disbursements/new');
+    await screen.findByRole('button', { name: shared.save });
+    const costCenterLabel = shared.inLine(text.costCenterLabel, 1);
+    await choose(user, costCenterLabel, shared.refLabel(bpo.code, bpo.name));
+    await user.click(field(text.descriptionLabel, 1));
+
+    await user.tab({ shift: true });
+
+    expect(screen.getByRole('combobox', { name: costCenterLabel })).toHaveFocus();
   });
 
   it('menghitung ulang total bersih setiap baris berubah, dengan baris Kredit sebagai pengurang', async () => {

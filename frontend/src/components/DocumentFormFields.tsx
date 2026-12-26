@@ -1,5 +1,5 @@
 import { Input, Select } from 'antd';
-import { createContext, type ReactNode, useContext } from 'react';
+import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { type Ref, refChoices } from '../lib/documentForm';
@@ -318,7 +318,33 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
   );
 }
 
-/** A line's own text, e.g. its memo or description. */
+/**
+ * A paste of several lines goes in as one, through the browser's own editing command: Ctrl Z takes
+ * that back, while a value set from script empties what it can undo.
+ */
+function pasteAsOneLine(event: ClipboardEvent<HTMLTextAreaElement>): void {
+  const pasted = event.clipboardData.getData('text/plain');
+  // Where there is no such command, the paste goes its own way and joinLines mends it.
+  if (/[\r\n]/.test(pasted) && 'execCommand' in document) {
+    event.preventDefault();
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- nothing else keeps the undo
+    document.execCommand('insertText', false, pasted.replace(/[\r\n]+/g, ' '));
+  }
+}
+
+/** Turns the line breaks a drop brought into spaces, where they are: the caret stays put. */
+function joinLines(input: HTMLTextAreaElement): void {
+  if (/[\r\n]/.test(input.value)) {
+    const { selectionStart, selectionEnd } = input;
+    input.value = input.value.replace(/[\r\n]/g, ' ');
+    input.setSelectionRange(selectionStart, selectionEnd);
+  }
+}
+
+/**
+ * A line's own text, e.g. its memo or description. It turns to a further line instead of being
+ * cut off, and is still one line of text: Enter goes on to the next isian.
+ */
 export function LineText<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
   name,
@@ -328,19 +354,31 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   width,
   required = false,
 }: DocumentFieldProps<Values, Name>) {
-  const inGrid = useContext(InGrid);
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy) => (
-        <Input
+        <Input.TextArea
           ref={field.ref}
           aria-label={nameOf(label, line)}
           placeholder={label}
-          // A line grid's column may cut it; this says it whole.
-          {...(inGrid && { title: field.value })}
+          autoSize
+          rows={1}
           style={{ width }}
-          value={field.value}
+          // One the server holds with line breaks in it shows as one line too.
+          value={field.value.replace(/[\r\n]+/g, ' ')}
+          onPaste={pasteAsOneLine}
+          // Ahead of onChange, which AntD hands a copy of the textarea: a change there would not
+          // reach the one on screen.
+          onInput={(event) => {
+            joinLines(event.currentTarget);
+          }}
           onChange={field.onChange}
+          // Also Shift+Enter, which the form leaves to a text of several lines.
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+              event.preventDefault();
+            }
+          }}
           onBlur={field.onBlur}
           {...describedBy}
         />

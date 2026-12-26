@@ -15,6 +15,7 @@ import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
 import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
+import { expectOneLineCell } from '../test/lineText';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 import { unloadPrevented } from '../test/unsavedChanges';
@@ -590,16 +591,59 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     }
   });
 
-  it('mengucapkan seluruh Deskripsi saat ditunjuk, juga bila terpotong di selnya', async () => {
+  it('menjadikan Deskripsi satu isian yang bisa turun baris', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
 
-    await user.type(field(text.descriptionLabel, 1), 'Jasa pengamanan gudang Cakung');
-
-    expect(field(text.descriptionLabel, 1)).toHaveAttribute(
-      'title',
-      'Jasa pengamanan gudang Cakung',
+    await expectOneLineCell(
+      user,
+      (line) => field(text.descriptionLabel, line),
+      () => field(text.quantityLabel, 1),
     );
+  });
+
+  it('menampilkan Deskripsi dari server yang berbaris-baris sebagai satu baris', async () => {
+    const draft = salesInvoice.draft();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice({
+        ...draft,
+        lines: draft.lines.map((line) => ({ ...line, description: 'Jasa\r\nDesember\n2026' })),
+      }),
+    );
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(field(text.descriptionLabel, 1)).toHaveValue('Jasa Desember 2026');
+  });
+
+  it('menyimpan Deskripsi yang ditempel berbaris-baris sebagai satu baris, kursor tetap di tempatnya', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(salesInvoice.draft()),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(200).json(salesInvoice.draft({ version: 2 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    const description = field(text.descriptionLabel, 1);
+    await user.clear(description);
+    await user.type(description, 'ac{ArrowLeft}');
+
+    await user.paste('b\n');
+    await user.keyboard('x');
+    expect(description).toHaveValue('ab xc');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies.map(({ lines }) => lines[0]?.description)).toEqual(['ab xc']);
+    });
   });
 
   it('menjaga fokus di kisi sesudah sebuah baris dihapus', async () => {
@@ -871,7 +915,7 @@ describe('Papan ketik di form Faktur Penjualan', () => {
   const descriptions = () =>
     screen
       .getAllByRole('textbox', { name: new RegExp(`^${text.descriptionLabel} baris`) })
-      .map((input) => input.getAttribute('value'));
+      .map((input) => (input instanceof HTMLTextAreaElement ? input.value : null));
 
   it('menaruh fokus di isian pertama baris yang baru ditambahkan', async () => {
     server.use(signedInAs(admin), serveOptions);
