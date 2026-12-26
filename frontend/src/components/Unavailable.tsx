@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { Card, Flex, Spin, theme } from 'antd';
+import { Card, Skeleton, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { Destination } from '../lib/sourceDocuments';
@@ -37,9 +37,7 @@ function TitledCard({
 export function Loading({ title, framed = false }: { title: string; framed?: boolean }) {
   return (
     <TitledCard title={title} framed={framed}>
-      <Flex justify="center">
-        <Spin />
-      </Flex>
+      <Skeleton active />
     </TitledCard>
   );
 }

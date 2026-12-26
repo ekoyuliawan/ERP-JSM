@@ -25,6 +25,7 @@ import {
   type MasterRecord,
   MasterRecordDialog,
 } from './MasterRecordDialog';
+import { tableContent } from './Outline';
 import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
@@ -197,7 +198,10 @@ function MasterRecordList<
         {(shown) => (
           <div ref={scrollRegion}>
             <Table<Record>
-              {...shown}
+              {...tableContent(
+                shown,
+                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>,
+              )}
               rowKey="id"
               columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
                 open({ mode: 'edit', record });
@@ -205,11 +209,6 @@ function MasterRecordList<
               scroll={{ x: 'max-content' }}
               {...pageTableLook}
               rowClassName={({ is_active }) => (is_active ? '' : mutedRowClass)}
-              locale={{
-                emptyText: (
-                  <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>
-                ),
-              }}
               pagination={{
                 current: search.page,
                 pageSize: recordPageSize,

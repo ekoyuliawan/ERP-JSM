@@ -246,7 +246,7 @@ function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
         columns={lineColumns(minorUnit)}
         dataSource={ledger?.items.map((line, index) => ({ ...line, no: first + index + 1 }))}
         loading={loading}
-        locale={{ emptyText: text.ledgerEmpty }}
+        emptyText={text.ledgerEmpty}
         pagination={{
           current: page,
           pageSize: generalLedgerPageSize,

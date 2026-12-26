@@ -62,7 +62,7 @@ function BalanceSheetPrint() {
           <StatementTable
             title={text.balanceSheetTitle}
             printed
-            rows={data?.rows ?? []}
+            rows={data?.rows}
             minorUnit={data?.currency.minor_unit ?? 0}
             amountTitle={data === undefined ? '' : formatDate(data.as_of)}
             comparativeTitle={

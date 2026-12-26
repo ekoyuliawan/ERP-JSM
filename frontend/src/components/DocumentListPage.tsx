@@ -33,6 +33,7 @@ import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
+import { tableContent } from './Outline';
 import { NoData, Page } from './Page';
 import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
@@ -277,7 +278,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       <ListContent message={cycle.loadFailed} query={query} asked={valid}>
         {(shown) => (
           <Table<Summary>
-            {...shown}
+            {...tableContent(
+              shown,
+              <NoData filtered={filtered}>
+                {filtered ? list.text.emptyFiltered : list.text.empty}
+              </NoData>,
+            )}
             rowKey="id"
             columns={columns}
             scroll={{ x: 'max-content' }}
@@ -292,13 +298,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
                 }
               },
             })}
-            locale={{
-              emptyText: (
-                <NoData filtered={filtered}>
-                  {filtered ? list.text.emptyFiltered : list.text.empty}
-                </NoData>
-              ),
-            }}
             pagination={{
               current: search.page,
               pageSize: documentPageSize,

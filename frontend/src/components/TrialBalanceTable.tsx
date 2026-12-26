@@ -67,7 +67,7 @@ export function TrialBalanceTable({ data, loading, printed }: TrialBalanceTableP
       columns={columns(minorUnit)}
       dataSource={data?.rows}
       loading={loading}
-      locale={{ emptyText: text.trialBalanceEmpty }}
+      emptyText={text.trialBalanceEmpty}
       summary={() =>
         data !== undefined && (
           <Table.Summary.Row aria-label={text.totalLabel}>

@@ -33,6 +33,7 @@ import {
   type MasterForm,
   MasterRecordDialog,
 } from '../components/MasterRecordDialog';
+import { tableContent } from '../components/Outline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -237,8 +238,12 @@ function ChartOfAccountsContent() {
         <div ref={scrollRegion}>
           <Table<AccountRow>
             columns={columns}
-            dataSource={complete && rows !== undefined ? rows : []}
-            loading={!complete}
+            {...tableContent(
+              { dataSource: complete ? rows : undefined, loading: !complete },
+              <NoData filtered={search.unmapped}>
+                {search.unmapped ? text.emptyUnmapped : text.empty}
+              </NoData>,
+            )}
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
             components={{ ExpandIcon: AccountExpandIcon }}
@@ -258,13 +263,6 @@ function ChartOfAccountsContent() {
               },
             }}
             pagination={false}
-            locale={{
-              emptyText: complete && (
-                <NoData filtered={search.unmapped}>
-                  {search.unmapped ? text.emptyUnmapped : text.empty}
-                </NoData>
-              ),
-            }}
           />
         </div>
       )}

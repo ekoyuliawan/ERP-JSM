@@ -27,6 +27,15 @@
   padding-inline: var(--ant-padding-lg);
 }
 
+/* The rows in outline of a table still loading start and end where its own text does; AntD pads
+   the box it keeps them in as it does a cell. */
+.table
+  :global(.ant-table-tbody)
+  > tr:global(.ant-table-placeholder)
+  :global(.ant-table-expanded-row-fixed) {
+  padding-inline: var(--ant-padding-lg);
+}
+
 /* A name with no space would otherwise push the figures out of sight; only on screen. */
 .table .name {
   min-width: var(--ant-line-name-width);
@@ -86,7 +95,11 @@
     padding-inline-end: var(--ant-page-padding);
   }
 
-  .table .pager {
+  .table .pager,
+  .table
+    :global(.ant-table-tbody)
+    > tr:global(.ant-table-placeholder)
+    :global(.ant-table-expanded-row-fixed) {
     padding-inline: var(--ant-page-padding);
   }
 }

@@ -6,15 +6,19 @@ import idID from 'antd/locale/id_ID';
 
 import type { AppRuntime } from './appRuntime';
 import { alertIcons } from './components/noticeIcons';
+import { NoData } from './components/Page';
 import { appearance, iconDefaults } from './theme';
 
 interface AppProps {
   runtime: AppRuntime;
 }
 
+/** What AntD draws where one of its components has nothing and was given no words for it. */
+const emptyState = () => <NoData />;
+
 export function App({ runtime }: AppProps) {
   return (
-    <ConfigProvider {...appearance} alert={alertIcons} locale={idID}>
+    <ConfigProvider {...appearance} alert={alertIcons} locale={idID} renderEmpty={emptyState}>
       <IconContext value={iconDefaults}>
         <AntdApp className="app-theme">
           <QueryClientProvider client={runtime.queryClient}>

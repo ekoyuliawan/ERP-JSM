@@ -23,32 +23,34 @@ interface LoadFailedProps {
   style?: CSSProperties;
 }
 
-/** A failed load: why, and Coba lagi, which stays on screen, busy, while it loads again. */
+/**
+ * A failed load: why, and inside that message Coba lagi, which stays on screen, busy, while it
+ * loads again.
+ */
 export function LoadFailed({ message, retry = [], children, style }: LoadFailedProps) {
   const { token } = theme.useToken();
   const keepFocus = useKeepFocusInPage();
+  const actions = (retry.length > 0 || children !== undefined) && (
+    <Flex wrap align="center" gap={token.marginSM}>
+      {retry.length > 0 && (
+        <Button
+          size="small"
+          loading={retry.some(({ isFetching }) => isFetching)}
+          onClick={() => {
+            for (const query of retry) {
+              void query.refetch();
+            }
+          }}
+        >
+          {messages.retry}
+        </Button>
+      )}
+      {children}
+    </Flex>
+  );
   return (
     <div ref={keepFocus} style={style}>
-      <Flex vertical gap={token.marginSM}>
-        <Alert type="error" showIcon title={message} />
-        {(retry.length > 0 || children !== undefined) && (
-          <Flex align="center" gap={token.marginMD}>
-            {retry.length > 0 && (
-              <Button
-                loading={retry.some(({ isFetching }) => isFetching)}
-                onClick={() => {
-                  for (const query of retry) {
-                    void query.refetch();
-                  }
-                }}
-              >
-                {messages.retry}
-              </Button>
-            )}
-            {children}
-          </Flex>
-        )}
-      </Flex>
+      <Alert type="error" showIcon title={message} action={actions} />
     </div>
   );
 }

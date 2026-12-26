@@ -103,7 +103,7 @@ function ProfitAndLossContent() {
               {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
               <StatementTable
                 title={text.profitAndLossTitle}
-                rows={data?.rows ?? []}
+                rows={data?.rows}
                 minorUnit={minorUnit}
                 amountTitle={data === undefined ? '' : formatRange(data)}
                 comparativeTitle={

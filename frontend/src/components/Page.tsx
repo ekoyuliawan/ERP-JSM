@@ -1,4 +1,5 @@
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import { ConfigProvider, Empty, Flex } from 'antd';
 import type { ReactNode } from 'react';
 
@@ -60,19 +61,23 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
   );
 }
 
-/** What stands where there is nothing to show: nothing yet, or nothing the filters let through. */
-export function NoData({ filtered, children }: { filtered: boolean; children: ReactNode }) {
+/**
+ * What stands where there is nothing to show: nothing yet, or nothing the filters let through. One
+ * icon of the theme's, not AntD's drawing, whose shadow this theme paints black.
+ */
+export function NoData({
+  filtered = false,
+  children,
+}: {
+  filtered?: boolean;
+  children?: ReactNode;
+}) {
+  const Icon = filtered ? FunnelIcon : TrayIcon;
   return (
     <Empty
       // AntD keeps the height of its drawing, which the one icon leaves mostly blank.
-      {...(filtered && { styles: { image: { height: 'auto' } } })}
-      image={
-        filtered ? (
-          <FunnelIcon aria-hidden size="1em" className={styles.filtered} />
-        ) : (
-          Empty.PRESENTED_IMAGE_SIMPLE
-        )
-      }
+      styles={{ image: { height: 'auto' } }}
+      image={<Icon aria-hidden size="1em" className={styles.emptyIcon} />}
       description={children}
     />
   );

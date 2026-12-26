@@ -1,6 +1,8 @@
 import { Table, type TableProps } from 'antd';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
+import { tableContent } from './Outline';
+import { NoData } from './Page';
 import { nameClass, pageTableLook, shortNameClass } from './pageTable';
 
 /** The name of an Account or a Pelanggan, or a description, in a report's table. */
@@ -16,15 +18,13 @@ export function ReportName({
 
 export interface ReportTableProps<Row> extends Pick<
   TableProps<Row>,
-  | 'rowKey'
-  | 'columns'
-  | 'dataSource'
-  | 'loading'
-  | 'locale'
-  | 'pagination'
-  | 'summary'
-  | 'rowClassName'
+  'rowKey' | 'columns' | 'pagination' | 'summary' | 'rowClassName'
 > {
+  /** Undefined while there is no report to show. */
+  dataSource: Row[] | undefined;
+  loading: boolean;
+  /** What is said of a report with no rows. */
+  emptyText?: string;
   /** Names, to the keyboard, the box the table scrolls sideways in. */
   label: string;
   /** On paper: nothing scrolls or stays, and the table keeps the ruling of the document. */
@@ -43,6 +43,9 @@ export function ReportTable<Row extends object>({
   paper,
   rowClassName,
   pagination = false,
+  dataSource,
+  loading,
+  emptyText,
   ...props
 }: ReportTableProps<Row>) {
   const scrollRegion = useScrollRegion(label);
@@ -50,6 +53,11 @@ export function ReportTable<Row extends object>({
     <div ref={printed ? undefined : scrollRegion}>
       <Table<Row>
         {...props}
+        {...tableContent(
+          { dataSource, loading },
+          // On paper the words stand alone.
+          printed || emptyText === undefined ? emptyText : <NoData>{emptyText}</NoData>,
+        )}
         pagination={pagination}
         scroll={printed ? {} : { x: true }}
         sticky={!printed}

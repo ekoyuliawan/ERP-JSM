@@ -91,7 +91,9 @@ export function PrintedName({ children }: { children: ReactNode }) {
 export function PrintedNotice({ title, children }: { title: string; children: ReactNode }) {
   const { token } = theme.useToken();
   return (
-    <div style={{ padding: token.paddingLG }}>
+    <div className="printed-notice" style={{ padding: token.paddingLG }}>
+      {/* Nothing here is there to be clicked on paper, such as Coba lagi. */}
+      <style>{`@media print { .printed-notice button { display: none !important; } }`}</style>
       <h1 style={{ fontSize: token.fontSizeHeading4, marginTop: 0 }}>{title}</h1>
       {children}
     </div>
