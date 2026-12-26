@@ -18,8 +18,10 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
   const form = useChangePasswordForm();
   const [changed, setChanged] = useState(false);
   const unsaved = useUnsavedChanges(form.formState.isDirty && !changed);
+  // Closed while it saves, the dialog would leave unsaid whether the password changed.
+  const saving = form.formState.isSubmitting;
   return (
-    <FormDialog title={text.title} unsaved={unsaved} onClose={onClose}>
+    <FormDialog title={text.title} unsaved={unsaved} busy={saving} onClose={onClose}>
       {(close) =>
         changed ? (
           <>
@@ -35,7 +37,11 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
               unsaved.saved();
               setChanged(true);
             }}
-            secondaryAction={<Button onClick={close}>{text.cancel}</Button>}
+            secondaryAction={
+              <Button onClick={close} disabled={saving}>
+                {text.cancel}
+              </Button>
+            }
           />
         )
       }

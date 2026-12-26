@@ -4,15 +4,16 @@ import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { admin, healthy, signedIn } from '../test/auth';
+import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { expectNoQuestion, unsavedQuestion } from '../test/unsavedChanges';
+import { expectNoQuestion, leave, unsavedQuestion } from '../test/unsavedChanges';
 
 const text = messages.password;
 
 async function openDialog() {
   const user = userEvent.setup();
-  renderApp('/');
+  const { router } = renderApp('/');
   const account = await screen.findByRole('button', { name: admin.name });
   await user.click(account);
   await user.click(await screen.findByText(text.title));
@@ -24,7 +25,7 @@ async function openDialog() {
     await user.type(field(text.repeat), repeat);
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
   };
-  return { user, account, dialog, field, fill };
+  return { user, router, account, dialog, field, fill };
 }
 
 /** Answers every change with 204, keeping what was sent. */
@@ -165,6 +166,58 @@ describe('dialog ganti password', () => {
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
 
     expect(await unsavedQuestion()).toBeInTheDocument();
+  });
+
+  it('tidak bisa ditutup selagi menyimpan, agar hasilnya tidak hilang', async () => {
+    const answer = deferred();
+    server.use(
+      signedIn,
+      healthy,
+      http.put('/api/v1/me/password', async ({ response }) => {
+        await answer.promise;
+        return response(204).empty();
+      }),
+    );
+    const { user, dialog, fill } = await openDialog();
+    await fill('password-lama-saya', 'kalimat baru yang panjang', 'kalimat baru yang panjang');
+    const cancel = within(dialog).getByRole('button', { name: text.cancel });
+    await waitFor(() => {
+      expect(cancel).toBeDisabled();
+    });
+
+    // The close button and Escape stay with the dialog; neither may take it away.
+    const close = dialog.querySelector('.ant-modal-close');
+    if (close === null) {
+      throw new Error('the dialog has no close button');
+    }
+    await user.click(close);
+    expectNoQuestion();
+    await user.keyboard('{Escape}');
+    expectNoQuestion();
+    answer.resolve();
+    expect(await within(dialog).findByText(text.changed)).toBeInTheDocument();
+  });
+
+  it('menarik pertanyaan isian belum disimpan begitu password tersimpan', async () => {
+    const answer = deferred();
+    server.use(
+      signedIn,
+      healthy,
+      http.put('/api/v1/me/password', async ({ response }) => {
+        await answer.promise;
+        return response(204).empty();
+      }),
+    );
+    const { router, dialog, fill } = await openDialog();
+    await fill('password-lama-saya', 'kalimat baru yang panjang', 'kalimat baru yang panjang');
+    // The browser's back button is not held by the dialog.
+    leave(router, '/settings/health');
+    await unsavedQuestion();
+
+    answer.resolve();
+
+    expect(await within(dialog).findByText(text.changed)).toBeInTheDocument();
+    await waitFor(expectNoQuestion);
   });
 
   it('menampilkan gagal yang bukan penolakan isian di atas form', async () => {

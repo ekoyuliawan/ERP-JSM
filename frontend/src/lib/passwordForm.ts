@@ -12,10 +12,12 @@ export const changePasswordSchema = z
     new_password: z.string().min(1, { error: text.newRequired }),
     repeat_password: z.string().min(1, { error: text.repeatRequired }),
   })
-  .refine((values) => ['', values.new_password].includes(values.repeat_password), {
-    path: ['repeat_password'],
-    error: text.mismatch,
-  });
+  .refine(
+    // An empty repeat has its own message.
+    ({ new_password, repeat_password }) =>
+      repeat_password === '' || repeat_password === new_password,
+    { path: ['repeat_password'], error: text.mismatch },
+  );
 
 export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 
