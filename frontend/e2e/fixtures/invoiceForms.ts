@@ -72,6 +72,8 @@ export const invoiceLines: Schemas['CancellableLine'][] = Array.from(
     tax_code: taxRule,
     amount: big,
     cancelled: '0',
+    dpp_left: big,
+    ppn_left: big,
     revenue_account: line.revenue_account,
   }),
 );

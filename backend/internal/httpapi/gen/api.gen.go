@@ -1341,12 +1341,18 @@ type CancellableLine struct {
 	Amount Decimal4 `json:"amount"`
 
 	// Cancelled Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini
-	Cancelled      Decimal4       `json:"cancelled"`
-	CostCenter     *CostCenterRef `json:"cost_center,omitempty"`
-	Description    string         `json:"description"`
-	InvoiceLineNo  int            `json:"invoice_line_no"`
-	Item           ItemRef        `json:"item"`
-	RevenueAccount AccountRef     `json:"revenue_account"`
+	Cancelled   Decimal4       `json:"cancelled"`
+	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
+	Description string         `json:"description"`
+
+	// DppLeft DPP Nilai Lain baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED. Nota Kredit yang membatalkan seluruh sisa baris mengambilnya utuh, dan yang membatalkan sebagian tidak melebihinya
+	DppLeft       Decimal4 `json:"dpp_left"`
+	InvoiceLineNo int      `json:"invoice_line_no"`
+	Item          ItemRef  `json:"item"`
+
+	// PpnLeft PPN baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED, dengan aturan yang sama seperti `dpp_left`
+	PpnLeft        Decimal4   `json:"ppn_left"`
+	RevenueAccount AccountRef `json:"revenue_account"`
 
 	// TaxCode Kode Pajak baris faktur beserta aturannya, agar form menghitung DPP dan PPN sebuah Nilai dibatalkan seperti server
 	TaxCode *InvoiceTaxCode `json:"tax_code,omitempty"`
@@ -3807,7 +3813,7 @@ type SettlementPayment struct {
 // SettlementStatus Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
 type SettlementStatus string
 
-// TaxCode Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat.
+// TaxCode Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`. DPP, PPN, dan perkiraan PPh 23 dibulatkan half-up per baris ke rupiah penuh, atau ke minor unit untuk mata uang lain (ADR 0022). Rasio dan tarif tidak berubah setelah dibuat.
 type TaxCode struct {
 	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
 	Code string `json:"code"`

@@ -571,7 +571,15 @@ SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, il.description, il.am
        COALESCE((SELECT sum(l.amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
-                 WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled
+                 WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled,
+       (il.dpp_amount - COALESCE((SELECT sum(l.dpp_amount)
+                 FROM sls_credit_note_lines l
+                 JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                 WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0))::numeric AS dpp_left,
+       (il.ppn_amount - COALESCE((SELECT sum(l.ppn_amount)
+                 FROM sls_credit_note_lines l
+                 JOIN sls_credit_notes n ON n.id = l.credit_note_id
+                 WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0))::numeric AS ppn_left
 FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = $2
 ORDER BY il.line_no
@@ -593,10 +601,13 @@ type ListInvoiceLinesToCancelRow struct {
 	RevenueAccountID uuid.UUID
 	CostCenterID     *uuid.UUID
 	Cancelled        decimal.Decimal
+	DppLeft          decimal.Decimal
+	PpnLeft          decimal.Decimal
 }
 
 // The lines of a Sales Invoice with what POSTED Credit Notes other than excluded_credit_note_id already
-// cancelled of each: its value less that is what is left to cancel. Ordered by line number.
+// cancelled of each: its value less that is what is left to cancel. dpp_left and ppn_left are its DPP Nilai Lain
+// and PPN less what those reversed. Ordered by line number.
 func (q *Queries) ListInvoiceLinesToCancel(ctx context.Context, arg ListInvoiceLinesToCancelParams) ([]ListInvoiceLinesToCancelRow, error) {
 	rows, err := q.db.Query(ctx, listInvoiceLinesToCancel, arg.ExcludedCreditNoteID, arg.SalesInvoiceID)
 	if err != nil {
@@ -617,6 +628,8 @@ func (q *Queries) ListInvoiceLinesToCancel(ctx context.Context, arg ListInvoiceL
 			&i.RevenueAccountID,
 			&i.CostCenterID,
 			&i.Cancelled,
+			&i.DppLeft,
+			&i.PpnLeft,
 		); err != nil {
 			return nil, err
 		}
@@ -804,6 +817,52 @@ func (q *Queries) ReturnCreditNoteToDraft(ctx context.Context, arg ReturnCreditN
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setCreditNoteLineTax = `-- name: SetCreditNoteLineTax :exec
+UPDATE sls_credit_note_lines SET dpp_amount = $1::numeric, ppn_amount = $2::numeric
+WHERE credit_note_id = $3 AND line_no = $4
+`
+
+type SetCreditNoteLineTaxParams struct {
+	DppAmount    decimal.Decimal
+	PpnAmount    decimal.Decimal
+	CreditNoteID uuid.UUID
+	LineNo       int32
+}
+
+// Posting works each line's DPP Nilai Lain and PPN out again from what is left of its invoice line by then.
+func (q *Queries) SetCreditNoteLineTax(ctx context.Context, arg SetCreditNoteLineTaxParams) error {
+	_, err := q.db.Exec(ctx, setCreditNoteLineTax,
+		arg.DppAmount,
+		arg.PpnAmount,
+		arg.CreditNoteID,
+		arg.LineNo,
+	)
+	return err
+}
+
+const setCreditNoteTaxTotals = `-- name: SetCreditNoteTaxTotals :exec
+UPDATE sls_credit_notes SET total_dpp = $1::numeric, total_ppn = $2::numeric,
+    total = $3::numeric
+WHERE id = $4
+`
+
+type SetCreditNoteTaxTotalsParams struct {
+	TotalDpp decimal.Decimal
+	TotalPpn decimal.Decimal
+	Total    decimal.Decimal
+	ID       uuid.UUID
+}
+
+func (q *Queries) SetCreditNoteTaxTotals(ctx context.Context, arg SetCreditNoteTaxTotalsParams) error {
+	_, err := q.db.Exec(ctx, setCreditNoteTaxTotals,
+		arg.TotalDpp,
+		arg.TotalPpn,
+		arg.Total,
+		arg.ID,
+	)
+	return err
 }
 
 const submitCreditNote = `-- name: SubmitCreditNote :execrows

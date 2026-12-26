@@ -108,11 +108,11 @@ func TestACreditNoteCancelsPartOfAPostedInvoiceAndGivesBackWhatItReducedOnVoid(t
 		draft.SalesInvoice.Number != valueOf(invoice.Number) || draft.Reason != "Jasa dibatalkan sebagian" || draft.Currency.Code != "IDR" {
 		t.Fatalf("draft = %+v, want a DRAFT of SINAR over the invoice, with its reason, in IDR", draft)
 	}
-	if got, want := creditNoteSummary(draft.Lines), "JASA #1 PPN12 5000000 4583333.33 550000 4101 BPO; JASA #2 - 2000000 0 0 4101 -; "; got != want {
+	if got, want := creditNoteSummary(draft.Lines), "JASA #1 PPN12 5000000 4583333 550000 4101 BPO; JASA #2 - 2000000 0 0 4101 -; "; got != want {
 		t.Errorf("lines = %q, want %q (PPN priced with the Tax Code of the invoice's line, Revenue Account and Cost Center copied)", got, want)
 	}
-	if draft.Subtotal != "7000000" || draft.TotalDPP != "4583333.33" || draft.TotalPPN != "550000" || draft.Total != "7550000" {
-		t.Errorf("totals = %s %s %s %s, want subtotal 7000000, DPP 4583333.33, PPN 550000, total 7550000", draft.Subtotal, draft.TotalDPP, draft.TotalPPN, draft.Total)
+	if draft.Subtotal != "7000000" || draft.TotalDPP != "4583333" || draft.TotalPPN != "550000" || draft.Total != "7550000" {
+		t.Errorf("totals = %s %s %s %s, want subtotal 7000000, DPP 4583333, PPN 550000, total 7550000", draft.Subtotal, draft.TotalDPP, draft.TotalPPN, draft.Total)
 	}
 
 	posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
@@ -314,6 +314,8 @@ type cancellableLine struct {
 	Description   string `json:"description"`
 	Amount        string `json:"amount"`
 	Cancelled     string `json:"cancelled"`
+	DPPLeft       string `json:"dpp_left"`
+	PPNLeft       string `json:"ppn_left"`
 	TaxCode       *struct {
 		Code           string `json:"code"`
 		DPPNumerator   int    `json:"dpp_numerator"`

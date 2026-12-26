@@ -10,6 +10,7 @@ export const vectorLine = z.object({
 });
 export const vectors = z
   .object({
+    currency_code: z.string(),
     minor_unit: z.number(),
     rules: z.record(
       z.string(),

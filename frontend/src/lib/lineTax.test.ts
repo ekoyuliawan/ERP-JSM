@@ -20,8 +20,10 @@ function ruleOf(name: string | null): TaxRule | null {
   };
 }
 
+const IDR = { code: vectors.currency_code, minor_unit: vectors.minor_unit };
+
 function priced(line: z.infer<typeof vectorLine>) {
-  return priceLine(line.quantity, line.unit_price, ruleOf(line.rule), vectors.minor_unit);
+  return priceLine(line.quantity, line.unit_price, ruleOf(line.rule), IDR);
 }
 
 describe('harga baris pajak', () => {
@@ -44,8 +46,16 @@ describe('harga baris pajak', () => {
     });
   });
 
+  it('membulatkan DPP dan PPN mata uang selain rupiah ke satuan terkecilnya', () => {
+    const ppn12 = { dppNumerator: 11, dppDenominator: 12, ppnRate: '0.12', pph23Rate: '0' };
+    expect(priceLine('1', '100001', ppn12, { code: 'USD', minor_unit: 2 })).toMatchObject({
+      dpp: '91667.58',
+      ppn: '11000.11',
+    });
+  });
+
   it('membaca kuantitas dan harga yang diketik cara id-ID', () => {
-    expect(previewLine('2,5', '1.000,5', null, 2)).toEqual({
+    expect(previewLine('2,5', '1.000,5', null, IDR)).toEqual({
       amount: '2501.25',
       dpp: '0',
       ppn: '0',
@@ -55,12 +65,12 @@ describe('harga baris pajak', () => {
 
   it('tidak menghitung baris yang kuantitas atau harganya belum terbaca', () => {
     const ppn12 = { dppNumerator: 11, dppDenominator: 12, ppnRate: '0.12', pph23Rate: '0.02' };
-    expect(previewLine('', '1000', ppn12, 2)).toBeNull();
-    expect(previewLine('1', 'seribu', ppn12, 2)).toBeNull();
+    expect(previewLine('', '1000', ppn12, IDR)).toBeNull();
+    expect(previewLine('1', 'seribu', ppn12, IDR)).toBeNull();
   });
 
   it('menjumlahkan hanya baris yang sudah terbaca', () => {
-    expect(documentTotals([previewLine('1', '100001', null, 2), null])).toEqual({
+    expect(documentTotals([previewLine('1', '100001', null, IDR), null])).toEqual({
       subtotal: '100001',
       totalDpp: '0',
       totalPpn: '0',

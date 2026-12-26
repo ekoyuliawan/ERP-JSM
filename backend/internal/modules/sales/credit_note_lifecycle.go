@@ -145,6 +145,10 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		return finance.DocumentCheck{}, err
 	}
 
+	if err := c.retax(ctx, tx, &header, lines, invoiceLines); err != nil {
+		return finance.DocumentCheck{}, err
+	}
+
 	var violations []finance.PostingViolation
 	incomplete := false
 	owed := decimal.Zero
@@ -191,6 +195,9 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		reduction := decimal.Min(net, owed)
 		credit := net.Sub(reduction)
 		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
+			if err := c.storeTax(ctx, tx, header, lines); err != nil {
+				return err
+			}
 			if err := c.q.WithTx(tx).AllocateCreditNote(ctx, store.AllocateCreditNoteParams{ID: id, InvoiceReduction: reduction, CreditAmount: credit, Pph23Correction: correction}); err != nil {
 				return fmt.Errorf("allocate credit note: %w", err)
 			}
@@ -203,6 +210,60 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		}
 	}
 	return check, nil
+}
+
+// retax works out again the DPP Nilai Lain and PPN of lines, and the totals in header, from what is left of the
+// invoice lines now: a Credit Note posted or voided since the draft was saved changes what the last part takes.
+func (c creditNoteChecker) retax(ctx context.Context, tx pgx.Tx, header *store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, invoiceLines []store.ListInvoiceLinesToCancelRow) error {
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return err
+	}
+	var taxCodeIDs []uuid.UUID
+	for _, l := range invoiceLines {
+		if l.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
+		}
+	}
+	taxCodes, err := c.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs)
+	if err != nil {
+		return fmt.Errorf("resolve tax codes: %w", err)
+	}
+	invoiceLineByID := make(map[uuid.UUID]store.ListInvoiceLinesToCancelRow, len(invoiceLines))
+	for _, l := range invoiceLines {
+		invoiceLineByID[l.ID] = l
+	}
+	pricing := make([]finance.PricingLine, len(lines))
+	for i, l := range lines {
+		pricing[i] = finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
+		if l.TaxCodeID != nil {
+			if taxCode, ok := taxCodes[*l.TaxCodeID]; ok {
+				pricing[i].Tax = &taxCode.TaxRule
+			}
+		}
+	}
+	priced := finance.PriceLines(pricing, currency).Lines
+	for i, l := range lines {
+		priced[i] = creditedTax(priced[i], invoiceLineByID[l.SalesInvoiceLineID])
+		lines[i].DppAmount, lines[i].PpnAmount = priced[i].DPP, priced[i].PPN
+	}
+	totals := finance.TotalsOf(priced)
+	header.TotalDpp, header.TotalPpn, header.Total = totals.TotalDPP, totals.TotalPPN, totals.Total
+	return nil
+}
+
+// storeTax keeps the DPP Nilai Lain and PPN the Credit Note was posted with.
+func (c creditNoteChecker) storeTax(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) error {
+	q := c.q.WithTx(tx)
+	for _, l := range lines {
+		if err := q.SetCreditNoteLineTax(ctx, store.SetCreditNoteLineTaxParams{CreditNoteID: header.ID, LineNo: l.LineNo, DppAmount: l.DppAmount, PpnAmount: l.PpnAmount}); err != nil {
+			return fmt.Errorf("store the tax of credit note line %d: %w", l.LineNo, err)
+		}
+	}
+	if err := q.SetCreditNoteTaxTotals(ctx, store.SetCreditNoteTaxTotalsParams{ID: header.ID, TotalDpp: header.TotalDpp, TotalPpn: header.TotalPpn, Total: header.Total}); err != nil {
+		return fmt.Errorf("store the tax totals of the credit note: %w", err)
+	}
+	return nil
 }
 
 // pph23Correction is the PPh 23 the Credit Note corrects (Koreksi PPh 23): what the Customer withheld on the invoice
@@ -228,7 +289,13 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	if err != nil {
 		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
 	}
-	return decimal.Max(figures.WithheldLeft.Sub(estimate), decimal.Zero), nil
+	// Less than one rupiah over is only the cents withheld before the estimate was rounded (ADR 0022), not a service
+	// cancelled. In another currency nothing above zero is that small.
+	excess := figures.WithheldLeft.Sub(estimate)
+	if excess.LessThan(decimal.New(1, -currency.TaxDecimals())) {
+		return decimal.Zero, nil
+	}
+	return excess, nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming

@@ -158,12 +158,16 @@ type CreditNoteFormOptions struct {
 // CancellableLine is a line of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of it, so a
 // form shows what is left to cancel (Amount − Cancelled).
 type CancellableLine struct {
-	InvoiceLineNo  int32
-	Item           core.ItemRef
-	Description    string
-	TaxCode        *finance.TaxCodeRef
-	Amount         decimal.Decimal
-	Cancelled      decimal.Decimal
+	InvoiceLineNo int32
+	Item          core.ItemRef
+	Description   string
+	TaxCode       *finance.TaxCodeRef
+	Amount        decimal.Decimal
+	Cancelled     decimal.Decimal
+	// DPPLeft and PPNLeft are what the line booked less what POSTED Credit Notes reversed, which the one that
+	// cancels the last of the line takes whole.
+	DPPLeft        decimal.Decimal
+	PPNLeft        decimal.Decimal
 	RevenueAccount finance.AccountRef
 	CostCenter     *core.CostCenterRef
 }
@@ -313,7 +317,10 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 		return pricedCreditNote{}, &core.ValidationError{Fields: fields}
 	}
 	priced := finance.PriceLines(pricing, currency)
-	out := pricedCreditNote{customerID: customerID, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: priced.Totals}
+	for i, l := range draft.Lines {
+		priced.Lines[i] = creditedTax(priced.Lines[i], invoiceLines[l.InvoiceLineNo])
+	}
+	out := pricedCreditNote{customerID: customerID, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: finance.TotalsOf(priced.Lines)}
 	for i, l := range draft.Lines {
 		out.lines = append(out.lines, store.InsertCreditNoteLineParams{
 			LineNo:             int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
@@ -324,6 +331,13 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 		})
 	}
 	return out, nil
+}
+
+// creditedTax is priced, the value a Credit Note cancels of invoiceLine priced with its Tax Code, with the DPP
+// Nilai Lain and PPN it reverses: those of the invoice line that are left when it cancels the last of its value.
+func creditedTax(priced finance.PricedLine, invoiceLine store.ListInvoiceLinesToCancelRow) finance.PricedLine {
+	last := priced.Amount.Equal(invoiceLine.Amount.Sub(invoiceLine.Cancelled))
+	return priced.Reversing(invoiceLine.DppLeft, invoiceLine.PpnLeft, last)
 }
 
 // creditNoteLineFields is what refuses the lines of a draft: an invoice line the invoice lacks or that is
@@ -577,7 +591,7 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 	lines := make([]CancellableLine, 0, len(rows))
 	for _, r := range rows {
 		l := CancellableLine{
-			InvoiceLineNo: r.LineNo, Item: refs.items[r.ItemID], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled,
+			InvoiceLineNo: r.LineNo, Item: refs.items[r.ItemID], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled, DPPLeft: r.DppLeft, PPNLeft: r.PpnLeft,
 			RevenueAccount: refs.accounts[r.RevenueAccountID].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(r.TaxCodeID), refs.costCenter(r.CostCenterID)

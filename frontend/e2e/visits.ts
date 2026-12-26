@@ -80,7 +80,7 @@ const cashForm = {
   cost_centers: [costCenter],
 };
 /** The lines of `from` a Nota Kredit can still cancel. */
-const cancellable = (from: Schemas['CreditNote']) => ({
+const cancellable = (from: Schemas['CreditNote']): { items: Schemas['CancellableLine'][] } => ({
   items: from.lines.map((each, index) => ({
     invoice_line_no: index + 1,
     item: each.item,
@@ -88,6 +88,8 @@ const cancellable = (from: Schemas['CreditNote']) => ({
     tax_code: formOptions.tax_codes[0],
     amount: each.invoice_line_amount,
     cancelled: '0',
+    dpp_left: each.dpp_amount,
+    ppn_left: each.ppn_amount,
     revenue_account: each.revenue_account,
   })),
 });

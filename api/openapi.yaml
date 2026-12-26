@@ -6279,8 +6279,9 @@ components:
     TaxCode:
       description: >
         Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷
-        `dpp_denominator`; PPN = DPP × `ppn_rate`; keduanya dibulatkan half-up ke minor unit
-        (ADR 0011). Rasio dan tarif tidak berubah setelah dibuat.
+        `dpp_denominator`; PPN = DPP × `ppn_rate`. DPP, PPN, dan perkiraan PPh 23 dibulatkan
+        half-up per baris ke rupiah penuh, atau ke minor unit untuk mata uang lain (ADR 0022). Rasio
+        dan tarif tidak berubah setelah dibuat.
       type: object
       additionalProperties: false
       required: [id, code, name, dpp_numerator, dpp_denominator, ppn_rate, pph23_rate, is_active, version, updated_at, updated_by]
@@ -8505,7 +8506,7 @@ components:
       description: Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED
       type: object
       additionalProperties: false
-      required: [invoice_line_no, item, description, amount, cancelled, revenue_account]
+      required: [invoice_line_no, item, description, amount, cancelled, dpp_left, ppn_left, revenue_account]
       properties:
         invoice_line_no:
           type: integer
@@ -8523,6 +8524,16 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         cancelled:
           description: Σ Nilai dibatalkan Nota Kredit POSTED atas baris ini; sisa yang dapat dibatalkan adalah `amount` dikurangi ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        dpp_left:
+          description: >-
+            DPP Nilai Lain baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED. Nota Kredit yang membatalkan
+            seluruh sisa baris mengambilnya utuh, dan yang membatalkan sebagian tidak melebihinya
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_left:
+          description: PPN baris faktur dikurangi yang sudah dibalik Nota Kredit POSTED, dengan aturan yang sama seperti `dpp_left`
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         revenue_account:

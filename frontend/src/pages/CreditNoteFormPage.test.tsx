@@ -78,6 +78,8 @@ const taxedLine: CancellableLine = {
   },
   amount: '12000000',
   cancelled: '2000000',
+  dpp_left: '9166667',
+  ppn_left: '1100000',
   revenue_account: revenue,
   cost_center: bpo,
 };
@@ -87,6 +89,8 @@ const plainLine: CancellableLine = {
   description: 'Biaya administrasi',
   amount: '1000000',
   cancelled: '0',
+  dpp_left: '0',
+  ppn_left: '0',
   revenue_account: revenue,
 };
 
@@ -122,6 +126,8 @@ const serviceWithPph23: CancellableLine = {
   tax_code: { ...ppn12, ...vector.rule },
   amount: vector.line.amount,
   cancelled: '0',
+  dpp_left: vector.line.dpp,
+  ppn_left: vector.line.ppn,
   revenue_account: revenue,
 };
 
@@ -154,7 +160,7 @@ const onlyOutstanding = { [text.outstandingLabel]: '13.000.000,00' };
 /** The summary of 5.000.000 cancelled of a 12.000.000 service, 240.000 of PPh 23 withheld on it. */
 const wholeSummary = {
   [text.subtotalLabel]: '5.000.000,00',
-  [text.dppLabel]: '4.583.333,33',
+  [text.dppLabel]: '4.583.333,00',
   [text.ppnLabel]: '550.000,00',
   [text.totalLabel]: '5.550.000,00',
   [text.pph23CorrectionLabel]: '100.000,00',
@@ -241,7 +247,7 @@ describe('Form Nota Kredit', () => {
     // 12.000.000 less the 2.000.000 cancelled before: 10.000.000 is left of line 1.
     expect(amountOf(1)).toHaveValue('10.000.000,00');
     expect(figure(text.subtotalLabel)).toBe('11.000.000,00');
-    expect(figure(text.dppLabel)).toBe('9.166.666,67');
+    expect(figure(text.dppLabel)).toBe('9.166.667,00');
     expect(figure(text.ppnLabel)).toBe('1.100.000,00');
     expect(figure(text.totalLabel)).toBe('12.100.000,00');
     expect(figure(text.outstandingLabel)).toBe('13.000.000,00');
@@ -283,12 +289,51 @@ describe('Form Nota Kredit', () => {
     await user.clear(amountOf(1));
     await user.type(amountOf(1), '5000000');
     expect(figure(text.subtotalLabel)).toBe('5.000.000,00');
-    expect(figure(text.dppLabel)).toBe('4.583.333,33');
+    expect(figure(text.dppLabel)).toBe('4.583.333,00');
     expect(figure(text.ppnLabel)).toBe('550.000,00');
     expect(figure(text.totalLabel)).toBe('5.550.000,00');
-    expect(figure(shared.inLine(text.dppLabel, 1))).toBe('4.583.333,33');
+    expect(figure(shared.inLine(text.dppLabel, 1))).toBe('4.583.333,00');
     expect(figure(shared.inLine(text.ppnLabel, 1))).toBe('550.000,00');
     expect(figure(shared.inLine(text.lineLeftLabel, 1))).toBe('10.000.000,00');
+  });
+
+  // Priced alone, 50 carries DPP 46 and PPN 6, and 45 carries DPP 41 and PPN 5 (api/tax-vectors.json's PPN12).
+  it.each([
+    {
+      case: 'mengambil seluruh sisa DPP dan PPN baris faktur saat membatalkan sisa nilainya',
+      typed: '50',
+      dpp: '47,00',
+      ppn: '7,00',
+    },
+    {
+      case: 'tidak melebihi sisa DPP dan PPN baris faktur saat membatalkan sebagian',
+      typed: '45',
+      dpp: '40,00',
+      ppn: '4,00',
+    },
+  ])('$case', async ({ typed, dpp, ppn }) => {
+    const partly = { ...taxedLine, amount: '100', cancelled: '50', dpp_left: '47', ppn_left: '7' };
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({
+          items: [typed === '45' ? { ...partly, dpp_left: '40', ppn_left: '4' } : partly],
+        }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('50,00');
+    });
+
+    await user.clear(amountOf(1));
+    await user.type(amountOf(1), typed);
+
+    expect(figure(text.dppLabel)).toBe(dpp);
+    expect(figure(text.ppnLabel)).toBe(ppn);
   });
 
   it('menaruh baris di kisi berkepala kolom dengan sisa baris di selnya sendiri, dan Total di bilah', async () => {
@@ -498,6 +543,12 @@ describe('Form Nota Kredit', () => {
       correction: null,
       credit: '6.660.000,00',
     },
+    {
+      case: 'tidak mengoreksi sen yang dipotong sebelum taksiran dibulatkan ke rupiah penuh',
+      withheld: '120000.40',
+      correction: null,
+      credit: '6.660.000,00',
+    },
   ])('membatalkan separuh jasa: $case', async ({ withheld, correction, credit }) => {
     server.use(
       signedInAs(admin),
@@ -534,7 +585,11 @@ describe('Form Nota Kredit', () => {
       signedInAs(admin),
       serveOptions('0', recorded, '120000'),
       http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
-        response(200).json({ items: [{ ...serviceWithPph23, cancelled: '6000000' }] }),
+        response(200).json({
+          items: [
+            { ...serviceWithPph23, cancelled: '6000000', dpp_left: '5500000', ppn_left: '660000' },
+          ],
+        }),
       ),
     );
     const user = await openNew();

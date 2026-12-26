@@ -1,5 +1,6 @@
 {
-  "about": "Worked examples of line pricing and document totals (ADR 0011), read by the finance Go tests and the frontend tax preview tests. Every amount is a canonical decimal string as the API writes it; each line is rounded half-up once per step to minor_unit, and totals sum the rounded lines. pph23 is the estimate of the PPh 23 a Customer may withhold: the line's amount (never its DPP, never PPN) × the rule's pph23_rate, rounded once per line.",
+  "about": "Worked examples of line pricing and document totals in IDR (ADR 0011, ADR 0022), read by the finance Go tests and the frontend tax preview tests. Every amount is a canonical decimal string as the API writes it; each line is rounded half-up once per step (the line's amount to minor_unit; DPP, PPN, and pph23 to whole rupiah), and totals sum the rounded lines. pph23 is the estimate of the PPh 23 a Customer may withhold: the line's amount (never its DPP, never PPN) × the rule's pph23_rate, rounded once per line.",
+  "currency_code": "IDR",
   "minor_unit": 2,
   "rules": {
     "PPN12": { "dpp_numerator": 11, "dpp_denominator": 12, "ppn_rate": "0.12", "pph23_rate": "0.02" },
@@ -9,16 +10,16 @@
   },
   "lines": [
     { "name": "jasa 12 juta, DPP 11/12; PPh 23 atas nilai baris, bukan DPP", "quantity": "1", "unit_price": "12000000", "rule": "PPN12", "amount": "12000000", "dpp": "11000000", "ppn": "1320000", "pph23": "240000" },
-    { "name": "DPP 11/12 tidak bulat", "quantity": "1", "unit_price": "100001", "rule": "PPN12", "amount": "100001", "dpp": "91667.58", "ppn": "11000.11", "pph23": "2000.02" },
-    { "name": "satu miliar tetap eksak; rasio desimal 0,916667 memberi DPP 916667000", "quantity": "1", "unit_price": "1000000000", "rule": "PPN12", "amount": "1000000000", "dpp": "916666666.67", "ppn": "110000000", "pph23": "20000000" },
-    { "name": "DPP tepat di ,005 dibulatkan ke atas", "quantity": "1", "unit_price": "0.06", "rule": "PPN12", "amount": "0.06", "dpp": "0.06", "ppn": "0.01", "pph23": "0" },
-    { "name": "PPN tepat di ,005 dibulatkan ke atas", "quantity": "1", "unit_price": "0.05", "rule": "PPN10_FULL", "amount": "0.05", "dpp": "0.05", "ppn": "0.01", "pph23": "0" },
-    { "name": "PPN 50% atas satu sen", "quantity": "1", "unit_price": "0.01", "rule": "HALF", "amount": "0.01", "dpp": "0.01", "ppn": "0.01", "pph23": "0" },
+    { "name": "DPP 11/12 tidak bulat", "quantity": "1", "unit_price": "100001", "rule": "PPN12", "amount": "100001", "dpp": "91668", "ppn": "11000", "pph23": "2000" },
+    { "name": "satu miliar tetap eksak; rasio desimal 0,916667 memberi DPP 916667000 dan PPN 110000040", "quantity": "1", "unit_price": "1000000000", "rule": "PPN12", "amount": "1000000000", "dpp": "916666667", "ppn": "110000000", "pph23": "20000000" },
+    { "name": "DPP tepat di ,50 dibulatkan ke atas", "quantity": "1", "unit_price": "6", "rule": "PPN12", "amount": "6", "dpp": "6", "ppn": "1", "pph23": "0" },
+    { "name": "PPN tepat di ,50 dibulatkan ke atas", "quantity": "1", "unit_price": "5", "rule": "PPN10_FULL", "amount": "5", "dpp": "5", "ppn": "1", "pph23": "0" },
+    { "name": "PPN dihitung dari DPP yang sudah dibulatkan: 101 × 50%, bukan 100,5 × 50%", "quantity": "1", "unit_price": "100.5", "rule": "HALF", "amount": "100.5", "dpp": "101", "ppn": "51", "pph23": "0" },
     { "name": "nilai nol", "quantity": "1", "unit_price": "0", "rule": "PPN12", "amount": "0", "dpp": "0", "ppn": "0", "pph23": "0" },
     { "name": "jumlah tepat di ,005 dibulatkan ke atas, tanpa Kode Pajak", "quantity": "3", "unit_price": "33333.335", "rule": null, "amount": "100000.01", "dpp": "0", "ppn": "0", "pph23": "0" },
     { "name": "kuantitas pecahan", "quantity": "2.5", "unit_price": "1000.5", "rule": null, "amount": "2501.25", "dpp": "0", "ppn": "0", "pph23": "0" },
-    { "name": "PPh 23 tanpa PPN tepat di ,005 dibulatkan ke atas", "quantity": "1", "unit_price": "0.25", "rule": "PPH23_ONLY", "amount": "0.25", "dpp": "0.25", "ppn": "0", "pph23": "0.01" },
-    { "name": "PPh 23 atas jumlah baris yang sudah dibulatkan", "quantity": "3", "unit_price": "33333.335", "rule": "PPH23_ONLY", "amount": "100000.01", "dpp": "100000.01", "ppn": "0", "pph23": "2000" }
+    { "name": "PPh 23 tanpa PPN tepat di ,50 dibulatkan ke atas", "quantity": "1", "unit_price": "25", "rule": "PPH23_ONLY", "amount": "25", "dpp": "25", "ppn": "0", "pph23": "1" },
+    { "name": "PPh 23 atas jumlah baris yang sudah dibulatkan", "quantity": "3", "unit_price": "33333.335", "rule": "PPH23_ONLY", "amount": "100000.01", "dpp": "100000", "ppn": "0", "pph23": "2000" }
   ],
   "documents": [
     {
@@ -29,36 +30,36 @@
         { "quantity": "3", "unit_price": "33333.335", "rule": null }
       ],
       "subtotal": "1000200001.01",
-      "total_dpp": "916758334.25",
-      "total_ppn": "110011000.11",
-      "total": "1110211001.12",
-      "estimated_pph23": "20002000.02"
+      "total_dpp": "916758335",
+      "total_ppn": "110011000",
+      "total": "1110211001.01",
+      "estimated_pph23": "20002000"
     },
     {
-      "name": "total menjumlahkan baris yang sudah dibulatkan, bukan membulatkan jumlahnya: DPP 3 × 0,055 dan PPN 3 × 0,0072",
+      "name": "total menjumlahkan baris yang sudah dibulatkan, bukan membulatkan jumlahnya: DPP 3 × 5,5 menjadi 3 × 6 = 18, bukan 17; PPN 3 × 0,72 menjadi 3 × 1 = 3, bukan 2",
       "lines": [
-        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" },
-        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" },
-        { "quantity": "1", "unit_price": "0.06", "rule": "PPN12" }
+        { "quantity": "1", "unit_price": "6", "rule": "PPN12" },
+        { "quantity": "1", "unit_price": "6", "rule": "PPN12" },
+        { "quantity": "1", "unit_price": "6", "rule": "PPN12" }
       ],
-      "subtotal": "0.18",
-      "total_dpp": "0.18",
-      "total_ppn": "0.03",
-      "total": "0.21",
+      "subtotal": "18",
+      "total_dpp": "18",
+      "total_ppn": "3",
+      "total": "21",
       "estimated_pph23": "0"
     },
     {
-      "name": "perkiraan PPh 23 menjumlahkan baris yang dibulatkan: 3 × 0,01, bukan 0,75 × 2% = 0,02",
+      "name": "perkiraan PPh 23 menjumlahkan baris yang dibulatkan: 3 × 1, bukan 75 × 2% = 1,5 menjadi 2",
       "lines": [
-        { "quantity": "1", "unit_price": "0.25", "rule": "PPH23_ONLY" },
-        { "quantity": "1", "unit_price": "0.25", "rule": "PPH23_ONLY" },
-        { "quantity": "1", "unit_price": "0.25", "rule": "PPH23_ONLY" }
+        { "quantity": "1", "unit_price": "25", "rule": "PPH23_ONLY" },
+        { "quantity": "1", "unit_price": "25", "rule": "PPH23_ONLY" },
+        { "quantity": "1", "unit_price": "25", "rule": "PPH23_ONLY" }
       ],
-      "subtotal": "0.75",
-      "total_dpp": "0.75",
+      "subtotal": "75",
+      "total_dpp": "75",
       "total_ppn": "0",
-      "total": "0.75",
-      "estimated_pph23": "0.03"
+      "total": "75",
+      "estimated_pph23": "3"
     }
   ]
 }
