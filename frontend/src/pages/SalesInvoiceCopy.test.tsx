@@ -236,7 +236,11 @@ describe('Salin faktur', () => {
     );
     await openCopy();
 
-    expect([1, 2, 3, 4].map((line) => description(line).getAttribute('value'))).toEqual([
+    const shown = [1, 2, 3, 4].map((line) => {
+      const field = description(line);
+      return field instanceof HTMLTextAreaElement ? field.value : null;
+    });
+    expect(shown).toEqual([
       'Periode Januari, 2027',
       'Jasa bulan Januari (2027)',
       "Retainer Januari '27",
