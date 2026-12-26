@@ -16,11 +16,13 @@ function voiceOf(nvda: NVDAPlaywright): Voice {
       await nvda.press(key);
       return nvda.lastSpokenPhrase();
     },
-    // Only the last character waits to be spoken to: each one that does takes over a second.
+    // Each character is listened to, over a second of each: what a list says while it narrows is
+    // lost otherwise.
     type: async (text) => {
-      await nvda.type(text.slice(0, -1), { capture: false });
-      await nvda.type(text.slice(-1));
-      return nvda.lastSpokenPhrase();
+      const before = (await nvda.spokenPhraseLog()).length;
+      await nvda.type(text);
+      const said = (await nvda.spokenPhraseLog()).slice(before);
+      return said.filter((phrase) => phrase !== '').join(' / ');
     },
     reportFocus: async () => {
       await nvda.perform(nvda.keyboardCommands.reportCurrentFocus);

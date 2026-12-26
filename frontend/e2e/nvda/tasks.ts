@@ -35,10 +35,14 @@ interface Entry {
   said: string;
 }
 
-/** Words alone, so that a check does not hang on the punctuation a screen reader leaves out. */
+/**
+ * Words alone, so that a check does not hang on the punctuation a screen reader leaves out, nor on
+ * how it names the "/" it does say: NVDA says "slash", or "garis miring" where it reads Indonesian.
+ */
 function words(text: string) {
   return text
     .toLowerCase()
+    .replace(/\b(?:slash|garis miring)\b/g, ' ')
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
 }
@@ -263,6 +267,7 @@ const createInvoice: Task = {
     expect(writes).toEqual([]);
     listener.heard(refused, field(invoices.quantityLabel, 3));
     listener.heard(refused, invoices.quantityRequired);
+    listener.heard(refused, form.errorCount(1));
 
     await listener.type('3');
     await listener.press('Control+Enter');
