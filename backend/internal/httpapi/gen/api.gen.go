@@ -1511,6 +1511,9 @@ type CashMovementFormOptions struct {
 type CashMovementLine struct {
 	Account AccountRef `json:"account"`
 
+	// AccountType Tipe Akun baris ini
+	AccountType AccountType `json:"account_type"`
+
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
@@ -2952,6 +2955,9 @@ type ManualJournalInput struct {
 // ManualJournalLine defines model for ManualJournalLine.
 type ManualJournalLine struct {
 	Account AccountRef `json:"account"`
+
+	// AccountType Tipe Akun baris ini
+	AccountType AccountType `json:"account_type"`
 
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//

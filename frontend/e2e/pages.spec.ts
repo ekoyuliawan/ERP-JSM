@@ -638,12 +638,13 @@ const cashLines: Schemas['CashMovementLine'][] = [
   {
     line_no: 1,
     account: account('6201', 'Beban Sewa Gudang dan Kantor Cabang'),
+    account_type: 'EXPENSE',
     description: 'Sewa gudang Cakung periode Maret 2026 termasuk biaya keamanan',
     side: 'DEBIT',
     amount: '98071750.5',
     cost_center: costCenter,
   },
-  { line_no: 2, account: longAccount, side: 'CREDIT', amount: '500000' },
+  { line_no: 2, account: longAccount, account_type: 'EXPENSE', side: 'CREDIT', amount: '500000' },
 ];
 const movement = {
   cash_account: bankAccount,
@@ -688,12 +689,18 @@ const journal: Schemas['ManualJournal'] = {
   lines: [
     {
       account: account('6101', 'Beban Gaji dan Tunjangan Karyawan Outsourcing'),
+      account_type: 'EXPENSE',
       side: 'DEBIT',
       amount: '98071750.5',
       cost_center: costCenter,
       memo: 'Akrual gaji bulan berjalan untuk seluruh penempatan',
     },
-    { account: account('2101', 'Utang Gaji'), side: 'CREDIT', amount: '98071750.5' },
+    {
+      account: account('2101', 'Utang Gaji'),
+      account_type: 'LIABILITY',
+      side: 'CREDIT',
+      amount: '98071750.5',
+    },
   ],
 };
 
@@ -2948,6 +2955,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     number: undefined,
     lines: Array.from({ length: 60 }, (_, index) => ({
       account: account('6201', unbroken),
+      account_type: 'EXPENSE' as const,
       side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),
       // The sides differ, so the bar says which is heavier.
       amount: index === 0 ? '1' : huge,
@@ -2982,6 +2990,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     lines: Array.from({ length: 60 }, (_, index) => ({
       line_no: index + 1,
       account: account('6201', unbroken),
+      account_type: 'EXPENSE' as const,
       side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),
       amount: huge,
       description: unbroken,

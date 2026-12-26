@@ -8075,12 +8075,16 @@ components:
       description: Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang tersimpan.
       type: object
       additionalProperties: false
-      required: [line_no, account, side, amount]
+      required: [line_no, account, account_type, side, amount]
       properties:
         line_no:
           type: integer
         account:
           $ref: "#/components/schemas/AccountRef"
+        account_type:
+          description: Tipe Akun baris ini
+          allOf:
+            - $ref: "#/components/schemas/AccountType"
         description:
           type: string
         side:
@@ -9265,10 +9269,14 @@ components:
     ManualJournalLine:
       type: object
       additionalProperties: false
-      required: [account, side, amount]
+      required: [account, account_type, side, amount]
       properties:
         account:
           $ref: "#/components/schemas/AccountRef"
+        account_type:
+          description: Tipe Akun baris ini
+          allOf:
+            - $ref: "#/components/schemas/AccountType"
         side:
           $ref: "#/components/schemas/JournalSide"
         amount:

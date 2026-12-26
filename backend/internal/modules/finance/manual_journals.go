@@ -443,10 +443,11 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 	}
 	for _, l := range rows {
 		line := ManualJournalLine{
-			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
-			Side:    JournalSide(l.Side),
-			Amount:  l.Amount,
-			Memo:    textOf(l.Memo),
+			Account:     AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
+			AccountType: AccountType(l.AccountType),
+			Side:        JournalSide(l.Side),
+			Amount:      l.Amount,
+			Memo:        textOf(l.Memo),
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]

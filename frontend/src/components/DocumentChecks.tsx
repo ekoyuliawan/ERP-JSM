@@ -33,7 +33,8 @@ export function DocumentChecks({ date, lines, usesCostCenters }: DocumentChecksP
     { label: text.untaxed, numbers: lines.untaxed ?? [] },
     { label: text.uncentred, numbers: usesCostCenters ? (lines.uncentred ?? []) : [] },
   ].filter(({ numbers }) => numbers.length > 0);
-  if (!oddDate && found.length === 0) {
+  const uncentredFee = usesCostCenters && lines.uncentredFee === true;
+  if (!oddDate && !uncentredFee && found.length === 0) {
     return null;
   }
   return (
@@ -53,6 +54,7 @@ export function DocumentChecks({ date, lines, usesCostCenters }: DocumentChecksP
               <LineList label={label} numbers={numbers} />
             </li>
           ))}
+          {uncentredFee && <li>{text.uncentredFee}</li>}
         </ul>
       }
     />
