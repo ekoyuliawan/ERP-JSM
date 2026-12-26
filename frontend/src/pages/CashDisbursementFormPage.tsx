@@ -91,6 +91,7 @@ const cashDisbursementForm: DocumentFormDeclaration<
     current.cash_account,
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
+  focusFirstEmpty: ['cash_account_id', 'document_date'],
   Header: DisbursementHeader,
   framed: { columns, Total: NetTotal },
   Totals: NotPositive,

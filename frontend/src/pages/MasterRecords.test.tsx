@@ -27,7 +27,7 @@ const ppn12: TaxCode = {
   is_active: true,
   version: 3,
   updated_at: '2026-12-01T03:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
+  updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 function serveList(items: TaxCode[]) {

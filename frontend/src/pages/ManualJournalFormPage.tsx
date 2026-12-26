@@ -140,6 +140,7 @@ const manualJournalForm: DocumentFormDeclaration<
   toInput: manualJournalInput,
   emptyLine: () => emptyLine(),
   held: (journal) => journal.lines.flatMap((line) => [line.account, line.cost_center]),
+  focusFirstEmpty: ['journal_date', 'description'],
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

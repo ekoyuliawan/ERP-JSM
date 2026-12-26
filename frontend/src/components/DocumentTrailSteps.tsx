@@ -33,7 +33,7 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
               <Icon aria-hidden className={styles.icon} />
               <strong>{label}</strong>
               <div className={styles.detail}>{formatDateTime(at)}</div>
-              <div className={styles.detail}>{by.email}</div>
+              <div className={styles.detail}>{by.name}</div>
               {voiding &&
                 voidDetails.map(
                   (detail) =>

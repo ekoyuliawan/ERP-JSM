@@ -11,15 +11,15 @@ INSERT INTO core_role_permissions (role_id, permission_code)
 SELECT @role_id, code FROM core_permissions;
 
 -- name: InsertUser :one
-INSERT INTO core_users (email, password_hash, created_at)
-VALUES (@email, @password_hash, @created_at)
+INSERT INTO core_users (email, name, password_hash, created_at)
+VALUES (@email, @name, @password_hash, @created_at)
 RETURNING id;
 
 -- name: AssignRole :exec
 INSERT INTO core_user_roles (user_id, role_id) VALUES (@user_id, @role_id);
 
 -- name: LockUserForLogin :one
-SELECT id, email, password_hash, is_active, locked_until FROM core_users
+SELECT id, email, name, password_hash, is_active, locked_until FROM core_users
 WHERE lower(email) = lower(@email)
 FOR UPDATE;
 
@@ -53,7 +53,7 @@ WHERE u.id = s.user_id
   AND s.expires_at > @now
   AND s.last_activity_at >= @idle_cutoff::timestamptz
   AND u.is_active
-RETURNING u.id, u.email;
+RETURNING u.id, u.email, u.name;
 
 -- name: DeactivateUser :execrows
 UPDATE core_users SET is_active = false WHERE id = @id;
@@ -76,7 +76,7 @@ ORDER BY rp.permission_code;
 -- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_company_settings cs
 LEFT JOIN core_users u ON u.id = cs.updated_by_user_id;
 
@@ -100,13 +100,13 @@ UPDATE core_company_settings SET
 WHERE version = @version;
 
 -- name: ListUserRefs :many
-SELECT id, email
+SELECT id, email, name
 FROM core_users
 WHERE id = ANY(@ids::uuid[]);
 
 -- name: ListCostCenters :many
 SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE sqlc.narg(is_active)::boolean IS NULL OR cc.is_active = sqlc.narg(is_active)
@@ -121,7 +121,7 @@ WHERE sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active);
 
 -- name: GetCostCenter :one
 SELECT cc.id, cc.code, cc.name, cc.is_active, cc.version, cc.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_cost_centers cc
 JOIN core_users u ON u.id = cc.updated_by_user_id
 WHERE cc.id = @id;
@@ -199,7 +199,7 @@ ORDER BY lower(code);
 
 -- name: ListItems :many
 SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_items i
 JOIN core_users u ON u.id = i.updated_by_user_id
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR i.is_active = sqlc.narg(is_active))
@@ -220,7 +220,7 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 
 -- name: GetItem :one
 SELECT i.id, i.code, i.name, i.item_type, i.unit, i.is_active, i.version, i.updated_at,
-       u.id AS updated_by_id, u.email AS updated_by_email
+       u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_items i
 JOIN core_users u ON u.id = i.updated_by_user_id
 WHERE i.id = @id;

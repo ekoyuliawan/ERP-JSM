@@ -1,5 +1,5 @@
 import { ConfigProvider, Flex, theme } from 'antd';
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, type Ref, useId } from 'react';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { StickyOffsetContext, useStickyHead } from '../hooks/useStickyHead';
@@ -47,6 +47,8 @@ export type KeyFigures = readonly [
 
 interface DocumentSheetProps {
   title: string;
+  /** Given by a page that moves the focus to the title. */
+  titleRef?: Ref<HTMLHeadingElement>;
   /** Beside the title: where the document stands. */
   standing?: ReactNode;
   /** Under the title: who the document is with. */
@@ -72,6 +74,7 @@ const narrow = '(max-width: 1023.98px)';
  */
 export function DocumentSheet({
   title,
+  titleRef,
   standing,
   party,
   figures,
@@ -92,7 +95,13 @@ export function DocumentSheet({
           <div className={styles.top}>
             <div className={styles.name}>
               <Flex wrap align="center" gap="middle">
-                <h1 className={styles.title}>{title}</h1>
+                <h1
+                  ref={titleRef}
+                  tabIndex={titleRef === undefined ? undefined : -1}
+                  className={styles.title}
+                >
+                  {title}
+                </h1>
                 {standing}
               </Flex>
               {party !== undefined && <div className={styles.party}>{party}</div>}

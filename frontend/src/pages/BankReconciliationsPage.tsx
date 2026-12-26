@@ -9,7 +9,7 @@ import { Forbidden } from '../components/Forbidden';
 import { ListContent } from '../components/ListContent';
 import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
-import { codeClass, pageTableLook, wholeClass } from '../components/pageTable';
+import { codeClass, nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
 import { useMe } from '../hooks/useAuth';
@@ -55,7 +55,7 @@ function columns(minorUnit: number): TableColumnsType<BankReconciliationSummary>
     {
       title: text.completedByLabel,
       key: 'completed-by',
-      render: (_, { completed_by }) => completed_by?.email,
+      render: (_, { completed_by }) => <div className={nameClass}>{completed_by?.name}</div>,
     },
     {
       title: text.actionsLabel,

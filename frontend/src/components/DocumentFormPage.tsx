@@ -166,10 +166,10 @@ export interface DocumentFormDeclaration<
    */
   openedFrom?: { to: Destination; backLabel: string };
   /**
-   * The header fields that have to be filled in, in order on screen: a new document opens with the
-   * focus on the first that is empty.
+   * The header fields that have to be filled in, in order on screen: the form opens with the focus
+   * on the first that is empty, or on the first of them when each is filled in.
    */
-  focusFirstEmpty?: readonly Path<Values>[];
+  focusFirstEmpty: readonly [Path<Values>, ...Path<Values>[]];
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -367,7 +367,7 @@ function DocumentForm<
     shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),
   });
-  useFocusFirstEmpty(form, current === undefined ? declaration.focusFirstEmpty : undefined);
+  useFocusFirstEmpty(form, declaration.focusFirstEmpty);
   // Whether the last save was refused for what is in the form, which the bar then counts.
   const [refused, setRefused] = useState(false);
   // Saves refused only for the lines as a whole, whose message then takes the focus.
@@ -455,7 +455,11 @@ function DocumentForm<
           return;
         }
         // Saved: there is nothing to ask about.
-        await navigate({ ...document.routes.detail(latest.id), ignoreBlocker: true });
+        await navigate({
+          ...document.routes.detail(latest.id),
+          ignoreBlocker: true,
+          state: { saveOutcome: andSubmit ? 'submitted' : 'saved' },
+        });
       } catch (error) {
         placeServerErrors(error, fields, form.setError);
         setRefused(error instanceof ServerValidationError);

@@ -240,7 +240,7 @@ func TestReceivablesAgingExportsToExcelWithOneRowPerOpenInvoiceAndALabelledCredi
 		"Umur Piutang",
 		"Per 30 Juni 2026",
 		"(Dinyatakan dalam Rupiah)",
-	}, adminEmail)
+	}, adminName)
 	want := []string{
 		"Pelanggan / Faktur | Tanggal Faktur | Jatuh Tempo | Hari Lewat | Belum Jatuh Tempo | 1-30 Hari | 31-60 Hari | 61-90 Hari | > 90 Hari | Jumlah",
 		"SINAR PT Sinar Jaya",

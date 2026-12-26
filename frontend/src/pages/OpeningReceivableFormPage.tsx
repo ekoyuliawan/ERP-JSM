@@ -221,6 +221,7 @@ const openingReceivableForm: DocumentFormDeclaration<
   toInput: openingReceivableInput,
   emptyLine,
   held: (document) => document.lines.map((line) => line.customer),
+  focusFirstEmpty: ['document_date'],
   Header: DocumentHeader,
   framed: { columns: lineColumns, Total: DocumentTotal },
 };

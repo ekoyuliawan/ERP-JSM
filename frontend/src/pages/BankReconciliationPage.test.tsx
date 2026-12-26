@@ -75,7 +75,7 @@ const draft: BankReconciliation = {
   currency: { code: 'IDR', minor_unit: 2 },
   version: 1,
   updated_at: '2026-12-01T03:00:00Z',
-  updated_by: { id: admin.id, email: admin.email },
+  updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
 const completed: BankReconciliation = {
@@ -86,7 +86,7 @@ const completed: BankReconciliation = {
   difference: '0',
   lines: [{ ...deposit, is_ticked: true }, { ...rent, is_ticked: true }, cheque],
   version: 3,
-  completed_by: { id: admin.id, email: admin.email },
+  completed_by: { id: admin.id, email: admin.email, name: admin.name },
   completed_at: '2026-12-02T03:00:00Z',
 };
 
@@ -257,9 +257,7 @@ describe('Rekonsiliasi Bank', () => {
     );
 
     expect(screen.getByText(text.status.COMPLETED)).toBeInTheDocument();
-    expect(
-      within(screen.getByRole('alert')).getByText(new RegExp(admin.email)),
-    ).toBeInTheDocument();
+    expect(within(screen.getByRole('alert')).getByText(new RegExp(admin.name))).toBeInTheDocument();
     expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeDisabled();
     expect(tickBox('JV/2026/03/0001', '2.000.000,00')).toBeChecked();
     expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
@@ -327,7 +325,7 @@ describe('Rekonsiliasi Bank', () => {
   it('tidak memindahkan fokus saat rekonsiliasi yang sudah Selesai dibuka', async () => {
     await openReconciliationAs(admin, completed);
 
-    expect(screen.getByText(new RegExp(admin.email), { selector: 'div' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(admin.name), { selector: 'div' })).toBeInTheDocument();
     expect(screen.queryByText(text.completed)).not.toBeInTheDocument();
     expect(document.body).toHaveFocus();
   });

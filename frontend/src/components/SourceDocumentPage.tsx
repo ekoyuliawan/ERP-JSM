@@ -4,8 +4,10 @@ import { type ReactNode, useState } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
+import { useFocusOnArrival } from '../hooks/useFocusOnArrival';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useSaveOutcome } from '../hooks/useSaveOutcome';
 import { useScrollToWhenShown } from '../hooks/useScrollToWhenShown';
 import {
   useDeleteDocument,
@@ -188,6 +190,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
   const { sentFrom, mayFocus } = useActionFocus();
+  const arrival = useSaveOutcome();
+  const titleRef = useFocusOnArrival<HTMLHeadingElement>();
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
@@ -217,12 +221,17 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   ];
   const outcomes = [...transitions, { mutation: voidDocument, done: text.voided }];
   // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
-  const done = voiding ? undefined : outcomes.find(({ mutation }) => mutation.isSuccess)?.done;
+  const saveDone = { saved: text.draftSaved, submitted: text.submitted };
+  const done = voiding
+    ? undefined
+    : (outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
+      (arrival.outcome === undefined ? undefined : saveDone[arrival.outcome]));
 
-  // Starting a cycle action clears what the last one ended with, so a success message and a
-  // failure never show together.
+  // Starting a cycle action clears what the last one ended with, the save that led here too, so a
+  // success message and a failure never show together.
   const start = (button?: HTMLElement | null) => {
     sentFrom(button);
+    arrival.forget();
     for (const action of [...outcomes.map(({ mutation }) => mutation), remove]) {
       action.reset();
     }
@@ -374,6 +383,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     <>
       <DocumentSheet
         title={text.detailTitle(code)}
+        titleRef={titleRef}
         standing={
           <>
             <DocumentStatusLabel status={current.status} />

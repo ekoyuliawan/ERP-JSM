@@ -65,7 +65,7 @@ describe('daftar pintasan', () => {
 
   it('juga dibuka dari menu User, lalu fokus kembali ke tombol User', async () => {
     const { user } = await openShell('/settings/company');
-    const account = screen.getByRole('button', { name: new RegExp(admin.email) });
+    const account = screen.getByRole('button', { name: admin.name });
 
     await user.click(account);
     await user.click(await screen.findByRole('menuitem', { name: new RegExp(text.title) }));

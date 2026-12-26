@@ -93,6 +93,7 @@ func (s *service) Provision(ctx context.Context, in ProvisionInput) error {
 		}
 		userID, err := q.InsertUser(ctx, store.InsertUserParams{
 			Email:        in.AdminEmail,
+			Name:         in.AdminName,
 			PasswordHash: passwordHash,
 			CreatedAt:    now,
 		})
@@ -112,7 +113,17 @@ func normalizeProvisionInput(in ProvisionInput) ProvisionInput {
 	in.NITKU = strings.TrimSpace(in.NITKU)
 	in.BaseCurrencyCode = strings.ToUpper(strings.TrimSpace(in.BaseCurrencyCode))
 	in.AdminEmail = strings.TrimSpace(in.AdminEmail)
+	in.AdminName = strings.TrimSpace(in.AdminName)
+	if in.AdminName == "" {
+		in.AdminName = nameFromEmail(in.AdminEmail)
+	}
 	return in
+}
+
+// nameFromEmail cuts as the migration that named the existing Users did.
+func nameFromEmail(email string) string {
+	runes := []rune(email)
+	return strings.TrimSpace(string(runes[:min(len(runes), MaxShortText)]))
 }
 
 func validateProvisionInput(in ProvisionInput) error {
@@ -126,6 +137,7 @@ func validateProvisionInput(in ProvisionInput) error {
 	if !isPlainEmail(in.AdminEmail) {
 		add("admin_email", "harus alamat email yang valid")
 	}
+	fields = AppendTooLong(fields, "admin_name", in.AdminName, MaxShortText)
 	if n := utf8.RuneCountInString(in.AdminPassword); n < passwordMinChars || n > passwordMaxChars {
 		add("admin_password", fmt.Sprintf("harus %d–%d karakter", passwordMinChars, passwordMaxChars))
 	}
@@ -231,7 +243,7 @@ func (s *service) attemptLogin(ctx context.Context, q *store.Queries, email, pas
 	return LoginResult{
 		Token:     token,
 		ExpiresAt: expiresAt,
-		User:      User{ID: user.ID, Email: user.Email, Permissions: permissions},
+		User:      User{ID: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions},
 	}, false, nil
 }
 
@@ -266,7 +278,7 @@ func (s *service) Authenticate(ctx context.Context, token SessionToken) (User, e
 	if err != nil {
 		return User{}, err
 	}
-	return User{ID: row.ID, Email: row.Email, Permissions: permissions}, nil
+	return User{ID: row.ID, Email: row.Email, Name: row.Name, Permissions: permissions}, nil
 }
 
 func effectivePermissions(ctx context.Context, q *store.Queries, userID uuid.UUID) ([]Permission, error) {
@@ -403,8 +415,8 @@ func readCompanySettings(ctx context.Context, q *store.Queries) (CompanySettings
 		Version:                    row.Version,
 		UpdatedAt:                  row.UpdatedAt,
 	}
-	if row.UpdatedByID != nil && row.UpdatedByEmail != nil {
-		settings.UpdatedBy = &UserRef{ID: *row.UpdatedByID, Email: *row.UpdatedByEmail}
+	if row.UpdatedByID != nil && row.UpdatedByEmail != nil && row.UpdatedByName != nil {
+		settings.UpdatedBy = &UserRef{ID: *row.UpdatedByID, Email: *row.UpdatedByEmail, Name: *row.UpdatedByName}
 	}
 	return settings, nil
 }
@@ -463,7 +475,7 @@ func userRefs(ctx context.Context, q *store.Queries, ids []uuid.UUID) (map[uuid.
 	}
 	refs := make(map[uuid.UUID]UserRef, len(rows))
 	for _, row := range rows {
-		refs[row.ID] = UserRef{ID: row.ID, Email: row.Email}
+		refs[row.ID] = UserRef{ID: row.ID, Email: row.Email, Name: row.Name}
 	}
 	return refs, nil
 }

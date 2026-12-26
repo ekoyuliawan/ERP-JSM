@@ -14,6 +14,7 @@ import (
 
 const (
 	adminEmail    = apptest.AdminEmail
+	adminName     = apptest.AdminName
 	adminPassword = apptest.AdminPassword
 	sessionCookie = "erp_session"
 )
@@ -90,6 +91,7 @@ type loginRequest struct {
 type me struct {
 	ID    string `json:"id"`
 	Email string `json:"email"`
+	Name  string `json:"name"`
 	// FiscalYearStartMonth lets reports start their default range at the Fiscal Year.
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
 	// UsesCostCenters tells a reviewer without cost_center.read whether a line without one is odd.
@@ -126,7 +128,7 @@ func TestProvisionedAdminCanLoginAndSeeTheirIdentity(t *testing.T) {
 	if err := json.Unmarshal(res.body, &loggedIn); err != nil {
 		t.Fatal(err)
 	}
-	if loggedIn.Email != adminEmail || loggedIn.ID == "" {
+	if loggedIn.Email != adminEmail || loggedIn.Name != adminName || loggedIn.ID == "" {
 		t.Fatalf("login body = %+v, want the admin's identity", loggedIn)
 	}
 	cookie := res.cookie(t, sessionCookie)

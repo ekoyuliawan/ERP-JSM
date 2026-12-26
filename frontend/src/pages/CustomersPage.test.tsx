@@ -32,7 +32,7 @@ function customer(fields: Partial<Customer> & Pick<Customer, 'id' | 'code' | 'na
     is_active: true,
     version: 1,
     updated_at: '2026-12-01T03:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
+    updated_by: { id: admin.id, email: admin.email, name: admin.name },
     ...fields,
   };
 }

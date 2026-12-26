@@ -97,6 +97,34 @@ func TestProvisionSetsUpTheInstanceOnce(t *testing.T) {
 	}
 }
 
+func TestProvisionNamesTheAdministrator(t *testing.T) {
+	longEmail := strings.Repeat("a", 60) + "@" + strings.Repeat("b", 50) + ".co.id"
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"with --admin-name, without edge spaces", provisionArgs("--admin-name", "  Siti Aminah "), "Siti Aminah"},
+		{"without it, the email", provisionArgs(), "admin@jsm.co.id"},
+		{"an email too long for a name is cut", provisionArgs("--admin-email", longEmail), longEmail[:100]},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			pool := testdb.New(t)
+			if err := provision(t, pool, tt.args, adminPassword); err != nil {
+				t.Fatalf("provision: %v", err)
+			}
+			var got string
+			if err := pool.QueryRow(context.Background(), "SELECT name FROM core_users").Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != tt.want {
+				t.Errorf("name = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
 func TestProvisionIsAtomic(t *testing.T) {
 	t.Run("invalid input writes nothing", func(t *testing.T) {
 		pool := testdb.New(t)
@@ -111,7 +139,7 @@ func TestProvisionIsAtomic(t *testing.T) {
 		// The admin email is already taken, so the transaction fails on its last insert,
 		// after Company Settings and the ADMINISTRATOR role were written.
 		_, err := pool.Exec(context.Background(),
-			"INSERT INTO core_users (email, password_hash, created_at) VALUES ('ADMIN@jsm.co.id', 'x', now())")
+			"INSERT INTO core_users (email, name, password_hash, created_at) VALUES ('ADMIN@jsm.co.id', 'Lama', 'x', now())")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -139,6 +167,7 @@ func TestProvisionValidatesInput(t *testing.T) {
 		{"Base Currency must be ISO 4217", provisionArgs("--base-currency", "ABC"), adminPassword, "base_currency_code"},
 		{"Base Currency must be a currency, not gold", provisionArgs("--base-currency", "XAU"), adminPassword, "base_currency_code"},
 		{"admin email must be an address", provisionArgs("--admin-email", "Admin <admin@jsm.co.id>"), adminPassword, "admin_email"},
+		{"admin name allows at most 100 characters", provisionArgs("--admin-name", strings.Repeat("a", 101)), adminPassword, "admin_name"},
 		{"legal name is required", provisionArgs("--legal-name", " "), adminPassword, "legal_name"},
 		{"password needs 12 characters", provisionArgs(), "sebelas-kar", "admin_password"},
 		{"password allows at most 128 characters", provisionArgs(), strings.Repeat("a", 129), "admin_password"},

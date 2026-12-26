@@ -171,6 +171,7 @@ const customerRefundForm: DocumentFormDeclaration<
   fields: () => customerRefundFields,
   toInput: customerRefundInput,
   held: (current) => [current.customer, current.cash_account],
+  focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'amount'],
   Header: RefundHeader,
   framed: { Total: RefundTotal },
   Totals: CreditTotals,

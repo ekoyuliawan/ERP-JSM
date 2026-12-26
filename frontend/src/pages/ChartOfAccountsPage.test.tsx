@@ -23,7 +23,7 @@ function account(fields: Partial<Account> & Pick<Account, 'id' | 'code' | 'name'
     is_project_required: false,
     version: 1,
     updated_at: '2026-12-01T03:00:00Z',
-    updated_by: { id: admin.id, email: admin.email },
+    updated_by: { id: admin.id, email: admin.email, name: admin.name },
     ...fields,
   };
 }

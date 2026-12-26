@@ -54,7 +54,8 @@ export const reportLines: Schemas['ReportLineCatalog'] = {
 export const period = (month: number): Schemas['FiscalPeriod'] => {
   const two = String(month).padStart(2, '0');
   const last = String(new Date(Date.UTC(2026, month, 0)).getUTCDate());
-  const by = { id: user.id, email: 'administrator.keuangan.pusat@jayasentosamakmur.co.id' };
+  const email = 'administrator.keuangan.pusat@jayasentosamakmur.co.id';
+  const by = { id: user.id, email, name: email };
   return {
     id: `0190f1d2-0000-7000-8000-000000f9${two}00`,
     start_date: `2026-${two}-01`,

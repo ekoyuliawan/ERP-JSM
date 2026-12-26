@@ -404,7 +404,7 @@ describe('Neraca tercetak', () => {
       'Neraca',
       'Per 31 Maret 2027',
       '(Dinyatakan dalam Rupiah)',
-      `Dicetak 2 April 2027 14:30 oleh ${financialReportReader.email}`,
+      `Dicetak 2 April 2027 14:30 oleh ${financialReportReader.name}`,
     ]);
     expect(cells(text.refLabel('1101', 'Kas'))).toEqual([
       text.refLabel('1101', 'Kas'),

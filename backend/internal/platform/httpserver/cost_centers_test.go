@@ -17,6 +17,7 @@ type costCenter struct {
 	UpdatedAt string `json:"updated_at"`
 	UpdatedBy struct {
 		Email string `json:"email"`
+		Name  string `json:"name"`
 	} `json:"updated_by"`
 }
 
@@ -78,7 +79,7 @@ func TestAccountantCreatesCostCentersAndListsThemByCode(t *testing.T) {
 	if created.Code != "TEL" || created.Name != "Telco" || !created.IsActive || created.Version != 1 {
 		t.Errorf("created = %+v, want trimmed, active, version 1", created)
 	}
-	if created.UpdatedBy.Email != adminEmail {
+	if created.UpdatedBy.Email != adminEmail || created.UpdatedBy.Name != adminName {
 		t.Errorf("updated_by = %q, want the administrator", created.UpdatedBy.Email)
 	}
 	page := listCostCenters(t, srv.URL, admin, "")

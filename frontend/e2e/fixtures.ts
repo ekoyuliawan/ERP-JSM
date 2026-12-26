@@ -11,7 +11,11 @@ export const customer: Schemas['CustomerRef'] = {
   code: 'SINAR',
   name: 'PT Sinar Jaya',
 };
-export const user = { id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f', email: 'admin@jsm.co.id' };
+export const user = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e1f',
+  email: 'admin@jsm.co.id',
+  name: 'admin@jsm.co.id',
+};
 export const account = (code: string, name: string) => ({
   id: `0190f1d2-0000-7000-8000-0000000a${code}`,
   code,

@@ -200,7 +200,7 @@ func toCompanySettings(settings core.CompanySettings) gen.CompanySettings {
 }
 
 func toUserRef(u core.UserRef) *gen.UserRef {
-	return &gen.UserRef{Id: u.ID, Email: u.Email}
+	return &gen.UserRef{Id: u.ID, Email: u.Email, Name: u.Name}
 }
 
 // me is the signed-in User, with the company facts every page may need.
@@ -218,7 +218,7 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 		return gen.Me{}, fmt.Errorf("read cost centers: %w", err)
 	}
 	return gen.Me{
-		Id: user.ID, Email: user.Email, Permissions: permissions,
+		Id: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions,
 		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
 		Company: gen.CompanyHeading{

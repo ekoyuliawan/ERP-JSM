@@ -175,7 +175,11 @@ export function clippedText(page: Page) {
       const hasText = [...element.childNodes].some(
         (node) => node instanceof Text && node.data.trim() !== '',
       );
-      if (!hasText || !element.checkVisibility({ visibilityProperty: true })) {
+      // Nor what is not seen at all, such as the value a focused list repeats for screen readers.
+      if (
+        !hasText ||
+        !element.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+      ) {
         continue;
       }
       const hides = getComputedStyle(element).overflowX !== 'visible';

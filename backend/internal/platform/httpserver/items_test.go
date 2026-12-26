@@ -21,6 +21,7 @@ type item struct {
 	Version        int    `json:"version"`
 	UpdatedBy      struct {
 		Email string `json:"email"`
+		Name  string `json:"name"`
 	} `json:"updated_by"`
 }
 
@@ -129,7 +130,7 @@ func TestAccountantCreatesServiceItemsWithTheirRevenueAccountAndDefaultTaxCode(t
 	if fee.DefaultTaxCode != nil || fee.RevenueAccount == nil || fee.RevenueAccount.Code != "4102" {
 		t.Errorf("fee settings = %+v / %+v, want 4102 and no default Tax Code", fee.RevenueAccount, fee.DefaultTaxCode)
 	}
-	if outsourcing.UpdatedBy.Email != adminEmail {
+	if outsourcing.UpdatedBy.Email != adminEmail || outsourcing.UpdatedBy.Name != adminName {
 		t.Errorf("updated_by = %q, want the administrator", outsourcing.UpdatedBy.Email)
 	}
 	// JASA is the Item every world starts with.

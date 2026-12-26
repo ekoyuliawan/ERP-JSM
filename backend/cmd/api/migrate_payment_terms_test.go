@@ -59,9 +59,7 @@ func TestMigratingToPaymentTermsKeepsEveryCustomersDaysAndEveryInvoicesDueDate(t
 	if _, err := provider.UpTo(ctx, beforePaymentTerms); err != nil {
 		t.Fatalf("migrate to before payment terms: %v", err)
 	}
-	if err := provision(t, pool, provisionArgs(), adminPassword); err != nil {
-		t.Fatalf("provision: %v", err)
-	}
+	provisionBeforeUserNames(t, pool)
 	seed := []string{
 		`INSERT INTO sls_customers (code, name, billing_address, payment_term_days, created_at, created_by_user_id, updated_at, updated_by_user_id)
 		 SELECT c.code, c.name, 'Jakarta', c.days, now(), u.id, now(), u.id

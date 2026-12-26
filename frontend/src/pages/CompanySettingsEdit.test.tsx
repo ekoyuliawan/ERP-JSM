@@ -110,7 +110,7 @@ describe('Pengaturan Perusahaan: mengubah', () => {
           ...current,
           address: body.address,
           version: current.version + 1,
-          updated_by: { id: admin.id, email: admin.email },
+          updated_by: { id: admin.id, email: admin.email, name: admin.name },
         });
       }),
     );

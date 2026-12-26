@@ -44,7 +44,7 @@ function calendarYear(
       ...(isClosed
         ? {
             closed_at: `${String(year)}-${pad(month)}-28T03:00:00Z`,
-            closed_by: { id: admin.id, email: admin.email },
+            closed_by: { id: admin.id, email: admin.email, name: admin.name },
           }
         : {}),
     };
@@ -135,7 +135,9 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     const years = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
     expect(years).toEqual(['TF 2026', 'TF 2025']);
     expect(within(row('Januari 2026')).getByText(text.closed)).toBeInTheDocument();
-    expect(within(row('Januari 2026')).getByText(/oleh admin@jsm\.co\.id/)).toBeInTheDocument();
+    expect(
+      within(row('Januari 2026')).getByText(new RegExp(`oleh ${admin.name}`)),
+    ).toBeInTheDocument();
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '10' });
   });

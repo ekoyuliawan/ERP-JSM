@@ -109,7 +109,7 @@ function lastChange(settings: CompanySettings): string {
   const at = formatDateTime(settings.updated_at);
   return settings.updated_by === undefined
     ? text.provisionedAt(at)
-    : text.updatedBy(at, settings.updated_by.email);
+    : text.updatedBy(at, settings.updated_by.name);
 }
 
 interface CompanySettingsFormProps {

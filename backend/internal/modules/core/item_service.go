@@ -167,7 +167,7 @@ func toItem(row store.GetItemRow) Item {
 		IsActive:  row.IsActive,
 		Version:   row.Version,
 		UpdatedAt: row.UpdatedAt,
-		UpdatedBy: UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail},
+		UpdatedBy: UserRef{ID: row.UpdatedByID, Email: row.UpdatedByEmail, Name: row.UpdatedByName},
 	}
 }
 
