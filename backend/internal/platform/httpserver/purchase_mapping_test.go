@@ -95,6 +95,18 @@ func TestAControlAccountMappingSharesItsAccountWithNoOtherMapping(t *testing.T) 
 	refuse("PPN_OUT", w.payables.ID, 1, "Utang Usaha")
 	// Two mappings that are no control account may share one.
 	mapTo("PPH23_PAYABLE", w.outputVAT.ID, 0)
+
+	// What would be refused is not offered; a mapping still offers its own Account.
+	mappings := listAccountMappings(t, srv.URL, admin)
+	for code, want := range map[string]string{
+		"AP_TRADE":      "2001 2110 ",
+		"PPN_OUT":       "2101 2110 ",
+		"PPH23_PAYABLE": "2101 2110 ",
+	} {
+		if got := refCodes(mappingOf(t, mappings, code).Candidates); got != want {
+			t.Errorf("%s candidates = %q, want %q", code, got, want)
+		}
+	}
 }
 
 func TestAManualJournalAndACashMovementCannotTouchAPTrade(t *testing.T) {

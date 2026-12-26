@@ -220,7 +220,20 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 		}
 		m := AccountMapping{Code: c.code, Candidates: make([]AccountRef, 0, len(candidates))}
 		for _, a := range candidates {
-			m.Candidates = append(m.Candidates, AccountRef(a))
+			// What guardControlSharing would refuse is not offered. The mapping's own Account
+			// stays, also one shared before that guard.
+			own, barred := false, false
+			for _, row := range rows {
+				if row.AccountID != a.ID {
+					continue
+				}
+				other := AccountMappingCode(row.Code)
+				own = own || other == c.code
+				barred = barred || barsSharing(c.code, other)
+			}
+			if own || !barred {
+				m.Candidates = append(m.Candidates, AccountRef(a))
+			}
 		}
 		for _, row := range rows {
 			if AccountMappingCode(row.Code) == c.code {
@@ -340,6 +353,13 @@ func guardControlAccount(ctx context.Context, q *store.Queries, code AccountMapp
 	return nil
 }
 
+// barsSharing says codes a and b may not have the same Account: one of them is a control account.
+func barsSharing(a, b AccountMappingCode) bool {
+	first, _ := demandOf(a)
+	second, _ := demandOf(b)
+	return a != b && (first.isControlAccount() || second.isControlAccount())
+}
+
 // guardControlSharing keeps a control account's Account to itself: what another code posted there
 // would be in the ledger's balance and in no subledger. targetID is locked by the caller, so two
 // codes cannot take it at once.
@@ -351,8 +371,7 @@ func guardControlSharing(ctx context.Context, q *store.Queries, code AccountMapp
 	own, _ := demandOf(code)
 	for _, name := range others {
 		other := AccountMappingCode(name)
-		demand, _ := demandOf(other)
-		if other == code || (!own.isControlAccount() && !demand.isControlAccount()) {
+		if !barsSharing(code, other) {
 			continue
 		}
 		control := code
