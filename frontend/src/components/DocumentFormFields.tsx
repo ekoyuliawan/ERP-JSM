@@ -46,13 +46,18 @@ interface RefSelectProps<
   clearable?: boolean;
   /** What the chosen one shows as in a line grid's narrow column; its code and name otherwise. */
   shows?: 'code' | 'name';
+  /**
+   * Whether one chosen and not yet saved stays shown too. Not for a choice the form works figures
+   * out from, such as a Kode Pajak: they would leave out what the field still shows.
+   */
+  keepsChosen?: boolean;
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
 
 /**
- * A choice of master record by id. The ref the Draf already holds, or the one chosen and not yet
- * saved, stays shown after it is deactivated, without being offered to any other field.
+ * A choice of master record by id. The ref the Draf already holds stays shown after it is
+ * deactivated, without being offered to any other field.
  */
 export function RefSelect<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
@@ -67,13 +72,14 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   clearable = false,
   required = false,
   shows,
+  keepsChosen = false,
   onChosen,
 }: RefSelectProps<Values, Name>) {
   const saved = useContext(HeldRefs);
   const inGrid = useContext(InGrid);
   const value = String(useWatch({ control, name }));
-  const chosen = useLastFound(value, offered.find((ref) => ref.id === value) ?? saved.get(value));
-  const held = chosen === undefined ? saved : new Map(saved).set(chosen.id, chosen);
+  const last = useLastFound(value, offered.find((ref) => ref.id === value) ?? saved.get(value));
+  const held = keepsChosen && last !== undefined ? new Map(saved).set(last.id, last) : saved;
   return (
     <FormField
       control={control}
@@ -94,8 +100,8 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           {...(inGrid &&
             shows !== undefined && {
               labelRender: ({ value }) => {
-                const labelled = offered.find((ref) => ref.id === value) ?? held.get(String(value));
-                const shown = labelled?.[shows] ?? '';
+                const chosen = offered.find((ref) => ref.id === value) ?? held.get(String(value));
+                const shown = chosen?.[shows] ?? '';
                 // The column may cut it; this says it whole.
                 return <span title={shown}>{shown}</span>;
               },

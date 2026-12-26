@@ -198,6 +198,7 @@ function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
       width="100%"
       shows="name"
       offered={options.items}
+      keepsChosen
       onChosen={(itemId) => {
         // A chosen Item fills the line as it sells: its name and Kode Pajak.
         const item = catalog.items.get(itemId);
