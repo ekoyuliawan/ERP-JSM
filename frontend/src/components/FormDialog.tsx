@@ -1,9 +1,11 @@
 import { Modal } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useCallback } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+
+const enabledInputs = 'input:not([type="hidden"]):enabled, textarea:enabled, select:enabled';
 
 interface FormDialogProps {
   title: string;
@@ -21,10 +23,25 @@ interface FormDialogProps {
 
 /**
  * A dialog holding input, taken away by whoever opened it: however it is closed, and on leaving
- * the page under it, changed input is asked about first.
+ * the page under it, changed input is asked about first. It opens with the focus on the first
+ * input that can be typed in.
  */
 export function FormDialog({ title, unsaved, busy = false, onClose, children }: FormDialogProps) {
   useReturnFocus();
+  const focusFirstInput = useCallback((body: HTMLDivElement | null) => {
+    if (body === null) {
+      return;
+    }
+    // The dialog is not yet in the document while React commits it.
+    const due = setTimeout(() => {
+      if (!body.contains(document.activeElement)) {
+        body.querySelector<HTMLElement>(enabledInputs)?.focus();
+      }
+    });
+    return () => {
+      clearTimeout(due);
+    };
+  }, []);
   const close = () => {
     if (!busy) {
       unsaved.guard(onClose);
@@ -35,7 +52,7 @@ export function FormDialog({ title, unsaved, busy = false, onClose, children }: 
       {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
       <UnsavedChangesDialog changes={unsaved} />
       <Modal open title={title} onCancel={close} footer={null} destroyOnHidden>
-        {children(close)}
+        <div ref={focusFirstInput}>{children(close)}</div>
       </Modal>
     </>
   );

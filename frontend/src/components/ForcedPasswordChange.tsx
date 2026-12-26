@@ -2,6 +2,7 @@ import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
 import { Button, Typography } from 'antd';
 
 import { useChangePasswordForm } from '../hooks/useChangePasswordForm';
+import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useFocusMainOnLeave } from '../hooks/useFocusMainOnLeave';
 import { messages } from '../lib/messages';
 import { ChangePasswordForm } from './ChangePasswordForm';
@@ -16,6 +17,7 @@ const text = messages.password;
 export function ForcedPasswordChange({ onLogout }: { onLogout: () => void }) {
   const form = useChangePasswordForm();
   useFocusMainOnLeave();
+  useFocusFirstEmpty(form, ['current_password']);
   return (
     <SignInFrame title={text.title}>
       <Typography.Paragraph>{text.temporaryHelp}</Typography.Paragraph>

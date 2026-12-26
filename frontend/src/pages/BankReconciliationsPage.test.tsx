@@ -243,6 +243,17 @@ describe('Daftar Rekonsiliasi Bank', () => {
     ).toBeInTheDocument();
   });
 
+  it('membuka dialog mulai dengan fokus di Rekening', async () => {
+    const { user } = await openListAs();
+
+    await user.click(screen.getByRole('button', { name: text.start }));
+    const dialog = await screen.findByRole('dialog', { name: text.startTitle });
+
+    await waitFor(() => {
+      expect(within(dialog).getByRole('combobox', { name: text.cashAccountLabel })).toHaveFocus();
+    });
+  });
+
   it('memfokuskan rekening, isian teratas yang kosong, juga bila pilihannya dimuat belakangan', async () => {
     server.use(signedInAs(admin));
     serve([april]);
