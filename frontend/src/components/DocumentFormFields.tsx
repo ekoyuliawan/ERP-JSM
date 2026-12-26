@@ -236,8 +236,6 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   label: string;
   id: string;
   required?: boolean;
-  /** Called with the date typed, after the field takes it. */
-  onChanged?: (date: string) => void;
 }
 
 /** A header date of a document, e.g. its tanggal faktur. */
@@ -248,7 +246,6 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   label,
   id,
   required = false,
-  onChanged,
 }: DateFieldProps<Values, Name>) {
   return (
     <FormField
@@ -265,10 +262,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
           id={id}
           style={{ width: '100%' }}
           value={field.value}
-          onChange={(date) => {
-            field.onChange(date);
-            onChanged?.(date);
-          }}
+          onChange={field.onChange}
           onBlur={field.onBlur}
           {...describedBy}
         />

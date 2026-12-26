@@ -117,7 +117,7 @@ describe('Salin faktur', () => {
     await screen.findByRole('button', { name: shared.save });
     expect(window.location.pathname + window.location.search).toBe(copyPath(december.id));
     expect(screen.getByLabelText(text.invoiceDateLabel)).toHaveValue('5 Jan 2027');
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent('4 Feb 2027');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent(/^4 Feb 2027$/);
     expect(screen.getByLabelText(text.customerReferenceLabel)).toHaveValue('');
     expect(screen.getByLabelText(text.notesLabel)).toHaveValue(
       'Transfer paling lambat akhir bulan',
@@ -212,7 +212,7 @@ describe('Salin faktur', () => {
       text.customerLabel,
       shared.refLabel(budi.code, budi.name),
     );
-    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent('19 Jan 2027');
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent(/^19 Jan 2027$/);
   });
 
   it('memindahkan tahun yang ditulis sesudah koma, kurung, atau dua angka', async () => {
