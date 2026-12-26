@@ -120,7 +120,7 @@ describe('Table of Permissions', () => {
   it('puts Termin pembayaran under Keuangan, as the menu does', async () => {
     await openNewRole();
 
-    const rows = screen.getAllByRole('row').map((each) => each.textContent ?? '');
+    const rows = screen.getAllByRole('row').map((each) => each.textContent);
     const at = (label: string) => rows.findIndex((each) => each === label);
     const term = rows.findIndex((each) => each.startsWith(messages.nav.paymentTerms));
     expect(term).toBeGreaterThan(at(messages.nav.finance));
