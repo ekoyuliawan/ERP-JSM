@@ -2918,6 +2918,15 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
       expect(await clippedText(page)).toEqual([]);
     });
   }
+
+  test('turun baris di kop cetakan', async ({ page }) => {
+    await open(page, '/print/finance/trial-balance', {
+      ...reportData.answers,
+      '/api/v1/me': { ...reportData.answers['/api/v1/me'], name },
+    });
+    await expect(page.getByText(name)).toBeVisible();
+    expect(await pageOverflow(page)).toBe(0);
+  });
 });
 
 // Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both

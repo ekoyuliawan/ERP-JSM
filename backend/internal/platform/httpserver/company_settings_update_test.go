@@ -65,7 +65,7 @@ func TestUpdatingWithTheCurrentVersionSavesAndRecordsWhoChangedIt(t *testing.T) 
 	if saved.Version != 2 {
 		t.Errorf("version = %d, want 2", saved.Version)
 	}
-	if saved.UpdatedBy == nil || saved.UpdatedBy.Email != adminEmail {
+	if saved.UpdatedBy == nil || saved.UpdatedBy.Email != adminEmail || saved.UpdatedBy.Name != adminName {
 		t.Errorf("updated_by = %+v, want %s", saved.UpdatedBy, adminEmail)
 	}
 	if returned := res.settings(t); returned.Version != 2 || returned.Address != saved.Address {

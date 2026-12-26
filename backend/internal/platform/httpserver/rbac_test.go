@@ -81,6 +81,7 @@ type companySettings struct {
 	UpdatedAt                  string  `json:"updated_at"`
 	UpdatedBy                  *struct {
 		Email string `json:"email"`
+		Name  string `json:"name"`
 	} `json:"updated_by"`
 }
 
