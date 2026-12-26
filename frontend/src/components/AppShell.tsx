@@ -17,9 +17,11 @@ import {
 import { type MouseEvent, useRef, useState } from 'react';
 
 import { useLogout, useMe } from '../hooks/useAuth';
+import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
+import { UnauthenticatedError } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
@@ -28,6 +30,8 @@ import { frameTheme, instantTheme } from '../theme';
 import { DrawerMenu, TopMenu } from './AppMenu';
 import styles from './AppShell.module.css';
 import { CommandSearch } from './CommandSearch';
+import { LoadFailed } from './LoadFailed';
+import { Page } from './Page';
 import { PageTitle } from './PageTitle';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
@@ -49,16 +53,21 @@ export function AppShell() {
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
+  const failure = useLoadFailure(me);
+  // Without the User there is nothing to search or list: a key pressed then must not open a
+  // dialog once the Session is read after all.
+  const failed = me.data === undefined && failure !== null;
   useShortcutKeys({
     search: () => {
-      setSearching(true);
+      setSearching(!failed);
     },
     list: () => {
-      setListing(true);
+      setListing(!failed);
     },
   });
 
-  if (me.data === undefined) {
+  // A lost Session is not a failure to show: the User is on the way to /login.
+  if (me.data === undefined && (!failed || failure instanceof UnauthenticatedError)) {
     return (
       <Flex justify="center" align="center" style={{ minHeight: '100vh' }}>
         <Spin />
@@ -109,7 +118,7 @@ export function AppShell() {
     setSearching(true);
   };
 
-  const modules = modulesFor(me.data);
+  const modules = me.data === undefined ? [] : modulesFor(me.data);
   const here = findPage(modules, pathname);
   const Menu = narrow ? DrawerMenu : TopMenu;
   // A page me may not open still names its tab.
@@ -137,87 +146,91 @@ export function AppShell() {
                 <TextAlignLeftIcon aria-hidden weight="bold" className={styles.mark} />
                 {messages.appName}
               </span>
-              <Menu
-                key={openedBySearch}
-                modules={modules}
-                current={here?.page}
-                onFollow={focusContent}
-              />
-              <Flex align="center" gap="small" className={styles.tools ?? ''}>
-                <Button
-                  type="text"
-                  className={styles.search ?? ''}
-                  icon={<MagnifyingGlassIcon aria-hidden />}
-                  aria-haspopup="dialog"
-                  aria-keyshortcuts={searchKeys().aria}
-                  onClick={handleSearchClick}
-                >
-                  <span>
-                    {messages.search.button}{' '}
-                    <span className={styles.searchRest}>{messages.search.buttonRest}</span>
-                  </span>
-                  <Typography.Text keyboard className={styles.searchKeys ?? ''}>
-                    {searchKeys().label}
-                  </Typography.Text>
-                </Button>
-                <Button
-                  type="text"
-                  shape="circle"
-                  icon={<QuestionIcon aria-hidden />}
-                  aria-label={messages.shortcuts.title}
-                  title={messages.shortcuts.title}
-                  aria-haspopup="dialog"
-                  aria-keyshortcuts="?"
-                  onClick={(event) => {
-                    // As for the search: the dialog gives the focus back to what had it.
-                    event.currentTarget.focus();
-                    setListing(true);
-                  }}
-                />
-                <Dropdown
-                  trigger={['click']}
-                  menu={{
-                    items: [
-                      {
-                        key: 'user',
-                        type: 'group',
-                        label: me.data.email,
-                        children: [
+              {me.data !== undefined && (
+                <>
+                  <Menu
+                    key={openedBySearch}
+                    modules={modules}
+                    current={here?.page}
+                    onFollow={focusContent}
+                  />
+                  <Flex align="center" gap="small" className={styles.tools ?? ''}>
+                    <Button
+                      type="text"
+                      className={styles.search ?? ''}
+                      icon={<MagnifyingGlassIcon aria-hidden />}
+                      aria-haspopup="dialog"
+                      aria-keyshortcuts={searchKeys().aria}
+                      onClick={handleSearchClick}
+                    >
+                      <span>
+                        {messages.search.button}{' '}
+                        <span className={styles.searchRest}>{messages.search.buttonRest}</span>
+                      </span>
+                      <Typography.Text keyboard className={styles.searchKeys ?? ''}>
+                        {searchKeys().label}
+                      </Typography.Text>
+                    </Button>
+                    <Button
+                      type="text"
+                      shape="circle"
+                      icon={<QuestionIcon aria-hidden />}
+                      aria-label={messages.shortcuts.title}
+                      title={messages.shortcuts.title}
+                      aria-haspopup="dialog"
+                      aria-keyshortcuts="?"
+                      onClick={(event) => {
+                        // As for the search: the dialog gives the focus back to what had it.
+                        event.currentTarget.focus();
+                        setListing(true);
+                      }}
+                    />
+                    <Dropdown
+                      trigger={['click']}
+                      menu={{
+                        items: [
                           {
-                            key: 'shortcuts',
-                            icon: <QuestionIcon aria-hidden />,
-                            label: messages.shortcuts.title,
-                            extra: '?',
-                            onClick: () => {
-                              // The item closes with its menu: the focus goes back to the button.
-                              userButton.current?.focus();
-                              setListing(true);
-                            },
-                          },
-                          {
-                            key: 'logout',
-                            icon: <SignOutIcon aria-hidden />,
-                            label: messages.auth.logout,
-                            onClick: handleLogout,
+                            key: 'user',
+                            type: 'group',
+                            label: me.data.email,
+                            children: [
+                              {
+                                key: 'shortcuts',
+                                icon: <QuestionIcon aria-hidden />,
+                                label: messages.shortcuts.title,
+                                extra: '?',
+                                onClick: () => {
+                                  // The item closes with its menu: the focus goes back to the button.
+                                  userButton.current?.focus();
+                                  setListing(true);
+                                },
+                              },
+                              {
+                                key: 'logout',
+                                icon: <SignOutIcon aria-hidden />,
+                                label: messages.auth.logout,
+                                onClick: handleLogout,
+                              },
+                            ],
                           },
                         ],
-                      },
-                    ],
-                  }}
-                >
-                  <Button
-                    ref={userButton}
-                    type="text"
-                    shape="circle"
-                    aria-label={me.data.email}
-                    title={me.data.email}
-                  >
-                    <Avatar aria-hidden className={styles.initial ?? ''}>
-                      {me.data.email.charAt(0).toUpperCase()}
-                    </Avatar>
-                  </Button>
-                </Dropdown>
-              </Flex>
+                      }}
+                    >
+                      <Button
+                        ref={userButton}
+                        type="text"
+                        shape="circle"
+                        aria-label={me.data.email}
+                        title={me.data.email}
+                      >
+                        <Avatar aria-hidden className={styles.initial ?? ''}>
+                          {me.data.email.charAt(0).toUpperCase()}
+                        </Avatar>
+                      </Button>
+                    </Dropdown>
+                  </Flex>
+                </>
+              )}
             </header>
             {here?.nested === true && (
               <Breadcrumb
@@ -234,7 +247,13 @@ export function AppShell() {
         {/* Focusable so a page can keep the focus here when what held it leaves it. */}
         <Layout.Content ref={content} id={contentId} tabIndex={-1} className={styles.content ?? ''}>
           <ScreenShortcutsContext value={addScreenShortcuts}>
-            <Outlet />
+            {me.data === undefined ? (
+              <Page title={name ?? messages.appName}>
+                <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
+              </Page>
+            ) : (
+              <Outlet />
+            )}
           </ScreenShortcutsContext>
         </Layout.Content>
         <ConfigProvider theme={instantTheme}>
