@@ -2150,6 +2150,9 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     await openForm(page, 1200, `/cash-bank/disbursements/${worstDisbursement.id}/edit`);
     const notes = page.getByLabel(text.notesLabel);
     const before = await notes.inputValue();
+    // The form takes the focus through a timer once it is on screen; ahead of it, that would
+    // take the focus back from Catatan.
+    await expect(page.getByRole('combobox', { name: text.cashAccountLabel })).toBeFocused();
     await page.getByLabel(text.referenceLabel).focus();
 
     await page.keyboard.press('Enter');
