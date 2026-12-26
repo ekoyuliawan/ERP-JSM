@@ -37,6 +37,7 @@ export const messages = {
   rejected: 'Ditolak server',
   retry: 'Coba lagi',
   printLoadFailed: 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.',
+  sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',
   unsavedChanges: {
     title: 'Perubahan belum disimpan',
