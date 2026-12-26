@@ -8,7 +8,14 @@ import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
-import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import {
+  admin,
+  permissionDenied,
+  revocablePermissions,
+  salesInvoiceReader,
+  signedInAs,
+  without,
+} from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
 import { pagesWithoutData } from '../test/menu';
 import { expectRequired } from '../test/required';
@@ -210,6 +217,34 @@ describe('Catat Faktur Pajak', () => {
       await within(dialog).findByText('sudah dicatat pada faktur penjualan lain'),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.recordTaxInvoice })).toBeInTheDocument();
+  });
+
+  it('tetap terbuka dengan isiannya bila pencatatan ditolak karena Izinnya dicabut', async () => {
+    const me = revocablePermissions(admin, () => without(admin, 'faktur_pajak.update'));
+    server.use(
+      me.handler,
+      serve(salesInvoice.posted()),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', ({ response }) => {
+        me.revoke();
+        return response.untyped(Response.json(permissionDenied, { status: 403 }));
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', {
+      name: cycle.detailTitle(salesInvoice.posted().number ?? ''),
+    });
+    const dialog = await openDialog(user);
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), number);
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '2026-03-12');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    expect(await within(dialog).findByText(messages.noPermission)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(text.taxInvoiceNumberLabel)).toHaveValue(number);
   });
 
   it('hanya menawarkan aksi untuk Faktur Penjualan Diposting kepada User dengan faktur_pajak.update', async () => {

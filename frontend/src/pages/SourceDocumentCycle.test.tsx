@@ -956,6 +956,50 @@ describe('Aksi dokumen yang Izinnya dicabut', () => {
     });
   });
 
+  it('tidak meninggalkan fokus di awal halaman bila Izin bacanya ikut hilang', async () => {
+    const me = revocablePermissions(admin, () =>
+      without(admin, 'sales_invoice.read', 'sales_invoice.post'),
+    );
+    server.use(
+      me.handler,
+      serve(api, () => salesInvoice.submitted()),
+      http.post(`${window.location.origin}${api}/:id/post`, () => {
+        me.revoke();
+        return HttpResponse.json(permissionDenied, { status: 403 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${id}`);
+
+    await confirmPosting(user);
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveFocus();
+    });
+  });
+
+  it('menampilkan alasan server bila Hapus Draf ditolaknya', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => salesInvoice.draft()),
+      http.delete(`${window.location.origin}${api}/:id`, () =>
+        HttpResponse.json(
+          { type: 'about:blank', title: 'Conflict', status: 409, detail: 'Draf sedang dipakai' },
+          { status: 409 },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+
+    await expectFocusedMessage(messages.rejected);
+    expect(screen.getByText('Draf sedang dipakai')).toBeInTheDocument();
+  });
+
   it('menjelaskan Hapus Draf yang ditolak', async () => {
     server.use(
       signedInAs(admin),

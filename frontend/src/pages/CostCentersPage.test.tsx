@@ -4,7 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 import type { CostCenter } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, costCenterReader, signedInAs, warehouseStaff } from '../test/auth';
+import {
+  admin,
+  costCenterReader,
+  permissionDenied,
+  revocablePermissions,
+  signedInAs,
+  warehouseStaff,
+  without,
+} from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption, chosenIn } from '../test/select';
@@ -115,6 +123,33 @@ describe('Pusat Biaya', () => {
     expect(within(row('BPO')).getByText('Business Process Outsourcing')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
+  });
+
+  // Whether the company uses Pusat Biaya comes with /me, which a save therefore reloads too.
+  it('membaca /me sekali saja untuk simpan yang ditolak karena Izinnya dicabut', async () => {
+    const me = revocablePermissions(admin, () => without(admin, 'cost_center.update'));
+    server.use(
+      me.handler,
+      serveList([bpo]).handler,
+      http.put('/api/v1/cost-centers/{costCenterId}', ({ response }) => {
+        me.revoke();
+        return response.untyped(Response.json(permissionDenied, { status: 403 }));
+      }),
+    );
+    const user = userEvent.setup();
+    const { queryClient } = renderApp('/finance/cost-centers', { staleTime: Infinity });
+    await screen.findByText('BPO', { selector: 'td > span' });
+    await user.click(
+      within(row('BPO')).getByRole('button', { name: messages.masterRecords.editRow(bpo.name) }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('BPO') });
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await within(dialog).findByText(messages.noPermission)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(me.reads()).toBe(2);
   });
 
   it('menyimpan halaman dan filter status di URL', async () => {

@@ -28,6 +28,7 @@ import { requiredMark } from '../components/RequiredMark';
 import { NoData, Page } from '../components/Page';
 import { pageTableLook, rowActionClass } from '../components/pageTable';
 import { RequirePermission } from '../components/RequirePermission';
+import { refusalAlert } from '../components/RefusalAlert';
 import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
@@ -48,7 +49,6 @@ import {
   FiscalPeriodHasPendingDocumentsError,
   FiscalPeriodOutOfOrderError,
   PermissionDeniedError,
-  VersionConflictError,
 } from '../lib/api/errors';
 import { formatDateTime } from '../lib/dates';
 import {
@@ -242,13 +242,11 @@ function TransitionFailure({
   if (error instanceof AccountMappingMissingError) {
     return rejection(text.closeRetainedEarningsUnmapped, <AccountMappingsLink />);
   }
-  if (error instanceof VersionConflictError) {
-    return rejection(text.conflict);
-  }
-  if (error instanceof PermissionDeniedError) {
-    return <Alert type="error" showIcon style={style} title={messages.noPermission} />;
-  }
-  return <Alert type="error" showIcon style={style} title={text.changeFailed} />;
+  return (
+    refusalAlert(error, text.conflict, style) ?? (
+      <Alert type="error" showIcon style={style} title={text.changeFailed} />
+    )
+  );
 }
 
 /** Counts the documents holding a close back, e.g. "2 Jurnal Umum dan 1 Faktur Penjualan". */

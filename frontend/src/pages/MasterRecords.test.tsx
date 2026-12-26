@@ -552,6 +552,7 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
       }),
     );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    await user.type(within(dialog).getByLabelText(text.nameLabel), ' baru');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
     return { me, queryClient, dialog };
   }

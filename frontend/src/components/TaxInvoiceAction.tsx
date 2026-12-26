@@ -37,7 +37,8 @@ export function useTaxInvoiceAction(invoice: SalesInvoice) {
       record.reset();
       setOpen(true);
     },
-    dialog: offered && open && (
+    // An open dialog outlives the Permission: a save refused for lack of it says so there.
+    dialog: invoice.status === 'POSTED' && open && (
       <TaxInvoiceDialog
         invoice={invoice}
         onSave={(values) => record.mutateAsync({ id: invoice.id, ...values })}
