@@ -268,10 +268,7 @@ describe('Detail Nota Kredit', () => {
     expect(
       await screen.findByText('nomor dan tanggal nota pembatalan dari pembeli belum diisi'),
     ).toBeInTheDocument();
-    // A button that was busy keeps AntD's "loading" icon label under jsdom.
-    expect(
-      screen.getByRole('button', { name: (accessible) => accessible.endsWith(cycle.post) }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: cycle.post })).toBeInTheDocument();
   });
 
   it('menampilkan di dialog Void Nota Kredit lain yang harus di-void lebih dulu', async () => {

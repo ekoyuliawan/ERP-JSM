@@ -110,6 +110,7 @@ export const messages = {
   noPermission:
     'Anda tidak memiliki izin untuk melakukan ini. Hubungi administrator bila izin ini Anda perlukan.',
   retry: 'Coba lagi',
+  busy: 'memproses',
   printLoadFailed: 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.',
   sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',
@@ -161,6 +162,7 @@ export const messages = {
     deleteConfirm: (code: string) => `Hapus ${label} ${code}?`,
     deleteHelp: 'Draf dan seluruh barisnya dihapus permanen.',
     confirmDelete: 'Ya, hapus',
+    deleted: (code: string) => `${label} ${code} sudah dihapus.`,
     draftSaved: `Draf ${label} tersimpan.`,
     submitted: `${label} sudah diajukan.`,
     posted: (number: string) => `${label} sudah diposting dengan nomor ${number}.`,

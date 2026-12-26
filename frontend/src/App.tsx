@@ -5,7 +5,7 @@ import { App as AntdApp, ConfigProvider } from 'antd';
 import idID from 'antd/locale/id_ID';
 
 import type { AppRuntime } from './appRuntime';
-import { alertIcons } from './components/noticeIcons';
+import { alertIcons, busyIcon } from './components/noticeIcons';
 import { NoData } from './components/Page';
 import { appearance, iconDefaults } from './theme';
 
@@ -18,7 +18,13 @@ const emptyState = (componentName?: string) => <NoData small={componentName !== 
 
 export function App({ runtime }: AppProps) {
   return (
-    <ConfigProvider {...appearance} alert={alertIcons} locale={idID} renderEmpty={emptyState}>
+    <ConfigProvider
+      {...appearance}
+      alert={alertIcons}
+      button={{ loadingIcon: busyIcon }}
+      locale={idID}
+      renderEmpty={emptyState}
+    >
       <IconContext value={iconDefaults}>
         <AntdApp className="app-theme">
           <QueryClientProvider client={runtime.queryClient}>

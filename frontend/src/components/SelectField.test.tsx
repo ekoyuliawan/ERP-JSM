@@ -151,7 +151,7 @@ describe('SelectField', () => {
 
     expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
     // The button left with the focus on it; the message that replaced it takes the focus.
-    expect(screen.getByRole('alert').parentElement).toHaveFocus();
+    expect(screen.getByRole('alert').closest('[data-load-failed]')).toHaveFocus();
   });
 
   // Choices that have not arrived are not an empty list.

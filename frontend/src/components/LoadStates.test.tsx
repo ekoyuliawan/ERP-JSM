@@ -1,6 +1,6 @@
 // What every page shows while it loads, when it failed, and when there is nothing (#375), held at
 // the shared components through the pages that stand on them.
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -150,7 +150,10 @@ describe('memuat pertama kali', () => {
 });
 
 describe('gagal', () => {
-  it('menaruh Coba lagi di dalam pesan gagalnya', async () => {
+  /** The box of a failed load: its sentence, and what can be done about it. */
+  const box = (element: HTMLElement) => element.closest<HTMLElement>('.ant-alert');
+
+  it('menaruh Coba lagi di kotak pesan gagalnya, di luar wilayah alert', async () => {
     server.use(
       signedInAs(admin),
       filterOptions,
@@ -161,11 +164,11 @@ describe('gagal', () => {
     renderApp('/sales/invoices');
 
     const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(cycle.loadFailed)).toBeInTheDocument();
-    expect(alert).toContainElement(retryButton());
+    expect(alert).toHaveTextContent(cycle.loadFailed);
+    expect(box(alert)).toContainElement(retryButton());
   });
 
-  it('menaruh tautan pendampingnya di dalam pesan bersama Coba lagi', async () => {
+  it('menaruh tautan pendampingnya di kotak yang sama bersama Coba lagi', async () => {
     server.use(
       signedInAs(admin),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
@@ -175,8 +178,40 @@ describe('gagal', () => {
     renderApp(`/sales/invoices/${invoice.id}`);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toContainElement(retryButton());
-    expect(within(alert).getByRole('link', { name: cycle.backToList })).toBeInTheDocument();
+    expect(box(alert)).toContainElement(retryButton());
+    expect(box(alert)).toContainElement(screen.getByRole('link', { name: cycle.backToList }));
+  });
+
+  it('hanya membacakan kalimat gagalnya, juga selagi Coba lagi sibuk', async () => {
+    const held = deferred();
+    let requests = 0;
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', async ({ response }) => {
+        requests += 1;
+        if (requests > 1) {
+          await held.promise;
+        }
+        return response.untyped(new Response(null, { status: 500 }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/invoices');
+    const regions = () => screen.getAllByRole('alert').map((region) => region.innerHTML);
+    await screen.findByRole('alert');
+    const before = regions();
+    expect(screen.getByRole('alert')).toHaveTextContent(new RegExp(`^${cycle.loadFailed}$`));
+
+    await user.click(retryButton());
+
+    expect(retryButton()).toHaveClass('ant-btn-loading');
+    expect(regions()).toEqual(before);
+    held.resolve();
+    await waitFor(() => {
+      expect(retryButton()).not.toHaveClass('ant-btn-loading');
+    });
+    expect(regions()).toEqual(before);
   });
 });
 

@@ -5,6 +5,7 @@ import { type ComponentType, type MouseEvent, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
+import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -39,6 +40,7 @@ import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { ResultAnnouncement } from './ResultAnnouncement';
 import { SelectInput } from './SelectInput';
+import { SuccessMessage } from './SuccessMessage';
 
 const text = messages.documentForm;
 
@@ -182,7 +184,7 @@ function opensRow(event: RowClick): boolean {
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
   search,
-  onSearch,
+  onSearch: moveList,
 }: DocumentListPageProps<Summary, Search>) {
   const { token } = theme.useToken();
   const { document, idPrefix, Filters, LastFilters } = list;
@@ -194,6 +196,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const [cleared, setCleared] = useState(0);
   const valid = rangesValid(search, list.dateRanges);
   const query = useDocumentList(document, search, list.fetchList, valid);
+  // What led here, such as a removed Draf, is said of the list as it was arrived at.
+  const { notice, forget } = useArrivalNotice();
+  const onSearch = (change: Partial<Search>) => {
+    forget();
+    moveList(change);
+  };
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -238,6 +246,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
         )
       }
     >
+      {notice !== undefined && <SuccessMessage message={notice} />}
       <FilterRow>
         {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
         <Form.Item label={cycle.statusLabel} htmlFor={statusId}>

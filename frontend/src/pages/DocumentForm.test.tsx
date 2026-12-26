@@ -239,11 +239,6 @@ const validationFailed = (errors: { field: string; message: string }[]) => ({
   errors,
 });
 
-/** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
-function settledButton(name: string): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
-}
-
 /** The options of the dropdown last opened, by their label. */
 function offered(label: string): HTMLElement[] {
   return screen
@@ -536,7 +531,7 @@ describe.each(cases)(
 
         await user.click(save);
         await expectFocusedMessage(message);
-        await user.click(await settledButton(text.save));
+        await user.click(await screen.findByRole('button', { name: text.save }));
 
         await expectFocusedMessage(message);
         expect(puts).toBe(2);
@@ -932,7 +927,7 @@ describe.each(cases)(
       await waitFor(() => {
         expect(reference).toHaveAccessibleDescription(text.tooLong(100));
       });
-      expect(await settledButton(text.save)).toBeEnabled();
+      expect(await screen.findByRole('button', { name: text.save })).toBeEnabled();
       expect(puts).toBe(0);
     });
 

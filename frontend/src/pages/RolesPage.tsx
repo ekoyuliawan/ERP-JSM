@@ -33,7 +33,7 @@ export function RolesPage() {
 function RoleList() {
   const query = useRoles();
   const me = useMe();
-  const notice = useArrivalNotice();
+  const { notice } = useArrivalNotice();
   const scrollRegion = useScrollRegion(text.title);
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;

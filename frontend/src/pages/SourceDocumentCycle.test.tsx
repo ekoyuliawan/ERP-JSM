@@ -33,7 +33,7 @@ import {
   salesInvoice,
 } from '../test/documents';
 import { reconnectAndSettle } from '../test/reconnect';
-import { renderApp } from '../test/renderApp';
+import { reloadApp, renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
 const conflict = {
@@ -169,13 +169,8 @@ async function startAction(user: UserEvent, action: string, label: string): Prom
   if (action === 'post') {
     await confirmPosting(user);
   } else {
-    await user.click(await settledButton(label));
+    await user.click(await screen.findByRole('button', { name: label }));
   }
-}
-
-/** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
-function settledButton(name: string): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
 }
 
 describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures }) => {
@@ -276,7 +271,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
 
-    await user.click(await settledButton(text.returnToDraft));
+    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(screen.queryByText(text.postRejected)).not.toBeInTheDocument();
   });
@@ -359,6 +354,36 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(within(announcements()[0] ?? window.document.body).queryAllByRole('img')).toEqual([]);
   });
 
+  it('mengatakan Draf sudah dihapus di daftar, sekali saja', async () => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(
+        `${window.location.origin}${api}/:id`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.get(`${window.location.origin}${api}`, () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = userEvent.setup();
+    const { unmount } = renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+
+    const said = `${document.label} ${fixtures.draft().draft_code} sudah dihapus.`;
+    const message = await screen.findByText(said);
+    const region = message.closest('[role="status"]');
+    await waitFor(() => {
+      expect(region).toHaveFocus();
+    });
+    expect(window.location.pathname).toBe(page);
+
+    unmount();
+    reloadApp();
+    await screen.findByRole('table');
+    expect(screen.queryByText(said)).not.toBeInTheDocument();
+  });
+
   it('mengumumkan setiap aksi yang berhasil dan memindahkan fokus ke pesannya', async () => {
     let current: object = fixtures.draft();
     const requests: string[] = [];
@@ -379,10 +404,10 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await user.click(submit);
     await expectAnnounced(text.submitted);
 
-    await user.click(await settledButton(text.returnToDraft));
+    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
     await expectAnnounced(text.returned);
 
-    await user.click(await settledButton(text.submit));
+    await user.click(await screen.findByRole('button', { name: text.submit }));
     await expectAnnounced(text.submitted);
 
     await confirmPosting(user);
@@ -612,7 +637,7 @@ describe('Siklus Source Document', () => {
     await startAction(user, action, label);
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
-    expect(await settledButton(label)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: label })).toBeInTheDocument();
   });
 
   it.each([
@@ -762,10 +787,10 @@ describe('Siklus Source Document', () => {
 
     await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
     await approveByKeyboard(user);
-    const busy = await settledButton(text.confirmPost);
-    await waitFor(() => {
-      expect(busy).toHaveClass('ant-btn-loading');
+    const busy = await screen.findByRole('button', {
+      name: `${messages.busy} ${text.confirmPost}`,
     });
+    expect(busy).toHaveClass('ant-btn-loading');
     // The focus does not jump back to Batal while the request runs.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(busy).toHaveFocus();
@@ -775,6 +800,32 @@ describe('Siklus Source Document', () => {
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));
     expect(requests).toBe(1);
+  });
+
+  it('mengembalikan nama tombol sesudah permintaannya selesai', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.post(`${window.location.origin}${api}/:id/submit`, async () => {
+        await answered.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+    expect(
+      await screen.findByRole('button', { name: `${messages.busy} ${text.submit}` }),
+    ).toBeInTheDocument();
+    answered.resolve();
+
+    await screen.findByText(text.submitFailed);
+    expect(screen.getByRole('button', { name: text.submit })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('img', { name: new RegExp(`${messages.busy}|loading`) }),
+    ).not.toBeInTheDocument();
   });
 
   it('menghapus Draf hanya dengan papan ketik, dan fokus kembali ke Hapus sesudah batal', async () => {
@@ -805,12 +856,64 @@ describe('Siklus Source Document', () => {
     await askByKeyboard(user, remove);
     await approveByKeyboard(user);
 
-    // The button left with its document: the focus stays in the page, now the list.
+    // The button left with its document: the focus is on what the list says about it.
     await waitFor(() => {
       expect(window.location.pathname).toBe(page);
-      expect(screen.getByRole('main')).toHaveFocus();
+      expect(
+        screen
+          .getByText(`${document.label} ${draft_code} sudah dihapus.`)
+          .closest('[role="status"]'),
+      ).toHaveFocus();
     });
     expect(deletes).toEqual([id]);
+  });
+
+  it.each([
+    {
+      way: 'filter diganti',
+      change: async (user: UserEvent) => {
+        await user.click(
+          screen.getByRole('combobox', {
+            name: messages.sourceDocument(document.label).statusLabel,
+          }),
+        );
+        await user.click(await screen.findByTitle(messages.documentStatus.POSTED));
+      },
+    },
+    {
+      way: 'halaman daftar diganti',
+      change: async (user: UserEvent) => {
+        await user.click(within(screen.getByTitle('2')).getByRole('button'));
+      },
+    },
+  ])('membuang pesan Draf dihapus begitu $way', async ({ change }) => {
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.delete(
+        `${window.location.origin}${api}/:id`,
+        () => new HttpResponse(null, { status: 204 }),
+      ),
+      http.get(`${window.location.origin}${api}`, () =>
+        HttpResponse.json({
+          items: [{ ...manualJournal.draft(), total_debit: '0' }],
+          total: 60,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    await user.click(await screen.findByRole('button', { name: text.confirmDelete }));
+    const said = `${document.label} ${draft_code} sudah dihapus.`;
+    await screen.findByText(said);
+    await screen.findByRole('link', { name: draft_code });
+
+    await change(user);
+
+    await waitFor(() => {
+      expect(screen.queryByText(said)).not.toBeInTheDocument();
+    });
   });
 
   it('memindahkan fokus ke pesan gagal bila tombolnya hilang sesudah Hapus Draf ditolak', async () => {
@@ -935,7 +1038,7 @@ describe('Aksi dokumen yang ditolak', () => {
 
   /** Presses a button by keyboard: it asks first for the two that cannot be taken back. */
   async function press(user: UserEvent, label: string, asks: boolean) {
-    const button = await settledButton(label);
+    const button = await screen.findByRole('button', { name: label });
     if (asks) {
       await askByKeyboard(user, button);
       await approveByKeyboard(user);
