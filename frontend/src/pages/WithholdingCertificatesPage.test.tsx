@@ -21,6 +21,7 @@ import { expectFocusedMessage } from '../test/focus';
 import { kopLines, linkSearch, pageRule } from '../test/print';
 import { menuEntry, pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { resultAnnouncement } from '../test/resultCount';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 import { expectRequired } from '../test/required';
@@ -224,6 +225,15 @@ function row(invoiceNumber: string): HTMLElement {
   return tr;
 }
 
+/** The status that says a cancelled receipt went through, beside the one with the result count. */
+function successMessage(): HTMLElement {
+  const region = screen.getByText(text.cancelled(1)).closest<HTMLElement>('[role="status"]');
+  if (region === null) {
+    throw new Error('the success message is in no status region');
+  }
+  return region;
+}
+
 const refusal = (field: string, message: string) =>
   http.post(
     field === 'cancel'
@@ -347,6 +357,30 @@ describe('Bukti Potong', () => {
     expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
     expect(served.lists.at(-1)?.get('date_to')).not.toBe('2026-01-01');
     expect(served.lists.length).toBeGreaterThanOrEqual(asked);
+  });
+
+  it('mengumumkan jumlah hasil sesudah disaring, juga bila nol, dan diam saat rentang terbalik', async () => {
+    const { user } = await openAs();
+    const region = resultAnnouncement();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(4));
+    });
+
+    await chooseOption(user, document.body, text.statusLabel, text.statuses.RECEIVED);
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(1));
+    });
+
+    await chooseOption(user, document.body, text.statusLabel, text.statuses.CORRECTION_PENDING);
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.emptyFiltered);
+    });
+
+    await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/2/2026');
+    await typeDate(user, screen.getByLabelText(text.dateToLabel), '1/1/2026');
+    expect(await screen.findByText(text.invalidRange)).toBeInTheDocument();
+    expect(region).toBeEmptyDOMElement();
+    expect(resultAnnouncement()).toBe(region);
   });
 
   it('mencatat satu nomor dan tanggal untuk beberapa Bukti Potong terpilih, lalu menampilkannya Diterima', async () => {
@@ -568,8 +602,7 @@ describe('Bukti Potong', () => {
 
     // The button is off once nothing is ticked any more: the message takes the focus.
     await waitFor(() => {
-      expect(screen.getByRole('status')).toHaveTextContent(text.cancelled(1));
-      expect(screen.getByRole('status')).toHaveFocus();
+      expect(successMessage()).toHaveFocus();
     });
     expect(served.cancelled).toEqual([{ certificate_ids: [received.id] }]);
   });
@@ -595,12 +628,13 @@ describe('Bukti Potong', () => {
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
     const confirm = await screen.findByRole('tooltip');
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
-    expect(await screen.findByRole('status')).toHaveTextContent(text.cancelled(1));
+    await screen.findByText(text.cancelled(1));
+    expect(successMessage()).toBeInTheDocument();
 
     await moveOn(user);
 
     await waitFor(() => {
-      expect(screen.queryByRole('status')).not.toBeInTheDocument();
+      expect(screen.queryByText(text.cancelled(1))).not.toBeInTheDocument();
     });
   });
 

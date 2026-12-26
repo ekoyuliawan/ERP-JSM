@@ -15,6 +15,7 @@ import { NoData, Page } from '../components/Page';
 import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
@@ -171,6 +172,8 @@ function WithholdingCertificates() {
   const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
   const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
+  const filtered = isWithholdingFiltered(search);
+  const emptyText = filtered ? text.emptyFiltered : text.empty;
   const idPrefix = 'withholding-certificate';
 
   const actions = (
@@ -285,12 +288,7 @@ function WithholdingCertificates() {
           {(shown) => (
             <div ref={scrollRegion}>
               <Table<WithholdingCertificate>
-                {...tableContent(
-                  shown,
-                  <NoData filtered={isWithholdingFiltered(search)}>
-                    {isWithholdingFiltered(search) ? text.emptyFiltered : text.empty}
-                  </NoData>,
-                )}
+                {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
                 rowKey="id"
                 columns={columns(query.data?.currency.minor_unit ?? 0)}
                 // Its eight columns turn their heads to a second line before the table scrolls.
@@ -331,6 +329,7 @@ function WithholdingCertificates() {
             </div>
           )}
         </ListContent>
+        <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
         <UnreceivedWithholdingCertificatesReport
           asOf={reportAsOf(search, new Date())}
           aboveLoaded={!query.isPending}
