@@ -18,6 +18,7 @@ import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { customerPayment } from '../test/documents';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { expectSilentOutputs } from '../test/readValues';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
@@ -250,6 +251,7 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(cashReceivedField()).toHaveValue('1.400.000,00');
     expect(figure(text.allocatedLabel)).toBe('1.400.000,00');
     expect(figure(text.differenceLabel)).toBe('0,00');
+    expectSilentOutputs();
 
     await user.type(screen.getByLabelText(text.referenceLabel), 'TRF-001');
     await user.click(screen.getByRole('button', { name: shared.save }));

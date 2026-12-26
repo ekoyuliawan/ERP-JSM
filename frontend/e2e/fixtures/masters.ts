@@ -1,0 +1,174 @@
+// The six masters (#283), with short records and with records as bad as they get.
+import { type Schemas, account, huge, idr, me, unbroken, user } from '../fixtures.ts';
+import { note } from './documents.ts';
+import { cashAccounts, holding } from './responses.ts';
+import { messages } from '../../src/lib/messages.ts';
+
+export const audit = { version: 1, updated_at: '2026-04-01T02:00:00Z', updated_by: user };
+export const id = (kind: string, index: number) =>
+  `0190f1d2-0000-7000-8000-0000${kind}${String(index).padStart(4, '0')}`;
+export const term = { id: id('0d00', 30), name: 'Net 30', net_days: 30 };
+export const revenue = account('4101', 'Pendapatan Jasa');
+export const taxRef = { id: id('0d00', 12), code: 'PPN12', name: 'PPN 12%', is_active: true };
+
+/** The list of each master, holding the records `named` gives, the second one Nonaktif. */
+export const lists = (named: (index: number, name: string) => { code: string; name: string }) => {
+  const of = <Extra>(kind: string, names: string[], extra: (index: number) => Extra) =>
+    names.map((name, index) => ({
+      ...audit,
+      ...named(index, name),
+      ...extra(index),
+      id: id(kind, index),
+      is_active: index !== 1,
+    }));
+  const page = <Item>(items: Item[]) => ({ items, total: items.length });
+  const customers: Schemas['CustomerPage'] = page(
+    of(
+      '0c00',
+      ['PT Sinar Jaya', 'CV Lama Abadi', 'PT Perkebunan Agro Sejahtera Kalimantan Tengah'],
+      () => ({
+        billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+        npwp: '0012345678901000',
+        payment_term: term,
+        withholds_pph23: false,
+      }),
+    ),
+  );
+  const items: Schemas['ItemPage'] = page(
+    of(
+      '0b00',
+      ['Jasa Satuan Pengamanan', 'Jasa Kebersihan Gedung', 'Jasa Pengemudi Operasional'],
+      () => ({
+        item_type: 'SERVICE' as const,
+        unit: 'Orang',
+        revenue_account: revenue,
+        default_tax_code: taxRef,
+      }),
+    ),
+  );
+  const terms: Schemas['PaymentTermPage'] = page(
+    of('0d00', ['Net 30', '2/10 Net 30', 'Tunai'], (index) => ({
+      net_days: index === 2 ? 0 : 30,
+      ...(index === 1 ? { discount_percent: '2.000000', discount_days: 10 } : {}),
+    })),
+  );
+  const costCenters: Schemas['CostCenterPage'] = page(
+    of('0e00', ['Operasional Jakarta', 'Gudang Cakung', 'Kantor Pusat'], () => ({})),
+  );
+  const taxCodes: Schemas['TaxCodePage'] = page(
+    of('0a00', ['PPN 12% DPP 11/12', 'PPN 11%', 'PPN 12% dan PPh 23'], () => ({
+      dpp_numerator: 11,
+      dpp_denominator: 12,
+      ppn_rate: '0.120000',
+      pph23_rate: '0.020000',
+    })),
+  );
+  return { customers, items, terms, costCenters, taxCodes };
+};
+
+export const short = lists((index, name) => ({
+  code: ['SINAR', 'LAMA', 'AGRO'][index] ?? name,
+  name,
+}));
+// A code and a name with no space to turn at, on every row.
+export const worst = lists((index) => ({
+  code: `${unbroken.slice(0, 40)}${String(index)}`,
+  name: unbroken,
+}));
+// A Termin pembayaran is named by its name alone.
+export const worstTerms = lists((index) => ({
+  code: unbroken.slice(index),
+  name: unbroken.slice(index),
+})).terms;
+
+export const accounts = (balance: string, name?: string): Schemas['CashAccountPage'] =>
+  cashAccounts(
+    ['BCA Operasional', 'Mandiri Penampungan Gaji', 'Kas Kecil Cabang Surabaya'].map(
+      (each, index) => ({
+        ...holding(String(index + 1), name ?? each, balance, index !== 1),
+        bank_name: name ?? 'BCA',
+        account_number: '1234567890',
+        account_holder: name ?? 'PT JSM',
+      }),
+    ),
+  );
+
+export const credit: Schemas['CustomerCredit'] = {
+  currency: idr,
+  available: '9998715459998.5',
+  sources: [
+    {
+      kind: 'CREDIT_NOTE',
+      document_id: note.id,
+      number: 'NK/2026/03/0001',
+      document_date: '2026-03-20',
+      amount: '450000',
+      used: '0',
+      available: '450000',
+      uses: [],
+    },
+    {
+      kind: 'CUSTOMER_PAYMENT',
+      document_id: id('0f00', 1),
+      number: 'BKM/2026/03/0001',
+      document_date: '2026-03-25',
+      amount: huge,
+      used: '1284990000.5',
+      available: '9998715009998.5',
+      uses: [
+        {
+          kind: 'CUSTOMER_PAYMENT',
+          document_id: id('0f00', 2),
+          number: 'BKM/2026/04/0002',
+          amount: '1284990000.5',
+        },
+      ],
+    },
+  ],
+};
+export const answers = (
+  from: typeof short,
+  terms = from.terms,
+  cash = accounts('1284990000.5'),
+) => ({
+  '/api/v1/me': {
+    ...me,
+    permissions: [
+      ...me.permissions,
+      'cash_account.create',
+      'cash_account.update',
+      'item.read',
+      'item.create',
+      'item.update',
+      'payment_term.read',
+      'payment_term.create',
+      'payment_term.update',
+      'cost_center.read',
+      'cost_center.create',
+      'cost_center.update',
+      'tax_code.read',
+      'tax_code.create',
+      'tax_code.update',
+    ],
+  },
+  '/api/v1/customers': from.customers,
+  '/api/v1/items': from.items,
+  '/api/v1/items/form-options': { revenue_accounts: [revenue], tax_codes: [taxRef] },
+  '/api/v1/payment-terms': terms,
+  '/api/v1/cost-centers': from.costCenters,
+  '/api/v1/tax-codes': from.taxCodes,
+  '/api/v1/cash-accounts': cash,
+  '/api/v1/cash-accounts/form-options': { accounts: [account('1103', 'Bank Mandiri')] },
+  ...Object.fromEntries(
+    from.customers.items.map((each) => [`/api/v1/customers/${each.id}/credit`, credit]),
+  ),
+});
+
+export const masters = [
+  { path: '/sales/customers', text: messages.customers },
+  { path: '/sales/items', text: messages.items },
+  { path: '/sales/payment-terms', text: messages.paymentTerms },
+  { path: '/finance/cost-centers', text: messages.costCenters },
+  { path: '/finance/tax-codes', text: messages.taxCodes },
+  { path: '/cash-bank/accounts', text: messages.cashAccounts },
+];

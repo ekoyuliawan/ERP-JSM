@@ -13,6 +13,7 @@ import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
 import { bpo, budi, idr, jasa, net14, net30, ppn12, reimb, sinar } from '../test/fixtures';
+import { expectSilentOutputs } from '../test/readValues';
 import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { expectOneLineCell } from '../test/lineText';
@@ -173,6 +174,7 @@ describe('Form Faktur Penjualan', () => {
     expect(total(text.totalDppLabel)).toBe('91.667,58');
     expect(total(text.totalPpnLabel)).toBe('11.000,11');
     expect(total(text.totalLabel)).toBe('211.001,12');
+    expectSilentOutputs();
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -223,6 +225,7 @@ describe('Form Faktur Penjualan', () => {
     expect(total(text.estimatedPph23Label)).toBe('2.000,02');
     expect(total(text.totalLabel)).toBe('111.001,11');
     expect(screen.getByText(text.estimatedPph23Help)).toBeInTheDocument();
+    expectSilentOutputs();
 
     await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();

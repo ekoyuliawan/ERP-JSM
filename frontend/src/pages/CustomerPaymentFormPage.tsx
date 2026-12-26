@@ -21,6 +21,7 @@ import { type LineColumn, LineFigure } from '../components/LineGrid';
 import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
@@ -294,7 +295,7 @@ function InvoiceCell(props: LineCellProps) {
         ) : (
           <>
             {/* Focusable, so an error the server puts on the chosen invoice can focus it. */}
-            <output
+            <ReadValue
               ref={field.ref}
               tabIndex={-1}
               aria-label={label}
@@ -305,7 +306,7 @@ function InvoiceCell(props: LineCellProps) {
                 .join(' ')}
             >
               {line.number}
-            </output>
+            </ReadValue>
             <span id={detailsId} hidden>
               {details}
             </span>
@@ -368,7 +369,7 @@ function RemainingCell(props: LineCellProps) {
   );
   const shown = formatAmount(remaining, props.currency.minor_unit);
   return (
-    <output
+    <ReadValue
       aria-label={messages.documentForm.inLine(text.remainingAfterLabel, props.index + 1)}
       title={shown}
     >
@@ -377,7 +378,7 @@ function RemainingCell(props: LineCellProps) {
       ) : (
         <Amount shown={shown} />
       )}
-    </output>
+    </ReadValue>
   );
 }
 
