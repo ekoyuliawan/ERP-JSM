@@ -29,11 +29,9 @@ for (const variant of ['sekarang', 'role-none']) {
       await nvda.press(k);
       out.push(`${k}: ${(await nvda.spokenPhraseLog()).slice(before).join(' / ')}`);
     };
-    await key('Escape');
-    for (let i = 0; i < 5; i += 1) await key('Control+Alt+ArrowDown');
-    for (let i = 0; i < 3; i += 1) await key('Control+Alt+ArrowUp');
-    for (let i = 0; i < 12; i += 1) await key('ArrowDown');
-    await amount.focus();
+    await page.waitForTimeout(2000);
+    await key('Tab');
+    await key('Shift+Tab');
     await key('Control+a');
     const before = (await nvda.spokenPhraseLog()).length;
     await nvda.type('999999999');
