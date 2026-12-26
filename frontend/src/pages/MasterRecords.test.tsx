@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { TaxCode } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, signedInAs } from '../test/auth';
+import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { openModule, visit } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -526,5 +526,100 @@ describe('Dialog master yang sudah diubah', () => {
 
     await waitFor(dialogGone);
     expect(window.location.pathname).toBe('/finance/cost-centers');
+  });
+});
+
+describe('Izin yang dicabut selagi halaman terbuka', () => {
+  const refused = () => HttpResponse.json(permissionDenied, { status: 403 });
+
+  async function saveRefused(after: Parameters<typeof revocablePermissions>[1]) {
+    const me = revocablePermissions(admin, after);
+    server.use(
+      me.handler,
+      serveList([ppn12]),
+      http.put('/api/v1/tax-codes/{taxCodeId}', ({ response }) => {
+        me.revoke();
+        return response.untyped(refused());
+      }),
+    );
+    const user = userEvent.setup();
+    // Fresh for good, so only what a refusal invalidates is read again.
+    const { queryClient } = renderApp('/finance/tax-codes', { staleTime: Infinity });
+    await screen.findByText('PPN12', { selector: 'td > span' });
+    await user.click(
+      within(row('PPN12')).getByRole('button', {
+        name: messages.masterRecords.editRow(ppn12.name),
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
+    await user.type(within(dialog).getByLabelText(text.nameLabel), ' baru');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    return { me, queryClient, dialog };
+  }
+
+  it('menjelaskan simpan yang ditolak dan membaca /me tepat sekali lagi', async () => {
+    const { me, queryClient, dialog } = await saveRefused(() => without(admin, 'tax_code.update'));
+
+    expect(await within(dialog).findByText(messages.noPermission)).toBeInTheDocument();
+    expect(within(dialog).queryByText(text.saveFailed)).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(me.reads()).toBe(2);
+    expect(
+      screen.queryByRole('button', { name: messages.masterRecords.editRow(ppn12.name) }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tidak membaca /me berulang bila /me ikut ditolak', async () => {
+    // The refusals stop at the fifth read: a loop would otherwise never let the test end.
+    let refusals = 0;
+    const { me, queryClient, dialog } = await saveRefused(() =>
+      (refusals += 1) < 5 ? refused() : admin,
+    );
+
+    expect(await within(dialog).findByText(messages.noPermission)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(queryClient.isFetching()).toBe(0);
+    });
+    expect(me.reads()).toBe(2);
+  });
+
+  it('mengganti halaman yang Izin bacanya juga hilang, tanpa bertanya soal isiannya', async () => {
+    await saveRefused(() => without(admin, 'tax_code.read', 'tax_code.update'));
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('membaca /me lagi juga bila query yang ditolak', async () => {
+    const me = revocablePermissions(admin, () => without(admin, 'tax_code.read'));
+    server.use(
+      me.handler,
+      http.get('/api/v1/tax-codes', ({ response }) => {
+        me.revoke();
+        return response.untyped(refused());
+      }),
+    );
+    renderApp('/finance/tax-codes', { staleTime: Infinity });
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(me.reads()).toBe(2);
+    });
+  });
+
+  // Of the queries that are retried at all, /me is the one the server can refuse.
+  it('tidak mengulang permintaan yang ditolak', async () => {
+    const me = revocablePermissions(admin, refused);
+    me.revoke();
+    server.use(me.handler);
+    renderApp('/finance/tax-codes', { retry: 1 });
+
+    // Longer than the wait before a retry.
+    expect(
+      await screen.findByText(messages.sessionLoadFailed, undefined, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(me.reads()).toBe(1);
   });
 });

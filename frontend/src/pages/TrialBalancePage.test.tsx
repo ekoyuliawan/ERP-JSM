@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { company, reportReader, warehouseStaff, signedInAs } from '../test/auth';
+import { company, permissionDenied, reportReader, signedInAs, warehouseStaff } from '../test/auth';
 import { account, idr } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -155,6 +155,24 @@ describe('Neraca Saldo', () => {
 
     expect(await screen.findByText(text.exportFailed)).toBeInTheDocument();
     expect(saved).toEqual([]);
+  });
+
+  it('memberi tahu bila ekspor Excel ditolak karena Izinnya dicabut', async () => {
+    server.use(
+      signedInAs(reportReader),
+      serveTrialBalance(march).handler,
+      http.get('/api/v1/reports/trial-balance/export', ({ response }) =>
+        response.untyped(Response.json(permissionDenied, { status: 403 })),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
+    await screen.findByText(text.refLabel('1101', 'Kas'));
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    expect(await screen.findByText(text.exportRejected(messages.noPermission))).toBeInTheDocument();
+    expect(screen.queryByText(text.exportFailed)).not.toBeInTheDocument();
   });
 
   it('menandai total yang seimbang dan yang tidak', async () => {

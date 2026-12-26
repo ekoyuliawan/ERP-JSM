@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 
 import type { FiscalPeriod, FiscalYear, FiscalYearPage } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, fiscalPeriodReader, signedInAs, warehouseStaff } from '../test/auth';
+import {
+  admin,
+  fiscalPeriodReader,
+  permissionDenied,
+  signedInAs,
+  warehouseStaff,
+} from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
@@ -208,6 +214,21 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     await waitFor(() => {
       expect(queries.length).toBeGreaterThan(before);
     });
+  });
+
+  it('menjelaskan penutupan yang ditolak karena Izinnya dicabut', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response.untyped(Response.json(permissionDenied, { status: 403 })),
+      ),
+    );
+    const { user } = await openFiscalYearsAs();
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    await expectFocusedMessage(messages.noPermission);
+    expect(screen.queryByText(text.changeFailed)).not.toBeInTheDocument();
   });
 
   it('membuka kembali periode terakhir yang ditutup dengan version-nya', async () => {

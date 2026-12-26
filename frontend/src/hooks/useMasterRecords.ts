@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { PermissionDeniedError } from '../lib/api/errors';
 import { type Entity, invalidateEntity } from '../lib/queryKeys';
 
 /** A master record as of the version the User last saw. */
@@ -23,13 +24,15 @@ export interface MasterRecordChange<Update> {
 // Saving can move a record between pages or out of a filter, and can change what other forms
 // offer, so the entity's queries and every choice offering it reload. A failed save reloads too:
 // after a version conflict the list must show the newer data, or reopening the dialog would send
-// the same stale version again.
+// the same stale version again. A save refused for lack of a Permission changed nothing, and /me is
+// already being read again (createAppQueryClient), which a reload would do a second time.
 export function useSaveMasterRecord<Record, Create, Update>(
   entity: Entity,
   api: MasterRecordApi<Record, Create, Update>,
 ) {
   const queryClient = useQueryClient();
-  const onSettled = () => invalidateEntity(queryClient, entity);
+  const onSettled = (_saved: unknown, error: Error | null) =>
+    error instanceof PermissionDeniedError ? undefined : invalidateEntity(queryClient, entity);
   const create = useMutation({ mutationFn: (body: Create) => api.create(body), onSettled });
   const update = useMutation({
     mutationFn: ({ record, body }: MasterRecordChange<Update>) =>

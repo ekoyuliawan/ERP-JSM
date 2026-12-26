@@ -2,7 +2,11 @@ import { FileXlsIcon } from '@phosphor-icons/react/dist/csr/FileXls';
 import { Button, Flex, Typography } from 'antd';
 
 import { type ReportFile, useExcelExport } from '../hooks/useReportExports';
-import { ReceivableSubledgerMismatchError, ServerValidationError } from '../lib/api/errors';
+import {
+  PermissionDeniedError,
+  ReceivableSubledgerMismatchError,
+  ServerValidationError,
+} from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { receivableMismatchMessage } from '../lib/receivableMismatch';
 
@@ -15,6 +19,9 @@ function refusal(error: Error | null): string {
   }
   if (error instanceof ReceivableSubledgerMismatchError) {
     return receivableMismatchMessage(error.mismatch);
+  }
+  if (error instanceof PermissionDeniedError) {
+    return messages.noPermission;
   }
   return '';
 }

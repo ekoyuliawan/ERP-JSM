@@ -35,6 +35,8 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
   },
   rejected: 'Ditolak server',
+  noPermission:
+    'Anda tidak memiliki izin untuk melakukan ini. Hubungi administrator bila izin ini Anda perlukan.',
   retry: 'Coba lagi',
   printLoadFailed: 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.',
   sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',

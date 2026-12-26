@@ -369,3 +369,34 @@ export const cashTransferReader: Me = {
   permissions: ['cash_transfer.read'],
   uses_cost_centers: true,
 };
+
+export const permissionDenied = {
+  type: 'about:blank',
+  title: 'Forbidden',
+  status: 403,
+  code: 'PERMISSION_DENIED',
+} as const;
+
+/**
+ * Signed in as `before` until `revoke`, from when /me answers `after`. `reads` counts the
+ * requests for /me.
+ */
+export function revocablePermissions(before: Me, after: () => Response | Me) {
+  let revoked = false;
+  let reads = 0;
+  return {
+    handler: http.get('/api/v1/me', ({ response }) => {
+      reads += 1;
+      const answer = revoked ? after() : before;
+      return answer instanceof Response ? response.untyped(answer) : response(200).json(answer);
+    }),
+    revoke: () => {
+      revoked = true;
+    },
+    reads: () => reads,
+  };
+}
+
+export function without(me: Me, ...revoked: Permission[]): Me {
+  return { ...me, permissions: me.permissions.filter((held) => !revoked.includes(held)) };
+}

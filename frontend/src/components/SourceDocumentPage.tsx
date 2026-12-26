@@ -14,7 +14,7 @@ import {
   useVoidDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
-import { PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
+import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import type { LineChecks } from '../lib/lineChecks';
 import { documentFailure } from '../lib/queryState';
@@ -38,6 +38,7 @@ import { LoadFailed, type LoadFailure } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
 import { PostingRecap, type RecapRow } from './PostingRecap';
 import { RequirePermission } from './RequirePermission';
+import { refusalAlert } from './RefusalAlert';
 import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
 import { Loading, Unavailable } from './Unavailable';
@@ -321,14 +322,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       )}
       {done !== undefined && <SuccessMessage message={done} />}
       <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
-        {remove.error !== null && (
-          <Alert
-            type={remove.error instanceof VersionConflictError ? 'warning' : 'error'}
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={remove.error instanceof VersionConflictError ? text.conflict : text.deleteFailed}
-          />
-        )}
+        {remove.error !== null &&
+          (refusalAlert(remove.error, text.conflict, { marginBottom: token.marginMD }) ?? (
+            <Alert
+              type="error"
+              showIcon
+              style={{ marginBottom: token.marginMD }}
+              title={text.deleteFailed}
+            />
+          ))}
         {transitions.map(({ mutation, rejected, failed }) => (
           <TransitionErrors
             key={rejected}
