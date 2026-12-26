@@ -1104,6 +1104,25 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     expect(dueDate()).toHaveTextContent('24 Mar 2026');
   });
 
+  it('menyebut di atas form galat server atas jatuh tempo, yang tidak punya isian', async () => {
+    const message = 'tidak boleh lebih awal dari tanggal faktur';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(salesInvoice.draft()),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(422).json(rejected([{ field: 'due_date', code: 'VALIDATION_FAILED', message }])),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect((await screen.findByText(message)).closest('[role="alert"]')).not.toBeNull();
+  });
+
   it('menampilkan Termin pembayaran dan alamat Pelanggan yang dipilih di samping form', async () => {
     server.use(
       signedInAs(admin),
