@@ -14,6 +14,7 @@
     "test": "vitest",
     "gen:api": "openapi-typescript ../api/openapi.yaml -o src/lib/api/schema.d.ts && prettier --write src/lib/api/schema.d.ts",
     "e2e": "playwright test",
+    "shoot": "node e2e/shoot.ts",
     "dup:baseline": "jscpd --config .jscpd.json --update-baseline"
   },
   "dependencies": {

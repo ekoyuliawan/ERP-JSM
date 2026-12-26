@@ -1,0 +1,335 @@
+// Every route of the router with the answers that open it: what `setiap halaman` of pages.spec.ts
+// checks and what `npm run shoot` photographs. A new route gets its entry here; the last test of
+// pages.spec.ts holds the list to src/router.tsx.
+import type { components } from '../src/lib/api/schema.d.ts';
+import { worstOf } from './browser.ts';
+import {
+  customer,
+  draft,
+  formOptions,
+  huge,
+  idr,
+  longName,
+  me,
+  posted,
+  unbroken,
+} from './fixtures.ts';
+import {
+  costCenter,
+  disbursement,
+  journal,
+  longAccount,
+  note,
+  opening,
+  payment,
+  receipt,
+  refund,
+  transfer,
+} from './fixtures/documents.ts';
+import * as masterData from './fixtures/masters.ts';
+import * as ownPages from './fixtures/ownPages.ts';
+import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
+import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import * as reportData from './fixtures/reports.ts';
+import { responses } from './fixtures/responses.ts';
+
+type Schemas = components['schemas'];
+
+export type Answers = Record<string, unknown>;
+
+export interface Visit {
+  route: string;
+  path: string;
+  /** Answers of an ordinary day, over `responses`. */
+  instead?: Answers;
+  /** The answers that crowd the page, or its paper, most. */
+  worst?: Answers;
+  /** `setiap halaman` opens the page with `worst`; a print it checks with both. */
+  checkedWorst?: true;
+}
+
+const everything: Schemas['Me'] = {
+  ...me,
+  permissions: [
+    ...me.permissions,
+    'opening_receivable.create',
+    'opening_receivable.submit',
+    'customer_payment.create',
+    'customer_payment.submit',
+    'customer_refund.create',
+    'customer_refund.submit',
+    'credit_note.create',
+    'credit_note.submit',
+    'sales_invoice.submit',
+    'cash_receipt.create',
+    'cash_receipt.submit',
+    'cash_disbursement.create',
+    'cash_disbursement.submit',
+    'cash_transfer.create',
+    'cash_transfer.submit',
+    'manual_journal.create',
+    'manual_journal.submit',
+  ],
+};
+const cashForm = {
+  currency: idr,
+  cash_accounts: [bankAccount],
+  accounts: [longAccount],
+  cost_centers: [costCenter],
+};
+/** The lines of `from` a Nota Kredit can still cancel. */
+const cancellable = (from: Schemas['CreditNote']) => ({
+  items: from.lines.map((each, index) => ({
+    invoice_line_no: index + 1,
+    item: each.item,
+    description: each.description,
+    tax_code: formOptions.tax_codes[0],
+    amount: each.invoice_line_amount,
+    cancelled: '0',
+    revenue_account: each.revenue_account,
+  })),
+});
+const formAnswers = {
+  '/api/v1/me': everything,
+  '/api/v1/customer-payments/form-options': {
+    currency: idr,
+    customers: [customer],
+    cash_accounts: [bankAccount],
+  },
+  '/api/v1/customer-payments/open-invoices': { items: [] },
+  [`/api/v1/customers/${customer.id}/credit`]: { currency: idr, available: '0', sources: [] },
+  '/api/v1/customer-refunds/form-options': {
+    currency: idr,
+    customers: [customer],
+    cash_accounts: [bankAccount],
+  },
+  '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
+  '/api/v1/credit-notes/invoice-lines': cancellable(note),
+  '/api/v1/cash-receipts/form-options': cashForm,
+  '/api/v1/cash-disbursements/form-options': cashForm,
+  '/api/v1/cash-transfers/form-options': {
+    currency: idr,
+    cash_accounts: [bankAccount],
+    fee_accounts: [longAccount],
+    cost_centers: [costCenter],
+  },
+  '/api/v1/manual-journals/form-options': {
+    currency: idr,
+    accounts: [longAccount],
+    cost_centers: [costCenter],
+  },
+  '/api/v1/opening-receivables/form-options': { currency: idr, customers: [customer] },
+};
+/** The forms of a Nota Kredit of 60 lines, and every other form as above. */
+const crowdedFormAnswers = {
+  ...formAnswers,
+  '/api/v1/credit-notes/invoice-lines': cancellable(worstOf(note)),
+};
+
+const documents = [
+  {
+    at: '/sales/invoices',
+    api: 'sales-invoices',
+    param: 'salesInvoiceId',
+    document: draft,
+    // Its detail on an ordinary day is a posted Faktur; `document` is a Draf.
+    shown: posted,
+  },
+  {
+    at: '/sales/opening-receivables',
+    api: 'opening-receivables',
+    param: 'openingReceivableId',
+    document: opening,
+  },
+  {
+    at: '/sales/customer-payments',
+    api: 'customer-payments',
+    param: 'customerPaymentId',
+    document: payment,
+  },
+  {
+    at: '/sales/customer-refunds',
+    api: 'customer-refunds',
+    param: 'customerRefundId',
+    document: refund,
+  },
+  { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
+  { at: '/cash-bank/receipts', api: 'cash-receipts', param: 'cashReceiptId', document: receipt },
+  {
+    at: '/cash-bank/disbursements',
+    api: 'cash-disbursements',
+    param: 'cashDisbursementId',
+    document: disbursement,
+  },
+  {
+    at: '/cash-bank/transfers',
+    api: 'cash-transfers',
+    param: 'cashTransferId',
+    document: transfer,
+  },
+  {
+    at: '/finance/manual-journals',
+    api: 'manual-journals',
+    param: 'manualJournalId',
+    document: journal,
+  },
+];
+const printed = [
+  'salesInvoiceId',
+  'customerPaymentId',
+  'creditNoteId',
+  'cashReceiptId',
+  'cashDisbursementId',
+];
+
+function documentVisits({ at, api, param, document, shown }: (typeof documents)[number]) {
+  const detail = `${at}/$${param}`;
+  const draftId = `${document.id.slice(0, -3)}f${document.id.slice(-2)}`;
+  const postedOne = { ...worstOf(document), id: document.id, status: 'POSTED' };
+  const asDraft = { id: draftId, status: 'DRAFT', number: undefined };
+  const listed = `/api/v1/${api}`;
+  const visits: Visit[] = [
+    {
+      route: at,
+      path: at,
+      instead: { '/api/v1/me': everything },
+      worst: { '/api/v1/me': everything, [listed]: worstOf(responses[listed]) },
+      checkedWorst: true,
+    },
+    {
+      route: `${at}/new`,
+      path: `${at}/new`,
+      instead: formAnswers,
+      worst: worstOf(crowdedFormAnswers),
+      checkedWorst: true,
+    },
+    {
+      route: detail,
+      path: `${at}/${document.id}`,
+      instead: {
+        '/api/v1/me': everything,
+        [`${listed}/${document.id}`]: { ...(shown ?? document), id: document.id, status: 'POSTED' },
+      },
+      worst: { '/api/v1/me': everything, [`${listed}/${document.id}`]: postedOne },
+      checkedWorst: true,
+    },
+    {
+      route: `${detail}/edit`,
+      path: `${at}/${draftId}/edit`,
+      instead: { ...formAnswers, [`${listed}/${draftId}`]: { ...document, ...asDraft } },
+      worst: {
+        ...crowdedFormAnswers,
+        [`${listed}/${draftId}`]: { ...worstOf(document), ...asDraft },
+      },
+      checkedWorst: true,
+    },
+  ];
+  if (printed.includes(param)) {
+    visits.push({
+      route: `/print${detail}`,
+      path: `/print${at}/${document.id}`,
+      instead: { [`${listed}/${document.id}`]: { ...document, status: 'POSTED' } },
+      worst: {
+        '/api/v1/me': { ...everything, company: worstOf(everything.company) },
+        [`${listed}/${document.id}`]: postedOne,
+      },
+    });
+  }
+  return visits;
+}
+
+function reconciliationVisits(): Visit[] {
+  const detail = `/cash-bank/reconciliations/${reconciliation.id}`;
+  // Not checked with its crowded data: that would be another check than the one it has.
+  const crowded = worstOf(reconciliationAnswers);
+  const screen = (route: string, path: string): Visit => ({
+    route,
+    path,
+    instead: reconciliationAnswers,
+    worst: crowded,
+  });
+  return [
+    screen('/cash-bank/reconciliations', '/cash-bank/reconciliations'),
+    screen('/cash-bank/reconciliations/$bankReconciliationId', detail),
+    screen('/sales/withholding-certificates', '/sales/withholding-certificates'),
+    screen('/print/cash-bank/reconciliations/$bankReconciliationId', `/print${detail}`),
+  ];
+}
+
+function reportVisits(): Visit[] {
+  const { agingWithOldInvoice, answers, ordinary, reports } = reportData;
+  return reports.flatMap(({ path, print }) => {
+    const route = path.split('?')[0] ?? path;
+    const screen: Visit = { route, path, instead: ordinary, worst: answers, checkedWorst: true };
+    const paper: Visit = {
+      route: `/print${route}`,
+      path: `/print${path}`,
+      instead: ordinary,
+      worst: { ...answers, '/api/v1/reports/receivables-aging': agingWithOldInvoice },
+    };
+    return print ? [screen, paper] : [screen];
+  });
+}
+
+function masterVisits(): Visit[] {
+  const { accounts, answers, masters, short, worst, worstTerms } = masterData;
+  return masters.map(({ path }) => ({
+    route: path,
+    path,
+    instead: answers(short),
+    worst: answers(worst, worstTerms, accounts(huge, unbroken)),
+    checkedWorst: true,
+  }));
+}
+
+function ownPageVisits(): Visit[] {
+  // The fixtures hold a name without spaces already, which an ordinary day does not.
+  const ordinary = JSON.parse(
+    JSON.stringify(ownPages.instead).replaceAll(unbroken, longName),
+  ) as Answers;
+  return ownPages.pages.map(({ path }) => ({
+    route: path,
+    path,
+    instead: ordinary,
+    worst: worstOf(ownPages.instead),
+    checkedWorst: true,
+  }));
+}
+
+const worstAging = {
+  count: 60,
+  total: huge,
+  age_0_30: huge,
+  age_31_60: huge,
+  age_61_90: huge,
+  age_over_90: huge,
+};
+const worstCertificates = {
+  '/api/v1/reports/unreceived-withholding-certificates': {
+    ...unreceived,
+    rows: [{ customer: { ...customer, name: unbroken }, aging: worstAging }],
+    totals: worstAging,
+  },
+};
+
+export const visits: Visit[] = [
+  ...reconciliationVisits(),
+  ...reportVisits(),
+  ...masterVisits(),
+  ...ownPageVisits(),
+  { route: '/login', path: '/login' },
+  {
+    route: '/',
+    path: '/',
+    instead: { '/api/v1/me': everything },
+    worst: worstOf({ ...responses, '/api/v1/me': everything }),
+    checkedWorst: true,
+  },
+  { route: '/settings/health', path: '/settings/health' },
+  {
+    route: '/print/sales/unreceived-withholding-certificates',
+    path: '/print/sales/unreceived-withholding-certificates',
+    worst: worstCertificates,
+  },
+  ...documents.flatMap(documentVisits),
+];
