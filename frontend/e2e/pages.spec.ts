@@ -2579,11 +2579,6 @@ test.describe('form dokumen', () => {
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
       await bar(page).getByRole('button', { name: shared.save }).focus();
       expect(await faintPlaceholders(page)).toEqual([]);
-      // The due date marked as differing from the Termin pembayaran is read as well.
-      await page.getByLabel(text.dueDateLabel).fill('1/6/2026');
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('button', { name: text.useTerm })).toBeVisible();
-      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
 
     test(`setiap baris dokumen setinggi teksnya, tanpa yang terpotong, pada ${String(width)}px`, async ({
@@ -2911,12 +2906,7 @@ test.describe('form dokumen', () => {
 
     await page.keyboard.type(buyer.name);
     await press('Enter');
-    for (const label of [
-      text.invoiceDateLabel,
-      text.dueDateLabel,
-      text.customerReferenceLabel,
-      text.notesLabel,
-    ]) {
+    for (const label of [text.invoiceDateLabel, text.customerReferenceLabel, text.notesLabel]) {
       await focused(label);
       await press('Enter');
     }
@@ -2953,7 +2943,7 @@ test.describe('form dokumen', () => {
 
     await page.keyboard.press('Tab');
 
-    await expect(page.getByLabel(text.dueDateLabel)).toBeFocused();
+    await expect(page.getByLabel(text.customerReferenceLabel)).toBeFocused();
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

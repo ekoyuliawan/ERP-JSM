@@ -1,4 +1,4 @@
-import { Input, Select } from 'antd';
+import { Form, Input, Select, Typography } from 'antd';
 import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
 import { filterPopupWidth } from '../theme';
 import { DateInput } from './DateInput';
+import styles from './DocumentFormFields.module.css';
 import { FormField } from './FormField';
 
 function nameOf(label: string, line: number | undefined): string {
@@ -235,10 +236,6 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   label: string;
   id: string;
   required?: boolean;
-  /** Called with the date typed, after the field takes it. */
-  onChanged?: (date: string) => void;
-  /** What is said under the date, which the input is described by, and what can be done about it. */
-  note?: { text: ReactNode; action?: ReactNode } | undefined;
 }
 
 /** A header date of a document, e.g. its tanggal faktur. */
@@ -249,10 +246,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   label,
   id,
   required = false,
-  onChanged,
-  note,
 }: DateFieldProps<Values, Name>) {
-  const noteId = `${id}-note`;
   return (
     <FormField
       control={control}
@@ -261,14 +255,6 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       label={label}
       id={id}
       required={required}
-      {...(note !== undefined && {
-        extra: (
-          <>
-            <span id={noteId}>{note.text}</span>
-            {note.action !== undefined && <div>{note.action}</div>}
-          </>
-        ),
-      })}
     >
       {(field, describedBy) => (
         <DateInput
@@ -276,20 +262,47 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
           id={id}
           style={{ width: '100%' }}
           value={field.value}
-          onChange={(date) => {
-            field.onChange(date);
-            onChanged?.(date);
-          }}
+          onChange={field.onChange}
           onBlur={field.onBlur}
           {...describedBy}
-          {...(note !== undefined && {
-            'aria-describedby': [describedBy['aria-describedby'], noteId]
-              .filter((part) => part !== undefined)
-              .join(' '),
-          })}
         />
       )}
     </FormField>
+  );
+}
+
+interface ReadFieldProps {
+  id: string;
+  label: string;
+  /** What is said under the value, which describes it. */
+  note?: string | undefined;
+  children: ReactNode;
+}
+
+/** A header value the User reads and cannot type, e.g. the jatuh tempo its Termin settles. */
+export function ReadField({ id, label, note, children }: ReadFieldProps) {
+  const noteId = `${id}-note`;
+  return (
+    <Form.Item
+      label={label}
+      htmlFor={id}
+      // Typography breaks a name without spaces, which would otherwise widen the page.
+      {...(note !== undefined && {
+        extra: (
+          <Typography.Text id={noteId} type="secondary">
+            {note}
+          </Typography.Text>
+        ),
+      })}
+    >
+      <output
+        id={id}
+        {...(styles.read !== undefined && { className: styles.read })}
+        {...(note !== undefined && { 'aria-describedby': noteId })}
+      >
+        {children}
+      </output>
+    </Form.Item>
   );
 }
 

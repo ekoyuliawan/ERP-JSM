@@ -36,7 +36,6 @@ export interface SalesInvoiceLineValues {
 export interface SalesInvoiceValues {
   customer_id: string;
   invoice_date: string;
-  due_date: string;
   customer_reference: string;
   notes: string;
   lines: SalesInvoiceLineValues[];
@@ -59,42 +58,27 @@ function decimalText(messagesFor: { required: string; invalid: string }, positiv
 }
 
 /** The draft rules the server also checks, so most mistakes show before saving. */
-export const salesInvoiceSchema = z
-  .object({
-    customer_id: z.string().min(1, { error: text.customerRequired }),
-    invoice_date: requiredDate(text.invoiceDateRequired),
-    due_date: requiredDate(text.dueDateRequired),
-    customer_reference: documentText('short'),
-    notes: documentText('long'),
-    lines: documentLines(
-      z.object({
-        item_id: z.string().min(1, { error: text.itemRequired }),
-        description: documentText('long', text.descriptionRequired),
-        quantity: decimalText(
-          { required: text.quantityRequired, invalid: text.quantityInvalid },
-          true,
-        ),
-        unit_price: decimalText(
-          { required: text.priceRequired, invalid: text.priceInvalid },
-          false,
-        ),
-        tax_code_id: z.string(),
-        cost_center_id: z.string(),
-      }),
-    ),
-  })
-  .refine(({ invoice_date, due_date }) => !isBefore(due_date, invoice_date), {
-    path: ['due_date'],
-    error: text.dueBeforeInvoice,
-  }) satisfies z.ZodType<SalesInvoiceValues>;
+export const salesInvoiceSchema = z.object({
+  customer_id: z.string().min(1, { error: text.customerRequired }),
+  invoice_date: requiredDate(text.invoiceDateRequired),
+  customer_reference: documentText('short'),
+  notes: documentText('long'),
+  lines: documentLines(
+    z.object({
+      item_id: z.string().min(1, { error: text.itemRequired }),
+      description: documentText('long', text.descriptionRequired),
+      quantity: decimalText(
+        { required: text.quantityRequired, invalid: text.quantityInvalid },
+        true,
+      ),
+      unit_price: decimalText({ required: text.priceRequired, invalid: text.priceInvalid }, false),
+      tax_code_id: z.string(),
+      cost_center_id: z.string(),
+    }),
+  ),
+}) satisfies z.ZodType<SalesInvoiceValues>;
 
-const headerFields = [
-  'customer_id',
-  'invoice_date',
-  'due_date',
-  'customer_reference',
-  'notes',
-] as const;
+const headerFields = ['customer_id', 'invoice_date', 'customer_reference', 'notes'] as const;
 const lineFields = [
   'item_id',
   'description',
@@ -124,7 +108,6 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
   return {
     customer_id: '',
     invoice_date: today,
-    due_date: today,
     customer_reference: '',
     notes: '',
     lines: [emptyLine()],
@@ -135,7 +118,6 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
   return {
     customer_id: invoice.customer.id,
     invoice_date: invoice.invoice_date,
-    due_date: invoice.due_date,
     customer_reference: invoice.customer_reference ?? '',
     notes: invoice.notes ?? '',
     lines: invoice.lines.map((line) => ({
@@ -150,11 +132,16 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
 }
 
 /** The request for values that passed the schema: numbers become exact decimal strings. */
-export function salesInvoiceInput(values: SalesInvoiceValues): SalesInvoiceInput {
+export function salesInvoiceInput(
+  values: SalesInvoiceValues,
+  { options, saved }: { options: SalesInvoiceFormOptions; saved: SalesInvoice | undefined },
+): SalesInvoiceInput {
+  const customer = options.customers.find(({ id }) => id === values.customer_id);
   return {
     customer_id: values.customer_id,
     invoice_date: values.invoice_date,
-    due_date: values.due_date,
+    // The schema holds both of what the due date is worked out from, so it is always known here.
+    due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
     lines: values.lines.map((line) => ({
@@ -168,11 +155,24 @@ export function salesInvoiceInput(values: SalesInvoiceValues): SalesInvoiceInput
   };
 }
 
-/** When the Customer's Termin pembayaran makes an invoice of this date fall due, if both are known. */
-export function dueByTerm(customer: InvoiceCustomer | undefined, invoiceDate: string) {
-  return customer === undefined || !isDate(invoiceDate)
-    ? undefined
-    : addDays(invoiceDate, customer.payment_term.net_days);
+/**
+ * When the invoice falls due: its date plus the Net hari of the Customer's Termin pembayaran, which
+ * Ajukan settles on. Without that Termin, as for a Draf whose Customer is no longer active, what
+ * the Draf holds, but never before the invoice. Unknown until Customer and date are both filled in.
+ */
+export function invoiceDueDate(
+  { customer_id, invoice_date }: Pick<SalesInvoiceValues, 'customer_id' | 'invoice_date'>,
+  customer: InvoiceCustomer | undefined,
+  saved: SalesInvoice | undefined,
+): string | undefined {
+  if (customer_id === '' || !isDate(invoice_date)) {
+    return undefined;
+  }
+  if (customer !== undefined) {
+    return addDays(invoice_date, customer.payment_term.net_days);
+  }
+  const held = saved?.customer.id === customer_id ? saved.due_date : invoice_date;
+  return isBefore(held, invoice_date) ? invoice_date : held;
 }
 
 /** Whether `ref` can still be chosen: the form offers only what is active. */
@@ -262,7 +262,6 @@ export function salesInvoiceCopy(
       ...values,
       customer_id: customer?.id ?? '',
       invoice_date: day,
-      due_date: dueByTerm(customer, day) ?? day,
       customer_reference: '',
       lines,
     },

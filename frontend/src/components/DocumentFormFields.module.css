@@ -1,0 +1,4 @@
+/* A Form gives every output a block of its own, lower than the isian beside it. */
+:global(.ant-form-item) output.read {
+  padding-top: 0;
+}
