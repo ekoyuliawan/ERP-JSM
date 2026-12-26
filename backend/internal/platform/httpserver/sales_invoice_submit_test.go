@@ -181,3 +181,27 @@ func TestAPeriodHeldOpenBySubmittedDocumentsIsRefusedNamingEachKind(t *testing.T
 		t.Errorf("detail = %q, want it to count both kinds", problem.Detail)
 	}
 }
+
+// A draft saved before DPP and PPN were rounded to whole rupiah (ADR 0022) still stores cents, which no
+// invoice may post any more. Saving it again rounds them.
+func TestAnInvoiceStillHoldingCentsOfTaxIsRefusedUntilItIsSavedAgain(t *testing.T) {
+	w := newWorld(t)
+	body := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "100001", &w.ppn))
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, body))
+	if _, err := w.Pool.Exec(t.Context(), "UPDATE sls_sales_invoice_lines SET dpp_amount = 91667.58, ppn_amount = 11000.11"); err != nil {
+		t.Fatal(err)
+	}
+
+	got := salesInvoices.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t).fields
+
+	if want := []string{"lines "}; !slices.Equal(got, want) {
+		t.Errorf("violations = %q, want %q", got, want)
+	}
+
+	res := salesInvoices.update(t, w.srv.URL, w.admin, draft.ID, draft.Version, body)
+	if res.status != http.StatusOK {
+		t.Fatalf("save again: status %d body %s", res.status, res.body)
+	}
+	saved := decodeInto[salesInvoice](t, res)
+	salesInvoices.mustTransition(t, w.srv.URL, w.admin, "submit", saved.ID, saved.Version)
+}

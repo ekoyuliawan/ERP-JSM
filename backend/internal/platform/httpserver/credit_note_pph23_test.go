@@ -540,3 +540,23 @@ func TestTheFormOfACreditNoteOffersThePPh23TheCustomerWithheldAndNoCreditNoteHas
 		t.Errorf("withheld left after a correction of 100000 = %s, want 100000", got)
 	}
 }
+
+// A receipt from before the estimate was rounded to whole rupiah (ADR 0022) withheld its cents, here 200000.40 where
+// the estimate now says 200000. Cancelling a reimbursement, which bears no PPh 23, must not correct those 40 sen.
+func TestACreditNoteCorrectsNoPPh23ThatIsOnlyTheCentsWithheldBeforeRounding(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10",
+		invoiceLine(w.jasa, "1", "10000020", &w.ppn), invoiceLine(w.jasa, "1", "250000", nil)))
+	w.postedPayment(t, bank, invoice, "2026-03-15", "1000000", "200000.40")
+
+	note := w.postedNotedCreditNote(t, invoice, "2026-03-20", cancelLine(2, "250000"))
+
+	if note.PPh23Correction != nil && *note.PPh23Correction != "0" {
+		t.Errorf("correction = %s, want none", *note.PPh23Correction)
+	}
+	if got := w.certificates(t, url.Values{}); len(got) != 1 || got[0].Amount != "200000.4" {
+		t.Errorf("certificates = %s, want the one of 200000.4 left as withheld", summaries(got))
+	}
+}

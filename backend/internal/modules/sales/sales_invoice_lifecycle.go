@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -163,6 +164,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	// Worked out once from the lines as stored, for the check and the journal alike: the
 	// header's Total was written from the same lines by the save that stored them.
 	totals := finance.TotalsOf(pricedLinesOf(lines))
+	currency, err := finance.CurrencyOf(header.CurrencyCode)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+	// A draft saved before the tax was rounded to whole rupiah still stores cents; only a save prices it again.
+	if holdsUnroundedTax(lines, currency) {
+		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "DPP dan PPN faktur ini belum dibulatkan ke rupiah penuh; simpan ulang dari Draf"})
+	}
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
 	incomplete := false
@@ -183,6 +192,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			return fmt.Sprintf("Faktur Penjualan %s - %s", number, textOf(header.BilledName))
 		},
 	}, nil
+}
+
+// holdsUnroundedTax says whether a line's DPP Nilai Lain or PPN has more decimals than currency's TaxDecimals.
+func holdsUnroundedTax(lines []store.ListSalesInvoiceLinesRow, currency finance.Currency) bool {
+	decimals := currency.TaxDecimals()
+	return slices.ContainsFunc(lines, func(l store.ListSalesInvoiceLinesRow) bool {
+		return !l.DppAmount.Equal(l.DppAmount.Round(decimals)) || !l.PpnAmount.Equal(l.PpnAmount.Round(decimals))
+	})
 }
 
 // inactiveLineReferences names each line's Item and Tax Code no longer active, and the Cost

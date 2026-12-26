@@ -435,6 +435,7 @@ function PreviewSummary(props: PartProps) {
       : pph23Correction(
           remainingEstimatedPph23(invoiceLines, lines, currency),
           invoice.pph23_withheld_left,
+          currency,
         );
   const allocation =
     invoice === undefined

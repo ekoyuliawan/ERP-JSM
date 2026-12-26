@@ -543,6 +543,12 @@ describe('Form Nota Kredit', () => {
       correction: null,
       credit: '6.660.000,00',
     },
+    {
+      case: 'tidak mengoreksi sen yang dipotong sebelum taksiran dibulatkan ke rupiah penuh',
+      withheld: '120000.40',
+      correction: null,
+      credit: '6.660.000,00',
+    },
   ])('membatalkan separuh jasa: $case', async ({ withheld, correction, credit }) => {
     server.use(
       signedInAs(admin),

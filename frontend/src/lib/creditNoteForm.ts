@@ -15,6 +15,7 @@ import {
   documentTotals,
   previewLine,
   priceLine,
+  taxDecimals,
   taxRuleOf,
 } from './lineTax';
 import { messages } from './messages';
@@ -175,11 +176,17 @@ export function buyerNoteGaps(
  * of the services still given, so only the excess is corrected. The correction takes the receivable down with the
  * Total, and the Bukti Potong of the invoice wait for a corrected one.
  */
-export function pph23Correction(remainingEstimate: string, withheldLeft: string): string {
+export function pph23Correction(
+  remainingEstimate: string,
+  withheldLeft: string,
+  currency: Currency,
+): string {
   const left = isPositive(withheldLeft) ? withheldLeft : NOTHING;
   const stays = isPositive(remainingEstimate) ? remainingEstimate : NOTHING;
   const excess = subtractAmounts(left, stays);
-  return isPositive(excess) ? excess : NOTHING;
+  // Less than one rupiah over is only cents withheld before the estimate was rounded (ADR 0022).
+  const onlyCents = taxDecimals(currency) === 0 && compareAmounts(excess, '1') < 0;
+  return isPositive(excess) && !onlyCents ? excess : NOTHING;
 }
 
 /**

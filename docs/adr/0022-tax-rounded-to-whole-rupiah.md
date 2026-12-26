@@ -8,7 +8,7 @@ Apakah Pasal 129 berlaku per baris atau pada total Faktur Pajak **belum terkonfi
 
 **Credit Note** yang membatalkan sisa terakhir sebuah baris faktur mengambil seluruh sisa DPP dan PPN baris itu, dan yang membatalkan sebagian tidak melebihinya. Tanpa aturan ini, dua pembatalan separuh dapat membalik PPN satu rupiah lebih banyak daripada yang dibukukan faktur, atau menyisakan sen pada faktur lama. Karena sisa itu berubah oleh Nota Kredit lain, Posting menghitungnya ulang dengan faktur terkunci.
 
-Faktur dan Nota Kredit yang sudah diposting tidak diubah.
+Faktur dan Nota Kredit yang sudah diposting tidak diubah. Draf atau pengajuan faktur yang masih menyimpan sen pajak ditolak saat Ajukan dan Posting sampai disimpan ulang, sedangkan Draf Nota Kredit dihitung ulang sendiri saat Posting. Penerimaan lama dapat memotong PPh 23 dengan sen di atas perkiraan baru, sehingga **Koreksi PPh 23** mengabaikan kelebihan di bawah satu rupiah.
 
 ## Considered Options
 - **Dua desimal per baris (ADR 0011 semula):** Ditolak; berselisih sen sampai rupiah dengan Faktur Pajak.

@@ -42,7 +42,7 @@ export function taxRuleOf(taxCode: InvoiceTaxCode): TaxRule {
  * in rupiah, which Faktur Pajak and Bukti Potong round to whole rupiah, and the minor unit in any
  * other currency (ADR 0022).
  */
-function taxDecimals(currency: Currency): number {
+export function taxDecimals(currency: Currency): number {
   return currency.code === 'IDR' ? 0 : currency.minor_unit;
 }
 

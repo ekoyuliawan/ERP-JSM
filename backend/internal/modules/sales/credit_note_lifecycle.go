@@ -289,7 +289,13 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	if err != nil {
 		return decimal.Zero, fmt.Errorf("read the PPh 23 withheld on the sales invoice: %w", err)
 	}
-	return decimal.Max(figures.WithheldLeft.Sub(estimate), decimal.Zero), nil
+	// Less than one rupiah over is only the cents withheld before the estimate was rounded (ADR 0022), not a service
+	// cancelled. In another currency nothing above zero is that small.
+	excess := figures.WithheldLeft.Sub(estimate)
+	if excess.LessThan(decimal.New(1, -currency.TaxDecimals())) {
+		return decimal.Zero, nil
+	}
+	return excess, nil
 }
 
 // checkVoid refuses the Void of a Credit Note whose Kredit Pelanggan a POSTED payment or refund drew, naming
