@@ -92,7 +92,7 @@ jobs:
       - run: scripts/verify.sh frontend-tests ${{ matrix.shard }}
         working-directory: .
 
-  # `backend` and `frontend` are the names branch protection requires, for the jobs above. `always()`,
+  # `backend`, `frontend` and `e2e` are the names branch protection requires, for the jobs above. `always()`,
   # because a required check that is skipped counts as passed: without it a failed part would let
   # the PR merge.
   backend:
@@ -114,6 +114,15 @@ jobs:
         env:
           STATIC: ${{ needs.frontend-static.result }}
           TESTS: ${{ needs.frontend-tests.result }}
+
+  e2e:
+    needs: e2e-tests
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "$TESTS" = "success"
+        env:
+          TESTS: ${{ needs.e2e-tests.result }}
 
   generated:
     runs-on: ubuntu-latest
@@ -146,8 +155,14 @@ jobs:
           push: false
           tags: erp-jsm:ci
 
-  # One smoke test through the whole chain on the production image (spec #1, decision 6).
-  e2e:
+  # The page checks, and the smoke tests through the whole chain on the production image (spec #1,
+  # decision 6). Playwright keeps the smoke tests, which are serial, together in one shard. As one
+  # job this grew to 14 minutes, three times the next slowest.
+  e2e-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     runs-on: ubuntu-latest
     env:
       COMPOSE_PROJECT_NAME: erp-e2e
@@ -176,14 +191,14 @@ jobs:
           --legal-name "PT E2E Sentosa" --npwp 0123456789012345 --base-currency IDR
           --admin-email "$E2E_ADMIN_EMAIL"
       - run: docker compose --profile app up -d --wait app
-      - run: npm run e2e
+      - run: npm run e2e -- --shard=${{ matrix.shard }}/3
         working-directory: frontend
       - if: failure()
         run: docker compose --profile app logs
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: |
             frontend/playwright-report
             frontend/test-results

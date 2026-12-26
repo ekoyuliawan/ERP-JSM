@@ -3648,7 +3648,9 @@ test.describe('laporan', () => {
     instead: Record<string, unknown> = {},
   ) => {
     await page.setViewportSize({ width, height: 800 });
-    await openAt(page, report.path, page.getByText(report.last).last(), {
+    // The cell, not the text: "Total" is a column heading of Umur Piutang too, there before its rows.
+    const last = page.getByRole('cell').filter({ hasText: report.last }).last();
+    await openAt(page, report.path, last, {
       ...answers,
       ...instead,
     });
