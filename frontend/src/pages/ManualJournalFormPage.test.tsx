@@ -113,14 +113,6 @@ function posted(): ManualJournal {
   );
 }
 
-/**
- * A button that may have been busy before. Under jsdom AntD never finishes hiding its loading
- * icon (labelled "loading"), so such a button is found by how its name ends.
- */
-function settledButton(name: string): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
-}
-
 /** The status shown in its label, apart from the same word labelling when it was submitted. */
 const statusLabel = { selector: '[data-status]' };
 
@@ -417,7 +409,7 @@ describe('Form Jurnal Umum', () => {
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
 
     // The draft is saved already, so trying again updates it instead of creating another.
-    await user.click(await settledButton(shared.saveAndSubmit));
+    await user.click(await screen.findByRole('button', { name: shared.saveAndSubmit }));
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0007') });
     expect(creates).toHaveLength(1);
     expect(puts).toEqual([expect.objectContaining({ version: 1 })]);

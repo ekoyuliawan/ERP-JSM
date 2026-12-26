@@ -114,6 +114,22 @@ test.describe('halaman login', () => {
     expect(new Set(loaded)).toEqual(new Set(['Source Sans 3 Variable', 'Source Serif 4 Variable']));
   });
 
+  test('memutar ikon tombol yang sedang memproses', async ({ page }) => {
+    // The other checks run with reduced motion, which stops every animation.
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await open(page, '/login');
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    const spinner = page.locator('form').getByRole('img', { name: messages.busy });
+    await expect(spinner).toBeVisible();
+
+    await expect
+      .poll(() => spinner.evaluate((icon) => getComputedStyle(icon).animationName))
+      .not.toBe('none');
+  });
+
   test('tidak beranimasi saat perangkat meminta kurangi gerak', async ({ page }) => {
     await open(page, '/login');
     // A login that never answers keeps the button's spinner on screen.
@@ -121,7 +137,7 @@ test.describe('halaman login', () => {
     await page.getByLabel(messages.auth.emailLabel).fill(user.email);
     await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
     await submit(page).click();
-    await expect(page.locator('form').getByRole('img', { name: 'loading' })).toBeVisible();
+    await expect(page.locator('form').getByRole('img', { name: messages.busy })).toBeVisible();
 
     expect(await moving(page)).toEqual([]);
   });

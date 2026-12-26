@@ -62,6 +62,7 @@ export const messages = {
   noPermission:
     'Anda tidak memiliki izin untuk melakukan ini. Hubungi administrator bila izin ini Anda perlukan.',
   retry: 'Coba lagi',
+  busy: 'memproses',
   printLoadFailed: 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.',
   sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',

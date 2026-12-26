@@ -169,13 +169,8 @@ async function startAction(user: UserEvent, action: string, label: string): Prom
   if (action === 'post') {
     await confirmPosting(user);
   } else {
-    await user.click(await settledButton(label));
+    await user.click(await screen.findByRole('button', { name: label }));
   }
-}
-
-/** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
-function settledButton(name: string): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
 }
 
 describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures }) => {
@@ -276,7 +271,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
 
-    await user.click(await settledButton(text.returnToDraft));
+    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(screen.queryByText(text.postRejected)).not.toBeInTheDocument();
   });
@@ -409,10 +404,10 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await user.click(submit);
     await expectAnnounced(text.submitted);
 
-    await user.click(await settledButton(text.returnToDraft));
+    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
     await expectAnnounced(text.returned);
 
-    await user.click(await settledButton(text.submit));
+    await user.click(await screen.findByRole('button', { name: text.submit }));
     await expectAnnounced(text.submitted);
 
     await confirmPosting(user);
@@ -642,7 +637,7 @@ describe('Siklus Source Document', () => {
     await startAction(user, action, label);
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
-    expect(await settledButton(label)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: label })).toBeInTheDocument();
   });
 
   it.each([
@@ -792,10 +787,8 @@ describe('Siklus Source Document', () => {
 
     await askByKeyboard(user, await screen.findByRole('button', { name: text.post }));
     await approveByKeyboard(user);
-    const busy = await settledButton(text.confirmPost);
-    await waitFor(() => {
-      expect(busy).toHaveClass('ant-btn-loading');
-    });
+    const busy = await screen.findByRole('button', { name: `memproses ${text.confirmPost}` });
+    expect(busy).toHaveClass('ant-btn-loading');
     // The focus does not jump back to Batal while the request runs.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(busy).toHaveFocus();
@@ -805,6 +798,30 @@ describe('Siklus Source Document', () => {
     const { number = '' } = fixtures.posted();
     await expectAnnounced(text.posted(number));
     expect(requests).toBe(1);
+  });
+
+  it('mengembalikan nama tombol sesudah permintaannya selesai', async () => {
+    const answered = deferred();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => fixtures.draft()),
+      http.post(`${window.location.origin}${api}/:id/submit`, async () => {
+        await answered.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.submit }));
+    expect(
+      await screen.findByRole('button', { name: `memproses ${text.submit}` }),
+    ).toBeInTheDocument();
+    answered.resolve();
+
+    await screen.findByText(text.submitFailed);
+    expect(screen.getByRole('button', { name: text.submit })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: /memproses|loading/ })).not.toBeInTheDocument();
   });
 
   it('menghapus Draf hanya dengan papan ketik, dan fokus kembali ke Hapus sesudah batal', async () => {
@@ -1017,7 +1034,7 @@ describe('Aksi dokumen yang ditolak', () => {
 
   /** Presses a button by keyboard: it asks first for the two that cannot be taken back. */
   async function press(user: UserEvent, label: string, asks: boolean) {
-    const button = await settledButton(label);
+    const button = await screen.findByRole('button', { name: label });
     if (asks) {
       await askByKeyboard(user, button);
       await approveByKeyboard(user);

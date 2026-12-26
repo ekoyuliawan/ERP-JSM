@@ -40,11 +40,6 @@ function serveJournal(current: ManualJournal) {
 
 const statusLabel = { selector: '[data-status]' };
 
-/** A button that may have been busy before: AntD under jsdom keeps its "loading" icon label. */
-function settledButton(name: string): Promise<HTMLElement> {
-  return screen.findByRole('button', { name: (accessible) => accessible.endsWith(name) });
-}
-
 async function openVoid(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
   await screen.findByText(messages.documentStatus.POSTED, statusLabel);
   await chooseAction(user, cycle.void);
@@ -304,7 +299,7 @@ describe('Void Jurnal Umum', () => {
     await user.click(within(dialog).getByRole('button', { name: cycle.confirmVoid }));
 
     expect(await within(dialog).findByText(cycle.conflict)).toBeInTheDocument();
-    expect(await settledButton(cycle.confirmVoid)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: cycle.confirmVoid })).toBeInTheDocument();
   });
 
   it('menampilkan penolakan server yang bukan konflik versi sebagai penolakan beserta alasannya', async () => {
