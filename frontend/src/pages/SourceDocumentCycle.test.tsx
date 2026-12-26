@@ -293,6 +293,33 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(requests).toEqual(['submit', 'post']);
   });
 
+  it('memfokuskan pesan Posting satu kali, dengan nomor resminya', async () => {
+    let current: object = fixtures.submitted();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+      accepting(api, 'post', [], () => (current = fixtures.posted())),
+    );
+    const user = userEvent.setup();
+    renderApp(`${page}/${id}`);
+    await screen.findByRole('button', { name: text.post });
+    // What a screen reader is handed as the focus arrives, not what is left standing later.
+    const heard: string[] = [];
+    const hear = ({ target }: FocusEvent) => {
+      if (target instanceof HTMLElement && target.getAttribute('role') === 'status') {
+        heard.push(target.textContent);
+      }
+    };
+    window.document.addEventListener('focusin', hear);
+
+    await confirmPosting(user);
+
+    const { number = '' } = fixtures.posted();
+    await expectAnnounced(text.posted(number));
+    window.document.removeEventListener('focusin', hear);
+    expect(heard).toEqual([text.posted(number)]);
+  });
+
   it('mengumumkan setiap aksi yang berhasil dan memindahkan fokus ke pesannya', async () => {
     let current: object = fixtures.draft();
     const requests: string[] = [];
