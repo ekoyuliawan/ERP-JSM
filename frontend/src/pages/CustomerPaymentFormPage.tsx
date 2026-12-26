@@ -107,7 +107,17 @@ function FollowingCash({ form, currency }: PartProps) {
   useFollowingCash(
     form,
     line !== undefined && others.length === 0 && invoice?.id === line.invoice_id
-      ? followingCash(invoice.outstanding, line, received, currency.minor_unit)
+      ? {
+          cash: followingCash(invoice.outstanding, line, received, currency.minor_unit),
+          from: JSON.stringify([
+            date,
+            received,
+            line.invoice_id,
+            line.discount,
+            line.pph23_withheld,
+            line.credit_used,
+          ]),
+        }
       : undefined,
     stop,
   );
