@@ -3,6 +3,7 @@ import { type KeyboardEvent, type ReactNode, type RefAttributes, useRef, useStat
 
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
+import { questionIcon } from './noticeIcons';
 
 interface ConfirmButtonProps extends Pick<
   ButtonProps,
@@ -80,6 +81,7 @@ export function ConfirmButton({
       <Popconfirm
         title={title}
         description={description}
+        icon={questionIcon}
         okText={confirmLabel}
         cancelText={cancelLabel}
         disabled={button.disabled === true}

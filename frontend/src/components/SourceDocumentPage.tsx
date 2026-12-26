@@ -203,7 +203,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     },
     {
       mutation: post,
-      done: text.posted(code),
+      // The answer to the Posting has the number before the page is drawn with the posted document.
+      done: text.posted(post.data?.number ?? code),
       rejected: text.postRejected,
       failed: text.postFailed,
     },
