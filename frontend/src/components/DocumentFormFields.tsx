@@ -1,7 +1,8 @@
 import { Form, Input, Select, Typography } from 'antd';
 import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
-import type { Control, FieldPath, FieldValues } from 'react-hook-form';
+import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
+import { useLastFound } from '../hooks/useLastFound';
 import { type Ref, refChoices } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
@@ -45,6 +46,11 @@ interface RefSelectProps<
   clearable?: boolean;
   /** What the chosen one shows as in a line grid's narrow column; its code and name otherwise. */
   shows?: 'code' | 'name';
+  /**
+   * Whether one chosen and not yet saved stays shown too. Not for a choice the form works figures
+   * out from, such as a Kode Pajak: they would leave out what the field still shows.
+   */
+  keepsChosen?: boolean;
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
@@ -66,10 +72,14 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   clearable = false,
   required = false,
   shows,
+  keepsChosen = false,
   onChosen,
 }: RefSelectProps<Values, Name>) {
-  const held = useContext(HeldRefs);
+  const saved = useContext(HeldRefs);
   const inGrid = useContext(InGrid);
+  const value = String(useWatch({ control, name }));
+  const last = useLastFound(value, offered.find((ref) => ref.id === value) ?? saved.get(value));
+  const held = keepsChosen && last !== undefined ? new Map(saved).set(last.id, last) : saved;
   return (
     <FormField
       control={control}
