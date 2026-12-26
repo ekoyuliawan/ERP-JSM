@@ -7,7 +7,8 @@ Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `pr
 - **Baseline Desember 2026:** Selalu gunakan MCP `context7` untuk mengecek API terbaru (`Vite 8`, `Ant Design v6`, `Zod v4`) dan instal paket baru via `@latest`.
 
 ## Deterministic Verification (Wajib Hijau Sebelum Selesai)
-- `scripts/verify.sh static` di laptop, lalu semua tes di CI pada PR (`.github/workflows/`, lewat skrip yang sama). Status CI sebuah PR: `gh pr checks <N> --watch`.
+- `scripts/verify.sh static` di laptop, lalu semua tes di CI pada PR (`.github/workflows/`, lewat skrip yang sama). Status CI sebuah PR: `scripts/ci-status.sh <N>`.
+- Thread cloud: jalankan `scripts/cloud-setup.sh` sekali di awal (ulangi kalau Docker mati) sebelum `verify.sh` atau tes.
 
 ## Agent skills
 
@@ -15,7 +16,7 @@ Aplikasi ERP B2B Single-Tenant Config-Driven dengan modul `core`, `finance`, `pr
 Fitur, tiket, bug, atau pesan "lanjutkan": baca `docs/agents/workflow.md` dulu.
 
 ### Issue tracker
-Issues are tracked in GitHub Issues on `ekoyuliawan/ERP-JSM`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues on `ekoyuliawan/ERP-JSM`, via `gh api` (REST; `gh issue` gagal di cloud). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 Uses the five default triage labels (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`). See `docs/agents/triage-labels.md`.

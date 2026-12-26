@@ -5,7 +5,7 @@
 ## Klasik
 
 - **Pictures** (1440 × 900: `klasik-daftar.png`, `klasik-form.png`, `klasik-detail.png`): `git fetch origin gambar/263-klasik`, then `git show origin/gambar/263-klasik:klasik-daftar.png > .scratch/klasik-daftar.png`, and read the file.
-- **Values**: `frontend/src/theme.ts` holds the tokens; what a token cannot say (status without a background, the double rule under a final total, row heights) is in the comment on #263, `gh issue view 263 --comments`.
+- **Values**: `frontend/src/theme.ts` holds the tokens; what a token cannot say (status without a background, the double rule under a final total, row heights) is in the comment on #263, `gh api repos/{owner}/{repo}/issues/263/comments --jq '.[].body'`.
 - **Prototype F2**, which the tickets of #262 name as "Acuan susunan", was written into them before the user chose. Where the two differ, Klasik wins. For a screen Klasik does not show (master, report, Beranda), take the arrangement from F2's README and the look from the Klasik picture nearest to it. F2's style sheets and components are long and their code is not copied, so leave them unread.
 
 ## Beside the steps of `/implement`
@@ -31,7 +31,7 @@ CI compares each page type with `frontend/e2e/pages.spec.ts-snapshots/`, and onl
 
 1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`; it takes about a minute and a half, beside `scripts/verify.sh static`.
 2. `gh run list --workflow reference-images.yml --branch <branch> --limit 1` gives the run. Its step "Images that differ from the branch" names what changed; nothing there means nothing to commit.
-3. Otherwise empty the snapshots folder (`gh run download` does not overwrite), then `gh run download <run-id> -n reference-images -D frontend/e2e/pages.spec.ts-snapshots`, and look at each changed image, beside Klasik too.
+3. Otherwise empty the snapshots folder (`gh run download` does not overwrite), then `gh run download <run-id> -n reference-images -D frontend/e2e/pages.spec.ts-snapshots`, and look at each changed image, beside Klasik too. In a cloud container the download needs `*.blob.core.windows.net` among the environment's allowed domains; without it, ask the user to add it.
 4. Commit them once `scripts/verify.sh static` has finished, and give the reason in the PR. No stage of it reads the images, so a commit of images alone needs no second run.
 
 When the `e2e` job still fails on an image, the same four steps redraw it.
