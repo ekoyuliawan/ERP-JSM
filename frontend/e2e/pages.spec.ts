@@ -340,9 +340,9 @@ test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', asy
   await expect(column).toBeInViewport({ ratio: 1 });
 });
 
-// What the User page only shows after an action (#394): the dialog that adds a User, the
-// Temporary Password it answers with, and the change that password forces, with the longest name
-// and email.
+// What the User page only shows after an action (#394, #395): the dialogs that add and change a
+// User, their questions, the Temporary Password, and the change that password forces, with the
+// longest name and email.
 test.describe('tambah User dan Password sementara', () => {
   const answers = {
     '/api/v1/me': userData.manager,
@@ -391,6 +391,64 @@ test.describe('tambah User dan Password sementara', () => {
       await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
       await expect(secret).toBeHidden();
       await expect(page.getByRole('button', { name: messages.users.add })).toBeFocused();
+    });
+
+    // Only a browser says whether a question asked from inside a dialog gets the focus, which
+    // the dialog holds on to.
+    test(`dialog ubah, konfirmasi, dan reset password utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const [own, other] = userData.list.items;
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, '/settings/users', page.getByRole('heading', { level: 1 }), {
+        ...answers,
+        '/api/v1/me': { ...userData.manager, id: own.id },
+        // The Roles these Users hold, or the form drops them.
+        '/api/v1/roles': roleData.list,
+      });
+      await page.route('**/api/v1/users/*', (route) => route.fulfill({ json: other }));
+      await page.route('**/api/v1/users/*/reset-password', (route) =>
+        route.fulfill({ json: userData.added }),
+      );
+      const edit = (name: string) =>
+        page.getByRole('button', { name: messages.masterRecords.editRow(name) });
+      const cancel = { name: messages.users.cancel, exact: true };
+
+      await edit(own.name).click();
+      const mine = page.getByRole('dialog', { name: messages.users.editTitle(own.name) });
+      await expect(mine.getByLabel(messages.users.activeLabel)).toBeDisabled();
+      await expect(mine.getByText(messages.users.adminRoleSelf)).toBeVisible();
+      await holds(page);
+      await mine.getByRole('button', cancel).click();
+      await expect(mine).toBeHidden();
+
+      await edit(other.name).click();
+      const theirs = page.getByRole('dialog', { name: messages.users.editTitle(other.name) });
+      await theirs.getByLabel(messages.users.activeLabel).uncheck();
+      await theirs.getByRole('button', { name: messages.users.submit }).press('Enter');
+      const asked = page.getByRole('tooltip').filter({ hasText: messages.users.deactivateHelp });
+      await expect(asked.getByRole('button', cancel)).toBeFocused();
+      await holds(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      await expect(theirs).toBeHidden();
+      await expect(edit(other.name)).toBeFocused();
+
+      const reset = page.getByRole('button', { name: messages.users.resetRow(other.name) });
+      await reset.press('Enter');
+      const question = page.getByRole('tooltip').filter({ hasText: messages.users.resetHelp });
+      await expect(question.getByRole('button', cancel)).toBeFocused();
+      await holds(page);
+      await page.keyboard.press('Tab');
+      await page.keyboard.press('Enter');
+      const secret = page.getByRole('dialog', { name: messages.temporaryPassword.title });
+      await expect(
+        secret.getByRole('button', { name: messages.temporaryPassword.copy }),
+      ).toBeFocused();
+      await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
+      await expect(secret).toBeHidden();
+      await expect(reset).toBeFocused();
+      await holds(page);
     });
 
     test(`halaman wajib ganti password utuh pada ${String(width)}px`, async ({ page }) => {

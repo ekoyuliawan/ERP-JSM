@@ -1,6 +1,7 @@
 package httpserver_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"net/http"
 	"regexp"
@@ -177,6 +178,8 @@ func TestEveryKindOfGuardedOperationWaitsForTheTemporaryPassword(t *testing.T) {
 		{http.MethodPost, "/api/v1/manual-journals/" + none + "/void"},
 		{http.MethodGet, "/api/v1/users"},
 		{http.MethodPost, "/api/v1/users"},
+		{http.MethodPut, "/api/v1/users/" + none},
+		{http.MethodPost, "/api/v1/users/" + none + "/reset-password"},
 	}
 
 	for _, op := range operations {
@@ -356,9 +359,322 @@ func TestOnlyTheAdministratorReachesUsers(t *testing.T) {
 		"list": call(t, http.MethodGet, url+"/api/v1/users", nil, other),
 		"add": call(t, http.MethodPost, url+"/api/v1/users",
 			map[string]any{"name": "X", "email": "x@jsm.co.id", "role_ids": []string{}}, other),
+		"change": call(t, http.MethodPut, url+"/api/v1/users/"+listUsers(t, url, in.admin, "").Items[0].ID,
+			map[string]any{"name": "X", "email": "x@jsm.co.id", "role_ids": []string{}, "is_active": false, "version": 1}, other),
+		"reset": call(t, http.MethodPost, url+"/api/v1/users/"+listUsers(t, url, in.admin, "").Items[0].ID+"/reset-password",
+			map[string]any{"version": 1}, other),
 	} {
 		if res.status != http.StatusForbidden || res.problemCode(t) != "PERMISSION_DENIED" {
 			t.Errorf("%s: status %d body %s, want 403", name, res.status, res.body)
 		}
+	}
+}
+
+const noSuchUser = "0190f1d2-0000-7000-8000-000000000000"
+
+// userChange is the change that leaves u as it is, with edit applied to it.
+func userChange(u user, edit map[string]any) map[string]any {
+	roleIDs := make([]string, 0, len(u.Roles))
+	for _, r := range u.Roles {
+		roleIDs = append(roleIDs, r.ID)
+	}
+	change := map[string]any{"name": u.Name, "email": u.Email, "role_ids": roleIDs, "is_active": u.IsActive, "version": u.Version}
+	for key, value := range edit {
+		change[key] = value
+	}
+	return change
+}
+
+func changeUser(t *testing.T, baseURL string, admin *http.Cookie, id string, change map[string]any) response {
+	t.Helper()
+	return call(t, http.MethodPut, baseURL+"/api/v1/users/"+id, change, admin)
+}
+
+func (r response) user(t *testing.T) user {
+	t.Helper()
+	if r.status != http.StatusOK {
+		t.Fatalf("status %d body %s, want 200", r.status, r.body)
+	}
+	var u user
+	if err := json.Unmarshal(r.body, &u); err != nil {
+		t.Fatalf("decode user %s: %v", r.body, err)
+	}
+	return u
+}
+
+func resetPassword(t *testing.T, baseURL string, admin *http.Cookie, id string, version int) response {
+	t.Helper()
+	return call(t, http.MethodPost, baseURL+"/api/v1/users/"+id+"/reset-password", map[string]any{"version": version}, admin)
+}
+
+func loginStatus(t *testing.T, baseURL, email, password string) int {
+	t.Helper()
+	return call(t, http.MethodPost, baseURL+"/api/v1/auth/login", loginRequest{Email: email, Password: password}).status
+}
+
+func meStatus(t *testing.T, baseURL string, cookie *http.Cookie) int {
+	t.Helper()
+	return call(t, http.MethodGet, baseURL+"/api/v1/me", nil, cookie).status
+}
+
+// lockOut gives the wrong password until the User is locked out.
+func lockOut(t *testing.T, baseURL, email string) {
+	t.Helper()
+	for range 5 {
+		loginStatus(t, baseURL, email, "password-yang-salah")
+	}
+}
+
+// theAdministrator is the User of Provisioning, as the list reads them.
+func theAdministrator(t *testing.T, baseURL string, admin *http.Cookie) user {
+	t.Helper()
+	found := listUsers(t, baseURL, admin, "?q="+adminEmail).Items
+	if len(found) != 1 {
+		t.Fatalf("users %s: %+v", adminEmail, found)
+	}
+	return found[0]
+}
+
+func TestTheAdministratorChangesANameEmailAndRoles(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	sales := roleNamed(t, url, admin, "Staf Penjualan").ID
+	cash := roleNamed(t, url, admin, "Staf Kas & Bank").ID
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", sales)
+	budi := loginWith(t, url, added.Email, added.TemporaryPassword)
+
+	res := changeUser(t, url, admin, added.ID, userChange(added, map[string]any{
+		"name": "  Budi Santoso ", "email": " Budi.S@jsm.co.id ", "role_ids": []string{cash, sales, cash},
+	}))
+
+	if got := res.header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	changed := res.user(t)
+	if changed.Name != "Budi Santoso" || changed.Email != "Budi.S@jsm.co.id" || !changed.IsActive || changed.Version != 2 ||
+		!slices.Equal(changed.roleNames(), []string{"Staf Kas & Bank", "Staf Penjualan"}) ||
+		changed.UpdatedBy == nil || changed.UpdatedBy.Email != adminEmail {
+		t.Errorf("changed = %+v, want the new name, email and Roles, version 2, changed by the administrator", changed)
+	}
+	if strings.Contains(string(res.body), "temporary_password") {
+		t.Errorf("body %s, want no temporary password", res.body)
+	}
+	if status := meStatus(t, url, budi); status != http.StatusOK {
+		t.Errorf("Session after a change of email: status %d, want 200", status)
+	}
+	if status := loginStatus(t, url, "budi.s@jsm.co.id", added.TemporaryPassword); status != http.StatusOK {
+		t.Errorf("login with the new email: status %d, want 200", status)
+	}
+	if status := loginStatus(t, url, added.Email, added.TemporaryPassword); status != http.StatusUnauthorized {
+		t.Errorf("login with the old email: status %d, want 401", status)
+	}
+}
+
+func TestAChangeOfAUserFollowsTheRulesOfANewOne(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	role := roleNamed(t, url, admin, "Pimpinan").ID
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", role)
+
+	cases := []struct {
+		name        string
+		edit        map[string]any
+		wantFields  []string
+		wantMessage string
+	}{
+		{"blank name", map[string]any{"name": " "}, []string{"name"}, "wajib diisi"},
+		{"email with a name", map[string]any{"email": "Budi <budi@jsm.co.id>"}, []string{"email"}, "email"},
+		{"a taken email", map[string]any{"email": strings.ToUpper(adminEmail)}, []string{"email"}, "sudah dipakai"},
+		{"no Role", map[string]any{"role_ids": []string{}}, []string{"role_ids"}, "satu Role"},
+		{"a Role that is not there", map[string]any{"role_ids": []string{noSuchUser}}, []string{"role_ids"}, "tidak ada"},
+		{"every mistake at once", map[string]any{"name": "", "email": "x", "role_ids": []string{}}, []string{"email", "name", "role_ids"}, "wajib"},
+		{"no version", map[string]any{"version": 0}, []string{"version"}, "version"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res := changeUser(t, url, admin, added.ID, userChange(added, tc.edit))
+			if got := res.invalidFields(t); !slices.Equal(got, tc.wantFields) {
+				t.Errorf("invalid fields = %v, want %v; body %s", got, tc.wantFields, res.body)
+			}
+			if !strings.Contains(string(res.body), tc.wantMessage) {
+				t.Errorf("body %s, want it to say %q", res.body, tc.wantMessage)
+			}
+		})
+	}
+	got := listUsers(t, url, admin, "?q=budi").Items[0]
+	if got.Name != "Budi" || got.Email != "budi@jsm.co.id" || got.Version != 1 || !slices.Equal(got.roleNames(), []string{"Pimpinan"}) {
+		t.Errorf("after the refusals: %+v, want unchanged", got)
+	}
+}
+
+func TestAUserChangedByAnotherOrNotThereIsNeitherChangedNorReset(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", roleNamed(t, url, admin, "Pimpinan").ID)
+	changeUser(t, url, admin, added.ID, userChange(added, map[string]any{"name": "Budi Santoso"})).user(t)
+
+	for name, res := range map[string]response{
+		"change": changeUser(t, url, admin, added.ID, userChange(added, map[string]any{"is_active": false})),
+		"reset":  resetPassword(t, url, admin, added.ID, added.Version),
+	} {
+		if res.status != http.StatusConflict || res.problemCode(t) != "VERSION_CONFLICT" {
+			t.Errorf("%s on an old version: status %d body %s, want 409 VERSION_CONFLICT", name, res.status, res.body)
+		}
+	}
+	for name, res := range map[string]response{
+		"change": changeUser(t, url, admin, noSuchUser, userChange(added, nil)),
+		"reset":  resetPassword(t, url, admin, noSuchUser, 1),
+	} {
+		if res.status != http.StatusNotFound {
+			t.Errorf("%s of no User: status %d body %s, want 404", name, res.status, res.body)
+		}
+	}
+	if status := loginStatus(t, url, added.Email, added.TemporaryPassword); status != http.StatusOK {
+		t.Errorf("login after the refusals: status %d, want 200", status)
+	}
+}
+
+func TestDeactivatingAUserEndsAllTheirSessionsAndBlocksLogin(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", roleNamed(t, url, admin, "ADMINISTRATOR").ID)
+	laptop := loginWith(t, url, added.Email, added.TemporaryPassword)
+	phone := loginWith(t, url, added.Email, added.TemporaryPassword)
+	wrong := call(t, http.MethodPost, url+"/api/v1/auth/login", loginRequest{Email: added.Email, Password: "password-yang-salah"})
+
+	changed := changeUser(t, url, admin, added.ID, userChange(added, map[string]any{"is_active": false})).user(t)
+
+	if changed.IsActive || changed.Version != 2 {
+		t.Errorf("changed = %+v, want inactive, version 2", changed)
+	}
+	for name, cookie := range map[string]*http.Cookie{"laptop": laptop, "phone": phone} {
+		if res := call(t, http.MethodGet, url+"/api/v1/me", nil, cookie); res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
+			t.Errorf("%s: status %d body %s, want 401 UNAUTHENTICATED", name, res.status, res.body)
+		}
+	}
+	res := call(t, http.MethodPost, url+"/api/v1/auth/login", loginRequest{Email: added.Email, Password: added.TemporaryPassword})
+	if res.status != http.StatusUnauthorized || !bytes.Equal(res.body, wrong.body) {
+		t.Errorf("login of a deactivated User: status %d body %s, want the generic wrong-password answer", res.status, res.body)
+	}
+	if status := meStatus(t, url, admin); status != http.StatusOK {
+		t.Errorf("the administrator: status %d, want 200", status)
+	}
+}
+
+func TestAReactivatedUserKeepsTheirRolesAndGetsANewTemporaryPassword(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", roleNamed(t, url, admin, "Pimpinan").ID)
+	budi := loginWith(t, url, added.Email, added.TemporaryPassword)
+	replaceTemporaryPassword(t, url, budi, added.TemporaryPassword)
+	lockOut(t, url, added.Email)
+	inactive := changeUser(t, url, admin, added.ID, userChange(added, map[string]any{"is_active": false})).user(t)
+
+	res := changeUser(t, url, admin, added.ID, userChange(inactive, map[string]any{"is_active": true}))
+
+	if got := res.header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	active := res.user(t)
+	if !active.IsActive || active.TemporaryPassword == "" || active.TemporaryPassword == added.TemporaryPassword ||
+		!slices.Equal(active.roleNames(), []string{"Pimpinan"}) {
+		t.Fatalf("reactivated = %+v, want active, a new temporary password, the same Role", active)
+	}
+	if status := meStatus(t, url, budi); status != http.StatusUnauthorized {
+		t.Errorf("Session from before: status %d, want 401", status)
+	}
+	if status := loginStatus(t, url, added.Email, ownPassword); status != http.StatusUnauthorized {
+		t.Errorf("login with the password from before: status %d, want 401", status)
+	}
+	again := loginWith(t, url, added.Email, active.TemporaryPassword)
+	if !mustChangePassword(t, url, again) {
+		t.Error("must_change_password = false after reactivation")
+	}
+}
+
+func TestAResetPasswordEndsEverySessionLiftsTheLockAndMustBeReplaced(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", roleNamed(t, url, admin, "Pimpinan").ID)
+	budi := loginWith(t, url, added.Email, added.TemporaryPassword)
+	replaceTemporaryPassword(t, url, budi, added.TemporaryPassword)
+	lockOut(t, url, added.Email)
+
+	res := resetPassword(t, url, admin, added.ID, added.Version)
+
+	if got := res.header.Get("Cache-Control"); got != "no-store" {
+		t.Errorf("Cache-Control = %q, want no-store", got)
+	}
+	reset := res.user(t)
+	if reset.Version != 2 || reset.TemporaryPassword == "" || reset.TemporaryPassword == added.TemporaryPassword ||
+		reset.UpdatedBy == nil || reset.UpdatedBy.Email != adminEmail {
+		t.Fatalf("reset = %+v, want version 2, a new temporary password, changed by the administrator", reset)
+	}
+	if status := meStatus(t, url, budi); status != http.StatusUnauthorized {
+		t.Errorf("Session from before: status %d, want 401", status)
+	}
+	if status := loginStatus(t, url, added.Email, ownPassword); status != http.StatusUnauthorized {
+		t.Errorf("login with the password from before: status %d, want 401", status)
+	}
+	again := loginWith(t, url, added.Email, reset.TemporaryPassword)
+	if !mustChangePassword(t, url, again) {
+		t.Error("must_change_password = false after a reset")
+	}
+}
+
+func TestAPasswordIsResetNeitherForOneselfNorForAnInactiveUser(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	me := theAdministrator(t, url, admin)
+	added := addUser(t, url, admin, "Budi", "budi@jsm.co.id", roleNamed(t, url, admin, "Pimpinan").ID)
+	inactive := changeUser(t, url, admin, added.ID, userChange(added, map[string]any{"is_active": false})).user(t)
+
+	for name, tc := range map[string]struct {
+		u       user
+		message string
+	}{
+		"oneself":  {me, "Ganti password"},
+		"inactive": {inactive, "nonaktif"},
+	} {
+		res := resetPassword(t, url, admin, tc.u.ID, tc.u.Version)
+		if message := res.fieldMessage(t, "user"); !strings.Contains(message, tc.message) {
+			t.Errorf("%s: %q, want it to say %q", name, message, tc.message)
+		}
+	}
+	if status := meStatus(t, url, admin); status != http.StatusOK {
+		t.Errorf("the administrator: status %d, want 200", status)
+	}
+}
+
+func TestAnAdministratorCannotDeactivateThemselvesNorDropTheirRole(t *testing.T) {
+	in := newInstance(t)
+	url, admin := in.srv.URL, in.admin
+	sales := roleNamed(t, url, admin, "Staf Penjualan").ID
+	administrator := roleNamed(t, url, admin, "ADMINISTRATOR").ID
+	me := theAdministrator(t, url, admin)
+	// Another Administrator, so that what refuses is not that one must remain.
+	addUser(t, url, admin, "Rina", "rina@jsm.co.id", administrator)
+
+	for name, tc := range map[string]struct {
+		edit  map[string]any
+		field string
+	}{
+		"deactivate": {map[string]any{"is_active": false}, "is_active"},
+		"drop Role":  {map[string]any{"role_ids": []string{sales}}, "role_ids"},
+	} {
+		res := changeUser(t, url, admin, me.ID, userChange(me, tc.edit))
+		if got := res.invalidFields(t); !slices.Equal(got, []string{tc.field}) {
+			t.Errorf("%s: invalid fields %v, want %s; body %s", name, got, tc.field, res.body)
+		}
+		if !strings.Contains(string(res.body), "sendiri") {
+			t.Errorf("%s: body %s, want it to say this is their own account", name, res.body)
+		}
+	}
+	// What leaves them an active Administrator is theirs to change.
+	changed := changeUser(t, url, admin, me.ID, userChange(me, map[string]any{
+		"name": "Pemilik", "role_ids": []string{administrator, sales},
+	})).user(t)
+	if changed.Name != "Pemilik" || !slices.Equal(changed.roleNames(), []string{"ADMINISTRATOR", "Staf Penjualan"}) {
+		t.Errorf("changed = %+v, want the new name and both Roles", changed)
 	}
 }

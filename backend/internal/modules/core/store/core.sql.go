@@ -75,6 +75,25 @@ func (q *Queries) CountItems(ctx context.Context, arg CountItemsParams) (int64, 
 	return count, err
 }
 
+const countOtherActiveHolders = `-- name: CountOtherActiveHolders :one
+SELECT count(*)
+FROM core_user_roles ur
+JOIN core_users u ON u.id = ur.user_id
+WHERE ur.role_id = $1 AND u.is_active AND u.id <> $2
+`
+
+type CountOtherActiveHoldersParams struct {
+	RoleID uuid.UUID
+	UserID uuid.UUID
+}
+
+func (q *Queries) CountOtherActiveHolders(ctx context.Context, arg CountOtherActiveHoldersParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countOtherActiveHolders, arg.RoleID, arg.UserID)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const countUsers = `-- name: CountUsers :one
 SELECT count(*)
 FROM core_users
@@ -129,18 +148,6 @@ func (q *Queries) CreateDocumentSequence(ctx context.Context, arg CreateDocument
 		arg.ResetRule,
 	)
 	return err
-}
-
-const deactivateUser = `-- name: DeactivateUser :execrows
-UPDATE core_users SET is_active = false WHERE id = $1
-`
-
-func (q *Queries) DeactivateUser(ctx context.Context, id uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, deactivateUser, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
 }
 
 const deleteRole = `-- name: DeleteRole :exec
@@ -384,6 +391,24 @@ type GrantPermissionsParams struct {
 func (q *Queries) GrantPermissions(ctx context.Context, arg GrantPermissionsParams) error {
 	_, err := q.db.Exec(ctx, grantPermissions, arg.RoleID, arg.PermissionCodes)
 	return err
+}
+
+const holdsRole = `-- name: HoldsRole :one
+SELECT EXISTS (
+    SELECT 1 FROM core_user_roles WHERE user_id = $1 AND role_id = $2
+)
+`
+
+type HoldsRoleParams struct {
+	UserID uuid.UUID
+	RoleID uuid.UUID
+}
+
+func (q *Queries) HoldsRole(ctx context.Context, arg HoldsRoleParams) (bool, error) {
+	row := q.db.QueryRow(ctx, holdsRole, arg.UserID, arg.RoleID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const insertCompanySettings = `-- name: InsertCompanySettings :exec
@@ -1214,6 +1239,21 @@ func (q *Queries) ListUsers(ctx context.Context, arg ListUsersParams) ([]ListUse
 	return items, nil
 }
 
+const lockAdministratorRole = `-- name: LockAdministratorRole :one
+SELECT id FROM core_roles
+WHERE is_system
+FOR UPDATE
+`
+
+// A change that can take an Administrator away (UpdateUser) takes this lock before the User's, so
+// two Administrators cannot each count the other as the one who remains (ADR 0020).
+func (q *Queries) LockAdministratorRole(ctx context.Context) (uuid.UUID, error) {
+	row := q.db.QueryRow(ctx, lockAdministratorRole)
+	var id uuid.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
 const lockCompanySettings = `-- name: LockCompanySettings :one
 SELECT version, fiscal_year_start_month, fiscal_year_start_month_locked
 FROM core_company_settings
@@ -1430,6 +1470,62 @@ func (q *Queries) LockRolesToAssign(ctx context.Context, ids []uuid.UUID) ([]uui
 	return items, nil
 }
 
+const lockUser = `-- name: LockUser :one
+SELECT id, email, name, is_active, version FROM core_users
+WHERE id = $1
+FOR NO KEY UPDATE
+`
+
+type LockUserRow struct {
+	ID       uuid.UUID
+	Email    string
+	Name     string
+	IsActive bool
+	Version  int32
+}
+
+// NO KEY UPDATE, not FOR UPDATE: a change that records who made it locks the key of that User,
+// and two Users changing each other must not wait on one another.
+func (q *Queries) LockUser(ctx context.Context, id uuid.UUID) (LockUserRow, error) {
+	row := q.db.QueryRow(ctx, lockUser, id)
+	var i LockUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.IsActive,
+		&i.Version,
+	)
+	return i, err
+}
+
+const lockUserByEmail = `-- name: LockUserByEmail :one
+SELECT id, email, name, is_active, version FROM core_users
+WHERE lower(email) = lower($1)
+FOR NO KEY UPDATE
+`
+
+type LockUserByEmailRow struct {
+	ID       uuid.UUID
+	Email    string
+	Name     string
+	IsActive bool
+	Version  int32
+}
+
+func (q *Queries) LockUserByEmail(ctx context.Context, email string) (LockUserByEmailRow, error) {
+	row := q.db.QueryRow(ctx, lockUserByEmail, email)
+	var i LockUserByEmailRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.IsActive,
+		&i.Version,
+	)
+	return i, err
+}
+
 const lockUserForLogin = `-- name: LockUserForLogin :one
 SELECT id, email, name, password_hash, is_active, locked_until, must_change_password FROM core_users
 WHERE lower(email) = lower($1)
@@ -1531,6 +1627,15 @@ func (q *Queries) RecordFailedLogin(ctx context.Context, arg RecordFailedLoginPa
 	return err
 }
 
+const removeRolesOfUser = `-- name: RemoveRolesOfUser :exec
+DELETE FROM core_user_roles WHERE user_id = $1
+`
+
+func (q *Queries) RemoveRolesOfUser(ctx context.Context, userID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, removeRolesOfUser, userID)
+	return err
+}
+
 const resetFailedLogins = `-- name: ResetFailedLogins :exec
 UPDATE core_users SET failed_login_count = 0, locked_until = NULL
 WHERE id = $1
@@ -1596,6 +1701,23 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) er
 	return err
 }
 
+const setTemporaryPassword = `-- name: SetTemporaryPassword :exec
+UPDATE core_users
+SET password_hash = $1, must_change_password = true, failed_login_count = 0, locked_until = NULL
+WHERE id = $2
+`
+
+type SetTemporaryPasswordParams struct {
+	PasswordHash string
+	ID           uuid.UUID
+}
+
+// Also lifts the lock of too many wrong passwords.
+func (q *Queries) SetTemporaryPassword(ctx context.Context, arg SetTemporaryPasswordParams) error {
+	_, err := q.db.Exec(ctx, setTemporaryPassword, arg.PasswordHash, arg.ID)
+	return err
+}
+
 const setUserPassword = `-- name: SetUserPassword :exec
 UPDATE core_users SET password_hash = $1, must_change_password = false
 WHERE id = $2
@@ -1650,6 +1772,24 @@ func (q *Queries) TouchSession(ctx context.Context, arg TouchSessionParams) (Tou
 		&i.MustChangePassword,
 	)
 	return i, err
+}
+
+const touchUser = `-- name: TouchUser :exec
+UPDATE core_users
+SET version = version + 1, updated_at = $1, updated_by_user_id = $2
+WHERE id = $3
+`
+
+type TouchUserParams struct {
+	UpdatedAt       time.Time
+	UpdatedByUserID *uuid.UUID
+	ID              uuid.UUID
+}
+
+// A change that writes no other field of the User, such as a reset of their password.
+func (q *Queries) TouchUser(ctx context.Context, arg TouchUserParams) error {
+	_, err := q.db.Exec(ctx, touchUser, arg.UpdatedAt, arg.UpdatedByUserID, arg.ID)
+	return err
 }
 
 const updateCompanySettings = `-- name: UpdateCompanySettings :execrows
@@ -1777,6 +1917,34 @@ type UpdateRoleParams struct {
 func (q *Queries) UpdateRole(ctx context.Context, arg UpdateRoleParams) error {
 	_, err := q.db.Exec(ctx, updateRole,
 		arg.Name,
+		arg.UpdatedAt,
+		arg.UpdatedByUserID,
+		arg.ID,
+	)
+	return err
+}
+
+const updateUser = `-- name: UpdateUser :exec
+UPDATE core_users
+SET email = $1, name = $2, is_active = $3, version = version + 1,
+    updated_at = $4, updated_by_user_id = $5
+WHERE id = $6
+`
+
+type UpdateUserParams struct {
+	Email           string
+	Name            string
+	IsActive        bool
+	UpdatedAt       time.Time
+	UpdatedByUserID *uuid.UUID
+	ID              uuid.UUID
+}
+
+func (q *Queries) UpdateUser(ctx context.Context, arg UpdateUserParams) error {
+	_, err := q.db.Exec(ctx, updateUser,
+		arg.Email,
+		arg.Name,
+		arg.IsActive,
 		arg.UpdatedAt,
 		arg.UpdatedByUserID,
 		arg.ID,

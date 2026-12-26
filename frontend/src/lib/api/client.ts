@@ -85,6 +85,7 @@ export type User = components['schemas']['User'];
 export type UserPage = components['schemas']['UserPage'];
 export type CreateUserRequest = components['schemas']['CreateUserRequest'];
 export type UserWithTemporaryPassword = components['schemas']['UserWithTemporaryPassword'];
+export type UpdateUserRequest = components['schemas']['UpdateUserRequest'];
 export type CreateRoleRequest = components['schemas']['CreateRoleRequest'];
 export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest'];
 export type ManualJournalLine = components['schemas']['ManualJournalLine'];

@@ -8,6 +8,7 @@ import {
   type Resolver,
   type UseFormReturn,
   useForm,
+  useWatch,
 } from 'react-hook-form';
 
 import {
@@ -20,6 +21,7 @@ import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
+import { ConfirmButton } from './ConfirmButton';
 import { FailureMessage } from './FailureMessage';
 import { FormDialog } from './FormDialog';
 import { messages } from '../lib/messages';
@@ -49,9 +51,10 @@ export interface MasterDialogText {
   activeLabel: string;
 }
 
-export interface AfterCreateProps<Added> {
-  added: Added;
-  /** The button that added it, for the focus to go back to. */
+export interface AfterSaveProps<Added> {
+  /** What was added, or what a change revealed. */
+  revealed: Added;
+  /** The button that opened the dialog that saved it, for the focus to go back to. */
   opener: HTMLElement;
   onClose: () => void;
 }
@@ -90,10 +93,21 @@ export interface MasterForm<
   /** Whether a change shows the code without letting it change; Bagan Akun lets it change. */
   codeLocked: boolean;
   /**
-   * Shown once a record is added, with what the server answered only then, such as a Temporary
-   * Password. The dialog then stays while it saves, so that answer is not lost.
+   * Shown once a record is added, or changed when `revealed` says so, with what the server
+   * answered only then, such as a Temporary Password. The dialog then stays while it saves, so
+   * that answer is not lost.
    */
-  AfterCreate?: ComponentType<AfterCreateProps<Added>>;
+  AfterSave?: ComponentType<AfterSaveProps<Added>>;
+  /** What the answer to a change holds that AfterSave has to show; none for most changes. */
+  revealed?: (changed: Record) => Added | undefined;
+  /** What the Aktif box of a record says of itself, and whether it may be changed. */
+  activeNote?: (record: Record) => { text: string; locked: boolean } | undefined;
+  /** Asked before a save that deactivates the record. */
+  confirmDeactivate?: (record: Record) => {
+    title: string;
+    description: string;
+    confirmLabel: string;
+  };
   /** An error the master explains in its own way, in place of the save errors. */
   explain?: (error: Error) => ReactNode;
 }
@@ -108,7 +122,7 @@ interface MasterRecordDialogProps<
   form: MasterForm<Record, Values, Create, Update, Added>;
   record: Record | undefined;
   onClose: () => void;
-  /** Told what was added, for a new record. */
+  /** Told what AfterSave is to show: what was added, or what a change revealed. */
   onSaved: (added?: Added) => void;
 }
 
@@ -157,7 +171,11 @@ export function MasterRecordDialog<
     },
     [firstField, setFocus],
   );
-  const busy = master.AfterCreate !== undefined && create.isPending;
+  const busy = master.AfterSave !== undefined && saving.isPending;
+  const active = useWatch({ control: shared, name: 'is_active' });
+  const deactivation =
+    record?.is_active === true && !active ? master.confirmDeactivate?.(record) : undefined;
+  const note = record === undefined ? undefined : master.activeNote?.(record);
   const unsaved = useUnsavedChanges(form.formState.isDirty && !busy);
   // Nor is the page left under it then, by Back or by closing the tab: there is nothing to discard
   // while the server may already have saved.
@@ -169,8 +187,11 @@ export function MasterRecordDialog<
       if (record === undefined) {
         onSaved(await create.mutateAsync(master.toCreate(values)));
       } else if (master.toUpdate !== undefined) {
-        await update.mutateAsync({ record, body: master.toUpdate(values, record) });
-        onSaved();
+        const changed = await update.mutateAsync({
+          record,
+          body: master.toUpdate(values, record),
+        });
+        onSaved(master.revealed?.(changed));
       }
     } catch (error) {
       placeServerErrors(error, master.fields, setError);
@@ -201,7 +222,12 @@ export function MasterRecordDialog<
               layout="vertical"
               requiredMark={requiredMark}
               aria-label={title}
-              onFinish={() => void onSubmit()}
+              // Enter in a field does not go around the question.
+              onFinish={() => {
+                if (deactivation === undefined) {
+                  void onSubmit();
+                }
+              }}
               noValidate
             >
               {text.codeLabel === undefined ? null : record !== undefined && master.codeLocked ? (
@@ -227,10 +253,18 @@ export function MasterRecordDialog<
                     // Only the server refuses a status, e.g. an Akun Header with active children.
                     const help = fieldState.error?.message;
                     const helpId = `${idPrefix}-is_active-help`;
+                    const noteId = `${idPrefix}-is_active-note`;
+                    const describedBy = [
+                      note === undefined ? undefined : noteId,
+                      help === undefined ? undefined : helpId,
+                    ].filter((id) => id !== undefined);
                     return (
                       <Form.Item
                         validateStatus={help === undefined ? '' : 'error'}
                         help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
+                        extra={
+                          note === undefined ? undefined : <span id={noteId}>{note.text}</span>
+                        }
                       >
                         <Checkbox
                           ref={field.ref}
@@ -238,8 +272,9 @@ export function MasterRecordDialog<
                           onChange={(event) => {
                             field.onChange(event.target.checked);
                           }}
+                          disabled={note?.locked === true}
                           aria-invalid={help !== undefined}
-                          aria-describedby={help === undefined ? undefined : helpId}
+                          aria-describedby={describedBy.join(' ') || undefined}
                         >
                           {text.activeLabel}
                         </Checkbox>
@@ -252,9 +287,20 @@ export function MasterRecordDialog<
                 <Button onClick={close} disabled={busy}>
                   {text.cancel}
                 </Button>
-                <Button type="primary" htmlType="submit" loading={saving.isPending}>
-                  {text.submit}
-                </Button>
+                {deactivation === undefined ? (
+                  <Button type="primary" htmlType="submit" loading={saving.isPending}>
+                    {text.submit}
+                  </Button>
+                ) : (
+                  <ConfirmButton
+                    type="primary"
+                    {...deactivation}
+                    cancelLabel={text.cancel}
+                    onConfirm={() => onSubmit()}
+                  >
+                    {text.submit}
+                  </ConfirmButton>
+                )}
               </Flex>
             </Form>
           </div>

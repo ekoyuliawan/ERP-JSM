@@ -30,9 +30,20 @@ type Service interface {
 	// CreateUser adds an active User on behalf of the User by, with a Temporary Password that is
 	// returned here and nowhere else. A missing name, email or Role, a taken email and a Role
 	// that does not exist are a *ValidationError.
-	CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (CreatedUser, error)
-	// DeactivateUser blocks a User from logging in and ends every Session they hold, at once.
-	DeactivateUser(ctx context.Context, userID uuid.UUID) error
+	CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (UserWithTemporaryPassword, error)
+	// UpdateUser changes a User on behalf of the User by, provided change.Version is still
+	// current (ErrVersionConflict otherwise; ErrUserNotFound if none has id). Deactivating ends
+	// every Session of theirs; reactivating gives them a Temporary Password, the only one a change
+	// answers. A change that breaks a rule of CreateUser, one by a User on themselves that
+	// deactivates them or takes away ADMINISTRATOR, and one that leaves no active Administrator
+	// are a *ValidationError (ADR 0020).
+	UpdateUser(ctx context.Context, by uuid.UUID, id uuid.UUID, change UserChange) (UserWithTemporaryPassword, error)
+	// ResetPassword gives another, active User a Temporary Password, lifts the lock of too many
+	// wrong passwords and ends every Session of theirs. Refusals are a *ValidationError on user.
+	ResetPassword(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (UserWithTemporaryPassword, error)
+	// ResetPasswordByEmail is ResetPassword run on the server itself, for when no one can log in:
+	// no User makes it, so it asks no version.
+	ResetPasswordByEmail(ctx context.Context, email string) (UserWithTemporaryPassword, error)
 	// Roles lists every Role, the system one included, ordered by name.
 	Roles(ctx context.Context) ([]Role, error)
 	// Role reads one Role with its Permissions; ErrRoleNotFound if none has id.
@@ -227,8 +238,17 @@ type NewUser struct {
 	RoleIDs []uuid.UUID
 }
 
-// CreatedUser is a new User with the only copy of their Temporary Password.
-type CreatedUser struct {
+type UserChange struct {
+	Name     string
+	Email    string
+	RoleIDs  []uuid.UUID
+	IsActive bool
+	Version  int
+}
+
+// UserWithTemporaryPassword is a User with the only copy of the Temporary Password just given to
+// them; empty when what was done gave none.
+type UserWithTemporaryPassword struct {
 	UserAccount
 	TemporaryPassword string
 }

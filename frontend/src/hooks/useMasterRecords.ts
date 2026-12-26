@@ -14,8 +14,8 @@ export interface MasterRecordApi<Record, Create, Update, Added = Record> {
   create(body: Create): Promise<Added>;
   /** Absent for a master that cannot change its records. */
   update?(id: string, body: Update & { version: number }): Promise<Record>;
-  /** The answer to a create holds a secret, so nothing of it is kept once its dialog is gone. */
-  createAnswersSecret?: true;
+  /** An answer may hold a secret, so nothing of it is kept once its dialog is gone. */
+  answersSecret?: true;
 }
 
 /** A change to a record, sent with the version the dialog was opened on. */
@@ -36,18 +36,18 @@ export function useSaveMasterRecord<Record, Create, Update, Added = Record>(
   const queryClient = useQueryClient();
   const reload = (error: Error | null) =>
     error instanceof PermissionDeniedError ? undefined : invalidateEntity(queryClient, entity);
-  const onSettled = (_saved: unknown, error: Error | null) => reload(error);
+  const settled = api.answersSecret
+    ? {
+        gcTime: 0,
+        // Not waited for: a secret is shown as it arrives, however long the reload takes.
+        onSettled: (_saved: unknown, error: Error | null) => {
+          void reload(error);
+        },
+      }
+    : { onSettled: (_saved: unknown, error: Error | null) => reload(error) };
   const create = useMutation({
     mutationFn: (body: Create) => api.create(body),
-    ...(api.createAnswersSecret
-      ? {
-          gcTime: 0,
-          // Not waited for: a secret is shown as it arrives, however long the reload takes.
-          onSettled: (_saved: Added | undefined, error: Error | null) => {
-            void reload(error);
-          },
-        }
-      : { onSettled }),
+    ...settled,
   });
   const update = useMutation({
     mutationFn: ({ record, body }: MasterRecordChange<Update>) => {
@@ -56,7 +56,7 @@ export function useSaveMasterRecord<Record, Create, Update, Added = Record>(
       }
       return api.update(record.id, { ...body, version: record.version });
     },
-    onSettled,
+    ...settled,
   });
   return { create, update };
 }

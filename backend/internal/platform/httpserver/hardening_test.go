@@ -3,16 +3,12 @@ package httpserver_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/app/apptest"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -169,38 +165,6 @@ func TestAuthenticatedRequestsKeepTheSessionAliveUntilTheSevenDayLimit(t *testin
 
 	if res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
 		t.Fatalf("after 7 days: status %d body %s, want 401 UNAUTHENTICATED", res.status, res.body)
-	}
-}
-
-func TestDeactivatingAUserEndsAllTheirSessionsAndBlocksLogin(t *testing.T) {
-	h := newHardenedInstance(t)
-	res := h.login(t, adminPassword)
-	if res.status != http.StatusOK {
-		t.Fatalf("login status = %d, want 200", res.status)
-	}
-	var admin me
-	if err := json.Unmarshal(res.body, &admin); err != nil {
-		t.Fatal(err)
-	}
-	laptop := res.cookie(t, sessionCookie)
-	phone := h.sessionCookie(t)
-	wrongPassword := h.login(t, "password-yang-salah")
-
-	if err := h.core.DeactivateUser(context.Background(), uuid.MustParse(admin.ID)); err != nil {
-		t.Fatalf("deactivate: %v", err)
-	}
-	if err := h.core.DeactivateUser(context.Background(), uuid.New()); !errors.Is(err, core.ErrUserNotFound) {
-		t.Fatalf("deactivating an unknown User: error %v, want ErrUserNotFound", err)
-	}
-
-	for name, cookie := range map[string]*http.Cookie{"laptop": laptop, "phone": phone} {
-		if res := h.me(t, cookie); res.status != http.StatusUnauthorized || res.problemCode(t) != "UNAUTHENTICATED" {
-			t.Errorf("%s session after deactivation: status %d body %s, want 401 UNAUTHENTICATED", name, res.status, res.body)
-		}
-	}
-	res = h.login(t, adminPassword)
-	if res.status != http.StatusUnauthorized || !bytes.Equal(res.body, wrongPassword.body) {
-		t.Fatalf("login of a deactivated User: status %d body %s, want the generic wrong-password answer", res.status, res.body)
 	}
 }
 

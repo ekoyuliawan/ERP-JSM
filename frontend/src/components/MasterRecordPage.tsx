@@ -98,6 +98,8 @@ interface MasterRecordPageProps<
   /** Moves the list to another page or filter, kept in the URL. */
   onSearch: (change: Partial<MasterSearch>) => void;
   query: UseQueryResult<{ items: Record[]; total: number }>;
+  /** What the page says of what its row actions did, above the list. */
+  notice?: ReactNode;
 }
 
 /** The page of one master: its list with search and status filter, and its dialogs. */
@@ -119,8 +121,8 @@ export function MasterRecordPage<
 /** Which record the dialog is open for: a new one, or an existing one. */
 type Dialog<Record> = { mode: 'create' } | { mode: 'edit'; record: Record };
 
-/** What was just added and is still being shown, with the button that added it. */
-interface JustAdded<Added> {
+/** What a save revealed and is still being shown, with the button that opened it. */
+interface Revealed<Added> {
   record: Added;
   opener: HTMLElement;
 }
@@ -136,15 +138,16 @@ function MasterRecordList<
   search,
   onSearch,
   query,
+  notice,
 }: MasterRecordPageProps<Record, Values, Create, Update, Added>) {
   const { text, idPrefix } = master;
   const me = useMe();
   const scrollRegion = useScrollRegion(text.title);
   const [dialog, setDialog] = useState<Dialog<Record> | null>(null);
   const [saved, setSaved] = useState(false);
-  const [added, setAdded] = useState<JustAdded<Added> | null>(null);
-  // Where the focus goes back once what was added has been shown.
-  const addedFrom = useRef<HTMLElement | null>(null);
+  const [revealed, setRevealed] = useState<Revealed<Added> | null>(null);
+  // Where the focus goes back once what a save revealed has been shown.
+  const openedBy = useRef<HTMLElement | null>(null);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -175,7 +178,7 @@ function MasterRecordList<
             type="primary"
             icon={<PlusIcon aria-hidden />}
             onClick={(event) => {
-              addedFrom.current = event.currentTarget;
+              openedBy.current = event.currentTarget;
               open({ mode: 'create' });
             }}
           >
@@ -185,6 +188,7 @@ function MasterRecordList<
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
+      {notice}
       <FilterRow>
         {master.searchable && (
           <Form.Item label={text.searchLabel} htmlFor={searchId}>
@@ -223,7 +227,8 @@ function MasterRecordList<
             <Table<Record>
               {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
               rowKey="id"
-              columns={columnsOf(master, editable, (record) => {
+              columns={columnsOf(master, editable, (record, button) => {
+                openedBy.current = button;
                 open({ mode: 'edit', record });
               })}
               scroll={{ x: 'max-content' }}
@@ -257,23 +262,23 @@ function MasterRecordList<
             // by another, with input of its own.
             setDialog((current) => (current === dialog ? null : current));
             if (
-              master.AfterCreate !== undefined &&
+              master.AfterSave !== undefined &&
               record !== undefined &&
-              addedFrom.current !== null
+              openedBy.current !== null
             ) {
-              setAdded({ record, opener: addedFrom.current });
+              setRevealed({ record, opener: openedBy.current });
             } else {
               setSaved(true);
             }
           }}
         />
       )}
-      {added !== null && master.AfterCreate !== undefined && (
-        <master.AfterCreate
-          added={added.record}
-          opener={added.opener}
+      {revealed !== null && master.AfterSave !== undefined && (
+        <master.AfterSave
+          revealed={revealed.record}
+          opener={revealed.opener}
           onClose={() => {
-            setAdded(null);
+            setRevealed(null);
             setSaved(true);
           }}
         />
@@ -313,7 +318,7 @@ function columnsOf<Record extends MasterRecord>(
     rowActions?: (record: Record) => ReactNode;
   },
   editable: boolean,
-  edit: (record: Record) => void,
+  edit: (record: Record, button: HTMLElement) => void,
 ): TableColumnsType<Record> {
   const { text, rowActions } = master;
   const columns: TableColumnsType<Record> =
@@ -338,8 +343,8 @@ function columnsOf<Record extends MasterRecord>(
               type="link"
               className={rowActionClass}
               aria-label={messages.masterRecords.editRow(record.name)}
-              onClick={() => {
-                edit(record);
+              onClick={(event) => {
+                edit(record, event.currentTarget);
               }}
             >
               {text.edit}

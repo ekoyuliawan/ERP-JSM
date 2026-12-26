@@ -3,6 +3,7 @@
 //	api serve       serve the API and the embedded SPA
 //	api migrate up  apply pending schema migrations (never done implicitly by serve)
 //	api provision   set up this Instance once (Company Settings, ADMINISTRATOR, first admin)
+//	api reset-password --email <email>   give a User a Temporary Password
 package main
 
 import (
@@ -26,7 +27,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/migrate"
 )
 
-const usage = "usage: api <serve | migrate up | provision [flags]>"
+const usage = "usage: api <serve | migrate up | provision [flags] | reset-password --email <email>>"
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -59,6 +60,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout io.Writer) 
 		return runMigrate(ctx, pool, args[1:], stdout)
 	case "provision":
 		return runProvision(ctx, pool, args[1:], stdin, stdout)
+	case "reset-password":
+		return runResetPassword(ctx, pool, args[1:], stdout)
 	default:
 		return fmt.Errorf("unknown subcommand %q; %s", args[0], usage)
 	}

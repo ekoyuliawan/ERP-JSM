@@ -148,14 +148,7 @@ func lockChangeableRole(ctx context.Context, q *store.Queries, id uuid.UUID, ver
 	if role.IsSystem {
 		return &ValidationError{Fields: []FieldError{{Field: roleField, Message: "Role Administrator tidak bisa " + verb + "."}}}
 	}
-	// A change that sends no version is told so by the field, not as a conflict.
-	if fields := VersionViolations(version); len(fields) > 0 {
-		return &ValidationError{Fields: fields}
-	}
-	if !IsCurrentVersion(version, role.Version) {
-		return ErrVersionConflict
-	}
-	return nil
+	return checkVersion(version, role.Version)
 }
 
 // checkRole answers every mistake of a Role's name and Permissions at once, and returns both as

@@ -1,4 +1,5 @@
-import { Checkbox, Flex, Form, Spin, theme } from 'antd';
+import { Checkbox, Flex, Form, Spin, theme, Typography } from 'antd';
+import { Fragment } from 'react';
 import {
   type Control,
   type FieldPathByValue,
@@ -23,8 +24,8 @@ interface CheckboxGroupFieldProps<
   label: string;
   /** Makes the ids unique on the page, e.g. the form's subject. */
   idPrefix: string;
-  /** None while they are still to be loaded. */
-  options: { value: string; label: string }[] | undefined;
+  /** None while they are still to be loaded. `locked` says why a choice cannot be changed. */
+  options: { value: string; label: string; locked?: string }[] | undefined;
   extra: string;
   /** Where the options come from, and what says they did not. */
   source: { query: FailableQuery; failedMessage: string };
@@ -67,6 +68,7 @@ export function CheckboxGroupField<
   const help = fieldState.error?.message;
   const helpId = `${idPrefix}-${name}-help`;
   const extraId = `${idPrefix}-${name}-extra`;
+  const firstOpen = options?.findIndex(({ locked }) => locked === undefined);
   return (
     <Form.Item
       label={label}
@@ -88,26 +90,41 @@ export function CheckboxGroupField<
         aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}
       >
         {options === undefined && source.query.error === null && <Spin size="small" />}
-        {options?.map((option, index) => (
-          <Checkbox
-            key={option.value}
-            className={styles.option ?? ''}
-            // A failed save focuses the first choice.
-            {...(index === 0 ? { ref: field.ref } : {})}
-            checked={chosen.includes(option.value)}
-            aria-invalid={help !== undefined}
-            onChange={(event) => {
-              field.onChange(
-                event.target.checked
-                  ? [...chosen, option.value]
-                  : chosen.filter((value) => value !== option.value),
-              );
-            }}
-            onBlur={field.onBlur}
-          >
-            {option.label}
-          </Checkbox>
-        ))}
+        {options?.map((option, index) => {
+          const lockedId = `${idPrefix}-${name}-${option.value}-locked`;
+          return (
+            <Fragment key={option.value}>
+              <Checkbox
+                className={styles.option ?? ''}
+                // A failed save focuses the first choice that can be changed.
+                {...(index === firstOpen ? { ref: field.ref } : {})}
+                checked={chosen.includes(option.value)}
+                disabled={option.locked !== undefined}
+                aria-invalid={help !== undefined}
+                aria-describedby={option.locked === undefined ? undefined : lockedId}
+                onChange={(event) => {
+                  field.onChange(
+                    event.target.checked
+                      ? [...chosen, option.value]
+                      : chosen.filter((value) => value !== option.value),
+                  );
+                }}
+                onBlur={field.onBlur}
+              >
+                {option.label}
+              </Checkbox>
+              {option.locked !== undefined && (
+                <Typography.Text
+                  id={lockedId}
+                  type="secondary"
+                  style={{ marginInlineStart: token.marginLG }}
+                >
+                  {option.locked}
+                </Typography.Text>
+              )}
+            </Fragment>
+          );
+        })}
       </Flex>
     </Form.Item>
   );
