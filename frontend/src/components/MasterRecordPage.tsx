@@ -29,6 +29,7 @@ import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { mutedRowClass, pageTableLook, rowActionClass } from './pageTable';
 import { RequirePermission } from './RequirePermission';
+import { ResultAnnouncement } from './ResultAnnouncement';
 import { StatusFilter } from './StatusFilter';
 import { SuccessAnnouncement } from './SuccessMessage';
 
@@ -142,6 +143,8 @@ function MasterRecordList<
   const q = search.q ?? '';
   const filterCount = Number(search.status !== 'all') + Number(q !== '');
   const filtered = filterCount > 0;
+  // What the empty table shows, and what is said of no result.
+  const emptyText = filtered ? text.emptyFiltered : text.empty;
   const searchId = `${idPrefix}-search`;
 
   return (
@@ -198,10 +201,7 @@ function MasterRecordList<
         {(shown) => (
           <div ref={scrollRegion}>
             <Table<Record>
-              {...tableContent(
-                shown,
-                <NoData filtered={filtered}>{filtered ? text.emptyFiltered : text.empty}</NoData>,
-              )}
+              {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
               rowKey="id"
               columns={columnsOf(master, may(me.data, master, 'update'), (record) => {
                 open({ mode: 'edit', record });
@@ -223,6 +223,7 @@ function MasterRecordList<
           </div>
         )}
       </ListContent>
+      <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
       {dialog !== null && (
         <MasterRecordDialog
           key={dialog.mode === 'edit' ? dialog.record.id : 'new'}

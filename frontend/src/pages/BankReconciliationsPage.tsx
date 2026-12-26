@@ -1,6 +1,6 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Button, Form, Select, Table, type TableColumnsType } from 'antd';
+import { Button, Form, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
@@ -24,6 +24,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations');
@@ -118,7 +119,7 @@ function BankReconciliationList() {
     >
       <FilterRow>
         <Form.Item label={text.cashAccountLabel} htmlFor="bank-reconciliation-filter">
-          <Select
+          <SelectInput
             id="bank-reconciliation-filter"
             aria-label={text.cashAccountLabel}
             allowClear

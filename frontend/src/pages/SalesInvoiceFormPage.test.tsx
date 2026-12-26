@@ -315,10 +315,12 @@ describe('Form Faktur Penjualan', () => {
     await user.type(field(text.unitPriceLabel, 1), '1000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const itemError = await screen.findByText('belum punya Akun Pendapatan');
+    await screen.findByText('belum punya Akun Pendapatan');
     expect(
       screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) }),
-    ).toHaveAttribute('aria-describedby', itemError.id);
+    ).toHaveAccessibleDescription(
+      `${shared.refLabel('REIMB', 'Reimbursement')} belum punya Akun Pendapatan`,
+    );
     expect(screen.getByText('harus Pelanggan yang terdaftar')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
@@ -495,7 +497,14 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
     await reconnectAndSettle(queryClient);
 
     expect(unit()).toHaveTextContent('Paket');
-    expect(screen.getByTitle(reimb.name)).toBeInTheDocument();
+    // The narrow column shows its name; the tooltip says the whole choice.
+    const chosen = screen.getByRole('combobox', { name: itemLabel }).closest('.ant-select');
+    if (!(chosen instanceof HTMLElement)) {
+      throw new Error('no select for the item');
+    }
+    expect(within(chosen).getByTitle(shared.refLabel('REIMB', 'Reimbursement'))).toHaveTextContent(
+      reimb.name,
+    );
   });
 
   /** The server saves what the form sends as `reimbursed`, then refuses to submit it. */
@@ -601,6 +610,23 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
         within(row).getByRole('textbox', { name: shared.inLine(label, 1) }),
       ).toBeInTheDocument();
     }
+  });
+
+  it('tidak membacakan id mentah sesudah memilih Kode Pajak di baris', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const taxCode = shared.inLine(text.taxCodeLabel, 1);
+
+    await choose(user, taxCode, shared.refLabel('PPN12', 'PPN 12%'));
+
+    // AntD announces the choice in a live region of its own, which held the Kode Pajak's id.
+    await waitFor(() => {
+      const spoken = [...document.querySelectorAll('[aria-live="polite"]')]
+        .map((region) => region.textContent)
+        .join(' ');
+      expect(spoken).toContain('PPN12');
+      expect(spoken).not.toMatch(/0190f1d2/);
+    });
   });
 
   it('menjadikan Deskripsi satu isian yang bisa turun baris', async () => {

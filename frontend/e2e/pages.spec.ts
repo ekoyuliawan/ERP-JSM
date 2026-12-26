@@ -1512,9 +1512,7 @@ test.describe('form dokumen', () => {
       );
       expect(cut).toEqual([]);
       for (const [index, { item }] of draftLines.entries()) {
-        await expect(rows(page).nth(index).getByTitle(item.name, { exact: true })).not.toHaveCount(
-          0,
-        );
+        await expect(rows(page).nth(index).getByTitle(item.name)).not.toHaveCount(0);
       }
     });
   }
@@ -2661,7 +2659,8 @@ test.describe('master', () => {
     };
     for (const { path, text } of masters) {
       await openMaster(page, path, 1024, empty);
-      await expect(page.getByText(text.empty)).toBeVisible();
+      // The table's words; the page also says them to screen readers only.
+      await expect(page.getByRole('cell').getByText(text.empty)).toBeVisible();
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await violations(page)).toEqual([]);
     }

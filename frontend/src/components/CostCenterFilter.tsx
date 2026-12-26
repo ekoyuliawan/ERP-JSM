@@ -1,9 +1,10 @@
-import { Form, Select } from 'antd';
+import { Form } from 'antd';
 
 import type { CostCenterRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { filterPopupWidth } from '../theme';
 import styles from './FilterRow.module.css';
+import { SelectInput } from './SelectInput';
 
 const text = messages.reports;
 
@@ -20,7 +21,7 @@ interface CostCenterFilterProps {
 export function CostCenterFilter({ id, value, choices, loading, onChange }: CostCenterFilterProps) {
   return (
     <Form.Item label={text.costCenterLabel} htmlFor={id}>
-      <Select
+      <SelectInput
         id={id}
         aria-label={text.costCenterLabel}
         className={styles.ref ?? ''}

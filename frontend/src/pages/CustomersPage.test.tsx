@@ -315,7 +315,7 @@ describe('Pelanggan', () => {
     });
     expect(
       within(dialog).getByRole('combobox', { name: text.paymentTermLabel }),
-    ).toHaveAccessibleDescription(text.paymentTermRequired);
+    ).toHaveAccessibleDescription(`${text.paymentTermPlaceholder} ${text.paymentTermRequired}`);
 
     await user.click(within(dialog).getByRole('button', { name: text.cancel }));
     await answer(user, 'discard');
@@ -630,7 +630,7 @@ describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
 
     const term = within(dialog).getByRole('combobox', { name: text.paymentTermLabel });
     await waitFor(() => {
-      expect(term).toHaveAccessibleDescription('sudah dinonaktifkan');
+      expect(term).toHaveAccessibleDescription(`${net30.name} sudah dinonaktifkan`);
     });
     expect(term).toHaveFocus();
   });

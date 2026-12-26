@@ -1,10 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { SalesInvoiceSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
+import { deferred } from '../test/deferred';
+import { resultAnnouncement } from '../test/resultCount';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
@@ -147,6 +150,101 @@ describe('Daftar Faktur Penjualan', () => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', ...filters });
     });
     expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual(filters);
+  });
+
+  it('menyebut nilai filter yang berlaku sebagai keterangan isiannya', async () => {
+    const { user } = await openListAs();
+    const combobox = (name: string) => screen.getByRole('combobox', { name });
+    expect(combobox(cycle.statusLabel)).toHaveAccessibleDescription(
+      messages.documentForm.allStatuses,
+    );
+    expect(combobox(text.customerLabel)).toHaveAccessibleDescription(text.allCustomers);
+
+    await user.click(combobox(cycle.statusLabel));
+    await user.click(await screen.findByTitle(messages.documentStatus.SUBMITTED));
+
+    await waitFor(() => {
+      expect(combobox(cycle.statusLabel)).toHaveAccessibleDescription(
+        messages.documentStatus.SUBMITTED,
+      );
+    });
+  });
+
+  it('mengumumkan jumlah hasil sesudah filter berubah, juga bila jumlahnya sama atau nol', async () => {
+    const held = deferred();
+    const again = deferred();
+    let unfiltered = 0;
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', async ({ request, response }) => {
+        const status = new URL(request.url).searchParams.get('status');
+        if (status === 'DRAFT') {
+          await held.promise;
+        }
+        if (status === null) {
+          unfiltered += 1;
+          if (unfiltered > 1) {
+            await again.promise;
+          }
+        }
+        const items = status === 'POSTED' ? [] : [march, early];
+        return response(200).json({ items, total: items.length });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/sales/invoices');
+    const choose = async (status: string) => {
+      await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
+      // The option, not a filter that already shows the same words.
+      const options = await screen.findAllByTitle(status);
+      const option = options.find((each) => each.classList.contains('ant-select-item-option'));
+      await user.click(option ?? document.body);
+    };
+    await screen.findByText(march.draft_code);
+    const region = resultAnnouncement();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(2));
+    });
+
+    await choose(messages.documentStatus.DRAFT);
+    // Emptied while the list loads, so the same number is heard again.
+    await waitFor(() => {
+      expect(region).toBeEmptyDOMElement();
+    });
+    held.resolve();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(2));
+    });
+
+    await choose(messages.documentStatus.POSTED);
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.emptyFiltered);
+    });
+    expect(resultAnnouncement()).toBe(region);
+
+    // A list already loaded once shows its rows at once, but its number waits for the reload.
+    await choose(messages.documentForm.allStatuses);
+    await screen.findByText(march.draft_code);
+    expect(region).toBeEmptyDOMElement();
+    again.resolve();
+    await waitFor(() => {
+      expect(region).toHaveTextContent(text.total(2));
+    });
+  });
+
+  it('tidak mengumumkan jumlah hasil saat daftar gagal dimuat', async () => {
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    renderApp('/sales/invoices');
+
+    expect(await screen.findByText(cycle.loadFailed)).toBeInTheDocument();
+    expect(resultAnnouncement()).toBeEmptyDOMElement();
   });
 
   it('membuka filter yang tersimpan di URL dan mengabaikan nilai yang tidak sah', async () => {

@@ -1,17 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import {
-  Alert,
-  Button,
-  Checkbox,
-  Form,
-  Radio,
-  Select,
-  Table,
-  theme,
-  type TableColumnsType,
-} from 'antd';
+import { Alert, Button, Checkbox, Form, Radio, Table, theme, type TableColumnsType } from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import {
@@ -69,6 +59,7 @@ import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
@@ -390,7 +381,7 @@ function AccountFields({
           required={!mayStayUnmapped(editing)}
         >
           {(field) => (
-            <Select
+            <SelectInput
               ref={field.ref}
               id="account-report-line"
               aria-required={!mayStayUnmapped(editing)}
@@ -405,7 +396,7 @@ function AccountFields({
       )}
       <Field control={control} name="parent_id" label={text.parentLabel} htmlFor="account-parent">
         {(field) => (
-          <Select
+          <SelectInput
             ref={field.ref}
             id="account-parent"
             aria-invalid={field.invalid}

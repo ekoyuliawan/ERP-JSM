@@ -1,8 +1,9 @@
-import { Form, Select } from 'antd';
+import { Form } from 'antd';
 
 import { messages } from '../lib/messages';
 import { type RecordStatus, recordStatuses } from '../lib/recordSearch';
 import styles from './FilterRow.module.css';
+import { SelectInput } from './SelectInput';
 
 const text = messages.statusFilter;
 
@@ -19,7 +20,7 @@ interface StatusFilterProps {
 export function StatusFilter({ id, value, onChange }: StatusFilterProps) {
   return (
     <Form.Item label={text.label} htmlFor={id}>
-      <Select<RecordStatus>
+      <SelectInput<RecordStatus>
         id={id}
         aria-label={text.label}
         className={styles.status ?? ''}

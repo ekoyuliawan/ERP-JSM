@@ -1,4 +1,4 @@
-import { Form, Input, Select, Typography } from 'antd';
+import { Form, Input, Typography } from 'antd';
 import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
 import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
@@ -11,6 +11,7 @@ import { DateInput } from './DateInput';
 import styles from './DocumentFormFields.module.css';
 import { FormField } from './FormField';
 import { ReadValue } from './ReadValue';
+import { SelectInput } from './SelectInput';
 
 function nameOf(label: string, line: number | undefined): string {
   return line === undefined ? label : messages.documentForm.inLine(label, line);
@@ -90,7 +91,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
       {...(id === undefined ? {} : { id, label })}
     >
       {(field, describedBy) => (
-        <Select
+        <SelectInput
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
@@ -100,12 +101,10 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           {...(inGrid && { popupMatchSelectWidth: filterPopupWidth, suffix: null })}
           {...(inGrid &&
             shows !== undefined && {
-              labelRender: ({ value }) => {
-                const chosen = offered.find((ref) => ref.id === value) ?? held.get(String(value));
-                const shown = chosen?.[shows] ?? '';
-                // The column may cut it; this says it whole.
-                return <span title={shown}>{shown}</span>;
-              },
+              // Text, not an element: AntD reads the chosen one out, and would read its id instead.
+              // Its tooltip then says the whole option, which the narrow column may cut.
+              labelRender: ({ value }) =>
+                (offered.find((ref) => ref.id === value) ?? held.get(String(value)))?.[shows] ?? '',
             })}
           allowClear={clearable}
           showSearch={{ optionFilterProp: 'label' }}
@@ -155,7 +154,7 @@ export function ChoiceSelect<Values extends FieldValues, Name extends FieldPath<
       {...(id === undefined ? {} : { id, label })}
     >
       {(field, describedBy) => (
-        <Select
+        <SelectInput
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}

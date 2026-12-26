@@ -254,7 +254,7 @@ describe('Rekening Kas/Bank', () => {
       text.accountHolderRequired,
     );
     expect(within(dialog).getByLabelText(text.accountLabel)).toHaveAccessibleDescription(
-      text.accountRequired,
+      `${text.accountPlaceholder} ${text.accountRequired}`,
     );
     expect(requests).toBe(0);
   });
@@ -282,7 +282,7 @@ describe('Rekening Kas/Bank', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.accountLabel)).toHaveAccessibleDescription(
-        'sudah dimiliki Rekening Kas/Bank lain',
+        '1103 - Bank Mandiri sudah dimiliki Rekening Kas/Bank lain',
       );
     });
   });
@@ -473,7 +473,9 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
 
     const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
     await waitFor(() => {
-      expect(account).toHaveAccessibleDescription('sudah dipetakan di Pemetaan Akun');
+      expect(account).toHaveAccessibleDescription(
+        '1102 - Bank BCA sudah dipetakan di Pemetaan Akun',
+      );
     });
     expect(account).toHaveFocus();
   });
@@ -539,7 +541,9 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
 
     const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
     await waitFor(() => {
-      expect(account).toHaveAccessibleDescription(text.accountRequired);
+      expect(account).toHaveAccessibleDescription(
+        `${text.accountPlaceholder} ${text.accountRequired}`,
+      );
     });
     expect(account).toHaveFocus();
     expect(requests).toBe(0);

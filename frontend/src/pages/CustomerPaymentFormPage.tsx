@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Col, Flex, Select, Typography, theme } from 'antd';
+import { Alert, Col, Flex, Typography, theme } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -74,6 +74,7 @@ import {
   documentPermission,
   salesInvoices,
 } from '../lib/sourceDocuments';
+import { SelectInput } from '../components/SelectInput';
 
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
@@ -260,9 +261,10 @@ function InvoiceCell(props: LineCellProps) {
     <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix} required>
       {(field, describedBy) =>
         line.invoice_id === '' ? (
-          <Select
+          <SelectInput
             ref={field.ref}
             aria-label={label}
+            value={null}
             placeholder={text.chooseInvoice}
             style={{ width: '100%' }}
             popupMatchSelectWidth={false}

@@ -84,6 +84,11 @@ export class Listener {
     expect.soft(words(said), `terucap "${expected}"`).toContain(words(expected));
   }
 
+  /** The other way round: `said` must leave out the words of `unwanted`. */
+  notHeard(said: string, unwanted: string) {
+    expect.soft(words(said), `tidak terucap "${unwanted}"`).not.toContain(words(unwanted));
+  }
+
   transcript(task: string) {
     const cell = (text: string) => text.replaceAll('|', '\\|').replaceAll('\n', ' ');
     return [
@@ -208,11 +213,16 @@ const findInvoice: Task = {
   run: async (page, listener) => {
     await listener.reportFocus();
     const status = page.getByRole('combobox', { name: cycle.statusLabel });
-    listener.heard(await listener.tabTo(status), cycle.statusLabel);
+    const arrived = await listener.tabTo(status);
+    listener.heard(arrived, cycle.statusLabel);
+    listener.heard(arrived, form.allStatuses);
     await listener.press('ArrowDown');
     await listener.press('ArrowDown');
     listener.heard(await listener.press('ArrowDown'), messages.documentStatus.SUBMITTED);
-    await listener.press('Enter');
+    const chosen = await listener.press('Enter');
+    listener.heard(chosen, messages.documentStatus.SUBMITTED);
+    const left = summaries.filter((each) => each.status === 'SUBMITTED').length;
+    listener.heard(chosen, invoices.total(left));
 
     const found = page.getByRole('link', { name: submitted.draft_code });
     await expect(found).toBeVisible();
@@ -254,7 +264,8 @@ const createInvoice: Task = {
         await listener.type(String(line));
       }
       listener.heard(await listener.press('Enter'), field(invoices.unitPriceLabel, line));
-      await listener.type('1000000');
+      // The figures that follow from the price are not read out while it is typed (#380).
+      listener.notHeard(await listener.type('1000000'), invoices.subtotalLabel);
       listener.heard(await listener.press('Enter'), field(invoices.taxCodeLabel, line));
       listener.heard(await listener.press('Enter'), field(invoices.costCenterLabel, line));
       if (line < 3) {
@@ -293,6 +304,8 @@ const postInvoice: Task = {
     const asked = await listener.press('Enter');
     await expect(page.getByRole('button', { name: cycle.cancel, exact: true })).toBeFocused();
     listener.heard(asked, cycle.postConfirm(submitted.draft_code));
+    // Nor the English names of the icons beside the question and the message (#383).
+    listener.notHeard(asked, 'circle');
 
     const confirm = page.getByRole('button', { name: cycle.confirmPost });
     listener.heard(await listener.tabTo(confirm), cycle.confirmPost);
@@ -302,6 +315,7 @@ const postInvoice: Task = {
     await expect(page.getByRole('status').filter({ hasText: success })).toBeVisible();
     expect(writes).toEqual([`POST sales-invoices/${submitted.id}/post`]);
     listener.heard(done, success);
+    listener.notHeard(done, 'circle');
   },
 };
 
