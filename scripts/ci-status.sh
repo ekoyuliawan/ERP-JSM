@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Waits for the CI of a pull request's head commit, then prints each workflow's result and the jobs
 # that failed. It asks the REST API only: `gh pr checks` needs GraphQL, which a Claude Code cloud
-# session refuses. It waits on workflow runs rather than check runs, because the `backend` and
-# `frontend` jobs get a check run only once the jobs they need have ended.
+# session refuses. It waits on workflow runs rather than check runs, because the `backend`,
+# `frontend` and `e2e` jobs get a check run only once the jobs they need have ended.
 # Exit 0 when every workflow passed (the merge takes the commit printed), 1 when one did not,
 # 3 when CI has not ended after 30 minutes.
 #

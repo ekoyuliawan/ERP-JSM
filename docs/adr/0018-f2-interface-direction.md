@@ -1,6 +1,6 @@
 # ADR 0018: Antarmuka Mengikuti Arah F2: Bingkai Grafit, Menu Atas, dan Susunan yang Dimiliki Modul Bersama
 
-_Status: diputuskan 23 Desember 2026, belum diterapkan. Dasarnya prototipe F2 (`frontend/prototype/f2/` di branch lokal prototipe, commit 38b5a04), yang tidak digabung ke `main`._
+_Status: tahap 1 diterapkan (spec #262), dengan tampilan **Klasik** (#263). Dua pemeriksaan oleh manusia masih ditunda, jadi tahap 1 belum diterima sepenuhnya: pembaca layar (#289), serta demo yang diperbarui dan percobaan staf JSM (#290). Tahap 2 belum diterapkan, dan spec-nya menunggu hasil #290. Dasar susunannya prototipe F2 (`frontend/prototype/f2/` di branch lokal prototipe, commit 38b5a04), yang tidak digabung ke `main`._
 
 Tampilan bawaan Ant Design dengan sidebar cukup untuk bekerja, tetapi tidak terasa premium dan membuat setiap jenis halaman punya kebiasaannya sendiri. Aplikasi beralih ke arah F2: bingkai grafit gelap (menu, judul, status, aksi, dan angka kunci) mengelilingi isi yang terang.
 

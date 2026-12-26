@@ -482,6 +482,19 @@ describe('Form ubah Faktur Penjualan yang Drafnya diubah orang lain', () => {
     expect(unit()).toHaveTextContent('Orang');
   });
 
+  it('tetap menampilkan barang dan Satuan pilihan yang dinonaktifkan sebelum disimpan', async () => {
+    const held = serve();
+    const { user, queryClient } = await openEdit();
+    await chooseOption(user, document.body, itemLabel, shared.refLabel('REIMB', 'Reimbursement'));
+    expect(unit()).toHaveTextContent('Paket');
+
+    held.offered = without(reimb.id);
+    await reconnectAndSettle(queryClient);
+
+    expect(unit()).toHaveTextContent('Paket');
+    expect(screen.getByTitle(reimb.name)).toBeInTheDocument();
+  });
+
   /** The server saves what the form sends as `reimbursed`, then refuses to submit it. */
   function refuseSubmit(held: ReturnType<typeof serve>) {
     const keep = () => {

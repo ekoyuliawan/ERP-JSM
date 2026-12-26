@@ -9,7 +9,7 @@ Accurate adalah **standar minimum, bukan cetakan**. Setiap temuan diberi satu pu
 - **Tolak**: menyesatkan, atau melanggar SAK EP, aturan pajak, atau ADR kita.
 - **Lampaui**: peluang nilai lebih bagi ERP-JSM.
 
-Yang ditiru hanya pola dan alur. Nama layar dan field Accurate ditulis sebagai teks biasa. Laporan ini tidak menyalin teks, merek, atau aset Accurate.
+Yang ditiru hanya pola dan alur. Nama layar dan field Accurate ditulis sebagai teks biasa. Laporan ini tidak menyalin teks, merek, atau aset Accurate. Yang sudah dan belum ada di ERP-JSM hanya dicatat di **Checklist paritas**.
 
 ## Peta menu Accurate (ringkas)
 
@@ -82,12 +82,6 @@ Pengamatan umum:
 | Atribut Tambahan (kolom bebas) | Tolak (untuk sekarang) | Kolom bebas tanpa nama domain bertentangan dengan GLOSSARY (satu konsep, satu nama). Tunda sampai ada kebutuhan nyata. |
 | Simpan akun gagal tanpa pesan | Lampaui | Kita selalu mengembalikan error yang terbaca. Jadikan prinsip: tidak ada aksi tulis yang gagal diam-diam. |
 
-### Status di ERP-JSM
-
-- Sudah ada: Pengaturan Perusahaan (nama, NPWP, NITKU, mata uang dasar, bulan awal Tahun Fiskal), Bagan Akun hirarkis, Kode Pajak dengan DPP pecahan, Pemetaan Akun, Pusat Biaya, Tahun/Periode Fiskal dengan tutup/buka kembali.
-- Belum ada: master mata uang dan kurs, master Rekening Kas/Bank, pemandu Go-Live, lampiran dokumen, kode objek PPh 23 di Kode Pajak, Account Mapping selisih kurs.
-- Berbeda: saldo awal lewat dokumen (Jurnal Umum, kelak Saldo Awal Piutang), bukan angka di master; satu `AR_TRADE` untuk semua mata uang.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -101,7 +95,7 @@ Pengamatan umum:
 | PPh 23 Penjualan (akun) | `PPH23_PREPAID` |
 | PPh 23 Pembelian (akun) | `PPH23_PAYABLE` |
 | PPN Keluaran / Masukan | `PPN_OUT` / `PPN_IN` |
-| Equitas Saldo Awal | akun Opening Balance Equity (ADR 0003), belum ada di Account Mapping |
+| Equitas Saldo Awal | `OPENING_BALANCE_EQUITY` |
 | Hutang Pembelian Belum Ditagih | `GRIR_CLEARING` |
 | Departemen / Proyek | Cost Center (Pusat Biaya) / Project |
 | Periode Akuntansi | bulan awal Fiscal Year |
@@ -161,12 +155,6 @@ Data fiktif: tiga pelanggan (PT Fiktif Satu Outsourcing, CV Contoh Dua Niaga, Fi
 | Barang Non Persediaan tersimpan tanpa akun Beban | Lampaui | Validasi akun wajib saat master disimpan, bukan saat dokumen dibuat. |
 | Edit setelah error membuka form duplikat | Lampaui | Form kita tetap di tempat dan menyorot field yang salah. |
 
-### Status di ERP-JSM
-
-- Sudah ada: master Customer (halaman Pelanggan) dan Item (halaman Barang), Tax Code.
-- Belum ada: Vendor (Pemasok), Warehouse (Gudang), Payment Term, Satuan dan konversi satuan, Kategori Barang beserta pemetaan akunnya, batas kredit pelanggan, tanda pemotong PPh 23 di Customer, Tipe Transaksi e-Faktur di Customer, dokumen Saldo Awal Piutang.
-- Berbeda: saldo awal piutang dan stok tidak diketik di master.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -176,7 +164,7 @@ Data fiktif: tiga pelanggan (PT Fiktif Satu Outsourcing, CV Contoh Dua Niaga, Fi
 | Barang & Jasa | Item |
 | Jenis Barang Persediaan / Non Persediaan / Jasa | Item bertipe stok / non-stok / jasa |
 | Gudang | Warehouse |
-| Syarat Pembayaran | Payment Term (belum ada di GLOSSARY) |
+| Syarat Pembayaran | Payment Term (Termin pembayaran) |
 | Piutang Awal | Saldo Awal Piutang (ADR 0013) |
 | Stok Awal | Inventory Adjustment pembuka (ADR 0005) |
 | Tipe Transaksi / Detail Transaksi (pajak) | kode transaksi Faktur Pajak (belum ada di GLOSSARY) |
@@ -243,12 +231,6 @@ Data fiktif: SI.2026.12.00001 (PT Fiktif Satu, Jasa Outsourcing 10.000.000 + PPN
 | Penangguhan (amortisasi pendapatan) di baris jasa | Tolak (untuk sekarang) | Pengakuan pendapatan bertahap belum diminta; catat sebagai kandidat setelah Kas & Bank. |
 | Penerimaan menyimpan Diskon pelunasan cepat per faktur | Adopsi | Dibutuhkan untuk syarat 2/10 n/30 (akun Diskon Penjualan). |
 
-### Status di ERP-JSM
-
-- Sudah ada: Sales Invoice (Draf → Ajukan → Posting → Void) dengan Tax Code DPP pecahan, cetak faktur, daftar dokumen.
-- Belum ada: Customer Payment, Withholding Certificate di UI, uang muka penjualan, Nota Kredit/retur, kredit pelanggan, diskon pelunasan cepat, kurs pajak per dokumen, kode transaksi Faktur Pajak di dokumen.
-- Berbeda: siklus Draf/Posting dan Void (bukan ubah/hapus), simpan sinkron.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -257,12 +239,12 @@ Data fiktif: SI.2026.12.00001 (PT Fiktif Satu, Jasa Outsourcing 10.000.000 + PPN
 | Penerimaan Penjualan | Customer Payment |
 | Dipotong PPh / No. Bukti Potong | Withholding Certificate |
 | PPh 23 Penjualan (akun) | `PPH23_PREPAID` |
-| Uang Muka Penjualan | belum ada (usul: Customer Deposit) |
-| Lebih Bayar / Pakai Kredit | belum ada (usul: Customer Credit) |
-| Retur Penjualan | Nota Kredit (belum ada di GLOSSARY) |
+| Uang Muka Penjualan | Customer Deposit (belum dibangun) |
+| Lebih Bayar / Pakai Kredit | Customer Credit (Kredit Pelanggan) |
+| Retur Penjualan | Credit Note (Nota Kredit) |
 | Kurs / Kurs Pajak (Pjk) | `exchange_rate` / kurs pajak (belum ada) |
 | Detail Transaksi 04 DPP Nilai Lain | kode transaksi Faktur Pajak (belum ada) |
-| Syarat Pembayaran | Payment Term (belum ada) |
+| Syarat Pembayaran | Payment Term (Termin pembayaran) |
 
 ### Tambahan: uang muka, kredit, diskon pelunasan, penerimaan USD
 
@@ -348,20 +330,14 @@ Data fiktif: penerimaan lain 110104.2026.12.00003 (jasa giro 250.000 dikurangi p
 | Histori Bank dalam mata uang rekening | Adopsi | General Ledger per Rekening Kas/Bank perlu kolom `amount_tx` untuk rekening valas. |
 | Simpan Transfer Bank sinkron, dokumen lain latar | Tolak (pola latar) | Membuktikan bahwa simpan sinkron cukup cepat; kita sinkron di semua dokumen (Area 3). |
 
-### Status di ERP-JSM
-
-- Sudah ada: Manual Journal (bisa dipakai sementara untuk mutasi kas), Posting Engine dengan Akun kontrol per jenis dokumen (`AR_TRADE`), General Ledger per akun.
-- Belum ada: master Rekening Kas/Bank, Kas Masuk/Kas Keluar, Transfer Bank, Bank Reconciliation, impor mutasi bank, pemeriksaan saldo minus, Document Sequence per rekening, Account Mapping selisih kurs.
-- Berbeda: siklus Draf/Posting/Void, Akun kontrol ditegakkan di Posting Engine (bukan hanya lookup).
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
 | --- | --- |
-| Penerimaan (lain-lain) | belum ada (usul: Cash Receipt, Label UI "Kas Masuk") |
-| Pembayaran (lain-lain) | belum ada (usul: Cash Disbursement, Label UI "Kas Keluar") |
-| Transfer Bank | belum ada (usul: Bank Transfer) |
-| Rekonsiliasi Bank | belum ada (usul: Bank Reconciliation) |
+| Penerimaan (lain-lain) | Cash Receipt (Kas Masuk) |
+| Pembayaran (lain-lain) | Cash Disbursement (Kas Keluar) |
+| Transfer Bank | Cash Transfer (Transfer Kas/Bank) |
+| Rekonsiliasi Bank | Bank Reconciliation (Rekonsiliasi Bank) |
 | Rekening Koran | belum ada (usul: Bank Statement) |
 | Histori Bank | General Ledger per Rekening Kas/Bank |
 | Pemberi / Penerima | teks bebas; usul tetap teks (bukan Customer/Vendor) |
@@ -429,12 +405,6 @@ Data fiktif: PO.2026.12.00001 (PT Pemasok Fiktif Barang, 10 Toner Fiktif B @500.
 | DPP disimpan sebagai persen desimal | Tolak | ADR 0011: pecahan bilangan bulat. |
 | Tagihan Dimuka sebagai preferensi | Adaptasi | AP Bill sebelum Goods Receipt kita dukung hanya sebagai Direct AP Bill jasa; untuk barang stok tetap PO → GR → Bill agar GRIR bersih. |
 
-### Status di ERP-JSM
-
-- Sudah ada: Tax Code dengan DPP Nilai Lain dan tarif PPh 23 (rancangan ADR 0004/0011), Account Mapping `GRIR_CLEARING`, `AP_TRADE`, `PPN_IN`, `PPH23_PAYABLE`, Posting Engine, siklus Source Document.
-- Belum ada: modul `procurement` (Vendor, Purchase Order, Goods Receipt, AP Bill, Vendor Payment, retur pembelian), modul `inventory`, Withholding Certificate sisi AP, three-way match.
-- Berbeda: Journal Entry final (tidak ditulis ulang), selisih harga dibukukan oleh AP Bill, PPh 23 dihitung dari Tax Code.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -500,12 +470,6 @@ Data fiktif: Penyesuaian IA.2026.12.00002 (Toner Fiktif B -1, akun bawaan), Pemi
 | HPP ditunda ke Persediaan Terkirim sampai faktur | Adaptasi (perlu grill) | GLOSSARY saat ini: DO menjurnal Debit COGS / Credit Inventory (praktik SAP). Accurate menunda HPP sampai faktur sehingga HPP dan pendapatan jatuh di periode yang sama. Perlu keputusan: bila faktur sering terbit lewat akhir bulan, akun Persediaan Terkirim mencegah HPP tanpa pendapatan. |
 | Rata-rata bergerak dihitung tiap mutasi | Adopsi | Sama dengan ADR 0005 (WMA perpetual). |
 
-### Status di ERP-JSM
-
-- Sudah ada (rancangan GLOSSARY/ADR 0005): Warehouse, Warehouse Stock dengan `unit_cost_wma` per barang per gudang, Stock Ledger append-only, Internal Goods Issue, Inventory Adjustment, Delivery Order.
-- Belum ada: modul `inventory` di kode, Pemindahan Barang (belum ada di GLOSSARY), Stock Opname, mode Atur Stok, Account Mapping selisih persediaan.
-- Berbeda: stok tidak pernah minus, rata-rata per gudang, akun penyesuaian bukan ekuitas.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -565,12 +529,6 @@ Data fiktif: Pembayaran 110104.2026.12.00005 (PPh 23 Pembelian 600.000.000, diub
 | Pengguna pengecualian yang menembus kunci tanggal | Tolak | Risiko: satu akun bisa mengubah periode yang sudah dilaporkan tanpa membuka periode. Kita: hanya aksi Buka kembali Fiscal Period oleh Permission khusus, tercatat. |
 | Void pada tanggal asli | Tolak | ADR 0007 sudah menolak; Accurate tidak punya void, jadi tidak ada pembanding langsung. Koreksi atas periode tertutup tetap lewat Jurnal Pembalik di periode terbuka. |
 
-### Status di ERP-JSM
-
-- Sudah ada: siklus Draf → Ajukan → Posting → Void untuk Manual Journal dan Sales Invoice (ADR 0015), Jurnal Pembalik bertanggal void (ADR 0007), Fiscal Period dengan Tutup dan Buka kembali, Document Trail, Pemeriksaan Void untuk Sales Invoice yang sudah dilunasi.
-- Belum ada: rekonsiliasi bank (sehingga belum ada kunci dokumen terekonsiliasi), Pemeriksaan Void untuk Goods Receipt dan Delivery Order, mode peringatan tanggal, tampilan alasan Void nonaktif sebelum aksi.
-- Berbeda: tidak ada ubah atau hapus setelah Posting, dan tidak ada pengecualian pengguna atas periode tertutup.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -579,7 +537,7 @@ Data fiktif: Pembayaran 110104.2026.12.00005 (PPh 23 Pembelian 600.000.000, diub
 | Hapus dokumen | hapus Draf saja |
 | Log Aktifitas | Document Trail |
 | Pembatasan Tanggal Transaksi | Fiscal Period (Tutup / Buka kembali) |
-| Dicocokkan dengan rekening koran | belum ada (rekonsiliasi bank) |
+| Dicocokkan dengan rekening koran | baris tercocokkan di Bank Reconciliation |
 
 ## Area 8: Laporan
 
@@ -654,12 +612,6 @@ Semua jurnal yang tersisa di demo (23 nomor), dibaca lewat Rincian Jurnal:
 | Banyak varian laporan (Multi Periode, Perbandingan Anggaran, Rasio) | Adaptasi | Satu laporan dengan parameter perbandingan (periode sebelumnya, tahun lalu) lebih mudah dirawat daripada kartu terpisah; anggaran dan rasio ditunda. |
 | Memorize parameter laporan | Adopsi | Simpan parameter sebagai laporan favorit per User. |
 
-### Status di ERP-JSM
-
-- Sudah ada: General Ledger, Trial Balance, Profit and Loss, Balance Sheet berbasis Report Line SAK EP, saringan Cost Center, ekspor Trial Balance dan General Ledger.
-- Belum ada: telusur dari laporan ke General Ledger dan dokumen, umur piutang/utang (menunggu Customer Payment dan AP Bill), kartu stok (menunggu modul `inventory`), revaluasi valas, laporan favorit.
-- Berbeda: Journal Entry bernomor dokumen sumber; jurnal tidak pernah kosong atau dihapus, jadi buku besar tidak punya nomor tanpa baris.
-
 ### Istilah
 
 | Accurate | GLOSSARY ERP-JSM |
@@ -668,21 +620,21 @@ Semua jurnal yang tersisa di demo (23 nomor), dibaca lewat Rincian Jurnal:
 | Neraca (Standar) | Balance Sheet |
 | Histori Buku Besar | General Ledger |
 | Laba Tahun Ini | Laba Tahun Berjalan |
-| Rincian Umur Piutang / Utang | belum ada |
+| Rincian Umur Piutang / Utang | Receivables Aging (Umur Piutang); utang belum ada |
 | Kartu Stok Persediaan | belum ada (dari Stock Ledger) |
 | Rincian Nilai Persediaan | belum ada (dari Stock Ledger) |
 | Memorize | belum ada |
 
 ## Checklist paritas
 
-Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 21 Des 2026, sesudah Slice Kas & Bank, Pelunasan Piutang, Nota Kredit (spec #134, #144, #154). Baris `Belum` adalah calon Slice berikutnya.
+Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 26 Des 2026, sesudah Antarmuka F2 tahap 1 (spec #262). Baris `Belum` adalah calon Slice berikutnya.
 
 | Kemampuan | Putusan | ERP-JSM sekarang | Slice |
 | --- | --- | --- | --- |
 | Penerimaan pelanggan melunasi banyak faktur, sebagian per faktur | Adopsi | Ada (#148) | selesai |
 | PPh 23 dipotong pelanggan saat penerimaan | Lampaui (Withholding Certificate) | Ada (#149, koreksi lewat Nota Kredit #162) | selesai |
 | Lebih bayar dan pemakaian kredit | Adaptasi (Customer Credit) | Ada (#151, #161; Pengembalian Dana #163) | selesai |
-| Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada (#150); server belum menolak lewat batas hari (#198) | selesai |
+| Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada (#150); lewat batas hari diperingatkan di form, tidak ditolak (#198) | selesai |
 | Selisih kurs terealisasi | Adopsi | Belum | Slice Valas, belum dijadwalkan |
 | Uang muka penjualan ber-PPN dan pemotongannya | Adaptasi | Belum (Penerimaan Pelanggan tanpa alokasi ditolak) | Slice sendiri, belum dijadwalkan |
 | Retur penjualan atas faktur | Adaptasi (Nota Kredit) | Ada (#186–#189, #161) | selesai |
@@ -702,11 +654,23 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Kunci periode | Adaptasi (Fiscal Period) | Ada | semua |
 | Jejak audit per dokumen | Lampaui (Document Trail) | Ada | semua |
 | Laba rugi, neraca, buku besar, neraca saldo | Adopsi | Ada | selesai |
-| Telusur angka laporan ke buku besar dan dokumen | Adopsi | Belum | laporan, belum dijadwalkan |
+| Telusur angka laporan ke buku besar dan dokumen | Adopsi | Ada dari Laba Rugi dan Neraca; dari Neraca Saldo belum | Neraca Saldo: belum dijadwalkan |
 | Umur piutang dan utang per mata uang | Adopsi | Piutang ada dalam mata uang dasar (#152) | utang: `procurement`; per mata uang: Slice Valas |
 | Kartu stok bernilai per gudang | Lampaui | Belum | `inventory` |
 | Revaluasi valas akhir periode | Lampaui (perlu grill) | Belum | Slice Valas, belum dijadwalkan |
 | Laporan favorit | Adopsi | Belum | laporan, belum dijadwalkan |
+| Syarat pembayaran dan jatuh tempo otomatis | Adopsi (Payment Term) | Ada (#145); di form jatuh tempo selalu mengikuti Termin (#329) | selesai |
+| Piutang awal per faktur lama | Adaptasi (Opening Receivable) | Ada (Saldo Awal Piutang) | selesai |
+| Prasyarat Void terlihat sebelum aksi | Lampaui | Ada untuk Faktur Penjualan (dialog menyebut dokumen penghalang); dokumen lain ditolak server | dokumen lain: belum dijadwalkan |
+| Pengguna dan Akses Grup | belum dinilai | User, Role, dan Permission ada; layar mengelolanya dan ganti password belum | belum dijadwalkan |
+| Kode transaksi Faktur Pajak dari Tax Code | Lampaui | Belum (nomor Faktur Pajak dicatat manual) | belum dijadwalkan |
+| Kode objek PPh 23 di Kode Pajak | Adopsi | Belum | belum dijadwalkan |
+| Batas kredit dan umur piutang Pelanggan | Adopsi | Belum | belum dijadwalkan |
+| Lampiran dokumen | Lampaui | Belum | belum dijadwalkan |
+| Akun per Kategori Barang | Adaptasi | Belum (Akun Pendapatan per Barang/Jasa) | belum dijadwalkan |
+| Satuan dibuat dari isiannya | Adopsi | Satuan berupa teks bebas di Barang/Jasa, tanpa master | `inventory` |
+| Soft close N hari setelah akhir periode | Adaptasi | Belum | belum dijadwalkan |
+| Pemandu persiapan data (Go-Live) | Adaptasi | Belum | belum dijadwalkan |
 
 ## Daftar Lampaui (urut nilai terbesar)
 
@@ -756,16 +720,11 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 ## Pertanyaan terbuka untuk grill
 
 1. **HPP saat Delivery Order atau saat Sales Invoice?** GLOSSARY: DO menjurnal Debit COGS / Credit Inventory. Accurate memakai Persediaan Terkirim sampai faktur (dikonfirmasi lagi di SI.2026.12.00005). Bila faktur sering terbit setelah tutup bulan, HPP jatuh di periode tanpa pendapatan.
-2. **Customer Credit**: dokumen tersendiri dengan sisa yang dialokasikan, atau saldo kredit di `AR_TRADE`? Bagaimana Balance Sheet menyajikannya?
-3. **Uang muka penjualan**: jenis dokumen sendiri (Customer Deposit) dengan PPN; hanya uang muka yang sudah diterima yang boleh dipotong? Bagaimana Faktur Pajak pelunasan menampilkan pengurang uang muka?
-4. **Nota Kredit dan retur faktur lunas**: hasilnya kredit pelanggan atau refund; penomoran dan Nota Retur Coretax.
-5. **Diskon pelunasan**: dihitung dari Payment Term, boleh diubah dengan alasan? Akun Diskon Penjualan sebagai Account Mapping?
-6. **Kurs pajak per dokumen**: tambahkan ke ADR 0003 di samping `exchange_rate`?
-7. **Revaluasi valas**: bulanan dengan pembalikan awal bulan, atau hanya saat tutup tahun? Satu akun laba/rugi kurs atau per mata uang?
-8. **Pemindahan antargudang**: nilai keluar pada rata-rata gudang asal; perlu gudang/akun Persediaan Dalam Perjalanan?
-9. **Saldo bank minus**: tolak keras atau peringatan, dan siapa yang boleh menandai rekening cerukan?
-10. **Void dokumen kas yang sudah direkonsiliasi**: tolak sampai pencocokan dibatalkan?
-11. **Kunci periode**: perlu mode peringatan untuk periode lalu yang masih terbuka, atau pengingat tutup periode N hari setelah akhir bulan?
-12. **Sales Invoice langsung untuk usaha kecil**: boleh membuat Delivery Order otomatis dalam satu transaksi?
-13. **Pajak di penerimaan/pembayaran lain**: Tax Code pemotongan (PPh 4(2) jasa giro, PPh 23 jasa) langsung di baris, atau wajib lewat AP Bill?
-14. **Selisih persediaan**: Account Mapping `INVENTORY_ADJUSTMENT` tunggal atau akun per alasan; saldo awal stok saat go-live lewat Inventory Adjustment bertanda saldo awal?
+2. **Uang muka penjualan**: jenis dokumen sendiri (Customer Deposit) dengan PPN; hanya uang muka yang sudah diterima yang boleh dipotong? Bagaimana Faktur Pajak pelunasan menampilkan pengurang uang muka?
+3. **Kurs pajak per dokumen**: tambahkan ke ADR 0003 di samping `exchange_rate`?
+4. **Revaluasi valas**: bulanan dengan pembalikan awal bulan, atau hanya saat tutup tahun? Satu akun laba/rugi kurs atau per mata uang?
+5. **Pemindahan antargudang**: nilai keluar pada rata-rata gudang asal; perlu gudang/akun Persediaan Dalam Perjalanan?
+6. **Kunci periode**: perlu mode peringatan untuk periode lalu yang masih terbuka, atau pengingat tutup periode N hari setelah akhir bulan?
+7. **Sales Invoice langsung untuk usaha kecil**: boleh membuat Delivery Order otomatis dalam satu transaksi?
+8. **Pajak di penerimaan/pembayaran lain**: Tax Code pemotongan (PPh 4(2) jasa giro, PPh 23 jasa) langsung di baris, atau wajib lewat AP Bill?
+9. **Selisih persediaan**: Account Mapping `INVENTORY_ADJUSTMENT` tunggal atau akun per alasan; saldo awal stok saat go-live lewat Inventory Adjustment bertanda saldo awal?

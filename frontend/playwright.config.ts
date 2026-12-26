@@ -12,6 +12,8 @@ export default defineConfig({
   testDir: 'e2e',
   // The NVDA tasks need Windows and their own config (playwright.nvda.config.ts).
   testIgnore: 'nvda/**',
+  // pages.spec.ts holds nearly every test: without this, one file is one worker and one CI shard.
+  fullyParallel: true,
   forbidOnly: true,
   retries: 0,
   // The reference images are made on the CI runner: fonts render differently elsewhere, so only
