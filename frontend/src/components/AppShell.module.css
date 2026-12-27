@@ -233,19 +233,6 @@
   padding-bottom: 0;
 }
 
-/* Between the narrowest width of the menu across the top and 1200px the modules leave room for
-   the search as its icon only. Its words take no width but stay its name; the keys go, as the
-   button says them in aria-keyshortcuts. */
-@media (min-width: 1024px) and (max-width: 1199px) {
-  .searchWords {
-    font-size: 0;
-  }
-
-  .tools .searchKeys {
-    display: none;
-  }
-}
-
 /* The search is written out, as wide as its field, only where the menu leaves room for it. */
 @media (min-width: 1360px) {
   .tools .search {

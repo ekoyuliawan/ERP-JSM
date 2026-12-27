@@ -248,3 +248,30 @@ describe('pencarian di Mac', () => {
     expect(searchField()).toBeInTheDocument();
   });
 });
+
+describe('pencarian di menu yang sempit, 1024px sampai 1199px', () => {
+  // jsdom lays nothing out: the query of that range answers for the window.
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('tinggal ikon yang tetap bernama, dan tetap membuka pencarian', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 1024px) and (max-width: 1199.98px)',
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const { user } = await openShell('/settings/company');
+
+    const button = await screen.findByRole('button', {
+      name: `${text.button} ${text.buttonRest}`,
+    });
+    expect(button).toHaveTextContent('');
+    await user.click(button);
+
+    await waitFor(() => {
+      expect(searchField()).toHaveFocus();
+    });
+  });
+});

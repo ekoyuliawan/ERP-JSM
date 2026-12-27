@@ -41,6 +41,8 @@ import { ShortcutsDialog } from './ShortcutsDialog';
 
 /** Below the narrowest width the menu across the top is laid out for (ADR 0018). */
 const narrowScreen = '(max-width: 1023.98px)';
+/** Where the modules of the menu across the top leave room for the search as its icon only. */
+const crowdedMenu = '(min-width: 1024px) and (max-width: 1199.98px)';
 const contentId = 'isi';
 
 export function AppShell() {
@@ -50,6 +52,7 @@ export function AppShell() {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const narrow = useMediaQuery(narrowScreen);
+  const crowded = useMediaQuery(crowdedMenu) && !narrow;
   const content = useRef<HTMLElement>(null);
   const userButton = useRef<HTMLButtonElement>(null);
   const [searching, setSearching] = useState(false);
@@ -122,6 +125,7 @@ export function AppShell() {
   };
 
   const modules = me.data === undefined ? [] : modulesFor(me.data);
+  const searchName = `${messages.search.button} ${messages.search.buttonRest}`;
   const here = findPage(modules, pathname);
   const Menu = narrow ? DrawerMenu : TopMenu;
   // A page me may not open still names its tab.
@@ -164,15 +168,21 @@ export function AppShell() {
                       icon={<MagnifyingGlassIcon aria-hidden />}
                       aria-haspopup="dialog"
                       aria-keyshortcuts={searchKeys().aria}
+                      // With its words gone, the icon keeps them as its name.
+                      {...(crowded && { 'aria-label': searchName, title: searchName })}
                       onClick={handleSearchClick}
                     >
-                      <span className={styles.searchWords}>
-                        {messages.search.button}{' '}
-                        <span className={styles.searchRest}>{messages.search.buttonRest}</span>
-                      </span>
-                      <Typography.Text keyboard className={styles.searchKeys ?? ''}>
-                        {searchKeys().label}
-                      </Typography.Text>
+                      {crowded ? null : (
+                        <span>
+                          {messages.search.button}{' '}
+                          <span className={styles.searchRest}>{messages.search.buttonRest}</span>
+                        </span>
+                      )}
+                      {crowded ? null : (
+                        <Typography.Text keyboard className={styles.searchKeys ?? ''}>
+                          {searchKeys().label}
+                        </Typography.Text>
+                      )}
                     </Button>
                     <Button
                       type="text"
