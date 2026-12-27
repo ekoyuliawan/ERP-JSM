@@ -1992,6 +1992,351 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/ap-bills:
+    get:
+      operationId: listAPBills
+      summary: Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu
+      x-required-permission: ap_bill.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: vendor_id
+          in: query
+          description: Hanya Tagihan Vendor Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: bill_date_from
+          in: query
+          description: Tanggal tagihan paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: bill_date_to
+          in: query
+          description: Tanggal tagihan paling akhir yang ikut (inklusif); tidak boleh sebelum bill_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Tagihan Vendor beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBillPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createAPBill
+      summary: Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Mata uangnya Base Currency dengan kurs 1. Jumlah, DPP Nilai Lain, PPN, PPh 23 (dua kali tarif
+        untuk Vendor tanpa NPWP), dan total dihitung server. Kode Pajak ber-PPN ditolak bagi Vendor
+        bukan PKP. No. tagihan Vendor yang sama dengan Draf lain diterima dan hanya diperingatkan.
+      x-required-permission: ap_bill.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/APBillInput"
+      responses:
+        "201":
+          description: Tagihan Vendor DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/ap-bills/form-options:
+    get:
+      operationId: getAPBillFormOptions
+      summary: Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
+      x-required-permission: ap_bill.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Tagihan Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBillFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/ap-bills/filter-options:
+    get:
+      operationId: getAPBillFilterOptions
+      summary: Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
+      x-required-permission: ap_bill.read
+      responses:
+        "200":
+          description: Pilihan filter daftar Tagihan Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBillFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/ap-bills/{apBillId}:
+    get:
+      operationId: getAPBill
+      summary: Detail satu Tagihan Vendor beserta barisnya dan totalnya
+      x-required-permission: ap_bill.read
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      responses:
+        "200":
+          description: Tagihan Vendor yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateAPBill
+      summary: Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
+      x-required-permission: ap_bill.create
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateAPBillRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteAPBill
+      summary: Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: ap_bill.create
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Tagihan Vendor yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Tagihan Vendor dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/ap-bills/{apBillId}/submit:
+    post:
+      operationId: submitAPBill
+      summary: Mengajukan Tagihan Vendor DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi: PPh 23 dihitung ulang dari Vendor saat ini, identitas Vendor dan Termin
+        pembayarannya dibekukan, lalu diperiksa Vendor aktif, Akun yang boleh dipakai baris, Kode Pajak
+        (tanpa PPN bagi Vendor bukan PKP), Pusat Biaya, minimal satu baris, Total tagihan > 0, Utang ke
+        Vendor >= 0, No. tagihan Vendor belum dipakai tagihan yang diajukan atau diposting, pemetaan yang
+        barisnya bernilai, dan seluruh aturan Posting Engine. Semua pelanggaran dijawab sekaligus.
+      x-required-permission: ap_bill.submit
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/ap-bills/{apBillId}/post:
+    post:
+      operationId: postAPBill
+      summary: Memposting Tagihan Vendor SUBMITTED ke buku besar
+      description: >
+        Semua pemeriksaan Ajukan diulang atas data yang dibekukan, tagihan mendapat nomor
+        `TV/{YYYY}/{MM}/{SEQ:4}` menurut tanggal pembukuan, lalu Entri Jurnal pada tanggal pembukuan:
+        Debit Akun tiap baris, Debit PPN Masukan, Kredit Utang PPh 23, Kredit Utang Usaha sebesar Utang ke
+        Vendor. Baris bernilai 0 dihilangkan dan pemetaannya hanya wajib bila barisnya bernilai.
+      x-required-permission: ap_bill.post
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/ap-bills/{apBillId}/void:
+    post:
+      operationId: voidAPBill
+      summary: Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
+      description: >
+        Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan
+        menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari
+        tanggal pembukuan; alasan wajib.
+      x-required-permission: ap_bill.void
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/ap-bills/{apBillId}/return-to-draft:
+    post:
+      operationId: returnAPBillToDraft
+      summary: Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `ap_bill.submit` atau `ap_bill.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+      x-required-permission: [ap_bill.submit, ap_bill.post]
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Tagihan Vendor yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBill"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/opening-receivables:
     get:
       operationId: listOpeningReceivables
@@ -5483,6 +5828,13 @@ components:
       schema:
         type: string
         format: date
+    APBillId:
+      name: apBillId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SalesInvoiceId:
       name: salesInvoiceId
       in: path
@@ -5633,6 +5985,11 @@ components:
         - sales_invoice.submit
         - sales_invoice.post
         - sales_invoice.void
+        - ap_bill.create
+        - ap_bill.read
+        - ap_bill.submit
+        - ap_bill.post
+        - ap_bill.void
         - opening_receivable.create
         - opening_receivable.read
         - opening_receivable.submit
@@ -5725,6 +6082,11 @@ components:
         - PermissionSalesInvoiceSubmit
         - PermissionSalesInvoicePost
         - PermissionSalesInvoiceVoid
+        - PermissionAPBillCreate
+        - PermissionAPBillRead
+        - PermissionAPBillSubmit
+        - PermissionAPBillPost
+        - PermissionAPBillVoid
         - PermissionOpeningReceivableCreate
         - PermissionOpeningReceivableRead
         - PermissionOpeningReceivableSubmit
@@ -7338,6 +7700,351 @@ components:
           type: string
         name:
           type: string
+    APBillLineInput:
+      type: object
+      required: [description, account_id, quantity, unit_price]
+      properties:
+        description:
+          type: string
+        account_id:
+          description: Akun Detail aktif bertipe Beban, Aset, atau Liabilitas
+          type: string
+          format: uuid
+        quantity:
+          description: Lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        unit_price:
+          description: 0 atau lebih
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code_id:
+          description: Kosong untuk baris tanpa PPN dan PPh 23
+          type: string
+          format: uuid
+        cost_center_id:
+          type: string
+          format: uuid
+    APBillInput:
+      description: >
+        Header dan seluruh baris Tagihan Vendor. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`.
+      type: object
+      required: [vendor_id, vendor_bill_number, bill_date, posting_date, due_date, lines]
+      properties:
+        vendor_id:
+          type: string
+          format: uuid
+        vendor_bill_number:
+          description: Nomor tagihan dari Vendor
+          type: string
+        bill_date:
+          description: Tanggal tagihan Vendor, dasar jatuh tempo
+          type: string
+          format: date
+        posting_date:
+          description: Tanggal pembukuan; tidak lebih awal dari bill_date
+          type: string
+          format: date
+        due_date:
+          description: Tidak boleh lebih awal dari bill_date
+          type: string
+          format: date
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillLineInput"
+    UpdateAPBillRequest:
+      allOf:
+        - $ref: "#/components/schemas/APBillInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Tagihan Vendor yang sedang diubah"
+              type: integer
+    APBillLine:
+      type: object
+      additionalProperties: false
+      required: [line_no, description, account, quantity, unit_price, amount, dpp_amount, ppn_amount, pph23_amount]
+      properties:
+        line_no:
+          type: integer
+        description:
+          type: string
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        quantity:
+          $ref: "#/components/schemas/Decimal4"
+        unit_price:
+          $ref: "#/components/schemas/Decimal4"
+        amount:
+          description: Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code:
+          $ref: "#/components/schemas/TaxCodeRef"
+        dpp_amount:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          description: PPh 23 yang dipotong dari Vendor atas baris ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+    VendorRef:
+      type: object
+      additionalProperties: false
+      required: [id, code, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+    BilledVendor:
+      description: >
+        Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang
+        dibekukan sejak diajukan.
+      type: object
+      additionalProperties: false
+      required: [name, vendor_type, is_pkp, payment_term]
+      properties:
+        name:
+          type: string
+        vendor_type:
+          $ref: "#/components/schemas/VendorType"
+        npwp:
+          type: string
+        nitku:
+          type: string
+        is_pkp:
+          type: boolean
+        payment_term:
+          $ref: "#/components/schemas/InvoicePaymentTerm"
+    APBillRef:
+      description: Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+    BillableVendor:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, vendor_type, is_pkp, payment_term]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        vendor_type:
+          $ref: "#/components/schemas/VendorType"
+        npwp:
+          description: Tanpa NPWP, PPh 23 dipotong dua kali tarif
+          type: string
+        nitku:
+          type: string
+        is_pkp:
+          description: Vendor bukan PKP tidak dapat dikenai PPN
+          type: boolean
+        payment_term:
+          description: Jatuh tempo awal = tanggal tagihan + Net hari
+          allOf:
+            - $ref: "#/components/schemas/PaymentTermRef"
+    APBillFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, vendors, accounts, tax_codes, cost_centers]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        vendors:
+          description: Vendor aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/BillableVendor"
+        accounts:
+          description: >-
+            Akun Detail aktif yang boleh didebit baris tagihan (Beban, Aset, atau Liabilitas, bukan akun
+            kontrol, Akun Rekening Kas/Bank, PPN Masukan, atau Utang PPh 23), urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        tax_codes:
+          description: Kode Pajak aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceTaxCode"
+        cost_centers:
+          description: Pusat Biaya aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
+    APBillSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, vendor, vendor_bill_number, bill_date, posting_date, due_date, currency, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        vendor_bill_number:
+          type: string
+        bill_date:
+          type: string
+          format: date
+        posting_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          description: Total tagihan (nilai baris + PPN)
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    APBillPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillSummary"
+        total:
+          description: Jumlah seluruh Tagihan Vendor yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    APBillFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [vendors]
+      properties:
+        vendors:
+          description: Semua Vendor, aktif atau tidak, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorRef"
+    APBill:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - draft_code
+        - status
+        - vendor
+        - vendor_bill_number
+        - bill_date
+        - posting_date
+        - due_date
+        - currency
+        - exchange_rate
+        - lines
+        - subtotal
+        - total_dpp
+        - total_ppn
+        - total
+        - total_pph23
+        - net_payable
+        - billed_vendor
+        - duplicates
+        - version
+        - trail
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        vendor_bill_number:
+          type: string
+        bill_date:
+          type: string
+          format: date
+        posting_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillLine"
+        subtotal:
+          description: Σ Jumlah baris
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_dpp:
+          $ref: "#/components/schemas/Decimal4"
+        total_ppn:
+          $ref: "#/components/schemas/Decimal4"
+        total:
+          description: Total tagihan = Subtotal + Total PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_pph23:
+          description: PPh 23 yang dipotong dari Vendor
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_payable:
+          description: Utang ke Vendor = Total tagihan - PPh 23
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        billed_vendor:
+          $ref: "#/components/schemas/BilledVendor"
+        duplicates:
+          description: Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillRef"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
     SalesInvoiceLineInput:
       type: object
       required: [item_id, description, quantity, unit_price]
@@ -7712,7 +8419,8 @@ components:
         Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat
         Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari.
         Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur
-        tanpa diskon.
+        tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan
+        yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan.
       type: object
       additionalProperties: false
       required: [net_days]
@@ -9693,7 +10401,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -9703,6 +10411,8 @@ components:
             - PendingDocumentTypeCashTransfer
             - PendingDocumentTypeCustomerPayment
             - PendingDocumentTypeCreditNote
+            - PendingDocumentTypeCustomerRefund
+            - PendingDocumentTypeAPBill
         count:
           type: integer
           format: int64

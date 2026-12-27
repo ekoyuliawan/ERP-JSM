@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { vectors, type vectorLine } from '../test/taxVectors';
-import { documentTotals, previewLine, priceLine, type TaxRule } from './lineTax';
+import { documentTotals, forPayee, previewLine, priceLine, type TaxRule } from './lineTax';
 
 function ruleOf(name: string | null): TaxRule | null {
   if (name === null) {
@@ -23,7 +23,9 @@ function ruleOf(name: string | null): TaxRule | null {
 const IDR = { code: vectors.currency_code, minor_unit: vectors.minor_unit };
 
 function priced(line: z.infer<typeof vectorLine>) {
-  return priceLine(line.quantity, line.unit_price, ruleOf(line.rule), IDR);
+  const rule = ruleOf(line.rule);
+  const withheld = rule === null ? null : forPayee(rule, line.without_npwp !== true);
+  return priceLine(line.quantity, line.unit_price, withheld, IDR);
 }
 
 describe('harga baris pajak', () => {

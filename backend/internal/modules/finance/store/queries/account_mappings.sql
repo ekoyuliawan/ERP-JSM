@@ -58,3 +58,17 @@ FROM fin_account_mappings
 WHERE code = ANY(@codes::text[])
 ORDER BY code
 FOR SHARE;
+
+-- name: MappingsOfAccounts :many
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE account_id = ANY(@account_ids::uuid[])
+ORDER BY code;
+
+-- name: LockMappingsOfAccounts :many
+-- FOR SHARE: none is remapped while a document checked against it is submitted or posted.
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE account_id = ANY(@account_ids::uuid[])
+ORDER BY code
+FOR SHARE;

@@ -1,4 +1,4 @@
-// Package procurement is the Procure-to-Pay module: Vendors and, later, AP Bills and Vendor
+// Package procurement is the Procure-to-Pay module: Vendors, AP Bills and, later, Vendor
 // Payments (GLOSSARY: Procurement / P2P). It reaches core and finance only through their Service,
 // and never imports sales.
 package procurement
@@ -27,6 +27,27 @@ type Service interface {
 	UpdateVendor(ctx context.Context, by uuid.UUID, id uuid.UUID, change VendorChange) (Vendor, error)
 	// VendorFormOptions lists what a Vendor form may choose: the active Payment Terms.
 	VendorFormOptions(ctx context.Context) (VendorFormOptions, error)
+	// AllVendors lists every Vendor, active or not, ordered by code.
+	AllVendors(ctx context.Context) ([]VendorRef, error)
+
+	// APBills lists the AP Bills matching filter, newest bill date first, one page at a time.
+	APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error)
+	// APBill reads one AP Bill with its lines.
+	APBill(ctx context.Context, id uuid.UUID) (APBill, error)
+	// APBillFormOptions lists what an AP Bill form may choose.
+	APBillFormOptions(ctx context.Context) (APBillFormOptions, error)
+	// CreateAPBill saves a new DRAFT.
+	CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error)
+	// UpdateAPBill replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
+	UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error)
+	// DeleteAPBill deletes a DRAFT at version.
+	DeleteAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitAPBill, ReturnAPBillToDraft, PostAPBill and VoidAPBill move a bill along its Document
+	// Status (finance.SourceDocumentLifecycle).
+	SubmitAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
+	ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
+	PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
+	VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
 }
 
 var ErrVendorNotFound = core.NotFound("vendor tidak ditemukan")

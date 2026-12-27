@@ -1,0 +1,251 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
+)
+
+func (s *Server) CreateAPBill(ctx context.Context, request gen.CreateAPBillRequestObject) (gen.CreateAPBillResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.procurement.CreateAPBill(ctx, user.ID, apBillDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateAPBill201JSONResponse(toAPBill(created)), nil
+}
+
+func (s *Server) GetAPBill(ctx context.Context, request gen.GetAPBillRequestObject) (gen.GetAPBillResponseObject, error) {
+	bill, err := s.procurement.APBill(ctx, request.ApBillId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetAPBill200JSONResponse(toAPBill(bill)), nil
+}
+
+func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillRequestObject) (gen.UpdateAPBillResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := apBillDraftOf(gen.APBillInput{
+		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
+		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines,
+	})
+	updated, err := s.procurement.UpdateAPBill(ctx, user.ID, request.ApBillId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateAPBill200JSONResponse(toAPBill(updated)), nil
+}
+
+func (s *Server) DeleteAPBill(ctx context.Context, request gen.DeleteAPBillRequestObject) (gen.DeleteAPBillResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.procurement.DeleteAPBill(ctx, user.ID, request.ApBillId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteAPBill204Response{}, nil
+}
+
+func (s *Server) SubmitAPBill(ctx context.Context, request gen.SubmitAPBillRequestObject) (gen.SubmitAPBillResponseObject, error) {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.SubmitAPBill, func(b procurement.APBill) gen.SubmitAPBillResponseObject {
+		return gen.SubmitAPBill200JSONResponse(toAPBill(b))
+	})
+}
+
+func (s *Server) ReturnAPBillToDraft(ctx context.Context, request gen.ReturnAPBillToDraftRequestObject) (gen.ReturnAPBillToDraftResponseObject, error) {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.ReturnAPBillToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
+		return gen.ReturnAPBillToDraft200JSONResponse(toAPBill(b))
+	})
+}
+
+func (s *Server) PostAPBill(ctx context.Context, request gen.PostAPBillRequestObject) (gen.PostAPBillResponseObject, error) {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.PostAPBill, func(b procurement.APBill) gen.PostAPBillResponseObject {
+		return gen.PostAPBill200JSONResponse(toAPBill(b))
+	})
+}
+
+func (s *Server) VoidAPBill(ctx context.Context, request gen.VoidAPBillRequestObject) (gen.VoidAPBillResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.procurement.VoidAPBill(ctx, user.ID, request.ApBillId, request.Body.Version, finance.DocumentVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidAPBill200JSONResponse(toAPBill(voided)), nil
+}
+
+func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequestObject) (gen.ListAPBillsResponseObject, error) {
+	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	params := request.Params
+	page, err := s.procurement.APBills(ctx, procurement.APBillFilter{
+		VendorID:     params.VendorId,
+		Status:       documentStatusOf(params.Status),
+		BillDateFrom: dateOf(params.BillDateFrom),
+		BillDateTo:   dateOf(params.BillDateTo),
+		DueDateFrom:  dateOf(params.DueDateFrom),
+		DueDateTo:    dateOf(params.DueDateTo),
+	}, window)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(page.Items, func(b procurement.APBillSummary) gen.APBillSummary {
+		return gen.APBillSummary{
+			Id:               b.ID,
+			DraftCode:        b.DraftCode,
+			Number:           b.Number,
+			Status:           gen.DocumentStatus(b.Status),
+			Vendor:           toVendorRef(b.Vendor),
+			VendorBillNumber: b.VendorBillNumber,
+			BillDate:         openapi_types.Date{Time: b.BillDate},
+			PostingDate:      openapi_types.Date{Time: b.PostingDate},
+			DueDate:          openapi_types.Date{Time: b.DueDate},
+			Currency:         toCurrency(b.Currency),
+			Total:            b.Total,
+		}
+	})
+	return gen.ListAPBills200JSONResponse{Items: items, Total: int(page.Total)}, nil
+}
+
+func (s *Server) GetAPBillFormOptions(ctx context.Context, _ gen.GetAPBillFormOptionsRequestObject) (gen.GetAPBillFormOptionsResponseObject, error) {
+	options, err := s.procurement.APBillFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetAPBillFormOptions200JSONResponse{
+		Currency: toCurrency(options.Currency),
+		Vendors: mapSlice(options.Vendors, func(v procurement.BillableVendor) gen.BillableVendor {
+			return gen.BillableVendor{
+				Id: v.ID, Code: v.Code, Name: v.Name, VendorType: gen.VendorType(v.Type), Npwp: v.NPWP, Nitku: v.NITKU,
+				IsPkp: v.IsPKP, PaymentTerm: toPaymentTermRef(v.PaymentTerm),
+			}
+		}),
+		Accounts:    mapSlice(options.Accounts, toAccountRef),
+		TaxCodes:    mapSlice(options.TaxCodes, toInvoiceTaxCode),
+		CostCenters: mapSlice(options.CostCenters, toCostCenterRef),
+	}, nil
+}
+
+func (s *Server) GetAPBillFilterOptions(ctx context.Context, _ gen.GetAPBillFilterOptionsRequestObject) (gen.GetAPBillFilterOptionsResponseObject, error) {
+	vendors, err := s.procurement.AllVendors(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetAPBillFilterOptions200JSONResponse{Vendors: mapSlice(vendors, toVendorRef)}, nil
+}
+
+func toVendorRef(v procurement.VendorRef) gen.VendorRef {
+	return gen.VendorRef{Id: v.ID, Code: v.Code, Name: v.Name}
+}
+
+func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
+	return procurement.APBillDraft{
+		VendorID:         body.VendorId,
+		VendorBillNumber: body.VendorBillNumber,
+		BillDate:         body.BillDate.Time,
+		PostingDate:      body.PostingDate.Time,
+		DueDate:          body.DueDate.Time,
+		Notes:            valueOr(body.Notes),
+		Lines: mapSlice(body.Lines, func(l gen.APBillLineInput) procurement.APBillLineInput {
+			return procurement.APBillLineInput{
+				Description:  l.Description,
+				AccountID:    l.AccountId,
+				Quantity:     l.Quantity,
+				UnitPrice:    l.UnitPrice,
+				TaxCodeID:    l.TaxCodeId,
+				CostCenterID: l.CostCenterId,
+			}
+		}),
+	}
+}
+
+func toAPBill(b procurement.APBill) gen.APBill {
+	lines := mapSlice(b.Lines, func(l procurement.APBillLine) gen.APBillLine {
+		line := gen.APBillLine{
+			LineNo:      int(l.LineNo),
+			Description: l.Description,
+			Account:     toAccountRef(l.Account),
+			Quantity:    l.Quantity,
+			UnitPrice:   l.UnitPrice,
+			Amount:      l.Amount,
+			DppAmount:   l.DPPAmount,
+			PpnAmount:   l.PPNAmount,
+			Pph23Amount: l.PPh23Amount,
+		}
+		if l.TaxCode != nil {
+			ref := toTaxCodeRef(*l.TaxCode)
+			line.TaxCode = &ref
+		}
+		if l.CostCenter != nil {
+			ref := toCostCenterRef(*l.CostCenter)
+			line.CostCenter = &ref
+		}
+		return line
+	})
+	return gen.APBill{
+		Id:               b.ID,
+		DraftCode:        b.DraftCode,
+		Number:           b.Number,
+		Status:           gen.DocumentStatus(b.Status),
+		Vendor:           toVendorRef(b.Vendor),
+		VendorBillNumber: b.VendorBillNumber,
+		BillDate:         openapi_types.Date{Time: b.BillDate},
+		PostingDate:      openapi_types.Date{Time: b.PostingDate},
+		DueDate:          openapi_types.Date{Time: b.DueDate},
+		Notes:            optionalString(b.Notes),
+		Currency:         toCurrency(b.Currency),
+		ExchangeRate:     b.ExchangeRate,
+		Lines:            lines,
+		Subtotal:         b.Subtotal,
+		TotalDpp:         b.TotalDPP,
+		TotalPpn:         b.TotalPPN,
+		Total:            b.Total,
+		TotalPph23:       b.TotalPPh23,
+		NetPayable:       b.NetPayable,
+		BilledVendor:     toBilledVendor(b.BilledVendor),
+		Duplicates: mapSlice(b.Duplicates, func(d procurement.APBillRef) gen.APBillRef {
+			return gen.APBillRef{Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status)}
+		}),
+		Version: int(b.Version),
+		Trail:   toDocumentTrail(b.Trail),
+	}
+}
+
+func toBilledVendor(v procurement.BilledVendor) gen.BilledVendor {
+	term := gen.InvoicePaymentTerm{NetDays: int(v.Term.NetDays)}
+	if d := v.Term.Discount; d != nil {
+		days := int(d.Days)
+		term.DiscountPercent, term.DiscountDays = &d.Percent, &days
+		term.DiscountDeadline = &openapi_types.Date{Time: d.Deadline}
+	}
+	return gen.BilledVendor{
+		Name: v.Name, VendorType: gen.VendorType(v.Type), Npwp: v.NPWP, Nitku: v.NITKU, IsPkp: v.IsPKP, PaymentTerm: term,
+	}
+}

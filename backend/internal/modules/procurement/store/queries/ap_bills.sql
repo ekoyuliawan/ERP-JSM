@@ -1,0 +1,203 @@
+-- name: NextAPBillDraftNumber :one
+SELECT nextval('prc_ap_bill_draft_seq')::bigint;
+
+-- name: InsertAPBill :one
+INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
+                          currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23,
+                          created_at, created_by_user_id, updated_at, updated_by_user_id)
+VALUES ('AP_BILL', @draft_code, @vendor_id, @vendor_bill_number, @bill_date, @posting_date, @due_date, sqlc.narg(notes),
+        @currency_code, sqlc.arg(exchange_rate)::numeric,
+        sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
+        sqlc.arg(total)::numeric, sqlc.arg(total_pph23)::numeric,
+        @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertAPBillLine :exec
+INSERT INTO prc_ap_bill_lines (ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id,
+                               dpp_amount, ppn_amount, pph23_amount, cost_center_id)
+VALUES (@ap_bill_id, @line_no, @description, @account_id, sqlc.arg(quantity)::numeric, sqlc.arg(unit_price)::numeric,
+        sqlc.arg(amount)::numeric, sqlc.narg(tax_code_id), sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric,
+        sqlc.arg(pph23_amount)::numeric, sqlc.narg(cost_center_id));
+
+-- name: GetAPBill :one
+-- The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
+SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS current_vendor_name,
+       v.vendor_type AS current_vendor_type, v.npwp AS current_vendor_npwp, v.nitku AS current_vendor_nitku,
+       v.is_pkp AS current_vendor_is_pkp, v.is_active AS vendor_is_active, v.payment_term_id AS current_term_id,
+       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.notes, b.currency_code, b.exchange_rate,
+       b.vendor_name, b.vendor_type, b.vendor_npwp, b.vendor_nitku, b.vendor_is_pkp,
+       b.term_id, b.term_net_days, b.term_discount_percent, b.term_discount_days,
+       b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.version,
+       b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
+       b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
+       b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
+FROM prc_ap_bills b
+JOIN prc_vendors v ON v.id = b.vendor_id
+WHERE b.id = @id AND b.kind = 'AP_BILL';
+
+-- name: ListAPBillLines :many
+SELECT ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id, dpp_amount, ppn_amount,
+       pph23_amount, cost_center_id
+FROM prc_ap_bill_lines
+WHERE ap_bill_id = @ap_bill_id
+ORDER BY line_no;
+
+-- name: ListAPBillsOfVendorNumber :many
+-- The other bills of the Vendor that carry the same number, whatever its case, that are not VOIDED.
+SELECT id, draft_code, number, status
+FROM prc_ap_bills
+WHERE vendor_id = @vendor_id AND lower(vendor_bill_number) = lower(@vendor_bill_number::text)
+  AND status <> 'VOIDED' AND id <> @excluded_id AND kind = 'AP_BILL'
+ORDER BY created_at, id;
+
+-- name: LockAPBill :one
+SELECT status, version, journal_entry_id
+FROM prc_ap_bills
+WHERE id = @id AND kind = 'AP_BILL'
+FOR UPDATE;
+
+-- name: LockVendorToBill :one
+-- FOR SHARE: the Vendor cannot change under a bill being saved, submitted or posted.
+SELECT name, vendor_type, npwp, nitku, is_pkp, is_active, payment_term_id
+FROM prc_vendors
+WHERE id = @id
+FOR SHARE;
+
+-- name: UpdateAPBill :execrows
+UPDATE prc_ap_bills SET
+    vendor_id          = @vendor_id,
+    vendor_bill_number = @vendor_bill_number,
+    bill_date          = @bill_date,
+    posting_date       = @posting_date,
+    due_date           = @due_date,
+    notes              = sqlc.narg(notes),
+    subtotal           = sqlc.arg(subtotal)::numeric,
+    total_dpp          = sqlc.arg(total_dpp)::numeric,
+    total_ppn          = sqlc.arg(total_ppn)::numeric,
+    total              = sqlc.arg(total)::numeric,
+    total_pph23        = sqlc.arg(total_pph23)::numeric,
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteAPBillLines :exec
+-- Lines may only be deleted while their bill is a DRAFT (ADR 0003).
+DELETE FROM prc_ap_bill_lines l
+USING prc_ap_bills b
+WHERE l.ap_bill_id = b.id AND b.id = @ap_bill_id AND b.status = 'DRAFT';
+
+-- name: DeleteAPBill :execrows
+-- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
+DELETE FROM prc_ap_bills
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListAPBills :many
+SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
+       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total
+FROM prc_ap_bills b
+JOIN prc_vendors v ON v.id = b.vendor_id
+WHERE b.kind = 'AP_BILL'
+  AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(bill_date_from)::date IS NULL OR b.bill_date >= sqlc.narg(bill_date_from)::date)
+  AND (sqlc.narg(bill_date_to)::date IS NULL OR b.bill_date <= sqlc.narg(bill_date_to)::date)
+  AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
+  AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date)
+ORDER BY b.bill_date DESC, b.created_at DESC, b.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountAPBills :one
+SELECT count(*)
+FROM prc_ap_bills b
+WHERE b.kind = 'AP_BILL'
+  AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
+  AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(bill_date_from)::date IS NULL OR b.bill_date >= sqlc.narg(bill_date_from)::date)
+  AND (sqlc.narg(bill_date_to)::date IS NULL OR b.bill_date <= sqlc.narg(bill_date_to)::date)
+  AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
+  AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date);
+
+-- name: SetAPBillLinePPh23 :exec
+-- The submit works out PPh 23 again from the Vendor it freezes.
+UPDATE prc_ap_bill_lines SET pph23_amount = sqlc.arg(pph23_amount)::numeric
+WHERE ap_bill_id = @ap_bill_id AND line_no = @line_no;
+
+-- name: FreezeBilledVendor :exec
+-- The Vendor and its Payment Term are frozen on a DRAFT being submitted as they are now, with the
+-- PPh 23 they withhold; the submit's status write follows in the same transaction.
+UPDATE prc_ap_bills SET
+    vendor_name           = sqlc.arg(vendor_name)::text,
+    vendor_type           = sqlc.arg(vendor_type)::text,
+    vendor_npwp           = sqlc.narg(vendor_npwp),
+    vendor_nitku          = sqlc.narg(vendor_nitku),
+    vendor_is_pkp         = sqlc.arg(vendor_is_pkp)::boolean,
+    term_id               = sqlc.arg(term_id)::uuid,
+    term_net_days         = sqlc.arg(term_net_days)::integer,
+    term_discount_percent = sqlc.narg(term_discount_percent)::numeric,
+    term_discount_days    = sqlc.narg(term_discount_days)::integer,
+    total_pph23           = sqlc.arg(total_pph23)::numeric
+WHERE id = @id AND status = 'DRAFT';
+
+-- name: SubmitAPBill :execrows
+UPDATE prc_ap_bills SET
+    status               = 'SUBMITTED',
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnAPBillToDraft :execrows
+-- The frozen Vendor and Payment Term are dropped and taken again on the next submit.
+UPDATE prc_ap_bills SET
+    status                = 'DRAFT',
+    vendor_name           = NULL,
+    vendor_type           = NULL,
+    vendor_npwp           = NULL,
+    vendor_nitku          = NULL,
+    vendor_is_pkp         = NULL,
+    term_id               = NULL,
+    term_net_days         = NULL,
+    term_discount_percent = NULL,
+    term_discount_days    = NULL,
+    submitted_at          = NULL,
+    submitted_by_user_id  = NULL,
+    updated_at            = @now,
+    updated_by_user_id    = @by,
+    version               = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostAPBill :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE prc_ap_bills SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidAPBill :execrows
+-- The bill keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE prc_ap_bills SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedAPBills :one
+-- A SUBMITTED bill waits to be posted on its posting date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM prc_ap_bills
+WHERE kind = 'AP_BILL' AND status = 'SUBMITTED' AND posting_date BETWEEN @from_date AND @to_date;

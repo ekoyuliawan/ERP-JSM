@@ -130,6 +130,14 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 	}
 }
 
+// toInvoiceTaxCode is a Tax Code as a document form previews it.
+func toInvoiceTaxCode(t finance.TaxCodeRef) gen.InvoiceTaxCode {
+	return gen.InvoiceTaxCode{
+		Id: t.ID, Code: t.Code, Name: t.Name,
+		DppNumerator: int(t.DPPNumerator), DppDenominator: int(t.DPPDenominator), PpnRate: t.PPNRate, Pph23Rate: t.PPh23Rate,
+	}
+}
+
 func toTaxInvoice(t *sales.TaxInvoice) *gen.TaxInvoice {
 	if t == nil {
 		return nil
@@ -172,7 +180,6 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 		Currency:    toCurrency(options.Currency),
 		Customers:   make([]gen.InvoiceCustomer, 0, len(options.Customers)),
 		Items:       make([]gen.InvoiceItem, 0, len(options.Items)),
-		TaxCodes:    make([]gen.InvoiceTaxCode, 0, len(options.TaxCodes)),
 		CostCenters: make([]gen.CostCenterRef, 0, len(options.CostCenters)),
 	}
 	for _, c := range options.Customers {
@@ -186,12 +193,7 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 			Id: i.ID, Code: i.Code, Name: i.Name, Unit: i.Unit, DefaultTaxCodeId: i.DefaultTaxCodeID,
 		})
 	}
-	for _, t := range options.TaxCodes {
-		body.TaxCodes = append(body.TaxCodes, gen.InvoiceTaxCode{
-			Id: t.ID, Code: t.Code, Name: t.Name,
-			DppNumerator: int(t.DPPNumerator), DppDenominator: int(t.DPPDenominator), PpnRate: t.PPNRate, Pph23Rate: t.PPh23Rate,
-		})
-	}
+	body.TaxCodes = mapSlice(options.TaxCodes, toInvoiceTaxCode)
 	for _, c := range options.CostCenters {
 		body.CostCenters = append(body.CostCenters, toCostCenterRef(c))
 	}

@@ -31,7 +31,8 @@ func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
 	financeService, err := finance.New(pool, coreService, now, sales.ReceivableSubledger(pool),
 		finance.AnyPaymentTermReferenced(sales.PaymentTermReferenced(pool), procurement.PaymentTermReferenced(pool)),
-		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool), sales.CustomerPaymentDocument(pool), sales.CreditNoteDocument(pool), sales.CustomerRefundDocument(pool))
+		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool), sales.CustomerPaymentDocument(pool), sales.CreditNoteDocument(pool), sales.CustomerRefundDocument(pool),
+		procurement.APBillDocument(pool, coreService))
 	if err != nil {
 		return Modules{}, err
 	}

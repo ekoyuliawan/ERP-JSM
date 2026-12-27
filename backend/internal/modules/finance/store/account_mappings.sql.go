@@ -208,6 +208,40 @@ func (q *Queries) LockMappedAccounts(ctx context.Context, codes []string) ([]Loc
 	return items, nil
 }
 
+const lockMappingsOfAccounts = `-- name: LockMappingsOfAccounts :many
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE account_id = ANY($1::uuid[])
+ORDER BY code
+FOR SHARE
+`
+
+type LockMappingsOfAccountsRow struct {
+	Code      string
+	AccountID uuid.UUID
+}
+
+// FOR SHARE: none is remapped while a document checked against it is submitted or posted.
+func (q *Queries) LockMappingsOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]LockMappingsOfAccountsRow, error) {
+	rows, err := q.db.Query(ctx, lockMappingsOfAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []LockMappingsOfAccountsRow
+	for rows.Next() {
+		var i LockMappingsOfAccountsRow
+		if err := rows.Scan(&i.Code, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const mappedAccount = `-- name: MappedAccount :one
 SELECT a.id, a.code, a.name
 FROM fin_account_mappings m
@@ -245,6 +279,38 @@ func (q *Queries) MappingCodesOfAccount(ctx context.Context, accountID uuid.UUID
 			return nil, err
 		}
 		items = append(items, code)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const mappingsOfAccounts = `-- name: MappingsOfAccounts :many
+SELECT code, account_id
+FROM fin_account_mappings
+WHERE account_id = ANY($1::uuid[])
+ORDER BY code
+`
+
+type MappingsOfAccountsRow struct {
+	Code      string
+	AccountID uuid.UUID
+}
+
+func (q *Queries) MappingsOfAccounts(ctx context.Context, accountIds []uuid.UUID) ([]MappingsOfAccountsRow, error) {
+	rows, err := q.db.Query(ctx, mappingsOfAccounts, accountIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []MappingsOfAccountsRow
+	for rows.Next() {
+		var i MappingsOfAccountsRow
+		if err := rows.Scan(&i.Code, &i.AccountID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

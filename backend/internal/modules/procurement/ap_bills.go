@@ -1,0 +1,837 @@
+package procurement
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+)
+
+var ErrAPBillNotFound = core.NotFound("tagihan vendor tidak ditemukan")
+
+// billLineAccountTypes are the types of the Accounts an AP Bill line may debit (spec #436).
+var billLineAccountTypes = []finance.AccountType{finance.AccountTypeExpense, finance.AccountTypeAsset, finance.AccountTypeLiability}
+
+// VendorRef identifies a Vendor where an AP Bill names it.
+type VendorRef struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+// APBillDraft is what a User fills in for a draft AP Bill, on create and on every change. Lines are
+// numbered in the order given.
+type APBillDraft struct {
+	VendorID uuid.UUID
+	// VendorBillNumber is the number on the Vendor's own invoice.
+	VendorBillNumber string
+	BillDate         time.Time
+	PostingDate      time.Time
+	DueDate          time.Time
+	Notes            string
+	Lines            []APBillLineInput
+}
+
+type APBillLineInput struct {
+	Description string
+	AccountID   uuid.UUID
+	Quantity    decimal.Decimal
+	UnitPrice   decimal.Decimal
+	// TaxCodeID is nil for a line that bears neither PPN nor PPh 23.
+	TaxCodeID    *uuid.UUID
+	CostCenterID *uuid.UUID
+}
+
+// APBill is an AP Bill (GLOSSARY: AP Bill, label Tagihan Vendor) with every amount as the server
+// worked it out.
+type APBill struct {
+	ID        uuid.UUID
+	DraftCode string
+	// Number is nil until the bill is POSTED.
+	Number *string
+	// Status is DRAFT → SUBMITTED → POSTED → VOIDED; only a DRAFT may be changed or deleted.
+	Status           finance.DocumentStatus
+	Vendor           VendorRef
+	VendorBillNumber string
+	BillDate         time.Time
+	PostingDate      time.Time
+	DueDate          time.Time
+	Notes            string
+	Currency         finance.Currency
+	ExchangeRate     decimal.Decimal
+	Lines            []APBillLine
+	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, Total (Total tagihan)
+	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, and NetPayable (Utang ke Vendor) Total less
+	// TotalPPh23.
+	Subtotal   decimal.Decimal
+	TotalDPP   decimal.Decimal
+	TotalPPN   decimal.Decimal
+	Total      decimal.Decimal
+	TotalPPh23 decimal.Decimal
+	NetPayable decimal.Decimal
+	// BilledVendor is the Vendor as the bill names it: as it is now while the bill is a DRAFT, and
+	// as frozen once submitted.
+	BilledVendor BilledVendor
+	// Duplicates are the other bills of the Vendor with the same number, so a DRAFT can be warned
+	// about them; empty for any other status.
+	Duplicates []APBillRef
+	Version    int32
+	Trail      finance.DocumentTrail
+}
+
+// BilledVendor is the Vendor and Payment Term a bill is worked out from.
+type BilledVendor struct {
+	Name  string
+	Type  VendorType
+	NPWP  *string
+	NITKU *string
+	IsPKP bool
+	Term  BillTerm
+}
+
+// BillTerm is the Payment Term of a bill: the due date a bill starts from is the bill date plus
+// NetDays, and Discount is what paying early takes off.
+type BillTerm struct {
+	NetDays int32
+	// Discount is nil when the term has none.
+	Discount *BillDiscount
+}
+
+// BillDiscount is Percent off when paid by Deadline, the bill date plus Days.
+type BillDiscount struct {
+	Percent  decimal.Decimal
+	Days     int32
+	Deadline time.Time
+}
+
+// APBillRef names another AP Bill.
+type APBillRef struct {
+	ID        uuid.UUID
+	DraftCode string
+	Number    *string
+	Status    finance.DocumentStatus
+}
+
+type APBillLine struct {
+	LineNo      int32
+	Description string
+	Account     finance.AccountRef
+	Quantity    decimal.Decimal
+	UnitPrice   decimal.Decimal
+	// Amount is Quantity × UnitPrice rounded half-up to the currency's minor unit.
+	Amount      decimal.Decimal
+	TaxCode     *finance.TaxCodeRef
+	DPPAmount   decimal.Decimal
+	PPNAmount   decimal.Decimal
+	PPh23Amount decimal.Decimal
+	CostCenter  *core.CostCenterRef
+}
+
+func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error) {
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency)
+		if err != nil {
+			return err
+		}
+		n, err := q.NextAPBillDraftNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		id, err = q.InsertAPBill(ctx, store.InsertAPBillParams{
+			DraftCode:        finance.DraftCode(n),
+			VendorID:         draft.VendorID,
+			VendorBillNumber: draft.VendorBillNumber,
+			BillDate:         draft.BillDate,
+			PostingDate:      draft.PostingDate,
+			DueDate:          draft.DueDate,
+			Notes:            core.OptionalText(draft.Notes),
+			CurrencyCode:     currency.Code,
+			ExchangeRate:     currency.ExchangeRate,
+			Subtotal:         priced.totals.Subtotal,
+			TotalDpp:         priced.totals.TotalDPP,
+			TotalPpn:         priced.totals.TotalPPN,
+			Total:            priced.totals.Total,
+			TotalPph23:       priced.totals.EstimatedPPh23,
+			Now:              s.now(),
+			By:               by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert ap bill: %w", err)
+		}
+		return insertAPBillLines(ctx, q, id, priced.lines)
+	})
+	if err != nil {
+		return APBill{}, fmt.Errorf("create ap bill: %w", err)
+	}
+	return s.APBill(ctx, id)
+}
+
+func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error) {
+	// The draft is priced once the bill is locked at its current version, so a stale edit is a
+	// version conflict before anything it holds is.
+	err := s.finance.UpdateDraft(ctx, by, apBillRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency)
+		if err != nil {
+			return 0, err
+		}
+		rows, err := q.UpdateAPBill(ctx, store.UpdateAPBillParams{
+			ID:               id,
+			Version:          w.Version,
+			VendorID:         draft.VendorID,
+			VendorBillNumber: draft.VendorBillNumber,
+			BillDate:         draft.BillDate,
+			PostingDate:      draft.PostingDate,
+			DueDate:          draft.DueDate,
+			Notes:            core.OptionalText(draft.Notes),
+			Subtotal:         priced.totals.Subtotal,
+			TotalDpp:         priced.totals.TotalDPP,
+			TotalPpn:         priced.totals.TotalPPN,
+			Total:            priced.totals.Total,
+			TotalPph23:       priced.totals.EstimatedPPh23,
+			Now:              w.At,
+			By:               w.By,
+		})
+		if err != nil || rows != 1 {
+			// The lifecycle reads any row count but one as a version conflict.
+			return rows, err
+		}
+		if err := q.DeleteAPBillLines(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete ap bill lines: %w", err)
+		}
+		return rows, insertAPBillLines(ctx, q, id, priced.lines)
+	})
+	return s.apBillAfter(ctx, id, err)
+}
+
+func insertAPBillLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertAPBillLineParams) error {
+	for _, l := range lines {
+		l.ApBillID = id
+		if err := q.InsertAPBillLine(ctx, l); err != nil {
+			return fmt.Errorf("insert ap bill line %d: %w", l.LineNo, err)
+		}
+	}
+	return nil
+}
+
+// pricedAPBill is a draft as it is stored: its lines, and the totals its header carries.
+// totals.EstimatedPPh23 is what the bill withholds from its Vendor.
+type pricedAPBill struct {
+	lines  []store.InsertAPBillLineParams
+	totals finance.DocumentTotals
+}
+
+// priceAPBill trims draft, rejects what no draft may hold with every problem at once, and works
+// out each line as it is stored: its amount, DPP, PPN and the PPh 23 withheld from the Vendor, twice
+// the rate from one without NPWP. Whether the Accounts, Tax Codes and Cost Centers are still fit
+// for the bill waits for submit.
+func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency) (pricedAPBill, error) {
+	var fields []core.FieldError
+	draft.VendorBillNumber, draft.Notes = strings.TrimSpace(draft.VendorBillNumber), strings.TrimSpace(draft.Notes)
+	if draft.VendorBillNumber == "" {
+		fields = append(fields, core.FieldError{Field: "vendor_bill_number", Message: "wajib diisi"})
+	}
+	fields = core.AppendTooLong(fields, "vendor_bill_number", draft.VendorBillNumber, core.MaxShortText)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+		return pricedAPBill{}, &core.ValidationError{Fields: fields}
+	}
+	fields = append(fields, billDateViolations(*draft)...)
+
+	// hasNPWP and isPKP stay true for a Vendor not found, so one mistake is not told twice.
+	hasNPWP, isPKP := true, true
+	switch vendor, err := s.q.WithTx(tx).LockVendorToBill(ctx, draft.VendorID); {
+	case errors.Is(err, pgx.ErrNoRows):
+		fields = append(fields, core.FieldError{Field: "vendor_id", Message: "harus Vendor yang terdaftar"})
+	case err != nil:
+		return pricedAPBill{}, fmt.Errorf("lock vendor: %w", err)
+	default:
+		hasNPWP, isPKP = vendor.Npwp != nil, vendor.IsPkp
+		if !vendor.IsActive {
+			fields = append(fields, core.FieldError{Field: "vendor_id", Message: "harus Vendor yang aktif"})
+		}
+	}
+
+	refs, err := s.lockBillLineRefs(ctx, tx, draft.Lines)
+	if err != nil {
+		return pricedAPBill{}, err
+	}
+	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
+	for _, l := range draft.Lines {
+		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+		if l.TaxCodeID != nil {
+			if taxCode, found := refs.taxCodes[*l.TaxCodeID]; found {
+				rule := taxCode.ForPayee(hasNPWP)
+				line.Tax = &rule
+			}
+		}
+		pricing = append(pricing, line)
+	}
+	priced := finance.PriceLines(pricing, currency)
+	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines)), totals: priced.Totals}
+	for i, l := range draft.Lines {
+		l.Description = strings.TrimSpace(l.Description)
+		at := func(field string) string { return lineField(i, field) }
+		if l.Description == "" {
+			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
+		} else {
+			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
+		}
+		if _, found := refs.accounts[l.AccountID]; !found {
+			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "harus Akun yang terdaftar"})
+		}
+		fields = append(fields, priced.LineViolations(i)...)
+		if l.TaxCodeID != nil {
+			switch {
+			case pricing[i].Tax == nil:
+				fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
+			case !isPKP && pricing[i].Tax.PPNRate.IsPositive():
+				fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: notPKPMessage})
+			}
+		}
+		if l.CostCenterID != nil {
+			if _, found := refs.costCenters[*l.CostCenterID]; !found {
+				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
+			}
+		}
+		out.lines = append(out.lines, store.InsertAPBillLineParams{
+			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  l.Description,
+			AccountID:    l.AccountID,
+			Quantity:     l.Quantity,
+			UnitPrice:    l.UnitPrice,
+			Amount:       priced.Lines[i].Amount,
+			TaxCodeID:    l.TaxCodeID,
+			DppAmount:    priced.Lines[i].DPP,
+			PpnAmount:    priced.Lines[i].PPN,
+			Pph23Amount:  priced.Lines[i].PPh23,
+			CostCenterID: l.CostCenterID,
+		})
+	}
+	if len(fields) > 0 {
+		return pricedAPBill{}, &core.ValidationError{Fields: fields}
+	}
+	return out, nil
+}
+
+// notPKPMessage refuses a Tax Code with PPN on a line of a Vendor who is not PKP.
+const notPKPMessage = "Vendor bukan PKP tidak memungut PPN; pilih Kode Pajak tanpa PPN"
+
+func billDateViolations(draft APBillDraft) []core.FieldError {
+	var fields []core.FieldError
+	if draft.BillDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "bill_date", Message: "wajib diisi"})
+	}
+	for _, d := range []struct {
+		field string
+		date  time.Time
+	}{{"posting_date", draft.PostingDate}, {"due_date", draft.DueDate}} {
+		switch {
+		case d.date.IsZero():
+			fields = append(fields, core.FieldError{Field: d.field, Message: "wajib diisi"})
+		case !draft.BillDate.IsZero() && d.date.Before(draft.BillDate):
+			fields = append(fields, core.FieldError{Field: d.field, Message: "tidak boleh lebih awal dari tanggal tagihan"})
+		}
+	}
+	return fields
+}
+
+// billLineRefs is what the lines of a draft name, as they exist now, locked until tx ends. Ids of
+// nothing are absent.
+type billLineRefs struct {
+	accounts    map[uuid.UUID]finance.PostingAccountRef
+	taxCodes    map[uuid.UUID]finance.TaxCodeRef
+	costCenters map[uuid.UUID]core.CostCenterRef
+}
+
+func (s *service) lockBillLineRefs(ctx context.Context, tx pgx.Tx, lines []APBillLineInput) (billLineRefs, error) {
+	var accountIDs, taxCodeIDs, costCenterIDs []uuid.UUID
+	for _, l := range lines {
+		accountIDs = append(accountIDs, l.AccountID)
+		if l.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
+		}
+		if l.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+		}
+	}
+	var (
+		refs billLineRefs
+		err  error
+	)
+	if refs.accounts, err = s.finance.LockPostingAccountRefs(ctx, tx, accountIDs); err != nil {
+		return refs, fmt.Errorf("resolve accounts: %w", err)
+	}
+	if refs.taxCodes, err = s.finance.LockTaxCodeRefs(ctx, tx, taxCodeIDs); err != nil {
+		return refs, fmt.Errorf("resolve tax codes: %w", err)
+	}
+	if refs.costCenters, err = s.core.LockCostCenterRefs(ctx, tx, costCenterIDs); err != nil {
+		return refs, fmt.Errorf("resolve cost centers: %w", err)
+	}
+	return refs, nil
+}
+
+// lineField names field of the bill line at index i, e.g. "lines.2.account_id".
+func lineField(i int, field string) string {
+	return fmt.Sprintf("lines.%d.%s", i, field)
+}
+
+func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
+	var (
+		row        store.GetAPBillRow
+		rows       []store.ListAPBillLinesRow
+		duplicates []store.ListAPBillsOfVendorNumberRow
+		trail      finance.DocumentTrail
+	)
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		row, err = q.GetAPBill(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrAPBillNotFound
+		}
+		if err != nil {
+			return fmt.Errorf("read ap bill: %w", err)
+		}
+		if rows, err = billLines(ctx, q, id); err != nil {
+			return err
+		}
+		if row.Status == string(finance.DocumentDraft) {
+			duplicates, err = q.ListAPBillsOfVendorNumber(ctx, store.ListAPBillsOfVendorNumberParams{
+				VendorID: row.VendorID, VendorBillNumber: row.VendorBillNumber, ExcludedID: id,
+			})
+			if err != nil {
+				return fmt.Errorf("read the bills with the same number: %w", err)
+			}
+		}
+		if trail, err = s.finance.DocumentTrail(ctx, tx, apBillTrailRecord(row)); err != nil {
+			return fmt.Errorf("read ap bill trail: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return APBill{}, err
+	}
+	billed, err := s.billedVendorOf(ctx, row)
+	if err != nil {
+		return APBill{}, err
+	}
+	lines, err := s.toAPBillLines(ctx, rows)
+	if err != nil {
+		return APBill{}, err
+	}
+	currency, err := finance.CurrencyOf(row.CurrencyCode)
+	if err != nil {
+		return APBill{}, err
+	}
+	withheld := row.TotalPph23
+	// A DRAFT withholds what the Vendor's NPWP says now, not what it said when the draft was saved.
+	if row.Status == string(finance.DocumentDraft) {
+		withheld = decimal.Zero
+		for i := range lines {
+			if lines[i].TaxCode != nil {
+				lines[i].PPh23Amount = lines[i].TaxCode.ForPayee(billed.NPWP != nil).EstimatePPh23(lines[i].Amount, currency)
+			}
+			withheld = withheld.Add(lines[i].PPh23Amount)
+		}
+	}
+	bill := APBill{
+		ID:               row.ID,
+		DraftCode:        row.DraftCode,
+		Number:           row.Number,
+		Status:           finance.DocumentStatus(row.Status),
+		Vendor:           VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: billed.Name},
+		VendorBillNumber: row.VendorBillNumber,
+		BillDate:         row.BillDate,
+		PostingDate:      row.PostingDate,
+		DueDate:          row.DueDate,
+		Notes:            textOf(row.Notes),
+		Currency:         currency,
+		ExchangeRate:     row.ExchangeRate,
+		Lines:            lines,
+		Subtotal:         row.Subtotal,
+		TotalDPP:         row.TotalDpp,
+		TotalPPN:         row.TotalPpn,
+		Total:            row.Total,
+		TotalPPh23:       withheld,
+		NetPayable:       row.Total.Sub(withheld),
+		BilledVendor:     billed,
+		Version:          row.Version,
+		Trail:            trail,
+	}
+	for _, d := range duplicates {
+		bill.Duplicates = append(bill.Duplicates, APBillRef{ID: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: finance.DocumentStatus(d.Status)})
+	}
+	return bill, nil
+}
+
+func billLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.ListAPBillLinesRow, error) {
+	rows, err := q.ListAPBillLines(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read ap bill lines: %w", err)
+	}
+	return rows, nil
+}
+
+// billedVendorOf is the Vendor the bill is worked out from: as frozen on it, or as it is now while
+// it is a DRAFT.
+func (s *service) billedVendorOf(ctx context.Context, row store.GetAPBillRow) (BilledVendor, error) {
+	if row.Status != string(finance.DocumentDraft) {
+		return frozenVendorOf(row), nil
+	}
+	terms, err := finance.HeldPaymentTerms(ctx, s.finance, []uuid.UUID{row.CurrentTermID})
+	if err != nil {
+		return BilledVendor{}, err
+	}
+	return BilledVendor{
+		Name: row.CurrentVendorName, Type: VendorType(row.CurrentVendorType), NPWP: row.CurrentVendorNpwp,
+		NITKU: row.CurrentVendorNitku, IsPKP: row.CurrentVendorIsPkp, Term: billTermOf(terms[row.CurrentTermID], row.BillDate),
+	}, nil
+}
+
+func frozenVendorOf(row store.GetAPBillRow) BilledVendor {
+	vendor := BilledVendor{
+		NPWP: row.VendorNpwp, NITKU: row.VendorNitku,
+		Term: BillTerm{NetDays: row.TermNetDays.Int32},
+	}
+	if row.VendorName != nil && row.VendorType != nil && row.VendorIsPkp != nil {
+		vendor.Name, vendor.Type, vendor.IsPKP = *row.VendorName, VendorType(*row.VendorType), *row.VendorIsPkp
+	}
+	if row.TermDiscountPercent.Valid && row.TermDiscountDays.Valid {
+		days := row.TermDiscountDays.Int32
+		vendor.Term.Discount = &BillDiscount{
+			Percent: row.TermDiscountPercent.Decimal, Days: days, Deadline: row.BillDate.AddDate(0, 0, int(days)),
+		}
+	}
+	return vendor
+}
+
+func billTermOf(term finance.PaymentTermRef, billDate time.Time) BillTerm {
+	out := BillTerm{NetDays: term.NetDays}
+	if term.Discount != nil {
+		out.Discount = &BillDiscount{
+			Percent: term.Discount.Percent, Days: term.Discount.Days, Deadline: billDate.AddDate(0, 0, int(term.Discount.Days)),
+		}
+	}
+	return out
+}
+
+// toAPBillLines resolves what each line names through core and finance, in one call each.
+func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLinesRow) ([]APBillLine, error) {
+	var accountIDs, taxCodeIDs, costCenterIDs []uuid.UUID
+	for _, row := range rows {
+		accountIDs = append(accountIDs, row.AccountID)
+		if row.TaxCodeID != nil {
+			taxCodeIDs = append(taxCodeIDs, *row.TaxCodeID)
+		}
+		if row.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *row.CostCenterID)
+		}
+	}
+	accounts, err := s.finance.PostingAccountRefs(ctx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve accounts: %w", err)
+	}
+	taxCodes, err := s.finance.TaxCodeRefs(ctx, taxCodeIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve tax codes: %w", err)
+	}
+	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve cost centers: %w", err)
+	}
+	lines := make([]APBillLine, 0, len(rows))
+	for _, row := range rows {
+		l := APBillLine{
+			LineNo:      row.LineNo,
+			Description: row.Description,
+			Account:     accounts[row.AccountID].AccountRef,
+			Quantity:    row.Quantity,
+			UnitPrice:   row.UnitPrice,
+			Amount:      row.Amount,
+			DPPAmount:   row.DppAmount,
+			PPNAmount:   row.PpnAmount,
+			PPh23Amount: row.Pph23Amount,
+		}
+		if row.TaxCodeID != nil {
+			ref := taxCodes[*row.TaxCodeID]
+			l.TaxCode = &ref
+		}
+		if row.CostCenterID != nil {
+			ref := costCenters[*row.CostCenterID]
+			l.CostCenter = &ref
+		}
+		lines = append(lines, l)
+	}
+	return lines, nil
+}
+
+func apBillTrailRecord(row store.GetAPBillRow) finance.DocumentTrailRecord {
+	return finance.DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	}
+}
+
+// textOf is the text of a nullable column, "" for NULL.
+func textOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+// BillableVendor is a Vendor a bill form may choose, with what the form works a bill out from.
+type BillableVendor struct {
+	VendorRef
+	Type  VendorType
+	NPWP  *string
+	NITKU *string
+	// IsPKP false refuses a Tax Code with PPN on every line.
+	IsPKP       bool
+	PaymentTerm finance.PaymentTermRef
+}
+
+// APBillFormOptions is what an AP Bill form may choose: the Base Currency, the active Vendors, the
+// Accounts a line may debit, and the active Tax Codes and Cost Centers, each ordered by code.
+type APBillFormOptions struct {
+	Currency    finance.Currency
+	Vendors     []BillableVendor
+	Accounts    []finance.AccountRef
+	TaxCodes    []finance.TaxCodeRef
+	CostCenters []core.CostCenterRef
+}
+
+func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, error) {
+	// A short read-only tx of its own, so the currency is read the one way a saved bill reads it,
+	// without holding a connection while the other options are read.
+	var currency finance.Currency
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		currency = documentCurrency.Currency
+		return err
+	})
+	if err != nil {
+		return APBillFormOptions{}, fmt.Errorf("bill currency: %w", err)
+	}
+	vendors, err := s.billableVendors(ctx)
+	if err != nil {
+		return APBillFormOptions{}, err
+	}
+	accounts, err := s.billLineAccounts(ctx)
+	if err != nil {
+		return APBillFormOptions{}, err
+	}
+	taxCodes, err := s.finance.ActiveTaxCodes(ctx)
+	if err != nil {
+		return APBillFormOptions{}, fmt.Errorf("list active tax codes: %w", err)
+	}
+	costCenters, err := s.core.ActiveCostCenters(ctx)
+	if err != nil {
+		return APBillFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
+	}
+	return APBillFormOptions{Currency: currency, Vendors: vendors, Accounts: accounts, TaxCodes: taxCodes, CostCenters: costCenters}, nil
+}
+
+func (s *service) billableVendors(ctx context.Context) ([]BillableVendor, error) {
+	rows, err := s.q.ListBillableVendors(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list active vendors: %w", err)
+	}
+	termIDs := make([]uuid.UUID, 0, len(rows))
+	for _, row := range rows {
+		termIDs = append(termIDs, row.PaymentTermID)
+	}
+	terms, err := finance.HeldPaymentTerms(ctx, s.finance, termIDs)
+	if err != nil {
+		return nil, err
+	}
+	vendors := make([]BillableVendor, 0, len(rows))
+	for _, row := range rows {
+		vendors = append(vendors, BillableVendor{
+			VendorRef: VendorRef{ID: row.ID, Code: row.Code, Name: row.Name}, Type: VendorType(row.VendorType),
+			NPWP: row.Npwp, NITKU: row.Nitku, IsPKP: row.IsPkp, PaymentTerm: terms[row.PaymentTermID],
+		})
+	}
+	return vendors, nil
+}
+
+// billLineAccounts are the active Akun Detail a line may debit: the Accounts of an expense, asset
+// or liability that nothing else claims.
+func (s *service) billLineAccounts(ctx context.Context) ([]finance.AccountRef, error) {
+	var accounts []finance.AccountRef
+	for _, accountType := range billLineAccountTypes {
+		refs, err := s.finance.ActiveLeafAccounts(ctx, accountType)
+		if err != nil {
+			return nil, fmt.Errorf("list accounts a bill line may debit: %w", err)
+		}
+		accounts = append(accounts, refs...)
+	}
+	ids := make([]uuid.UUID, 0, len(accounts))
+	for _, a := range accounts {
+		ids = append(ids, a.ID)
+	}
+	holdings, err := s.finance.AccountHoldings(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("list what the accounts are set aside for: %w", err)
+	}
+	accounts = slices.DeleteFunc(accounts, func(a finance.AccountRef) bool { return refusedHolding(holdings[a.ID]) != "" })
+	slices.SortFunc(accounts, func(a, b finance.AccountRef) int {
+		return strings.Compare(strings.ToLower(a.Code), strings.ToLower(b.Code))
+	})
+	return accounts, nil
+}
+
+// refusedHolding says why a bill line may not debit an Account set aside as holding says, or ""
+// when it may.
+func refusedHolding(holding finance.AccountHolding) string {
+	if holding.CashAccountCode != "" {
+		return "milik Rekening Kas/Bank " + holding.CashAccountCode + ", yang hanya diisi oleh dokumen kas"
+	}
+	for _, m := range holding.Mappings {
+		if m.ControlAccount || m.Code == finance.AccountMappingPPNIn || m.Code == finance.AccountMappingPPh23Payable {
+			return "dipetakan ke " + m.Label + ", yang diisi otomatis oleh dokumennya"
+		}
+	}
+	return ""
+}
+
+// APBillFilter keeps the AP Bills matching every field set; nil fields keep all. Date ranges are
+// inclusive.
+type APBillFilter struct {
+	VendorID     *uuid.UUID
+	Status       *finance.DocumentStatus
+	BillDateFrom *time.Time
+	BillDateTo   *time.Time
+	DueDateFrom  *time.Time
+	DueDateTo    *time.Time
+}
+
+// APBillSummary is one row of the AP Bill list.
+type APBillSummary struct {
+	ID               uuid.UUID
+	DraftCode        string
+	Number           *string
+	Status           finance.DocumentStatus
+	Vendor           VendorRef
+	VendorBillNumber string
+	BillDate         time.Time
+	PostingDate      time.Time
+	DueDate          time.Time
+	Currency         finance.Currency
+	Total            decimal.Decimal
+}
+
+// APBillPage is one page of AP Bills; Total counts every match of the filter, not just this page.
+type APBillPage struct {
+	Items []APBillSummary
+	Total int64
+}
+
+func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error) {
+	if err := finance.CheckDocumentFilter(filter.Status,
+		finance.DateRangeFilter{FromField: "bill_date_from", ToField: "bill_date_to", From: filter.BillDateFrom, To: filter.BillDateTo},
+		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
+	); err != nil {
+		return APBillPage{}, err
+	}
+	params := store.CountAPBillsParams{
+		VendorID:     filter.VendorID,
+		BillDateFrom: filter.BillDateFrom,
+		BillDateTo:   filter.BillDateTo,
+		DueDateFrom:  filter.DueDateFrom,
+		DueDateTo:    filter.DueDateTo,
+	}
+	if filter.Status != nil {
+		status := string(*filter.Status)
+		params.Status = &status
+	}
+	var (
+		rows  []store.ListAPBillsRow
+		total int64
+	)
+	// One snapshot for both queries, so the total always describes the listed items.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		rows, err = q.ListAPBills(ctx, store.ListAPBillsParams{
+			VendorID:     params.VendorID,
+			Status:       params.Status,
+			BillDateFrom: params.BillDateFrom,
+			BillDateTo:   params.BillDateTo,
+			DueDateFrom:  params.DueDateFrom,
+			DueDateTo:    params.DueDateTo,
+			PageOffset:   page.Offset(),
+			PageSize:     int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		})
+		if err != nil {
+			return fmt.Errorf("list ap bills: %w", err)
+		}
+		if total, err = q.CountAPBills(ctx, params); err != nil {
+			return fmt.Errorf("count ap bills: %w", err)
+		}
+		return nil
+	})
+	if err != nil {
+		return APBillPage{}, fmt.Errorf("read ap bill page: %w", err)
+	}
+	items := make([]APBillSummary, 0, len(rows))
+	for _, row := range rows {
+		currency, err := finance.CurrencyOf(row.CurrencyCode)
+		if err != nil {
+			return APBillPage{}, err
+		}
+		items = append(items, APBillSummary{
+			ID:               row.ID,
+			DraftCode:        row.DraftCode,
+			Number:           row.Number,
+			Status:           finance.DocumentStatus(row.Status),
+			Vendor:           VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
+			VendorBillNumber: row.VendorBillNumber,
+			BillDate:         row.BillDate,
+			PostingDate:      row.PostingDate,
+			DueDate:          row.DueDate,
+			Currency:         currency,
+			Total:            row.Total,
+		})
+	}
+	return APBillPage{Items: items, Total: total}, nil
+}
+
+func (s *service) AllVendors(ctx context.Context) ([]VendorRef, error) {
+	rows, err := s.q.ListAllVendorRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list vendors: %w", err)
+	}
+	refs := make([]VendorRef, 0, len(rows))
+	for _, row := range rows {
+		refs = append(refs, VendorRef(row))
+	}
+	return refs, nil
+}

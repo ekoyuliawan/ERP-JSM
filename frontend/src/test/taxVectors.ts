@@ -7,6 +7,8 @@ export const vectorLine = z.object({
   quantity: z.string(),
   unit_price: z.string(),
   rule: z.string().nullable(),
+  /** A line withheld from a payee without NPWP. */
+  without_npwp: z.boolean().optional(),
 });
 export const vectors = z
   .object({

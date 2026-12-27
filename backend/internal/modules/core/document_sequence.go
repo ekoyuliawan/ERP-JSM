@@ -37,6 +37,8 @@ const (
 	DocumentTypeCreditNote DocumentType = "CREDIT_NOTE"
 	// DocumentTypeCustomerRefund is numbered per Cash Account (ScopedNumbering), not globally.
 	DocumentTypeCustomerRefund DocumentType = "CUSTOMER_REFUND"
+	// DocumentTypeAPBill is numbered by a global sequence of its own, counted again every month.
+	DocumentTypeAPBill DocumentType = "AP_BILL"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the

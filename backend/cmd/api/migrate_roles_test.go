@@ -144,11 +144,11 @@ func TestMigratingGivesEachStartingRoleItsPermissions(t *testing.T) {
 		}
 	}
 
-	// Every read there was when the Roles were made. vendor.read came later, so only
-	// ADMINISTRATOR holds it until an Administrator ticks it (ADR 0020).
+	// Every read there was when the Roles were made. vendor.read and ap_bill.read came later, so
+	// only ADMINISTRATOR holds them until an Administrator ticks them (ADR 0020).
 	var reads []string
 	err := pool.QueryRow(context.Background(), `SELECT array_agg(code ORDER BY code) FROM core_permissions
-		WHERE code LIKE '%.read' AND code NOT IN ('user.read', 'role.read', 'vendor.read')`).Scan(&reads)
+		WHERE code LIKE '%.read' AND code NOT IN ('user.read', 'role.read', 'vendor.read', 'ap_bill.read')`).Scan(&reads)
 	if err != nil {
 		t.Fatal(err)
 	}
