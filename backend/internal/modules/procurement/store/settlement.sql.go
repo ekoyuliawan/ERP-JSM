@@ -40,10 +40,14 @@ func (q *Queries) ExistingAPBillIDs(ctx context.Context, ids []uuid.UUID) ([]uui
 }
 
 const existingOpeningLineIDs = `-- name: ExistingOpeningLineIDs :many
-SELECT id FROM prc_opening_payable_lines WHERE id = ANY($1::uuid[])
+SELECT l.id
+FROM prc_opening_payable_lines l
+JOIN prc_opening_payables o ON o.id = l.opening_payable_id
+WHERE l.id = ANY($1::uuid[]) AND o.status IN ('POSTED', 'VOIDED')
 `
 
-// Which of the ids are rows of Saldo Awal Utang, whatever the status of their document.
+// Which of the ids are rows of a posted Saldo Awal Utang, voided since or not: a Draf's rows are
+// replaced or deleted with it, so no allocation may hold one.
 func (q *Queries) ExistingOpeningLineIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
 	rows, err := q.db.Query(ctx, existingOpeningLineIDs, ids)
 	if err != nil {
@@ -106,8 +110,8 @@ func (q *Queries) ListAPBillPayments(ctx context.Context, apBillID *uuid.UUID) (
 }
 
 const listOpenBills = `-- name: ListOpenBills :many
-SELECT kind, id, document_id, number, vendor_bill_number, bill_date, posting_date, due_date, term_discount_percent, term_discount_days, total, outstanding FROM (
-    SELECT 'AP_BILL'::text AS kind, b.id, b.id AS document_id, b.number::text AS number, b.vendor_bill_number,
+SELECT kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, term_discount_percent, term_discount_days, total, outstanding FROM (
+    SELECT 'AP_BILL'::text AS kind, b.id, b.number::text AS number, b.vendor_bill_number,
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
            (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
            (b.total - b.total_pph23 - b.total_deductions
@@ -118,7 +122,7 @@ SELECT kind, id, document_id, number, vendor_bill_number, bill_date, posting_dat
     FROM prc_ap_bills b
     WHERE b.status = 'POSTED' AND b.vendor_id = $1 AND b.posting_date <= $2
     UNION ALL
-    SELECT 'OPENING_PAYABLE'::text, l.id, o.id, o.number::text, l.vendor_bill_number,
+    SELECT 'OPENING_PAYABLE'::text, l.id, o.number::text, l.vendor_bill_number,
            l.bill_date, o.document_date, l.due_date, NULL, NULL,
            l.outstanding_amount,
            (l.outstanding_amount
@@ -142,7 +146,6 @@ type ListOpenBillsParams struct {
 type ListOpenBillsRow struct {
 	Kind                string
 	ID                  uuid.UUID
-	DocumentID          uuid.UUID
 	Number              string
 	VendorBillNumber    string
 	BillDate            time.Time
@@ -157,7 +160,7 @@ type ListOpenBillsRow struct {
 // The POSTED Tagihan Vendor and old bills of a Vendor in the books on or before a date (a Tagihan from
 // its posting date, an old bill from the date of its Saldo Awal Utang) that still owe something, oldest
 // due date first. A Tagihan carries the early payment discount it froze off its Payment Term; an old
-// bill has none. document_id is the Tagihan itself, or the Saldo Awal Utang of the row.
+// bill has none. An old bill's number is that of its Saldo Awal Utang.
 func (q *Queries) ListOpenBills(ctx context.Context, arg ListOpenBillsParams) ([]ListOpenBillsRow, error) {
 	rows, err := q.db.Query(ctx, listOpenBills, arg.VendorID, arg.AsOf)
 	if err != nil {
@@ -170,7 +173,6 @@ func (q *Queries) ListOpenBills(ctx context.Context, arg ListOpenBillsParams) ([
 		if err := rows.Scan(
 			&i.Kind,
 			&i.ID,
-			&i.DocumentID,
 			&i.Number,
 			&i.VendorBillNumber,
 			&i.BillDate,

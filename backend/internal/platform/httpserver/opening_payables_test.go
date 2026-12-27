@@ -225,6 +225,17 @@ func TestAVendorPaymentDatedBeforeTheVoidOfAnotherThatSettledTheOldBillIsRefused
 	}
 }
 
+func TestAVendorPaymentDraftDoesNotHoldTheRowOfAnOpeningPayableThatMayStillChange(t *testing.T) {
+	p := newPaying(t)
+	draft := p.createOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "INV-OLD", "2025-12-10", "2026-01-09", "1000"))
+
+	body := vendorPaymentBody(p.v, p.bank, "2026-03-15", oldBillAllocation(draft.Lines[0].ID, "1000"))
+	wantOnlyRefusals(t, vendorPayments.create(t, p.srv.URL, p.admin, body),
+		"allocations.0.bill_id: harus tagihan yang terdaftar")
+
+	openingPayables.must(t, http.StatusNoContent, "delete", openingPayables.remove(t, p.srv.URL, p.admin, draft.ID, draft.Version))
+}
+
 func TestADeactivatedVendorOwedOnlyAnOldBillIsStillOfferedToPay(t *testing.T) {
 	p := newPaying(t)
 	owed := p.personVendor(t)

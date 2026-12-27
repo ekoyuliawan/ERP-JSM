@@ -3663,7 +3663,7 @@ type OpeningPayableFormOptions struct {
 	Vendors []VendorRef `json:"vendors"`
 }
 
-// OpeningPayableInput Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`.
+// OpeningPayableInput Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.vendor_bill_number`.
 type OpeningPayableInput struct {
 	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
 	DocumentDate openapi_types.Date        `json:"document_date"`

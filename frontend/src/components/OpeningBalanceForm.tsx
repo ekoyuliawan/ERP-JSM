@@ -10,6 +10,9 @@ import { HeaderFields } from './HeaderFields';
 import type { LineColumn } from './LineGrid';
 import { TextField } from './TextField';
 
+/** The name of a field of the lines a form holds, so a column cannot bind to one that is not there. */
+type LineField<Values> = Values extends { lines: (infer Line)[] } ? keyof Line & string : never;
+
 /** What the two Saldo Awal forms share: the date and note, the grid's cells, and the Total. */
 export interface OpeningCellProps<Values extends FieldValues> {
   form: { control: Control<Values> };
@@ -58,7 +61,7 @@ export function OpeningHeader<Values extends FieldValues>({
 
 /** The column of the old document's number, typed as it was. */
 export function openingNumberColumn<Values extends FieldValues>(
-  field: string,
+  field: LineField<Values>,
   title: string,
 ): LineColumn<OpeningCellProps<Values>> {
   return {
@@ -81,7 +84,7 @@ export function openingNumberColumn<Values extends FieldValues>(
 
 /** A column for one of a line's two dates. */
 export function openingDateColumn<Values extends FieldValues>(
-  field: string,
+  field: LineField<Values>,
   title: string,
 ): LineColumn<OpeningCellProps<Values>> {
   return {
@@ -105,7 +108,7 @@ export function openingDateColumn<Values extends FieldValues>(
 
 /** A column for one of a line's amounts. */
 export function openingAmountColumn<Values extends FieldValues>(
-  field: string,
+  field: LineField<Values>,
   title: string,
   required: boolean,
 ): LineColumn<OpeningCellProps<Values>> {

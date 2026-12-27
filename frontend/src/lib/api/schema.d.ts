@@ -4726,7 +4726,7 @@ export interface components {
       /** @description Sisa tagihan lama, sudah bersih dari PPh 23; lebih dari 0 */
       outstanding_amount: components['schemas']['Decimal4'];
     };
-    /** @description Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`. */
+    /** @description Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.vendor_bill_number`. */
     OpeningPayableInput: {
       /**
        * Format: date

@@ -9852,7 +9852,7 @@ components:
     OpeningPayableInput:
       description: >
         Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field
-        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`.
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.vendor_bill_number`.
       type: object
       required: [document_date, lines]
       properties:

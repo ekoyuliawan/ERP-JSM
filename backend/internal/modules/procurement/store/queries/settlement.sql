@@ -42,9 +42,9 @@ WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id
 -- The POSTED Tagihan Vendor and old bills of a Vendor in the books on or before a date (a Tagihan from
 -- its posting date, an old bill from the date of its Saldo Awal Utang) that still owe something, oldest
 -- due date first. A Tagihan carries the early payment discount it froze off its Payment Term; an old
--- bill has none. document_id is the Tagihan itself, or the Saldo Awal Utang of the row.
+-- bill has none. An old bill's number is that of its Saldo Awal Utang.
 SELECT * FROM (
-    SELECT 'AP_BILL'::text AS kind, b.id, b.id AS document_id, b.number::text AS number, b.vendor_bill_number,
+    SELECT 'AP_BILL'::text AS kind, b.id, b.number::text AS number, b.vendor_bill_number,
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
            (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
            (b.total - b.total_pph23 - b.total_deductions
@@ -55,7 +55,7 @@ SELECT * FROM (
     FROM prc_ap_bills b
     WHERE b.status = 'POSTED' AND b.vendor_id = @vendor_id AND b.posting_date <= @as_of
     UNION ALL
-    SELECT 'OPENING_PAYABLE'::text, l.id, o.id, o.number::text, l.vendor_bill_number,
+    SELECT 'OPENING_PAYABLE'::text, l.id, o.number::text, l.vendor_bill_number,
            l.bill_date, o.document_date, l.due_date, NULL, NULL,
            l.outstanding_amount,
            (l.outstanding_amount
@@ -101,8 +101,12 @@ ORDER BY lower(v.code), v.id;
 SELECT id FROM prc_ap_bills WHERE id = ANY(@ids::uuid[]);
 
 -- name: ExistingOpeningLineIDs :many
--- Which of the ids are rows of Saldo Awal Utang, whatever the status of their document.
-SELECT id FROM prc_opening_payable_lines WHERE id = ANY(@ids::uuid[]);
+-- Which of the ids are rows of a posted Saldo Awal Utang, voided since or not: a Draf's rows are
+-- replaced or deleted with it, so no allocation may hold one.
+SELECT l.id
+FROM prc_opening_payable_lines l
+JOIN prc_opening_payables o ON o.id = l.opening_payable_id
+WHERE l.id = ANY(@ids::uuid[]) AND o.status IN ('POSTED', 'VOIDED');
 
 -- name: ListAPBillPayments :many
 -- The POSTED payments that settled a bill, in the order they were posted.
