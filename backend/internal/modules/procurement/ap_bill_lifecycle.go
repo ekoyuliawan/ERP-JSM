@@ -245,7 +245,14 @@ func (c billChecker) freeze(
 	return withheld, nil
 }
 
-// numberTaken refuses a number the Vendor already has on a bill submitted or posted.
+func numberTakenBy(header store.GetAPBillRow, holder string) []finance.PostingViolation {
+	return []finance.PostingViolation{{
+		Field: "vendor_bill_number", Message: "No. tagihan Vendor " + header.VendorBillNumber + " sudah dipakai " + holder,
+	}}
+}
+
+// numberTaken refuses a number the Vendor already has on a bill submitted or posted, or on a row of a
+// Saldo Awal Utang that is.
 func (c billChecker) numberTaken(ctx context.Context, q *store.Queries, header store.GetAPBillRow) ([]finance.PostingViolation, error) {
 	others, err := q.ListAPBillsOfVendorNumber(ctx, store.ListAPBillsOfVendorNumberParams{
 		VendorID: header.VendorID, VendorBillNumber: header.VendorBillNumber, ExcludedID: header.ID,
@@ -259,10 +266,21 @@ func (c billChecker) numberTaken(ctx context.Context, q *store.Queries, header s
 			if o.Number != nil {
 				label = *o.Number
 			}
-			return []finance.PostingViolation{{
-				Field: "vendor_bill_number", Message: "No. tagihan Vendor " + header.VendorBillNumber + " sudah dipakai Tagihan Vendor " + label,
-			}}, nil
+			return numberTakenBy(header, "Tagihan Vendor "+label), nil
 		}
+	}
+	opening, err := q.ListOpeningPayablesOfVendorNumber(ctx, store.ListOpeningPayablesOfVendorNumberParams{
+		VendorID: header.VendorID, VendorBillNumber: header.VendorBillNumber,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("read the old bills with the same number: %w", err)
+	}
+	if len(opening) > 0 {
+		label := opening[0].DraftCode
+		if opening[0].Number != nil {
+			label = *opening[0].Number
+		}
+		return numberTakenBy(header, "Saldo Awal Utang "+label), nil
 	}
 	return nil, nil
 }

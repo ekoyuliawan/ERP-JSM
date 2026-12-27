@@ -133,11 +133,7 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 			return finance.DocumentCheck{}, err
 		}
 	}
-	ids := make([]uuid.UUID, 0, len(allocations))
-	for _, a := range allocations {
-		ids = append(ids, a.ApBillID)
-	}
-	bills, err := lockOpenBills(ctx, q, id, ids)
+	bills, err := lockOpenBills(ctx, q, id, allocations)
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
@@ -150,13 +146,13 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	var takes []finance.PendingReduction
 	for i, a := range allocations {
 		totalSettled, totalCash, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalDiscount.Add(a.Discount)
-		bill := bills[a.ApBillID]
+		bill := bills[billIDOf(a)]
 		if violation, found := billViolation(i, a, bill, header); found {
 			violations = append(violations, violation)
 		}
 		// A line refused only for its date still counts towards the date named.
 		if bill.posted && bill.vendorID == header.VendorID && a.Settled.LessThanOrEqual(bill.outstanding) {
-			takes = append(takes, finance.PendingReduction{Owing: "tagihan " + bill.number, Owed: bill.netPayable, Amount: a.Settled, Reductions: bill.reductions})
+			takes = append(takes, finance.PendingReduction{Owing: "tagihan " + bill.name, Owed: bill.netPayable, Amount: a.Settled, Reductions: bill.reductions})
 		}
 	}
 	if violation, found := finance.BackdatedViolation("tanggal pembayaran", header.DocumentDate, takes); found {
@@ -263,19 +259,19 @@ func billViolation(i int, a store.ListVendorPaymentAllocationsRow, bill openBill
 	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 	switch {
 	case !bill.posted:
-		return finance.PostingViolation{Field: at("ap_bill_id"), Message: fmt.Sprintf("tagihan %s belum diposting atau sudah dibatalkan", a.BillNumber)}, true
+		return finance.PostingViolation{Field: at("bill_id"), Message: fmt.Sprintf("tagihan %s belum diposting atau sudah dibatalkan", bill.name)}, true
 	case bill.vendorID != header.VendorID:
-		return finance.PostingViolation{Field: at("ap_bill_id"), Message: fmt.Sprintf("tagihan %s milik Vendor lain", bill.number)}, true
+		return finance.PostingViolation{Field: at("bill_id"), Message: fmt.Sprintf("tagihan %s milik Vendor lain", bill.name)}, true
 	case bill.bookedOn.After(header.DocumentDate):
 		return finance.PostingViolation{
-			Field: at("ap_bill_id"),
+			Field: at("bill_id"),
 			Message: fmt.Sprintf("tagihan %s dibukukan %s, sesudah tanggal pembayaran %s",
-				bill.number, bill.bookedOn.Format(time.DateOnly), header.DocumentDate.Format(time.DateOnly)),
+				bill.name, bill.bookedOn.Format(time.DateOnly), header.DocumentDate.Format(time.DateOnly)),
 		}, true
 	case a.Settled.GreaterThan(bill.outstanding):
 		return finance.PostingViolation{
 			Field:   at("cash"),
-			Message: fmt.Sprintf("Dilunasi %s melebihi sisa tagihan %s, yaitu %s", a.Settled, bill.number, bill.outstanding),
+			Message: fmt.Sprintf("Dilunasi %s melebihi sisa tagihan %s, yaitu %s", a.Settled, bill.name, bill.outstanding),
 		}, true
 	}
 	return finance.PostingViolation{}, false

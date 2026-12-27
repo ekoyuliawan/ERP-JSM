@@ -15,13 +15,25 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// An open bill (Tagihan terbuka) is a POSTED bill of a Vendor that payments have not fully
-// settled. Everything that reads what a bill still owes is here, since Vendor Deposits and Opening
-// Payables are owed and paid the same way and join it (spec #436).
+// An open bill (Tagihan terbuka) is a POSTED Tagihan Vendor, or a row of a POSTED Saldo Awal Utang,
+// that payments have not fully settled. Everything that reads what a bill still owes is here, since
+// all of them are owed and paid the same way, and Vendor Deposits will join them (spec #436).
+
+// BillKind says which document an open bill is in.
+type BillKind string
+
+const (
+	// BillKindAPBill is a Tagihan Vendor, named by its id.
+	BillKindAPBill BillKind = "AP_BILL"
+	// BillKindOpening is one old bill of an Opening Payable, named by the id of its row.
+	BillKindOpening BillKind = "OPENING_PAYABLE"
+)
 
 // OpenBill is one bill of a Vendor that still owes something.
 type OpenBill struct {
-	ID               uuid.UUID
+	Kind BillKind
+	ID   uuid.UUID
+	// Number is the official number of the Tagihan Vendor, or of the Saldo Awal Utang of the row.
 	Number           string
 	VendorBillNumber string
 	BillDate         time.Time
@@ -77,7 +89,7 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	bills := make([]OpenBill, 0, len(rows))
 	for _, row := range rows {
 		bills = append(bills, OpenBill{
-			ID: row.ID, Number: row.Number, VendorBillNumber: row.VendorBillNumber, BillDate: row.BillDate,
+			Kind: BillKind(row.Kind), ID: row.ID, Number: row.Number, VendorBillNumber: row.VendorBillNumber, BillDate: row.BillDate,
 			PostingDate: row.PostingDate, DueDate: row.DueDate, Total: row.Total, Outstanding: row.Outstanding,
 			Discount: finance.EarlyPaymentDiscountOn(row.Outstanding, row.TermDiscountPercent, row.TermDiscountDays, row.BillDate, asOf, currency),
 		})
@@ -85,60 +97,97 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	return bills, nil
 }
 
-// settlementOfBill is what is left of a bill that owes netPayable.
+// settlementOfBill is what is left of a Tagihan Vendor that owes netPayable.
 func settlementOfBill(ctx context.Context, q *store.Queries, id uuid.UUID, netPayable decimal.Decimal) (Settlement, error) {
-	rows, err := q.ListAPBillPayments(ctx, id)
+	rows, err := q.ListAPBillPayments(ctx, &id)
 	if err != nil {
 		return Settlement{}, fmt.Errorf("read the payments of ap bill: %w", err)
 	}
-	out := Settlement{Outstanding: netPayable, Payments: make([]SettlementPayment, 0, len(rows))}
+	payments := make([]SettlementPayment, 0, len(rows))
 	for _, row := range rows {
-		out.Payments = append(out.Payments, SettlementPayment(row))
-		out.Outstanding = out.Outstanding.Sub(row.Settled)
+		payments = append(payments, SettlementPayment(row))
+	}
+	return settlementOf(netPayable, payments), nil
+}
+
+// settlementOf is what is left of a bill that owes value after payments settled their parts.
+func settlementOf(value decimal.Decimal, payments []SettlementPayment) Settlement {
+	out := Settlement{Outstanding: value, Payments: payments}
+	if out.Payments == nil {
+		out.Payments = []SettlementPayment{}
+	}
+	for _, p := range payments {
+		out.Outstanding = out.Outstanding.Sub(p.Settled)
 	}
 	out.Status = finance.SettlementStatusOf(out.Outstanding, len(out.Payments) > 0)
-	return out, nil
+	return out
 }
 
 // openBill is a bill a payment names as the checks find it, locked until the transaction ends, with
 // what is left of it once the other POSTED payments settled their parts.
 type openBill struct {
-	number   string
+	// name follows "tagihan" in a message: the number of a Tagihan Vendor, or the old number of a
+	// row of a Saldo Awal Utang and the document it is in.
+	name     string
 	posted   bool
 	vendorID uuid.UUID
-	// bookedOn is the date the bill entered the ledger, its posting date: a payment dated before it
-	// would debit Utang Usaha before the credit it settles.
+	// bookedOn is the date the bill entered the ledger (the posting date of a Tagihan Vendor, the date of
+	// the Saldo Awal Utang): a payment dated before it would debit Utang Usaha before the credit it settles.
 	bookedOn                time.Time
 	netPayable, outstanding decimal.Decimal
 	// reductions are what the other payments, POSTED or VOIDED, take off it on their dates.
 	reductions []finance.Reduction
 }
 
-// lockOpenBills locks the bills ids in the order every payment shares, by id (spec #436), and says
-// what each is for a payment other than paymentID: the second of two payments posting one bill reads
-// what the first settled.
-func lockOpenBills(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID]openBill, error) {
-	rows, err := q.LockOpenBills(ctx, ids)
+// lockOpenBills locks the bills a payment names in the order every payment shares (spec #436), the
+// Tagihan Vendor and then the rows of Saldo Awal Utang, each by id, and says what each is for a payment
+// other than paymentID: the second of two payments posting one bill reads what the first settled.
+func lockOpenBills(
+	ctx context.Context, q *store.Queries, paymentID uuid.UUID, allocations []store.ListVendorPaymentAllocationsRow,
+) (map[uuid.UUID]openBill, error) {
+	var billIDs, openingIDs []uuid.UUID
+	for _, a := range allocations {
+		if a.ApBillID != nil {
+			billIDs = append(billIDs, *a.ApBillID)
+		} else if a.OpeningPayableLineID != nil {
+			openingIDs = append(openingIDs, *a.OpeningPayableLineID)
+		}
+	}
+	apBills, err := q.LockOpenBills(ctx, billIDs)
 	if err != nil {
 		return nil, fmt.Errorf("lock bills: %w", err)
 	}
-	paid, err := q.ReductionsOfBills(ctx, store.ReductionsOfBillsParams{Ids: ids, ExcludedPaymentID: paymentID})
+	openingBills, err := q.LockOpeningBills(ctx, openingIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock old bills: %w", err)
+	}
+	paid, err := q.ReductionsOfBills(ctx, store.ReductionsOfBillsParams{Ids: append(billIDs, openingIDs...), ExcludedPaymentID: paymentID})
 	if err != nil {
 		return nil, fmt.Errorf("read what the bills have settled: %w", err)
 	}
 	reductions := map[uuid.UUID][]finance.Reduction{}
 	for _, r := range paid {
-		reductions[r.ApBillID] = append(reductions[r.ApBillID], finance.Reduction{
+		reductions[r.BillID] = append(reductions[r.BillID], finance.Reduction{
 			Kind: vendorPaymentsSettling.Kind, Number: r.Number, Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
 		})
 	}
-	bills := make(map[uuid.UUID]openBill, len(rows))
-	for _, r := range rows {
-		bills[r.ID] = openBill{
-			number: r.Number, posted: r.Status == string(finance.DocumentPosted), vendorID: r.VendorID,
-			bookedOn: r.PostingDate, netPayable: r.NetPayable, outstanding: r.NetPayable.Sub(finance.PostedTotal(reductions[r.ID])),
-			reductions: reductions[r.ID],
-		}
+	bills := make(map[uuid.UUID]openBill, len(apBills)+len(openingBills))
+	add := func(id uuid.UUID, bill openBill) {
+		bill.reductions = reductions[id]
+		bill.outstanding = bill.netPayable.Sub(finance.PostedTotal(bill.reductions))
+		bills[id] = bill
+	}
+	for _, r := range apBills {
+		add(r.ID, openBill{
+			name: r.Number, posted: r.Status == string(finance.DocumentPosted), vendorID: r.VendorID,
+			bookedOn: r.PostingDate, netPayable: r.NetPayable,
+		})
+	}
+	for _, r := range openingBills {
+		add(r.ID, openBill{
+			name: fmt.Sprintf("lama %s di %s", r.VendorBillNumber, r.DocumentNumber), posted: r.Status == string(finance.DocumentPosted),
+			vendorID: r.VendorID, bookedOn: r.DocumentDate, netPayable: r.OutstandingAmount,
+		})
 	}
 	return bills, nil
 }
@@ -148,15 +197,33 @@ var vendorPaymentsSettling = finance.SettlingPayments{
 	Settled: "sudah dibayar", UndoFirst: "void pembayarannya lebih dulu",
 }
 
+// checkOpeningPayableVoid refuses to void an Opening Payable of which a POSTED payment settled any
+// old bill, or on a date before the Void of a payment that did.
+func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
+	numbers, err := q.WithTx(tx).ListPostedVendorPaymentNumbersOfOpeningPayable(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the payments of opening payable %s: %w", id, err)
+	}
+	later, err := q.WithTx(tx).ListVendorPaymentVoidsAfterOfOpeningPayable(ctx, store.ListVendorPaymentVoidsAfterOfOpeningPayableParams{VoidDate: &voidDate, OpeningPayableID: id})
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of opening payable %s: %w", id, err)
+	}
+	voided := make([]finance.VoidedPayment, 0, len(later))
+	for _, p := range later {
+		voided = append(voided, finance.VoidedPayment(p))
+	}
+	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", numbers, voided, voidDate)}, nil
+}
+
 // checkAPBillVoid refuses to void a bill a POSTED payment settled, or on a date before the Void of a
 // payment that settled it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
 // for.
 func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
-	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, id)
+	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments of ap bill %s: %w", id, err)
 	}
-	later, err := q.WithTx(tx).ListVendorPaymentVoidsAfterOfAPBill(ctx, store.ListVendorPaymentVoidsAfterOfAPBillParams{VoidDate: &voidDate, ApBillID: id})
+	later, err := q.WithTx(tx).ListVendorPaymentVoidsAfterOfAPBill(ctx, store.ListVendorPaymentVoidsAfterOfAPBillParams{VoidDate: &voidDate, ApBillID: &id})
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of ap bill %s: %w", id, err)
 	}

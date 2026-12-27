@@ -71,7 +71,7 @@ func (s *apBillSettlement) summary() string {
 }
 
 func vendorAllocation(billID, cash string) map[string]any {
-	return map[string]any{"ap_bill_id": billID, "cash": cash}
+	return map[string]any{"bill_kind": "AP_BILL", "bill_id": billID, "cash": cash}
 }
 
 // vendorPaymentBody is a Pembayaran Vendor to v from bank on date, settling allocations.
@@ -237,11 +237,11 @@ func TestAVendorPaymentRefusesWhatAnAPBillDoesNotOwe(t *testing.T) {
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(bill.ID, "1000001"))),
 		"allocations.0.cash: Dilunasi 1000001 melebihi sisa tagihan "+number+", yaitu 1000000")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(theirs.ID, "1"))),
-		"allocations.0.ap_bill_id: tagihan "+valueOf(theirs.Number)+" milik Vendor lain")
+		"allocations.0.bill_id: tagihan "+valueOf(theirs.Number)+" milik Vendor lain")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-09", vendorAllocation(bill.ID, "1"))),
-		"allocations.0.ap_bill_id: tagihan "+number+" dibukukan 2026-03-10, sesudah tanggal pembayaran 2026-03-09")
+		"allocations.0.bill_id: tagihan "+number+" dibukukan 2026-03-10, sesudah tanggal pembayaran 2026-03-09")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(draftBill.ID, "1"))),
-		"allocations.0.ap_bill_id: tagihan "+draftBill.DraftCode+" belum diposting atau sudah dibatalkan")
+		"allocations.0.bill_id: tagihan "+draftBill.DraftCode+" belum diposting atau sudah dibatalkan")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31")),
 		"allocations: Pembayaran Vendor harus melunasi minimal satu tagihan")
 }
@@ -255,9 +255,9 @@ func TestAVendorPaymentDraftNamesEveryProblemAtOnce(t *testing.T) {
 
 	want := []string{
 		"allocations.0.cash: harus lebih dari 0 bila tanpa Potongan",
-		"allocations.1.ap_bill_id: tagihan ini sudah ada di dokumen ini",
+		"allocations.1.bill_id: tagihan ini sudah ada di dokumen ini",
 		"allocations.1.cash: tidak boleh negatif",
-		"allocations.2.ap_bill_id: harus tagihan yang terdaftar",
+		"allocations.2.bill_id: harus tagihan yang terdaftar",
 		"allocations.2.cash: paling banyak 2 desimal untuk IDR",
 	}
 	if !slices.Equal(got, want) {

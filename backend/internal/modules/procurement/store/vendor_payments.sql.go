@@ -271,16 +271,18 @@ func (q *Queries) InsertVendorPayment(ctx context.Context, arg InsertVendorPayme
 }
 
 const insertVendorPaymentAllocation = `-- name: InsertVendorPaymentAllocation :exec
-INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash, discount)
-VALUES ($1, $2, $3, $4::numeric, $5::numeric)
+INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, opening_payable_line_id, cash, discount)
+VALUES ($1, $2, $3, $4,
+        $5::numeric, $6::numeric)
 `
 
 type InsertVendorPaymentAllocationParams struct {
-	VendorPaymentID uuid.UUID
-	LineNo          int32
-	ApBillID        uuid.UUID
-	Cash            decimal.Decimal
-	Discount        decimal.Decimal
+	VendorPaymentID      uuid.UUID
+	LineNo               int32
+	ApBillID             *uuid.UUID
+	OpeningPayableLineID *uuid.UUID
+	Cash                 decimal.Decimal
+	Discount             decimal.Decimal
 }
 
 func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertVendorPaymentAllocationParams) error {
@@ -288,6 +290,7 @@ func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertV
 		arg.VendorPaymentID,
 		arg.LineNo,
 		arg.ApBillID,
+		arg.OpeningPayableLineID,
 		arg.Cash,
 		arg.Discount,
 	)
@@ -295,27 +298,36 @@ func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertV
 }
 
 const listVendorPaymentAllocations = `-- name: ListVendorPaymentAllocations :many
-SELECT a.line_no, a.ap_bill_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
-       COALESCE(b.number, b.draft_code)::text AS bill_number, b.vendor_bill_number, b.posting_date, b.due_date
+SELECT a.line_no, a.ap_bill_id, a.opening_payable_line_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
+       COALESCE(b.id, o.id)::uuid AS document_id,
+       COALESCE(b.number, b.draft_code, o.number, o.draft_code)::text AS bill_number,
+       COALESCE(b.vendor_bill_number, l.vendor_bill_number)::text AS vendor_bill_number,
+       COALESCE(b.posting_date, o.document_date)::date AS posting_date,
+       COALESCE(b.due_date, l.due_date)::date AS due_date
 FROM prc_vendor_payment_allocations a
-JOIN prc_ap_bills b ON b.id = a.ap_bill_id
+LEFT JOIN prc_ap_bills b ON b.id = a.ap_bill_id
+LEFT JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
+LEFT JOIN prc_opening_payables o ON o.id = l.opening_payable_id
 WHERE a.vendor_payment_id = $1
 ORDER BY a.line_no
 `
 
 type ListVendorPaymentAllocationsRow struct {
-	LineNo           int32
-	ApBillID         uuid.UUID
-	Cash             decimal.Decimal
-	Discount         decimal.Decimal
-	Settled          decimal.Decimal
-	BillNumber       string
-	VendorBillNumber string
-	PostingDate      time.Time
-	DueDate          time.Time
+	LineNo               int32
+	ApBillID             *uuid.UUID
+	OpeningPayableLineID *uuid.UUID
+	Cash                 decimal.Decimal
+	Discount             decimal.Decimal
+	Settled              decimal.Decimal
+	DocumentID           uuid.UUID
+	BillNumber           string
+	VendorBillNumber     string
+	PostingDate          time.Time
+	DueDate              time.Time
 }
 
-// Each allocation with the bill it settles, as the bill names itself.
+// Each allocation with the bill it settles, as the bill names itself: a Tagihan Vendor, or a row of a
+// Saldo Awal Utang, which is numbered by its document.
 func (q *Queries) ListVendorPaymentAllocations(ctx context.Context, vendorPaymentID uuid.UUID) ([]ListVendorPaymentAllocationsRow, error) {
 	rows, err := q.db.Query(ctx, listVendorPaymentAllocations, vendorPaymentID)
 	if err != nil {
@@ -328,9 +340,11 @@ func (q *Queries) ListVendorPaymentAllocations(ctx context.Context, vendorPaymen
 		if err := rows.Scan(
 			&i.LineNo,
 			&i.ApBillID,
+			&i.OpeningPayableLineID,
 			&i.Cash,
 			&i.Discount,
 			&i.Settled,
+			&i.DocumentID,
 			&i.BillNumber,
 			&i.VendorBillNumber,
 			&i.PostingDate,

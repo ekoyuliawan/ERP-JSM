@@ -1,4 +1,4 @@
-// Package procurement is the Procure-to-Pay module: Vendors, AP Bills and Vendor Payments
+// Package procurement is the Procure-to-Pay module: Vendors, AP Bills, Vendor Payments and Opening Payables
 // (GLOSSARY: Procurement / P2P). It reaches core and finance only through their Service,
 // and never imports sales.
 package procurement
@@ -48,6 +48,25 @@ type Service interface {
 	ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
+
+	// OpeningPayables lists the Opening Payables matching filter, newest first, one page at a time.
+	OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error)
+	// OpeningPayable reads one Opening Payable with its lines.
+	OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPayable, error)
+	// OpeningPayableFormOptions lists what an Opening Payable form may choose.
+	OpeningPayableFormOptions(ctx context.Context) (OpeningPayableFormOptions, error)
+	// CreateOpeningPayable saves a new DRAFT.
+	CreateOpeningPayable(ctx context.Context, by uuid.UUID, draft OpeningPayableDraft) (OpeningPayable, error)
+	// UpdateOpeningPayable replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
+	UpdateOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningPayableDraft, version int) (OpeningPayable, error)
+	// DeleteOpeningPayable deletes a DRAFT at version.
+	DeleteOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitOpeningPayable, ReturnOpeningPayableToDraft, PostOpeningPayable and VoidOpeningPayable move
+	// a document along its Document Status (finance.SourceDocumentLifecycle).
+	SubmitOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
+	ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
+	PostOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
+	VoidOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningPayable, error)
 
 	// VendorPayments lists the Vendor Payments matching filter, newest first, one page at a time.
 	VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error)

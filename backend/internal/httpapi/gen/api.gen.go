@@ -165,6 +165,24 @@ func (e BankReconciliationStatus) Valid() bool {
 	}
 }
 
+// Defines values for BillKind.
+const (
+	BillKindAPBill         BillKind = "AP_BILL"
+	BillKindOpeningPayable BillKind = "OPENING_PAYABLE"
+)
+
+// Valid indicates whether the value is a known member of the BillKind enum.
+func (e BillKind) Valid() bool {
+	switch e {
+	case BillKindAPBill:
+		return true
+	case BillKindOpeningPayable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CashAccountKind.
 const (
 	CashAccountKindBank CashAccountKind = "BANK"
@@ -508,9 +526,10 @@ const (
 	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
 	PendingDocumentTypeCustomerRefund    PendingDocumentDocumentType = "CUSTOMER_REFUND"
 	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
+	PendingDocumentTypeOpeningPayable    PendingDocumentDocumentType = "OPENING_PAYABLE"
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
 	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
-	VENDORPAYMENT                        PendingDocumentDocumentType = "VENDOR_PAYMENT"
+	PendingDocumentTypeVendorPayment     PendingDocumentDocumentType = "VENDOR_PAYMENT"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
@@ -532,11 +551,13 @@ func (e PendingDocumentDocumentType) Valid() bool {
 		return true
 	case PendingDocumentTypeManualJournal:
 		return true
+	case PendingDocumentTypeOpeningPayable:
+		return true
 	case PendingDocumentTypeOpeningReceivable:
 		return true
 	case PendingDocumentTypeSalesInvoice:
 		return true
-	case VENDORPAYMENT:
+	case PendingDocumentTypeVendorPayment:
 		return true
 	default:
 		return false
@@ -589,11 +610,11 @@ const (
 	PermissionCreditNoteSubmit         Permission = "customer_payment.submit"
 	PermissionCreditNoteVoid           Permission = "customer_payment.void"
 	PermissionCustomerCreate           Permission = "customer.create"
-	PermissionCustomerPaymentCreate    Permission = "opening_receivable.create"
-	PermissionCustomerPaymentPost      Permission = "opening_receivable.post"
-	PermissionCustomerPaymentRead      Permission = "opening_receivable.read"
-	PermissionCustomerPaymentSubmit    Permission = "opening_receivable.submit"
-	PermissionCustomerPaymentVoid      Permission = "opening_receivable.void"
+	PermissionCustomerPaymentCreate    Permission = "opening_payable.create"
+	PermissionCustomerPaymentPost      Permission = "opening_payable.post"
+	PermissionCustomerPaymentRead      Permission = "opening_payable.read"
+	PermissionCustomerPaymentSubmit    Permission = "opening_payable.submit"
+	PermissionCustomerPaymentVoid      Permission = "opening_payable.void"
 	PermissionCustomerRead             Permission = "customer.read"
 	PermissionCustomerRefundCreate     Permission = "credit_note.create"
 	PermissionCustomerRefundPost       Permission = "credit_note.post"
@@ -615,6 +636,11 @@ const (
 	PermissionManualJournalRead        Permission = "manual_journal.read"
 	PermissionManualJournalSubmit      Permission = "manual_journal.submit"
 	PermissionManualJournalVoid        Permission = "manual_journal.void"
+	PermissionOpeningPayableCreate     Permission = "opening_receivable.create"
+	PermissionOpeningPayablePost       Permission = "opening_receivable.post"
+	PermissionOpeningPayableRead       Permission = "opening_receivable.read"
+	PermissionOpeningPayableSubmit     Permission = "opening_receivable.submit"
+	PermissionOpeningPayableVoid       Permission = "opening_receivable.void"
 	PermissionOpeningReceivableCreate  Permission = "vendor_payment.create"
 	PermissionOpeningReceivablePost    Permission = "vendor_payment.post"
 	PermissionOpeningReceivableRead    Permission = "vendor_payment.read"
@@ -790,6 +816,16 @@ func (e Permission) Valid() bool {
 	case PermissionManualJournalSubmit:
 		return true
 	case PermissionManualJournalVoid:
+		return true
+	case PermissionOpeningPayableCreate:
+		return true
+	case PermissionOpeningPayablePost:
+		return true
+	case PermissionOpeningPayableRead:
+		return true
+	case PermissionOpeningPayableSubmit:
+		return true
+	case PermissionOpeningPayableVoid:
 		return true
 	case PermissionOpeningReceivableCreate:
 		return true
@@ -1656,6 +1692,9 @@ type BankReconciliationSummary struct {
 	Status  BankReconciliationStatus `json:"status"`
 	Version int                      `json:"version"`
 }
+
+// BillKind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+type BillKind string
 
 // BillableVendor defines model for BillableVendor.
 type BillableVendor struct {
@@ -3524,15 +3563,22 @@ type Me struct {
 	UsesCostCenters bool `json:"uses_cost_centers"`
 }
 
-// OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
+// OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa
 type OpenBill struct {
 	BillDate openapi_types.Date `json:"bill_date"`
 
 	// Discount Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon
 	Discount Decimal4           `json:"discount"`
 	DueDate  openapi_types.Date `json:"due_date"`
-	Id       openapi_types.UUID `json:"id"`
-	Number   string             `json:"number"`
+
+	// Id Id Tagihan Vendor, atau id baris Saldo Awal Utang
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	Kind BillKind `json:"kind"`
+
+	// Number Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya
+	Number string `json:"number"`
 
 	// Outstanding Sisa setelah semua pembayaran POSTED
 	Outstanding Decimal4           `json:"outstanding"`
@@ -3579,6 +3625,118 @@ type OpenInvoice struct {
 type OpenInvoicePage struct {
 	// Items Jatuh tempo terlama lebih dulu
 	Items []OpenInvoice `json:"items"`
+}
+
+// OpeningPayable defines model for OpeningPayable.
+type OpeningPayable struct {
+	Currency     Currency           `json:"currency"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6             `json:"exchange_rate"`
+	Id           openapi_types.UUID   `json:"id"`
+	Lines        []OpeningPayableLine `json:"lines"`
+	Notes        *string              `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Σ sisa tagihan baris
+	Total Decimal4 `json:"total"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail   DocumentTrail `json:"trail"`
+	Version int           `json:"version"`
+}
+
+// OpeningPayableFormOptions defines model for OpeningPayableFormOptions.
+type OpeningPayableFormOptions struct {
+	Currency Currency `json:"currency"`
+
+	// Vendors Vendor aktif, urut kode
+	Vendors []VendorRef `json:"vendors"`
+}
+
+// OpeningPayableInput Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`.
+type OpeningPayableInput struct {
+	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date        `json:"document_date"`
+	Lines        []OpeningPayableLineInput `json:"lines"`
+	Notes        *string                   `json:"notes,omitempty"`
+}
+
+// OpeningPayableLine defines model for OpeningPayableLine.
+type OpeningPayableLine struct {
+	BillDate openapi_types.Date `json:"bill_date"`
+	DueDate  openapi_types.Date `json:"due_date"`
+
+	// Id Menamai tagihan lama ini bagi alokasi Pembayaran Vendor
+	Id     openapi_types.UUID `json:"id"`
+	LineNo int                `json:"line_no"`
+
+	// OutstandingAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	OutstandingAmount Decimal4 `json:"outstanding_amount"`
+
+	// Settlement Sisa, status pelunasan, dan daftar Pembayaran Vendor yang melunasinya; baru ada setelah dokumen POSTED
+	Settlement       *APBillSettlement `json:"settlement,omitempty"`
+	Vendor           VendorRef         `json:"vendor"`
+	VendorBillNumber string            `json:"vendor_bill_number"`
+}
+
+// OpeningPayableLineInput defines model for OpeningPayableLineInput.
+type OpeningPayableLineInput struct {
+	// BillDate Tanggal tagihan lama; tidak boleh sesudah document_date
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// DueDate Jatuh tempo tagihan lama; tidak boleh lebih awal dari bill_date
+	DueDate openapi_types.Date `json:"due_date"`
+
+	// OutstandingAmount Sisa tagihan lama, sudah bersih dari PPh 23; lebih dari 0
+	OutstandingAmount Decimal4 `json:"outstanding_amount"`
+
+	// VendorBillNumber Nomor tagihan lama apa adanya; unik per Vendor tanpa membedakan huruf besar/kecil, juga terhadap Tagihan Vendor
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorId         openapi_types.UUID `json:"vendor_id"`
+}
+
+// OpeningPayablePage defines model for OpeningPayablePage.
+type OpeningPayablePage struct {
+	Items []OpeningPayableSummary `json:"items"`
+
+	// Total Jumlah seluruh Saldo Awal Utang yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// OpeningPayableSummary defines model for OpeningPayableSummary.
+type OpeningPayableSummary struct {
+	Currency     Currency           `json:"currency"`
+	DocumentDate openapi_types.Date `json:"document_date"`
+	DraftCode    string             `json:"draft_code"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// LineCount Jumlah tagihan lama di dokumen
+	LineCount int `json:"line_count"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
 }
 
 // OpeningReceivable defines model for OpeningReceivable.
@@ -3705,8 +3863,15 @@ type OpeningReceivableSummary struct {
 
 // PaymentBillRef Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
 type PaymentBillRef struct {
-	DueDate openapi_types.Date `json:"due_date"`
-	Id      openapi_types.UUID `json:"id"`
+	// DocumentId Dokumen yang punya halaman sendiri, yaitu Tagihan Vendor itu atau Saldo Awal Utang barisnya
+	DocumentId openapi_types.UUID `json:"document_id"`
+	DueDate    openapi_types.Date `json:"due_date"`
+
+	// Id Id Tagihan Vendor, atau id baris Saldo Awal Utang
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	Kind BillKind `json:"kind"`
 
 	// Number Nomor resmi tagihan, atau kode Draf bila belum diposting
 	Number           string             `json:"number"`
@@ -4775,6 +4940,17 @@ type UpdateManualJournalRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateOpeningPayableRequest defines model for UpdateOpeningPayableRequest.
+type UpdateOpeningPayableRequest struct {
+	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date        `json:"document_date"`
+	Lines        []OpeningPayableLineInput `json:"lines"`
+	Notes        *string                   `json:"notes,omitempty"`
+
+	// Version `version` dari Saldo Awal Utang yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateOpeningReceivableRequest defines model for UpdateOpeningReceivableRequest.
 type UpdateOpeningReceivableRequest struct {
 	// DocumentDate Tanggal Go-Live; tanggal Entri Jurnalnya
@@ -5154,8 +5330,11 @@ type VendorPaymentAllocation struct {
 
 // VendorPaymentAllocationInput defines model for VendorPaymentAllocationInput.
 type VendorPaymentAllocationInput struct {
-	// ApBillId Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
-	ApBillId openapi_types.UUID `json:"ap_bill_id"`
+	// BillId Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
+	BillId openapi_types.UUID `json:"bill_id"`
+
+	// BillKind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	BillKind BillKind `json:"bill_kind"`
 
 	// Cash Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
 	Cash Decimal4 `json:"cash"`
@@ -5353,6 +5532,9 @@ type FiscalPeriodId = openapi_types.UUID
 
 // ManualJournalId defines model for ManualJournalId.
 type ManualJournalId = openapi_types.UUID
+
+// OpeningPayableId defines model for OpeningPayableId.
+type OpeningPayableId = openapi_types.UUID
 
 // OpeningReceivableId defines model for OpeningReceivableId.
 type OpeningReceivableId = openapi_types.UUID
@@ -5727,6 +5909,30 @@ type ListManualJournalsParams struct {
 // DeleteManualJournalParams defines parameters for DeleteManualJournal.
 type DeleteManualJournalParams struct {
 	// Version `version` dari Jurnal Umum yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
+// ListOpeningPayablesParams defines parameters for ListOpeningPayables.
+type ListOpeningPayablesParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// DeleteOpeningPayableParams defines parameters for DeleteOpeningPayable.
+type DeleteOpeningPayableParams struct {
+	// Version `version` dari Saldo Awal Utang yang sedang dihapus
 	Version int `form:"version" json:"version"`
 }
 
@@ -6243,6 +6449,24 @@ type VoidManualJournalJSONRequestBody = ManualJournalVoidRequest
 // ChangeMyPasswordJSONRequestBody defines body for ChangeMyPassword for application/json ContentType.
 type ChangeMyPasswordJSONRequestBody = ChangePasswordRequest
 
+// CreateOpeningPayableJSONRequestBody defines body for CreateOpeningPayable for application/json ContentType.
+type CreateOpeningPayableJSONRequestBody = OpeningPayableInput
+
+// UpdateOpeningPayableJSONRequestBody defines body for UpdateOpeningPayable for application/json ContentType.
+type UpdateOpeningPayableJSONRequestBody = UpdateOpeningPayableRequest
+
+// PostOpeningPayableJSONRequestBody defines body for PostOpeningPayable for application/json ContentType.
+type PostOpeningPayableJSONRequestBody = DocumentTransitionRequest
+
+// ReturnOpeningPayableToDraftJSONRequestBody defines body for ReturnOpeningPayableToDraft for application/json ContentType.
+type ReturnOpeningPayableToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitOpeningPayableJSONRequestBody defines body for SubmitOpeningPayable for application/json ContentType.
+type SubmitOpeningPayableJSONRequestBody = DocumentTransitionRequest
+
+// VoidOpeningPayableJSONRequestBody defines body for VoidOpeningPayable for application/json ContentType.
+type VoidOpeningPayableJSONRequestBody = DocumentVoidRequest
+
 // CreateOpeningReceivableJSONRequestBody defines body for CreateOpeningReceivable for application/json ContentType.
 type CreateOpeningReceivableJSONRequestBody = OpeningReceivableInput
 
@@ -6725,6 +6949,36 @@ type ServerInterface interface {
 	// ChangeMyPassword Mengganti password sendiri; semua Session lain milik User itu dicabut
 	// (PUT /api/v1/me/password)
 	ChangeMyPassword(w http.ResponseWriter, r *http.Request)
+	// ListOpeningPayables Daftar Saldo Awal Utang berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/opening-payables)
+	ListOpeningPayables(w http.ResponseWriter, r *http.Request, params ListOpeningPayablesParams)
+	// CreateOpeningPayable Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/opening-payables)
+	CreateOpeningPayable(w http.ResponseWriter, r *http.Request)
+	// GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
+	// (GET /api/v1/opening-payables/form-options)
+	GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteOpeningPayable Menghapus Saldo Awal Utang DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/opening-payables/{openingPayableId})
+	DeleteOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId, params DeleteOpeningPayableParams)
+	// GetOpeningPayable Detail satu Saldo Awal Utang beserta barisnya dan totalnya
+	// (GET /api/v1/opening-payables/{openingPayableId})
+	GetOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
+	// (PUT /api/v1/opening-payables/{openingPayableId})
+	UpdateOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
+	// (POST /api/v1/opening-payables/{openingPayableId}/post)
+	PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// ReturnOpeningPayableToDraft Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
+	// (POST /api/v1/opening-payables/{openingPayableId}/return-to-draft)
+	ReturnOpeningPayableToDraft(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// SubmitOpeningPayable Mengajukan Saldo Awal Utang DRAFT untuk diperiksa
+	// (POST /api/v1/opening-payables/{openingPayableId}/submit)
+	SubmitOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// VoidOpeningPayable Mem-void Saldo Awal Utang POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/opening-payables/{openingPayableId}/void)
+	VoidOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
 	// ListOpeningReceivables Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/opening-receivables)
 	ListOpeningReceivables(w http.ResponseWriter, r *http.Request, params ListOpeningReceivablesParams)
@@ -7708,6 +7962,66 @@ func (_ Unimplemented) GetMe(w http.ResponseWriter, r *http.Request) {
 // ChangeMyPassword Mengganti password sendiri; semua Session lain milik User itu dicabut
 // (PUT /api/v1/me/password)
 func (_ Unimplemented) ChangeMyPassword(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpeningPayables Daftar Saldo Awal Utang berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/opening-payables)
+func (_ Unimplemented) ListOpeningPayables(w http.ResponseWriter, r *http.Request, params ListOpeningPayablesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateOpeningPayable Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/opening-payables)
+func (_ Unimplemented) CreateOpeningPayable(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
+// (GET /api/v1/opening-payables/form-options)
+func (_ Unimplemented) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteOpeningPayable Menghapus Saldo Awal Utang DRAFT beserta barisnya, dengan optimistic locking
+// (DELETE /api/v1/opening-payables/{openingPayableId})
+func (_ Unimplemented) DeleteOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId, params DeleteOpeningPayableParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetOpeningPayable Detail satu Saldo Awal Utang beserta barisnya dan totalnya
+// (GET /api/v1/opening-payables/{openingPayableId})
+func (_ Unimplemented) GetOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
+// (PUT /api/v1/opening-payables/{openingPayableId})
+func (_ Unimplemented) UpdateOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
+// (POST /api/v1/opening-payables/{openingPayableId}/post)
+func (_ Unimplemented) PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnOpeningPayableToDraft Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
+// (POST /api/v1/opening-payables/{openingPayableId}/return-to-draft)
+func (_ Unimplemented) ReturnOpeningPayableToDraft(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitOpeningPayable Mengajukan Saldo Awal Utang DRAFT untuk diperiksa
+// (POST /api/v1/opening-payables/{openingPayableId}/submit)
+func (_ Unimplemented) SubmitOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidOpeningPayable Mem-void Saldo Awal Utang POSTED dengan Jurnal Pembalik
+// (POST /api/v1/opening-payables/{openingPayableId}/void)
+func (_ Unimplemented) VoidOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11972,6 +12286,317 @@ func (siw *ServerInterfaceWrapper) ChangeMyPassword(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListOpeningPayables operation middleware
+func (siw *ServerInterfaceWrapper) ListOpeningPayables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpeningPayablesParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpeningPayables(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) CreateOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateOpeningPayable(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpeningPayableFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpeningPayableFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) DeleteOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteOpeningPayableParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteOpeningPayable(w, r, openingPayableId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) GetOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) UpdateOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) PostOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnOpeningPayableToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnOpeningPayableToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnOpeningPayableToDraft(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) SubmitOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidOpeningPayable operation middleware
+func (siw *ServerInterfaceWrapper) VoidOpeningPayable(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidOpeningPayable(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOpeningReceivables operation middleware
 func (siw *ServerInterfaceWrapper) ListOpeningReceivables(w http.ResponseWriter, r *http.Request) {
 
@@ -14883,6 +15508,36 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/return-to-draft", wrapper.ReturnOpeningReceivableToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-payables", wrapper.ListOpeningPayables)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables", wrapper.CreateOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-payables/form-options", wrapper.GetOpeningPayableFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}", wrapper.DeleteOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}", wrapper.GetOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}", wrapper.UpdateOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/submit", wrapper.SubmitOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/post", wrapper.PostOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/void", wrapper.VoidOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/return-to-draft", wrapper.ReturnOpeningPayableToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customer-payments", wrapper.ListCustomerPayments)
@@ -27167,6 +27822,1025 @@ func (response ChangeMyPassword422ApplicationProblemPlusJSONResponse) VisitChang
 	return err
 }
 
+type ListOpeningPayablesRequestObject struct {
+	Params ListOpeningPayablesParams
+}
+
+type ListOpeningPayablesResponseObject interface {
+	VisitListOpeningPayablesResponse(w http.ResponseWriter) error
+}
+
+type ListOpeningPayables200JSONResponse OpeningPayablePage
+
+func (response ListOpeningPayables200JSONResponse) VisitListOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningPayables400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningPayables400ApplicationProblemPlusJSONResponse) VisitListOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningPayables401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningPayables401ApplicationProblemPlusJSONResponse) VisitListOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningPayables403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningPayables403ApplicationProblemPlusJSONResponse) VisitListOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpeningPayables422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpeningPayables422ApplicationProblemPlusJSONResponse) VisitListOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningPayableRequestObject struct {
+	Body *CreateOpeningPayableJSONRequestBody
+}
+
+type CreateOpeningPayableResponseObject interface {
+	VisitCreateOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type CreateOpeningPayable201JSONResponse OpeningPayable
+
+func (response CreateOpeningPayable201JSONResponse) VisitCreateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningPayable400ApplicationProblemPlusJSONResponse) VisitCreateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningPayable401ApplicationProblemPlusJSONResponse) VisitCreateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningPayable403ApplicationProblemPlusJSONResponse) VisitCreateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateOpeningPayable422ApplicationProblemPlusJSONResponse) VisitCreateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayableFormOptionsRequestObject struct {
+}
+
+type GetOpeningPayableFormOptionsResponseObject interface {
+	VisitGetOpeningPayableFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetOpeningPayableFormOptions200JSONResponse OpeningPayableFormOptions
+
+func (response GetOpeningPayableFormOptions200JSONResponse) VisitGetOpeningPayableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayableFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayableFormOptions401ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayableFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayableFormOptions403ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Params           DeleteOpeningPayableParams
+}
+
+type DeleteOpeningPayableResponseObject interface {
+	VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type DeleteOpeningPayable204Response struct {
+}
+
+func (response DeleteOpeningPayable204Response) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable400ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable401ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable403ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable404ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable409ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteOpeningPayable422ApplicationProblemPlusJSONResponse) VisitDeleteOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+}
+
+type GetOpeningPayableResponseObject interface {
+	VisitGetOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type GetOpeningPayable200JSONResponse OpeningPayable
+
+func (response GetOpeningPayable200JSONResponse) VisitGetOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayable400ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayable401ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayable403ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetOpeningPayable404ApplicationProblemPlusJSONResponse) VisitGetOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *UpdateOpeningPayableJSONRequestBody
+}
+
+type UpdateOpeningPayableResponseObject interface {
+	VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type UpdateOpeningPayable200JSONResponse OpeningPayable
+
+func (response UpdateOpeningPayable200JSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable400ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable401ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable403ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable404ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable409ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateOpeningPayable422ApplicationProblemPlusJSONResponse) VisitUpdateOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *PostOpeningPayableJSONRequestBody
+}
+
+type PostOpeningPayableResponseObject interface {
+	VisitPostOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type PostOpeningPayable200JSONResponse OpeningPayable
+
+func (response PostOpeningPayable200JSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable400ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable401ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable403ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable404ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable409ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostOpeningPayable422ApplicationProblemPlusJSONResponse) VisitPostOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraftRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *ReturnOpeningPayableToDraftJSONRequestBody
+}
+
+type ReturnOpeningPayableToDraftResponseObject interface {
+	VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnOpeningPayableToDraft200JSONResponse OpeningPayable
+
+func (response ReturnOpeningPayableToDraft200JSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft400ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft401ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft403ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft404ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft409ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnOpeningPayableToDraft422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnOpeningPayableToDraft422ApplicationProblemPlusJSONResponse) VisitReturnOpeningPayableToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *SubmitOpeningPayableJSONRequestBody
+}
+
+type SubmitOpeningPayableResponseObject interface {
+	VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type SubmitOpeningPayable200JSONResponse OpeningPayable
+
+func (response SubmitOpeningPayable200JSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable400ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable401ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable403ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable404ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable409ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitOpeningPayable422ApplicationProblemPlusJSONResponse) VisitSubmitOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayableRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+	Body             *VoidOpeningPayableJSONRequestBody
+}
+
+type VoidOpeningPayableResponseObject interface {
+	VisitVoidOpeningPayableResponse(w http.ResponseWriter) error
+}
+
+type VoidOpeningPayable200JSONResponse OpeningPayable
+
+func (response VoidOpeningPayable200JSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable400ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable401ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable403ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable404ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable409ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidOpeningPayable422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidOpeningPayable422ApplicationProblemPlusJSONResponse) VisitVoidOpeningPayableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListOpeningReceivablesRequestObject struct {
 	Params ListOpeningReceivablesParams
 }
@@ -34407,6 +36081,36 @@ type StrictServerInterface interface {
 	// ChangeMyPassword Mengganti password sendiri; semua Session lain milik User itu dicabut
 	// (PUT /api/v1/me/password)
 	ChangeMyPassword(ctx context.Context, request ChangeMyPasswordRequestObject) (ChangeMyPasswordResponseObject, error)
+	// ListOpeningPayables Daftar Saldo Awal Utang berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/opening-payables)
+	ListOpeningPayables(ctx context.Context, request ListOpeningPayablesRequestObject) (ListOpeningPayablesResponseObject, error)
+	// CreateOpeningPayable Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/opening-payables)
+	CreateOpeningPayable(ctx context.Context, request CreateOpeningPayableRequestObject) (CreateOpeningPayableResponseObject, error)
+	// GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
+	// (GET /api/v1/opening-payables/form-options)
+	GetOpeningPayableFormOptions(ctx context.Context, request GetOpeningPayableFormOptionsRequestObject) (GetOpeningPayableFormOptionsResponseObject, error)
+	// DeleteOpeningPayable Menghapus Saldo Awal Utang DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/opening-payables/{openingPayableId})
+	DeleteOpeningPayable(ctx context.Context, request DeleteOpeningPayableRequestObject) (DeleteOpeningPayableResponseObject, error)
+	// GetOpeningPayable Detail satu Saldo Awal Utang beserta barisnya dan totalnya
+	// (GET /api/v1/opening-payables/{openingPayableId})
+	GetOpeningPayable(ctx context.Context, request GetOpeningPayableRequestObject) (GetOpeningPayableResponseObject, error)
+	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
+	// (PUT /api/v1/opening-payables/{openingPayableId})
+	UpdateOpeningPayable(ctx context.Context, request UpdateOpeningPayableRequestObject) (UpdateOpeningPayableResponseObject, error)
+	// PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
+	// (POST /api/v1/opening-payables/{openingPayableId}/post)
+	PostOpeningPayable(ctx context.Context, request PostOpeningPayableRequestObject) (PostOpeningPayableResponseObject, error)
+	// ReturnOpeningPayableToDraft Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
+	// (POST /api/v1/opening-payables/{openingPayableId}/return-to-draft)
+	ReturnOpeningPayableToDraft(ctx context.Context, request ReturnOpeningPayableToDraftRequestObject) (ReturnOpeningPayableToDraftResponseObject, error)
+	// SubmitOpeningPayable Mengajukan Saldo Awal Utang DRAFT untuk diperiksa
+	// (POST /api/v1/opening-payables/{openingPayableId}/submit)
+	SubmitOpeningPayable(ctx context.Context, request SubmitOpeningPayableRequestObject) (SubmitOpeningPayableResponseObject, error)
+	// VoidOpeningPayable Mem-void Saldo Awal Utang POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/opening-payables/{openingPayableId}/void)
+	VoidOpeningPayable(ctx context.Context, request VoidOpeningPayableRequestObject) (VoidOpeningPayableResponseObject, error)
 	// ListOpeningReceivables Daftar Saldo Awal Piutang berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/opening-receivables)
 	ListOpeningReceivables(ctx context.Context, request ListOpeningReceivablesRequestObject) (ListOpeningReceivablesResponseObject, error)
@@ -38375,6 +40079,305 @@ func (sh *strictHandler) ChangeMyPassword(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeMyPasswordResponseObject); ok {
 		if err := validResponse.VisitChangeMyPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOpeningPayables operation middleware
+func (sh *strictHandler) ListOpeningPayables(w http.ResponseWriter, r *http.Request, params ListOpeningPayablesParams) {
+	var request ListOpeningPayablesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpeningPayables(ctx, request.(ListOpeningPayablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpeningPayables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpeningPayablesResponseObject); ok {
+		if err := validResponse.VisitListOpeningPayablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateOpeningPayable operation middleware
+func (sh *strictHandler) CreateOpeningPayable(w http.ResponseWriter, r *http.Request) {
+	var request CreateOpeningPayableRequestObject
+
+	var body CreateOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateOpeningPayable(ctx, request.(CreateOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitCreateOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOpeningPayableFormOptions operation middleware
+func (sh *strictHandler) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetOpeningPayableFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOpeningPayableFormOptions(ctx, request.(GetOpeningPayableFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOpeningPayableFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOpeningPayableFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetOpeningPayableFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteOpeningPayable operation middleware
+func (sh *strictHandler) DeleteOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId, params DeleteOpeningPayableParams) {
+	var request DeleteOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteOpeningPayable(ctx, request.(DeleteOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitDeleteOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOpeningPayable operation middleware
+func (sh *strictHandler) GetOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request GetOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetOpeningPayable(ctx, request.(GetOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitGetOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateOpeningPayable operation middleware
+func (sh *strictHandler) UpdateOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request UpdateOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body UpdateOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateOpeningPayable(ctx, request.(UpdateOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitUpdateOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostOpeningPayable operation middleware
+func (sh *strictHandler) PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request PostOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body PostOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostOpeningPayable(ctx, request.(PostOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitPostOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnOpeningPayableToDraft operation middleware
+func (sh *strictHandler) ReturnOpeningPayableToDraft(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request ReturnOpeningPayableToDraftRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body ReturnOpeningPayableToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnOpeningPayableToDraft(ctx, request.(ReturnOpeningPayableToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnOpeningPayableToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnOpeningPayableToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnOpeningPayableToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitOpeningPayable operation middleware
+func (sh *strictHandler) SubmitOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request SubmitOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body SubmitOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitOpeningPayable(ctx, request.(SubmitOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitSubmitOpeningPayableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidOpeningPayable operation middleware
+func (sh *strictHandler) VoidOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request VoidOpeningPayableRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	var body VoidOpeningPayableJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidOpeningPayable(ctx, request.(VoidOpeningPayableRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidOpeningPayable")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidOpeningPayableResponseObject); ok {
+		if err := validResponse.VisitVoidOpeningPayableResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
