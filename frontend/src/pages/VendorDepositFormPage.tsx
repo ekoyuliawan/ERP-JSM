@@ -13,7 +13,7 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import { LineTaxFields, taxControl } from '../components/LineTaxFields';
+import { LineTaxFields } from '../components/LineTaxFields';
 import { TextField } from '../components/TextField';
 import { vendorDepositFormApi } from '../hooks/useVendorDeposits';
 import type {
@@ -30,6 +30,7 @@ import {
   restoreTaxes,
   taxRulesOf,
   withTypedTaxes,
+  taxControl,
 } from '../lib/billForm';
 import { documentTotals } from '../lib/lineTax';
 import { messages } from '../lib/messages';

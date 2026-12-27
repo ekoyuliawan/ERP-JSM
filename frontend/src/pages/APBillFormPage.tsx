@@ -15,7 +15,7 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import type { LineColumn } from '../components/LineGrid';
-import { LineTaxFields, taxControl } from '../components/LineTaxFields';
+import { LineTaxFields } from '../components/LineTaxFields';
 import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
 import { apBillFormApi } from '../hooks/useAPBills';
@@ -40,6 +40,7 @@ import {
   restoreTaxes,
   taxRulesOf,
   withTypedTaxes,
+  taxControl,
 } from '../lib/billForm';
 import { lineAt, linePath } from '../lib/documentForm';
 import { documentTotals } from '../lib/lineTax';

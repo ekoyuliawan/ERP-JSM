@@ -90,6 +90,19 @@ export const apBills: Schemas['APBillSummary'][] = [
   },
 ];
 
+export const vendorDeposits: Schemas['APBillSummary'][] = [
+  {
+    ...listed,
+    vendor,
+    vendor_bill_number: 'DP/2026/007',
+    bill_date: '2026-03-10',
+    posting_date: '2026-03-12',
+    due_date: '2026-04-09',
+    total: '11100000',
+    awaiting_tax_invoice: false,
+  },
+];
+
 export const vendorWithholdings: Schemas['VendorWithholdingPage'] = {
   items: [
     {
@@ -427,6 +440,31 @@ export const apBill: Schemas['APBill'] = {
     is_pkp: true,
     payment_term: { net_days: 30, discount_percent: '2', discount_days: 10 },
   },
+  duplicates: [],
+};
+
+export const vendorDeposit: Schemas['VendorDeposit'] = {
+  ...numbered('a902', 'UMV/2026/03/0001'),
+  vendor,
+  vendor_bill_number: 'DP/2026/007',
+  bill_date: '2026-03-10',
+  posting_date: '2026-03-12',
+  due_date: '2026-04-09',
+  notes: 'Uang muka pemeliharaan bulan April',
+  description: 'Uang muka jasa pemeliharaan gudang',
+  amount: '10000000',
+  tax_code: line.tax_code,
+  dpp_amount: '9166667',
+  ppn_amount: '1100000',
+  pph23_amount: '200000',
+  ppn_computed: '1100000',
+  pph23_computed: '200000',
+  ppn_overridden: false,
+  pph23_overridden: false,
+  ppn_creditable: true,
+  total: '11100000',
+  net_payable: '10900000',
+  billed_vendor: apBill.billed_vendor,
   duplicates: [],
 };
 

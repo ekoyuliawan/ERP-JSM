@@ -3,7 +3,12 @@ import { useRef } from 'react';
 import { type FieldValues, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import type { APBill, APBillFormOptions } from '../lib/api/client';
-import { type BillHeaderValues, followBillDates, termDueDate } from '../lib/billForm';
+import {
+  type BillHeaderValues,
+  billHeaderForm,
+  followBillDates,
+  termDueDate,
+} from '../lib/billForm';
 import { messages } from '../lib/messages';
 import { DateField, RefSelect } from './DocumentFormFields';
 import { HeaderFields } from './HeaderFields';
@@ -34,16 +39,6 @@ export function chosenVendor(
     hasNpwp: known === undefined || known.npwp !== undefined,
     isPkp: known?.is_pkp ?? true,
   };
-}
-
-/**
- * The form of either bill, seen as only the header they share, so one component can draw it. Like
- * cashMovementControl, it only reads and writes those fields by path.
- */
-function billHeaderForm<Values extends BillHeaderValues>(
-  form: UseFormReturn<Values>,
-): UseFormReturn<BillHeaderValues> {
-  return form as unknown as UseFormReturn<BillHeaderValues>;
 }
 
 interface BillHeaderFieldsProps<Values extends BillHeaderValues> {

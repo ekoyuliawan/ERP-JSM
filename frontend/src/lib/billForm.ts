@@ -1,8 +1,9 @@
+import type { Control, FieldValues, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
 import type { APBill, APBillFormOptions, Currency, InvoiceTaxCode } from './api/client';
 import { addDays, isBefore, isDate, optionalDate, requiredDate } from './dates';
-import { documentText } from './documentForm';
+import { documentText, linePath } from './documentForm';
 import {
   type PricedLine,
   forPayee,
@@ -338,4 +339,40 @@ export function followBillDates(
   follow('posting_date', isDate(current.bill_date) ? current.bill_date : undefined);
   follow('due_date', termDueDate(vendor, current.bill_date));
   return { changes, filled: next };
+}
+
+/**
+ * The form of either bill, seen as only the header they share, so one component can draw it. Like
+ * cashMovementControl, it only reads and writes those fields by path.
+ */
+export function billHeaderForm<Values extends BillHeaderValues>(
+  form: UseFormReturn<Values>,
+): UseFormReturn<BillHeaderValues> {
+  return form as unknown as UseFormReturn<BillHeaderValues>;
+}
+
+export interface TaxValues {
+  ppn_amount: string | null;
+  pph23_amount: string | null;
+  ppn_creditable: boolean;
+}
+
+/** A form as only its taxes: of one value, or of each of its lines. */
+export interface TaxFormValues extends TaxValues {
+  lines: TaxValues[];
+}
+
+/**
+ * The control of a form that holds taxes, seen as only those fields, so one component can draw
+ * them. Like moneyHeaderControl, it only reads and writes those fields by path.
+ */
+export function taxControl<Values extends FieldValues>(
+  control: Control<Values>,
+): Control<TaxFormValues> {
+  return control as unknown as Control<TaxFormValues>;
+}
+
+/** A tax's name in the form, on line `index` or, without one, on the one value. */
+export function taxPath<Name extends keyof TaxValues>(index: number | undefined, field: Name) {
+  return index === undefined ? field : linePath(index, field);
 }

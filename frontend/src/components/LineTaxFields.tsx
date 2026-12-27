@@ -1,8 +1,14 @@
 import { Button, Checkbox, Flex, Input, Typography, theme } from 'antd';
-import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form';
+import { type Control, Controller, type FieldPath } from 'react-hook-form';
 
-import { type TaxField as TaxName, type TaxedLine, heldTax, typedTax } from '../lib/billForm';
-import { linePath } from '../lib/documentForm';
+import {
+  type TaxField as TaxName,
+  type TaxedLine,
+  type TaxFormValues,
+  heldTax,
+  taxPath,
+  typedTax,
+} from '../lib/billForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount } from '../lib/money';
 import { FormField } from './FormField';
@@ -10,32 +16,6 @@ import { SettledWarning } from './SettledWarning';
 
 const text = messages.apBills;
 const { inLine } = messages.documentForm;
-
-interface TaxValues {
-  ppn_amount: string | null;
-  pph23_amount: string | null;
-  ppn_creditable: boolean;
-}
-
-/** A form as only its taxes: of one value, or of each of its lines. */
-interface TaxFormValues extends TaxValues {
-  lines: TaxValues[];
-}
-
-/**
- * The control of a form that holds taxes, seen as only those fields, so one component can draw
- * them. Like moneyHeaderControl, it only reads and writes those fields by path.
- */
-export function taxControl<Values extends FieldValues>(
-  control: Control<Values>,
-): Control<TaxFormValues> {
-  return control as unknown as Control<TaxFormValues>;
-}
-
-/** A tax's name in the form, on line `index` or, without one, on the one value. */
-export function taxPath<Name extends keyof TaxValues>(index: number | undefined, field: Name) {
-  return index === undefined ? field : linePath(index, field);
-}
 
 /** A field's name as said of line `line`; as it is where there are no lines. */
 function named(label: string, line: number | undefined) {
