@@ -6,6 +6,7 @@ import {
   type BalanceSheet,
   type GeneralLedgerOptions,
   type ProfitAndLoss,
+  type PayablesAging,
   type ReceivablesAging,
   type TrialBalance,
 } from '../lib/api/client';
@@ -15,6 +16,7 @@ import type {
   BalanceSheetQuery,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
+  PayablesAgingQuery,
   ReceivablesAgingQuery,
   TrialBalanceQuery,
 } from '../lib/reportSearch';
@@ -114,6 +116,22 @@ async function fetchReceivablesAging(query: ReceivablesAgingQuery): Promise<Rece
     await api.GET('/api/v1/reports/receivables-aging', { params: { query } }),
     'Umur Piutang',
   );
+}
+
+async function fetchPayablesAging(query: PayablesAgingQuery): Promise<PayablesAging> {
+  return unwrap(
+    await api.GET('/api/v1/reports/payables-aging', { params: { query } }),
+    'Umur Utang',
+  );
+}
+
+export function usePayablesAging(query: PayablesAgingQuery) {
+  return useQuery({
+    queryKey: queryKeys.payablesAging.list(query),
+    queryFn: () => fetchPayablesAging(query),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
 }
 
 export function useReceivablesAging(query: ReceivablesAgingQuery) {

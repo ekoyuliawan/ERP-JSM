@@ -101,6 +101,20 @@ export const homeAging = owed(
   '654261750',
 );
 
+export const homePayables: Schemas['PayablesAging'] = {
+  as_of: '2026-04-15',
+  currency: idr,
+  vendors: [],
+  totals: {
+    current: '186240000',
+    days_1_30: '42500000',
+    days_31_60: '12000000',
+    days_61_90: '0',
+    over_90: '8350000',
+    total: '249090000',
+  },
+};
+
 export const responses: Record<string, unknown> = {
   '/api/v1/opening-receivables': oneRow(openingReceivables),
   '/api/v1/opening-payables': oneRow(openingPayables),
@@ -170,4 +184,5 @@ export const responses: Record<string, unknown> = {
   '/api/v1/reports/unreceived-withholding-certificates': unreceived,
   '/api/v1/cash-accounts': homeCash,
   '/api/v1/reports/receivables-aging': homeAging,
+  '/api/v1/reports/payables-aging': homePayables,
 };

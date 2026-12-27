@@ -6,6 +6,12 @@ export const receivablesAgingPermissions: readonly Permission[] = [
   'customer_payment.read',
 ];
 
+/** Who may read Umur Utang: the readers of financial reports and of Pembayaran Vendor. */
+export const payablesAgingPermissions: readonly Permission[] = [
+  'financial_report.read',
+  'vendor_payment.read',
+];
+
 export function can(me: Me, permission: Permission): boolean {
   return me.permissions.includes(permission);
 }

@@ -1,19 +1,14 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { DateFilter } from '../components/DateFilter';
-import { ExcelExportButton } from '../components/ExcelExportButton';
-import { Forbidden } from '../components/Forbidden';
-import { LoadedContent } from '../components/LoadedContent';
+import { AgingReportPage } from '../components/AgingReportPage';
 import { PrintLink } from '../components/PrintLink';
-import { ReportPage } from '../components/ReportPage';
 import { ReceivablesAgingTable } from '../components/ReceivablesAgingTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { exportReceivablesAging } from '../hooks/useReportExports';
 import { useReceivablesAging } from '../hooks/useReports';
-import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
 import { receivablesAgingPermissions } from '../lib/permissions';
-import { type ReceivablesAgingSearch, receivablesAgingQuery } from '../lib/reportSearch';
+import { agingQuery } from '../lib/reportSearch';
 
 const text = messages.receivablesAging;
 const route = getRouteApi('/shell/sales/receivables-aging');
@@ -29,56 +24,27 @@ export function ReceivablesAgingPage() {
 function ReceivablesAgingContent() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
-  const query = receivablesAgingQuery(search, new Date());
+  const query = agingQuery(search, new Date());
   const report = useReceivablesAging(query);
-
-  if (report.error instanceof PermissionDeniedError) {
-    return <Forbidden />;
-  }
-
-  const refine = (change: Partial<ReceivablesAgingSearch>) => {
-    void navigate({ search: (prev) => ({ ...prev, ...change }) });
-  };
-  const asOfError =
-    report.error instanceof ServerValidationError
-      ? report.error.fields.find((f) => f.field === 'as_of')?.message
-      : undefined;
-
   return (
-    <ReportPage
+    <AgingReportPage
       title={text.title}
-      actions={
-        <>
-          <ExcelExportButton
-            download={() => exportReceivablesAging(query)}
-            disabled={report.data === undefined}
-          />
-          <PrintLink
-            to="/print/sales/receivables-aging"
-            search={search}
-            disabled={report.data === undefined}
-          />
-        </>
-      }
-      filters={
-        <DateFilter
-          id="receivables-aging-as-of"
-          label={messages.reports.asOfLabel}
-          value={query.as_of}
-          {...(asOfError === undefined ? {} : { error: asOfError })}
-          onChange={(date) => {
-            refine({ as_of: date });
-          }}
+      note={text.note}
+      filterId="receivables-aging-as-of"
+      asOf={query.as_of}
+      report={report}
+      onAsOfChange={(date) => {
+        void navigate({ search: (prev) => ({ ...prev, as_of: date }) });
+      }}
+      download={() => exportReceivablesAging(query)}
+      printLink={
+        <PrintLink
+          to="/print/sales/receivables-aging"
+          search={search}
+          disabled={report.data === undefined}
         />
       }
-      note={text.note}
-    >
-      {/* A refused date is said on its field, and leaves nothing to show. */}
-      {asOfError === undefined && (
-        <LoadedContent message={messages.reports.loadFailed} query={report}>
-          {(loading) => <ReceivablesAgingTable data={report.data} loading={loading} />}
-        </LoadedContent>
-      )}
-    </ReportPage>
+      table={(loading) => <ReceivablesAgingTable data={report.data} loading={loading} />}
+    />
   );
 }

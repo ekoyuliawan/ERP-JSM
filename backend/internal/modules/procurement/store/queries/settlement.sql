@@ -155,3 +155,33 @@ WHERE p.status = 'VOIDED' AND p.void_date > @void_date AND EXISTS (
     JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
     WHERE a.vendor_payment_id = p.id AND l.opening_payable_id = @opening_payable_id)
 ORDER BY p.void_date, p.number;
+
+-- name: ListAgingBills :many
+-- What each Tagihan Vendor, Uang Muka Vendor and old bill still owed on as_of, as the ledger stood that
+-- day: a document counts from the date its Journal Entry was written (a Tagihan or Uang Muka from its
+-- posting date, an old bill from the date of its Saldo Awal Utang) until the date its reversal was, so a
+-- VOIDED document counts on days before its void date. A payment settles from its document date, and a
+-- VOIDED one settled until its void date. Ordered by Vendor code, then oldest due date first.
+WITH settled AS (
+    SELECT a.ap_bill_id, a.opening_payable_line_id, a.cash + a.discount AS amount
+    FROM prc_vendor_payment_allocations a
+    JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
+    WHERE p.document_date <= @as_of::date AND (p.status = 'POSTED' OR (p.status = 'VOIDED' AND p.void_date > @as_of::date))
+)
+SELECT * FROM (
+    SELECT v.id AS vendor_id, v.code AS vendor_code, v.name AS vendor_name, b.kind, b.id, b.number::text AS number,
+           b.vendor_bill_number, b.bill_date, b.due_date,
+           (b.net_payable - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.ap_bill_id = b.id), 0))::numeric AS outstanding
+    FROM prc_ap_bills b
+    JOIN prc_vendors v ON v.id = b.vendor_id
+    WHERE b.posting_date <= @as_of::date AND (b.status = 'POSTED' OR (b.status = 'VOIDED' AND b.void_date > @as_of::date))
+    UNION ALL
+    SELECT v.id, v.code, v.name, 'OPENING_PAYABLE'::text, l.id, o.number::text, l.vendor_bill_number, l.bill_date, l.due_date,
+           (l.outstanding_amount - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.opening_payable_line_id = l.id), 0))::numeric
+    FROM prc_opening_payable_lines l
+    JOIN prc_opening_payables o ON o.id = l.opening_payable_id
+    JOIN prc_vendors v ON v.id = l.vendor_id
+    WHERE o.document_date <= @as_of::date AND (o.status = 'POSTED' OR (o.status = 'VOIDED' AND o.void_date > @as_of::date))
+) owed
+WHERE outstanding > 0
+ORDER BY lower(vendor_code), vendor_id, due_date, number, vendor_bill_number, id;

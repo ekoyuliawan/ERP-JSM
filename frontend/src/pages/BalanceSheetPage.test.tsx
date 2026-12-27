@@ -329,6 +329,7 @@ describe('Neraca', () => {
       messages.nav.trialBalance,
       messages.nav.generalLedger,
       messages.nav.receivablesAging,
+      messages.nav.payablesAging,
     ]);
   });
 

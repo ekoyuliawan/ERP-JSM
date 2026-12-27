@@ -34,6 +34,9 @@ type Service interface {
 	// APBills are the Tagihan Vendor, and VendorDeposits the Uang Muka Vendor.
 	APBills() BillDocuments
 	VendorDeposits() BillDocuments
+	// PayablesAging is Umur Utang: what was owed to each Vendor on asOf, read in one snapshot as the
+	// ledger stood that day.
+	PayablesAging(ctx context.Context, asOf time.Time) (PayablesAging, error)
 	// OpenVendorDeposits lists the Uang Muka Vendor of a Vendor with something left to deduct.
 	OpenVendorDeposits(ctx context.Context, vendorID uuid.UUID) ([]OpenVendorDeposit, error)
 

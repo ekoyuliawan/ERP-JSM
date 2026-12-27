@@ -8,16 +8,17 @@ import { messages } from '../src/lib/messages.ts';
 import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
 import { type Schemas, huge, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
-import { cashAccounts, holding, owed } from './fixtures/responses.ts';
+import { cashAccounts, holding, homePayables, owed } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
 
-// The five reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
+// The six reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
 // Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
 test.describe('laporan', () => {
   const {
     answers,
     balanceSheet,
     generalLedger,
+    payablesAging,
     profitAndLoss,
     receivablesAging,
     reports,
@@ -102,6 +103,7 @@ test.describe('laporan', () => {
     ['Neraca Saldo', 1024],
     ['Buku Besar', 800],
     ['Umur Piutang', 1024],
+    ['Umur Utang', 1024],
   ] as const) {
     test(`${name} digulir ke samping di dalam kartunya dengan papan ketik`, async ({ page }) => {
       const report = reportNamed(name);
@@ -226,6 +228,7 @@ test.describe('laporan', () => {
 
   for (const [name, date] of [
     ['Umur Piutang', '10 Mar 2026'],
+    ['Umur Utang', '10 Mar 2026'],
     ['Buku Besar', '10 Apr 2026'],
   ] as const) {
     test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
@@ -243,7 +246,7 @@ test.describe('laporan', () => {
     });
   }
 
-  test('judul, filter, Excel, dan Cetak berada di tempat yang sama di kelima laporan', async ({
+  test('judul, filter, Excel, dan Cetak berada di tempat yang sama di semua laporan', async ({
     page,
   }) => {
     const places: { title: number[]; filter: number[]; right: number }[] = [];
@@ -275,6 +278,7 @@ test.describe('laporan', () => {
         '/api/v1/reports/trial-balance': { ...trialBalance, rows: [] },
         '/api/v1/reports/general-ledger': { ...generalLedger, items: [], total: 0 },
         '/api/v1/reports/receivables-aging': { ...receivablesAging, customers: [] },
+        '/api/v1/reports/payables-aging': { ...payablesAging, vendors: [] },
       };
       await page.setViewportSize({ width: 1024, height: 800 });
       await openAt(page, report.path, column(page, report.column), { ...answers, ...nothing });
@@ -330,6 +334,17 @@ test.describe('Beranda', () => {
           huge,
           `-${huge}`,
         ),
+        '/api/v1/reports/payables-aging': {
+          ...homePayables,
+          totals: {
+            current: huge,
+            days_1_30: huge,
+            days_31_60: huge,
+            days_61_90: huge,
+            over_90: huge,
+            total: huge,
+          },
+        },
         '/api/v1/sales-invoices': { items: [], total: 1_000_000 },
       });
       await expect(cash(page).getByRole('listitem')).toHaveCount(60);
@@ -342,6 +357,17 @@ test.describe('Beranda', () => {
     await openHome(page, {
       '/api/v1/cash-accounts': cashAccounts([]),
       '/api/v1/reports/receivables-aging': owed(['0', '0', '0', '0', '0', '0'], '0', '0'),
+      '/api/v1/reports/payables-aging': {
+        ...homePayables,
+        totals: {
+          current: '0',
+          days_1_30: '0',
+          days_31_60: '0',
+          days_61_90: '0',
+          over_90: '0',
+          total: '0',
+        },
+      },
       ...Object.fromEntries(
         [
           'sales-invoices',
@@ -369,20 +395,21 @@ test.describe('Beranda', () => {
     await expect(page.getByText(text.noCashAccounts)).toBeVisible();
     await expect(page.getByText(text.nothingToDo)).toBeVisible();
     await expect(page.getByText(text.noReceivables)).toBeVisible();
+    await expect(page.getByText(text.noPayables)).toBeVisible();
     expect(await problems(page)).toEqual(none);
   });
 
   test('bagian yang gagal di bingkai dan di lembar tetap terbaca', async ({ page }) => {
     await openHome(page);
     // The route registered last answers, so these two fail from the reload on.
-    for (const path of ['cash-accounts', 'reports/receivables-aging']) {
+    for (const path of ['cash-accounts', 'reports/receivables-aging', 'reports/payables-aging']) {
       await page.route(
         (url) => url.pathname === `/api/v1/${path}`,
         (route) => route.fulfill({ status: 500 }),
       );
     }
     await page.reload();
-    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(2);
+    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(3);
     expect(await problems(page)).toEqual(none);
   });
 

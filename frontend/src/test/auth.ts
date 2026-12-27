@@ -433,6 +433,17 @@ export const customerPaymentReader: Me = {
   must_change_password: false,
 };
 
+export const vendorPaymentReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3c',
+  email: 'kasir@jsm.co.id',
+  name: 'Kasir JSM',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['vendor_payment.read'],
+  uses_cost_centers: true,
+  must_change_password: false,
+};
+
 export const customerRefundReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e3c',
   email: 'pengembalian@jsm.co.id',

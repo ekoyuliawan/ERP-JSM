@@ -177,6 +177,30 @@ const reports: Report[] = [
     ),
     loaded: aging.empty,
   },
+  {
+    name: 'Umur Utang',
+    path: '/purchasing/payables-aging?as_of=2026-03-31',
+    title: messages.payablesAging.title,
+    fails: http.get('/api/v1/reports/payables-aging', ({ response }) =>
+      response.untyped(serverError()),
+    ),
+    loads: http.get('/api/v1/reports/payables-aging', ({ response }) =>
+      response(200).json({
+        currency: idr,
+        as_of: '2026-03-31',
+        vendors: [],
+        totals: {
+          current: '0',
+          days_1_30: '0',
+          days_31_60: '0',
+          days_61_90: '0',
+          over_90: '0',
+          total: '0',
+        },
+      }),
+    ),
+    loaded: messages.payablesAging.empty,
+  },
 ];
 
 describe.each(reports)('$name yang gagal dimuat', ({ path, title, fails, loads, loaded }) => {
@@ -293,6 +317,7 @@ describe('laporan', () => {
   it.each([
     ['/finance/balance-sheet?as_of=2024-12-31', '/api/v1/reports/balance-sheet'],
     ['/sales/receivables-aging?as_of=2024-12-31', '/api/v1/reports/receivables-aging'],
+    ['/purchasing/payables-aging?as_of=2024-12-31', '/api/v1/reports/payables-aging'],
   ] as const)('tidak menampilkan tabel bila tanggal di %s ditolak', async (path, endpoint) => {
     server.use(
       signedInAs(admin),

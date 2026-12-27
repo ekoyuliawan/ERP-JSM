@@ -3278,6 +3278,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/payables-aging': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Umur Utang per tanggal, per Vendor dan per tagihan terbuka
+     * @description Sisa setiap Tagihan Vendor, Uang Muka Vendor yang belum dibayar, dan tagihan lama Saldo Awal Utang per `as_of`, dibaca dalam satu snapshot dan dikelompokkan seperti Umur Piutang: belum jatuh tempo (termasuk yang jatuh tempo pada `as_of`), 1-30, 31-60, 61-90, dan lebih dari 90 hari. Sisa per tanggal mengabaikan Pembayaran Vendor bertanggal sesudah `as_of`, dan dokumen yang di-Void pada atau sebelum `as_of` tidak ikut (void sesudahnya ikut), seperti Buku Besar per tanggal itu. `totals.total` sama dengan saldo Akun Utang Usaha (`AP_TRADE`) di Buku Besar pada `as_of`. Vendor berurutan menurut kode; tagihan berurutan menurut jatuh tempo tertua.
+     */
+    get: operations['getPayablesAging'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/payables-aging/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Umur Utang sebagai file Excel
+     * @description Parameter dan izin sama seperti Umur Utang. Tagihan berada satu level outline di bawah baris Vendornya sehingga dapat dilipat menjadi ringkasan.
+     */
+    get: operations['exportPayablesAging'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/profit-and-loss': {
     parameters: {
       query?: never;
@@ -6060,7 +6100,7 @@ export interface components {
       aging: components['schemas']['UnreceivedWithholdingCertificateAging'];
     };
     /**
-     * @description Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+     * @description Kelompok umur sebuah faktur atau tagihan terbuka menurut hari lewat jatuh tempo
      * @enum {string}
      */
     AgingBucket: 'CURRENT' | 'DAYS_1_30' | 'DAYS_31_60' | 'DAYS_61_90' | 'OVER_90';
@@ -6116,6 +6156,43 @@ export interface components {
       /** @description Pelanggan yang masih berpiutang atau bersaldo Kredit Pelanggan, menurut kode */
       customers: components['schemas']['ReceivablesAgingCustomer'][];
       totals: components['schemas']['ReceivablesAgingTotals'];
+    };
+    /** @description Satu tagihan terbuka dengan sisanya pada tanggal laporan */
+    AgingBill: {
+      kind: components['schemas']['BillKind'];
+      /**
+       * Format: uuid
+       * @description Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
+       */
+      id: string;
+      /** @description Nomor resmi Tagihan Vendor atau Uang Muka Vendor, atau nomor Saldo Awal Utang tagihan lama */
+      number: string;
+      /** @description Nomor tagihan dari Vendor */
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      due_date: string;
+      /** @description Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo */
+      days_overdue: number;
+      /** @description Sisa tagihan pada tanggal laporan */
+      outstanding: components['schemas']['Decimal4'];
+      bucket: components['schemas']['AgingBucket'];
+    };
+    PayablesAgingVendor: {
+      vendor: components['schemas']['VendorRef'];
+      bills: components['schemas']['AgingBill'][];
+      buckets: components['schemas']['AgingAmounts'];
+    };
+    PayablesAging: {
+      /** Format: date */
+      as_of: string;
+      /** @description Mata Uang Dasar, satuan semua jumlah */
+      currency: components['schemas']['Currency'];
+      /** @description Vendor yang masih berutang tagihan, menurut kode */
+      vendors: components['schemas']['PayablesAgingVendor'][];
+      /** @description `totals.total` sama dengan saldo Akun Utang Usaha (`AP_TRADE`) di Buku Besar pada tanggal laporan */
+      totals: components['schemas']['AgingAmounts'];
     };
     UnreceivedWithholdingCertificates: {
       /** Format: date */
@@ -13633,6 +13710,52 @@ export interface operations {
     };
   };
   exportReceivablesAging: {
+    parameters: {
+      query: {
+        /** @description Tanggal sisa dan umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getPayablesAging: {
+    parameters: {
+      query: {
+        /** @description Tanggal sisa dan umur dihitung */
+        as_of: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Umur Utang per tanggal */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['PayablesAging'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportPayablesAging: {
     parameters: {
       query: {
         /** @description Tanggal sisa dan umur dihitung */

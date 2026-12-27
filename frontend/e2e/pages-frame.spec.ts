@@ -536,9 +536,9 @@ test.describe('setiap halaman', () => {
       const width = landscape ? paper.landscape : paper.portrait;
       await page.setViewportSize({ width, height: 800 });
 
-      // Six columns of 13 digits leave Umur Piutang no name to turn: the browser shrinks the page
-      // to the paper, which it does whole while the page is only a little too wide.
-      const spare = route === '/print/sales/receivables-aging' ? width * 0.15 : 0;
+      // Six columns of 13 digits leave Umur Piutang and Umur Utang no name to turn: the browser
+      // shrinks the page to the paper, which it does whole while the page is only a little too wide.
+      const spare = route.endsWith('-aging') ? width * 0.15 : 0;
       expect(await pageOverflow(page)).toBeLessThanOrEqual(spare);
       expect(await brokenFigures(page)).toEqual([]);
     });

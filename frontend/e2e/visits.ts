@@ -334,7 +334,7 @@ function reconciliationVisits(): Visit[] {
 }
 
 function reportVisits(): Visit[] {
-  const { agingWithOldInvoice, answers, ordinary, reports } = reportData;
+  const { agingWithOldInvoice, answers, ordinary, payablesWithLongNumber, reports } = reportData;
   return reports.flatMap(({ path, print }) => {
     const route = path.split('?')[0] ?? path;
     const screen: Visit = { route, path, instead: ordinary, worst: answers, checkedWorst: true };
@@ -342,7 +342,11 @@ function reportVisits(): Visit[] {
       route: `/print${route}`,
       path: `/print${path}`,
       instead: ordinary,
-      worst: { ...answers, '/api/v1/reports/receivables-aging': agingWithOldInvoice },
+      worst: {
+        ...answers,
+        '/api/v1/reports/receivables-aging': agingWithOldInvoice,
+        '/api/v1/reports/payables-aging': payablesWithLongNumber,
+      },
     };
     return print ? [screen, paper] : [screen];
   });

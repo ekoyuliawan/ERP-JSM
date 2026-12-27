@@ -1,6 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 
-import { AgingSummary } from '../components/AgingSummary';
+import { PayablesSummary, ReceivablesSummary } from '../components/AgingSummary';
 import { ButtonLink } from '../components/ButtonLink';
 import { CashPosition } from '../components/CashPosition';
 import { HomeLinks } from '../components/HomeLinks';
@@ -10,7 +10,12 @@ import { PendingWork } from '../components/PendingWork';
 import { useMe } from '../hooks/useAuth';
 import { readsWork } from '../hooks/usePendingWork';
 import { messages } from '../lib/messages';
-import { can, canAny, receivablesAgingPermissions } from '../lib/permissions';
+import {
+  can,
+  canAny,
+  payablesAgingPermissions,
+  receivablesAgingPermissions,
+} from '../lib/permissions';
 import { salesInvoices } from '../lib/sourceDocuments';
 
 /** Beranda: what the company has and what waits, each part only for who may read its source. */
@@ -21,7 +26,8 @@ export function HomePage() {
   }
   const cash = can(me, 'cash_account.read');
   const work = readsWork(me);
-  const aging = canAny(me, receivablesAgingPermissions);
+  const receivables = canAny(me, receivablesAgingPermissions);
+  const payables = canAny(me, payablesAgingPermissions);
   return (
     <Page
       title={messages.nav.home}
@@ -34,10 +40,11 @@ export function HomePage() {
       }
       band={cash ? <CashPosition ledger={can(me, 'journal_entry.read')} /> : undefined}
     >
-      {cash || work || aging ? (
+      {cash || work || receivables || payables ? (
         <HomeParts>
           {work && <PendingWork me={me} />}
-          {aging && <AgingSummary />}
+          {receivables && <ReceivablesSummary />}
+          {payables && <PayablesSummary />}
         </HomeParts>
       ) : (
         <HomeLinks me={me} />

@@ -217,6 +217,7 @@ describe('Laporan Laba Rugi', () => {
       messages.nav.trialBalance,
       messages.nav.generalLedger,
       messages.nav.receivablesAging,
+      messages.nav.payablesAging,
     ]);
   });
 
