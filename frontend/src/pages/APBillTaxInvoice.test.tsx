@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { APBill } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
@@ -38,6 +38,13 @@ async function openDetail(bill: APBill, me = admin) {
 }
 
 const fact = (label: string) => screen.getByText(label).nextElementSibling;
+
+// A bill asks for the Uang Muka of its Vendor; most here have none.
+beforeEach(() => {
+  server.use(
+    http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items: [] })),
+  );
+});
 
 describe('Catat Faktur Pajak pada Tagihan Vendor', () => {
   it('mencatat nomor dan tanggal dari dialog lalu menampilkannya beserta pencatatnya', async () => {

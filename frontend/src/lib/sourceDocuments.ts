@@ -105,6 +105,8 @@ export const apBills = adapter('/api/v1/ap-bills', {
   label: 'Tagihan Vendor',
   entity: 'apBills',
   permissions: 'ap_bill',
+  // Posting or voiding one changes what is left of the Uang Muka Vendor it deducts.
+  settles: ['vendorDeposits'],
   routes: {
     list: linkOptions({ to: '/purchasing/bills' }),
     create: linkOptions({ to: '/purchasing/bills/new' }),

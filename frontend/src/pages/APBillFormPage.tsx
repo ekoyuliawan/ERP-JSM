@@ -5,6 +5,7 @@ import { useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
+import { APBillDeposits } from '../components/APBillDeposits';
 import { BillHeaderFields, chosenVendor, VendorTermAside } from '../components/BillFormParts';
 import { LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
@@ -18,7 +19,7 @@ import type { LineColumn } from '../components/LineGrid';
 import { LineTaxFields } from '../components/LineTaxFields';
 import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
-import { apBillFormApi } from '../hooks/useAPBills';
+import { apBillFormApi, useOpenDeposits } from '../hooks/useAPBills';
 import {
   type APBillValues,
   apBillFields,
@@ -31,6 +32,7 @@ import {
   newAPBillValues,
   totalDeductions,
 } from '../lib/apBillForm';
+import { depositShare } from '../lib/apBillDeposits';
 import type { APBill, APBillFormOptions, APBillInput, Currency } from '../lib/api/client';
 import {
   type TaxedForm,
@@ -45,7 +47,7 @@ import {
 import { lineAt, linePath } from '../lib/documentForm';
 import { documentTotals } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive, parseAmount, subtractAmounts } from '../lib/money';
+import { formatAmount, isPositive, parseAmount, subtractAmounts, sumAmounts } from '../lib/money';
 import { apBills } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
@@ -77,6 +79,8 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
       saved={saved}
       idPrefix={idPrefix}
       onVendorChosen={() => {
+        // The deposits chosen are the old Vendor's.
+        form.setValue('deposits', [], { shouldDirty: true });
         getValues('lines').forEach((_, index) => {
           restoreTaxes(taxedLine(form, index));
         });
@@ -253,10 +257,28 @@ function usePreview(
   currency: Currency,
 ) {
   const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
-  const [vendorId, lines, deductions] = useWatch({
+  const [vendorId, lines, deductions, deposits] = useWatch({
     control,
-    name: ['vendor_id', 'lines', 'deductions'],
+    name: ['vendor_id', 'lines', 'deductions', 'deposits'],
   });
+  const open = useOpenDeposits(vendorId).data;
+  // What each chosen deposit takes with it; one no longer offered keeps its saved figures.
+  const shares = deposits.map((chosen) => {
+    const amount = parseAmount(chosen.amount) ?? '0';
+    const deposit = open?.find(({ id }) => id === chosen.vendor_deposit_id);
+    if (deposit !== undefined) {
+      return { amount, ...depositShare(deposit, amount, currency) };
+    }
+    const kept = saved?.deposits.find(
+      ({ vendor_deposit_id }) => vendor_deposit_id === chosen.vendor_deposit_id,
+    );
+    return { amount, ppn: kept?.ppn_amount ?? '0', pph23: kept?.pph23_amount ?? '0' };
+  });
+  const deducted = {
+    amount: sumAmounts(shares.map(({ amount }) => amount)),
+    ppn: sumAmounts(shares.map(({ ppn }) => ppn)),
+    pph23: sumAmounts(shares.map(({ pph23 }) => pph23)),
+  };
   const { hasNpwp } = chosenVendor(options, saved, vendorId);
   const totals = documentTotals(
     lines.map((line) => {
@@ -267,9 +289,10 @@ function usePreview(
   return {
     ...totals,
     deductions,
+    deposits: shares.length === 0 ? undefined : deducted,
     netPayable: subtractAmounts(
-      subtractAmounts(totals.total, totals.estimatedPph23),
-      totalDeductions(deductions),
+      sumAmounts([subtractAmounts(totals.total, totals.estimatedPph23), deducted.pph23]),
+      sumAmounts([totalDeductions(deductions), deducted.amount, deducted.ppn]),
     ),
   };
 }
@@ -293,6 +316,25 @@ function BillTotals({ form, options, saved, currency }: PartProps) {
               : deduction.description,
           amount: parseAmount(deduction.amount) ?? '0',
         })),
+        ...(totals.deposits === undefined
+          ? []
+          : [
+              {
+                id: 'ap-bill-total-deposit',
+                label: text.totalDepositLabel,
+                amount: totals.deposits.amount,
+              },
+              {
+                id: 'ap-bill-total-deposit-ppn',
+                label: text.totalDepositPpnLabel,
+                amount: totals.deposits.ppn,
+              },
+              {
+                id: 'ap-bill-total-deposit-pph23',
+                label: text.totalDepositPph23Label,
+                amount: totals.deposits.pph23,
+              },
+            ]),
       ]}
     >
       <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
@@ -322,7 +364,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
   update: apBillFormApi.update,
   resolver: (currency, options) => zodResolver(apBillSchema(options, currency)),
   defaults: (bill, day) => (bill === undefined ? newAPBillValues(day) : apBillValues(bill)),
-  fields: apBillFields,
+  fields: (lines, deductions, values) => apBillFields(lines, deductions, values.deposits.length),
   toInput: apBillInput,
   emptyLine,
   held: (bill) => [
@@ -344,6 +386,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
       columns: deductionColumns,
       emptyRow: emptyDeduction,
     },
+    Section: APBillDeposits,
     Aside: BillAside,
     Total: BillNetPayable,
   },
