@@ -8,7 +8,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -20,10 +19,7 @@ import (
 // that is not VOIDED.
 const taxInvoiceNumberKey = "prc_ap_bills_tax_invoice_number_key"
 
-const (
-	taxInvoiceTaken      = "sudah dicatat pada dokumen Pembelian lain"
-	taxInvoiceWithoutPPN = "tagihan tanpa PPN tidak punya Faktur Pajak"
-)
+const taxInvoiceTaken = "sudah dicatat pada dokumen Pembelian lain"
 
 func (s *service) RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (APBill, error) {
 	in = in.Trimmed()
@@ -40,16 +36,13 @@ func (s *service) RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id u
 			return fmt.Errorf("lock ap bill: %w", err)
 		}
 		if finance.DocumentStatus(locked.Status) != finance.DocumentPosted {
-			return invalidField("status", "hanya Tagihan Vendor yang Diposting yang dapat dicatat Faktur Pajaknya")
-		}
-		if !locked.TotalPpn.IsPositive() {
-			return invalidField("number", taxInvoiceWithoutPPN)
+			return core.InvalidField("status", "hanya Tagihan Vendor yang Diposting yang dapat dicatat Faktur Pajaknya")
 		}
 		_, err = q.RecordAPBillTaxInvoice(ctx, store.RecordAPBillTaxInvoiceParams{
 			Number: in.Number, Date: in.Date, Now: s.now(), By: by, ID: id,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
-			return invalidField("number", taxInvoiceTaken)
+			return core.InvalidField("number", taxInvoiceTaken)
 		}
 		if err != nil {
 			return fmt.Errorf("record tax invoice: %w", err)
@@ -63,9 +56,8 @@ func (s *service) RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id u
 }
 
 // draftTaxInvoiceViolations trims the Faktur Pajak of draft and names what keeps the draft from
-// holding it. Whether the bill bears PPN is judged only when the rest of it is sound, as the PPN of
-// a draft with a mistake in its lines says nothing.
-func draftTaxInvoiceViolations(draft *APBillDraft, totalPPN decimal.Decimal, sound bool) []core.FieldError {
+// holding it. A draft may hold none.
+func draftTaxInvoiceViolations(draft *APBillDraft) []core.FieldError {
 	draft.TaxInvoice = draft.TaxInvoice.Trimmed()
 	if draft.TaxInvoice == (finance.TaxInvoiceInput{}) {
 		return nil
@@ -73,9 +65,6 @@ func draftTaxInvoiceViolations(draft *APBillDraft, totalPPN decimal.Decimal, sou
 	fields := draft.TaxInvoice.Violations()
 	for i := range fields {
 		fields[i].Field = "tax_invoice_" + fields[i].Field
-	}
-	if sound && !totalPPN.IsPositive() {
-		fields = append(fields, core.FieldError{Field: "tax_invoice_number", Message: taxInvoiceWithoutPPN})
 	}
 	return fields
 }
@@ -86,8 +75,4 @@ func optionalDate(date time.Time) *time.Time {
 		return nil
 	}
 	return &date
-}
-
-func invalidField(field, message string) error {
-	return &core.ValidationError{Fields: []core.FieldError{{Field: field, Message: message}}}
 }

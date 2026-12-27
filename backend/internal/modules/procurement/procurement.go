@@ -48,8 +48,8 @@ type Service interface {
 	ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
-	// RecordAPBillTaxInvoice records, or replaces, the Faktur Pajak of a POSTED bill with PPN,
-	// without changing its status, version or journal.
+	// RecordAPBillTaxInvoice records, or replaces, the Faktur Pajak of a POSTED bill, without
+	// changing its status, version or journal.
 	RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (APBill, error)
 
 	// OpeningPayables lists the Opening Payables matching filter, newest first, one page at a time.

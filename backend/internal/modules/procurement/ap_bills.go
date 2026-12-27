@@ -220,7 +220,7 @@ func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDr
 			By:               by,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
-			return invalidField("tax_invoice_number", taxInvoiceTaken)
+			return core.InvalidField("tax_invoice_number", taxInvoiceTaken)
 		}
 		if err != nil {
 			return fmt.Errorf("insert ap bill: %w", err)
@@ -267,7 +267,7 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 			By:               w.By,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
-			return 0, invalidField("tax_invoice_number", taxInvoiceTaken)
+			return 0, core.InvalidField("tax_invoice_number", taxInvoiceTaken)
 		}
 		if err != nil || rows != 1 {
 			// The lifecycle reads any row count but one as a version conflict.
@@ -424,7 +424,7 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	var violations []core.FieldError
 	out.deductions, out.totalDeductions, violations = priceDeductions(draft.Deductions, refs, currency)
 	fields = append(fields, violations...)
-	fields = append(fields, draftTaxInvoiceViolations(draft, out.totals.TotalPPN, len(fields) == 0)...)
+	fields = append(fields, draftTaxInvoiceViolations(draft)...)
 	if len(fields) > 0 {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}

@@ -1272,7 +1272,7 @@ type APBillInput struct {
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
 
-	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
 	// VendorBillNumber Nomor tagihan dari Vendor
@@ -4668,7 +4668,7 @@ type UpdateAPBillRequest struct {
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
 
-	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
 	// VendorBillNumber Nomor tagihan dari Vendor

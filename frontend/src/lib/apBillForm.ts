@@ -214,9 +214,9 @@ const headerFields = [
   'bill_date',
   'posting_date',
   'due_date',
-  'notes',
   'tax_invoice_number',
   'tax_invoice_date',
+  'notes',
 ] as const;
 const lineFields = [
   'account_id',

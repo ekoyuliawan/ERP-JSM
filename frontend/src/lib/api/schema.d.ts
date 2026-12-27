@@ -1053,7 +1053,7 @@ export interface paths {
     get?: never;
     /**
      * Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Tagihan Vendor POSTED
-     * @description Hanya Tagihan Vendor POSTED ber-PPN yang menerima Faktur Pajak; status lain ditolak 422 pada `status`, tagihan tanpa PPN pada `number` (tagihan VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah dan unik di antara dokumen Pembelian yang tidak VOIDED. Mencatat lagi mengganti nomor dan tanggal sebelumnya. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi tagihan; pelaku dan waktunya tersimpan pada `tax_invoice`.
+     * @description Hanya Tagihan Vendor POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada `status` (tagihan VOIDED tetap menyimpan yang pernah dicatat). Tagihan tanpa PPN juga menerimanya, tetapi tidak pernah dihitung belum diterima. Nomor terdiri atas 17 angka tanpa pemisah dan unik di antara dokumen Pembelian yang tidak VOIDED. Mencatat lagi mengganti nomor dan tanggal sebelumnya. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi tagihan; pelaku dan waktunya tersimpan pada `tax_invoice`.
      */
     put: operations['recordAPBillTaxInvoice'];
     post?: never;
@@ -4053,7 +4053,7 @@ export interface components {
        */
       due_date: string;
       notes?: string;
-      /** @description Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak */
+      /** @description Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak */
       tax_invoice_number?: string;
       /**
        * Format: date

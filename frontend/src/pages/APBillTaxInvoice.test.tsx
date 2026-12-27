@@ -96,7 +96,6 @@ describe('Catat Faktur Pajak pada Tagihan Vendor', () => {
   });
 
   it.each([
-    ['tagihan tanpa PPN', apBill.posted({ total_ppn: '0' }), admin],
     ['tagihan yang belum diposting', apBill.submitted(), admin],
     ['tanpa izin mencatatnya', apBill.posted(), without(admin, 'vendor_tax_invoice.update')],
   ])('tidak menawarkannya pada %s', async (_, bill, me) => {
@@ -106,7 +105,14 @@ describe('Catat Faktur Pajak pada Tagihan Vendor', () => {
     expect(await moreActions(user)).not.toContain(text.recordTaxInvoice);
   });
 
-  it('tidak menyebut Faktur Pajak pada tagihan tanpa PPN', async () => {
+  it('menawarkannya di Aksi lain, bukan sebagai tombol, pada tagihan tanpa PPN', async () => {
+    const user = await openDetail(apBill.posted({ total_ppn: '0' }));
+
+    expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+    expect(await moreActions(user)).toContain(text.recordTaxInvoice);
+  });
+
+  it('tidak menyebut Faktur Pajak pada tagihan tanpa PPN yang tidak mencatatnya', async () => {
     await openDetail(apBill.posted({ total_ppn: '0' }));
 
     expect(screen.queryByText(text.taxInvoiceColumn)).not.toBeInTheDocument();

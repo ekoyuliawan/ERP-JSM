@@ -104,11 +104,10 @@ func TestSavingAnAPBillDraftWithoutItsTaxInvoiceTakesItOff(t *testing.T) {
 	}
 }
 
-func TestAnAPBillDraftRefusesATaxInvoiceThatIsHalfMalformedTakenOrWithoutPPN(t *testing.T) {
+func TestAnAPBillDraftRefusesATaxInvoiceThatIsHalfMalformedOrTaken(t *testing.T) {
 	w := newWorld(t)
 	v := w.pkpVendor(t)
 	apBills.mustCreate(t, w.srv.URL, w.admin, withTaxInvoice(w.taxedBill(v, "INV-0"), otherTaxInvoiceNumber, "2026-03-11"))
-	untaxed := apBillBody(v, "INV-2", "2026-03-10", "2026-03-10", apLine(w.salaries, "Jasa", "1", "1000000", nil))
 
 	for _, tc := range []struct {
 		name string
@@ -119,7 +118,6 @@ func TestAnAPBillDraftRefusesATaxInvoiceThatIsHalfMalformedTakenOrWithoutPPN(t *
 		{"date without number", withTaxInvoice(w.taxedBill(v, "INV-1"), "", "2026-03-11"), "tax_invoice_number: wajib diisi"},
 		{"16 digits", withTaxInvoice(w.taxedBill(v, "INV-1"), "0400260000001234", "2026-03-11"), "tax_invoice_number: harus 17 digit angka"},
 		{"on another draft", withTaxInvoice(w.taxedBill(v, "INV-1"), otherTaxInvoiceNumber, "2026-03-11"), "tax_invoice_number: sudah dicatat pada dokumen Pembelian lain"},
-		{"no PPN", withTaxInvoice(untaxed, taxInvoiceNumber, "2026-03-11"), "tax_invoice_number: tagihan tanpa PPN tidak punya Faktur Pajak"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if tc.body["tax_invoice_date"] == "" {
@@ -127,6 +125,24 @@ func TestAnAPBillDraftRefusesATaxInvoiceThatIsHalfMalformedTakenOrWithoutPPN(t *
 			}
 			wantRefusal(t, apBills.create(t, w.srv.URL, w.admin, tc.body), tc.want)
 		})
+	}
+}
+
+// A Faktur Pajak may levy no PPN (kode 07 and 08), so, as on a Faktur Penjualan, a bill without PPN
+// takes one; it only never waits for one.
+func TestAnAPBillWithoutPPNTakesATaxInvoiceOnItsDraftAndOncePosted(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	untaxed := func(number string) map[string]any {
+		return apBillBody(v, number, "2026-03-10", "2026-03-10", apLine(w.salaries, "Jasa", "1", "1000000", nil))
+	}
+
+	draft := decodeInto[apBillTax](t, apBills.mustCreate(t, w.srv.URL, w.admin, withTaxInvoice(untaxed("INV-1"), taxInvoiceNumber, "2026-03-11")))
+	posted := w.postedAPBill(t, untaxed("INV-2"))
+	recorded := w.recordedAPBillTaxInvoice(t, posted.ID, otherTaxInvoiceNumber, "2026-03-12")
+
+	if draft.TaxInvoice == nil || recorded.TaxInvoice == nil {
+		t.Errorf("draft %+v, posted %+v, want both held", draft.TaxInvoice, recorded.TaxInvoice)
 	}
 }
 
@@ -160,14 +176,12 @@ func TestRecordingATaxInvoiceOnAnAPBillIsRefusedPerField(t *testing.T) {
 	posted := w.postedAPBill(t, w.taxedBill(v, "INV-1"))
 	other := w.postedAPBill(t, w.taxedBill(v, "INV-2"))
 	w.recordedAPBillTaxInvoice(t, other.ID, otherTaxInvoiceNumber, "2026-03-14")
-	untaxed := w.postedAPBill(t, apBillBody(v, "INV-3", "2026-03-10", "2026-03-10", apLine(w.salaries, "Jasa", "1", "1000000", nil)))
 
 	for _, tc := range []struct{ name, id, number, date, want string }{
 		{"on another bill", posted.ID, otherTaxInvoiceNumber, "2026-03-12", "number: sudah dicatat pada dokumen Pembelian lain"},
 		{"separators", posted.ID, "040.00.26.00000012345", "2026-03-12", "number: harus 17 digit angka"},
 		{"blank number", posted.ID, "  ", "2026-03-12", "number: wajib diisi"},
 		{"no date", posted.ID, taxInvoiceNumber, "", "date: wajib diisi"},
-		{"no PPN", untaxed.ID, taxInvoiceNumber, "2026-03-12", "number: tagihan tanpa PPN tidak punya Faktur Pajak"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			wantRefusal(t, recordAPBillTaxInvoice(t, w.srv.URL, w.admin, tc.id, tc.number, tc.date), tc.want)

@@ -67,7 +67,7 @@ WHERE vendor_id = @vendor_id AND lower(vendor_bill_number) = lower(@vendor_bill_
 ORDER BY created_at, id;
 
 -- name: LockAPBill :one
-SELECT status, version, journal_entry_id, total_ppn
+SELECT status, version, journal_entry_id
 FROM prc_ap_bills
 WHERE id = @id AND kind = 'AP_BILL'
 FOR UPDATE;

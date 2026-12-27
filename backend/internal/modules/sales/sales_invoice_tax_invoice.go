@@ -33,7 +33,7 @@ func (s *service) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 			return fmt.Errorf("lock sales invoice: %w", err)
 		}
 		if finance.DocumentStatus(locked.Status) != finance.DocumentPosted {
-			return invalidField("status", "hanya Faktur Penjualan yang Diposting yang dapat dicatat Faktur Pajaknya")
+			return core.InvalidField("status", "hanya Faktur Penjualan yang Diposting yang dapat dicatat Faktur Pajaknya")
 		}
 		if err := checkTaxInvoiceReplaceable(ctx, q, id, locked.TaxInvoiceNumber, in.Number); err != nil {
 			return err
@@ -42,7 +42,7 @@ func (s *service) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UU
 			Number: in.Number, Date: in.Date, Now: s.now(), By: by, ID: id,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
-			return invalidField("number", "sudah dicatat pada faktur penjualan lain")
+			return core.InvalidField("number", "sudah dicatat pada faktur penjualan lain")
 		}
 		if err != nil {
 			return fmt.Errorf("record tax invoice: %w", err)
@@ -69,9 +69,5 @@ func checkTaxInvoiceReplaceable(ctx context.Context, q *store.Queries, id uuid.U
 	if len(creditNotes) == 0 {
 		return nil
 	}
-	return invalidField("number", "tidak dapat diganti karena Nota Kredit "+strings.Join(creditNotes, ", ")+" merujuk Faktur Pajak faktur ini")
-}
-
-func invalidField(field, message string) error {
-	return &core.ValidationError{Fields: []core.FieldError{{Field: field, Message: message}}}
+	return core.InvalidField("number", "tidak dapat diganti karena Nota Kredit "+strings.Join(creditNotes, ", ")+" merujuk Faktur Pajak faktur ini")
 }

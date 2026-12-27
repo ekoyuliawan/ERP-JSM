@@ -82,7 +82,7 @@ const ppnChanged = (line: APBillLine) => compareAmounts(line.ppn_amount, line.pp
 const pph23Changed = (line: APBillLine) =>
   compareAmounts(line.pph23_amount, line.pph23_computed) !== 0;
 
-/** Only a bill with PPN has a Faktur Pajak. */
+/** A bill with PPN waits for the Vendor's Faktur Pajak. */
 const bearsPpn = (bill: APBill) => isPositive(bill.total_ppn);
 
 function useBillActions(bill: APBill): DocumentActions {
@@ -91,7 +91,7 @@ function useBillActions(bill: APBill): DocumentActions {
     permission: 'vendor_tax_invoice.update',
     text,
     record,
-    takes: bearsPpn(bill),
+    awaits: bearsPpn(bill),
   });
   return {
     more: taxInvoice.more,

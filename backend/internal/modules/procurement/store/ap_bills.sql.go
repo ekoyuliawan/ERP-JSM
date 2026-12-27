@@ -692,7 +692,7 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 }
 
 const lockAPBill = `-- name: LockAPBill :one
-SELECT status, version, journal_entry_id, total_ppn
+SELECT status, version, journal_entry_id
 FROM prc_ap_bills
 WHERE id = $1 AND kind = 'AP_BILL'
 FOR UPDATE
@@ -702,18 +702,12 @@ type LockAPBillRow struct {
 	Status         string
 	Version        int32
 	JournalEntryID *uuid.UUID
-	TotalPpn       decimal.Decimal
 }
 
 func (q *Queries) LockAPBill(ctx context.Context, id uuid.UUID) (LockAPBillRow, error) {
 	row := q.db.QueryRow(ctx, lockAPBill, id)
 	var i LockAPBillRow
-	err := row.Scan(
-		&i.Status,
-		&i.Version,
-		&i.JournalEntryID,
-		&i.TotalPpn,
-	)
+	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
 	return i, err
 }
 

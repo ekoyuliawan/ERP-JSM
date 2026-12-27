@@ -58,36 +58,31 @@ interface TaxInvoiceRecording {
     error: Error | null;
     reset: () => void;
   };
-  /** Whether the document may hold a Faktur Pajak at all. */
-  takes?: boolean;
+  /** Whether the document is waiting for one, so that recording it is the next step. */
+  awaits?: boolean;
 }
 
 /**
  * Catat Faktur Pajak: what a posted Faktur Penjualan or Tagihan Vendor offers its tax staff, and
- * the dialog that copies the Faktur Pajak's number and date onto it. The first record is a button
- * of its own, the tax staff's next step; replacing it is rare, under Aksi lain.
+ * the dialog that copies the Faktur Pajak's number and date onto it. The record a document waits
+ * for is a button of its own, the tax staff's next step; any other is rare, under Aksi lain.
  */
 export function useTaxInvoiceAction(
   document: TaxInvoiceDocument,
-  { permission, text, record, takes = true }: TaxInvoiceRecording,
+  { permission, text, record, awaits = true }: TaxInvoiceRecording,
 ): { more: MoreAction[]; button: ReactNode; dialog: ReactNode } {
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const offered =
-    takes && me.data !== undefined && can(me.data, permission) && document.status === 'POSTED';
-  const recorded = document.tax_invoice !== undefined;
+  const offered = me.data !== undefined && can(me.data, permission) && document.status === 'POSTED';
+  const next = awaits && document.tax_invoice === undefined;
   const ask = () => {
     record.reset();
     setOpen(true);
   };
   return {
     more:
-      offered && recorded
-        ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: ask }]
-        : [],
-    button: offered && !recorded && (
-      <TaxInvoiceButton label={text.recordTaxInvoice} onClick={ask} />
-    ),
+      offered && !next ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: ask }] : [],
+    button: offered && next && <TaxInvoiceButton label={text.recordTaxInvoice} onClick={ask} />,
     // An open dialog outlives the Permission: a save refused for lack of it says so there.
     dialog: document.status === 'POSTED' && open && (
       <TaxInvoiceDialog
