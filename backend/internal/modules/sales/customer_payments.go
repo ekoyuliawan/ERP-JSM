@@ -185,8 +185,8 @@ func (s *service) CreateCustomerPayment(ctx context.Context, by uuid.UUID, draft
 			CashAccountID: draft.CashAccountID,
 			DocumentDate:  draft.DocumentDate,
 			CashReceived:  draft.CashReceived,
-			Reference:     optional(draft.Reference),
-			Notes:         optional(draft.Notes),
+			Reference:     core.OptionalText(draft.Reference),
+			Notes:         core.OptionalText(draft.Notes),
 			CurrencyCode:  currency.Code,
 			ExchangeRate:  currency.ExchangeRate,
 			Now:           s.now(),
@@ -218,7 +218,7 @@ func (s *service) UpdateCustomerPayment(ctx context.Context, by uuid.UUID, id uu
 		rows, err := q.UpdateCustomerPayment(ctx, store.UpdateCustomerPaymentParams{
 			ID: id, Version: w.Version, CustomerID: draft.CustomerID, CashAccountID: draft.CashAccountID,
 			DocumentDate: draft.DocumentDate, CashReceived: draft.CashReceived,
-			Reference: optional(draft.Reference), Notes: optional(draft.Notes), Now: w.At, By: w.By,
+			Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes), Now: w.At, By: w.By,
 		})
 		if err != nil || rows != 1 {
 			// The lifecycle reads any row count but one as a version conflict.

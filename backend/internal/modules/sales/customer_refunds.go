@@ -113,7 +113,7 @@ func (s *service) CreateCustomerRefund(ctx context.Context, by uuid.UUID, draft 
 		}
 		id, err = q.InsertCustomerRefund(ctx, store.InsertCustomerRefundParams{
 			DraftCode: finance.DraftCode(n), CustomerID: draft.CustomerID, CashAccountID: draft.CashAccountID,
-			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: optional(draft.Reference), Notes: optional(draft.Notes),
+			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes),
 			CurrencyCode: currency.Code, ExchangeRate: currency.ExchangeRate, Now: s.now(), By: by,
 		})
 		if err != nil {
@@ -142,7 +142,7 @@ func (s *service) UpdateCustomerRefund(ctx context.Context, by uuid.UUID, id uui
 		return s.q.WithTx(tx).UpdateCustomerRefund(ctx, store.UpdateCustomerRefundParams{
 			ID: id, Version: w.Version, CustomerID: draft.CustomerID, CashAccountID: draft.CashAccountID,
 			DocumentDate: draft.DocumentDate, Amount: draft.Amount,
-			Reference: optional(draft.Reference), Notes: optional(draft.Notes), Now: w.At, By: w.By,
+			Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes), Now: w.At, By: w.By,
 		})
 	})
 	return s.refundAfter(ctx, id, err)

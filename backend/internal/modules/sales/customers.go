@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"regexp"
 	"strings"
 
 	"github.com/google/uuid"
@@ -18,27 +17,23 @@ import (
 
 const customerCodeKey = "sls_customers_code_key"
 
-var (
-	npwpPattern  = regexp.MustCompile(`^[0-9]{16}$`)
-	nitkuPattern = regexp.MustCompile(`^[0-9]{22}$`)
-)
-
 func (s *service) Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error) {
-	items, total, err := s.customerListing().read(ctx, s, filter.IsActive, filter.Search, page)
+	items, total, err := s.customerListing().Read(ctx, s.pool, filter.IsActive, filter.Search, page)
 	return CustomerPage{Items: items, Total: total}, err
 }
 
-func (s *service) customerListing() listing[store.ListCustomersRow, store.GetCustomerRow, Customer] {
-	return listing[store.ListCustomersRow, store.GetCustomerRow, Customer]{
-		what: "customers",
-		list: func(ctx context.Context, q *store.Queries, p listParams) ([]store.ListCustomersRow, error) {
+func (s *service) customerListing() core.Listing[*store.Queries, store.ListCustomersRow, store.GetCustomerRow, Customer] {
+	return core.Listing[*store.Queries, store.ListCustomersRow, store.GetCustomerRow, Customer]{
+		What:    "customers",
+		Queries: s.q.WithTx,
+		List: func(ctx context.Context, q *store.Queries, p core.ListParams) ([]store.ListCustomersRow, error) {
 			return q.ListCustomers(ctx, store.ListCustomersParams(p))
 		},
-		count: func(ctx context.Context, q *store.Queries, f listFilter) (int64, error) {
+		Count: func(ctx context.Context, q *store.Queries, f core.ListFilter) (int64, error) {
 			return q.CountCustomers(ctx, store.CountCustomersParams(f))
 		},
-		asRow:   func(row store.ListCustomersRow) store.GetCustomerRow { return store.GetCustomerRow(row) },
-		toItems: s.toCustomers,
+		AsRow:   func(row store.ListCustomersRow) store.GetCustomerRow { return store.GetCustomerRow(row) },
+		ToItems: s.toCustomers,
 	}
 }
 
@@ -54,15 +49,15 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 	var row store.GetCustomerRow
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		if err := s.requireActivePaymentTerm(ctx, tx, fields.PaymentTermID); err != nil {
+		if err := finance.RequireActivePaymentTerm(ctx, s.finance, tx, fields.PaymentTermID); err != nil {
 			return err
 		}
 		now := s.now()
 		id, err := q.InsertCustomer(ctx, store.InsertCustomerParams{
 			Code:           in.Code,
 			Name:           fields.Name,
-			Npwp:           optional(fields.NPWP),
-			Nitku:          optional(fields.NITKU),
+			Npwp:           core.OptionalText(fields.NPWP),
+			Nitku:          core.OptionalText(fields.NITKU),
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
 			WithholdsPph23: fields.WithholdsPPh23,
@@ -108,15 +103,15 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 		}
 		// A Customer may keep a term that has since been deactivated; it may only move to an active one.
 		if fields.PaymentTermID != current.PaymentTermID {
-			if err := s.requireActivePaymentTerm(ctx, tx, fields.PaymentTermID); err != nil {
+			if err := finance.RequireActivePaymentTerm(ctx, s.finance, tx, fields.PaymentTermID); err != nil {
 				return err
 			}
 		}
 		rows, err := q.UpdateCustomer(ctx, store.UpdateCustomerParams{
 			ID:             id,
 			Name:           fields.Name,
-			Npwp:           optional(fields.NPWP),
-			Nitku:          optional(fields.NITKU),
+			Npwp:           core.OptionalText(fields.NPWP),
+			Nitku:          core.OptionalText(fields.NITKU),
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
 			WithholdsPph23: fields.WithholdsPPh23,
@@ -158,19 +153,7 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 		fields = append(fields, core.FieldError{Field: "name", Message: "wajib diisi"})
 	}
 	fields = core.AppendTooLong(fields, "name", out.Name, core.MaxShortText)
-	if out.NPWP != "" && !npwpPattern.MatchString(out.NPWP) {
-		fields = append(fields, core.FieldError{Field: "npwp", Message: "harus 16 digit angka"})
-	}
-	switch {
-	case out.NITKU == "":
-	case !nitkuPattern.MatchString(out.NITKU):
-		fields = append(fields, core.FieldError{Field: "nitku", Message: "harus 22 digit angka"})
-	case out.NPWP == "":
-		fields = append(fields, core.FieldError{Field: "nitku", Message: "hanya dapat diisi bila NPWP diisi"})
-	case !strings.HasPrefix(out.NITKU, out.NPWP):
-		// A NITKU is the taxpayer's NPWP followed by six digits for the place of business.
-		fields = append(fields, core.FieldError{Field: "nitku", Message: "harus diawali NPWP Pelanggan ini"})
-	}
+	fields = core.AppendTaxIdentity(fields, out.NPWP, out.NITKU, "Pelanggan")
 	if out.BillingAddress == "" {
 		fields = append(fields, core.FieldError{Field: "billing_address", Message: "wajib diisi"})
 	}
@@ -181,50 +164,12 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 	return out, fields
 }
 
-// requireActivePaymentTerm fails with a validation error on payment_term_id unless the term exists
-// and is active, and keeps it so until tx ends.
-func (s *service) requireActivePaymentTerm(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
-	refs, err := s.finance.LockPaymentTermRefs(ctx, tx, []uuid.UUID{id})
-	if err != nil {
-		return fmt.Errorf("lock payment term: %w", err)
-	}
-	term, found := refs[id]
-	switch {
-	case !found:
-		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang terdaftar"}}}
-	case !term.IsActive:
-		return &core.ValidationError{Fields: []core.FieldError{{Field: "payment_term_id", Message: "harus Termin pembayaran yang aktif"}}}
-	}
-	return nil
-}
-
 func (s *service) CustomerFormOptions(ctx context.Context) (CustomerFormOptions, error) {
 	terms, err := s.finance.ActivePaymentTerms(ctx)
 	if err != nil {
 		return CustomerFormOptions{}, fmt.Errorf("list active payment terms: %w", err)
 	}
 	return CustomerFormOptions{PaymentTerms: terms}, nil
-}
-
-// paymentTermsOf resolves the Payment Term of each of ids through finance, in one call.
-func (s *service) paymentTermsOf(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]finance.PaymentTermRef, error) {
-	terms, err := s.finance.PaymentTermRefs(ctx, ids)
-	if err != nil {
-		return nil, fmt.Errorf("resolve payment terms: %w", err)
-	}
-	for _, id := range ids {
-		if _, ok := terms[id]; !ok {
-			return nil, fmt.Errorf("payment term %s of a customer is not one finance holds", id)
-		}
-	}
-	return terms, nil
-}
-
-func optional(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func (s *service) toCustomer(ctx context.Context, row store.GetCustomerRow) (Customer, error) {
@@ -247,7 +192,7 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 	if err != nil {
 		return nil, fmt.Errorf("resolve customer editors: %w", err)
 	}
-	terms, err := s.paymentTermsOf(ctx, termIDs)
+	terms, err := finance.HeldPaymentTerms(ctx, s.finance, termIDs)
 	if err != nil {
 		return nil, err
 	}

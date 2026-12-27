@@ -16,6 +16,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
@@ -43,6 +44,7 @@ type Server struct {
 	core          core.Service
 	finance       finance.Service
 	sales         sales.Service
+	procurement   procurement.Service
 	secureCookies bool
 }
 
@@ -61,6 +63,7 @@ func Mount(r chi.Router, cfg Config) error {
 	}
 	server := &Server{
 		database: cfg.Database, core: cfg.Modules.Core, finance: cfg.Modules.Finance, sales: cfg.Modules.Sales,
+		procurement:   cfg.Modules.Procurement,
 		secureCookies: cfg.SecureCookies,
 	}
 	gen.HandlerWithOptions(gen.NewStrictHandlerWithOptions(server, nil, StrictOptions()), gen.ChiServerOptions{

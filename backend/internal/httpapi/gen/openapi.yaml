@@ -1267,6 +1267,118 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/vendors:
+    get:
+      operationId: listVendors
+      summary: Daftar Vendor berhalaman, diurutkan menurut kode
+      x-required-permission: vendor.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: is_active
+          in: query
+          description: Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+          schema:
+            type: boolean
+        - name: search
+          in: query
+          description: Hanya Vendor yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil)
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Satu halaman Vendor beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createVendor
+      summary: Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
+      x-required-permission: vendor.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateVendorRequest"
+      responses:
+        "201":
+          description: Vendor yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendors/{vendorId}:
+    put:
+      operationId: updateVendor
+      summary: Mengubah data Vendor selain kodenya, dengan optimistic locking
+      x-required-permission: vendor.update
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorRequest"
+      responses:
+        "200":
+          description: Vendor setelah diubah
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendors/form-options:
+    get:
+      operationId: getVendorFormOptions
+      summary: Pilihan untuk form Vendor (Termin pembayaran aktif)
+      x-required-permission: vendor.read
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di form Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/payment-terms:
     get:
       operationId: listPaymentTerms
@@ -5507,6 +5619,9 @@ components:
         - customer.create
         - customer.read
         - customer.update
+        - vendor.create
+        - vendor.read
+        - vendor.update
         - payment_term.create
         - payment_term.read
         - payment_term.update
@@ -5596,6 +5711,9 @@ components:
         - PermissionCustomerCreate
         - PermissionCustomerRead
         - PermissionCustomerUpdate
+        - PermissionVendorCreate
+        - PermissionVendorRead
+        - PermissionVendorUpdate
         - PermissionPaymentTermCreate
         - PermissionPaymentTermRead
         - PermissionPaymentTermUpdate
@@ -6823,6 +6941,137 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentTermRef"
+    VendorType:
+      description: Jenis Vendor.
+      type: string
+      enum: [COMPANY, INDIVIDUAL, GOVERNMENT]
+      x-enum-varnames: [VendorTypeCompany, VendorTypeIndividual, VendorTypeGovernment]
+    Vendor:
+      description: >
+        Vendor (GLOSSARY: Vendor). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah.
+      type: object
+      additionalProperties: false
+      required: [id, code, name, vendor_type, is_pkp, payment_term, is_active, version, updated_at, updated_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+          type: string
+        name:
+          type: string
+        vendor_type:
+          $ref: "#/components/schemas/VendorType"
+        npwp:
+          description: NPWP 16 digit; tidak ada bila Vendor tanpa NPWP. Tidak unik (cabang berbagi NPWP)
+          type: string
+        nitku:
+          description: NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi
+          type: string
+        is_pkp:
+          description: Pengusaha Kena Pajak; hanya Vendor yang PKP dapat dikenai PPN
+          type: boolean
+        address:
+          type: string
+        payment_term:
+          $ref: "#/components/schemas/PaymentTermRef"
+        bank_name:
+          description: Rekening bank tujuan pembayaran; ketiga isiannya ada semua atau tidak sama sekali
+          type: string
+        bank_account_number:
+          type: string
+        bank_account_holder:
+          type: string
+        is_active:
+          type: boolean
+        version:
+          description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
+          type: integer
+        updated_at:
+          type: string
+          format: date-time
+        updated_by:
+          $ref: "#/components/schemas/UserRef"
+    VendorPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Vendor"
+        total:
+          description: Jumlah seluruh Vendor yang cocok dengan filter, di semua halaman
+          type: integer
+    VendorFields:
+      description: Data Vendor yang diisi User, sama saat membuat dan mengubah.
+      type: object
+      required: [name, vendor_type, payment_term_id]
+      properties:
+        name:
+          maxLength: 100
+          type: string
+        vendor_type:
+          $ref: "#/components/schemas/VendorType"
+        npwp:
+          description: 16 digit angka; kosong atau tidak dikirim bila Vendor tanpa NPWP
+          type: string
+        nitku:
+          description: 22 digit angka diawali NPWP; hanya bila NPWP diisi
+          type: string
+        is_pkp:
+          description: Hanya bila NPWP diisi; tidak dikirim berarti bukan (bawaan), juga saat mengubah
+          type: boolean
+        address:
+          maxLength: 500
+          type: string
+        payment_term_id:
+          description: Termin pembayaran yang aktif, atau yang sudah dimiliki Vendor
+          type: string
+          format: uuid
+        bank_name:
+          description: Rekening bank diisi ketiganya atau tidak sama sekali
+          maxLength: 100
+          type: string
+        bank_account_number:
+          description: Hanya angka
+          maxLength: 30
+          type: string
+        bank_account_holder:
+          maxLength: 100
+          type: string
+    VendorFormOptions:
+      type: object
+      additionalProperties: false
+      required: [payment_terms]
+      properties:
+        payment_terms:
+          description: Termin pembayaran yang aktif, urut nama
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTermRef"
+    CreateVendorRequest:
+      allOf:
+        - $ref: "#/components/schemas/VendorFields"
+        - type: object
+          required: [code]
+          properties:
+            code:
+              type: string
+    UpdateVendorRequest:
+      description: Kode tidak dapat diubah. Vendor tidak pernah dihapus, hanya dinonaktifkan.
+      allOf:
+        - $ref: "#/components/schemas/VendorFields"
+        - type: object
+          required: [is_active, version]
+          properties:
+            is_active:
+              type: boolean
+            version:
+              description: "`version` dari Vendor yang sedang diubah"
+              type: integer
     PaymentTermRef:
       description: >
         Termin pembayaran (GLOSSARY: Payment Term): jatuh tempo Net hari sejak tanggal faktur, dan
@@ -6848,7 +7097,7 @@ components:
     PaymentTerm:
       description: >
         Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah
-        selama sudah dipakai, yaitu dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
+        selama sudah dipakai, yaitu dirujuk Pelanggan, Vendor, atau Faktur Penjualan yang diajukan.
       type: object
       additionalProperties: false
       required: [id, name, net_days, is_active, version, updated_at, updated_by]

@@ -622,6 +622,9 @@ const (
 	PermissionUserCreate               Permission = "role.read"
 	PermissionUserRead                 Permission = "role.update"
 	PermissionUserUpdate               Permission = "user.create"
+	PermissionVendorCreate             Permission = "vendor.create"
+	PermissionVendorRead               Permission = "vendor.read"
+	PermissionVendorUpdate             Permission = "vendor.update"
 	UserRead                           Permission = "user.read"
 	UserUpdate                         Permission = "user.update"
 )
@@ -800,6 +803,12 @@ func (e Permission) Valid() bool {
 	case PermissionUserRead:
 		return true
 	case PermissionUserUpdate:
+		return true
+	case PermissionVendorCreate:
+		return true
+	case PermissionVendorRead:
+		return true
+	case PermissionVendorUpdate:
 		return true
 	case UserRead:
 		return true
@@ -996,6 +1005,27 @@ func (e SettlementStatus) Valid() bool {
 	case SettlementStatusPartial:
 		return true
 	case SettlementStatusUnpaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VendorType.
+const (
+	VendorTypeCompany    VendorType = "COMPANY"
+	VendorTypeGovernment VendorType = "GOVERNMENT"
+	VendorTypeIndividual VendorType = "INDIVIDUAL"
+)
+
+// Valid indicates whether the value is a known member of the VendorType enum.
+func (e VendorType) Valid() bool {
+	switch e {
+	case VendorTypeCompany:
+		return true
+	case VendorTypeGovernment:
+		return true
+	case VendorTypeIndividual:
 		return true
 	default:
 		return false
@@ -1997,6 +2027,35 @@ type CreateUserRequest struct {
 
 	// RoleIds Paling sedikit satu Role
 	RoleIds []openapi_types.UUID `json:"role_ids"`
+}
+
+// CreateVendorRequest defines model for CreateVendorRequest.
+type CreateVendorRequest struct {
+	Address           *string `json:"address,omitempty"`
+	BankAccountHolder *string `json:"bank_account_holder,omitempty"`
+
+	// BankAccountNumber Hanya angka
+	BankAccountNumber *string `json:"bank_account_number,omitempty"`
+
+	// BankName Rekening bank diisi ketiganya atau tidak sama sekali
+	BankName *string `json:"bank_name,omitempty"`
+	Code     string  `json:"code"`
+
+	// IsPkp Hanya bila NPWP diisi; tidak dikirim berarti bukan (bawaan), juga saat mengubah
+	IsPkp *bool  `json:"is_pkp,omitempty"`
+	Name  string `json:"name"`
+
+	// Nitku 22 digit angka diawali NPWP; hanya bila NPWP diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp 16 digit angka; kosong atau tidak dikirim bila Vendor tanpa NPWP
+	Npwp *string `json:"npwp,omitempty"`
+
+	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Vendor
+	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
 }
 
 // CreditNote defines model for CreditNote.
@@ -3277,7 +3336,7 @@ type PaymentInvoiceRef struct {
 	Number string      `json:"number"`
 }
 
-// PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan atau Faktur Penjualan yang diajukan.
+// PaymentTerm Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan, Vendor, atau Faktur Penjualan yang diajukan.
 type PaymentTerm struct {
 	DiscountDays *int `json:"discount_days,omitempty"`
 
@@ -4394,6 +4453,38 @@ type UpdateUserRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateVendorRequest Kode tidak dapat diubah. Vendor tidak pernah dihapus, hanya dinonaktifkan.
+type UpdateVendorRequest struct {
+	Address           *string `json:"address,omitempty"`
+	BankAccountHolder *string `json:"bank_account_holder,omitempty"`
+
+	// BankAccountNumber Hanya angka
+	BankAccountNumber *string `json:"bank_account_number,omitempty"`
+
+	// BankName Rekening bank diisi ketiganya atau tidak sama sekali
+	BankName *string `json:"bank_name,omitempty"`
+	IsActive bool    `json:"is_active"`
+
+	// IsPkp Hanya bila NPWP diisi; tidak dikirim berarti bukan (bawaan), juga saat mengubah
+	IsPkp *bool  `json:"is_pkp,omitempty"`
+	Name  string `json:"name"`
+
+	// Nitku 22 digit angka diawali NPWP; hanya bila NPWP diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp 16 digit angka; kosong atau tidak dikirim bila Vendor tanpa NPWP
+	Npwp *string `json:"npwp,omitempty"`
+
+	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Vendor
+	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
+
+	// Version `version` dari Vendor yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdatedUser defines model for UpdatedUser.
 type UpdatedUser struct {
 	Email       string             `json:"email"`
@@ -4470,6 +4561,87 @@ type UserWithTemporaryPassword struct {
 	UpdatedBy         *UserRef  `json:"updated_by,omitempty"`
 	Version           int       `json:"version"`
 }
+
+// Vendor Vendor (GLOSSARY: Vendor). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah.
+type Vendor struct {
+	Address           *string `json:"address,omitempty"`
+	BankAccountHolder *string `json:"bank_account_holder,omitempty"`
+	BankAccountNumber *string `json:"bank_account_number,omitempty"`
+
+	// BankName Rekening bank tujuan pembayaran; ketiga isiannya ada semua atau tidak sama sekali
+	BankName *string `json:"bank_name,omitempty"`
+
+	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
+	Code     string             `json:"code"`
+	Id       openapi_types.UUID `json:"id"`
+	IsActive bool               `json:"is_active"`
+
+	// IsPkp Pengusaha Kena Pajak; hanya Vendor yang PKP dapat dikenai PPN
+	IsPkp bool   `json:"is_pkp"`
+	Name  string `json:"name"`
+
+	// Nitku NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp NPWP 16 digit; tidak ada bila Vendor tanpa NPWP. Tidak unik (cabang berbagi NPWP)
+	Npwp *string `json:"npwp,omitempty"`
+
+	// PaymentTerm Termin pembayaran (GLOSSARY: Payment Term): jatuh tempo Net hari sejak tanggal faktur, dan opsional diskon pelunasan persen bila dibayar paling lambat sekian hari sejak tanggal faktur.
+	PaymentTerm PaymentTermRef `json:"payment_term"`
+	UpdatedAt   time.Time      `json:"updated_at"`
+	UpdatedBy   UserRef        `json:"updated_by"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
+
+	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
+	Version int `json:"version"`
+}
+
+// VendorFields Data Vendor yang diisi User, sama saat membuat dan mengubah.
+type VendorFields struct {
+	Address           *string `json:"address,omitempty"`
+	BankAccountHolder *string `json:"bank_account_holder,omitempty"`
+
+	// BankAccountNumber Hanya angka
+	BankAccountNumber *string `json:"bank_account_number,omitempty"`
+
+	// BankName Rekening bank diisi ketiganya atau tidak sama sekali
+	BankName *string `json:"bank_name,omitempty"`
+
+	// IsPkp Hanya bila NPWP diisi; tidak dikirim berarti bukan (bawaan), juga saat mengubah
+	IsPkp *bool  `json:"is_pkp,omitempty"`
+	Name  string `json:"name"`
+
+	// Nitku 22 digit angka diawali NPWP; hanya bila NPWP diisi
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp 16 digit angka; kosong atau tidak dikirim bila Vendor tanpa NPWP
+	Npwp *string `json:"npwp,omitempty"`
+
+	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Vendor
+	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
+}
+
+// VendorFormOptions defines model for VendorFormOptions.
+type VendorFormOptions struct {
+	// PaymentTerms Termin pembayaran yang aktif, urut nama
+	PaymentTerms []PaymentTermRef `json:"payment_terms"`
+}
+
+// VendorPage defines model for VendorPage.
+type VendorPage struct {
+	Items []Vendor `json:"items"`
+
+	// Total Jumlah seluruh Vendor yang cocok dengan filter, di semua halaman
+	Total int `json:"total"`
+}
+
+// VendorType Jenis Vendor.
+type VendorType string
 
 // WithholdingCertificate PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
 type WithholdingCertificate struct {
@@ -5143,6 +5315,21 @@ type ListUsersParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ListVendorsParams defines parameters for ListVendors.
+type ListVendorsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// IsActive Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim
+	IsActive *bool `form:"is_active,omitempty" json:"is_active,omitempty"`
+
+	// Search Hanya Vendor yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil)
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
 // ListWithholdingCertificatesParams defines parameters for ListWithholdingCertificates.
 type ListWithholdingCertificatesParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -5418,6 +5605,12 @@ type UpdateUserJSONRequestBody = UpdateUserRequest
 
 // ResetUserPasswordJSONRequestBody defines body for ResetUserPassword for application/json ContentType.
 type ResetUserPasswordJSONRequestBody = ResetUserPasswordRequest
+
+// CreateVendorJSONRequestBody defines body for CreateVendor for application/json ContentType.
+type CreateVendorJSONRequestBody = CreateVendorRequest
+
+// UpdateVendorJSONRequestBody defines body for UpdateVendor for application/json ContentType.
+type UpdateVendorJSONRequestBody = UpdateVendorRequest
 
 // CancelWithholdingCertificateReceiptJSONRequestBody defines body for CancelWithholdingCertificateReceipt for application/json ContentType.
 type CancelWithholdingCertificateReceiptJSONRequestBody = CancelWithholdingCertificateReceiptInput
@@ -5931,6 +6124,18 @@ type ServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+	// (GET /api/v1/vendors)
+	ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams)
+	// CreateVendor Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
+	// (POST /api/v1/vendors)
+	CreateVendor(w http.ResponseWriter, r *http.Request)
+	// GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
+	// (GET /api/v1/vendors/form-options)
+	GetVendorFormOptions(w http.ResponseWriter, r *http.Request)
+	// UpdateVendor Mengubah data Vendor selain kodenya, dengan optimistic locking
+	// (PUT /api/v1/vendors/{vendorId})
+	UpdateVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID)
 	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
 	// (GET /api/v1/withholding-certificates)
 	ListWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ListWithholdingCertificatesParams)
@@ -6953,6 +7158,30 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, userId
 // ResetUserPassword Membuat Password sementara baru untuk User lain
 // (POST /api/v1/users/{userId}/reset-password)
 func (_ Unimplemented) ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+// (GET /api/v1/vendors)
+func (_ Unimplemented) ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateVendor Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
+// (POST /api/v1/vendors)
+func (_ Unimplemented) CreateVendor(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
+// (GET /api/v1/vendors/form-options)
+func (_ Unimplemented) GetVendorFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateVendor Mengubah data Vendor selain kodenya, dengan optimistic locking
+// (PUT /api/v1/vendors/{vendorId})
+func (_ Unimplemented) UpdateVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12294,6 +12523,132 @@ func (siw *ServerInterfaceWrapper) ResetUserPassword(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListVendors operation middleware
+func (siw *ServerInterfaceWrapper) ListVendors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVendorsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "is_active" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "is_active", r.URL.Query(), &params.IsActive, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "is_active"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "is_active", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVendors(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVendor operation middleware
+func (siw *ServerInterfaceWrapper) CreateVendor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVendor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVendor operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVendor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorId" -------------
+	var vendorId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorId", chi.URLParam(r, "vendorId"), &vendorId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVendor(w, r, vendorId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWithholdingCertificates operation middleware
 func (siw *ServerInterfaceWrapper) ListWithholdingCertificates(w http.ResponseWriter, r *http.Request) {
 
@@ -12707,6 +13062,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customers/form-options", wrapper.GetCustomerFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendors", wrapper.ListVendors)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendors", wrapper.CreateVendor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/vendors/{vendorId}", wrapper.UpdateVendor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendors/form-options", wrapper.GetVendorFormOptions)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/payment-terms", wrapper.ListPaymentTerms)
@@ -28893,6 +29260,350 @@ func (response ResetUserPassword422ApplicationProblemPlusJSONResponse) VisitRese
 	return err
 }
 
+type ListVendorsRequestObject struct {
+	Params ListVendorsParams
+}
+
+type ListVendorsResponseObject interface {
+	VisitListVendorsResponse(w http.ResponseWriter) error
+}
+
+type ListVendors200JSONResponse VendorPage
+
+func (response ListVendors200JSONResponse) VisitListVendorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendors400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendors400ApplicationProblemPlusJSONResponse) VisitListVendorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendors401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendors401ApplicationProblemPlusJSONResponse) VisitListVendorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendors403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendors403ApplicationProblemPlusJSONResponse) VisitListVendorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendors422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendors422ApplicationProblemPlusJSONResponse) VisitListVendorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorRequestObject struct {
+	Body *CreateVendorJSONRequestBody
+}
+
+type CreateVendorResponseObject interface {
+	VisitCreateVendorResponse(w http.ResponseWriter) error
+}
+
+type CreateVendor201JSONResponse Vendor
+
+func (response CreateVendor201JSONResponse) VisitCreateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendor400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendor400ApplicationProblemPlusJSONResponse) VisitCreateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendor401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendor401ApplicationProblemPlusJSONResponse) VisitCreateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendor403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendor403ApplicationProblemPlusJSONResponse) VisitCreateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendor422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendor422ApplicationProblemPlusJSONResponse) VisitCreateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorFormOptionsRequestObject struct {
+}
+
+type GetVendorFormOptionsResponseObject interface {
+	VisitGetVendorFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVendorFormOptions200JSONResponse VendorFormOptions
+
+func (response GetVendorFormOptions200JSONResponse) VisitGetVendorFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorFormOptions401ApplicationProblemPlusJSONResponse) VisitGetVendorFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorFormOptions403ApplicationProblemPlusJSONResponse) VisitGetVendorFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorRequestObject struct {
+	VendorId openapi_types.UUID `json:"vendorId"`
+	Body     *UpdateVendorJSONRequestBody
+}
+
+type UpdateVendorResponseObject interface {
+	VisitUpdateVendorResponse(w http.ResponseWriter) error
+}
+
+type UpdateVendor200JSONResponse Vendor
+
+func (response UpdateVendor200JSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor400ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor401ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor403ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor404ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor409ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendor422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendor422ApplicationProblemPlusJSONResponse) VisitUpdateVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWithholdingCertificatesRequestObject struct {
 	Params ListWithholdingCertificatesParams
 }
@@ -29828,6 +30539,18 @@ type StrictServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(ctx context.Context, request ResetUserPasswordRequestObject) (ResetUserPasswordResponseObject, error)
+	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
+	// (GET /api/v1/vendors)
+	ListVendors(ctx context.Context, request ListVendorsRequestObject) (ListVendorsResponseObject, error)
+	// CreateVendor Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya
+	// (POST /api/v1/vendors)
+	CreateVendor(ctx context.Context, request CreateVendorRequestObject) (CreateVendorResponseObject, error)
+	// GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
+	// (GET /api/v1/vendors/form-options)
+	GetVendorFormOptions(ctx context.Context, request GetVendorFormOptionsRequestObject) (GetVendorFormOptionsResponseObject, error)
+	// UpdateVendor Mengubah data Vendor selain kodenya, dengan optimistic locking
+	// (PUT /api/v1/vendors/{vendorId})
+	UpdateVendor(ctx context.Context, request UpdateVendorRequestObject) (UpdateVendorResponseObject, error)
 	// ListWithholdingCertificates Daftar Bukti Potong berhalaman, tanggal penerimaan terlama lebih dulu
 	// (GET /api/v1/withholding-certificates)
 	ListWithholdingCertificates(ctx context.Context, request ListWithholdingCertificatesRequestObject) (ListWithholdingCertificatesResponseObject, error)
@@ -34731,6 +35454,120 @@ func (sh *strictHandler) ResetUserPassword(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetUserPasswordResponseObject); ok {
 		if err := validResponse.VisitResetUserPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVendors operation middleware
+func (sh *strictHandler) ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams) {
+	var request ListVendorsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVendors(ctx, request.(ListVendorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVendors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVendorsResponseObject); ok {
+		if err := validResponse.VisitListVendorsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVendor operation middleware
+func (sh *strictHandler) CreateVendor(w http.ResponseWriter, r *http.Request) {
+	var request CreateVendorRequestObject
+
+	var body CreateVendorJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateVendor(ctx, request.(CreateVendorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVendor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVendorResponseObject); ok {
+		if err := validResponse.VisitCreateVendorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorFormOptions operation middleware
+func (sh *strictHandler) GetVendorFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetVendorFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorFormOptions(ctx, request.(GetVendorFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVendorFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVendor operation middleware
+func (sh *strictHandler) UpdateVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID) {
+	var request UpdateVendorRequestObject
+
+	request.VendorId = vendorId
+
+	var body UpdateVendorJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateVendor(ctx, request.(UpdateVendorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVendor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVendorResponseObject); ok {
+		if err := validResponse.VisitUpdateVendorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
