@@ -143,6 +143,32 @@ func TestPayablesAgingEqualsApTradeOnEachDayThroughPaymentsDepositsOpeningPayabl
 	}
 }
 
+// Utang ke Vendor of a taxed Tagihan is not its total: PPh 23, a Baris pengurang and a deducted Uang
+// Muka Vendor all come off it. A Uang Muka Vendor and a Saldo Awal Utang voided count until the day before.
+func TestPayablesAgingOwesWhatApTradeOwesOfATaxedAPBillWithDeductionsAndOfVoidedDocuments(t *testing.T) {
+	p := newPaying(t)
+	old := p.postedOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "LAMA-1", "2025-12-01", "2026-12-31", "100000"))
+	deposit, _ := p.paidDeposit(t, "DP-1", "2026-03-10", "30000000", &p.ppn, "2026-03-12")
+	// 100.000.000 + PPN 11.000.000 - PPh 23 2.000.000 - 1.000.000 - the deposit's 32.700.000.
+	p.postedAPBill(t, withDeductions(
+		withDeposits(p.taxedBillOf("INV-1", "2026-03-20", "100000000"), deduct(deposit, "30000000")),
+		apDeduction(p.pph4Payable(t), "PPh 4 ayat (2)", "1000000")))
+	unpaid := p.postedVendorDeposit(t, depositBody(p.v, "DP-2", "2026-04-01", "500000", nil))
+	vendorDeposits.mustVoid(t, p.srv.URL, p.admin, unpaid.ID, unpaid.Version, "2026-04-10", "Salah input")
+	openingPayables.mustVoid(t, p.srv.URL, p.admin, old.ID, old.Version, "2026-04-20", "Salah input")
+
+	for _, tc := range []struct{ asOf, want string }{
+		{"2026-03-11", "MT-01: LAMA-1 CURRENT 0d 100000, DP-1 CURRENT 0d 32700000, | 32800000/0/0/0/0/32800000\nTOTAL 32800000/0/0/0/0/32800000"},
+		{"2026-03-20", "MT-01: LAMA-1 CURRENT 0d 100000, INV-1 CURRENT 0d 75300000, | 75400000/0/0/0/0/75400000\nTOTAL 75400000/0/0/0/0/75400000"},
+		{"2026-04-09", "MT-01: LAMA-1 CURRENT 0d 100000, INV-1 CURRENT 0d 75300000, DP-2 CURRENT 0d 500000, | 75900000/0/0/0/0/75900000\nTOTAL 75900000/0/0/0/0/75900000"},
+		{"2026-04-10", "MT-01: LAMA-1 CURRENT 0d 100000, INV-1 CURRENT 0d 75300000, | 75400000/0/0/0/0/75400000\nTOTAL 75400000/0/0/0/0/75400000"},
+		{"2026-04-19", "MT-01: LAMA-1 CURRENT 0d 100000, INV-1 CURRENT 0d 75300000, | 75400000/0/0/0/0/75400000\nTOTAL 75400000/0/0/0/0/75400000"},
+		{"2026-04-20", "MT-01: INV-1 CURRENT 0d 75300000, | 75300000/0/0/0/0/75300000\nTOTAL 75300000/0/0/0/0/75300000"},
+	} {
+		p.requirePayablesAging(t, tc.asOf, tc.want)
+	}
+}
+
 func TestPayablesAgingExportsToExcelWithOneRowPerOpenAPBill(t *testing.T) {
 	p := newPaying(t)
 	p.postedOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "LAMA-1", "2025-12-01", "2026-07-15", "100000"))

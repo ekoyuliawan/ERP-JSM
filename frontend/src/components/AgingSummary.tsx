@@ -31,6 +31,15 @@ interface Summary {
   creditLabel?: string;
 }
 
+/** The way to the report, named after it so that the two are told apart. */
+function OpenReport({ report, title }: Summary) {
+  return (
+    <Link to={report} aria-label={`${text.openAging} ${title}`}>
+      {text.openAging}
+    </Link>
+  );
+}
+
 /** Umur Piutang as of today. */
 export function ReceivablesSummary() {
   // The report opens as of today, the date these figures are of.
@@ -42,7 +51,7 @@ export function ReceivablesSummary() {
     creditLabel: messages.receivablesAging.creditLabel,
   };
   return (
-    <HomeSection title={summary.title} more={<Link to={summary.report}>{text.openAging}</Link>}>
+    <HomeSection title={summary.title} more={<OpenReport {...summary} />}>
       <LoadedData message={text.agingLoadFailed} query={query}>
         {({ as_of, currency, totals }) => (
           <Figures summary={summary} aged={{ asOf: as_of, currency, ...totals }} />
@@ -61,7 +70,7 @@ export function PayablesSummary() {
     empty: text.noPayables,
   };
   return (
-    <HomeSection title={summary.title} more={<Link to={summary.report}>{text.openAging}</Link>}>
+    <HomeSection title={summary.title} more={<OpenReport {...summary} />}>
       <LoadedData message={text.payablesLoadFailed} query={query}>
         {({ as_of, currency, totals }) => (
           <Figures

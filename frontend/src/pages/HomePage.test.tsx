@@ -203,7 +203,15 @@ describe('Beranda: Umur Utang', () => {
 
     const payables = await section(text.payables);
     expect(await within(payables).findByText(text.noPayables)).toBeInTheDocument();
-    expect(await section(text.aging)).toBeInTheDocument();
+    // Each way to a report names its own, told apart in a list of links.
+    for (const [part, title, href] of [
+      [payables, text.payables, '/purchasing/payables-aging'],
+      [await section(text.aging), text.aging, '/sales/receivables-aging'],
+    ] as const) {
+      expect(
+        within(part).getByRole('link', { name: `${text.openAging} ${title}` }),
+      ).toHaveAttribute('href', href);
+    }
   });
 });
 
