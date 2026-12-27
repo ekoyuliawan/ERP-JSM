@@ -63,6 +63,7 @@ import { type LineColumn, LineGrid } from './LineGrid';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
+import { RowsTitle } from './RowsTitle';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Loading, Unavailable } from './Unavailable';
@@ -389,7 +390,9 @@ function DocumentForm<
   const [refused, setRefused] = useState(false);
   // Saves refused only for the lines as a whole, whose message then takes the focus.
   const [refusedLines, setRefusedLines] = useState(0);
-  const linesError = wholeLinesError(form.formState.errors);
+  const linesError =
+    wholeLinesError(form.formState.errors) ??
+    wholeLinesError(form.formState.errors, declaration.framed.more?.name);
   // A document without lines holds no `lines` value, so this stays empty and draws nothing. It is
   // switched off there: the empty list it would add counts as a change to the form.
   const lines = useFieldArray({
@@ -512,7 +515,8 @@ function DocumentForm<
     return form.handleSubmit(saveDraft, (errors) => {
       setRefused(true);
       const focused = focusFirstError(errors, fields, form.setFocus);
-      if (!focused && wholeLinesError(errors) !== undefined) {
+      const wholeRows = wholeLinesError(errors) ?? wholeLinesError(errors, framed.more?.name);
+      if (!focused && wholeRows !== undefined) {
         setRefusedLines((count) => count + 1);
       }
     });
@@ -734,14 +738,16 @@ function DocumentForm<
           )}
           {gridColumns !== undefined ? (
             <Card styles={{ body: { padding: token.paddingSM } }}>
-              <LineGrid
-                columns={gridColumns}
-                shared={parts}
-                ids={lines.fields.map(({ id }) => id)}
-                onRemove={removeLine}
-                onEmptied={focusAddButton}
-                Note={Note}
-              />
+              <div data-own-end={more === undefined ? undefined : true}>
+                <LineGrid
+                  columns={gridColumns}
+                  shared={parts}
+                  ids={lines.fields.map(({ id }) => id)}
+                  onRemove={removeLine}
+                  onEmptied={focusAddButton}
+                  Note={Note}
+                />
+              </div>
               {removedStatus(false, text.lineRemoved)}
               <div className={styles.underLines}>
                 <Flex align="center" gap={token.marginSM} wrap>
@@ -767,9 +773,7 @@ function DocumentForm<
                   <div data-more-rows role="group" aria-label={more.title}>
                     {moreRows.fields.length > 0 && (
                       <>
-                        <Typography.Title level={2} className={styles.moreTitle ?? ''}>
-                          {more.title}
-                        </Typography.Title>
+                        <RowsTitle>{more.title}</RowsTitle>
                         <LineGrid
                           label={more.title}
                           removeLabel={more.removeLabel}

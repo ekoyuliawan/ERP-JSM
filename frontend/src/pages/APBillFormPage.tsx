@@ -32,6 +32,7 @@ import {
   emptyDeduction,
   emptyLine,
   followBillDates,
+  lineValue,
   newAPBillValues,
   termDueDate,
   totalDeductions,
@@ -62,7 +63,23 @@ function restoreTax(
   }
 }
 
-/** A change of what a line's taxes come from leaves what the User made of them behind. */
+/**
+ * Holds a tax about to be typed against what the line is worth now; the other tax of an earlier
+ * value goes with that value.
+ */
+function holdTax(
+  form: UseFormReturn<APBillValues>,
+  index: number,
+  field: 'ppn_amount' | 'pph23_amount',
+) {
+  const value = lineValue(form.getValues(lineAt(index)));
+  if (form.getValues(linePath(index, 'tax_basis')) !== value) {
+    restoreTax(form, index, field === 'ppn_amount' ? 'pph23_amount' : 'ppn_amount');
+    form.setValue(linePath(index, 'tax_basis'), value);
+  }
+}
+
+/** Another Kode Pajak or Vendor leaves what the User made of a line's taxes behind. */
 function restoreTaxes(form: UseFormReturn<APBillValues>, index: number) {
   restoreTax(form, index, 'ppn_amount');
   restoreTax(form, index, 'pph23_amount');
@@ -258,7 +275,7 @@ const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
     Cell: AccountCell,
   },
   Amount: AmountCell,
-  onPricingChanged: ({ form, index }) => {
+  onTaxCodeChosen: ({ form, index }) => {
     restoreTaxes(form, index);
   },
 });
@@ -285,6 +302,9 @@ function LineTaxes({ form, options, saved, currency, idPrefix, index }: LineCell
       onRestore={(field) => {
         restoreTax(form, index, field);
         form.setFocus(linePath(index, field));
+      }}
+      onType={(field) => {
+        holdTax(form, index, field);
       }}
     />
   );

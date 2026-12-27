@@ -126,7 +126,10 @@ function tabOn(event: KeyboardEvent, form: Element, from: HTMLElement): void {
 
 function goOn(form: Element, from: HTMLElement, atEnd: () => void): void {
   const all = isianOf(form);
-  const next = all[all.indexOf(from) + 1];
+  // A grid with more isian under it ends where it ends: Enter past it adds its next row.
+  const grid = from.closest('[data-own-end]');
+  const next =
+    grid !== null && isianOf(grid).at(-1) === from ? undefined : all[all.indexOf(from) + 1];
   if (next === undefined) {
     atEnd();
   } else {

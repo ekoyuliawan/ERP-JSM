@@ -421,4 +421,38 @@ describe('Form Tagihan Vendor', () => {
     await user.click(screen.getByRole('button', { name: shared.inLine(text.restorePpn, 1) }));
     expect(figure(text.netPayableLabel)).toBe('10.800.000,00');
   });
+
+  it('mempertahankan pajak yang diubah selama nilai barisnya tetap', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '1000000', ppn12);
+    await retype(user, field(text.ppnLabel), '110001');
+
+    // The same value written another way.
+    await user.type(field(text.unitPriceLabel), '0');
+    expect(field(text.ppnLabel)).toHaveValue('110.001,00');
+    await retype(user, field(text.unitPriceLabel), '2000000');
+    expect(field(text.ppnLabel)).toHaveValue('220.000,00');
+    expect(figure(text.totalPpnLabel)).toBe('220.000,00');
+  });
+
+  it('memperlakukan isian pajak sebagai bagian barisnya dari keyboard, juga saat ada Baris pengurang', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '1000000', ppn12);
+    await user.click(screen.getByRole('button', { name: text.addDeduction }));
+    const removeSecond = () => screen.queryByRole('button', { name: shared.removeLine(2) });
+
+    // Enter past the last isian of the last line adds a line, not a step into the deductions.
+    field(text.pph23Label).focus();
+    await user.keyboard('{Enter}');
+    expect(removeSecond()).toBeInTheDocument();
+
+    field(text.pph23Label).focus();
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(screen.getByText(shared.lineRemoved(1))).toBeInTheDocument();
+    expect(removeSecond()).not.toBeInTheDocument();
+  });
 });

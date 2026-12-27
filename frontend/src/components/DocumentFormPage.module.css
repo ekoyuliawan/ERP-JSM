@@ -13,12 +13,6 @@
   scroll-margin-block: calc(2 * var(--ant-control-height)) calc(4 * var(--ant-control-height));
 }
 
-/* The heading of a form's second grid, the size of a column name's neighbour, not a page's. */
-.form h2.moreTitle {
-  margin-block: var(--ant-margin) 0;
-  font-size: var(--ant-font-size-lg);
-}
-
 /* The sums stand under the last column of figures, not under the Hapus buttons. */
 .underLines > div:last-child {
   padding-inline-end: calc(var(--ant-control-height) + var(--ant-padding-xs));

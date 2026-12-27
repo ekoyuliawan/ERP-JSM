@@ -1,8 +1,9 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, type TableColumnsType, Typography } from 'antd';
+import { Alert, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
+import { RowsTitle } from '../components/RowsTitle';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
@@ -139,9 +140,7 @@ function BillSheet({ bill }: { bill: APBill }) {
       />
       {bill.deductions.length > 0 && (
         <>
-          <Typography.Title level={2} style={{ fontSize: 'var(--ant-font-size-lg)' }}>
-            {text.deductionsTitle}
-          </Typography.Title>
+          <RowsTitle>{text.deductionsTitle}</RowsTitle>
           <SheetLines<APBillDeduction>
             rowKey="line_no"
             label={text.deductionsTitle}

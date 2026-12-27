@@ -40,11 +40,6 @@ interface PricedFieldProps {
   text: PricedLineText;
 }
 
-/** Told when the User changes what a line's amount or tax comes from. */
-interface Typed {
-  onTyped?: (() => void) | undefined;
-}
-
 function DescriptionField({ index, text, ...field }: PricedFieldProps) {
   return (
     <LineText
@@ -58,11 +53,10 @@ function DescriptionField({ index, text, ...field }: PricedFieldProps) {
   );
 }
 
-function QuantityField({ index, text, onTyped, ...field }: PricedFieldProps & Typed) {
+function QuantityField({ index, text, ...field }: PricedFieldProps) {
   return (
     <NumberInput
       {...field}
-      {...(onTyped !== undefined && { onTyped })}
       name={linePath(index, 'quantity')}
       label={text.quantityLabel}
       line={index + 1}
@@ -77,13 +71,11 @@ function PriceField({
   currency,
   index,
   text,
-  onTyped,
   ...field
-}: PricedFieldProps & Typed & { currency: Currency }) {
+}: PricedFieldProps & { currency: Currency }) {
   return (
     <NumberInput
       {...field}
-      {...(onTyped !== undefined && { onTyped })}
       name={linePath(index, 'unit_price')}
       label={text.unitPriceLabel}
       line={index + 1}
@@ -98,13 +90,13 @@ function TaxCodeField({
   taxCodes,
   index,
   text,
-  onTyped,
+  onChosen,
   ...field
-}: PricedFieldProps & Typed & { taxCodes: readonly Ref[] }) {
+}: PricedFieldProps & { taxCodes: readonly Ref[]; onChosen?: (() => void) | undefined }) {
   return (
     <RefSelect
       {...field}
-      {...(onTyped !== undefined && { onChosen: onTyped })}
+      {...(onChosen !== undefined && { onChosen })}
       name={linePath(index, 'tax_code_id')}
       label={text.taxCodeLabel}
       line={index + 1}
@@ -145,8 +137,8 @@ interface OwnColumns<Props> {
   afterQuantity?: readonly LineColumn<Props>[];
   /** Jumlah, which each document works out in its own way. */
   Amount: LineColumn<Props>['Cell'];
-  /** Called once the User changes a line's Kuantitas, Harga satuan or Kode Pajak. */
-  onPricingChanged?: (props: Props) => void;
+  /** Called once the User chooses or clears a line's Kode Pajak. */
+  onTaxCodeChosen?: (props: Props) => void;
 }
 
 /**
@@ -159,7 +151,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
     first,
     afterQuantity = [],
     Amount,
-    onPricingChanged,
+    onTaxCodeChosen,
   }: OwnColumns<Props & PricedCellProps<Values>>,
 ): readonly LineColumn<Props & PricedCellProps<Values>>[] {
   const cell = ({ form, idPrefix, index }: PricedCellProps<Values>) => ({
@@ -168,12 +160,6 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
     index,
     text,
   });
-  const changed = (props: Props & PricedCellProps<Values>) =>
-    onPricingChanged === undefined
-      ? undefined
-      : () => {
-          onPricingChanged(props);
-        };
   return [
     first,
     {
@@ -188,7 +174,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       required: true,
       align: 'end',
       width: 'var(--ant-quantity-column-width)',
-      Cell: (props) => <QuantityField {...cell(props)} onTyped={changed(props)} />,
+      Cell: (props) => <QuantityField {...cell(props)} />,
     },
     ...afterQuantity,
     {
@@ -197,9 +183,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       required: true,
       align: 'end',
       width: 'var(--ant-amount-column-width)',
-      Cell: (props) => (
-        <PriceField {...cell(props)} currency={props.currency} onTyped={changed(props)} />
-      ),
+      Cell: (props) => <PriceField {...cell(props)} currency={props.currency} />,
     },
     {
       key: 'tax-code',
@@ -209,7 +193,12 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
         <TaxCodeField
           {...cell(props)}
           taxCodes={props.options.tax_codes}
-          onTyped={changed(props)}
+          onChosen={
+            onTaxCodeChosen &&
+            (() => {
+              onTaxCodeChosen(props);
+            })
+          }
         />
       ),
     },

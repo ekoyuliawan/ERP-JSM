@@ -119,7 +119,8 @@ export function LineGrid<Shared extends object>({
     const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
     if (
       !(row instanceof HTMLTableRowElement) ||
-      row.dataset.line === undefined ||
+      // The note under a line belongs to it, and so do the isian in that note.
+      (row.dataset.line ?? row.dataset.note) === undefined ||
       cell === null ||
       (step === 0 && key !== 'Delete')
     ) {
@@ -128,7 +129,7 @@ export function LineGrid<Shared extends object>({
     // Ahead of the isian, which would open its list or delete a character.
     event.preventDefault();
     event.stopPropagation();
-    const index = Number(row.dataset.line);
+    const index = Number(row.dataset.line ?? row.dataset.note);
     if (step !== 0) {
       focusCell(index + step, cell.cellIndex);
       return;
@@ -247,7 +248,7 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove, removeLa
       {row}
       {/* Not a row to a screen reader, or table navigation stops on an empty one after every
           line. Whether or not it speaks: the region has to stay where it is. */}
-      <tr className={styles.note} role="none">
+      <tr className={styles.note} role="none" data-note={index}>
         <td role="none" />
         <td role="none" colSpan={noteSpan}>
           {note(index)}

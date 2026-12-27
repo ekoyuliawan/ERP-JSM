@@ -278,6 +278,36 @@ func (c billChecker) lockTaxCodes(ctx context.Context, tx pgx.Tx, lines []store.
 	return taxCodes, nil
 }
 
+// lockNamedAccounts holds the Accounts a bill names, and what each is set aside for, until tx ends.
+func (c billChecker) lockNamedAccounts(
+	ctx context.Context, tx pgx.Tx, ids []uuid.UUID,
+) (map[uuid.UUID]finance.PostingAccountRef, map[uuid.UUID]finance.AccountHolding, error) {
+	accounts, err := c.finance.LockPostingAccountRefs(ctx, tx, ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("lock accounts: %w", err)
+	}
+	holdings, err := c.finance.LockAccountHoldings(ctx, tx, ids)
+	if err != nil {
+		return nil, nil, fmt.Errorf("lock what the accounts are set aside for: %w", err)
+	}
+	return accounts, holdings, nil
+}
+
+// refusedAccount says why a row of a bill may not name the Account: it is of none of the types,
+// which kinds names, or something else claims it.
+func refusedAccount(
+	account finance.PostingAccountRef, holding finance.AccountHolding, types []finance.AccountType, kinds string,
+) []string {
+	var reasons []string
+	if !slices.Contains(types, account.Type) {
+		reasons = append(reasons, "Akun "+account.Code+" harus Akun "+kinds)
+	}
+	if reason := refusedHolding(holding); reason != "" {
+		reasons = append(reasons, "Akun "+account.Code+" "+reason)
+	}
+	return reasons
+}
+
 // refusedLines names what a line may no longer hold: an Account that is not an expense, asset or
 // liability one or that something else claims, an inactive Tax Code, one with PPN for a Vendor not
 // PKP, and what a line of no amount names, which no journal line carries to the Posting Engine
@@ -293,13 +323,9 @@ func (c billChecker) refusedLines(
 			costCenterIDs = append(costCenterIDs, *unposted)
 		}
 	}
-	accounts, err := c.finance.LockPostingAccountRefs(ctx, tx, accountIDs)
+	accounts, holdings, err := c.lockNamedAccounts(ctx, tx, accountIDs)
 	if err != nil {
-		return nil, fmt.Errorf("lock accounts: %w", err)
-	}
-	holdings, err := c.finance.LockAccountHoldings(ctx, tx, accountIDs)
-	if err != nil {
-		return nil, fmt.Errorf("lock what the accounts are set aside for: %w", err)
+		return nil, err
 	}
 	costCenters, err := c.core.LockCostCenterRefs(ctx, tx, costCenterIDs)
 	if err != nil {
@@ -311,11 +337,8 @@ func (c billChecker) refusedLines(
 	}
 	for i, l := range lines {
 		account := accounts[l.AccountID]
-		if !slices.Contains(billLineAccountTypes, account.Type) {
-			refuse(i, "account_id", "Akun "+account.Code+" harus Akun Beban, Aset, atau Liabilitas")
-		}
-		if reason := refusedHolding(holdings[l.AccountID]); reason != "" {
-			refuse(i, "account_id", "Akun "+account.Code+" "+reason)
+		for _, reason := range refusedAccount(account, holdings[l.AccountID], billLineAccountTypes, "Beban, Aset, atau Liabilitas") {
+			refuse(i, "account_id", reason)
 		}
 		if !postsAmount(l) && (!account.IsPostable || !account.IsActive) {
 			refuse(i, "account_id", "Akun "+account.Code+" harus Akun Detail yang aktif")
@@ -348,25 +371,14 @@ func (c billChecker) refusedDeductions(
 	for _, d := range deductions {
 		accountIDs = append(accountIDs, d.AccountID)
 	}
-	accounts, err := c.finance.LockPostingAccountRefs(ctx, tx, accountIDs)
+	accounts, holdings, err := c.lockNamedAccounts(ctx, tx, accountIDs)
 	if err != nil {
-		return nil, fmt.Errorf("lock accounts: %w", err)
-	}
-	holdings, err := c.finance.LockAccountHoldings(ctx, tx, accountIDs)
-	if err != nil {
-		return nil, fmt.Errorf("lock what the accounts are set aside for: %w", err)
+		return nil, err
 	}
 	var violations []finance.PostingViolation
 	for i, d := range deductions {
-		account := accounts[d.AccountID]
-		refuse := func(message string) {
-			violations = append(violations, finance.PostingViolation{Field: deductionField(i, "account_id"), Message: message})
-		}
-		if !slices.Contains(deductionAccountTypes, account.Type) {
-			refuse("Akun " + account.Code + " harus Akun Aset atau Liabilitas")
-		}
-		if reason := refusedHolding(holdings[d.AccountID]); reason != "" {
-			refuse("Akun " + account.Code + " " + reason)
+		for _, reason := range refusedAccount(accounts[d.AccountID], holdings[d.AccountID], deductionAccountTypes, "Aset atau Liabilitas") {
+			violations = append(violations, finance.PostingViolation{Field: deductionField(i, "account_id"), Message: reason})
 		}
 	}
 	return violations, nil

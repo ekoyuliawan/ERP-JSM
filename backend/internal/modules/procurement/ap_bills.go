@@ -334,14 +334,13 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	}
 	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
 	for _, l := range draft.Lines {
-		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+		var taxCode *finance.TaxCodeRef
 		if l.TaxCodeID != nil {
-			if taxCode, found := refs.taxCodes[*l.TaxCodeID]; found {
-				rule := taxCode.ForPayee(hasNPWP)
-				line.Tax = &rule
+			if ref, found := refs.taxCodes[*l.TaxCodeID]; found {
+				taxCode = &ref
 			}
 		}
-		pricing = append(pricing, line)
+		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, taxCode, hasNPWP))
 	}
 	priced := finance.PriceLines(pricing, currency)
 	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines))}
@@ -657,16 +656,21 @@ func billLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.Lis
 	return rows, nil
 }
 
+// pricingLine is a bill line as it is priced, taxed for a Vendor with or without NPWP.
+func pricingLine(quantity, unitPrice decimal.Decimal, taxCode *finance.TaxCodeRef, hasNPWP bool) finance.PricingLine {
+	line := finance.PricingLine{Quantity: quantity, UnitPrice: unitPrice}
+	if taxCode != nil {
+		rule := taxCode.ForPayee(hasNPWP)
+		line.Tax = &rule
+	}
+	return line
+}
+
 // workOutTaxes sets on each line what its Tax Code gives it, for a Vendor with or without NPWP.
 func workOutTaxes(lines []APBillLine, hasNPWP bool, currency finance.Currency) {
 	pricing := make([]finance.PricingLine, 0, len(lines))
 	for _, l := range lines {
-		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
-		if l.TaxCode != nil {
-			rule := l.TaxCode.ForPayee(hasNPWP)
-			line.Tax = &rule
-		}
-		pricing = append(pricing, line)
+		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, l.TaxCode, hasNPWP))
 	}
 	for i, priced := range finance.PriceLines(pricing, currency).Lines {
 		lines[i].PPNComputed, lines[i].PPh23Computed = priced.PPN, priced.PPh23
