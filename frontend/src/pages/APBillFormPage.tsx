@@ -32,7 +32,7 @@ import {
   newAPBillValues,
   totalDeductions,
 } from '../lib/apBillForm';
-import { depositShare } from '../lib/apBillDeposits';
+import { chosenShare } from '../lib/apBillDeposits';
 import type { APBill, APBillFormOptions, APBillInput, Currency } from '../lib/api/client';
 import {
   type TaxedForm,
@@ -262,18 +262,7 @@ function usePreview(
     name: ['vendor_id', 'lines', 'deductions', 'deposits'],
   });
   const open = useOpenDeposits(vendorId).data;
-  // What each chosen deposit takes with it; one no longer offered keeps its saved figures.
-  const shares = deposits.map((chosen) => {
-    const amount = parseAmount(chosen.amount) ?? '0';
-    const deposit = open?.find(({ id }) => id === chosen.vendor_deposit_id);
-    if (deposit !== undefined) {
-      return { amount, ...depositShare(deposit, amount, currency) };
-    }
-    const kept = saved?.deposits.find(
-      ({ vendor_deposit_id }) => vendor_deposit_id === chosen.vendor_deposit_id,
-    );
-    return { amount, ppn: kept?.ppn_amount ?? '0', pph23: kept?.pph23_amount ?? '0' };
-  });
+  const shares = deposits.map((chosen) => chosenShare(chosen, open, saved, currency));
   const deducted = {
     amount: sumAmounts(shares.map(({ amount }) => amount)),
     ppn: sumAmounts(shares.map(({ ppn }) => ppn)),
@@ -307,7 +296,12 @@ function BillTotals({ form, options, saved, currency }: PartProps) {
         { id: 'ap-bill-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
         { id: 'ap-bill-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
         { id: 'ap-bill-total', label: text.totalLabel, amount: totals.total },
-        { id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: totals.estimatedPph23 },
+        {
+          id: 'ap-bill-total-pph23',
+          label: text.totalPph23Label,
+          // Net of what the deposits already withheld, so every row under the Total comes off it.
+          amount: subtractAmounts(totals.estimatedPph23, totals.deposits?.pph23 ?? '0'),
+        },
         ...totals.deductions.map((deduction, index) => ({
           id: `ap-bill-deduction-${String(index)}`,
           label:
@@ -328,11 +322,6 @@ function BillTotals({ form, options, saved, currency }: PartProps) {
                 id: 'ap-bill-total-deposit-ppn',
                 label: text.totalDepositPpnLabel,
                 amount: totals.deposits.ppn,
-              },
-              {
-                id: 'ap-bill-total-deposit-pph23',
-                label: text.totalDepositPph23Label,
-                amount: totals.deposits.pph23,
               },
             ]),
       ]}

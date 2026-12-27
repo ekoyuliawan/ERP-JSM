@@ -22,7 +22,7 @@ import { useRecordAPBillTaxInvoice } from '../hooks/useAPBills';
 import type { APBill, APBillDeduction, APBillDeposit, APBillLine } from '../lib/api/client';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity, isPositive } from '../lib/money';
+import { formatAmount, formatQuantity, isPositive, subtractAmounts } from '../lib/money';
 import { apBills, vendorDeposits } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
@@ -130,7 +130,12 @@ function BillSheet({ bill }: { bill: APBill }) {
             { id: 'ap-bill-total-dpp', label: text.totalDppLabel, amount: bill.total_dpp },
             { id: 'ap-bill-total-ppn', label: text.totalPpnLabel, amount: bill.total_ppn },
             { id: 'ap-bill-total', label: text.totalLabel, amount: bill.total, final: true },
-            { id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: bill.total_pph23 },
+            {
+              id: 'ap-bill-total-pph23',
+              label: text.totalPph23Label,
+              // Net of what the deposits already withheld, so every row under the Total comes off it.
+              amount: subtractAmounts(bill.total_pph23, bill.total_deposit_pph23),
+            },
             ...bill.deductions.map((deduction) => ({
               id: `ap-bill-deduction-${String(deduction.line_no)}`,
               label: deduction.description,
@@ -148,11 +153,6 @@ function BillSheet({ bill }: { bill: APBill }) {
                     id: 'ap-bill-total-deposit-ppn',
                     label: text.totalDepositPpnLabel,
                     amount: bill.total_deposit_ppn,
-                  },
-                  {
-                    id: 'ap-bill-total-deposit-pph23',
-                    label: text.totalDepositPph23Label,
-                    amount: bill.total_deposit_pph23,
                   },
                 ]),
             { id: 'ap-bill-net', label: text.netPayableLabel, amount: bill.net_payable },

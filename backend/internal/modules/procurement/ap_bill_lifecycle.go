@@ -195,7 +195,9 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if deposits.pph23.GreaterThan(withheld) {
 		refused = append(refused, finance.PostingViolation{Field: "total_pph23", Message: "PPh 23 tagihan sesudah dipotong uang muka tidak boleh negatif"})
 	}
-	net := header.Total.Sub(withheld).Sub(header.TotalDeductions).Sub(deposits.total).Sub(deposits.ppn).Add(deposits.pph23)
+	owing := header
+	owing.TotalDeposit, owing.TotalDepositPpn, owing.TotalDepositPph23 = deposits.total, deposits.ppn, deposits.pph23
+	net := netPayable(owing, withheld)
 	incomplete := false
 	switch {
 	case c.doc.deposit && !header.Subtotal.IsPositive():
@@ -220,6 +222,9 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 		}
 	} else {
 		afterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+			if c.doc.deposit {
+				return c.keepDepositAccount(ctx, tx, id)
+			}
 			return deposits.write(ctx, c.q.WithTx(tx), id)
 		}
 	}
@@ -233,6 +238,22 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 			return fmt.Sprintf("%s %s - %s", c.doc.label, number, name)
 		},
 	}, nil
+}
+
+// keepDepositAccount records which Account the Uang Muka Vendor id debited, so a deduction of it
+// credits the same one after PURCHASE_DEPOSIT is remapped. The posting holds the mapping still.
+func (c billChecker) keepDepositAccount(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	account, found, err := c.finance.LockMappedAccount(ctx, tx, finance.AccountMappingPurchaseDeposit)
+	if err != nil {
+		return fmt.Errorf("read the account of the deposit: %w", err)
+	}
+	if !found {
+		return fmt.Errorf("posted vendor deposit %s without a PURCHASE_DEPOSIT mapping", id)
+	}
+	if err := c.q.WithTx(tx).SetVendorDepositAccount(ctx, store.SetVendorDepositAccountParams{ID: id, DepositAccountID: &account}); err != nil {
+		return fmt.Errorf("keep the account of the deposit: %w", err)
+	}
+	return nil
 }
 
 // freeze works out the PPh 23 of each line the User left to it from the Vendor as it is now and
@@ -512,8 +533,15 @@ func billJournal(
 		})
 	}
 	depositPPN := decimal.Zero
-	for _, d := range deposits.lines {
-		mapped(finance.AccountMappingPurchaseDeposit, finance.JournalSideCredit, d.credit(), d.Number)
+	for i, d := range deposits.lines {
+		credit := finance.JournalRequestLine{Side: finance.JournalSideCredit, AmountTx: d.credit(), Memo: d.Number}
+		if d.account == nil {
+			credit.Mapping = finance.AccountMappingPurchaseDeposit
+		} else {
+			credit.AccountID = *d.account
+			credit.Fields = finance.JournalLineFields{Account: depositField(i, "vendor_deposit_id")}
+		}
+		j.Lines = append(j.Lines, credit)
 		if d.ppnCreditable {
 			depositPPN = depositPPN.Add(d.PpnAmount)
 		}

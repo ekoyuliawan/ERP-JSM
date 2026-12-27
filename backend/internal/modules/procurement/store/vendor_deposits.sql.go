@@ -274,7 +274,7 @@ func (q *Queries) ListPostedVendorDeposits(ctx context.Context, vendorID uuid.UU
 
 const lockVendorDeposits = `-- name: LockVendorDeposits :many
 SELECT d.id, COALESCE(d.number, d.draft_code)::text AS number, d.status, d.vendor_id, d.posting_date, d.vendor_bill_number,
-       d.subtotal, d.total_ppn, d.total_pph23, d.net_payable::numeric AS net_payable,
+       d.subtotal, d.total_ppn, d.total_pph23, d.net_payable::numeric AS net_payable, d.deposit_account_id,
        (SELECT l.ppn_creditable FROM prc_ap_bill_lines l WHERE l.ap_bill_id = d.id AND l.line_no = 1)::boolean AS ppn_creditable
 FROM prc_ap_bills d
 WHERE d.id = ANY($1::uuid[]) AND d.kind = 'VENDOR_DEPOSIT'
@@ -293,6 +293,7 @@ type LockVendorDepositsRow struct {
 	TotalPpn         decimal.Decimal
 	TotalPph23       decimal.Decimal
 	NetPayable       decimal.Decimal
+	DepositAccountID *uuid.UUID
 	PpnCreditable    bool
 }
 
@@ -319,6 +320,7 @@ func (q *Queries) LockVendorDeposits(ctx context.Context, ids []uuid.UUID) ([]Lo
 			&i.TotalPpn,
 			&i.TotalPph23,
 			&i.NetPayable,
+			&i.DepositAccountID,
 			&i.PpnCreditable,
 		); err != nil {
 			return nil, err
@@ -369,5 +371,19 @@ type SetAPBillDepositTotalsParams struct {
 
 func (q *Queries) SetAPBillDepositTotals(ctx context.Context, arg SetAPBillDepositTotalsParams) error {
 	_, err := q.db.Exec(ctx, setAPBillDepositTotals, arg.TotalDepositPpn, arg.TotalDepositPph23, arg.ID)
+	return err
+}
+
+const setVendorDepositAccount = `-- name: SetVendorDepositAccount :exec
+UPDATE prc_ap_bills SET deposit_account_id = $2 WHERE id = $1 AND kind = 'VENDOR_DEPOSIT'
+`
+
+type SetVendorDepositAccountParams struct {
+	ID               uuid.UUID
+	DepositAccountID *uuid.UUID
+}
+
+func (q *Queries) SetVendorDepositAccount(ctx context.Context, arg SetVendorDepositAccountParams) error {
+	_, err := q.db.Exec(ctx, setVendorDepositAccount, arg.ID, arg.DepositAccountID)
 	return err
 }

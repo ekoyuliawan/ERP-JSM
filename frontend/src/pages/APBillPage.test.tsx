@@ -233,7 +233,7 @@ describe('Potong uang muka di Detail Tagihan Vendor', () => {
     for (const [label, amount] of [
       [text.totalDepositLabel, '5.000.000,00'],
       [text.totalDepositPpnLabel, '550.000,00'],
-      [text.totalDepositPph23Label, '100.000,00'],
+      [text.totalPph23Label, '100.000,00'],
     ] as const) {
       expect(screen.getByRole('status', { name: label })).toHaveTextContent(amount);
     }

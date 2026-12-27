@@ -419,6 +419,17 @@ func guardMappedAccount(ctx context.Context, q *store.Queries, id uuid.UUID, cha
 	return nil
 }
 
+// LockMappedAccount is the Account code is mapped to, inside the caller's tx and held FOR SHARE
+// until tx ends; false while nothing is mapped to it.
+func (s *service) LockMappedAccount(ctx context.Context, tx pgx.Tx, code AccountMappingCode) (uuid.UUID, bool, error) {
+	mapped, err := s.lockMappedAccounts(ctx, tx, code)
+	if err != nil {
+		return uuid.Nil, false, err
+	}
+	id, ok := mapped[code]
+	return id, ok, nil
+}
+
 // lockMappedAccounts is the Account each of codes is mapped to, inside the caller's tx and held FOR
 // SHARE until tx ends, so none is remapped under a journal checked against it. Codes not mapped
 // yet are absent from the result.

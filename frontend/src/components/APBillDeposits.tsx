@@ -5,7 +5,7 @@ import { useFieldArray, useWatch } from 'react-hook-form';
 import { useOpenDeposits } from '../hooks/useAPBills';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { type APBillValues, depositAmountPath } from '../lib/apBillForm';
-import { depositRefusal, depositShare } from '../lib/apBillDeposits';
+import { chosenShare, depositRefusal } from '../lib/apBillDeposits';
 import type { APBill, APBillFormOptions, OpenVendorDeposit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { previewLine } from '../lib/lineTax';
@@ -88,10 +88,10 @@ export function APBillDeposits({
         : deposit.remaining;
     return formatAmount(amount, currency.minor_unit);
   };
-  const shares = (row: DepositRow) =>
-    row.open === undefined || row.chosen < 0
-      ? undefined
-      : depositShare(row.open, parseAmount(chosen[row.chosen]?.amount ?? '') ?? '0', currency);
+  const shareOf = (row: DepositRow) => {
+    const taken = chosen[row.chosen];
+    return taken && chosenShare(taken, offered, saved, currency);
+  };
 
   const columns: TableColumnsType<DepositRow> = [
     {
@@ -163,7 +163,7 @@ export function APBillDeposits({
       key: 'ppn',
       align: 'right',
       render: (_, row) => {
-        const share = shares(row);
+        const share = shareOf(row);
         return share !== undefined && money(share.ppn);
       },
     },
@@ -172,7 +172,7 @@ export function APBillDeposits({
       key: 'pph23',
       align: 'right',
       render: (_, row) => {
-        const share = shares(row);
+        const share = shareOf(row);
         return share !== undefined && money(share.pph23);
       },
     },

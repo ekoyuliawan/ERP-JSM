@@ -36,7 +36,7 @@ WHERE id = @id;
 -- so none is deducted, paid, or voided meanwhile. FOR NO KEY UPDATE conflicts with itself and with the
 -- FOR UPDATE a void takes, but not with the FOR KEY SHARE that saving a draft naming one takes.
 SELECT d.id, COALESCE(d.number, d.draft_code)::text AS number, d.status, d.vendor_id, d.posting_date, d.vendor_bill_number,
-       d.subtotal, d.total_ppn, d.total_pph23, d.net_payable::numeric AS net_payable,
+       d.subtotal, d.total_ppn, d.total_pph23, d.net_payable::numeric AS net_payable, d.deposit_account_id,
        (SELECT l.ppn_creditable FROM prc_ap_bill_lines l WHERE l.ap_bill_id = d.id AND l.line_no = 1)::boolean AS ppn_creditable
 FROM prc_ap_bills d
 WHERE d.id = ANY(@ids::uuid[]) AND d.kind = 'VENDOR_DEPOSIT'
@@ -75,3 +75,6 @@ FROM prc_ap_bills d
 JOIN prc_ap_bill_lines l ON l.ap_bill_id = d.id AND l.line_no = 1
 WHERE d.kind = 'VENDOR_DEPOSIT' AND d.status = 'POSTED' AND d.vendor_id = @vendor_id
 ORDER BY d.posting_date, d.number, d.id;
+
+-- name: SetVendorDepositAccount :exec
+UPDATE prc_ap_bills SET deposit_account_id = $2 WHERE id = $1 AND kind = 'VENDOR_DEPOSIT';

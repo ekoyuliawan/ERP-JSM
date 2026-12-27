@@ -19,8 +19,12 @@ ALTER TABLE prc_ap_bills
     ADD COLUMN total_deposit       NUMERIC(20, 4) NOT NULL DEFAULT 0 CHECK (total_deposit >= 0),
     ADD COLUMN total_deposit_ppn   NUMERIC(20, 4) NOT NULL DEFAULT 0 CHECK (total_deposit_ppn >= 0),
     ADD COLUMN total_deposit_pph23 NUMERIC(20, 4) NOT NULL DEFAULT 0 CHECK (total_deposit_pph23 >= 0),
-    ADD CONSTRAINT prc_ap_bills_deposit_deducts_none CHECK (kind <> 'VENDOR_DEPOSIT' OR total_deposit = 0);
--- Utang ke Vendor, the one place it is worked out: payments, open bills and the form all read it.
+    ADD CONSTRAINT prc_ap_bills_deposit_deducts_none CHECK (kind <> 'VENDOR_DEPOSIT' OR total_deposit = 0),
+    -- The Account a Uang Muka Vendor debited when it was posted, which a deduction of it credits even
+    -- after PURCHASE_DEPOSIT is remapped. NULL on the other kind, and on one posted before this column,
+    -- whose deduction takes the Account mapped now.
+    ADD COLUMN deposit_account_id  UUID REFERENCES fin_accounts (id);
+-- Utang ke Vendor as payments, open bills and Bukti Potong read it.
 ALTER TABLE prc_ap_bills
     ADD COLUMN net_payable NUMERIC(20, 4) NOT NULL GENERATED ALWAYS AS
         (total - total_pph23 - total_deductions - total_deposit - total_deposit_ppn + total_deposit_pph23) STORED;
@@ -33,6 +37,7 @@ ALTER TABLE prc_ap_bills
 ALTER TABLE prc_ap_bills
     DROP CONSTRAINT prc_ap_bills_no_deposits,
     DROP CONSTRAINT prc_ap_bills_deposit_deducts_none,
+    DROP COLUMN deposit_account_id,
     DROP COLUMN total_deposit,
     DROP COLUMN total_deposit_ppn,
     DROP COLUMN total_deposit_pph23;

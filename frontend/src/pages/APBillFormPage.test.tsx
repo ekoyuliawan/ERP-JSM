@@ -660,7 +660,8 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     await retype(user, deductedAmount(), '10000000');
     expect(figure(text.totalDepositLabel)).toContain('10.000.000,00');
     expect(figure(text.totalDepositPpnLabel)).toContain('1.100.000,00');
-    expect(figure(text.totalDepositPph23Label)).toContain('200.000,00');
+    // The bill's 2.000.000 less the 200.000 the deposit already withheld.
+    expect(figure(text.totalPph23Label)).toContain('1.800.000,00');
     expect(figure(text.netPayableLabel)).toContain('98.100.000,00');
 
     await user.click(screen.getByRole('button', { name: shared.save }));

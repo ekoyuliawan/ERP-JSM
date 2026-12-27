@@ -370,3 +370,26 @@ func TestOpenVendorDepositsOfAVendorSayWhatIsLeftAndSinceWhenTheyArePaid(t *test
 		t.Errorf("open deposits =\n%q\nwant\n%q", got, want)
 	}
 }
+
+func TestAVendorDepositDeductionCreditsTheAccountTheDepositDebited(t *testing.T) {
+	p := newPaying(t)
+	deposit, _ := p.paidDeposit(t, "DP-1", "2026-03-10", "30000000", nil, "2026-03-12")
+	// PURCHASE_DEPOSIT stays open (ADR 0021): a later Uang Muka may go to another Account.
+	other := createAccount(t, p.srv.URL, p.admin, map[string]any{
+		"code": "1403", "name": "Uang Muka Pembelian Lain", "account_type": "ASSET", "is_postable": true,
+		"report_line": "OTHER_CURRENT_ASSETS",
+	})
+	mapping := mappingOf(t, listAccountMappings(t, p.srv.URL, p.admin), "PURCHASE_DEPOSIT")
+	if res := mapAccount(t, p.srv.URL, p.admin, "PURCHASE_DEPOSIT", other.ID, mapping.Version); res.status != http.StatusOK {
+		t.Fatalf("remap PURCHASE_DEPOSIT: status %d; body %s", res.status, res.body)
+	}
+
+	draft := p.createAPBill(t, withDeposits(p.taxedBillOf("INV-1", "2026-03-20", "100000000"), deduct(deposit, "30000000")))
+	apBills.mustSubmitAndPost(t, p.srv.URL, p.admin, draft.ID, draft.Version)
+
+	for account, want := range map[account]string{p.purchaseDeposit: "0", other: "0"} {
+		if got := p.accountBalance(t, account); got != want {
+			t.Errorf("balance of %s = %s, want %s", account.Code, got, want)
+		}
+	}
+}

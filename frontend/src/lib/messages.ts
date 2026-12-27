@@ -1497,7 +1497,6 @@ export const messages = {
     depositPph23Label: 'PPh 23 uang muka',
     totalDepositLabel: 'Uang muka dipotong',
     totalDepositPpnLabel: 'PPN uang muka dipotong',
-    totalDepositPph23Label: 'PPh 23 uang muka dipotong',
     depositsUndeducted:
       'Vendor ini masih punya uang muka yang belum dipotong. Bila tagihan ini memakainya, potong sebelum Ajukan.',
     depositUnpaid: 'Belum lunas',

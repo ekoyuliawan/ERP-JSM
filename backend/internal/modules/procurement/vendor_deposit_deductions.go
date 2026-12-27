@@ -19,8 +19,9 @@ import (
 
 // A Tagihan Vendor deducts a paid Uang Muka Vendor of its Vendor (spec #436): a value before PPN,
 // with the same share of the deposit's PPN and PPh 23, which were booked when it was billed.
-// Everything that reads what is left of a deposit is here. The lock order every user shares is the
-// Vendor, then the deposits by id, and a void of their payment takes it after the Cash Account.
+// Everything that reads what is left of a deposit is here. The lifecycle holds the document it acts
+// on first (the bill, or the payment with its Cash Account); after it every user takes the Vendor,
+// then the deposits by id. A Void of a deposit holds that deposit alone and takes no Vendor.
 
 // APBillDepositInput is a Uang Muka Vendor a bill deducts, by Amount of its value before PPN.
 type APBillDepositInput struct {
@@ -180,13 +181,18 @@ func priceDeposits(
 			fields = append(fields, core.FieldError{Field: depositField(i, field), Message: message})
 		}
 		d, found := deposits[in.VendorDepositID]
+		// The message says which one: no input of the form may show it.
+		name := "uang muka"
+		if found {
+			name += " " + d.Number
+		}
 		switch {
 		case named[in.VendorDepositID]:
-			refuse("vendor_deposit_id", "sudah dipotong di baris lain")
+			refuse("vendor_deposit_id", name+" sudah dipotong di baris lain")
 		case !found || d.Status != string(finance.DocumentPosted):
-			refuse("vendor_deposit_id", "harus Uang Muka Vendor yang sudah diposting")
+			refuse("vendor_deposit_id", name+" harus Uang Muka Vendor yang sudah diposting; lepaskan dari tagihan")
 		case d.VendorID != vendorID:
-			refuse("vendor_deposit_id", "harus Uang Muka Vendor dari Vendor ini")
+			refuse("vendor_deposit_id", name+" harus Uang Muka Vendor dari Vendor ini")
 		}
 		named[in.VendorDepositID] = true
 		switch {
@@ -220,6 +226,8 @@ type deductedDeposits struct {
 type deductedDeposit struct {
 	store.ListAPBillDepositsRow
 	ppnCreditable bool
+	// account is the one the deposit debited; nil on one that did not keep it.
+	account *uuid.UUID
 }
 
 // credit is what Uang Muka Pembelian gives up for the line: its value, with its PPN when that was
@@ -318,7 +326,7 @@ func (c billChecker) checkDeposits(
 			takes = append(takes, take)
 		}
 		r.PpnAmount, r.Pph23Amount = depositShare(d, taken[d.ID], r.Amount, currency)
-		out.lines = append(out.lines, deductedDeposit{ListAPBillDepositsRow: r, ppnCreditable: d.PpnCreditable})
+		out.lines = append(out.lines, deductedDeposit{ListAPBillDepositsRow: r, ppnCreditable: d.PpnCreditable, account: d.DepositAccountID})
 		out.total, out.ppn, out.pph23 = out.total.Add(r.Amount), out.ppn.Add(r.PpnAmount), out.pph23.Add(r.Pph23Amount)
 	}
 	if violation, found := finance.BackdatedViolation("tanggal pembukuan", header.PostingDate, takes); found {

@@ -47,6 +47,10 @@ type Service interface {
 	// TaxCodeRefs resolves Tax Code ids, active or not, with the rule each applies. Ids of no
 	// Tax Code are absent from the result.
 	TaxCodeRefs(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
+	// LockMappedAccount is the Account code is mapped to, inside the caller's tx and held FOR
+	// SHARE until tx ends; false while nothing is mapped to it. A Posting effect reads with it which
+	// Account its own Journal Entry used.
+	LockMappedAccount(ctx context.Context, tx pgx.Tx, code AccountMappingCode) (uuid.UUID, bool, error)
 	// LockTaxCodeRefs is TaxCodeRefs inside the caller's tx, keeping each Tax Code as it is
 	// (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
