@@ -179,13 +179,9 @@ func (m cashTransfers) FormOptions(ctx context.Context) (CashTransferFormOptions
 	if err != nil {
 		return CashTransferFormOptions{}, err
 	}
-	rows, err := m.s.q.ListFeeAccountRefs(ctx)
+	fee, err := m.s.FeeAccounts(ctx)
 	if err != nil {
-		return CashTransferFormOptions{}, fmt.Errorf("list fee accounts: %w", err)
-	}
-	fee := make([]AccountRef, len(rows))
-	for i, row := range rows {
-		fee[i] = AccountRef(row)
+		return CashTransferFormOptions{}, err
 	}
 	return CashTransferFormOptions{Currency: journal.Currency, CashAccounts: cashAccounts, FeeAccounts: fee, CostCenters: journal.CostCenters}, nil
 }
@@ -495,4 +491,16 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		})
 	}
 	return CashTransferPage{Items: items, Total: total}, nil
+}
+
+func (s *service) FeeAccounts(ctx context.Context) ([]AccountRef, error) {
+	rows, err := s.q.ListFeeAccountRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list fee accounts: %w", err)
+	}
+	accounts := make([]AccountRef, len(rows))
+	for i, row := range rows {
+		accounts[i] = AccountRef(row)
+	}
+	return accounts, nil
 }

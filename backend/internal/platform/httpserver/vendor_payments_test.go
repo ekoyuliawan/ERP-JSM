@@ -35,12 +35,17 @@ type vendorPayment struct {
 			Number           string `json:"number"`
 			VendorBillNumber string `json:"vendor_bill_number"`
 		} `json:"bill"`
-		Cash    string `json:"cash"`
-		Settled string `json:"settled"`
+		Cash     string `json:"cash"`
+		Discount string `json:"discount"`
+		Settled  string `json:"settled"`
 	} `json:"allocations"`
-	TotalCash string        `json:"total_cash"`
-	Version   int           `json:"version"`
-	Trail     documentTrail `json:"trail"`
+	TotalCash     string        `json:"total_cash"`
+	TotalDiscount string        `json:"total_discount"`
+	FeeAccount    *ref          `json:"fee_account"`
+	FeeAmount     *string       `json:"fee_amount"`
+	FeeCostCenter *ref          `json:"fee_cost_center"`
+	Version       int           `json:"version"`
+	Trail         documentTrail `json:"trail"`
 }
 
 type apBillSettlement struct {
@@ -118,22 +123,31 @@ func (p paying) settlementOf(t *testing.T, bill apBill) string {
 	}](t, apBills.mustGet(t, p.srv.URL, p.admin, bill.ID)).Settlement.summary()
 }
 
-// openBills renders the open bills of v on date as "number outstanding/total; ...".
-func (p paying) openBills(t *testing.T, v vendor, date string) string {
+type openBillRow struct {
+	ID               string `json:"id"`
+	VendorBillNumber string `json:"vendor_bill_number"`
+	Outstanding      string `json:"outstanding"`
+	Total            string `json:"total"`
+	Discount         string `json:"discount"`
+}
+
+func (p paying) listOpenBills(t *testing.T, v vendor, date string) []openBillRow {
 	t.Helper()
 	query := url.Values{"vendor_id": {v.ID}, "date": {date}}
 	res := call(t, http.MethodGet, p.srv.URL+string(vendorPayments)+"/open-bills?"+query.Encode(), nil, p.admin)
 	if res.status != http.StatusOK {
 		t.Fatalf("open bills of %s on %s: status %d, want 200; body %s", v.Code, date, res.status, res.body)
 	}
+	return decodeInto[struct {
+		Items []openBillRow `json:"items"`
+	}](t, res).Items
+}
+
+// openBills renders the open bills of v on date as "number outstanding/total; ...".
+func (p paying) openBills(t *testing.T, v vendor, date string) string {
+	t.Helper()
 	out := ""
-	for _, b := range decodeInto[struct {
-		Items []struct {
-			VendorBillNumber string `json:"vendor_bill_number"`
-			Outstanding      string `json:"outstanding"`
-			Total            string `json:"total"`
-		} `json:"items"`
-	}](t, res).Items {
+	for _, b := range p.listOpenBills(t, v, date) {
 		out += b.VendorBillNumber + " " + b.Outstanding + "/" + b.Total + "; "
 	}
 	return out

@@ -136,6 +136,8 @@ const formAnswers = {
     currency: idr,
     vendors: [vendor],
     cash_accounts: [bankAccount],
+    fee_accounts: [longAccount],
+    cost_centers: [costCenter],
   },
   '/api/v1/vendor-payments/open-bills': { items: [] },
   '/api/v1/cash-receipts/form-options': cashForm,

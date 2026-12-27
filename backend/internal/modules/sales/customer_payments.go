@@ -563,7 +563,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 	for _, r := range rows {
 		invoice := OpenInvoice{
 			Kind: InvoiceKind(r.Kind), ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, DueDate: r.DueDate,
-			Total: r.Total, Outstanding: r.Outstanding, Discount: earlyPaymentDiscount(r, asOf, currency),
+			Total: r.Total, Outstanding: r.Outstanding, Discount: finance.EarlyPaymentDiscountOn(r.Outstanding, r.TermDiscountPercent, r.TermDiscountDays, r.InvoiceDate, asOf, currency),
 		}
 		if customer.WithholdsPph23 {
 			estimate := r.EstimatedPph23
@@ -575,22 +575,6 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		invoices = append(invoices, invoice)
 	}
 	return invoices, nil
-}
-
-var hundred = decimal.NewFromInt(100)
-
-// earlyPaymentDiscount is the discount the frozen term of invoice gives for a payment dated asOf: the
-// term's percent of what is left of the invoice, rounded half up to the minor unit, while asOf is no
-// later than the invoice date plus the discount days.
-func earlyPaymentDiscount(invoice store.ListOpenInvoicesRow, asOf time.Time, currency finance.Currency) decimal.Decimal {
-	if !invoice.TermDiscountPercent.Valid || !invoice.TermDiscountDays.Valid {
-		return decimal.Zero
-	}
-	lastDay := invoice.InvoiceDate.AddDate(0, 0, int(invoice.TermDiscountDays.Int32))
-	if asOf.After(lastDay) {
-		return decimal.Zero
-	}
-	return invoice.Outstanding.Mul(invoice.TermDiscountPercent.Decimal).Div(hundred).Round(int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 }
 
 func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {

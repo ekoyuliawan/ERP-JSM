@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -12,7 +12,7 @@ import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
 import { apBill, vendorPayment } from '../test/documents';
-import { bcaRef, idr, mitra } from '../test/fixtures';
+import { bankCharges, bcaRef, bpo, idr, mitra } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -24,6 +24,8 @@ const formOptions: VendorPaymentFormOptions = {
   currency: idr,
   vendors: [mitra],
   cash_accounts: [bcaRef],
+  fee_accounts: [bankCharges],
+  cost_centers: [bpo],
 };
 const documentId = vendorPayment.draft().id;
 
@@ -37,6 +39,7 @@ const older: OpenBill = {
   due_date: '2026-03-12',
   total: '700000',
   outstanding: '400000',
+  discount: '0',
 };
 const newer: OpenBill = {
   id: apBill.draft().id,
@@ -47,7 +50,10 @@ const newer: OpenBill = {
   due_date: '2026-04-09',
   total: '10900000',
   outstanding: '10900000',
+  discount: '0',
 };
+/** The same bill while its Termin still gives 2% off. */
+const discounted: OpenBill = { ...newer, discount: '218000' };
 
 function serveOpenBills(asked: string[] = [], bills: readonly OpenBill[] = [older, newer]) {
   return http.get('/api/v1/vendor-payments/open-bills', ({ request, response }) => {
@@ -87,6 +93,15 @@ function cashOf(line: number): HTMLElement {
 
 function billOf(line: number): HTMLElement {
   return screen.getByLabelText(shared.inLine(text.billLabel, line));
+}
+
+function discountOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.discountLabel, line) });
+}
+
+/** The figure in the summary under the lines, by its caption. */
+function summed(label: string): string | null {
+  return screen.getByRole('status', { name: label }).textContent;
 }
 
 function total(): string | null {
@@ -201,6 +216,120 @@ describe('Form Pembayaran Vendor', () => {
     expect(billOf(1)).toHaveAccessibleDescription(new RegExp(message));
   });
 
+  it('mengisi Potongan dari diskon termin, mengurangkannya dari Tunai, dan merangkumnya', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenBills([], [older, discounted]));
+    const user = await startPayment();
+
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+
+    expect(discountOf(1)).toHaveValue('');
+    expect(discountOf(2)).toHaveValue('218.000,00');
+    expect(cashOf(2)).toHaveValue('10.682.000,00');
+    expect(remainingOf(2)).toHaveTextContent('0,00');
+    expect(total()).toContain('11.082.000,00');
+    expect(summed(text.discountTotalLabel)).toContain('218.000,00');
+    expect(summed(text.settledTotalLabel)).toContain('11.300.000,00');
+    expect(summed(text.outflowLabel)).toContain('11.082.000,00');
+    expect(screen.queryByText(text.discountDiffers('218.000,00'))).not.toBeInTheDocument();
+  });
+
+  it('memperingatkan Potongan yang berbeda dari diskon termin tanpa menolaknya', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenBills([], [discounted]));
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+
+    await user.clear(discountOf(1));
+
+    expect(await screen.findByText(text.discountDiffers('218.000,00'))).toBeInTheDocument();
+    await user.type(discountOf(1), '218.000');
+    await waitFor(() => {
+      expect(screen.queryByText(text.discountDiffers('218.000,00'))).not.toBeInTheDocument();
+    });
+  });
+
+  it('mengirim Potongan dan Biaya transfer, dan menambahkan biaya ke uang keluar', async () => {
+    const sent: VendorPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [discounted]),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+      serveDocument(vendorPayment.draft()),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await choose(user, text.feeAccountLabel, shared.refLabel(bankCharges.code, bankCharges.name));
+    await user.type(screen.getByRole('textbox', { name: text.feeAmountLabel }), '6.500');
+
+    expect(summed(text.feeLabel)).toContain('6.500,00');
+    expect(summed(text.outflowLabel)).toContain('10.688.500,00');
+    expect(total()).toContain('10.682.000,00');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]).toMatchObject({
+      fee_account_id: bankCharges.id,
+      fee_amount: '6500',
+      allocations: [{ ap_bill_id: discounted.id, cash: '10682000', discount: '218000' }],
+    });
+  });
+
+  it('menolak Biaya transfer tanpa Tunai', async () => {
+    const sent: VendorPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [older]),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '0');
+    await user.type(discountOf(1), '400.000');
+    await choose(user, text.feeAccountLabel, shared.refLabel(bankCharges.code, bankCharges.name));
+    await user.type(screen.getByRole('textbox', { name: text.feeAmountLabel }), '6.500');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.feeNeedsCash)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('menyimpan tagihan yang dilunasi Potongan saja', async () => {
+    const sent: VendorPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [older]),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+      serveDocument(vendorPayment.draft()),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '0');
+    await user.type(discountOf(1), '400.000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    expect(sent[0]?.allocations).toEqual([{ ap_bill_id: older.id, cash: '0', discount: '400000' }]);
+  });
+
   it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {
     server.use(
       signedInAs(admin),
@@ -233,6 +362,18 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
     await screen.findByRole('heading', { name: text.newTitle });
     await screen.findByRole('button', { name: shared.save });
   }
+
+  it('mengisi Potongan tagihan itu dan menyebutnya', async () => {
+    await openFrom([discounted]);
+
+    expect(discountOf(1)).toHaveValue('218.000,00');
+    expect(cashOf(1)).toHaveValue('10.682.000,00');
+    expect(
+      screen.getByText(
+        text.sourceFilledWithDiscount('TV/2026/03/0001', '10.900.000,00', '218.000,00'),
+      ),
+    ).toBeInTheDocument();
+  });
 
   it('mengisi Vendor dan tagihan itu dengan sisanya, dan menautkan kembali', async () => {
     await openFrom([newer, older]);

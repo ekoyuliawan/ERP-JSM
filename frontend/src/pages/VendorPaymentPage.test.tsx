@@ -7,6 +7,7 @@ import { cycleText, vendorPayments } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
 import { admin, signedInAs } from '../test/auth';
 import { vendorPayment } from '../test/documents';
+import { bankCharges } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { figure } from '../test/sheet';
@@ -50,6 +51,36 @@ describe('Detail Pembayaran Vendor', () => {
     expect(within(row).getByText(amountText('10.900.000,00'))).toBeInTheDocument();
     // A Draf has nothing to print.
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
+  });
+
+  it('merinci Tunai, Potongan, dan Biaya transfer', async () => {
+    const [allocation] = vendorPayment.draft().allocations;
+    if (allocation === undefined) {
+      throw new Error('no allocation');
+    }
+    await open(
+      vendorPayment.draft({
+        allocations: [{ ...allocation, cash: '10682000', discount: '218000' }],
+        total_cash: '10682000',
+        total_discount: '218000',
+        fee_account: bankCharges,
+        fee_amount: '6500',
+      }),
+    );
+
+    const row = screen.getByText('INV/2026/031').closest('tr');
+    if (row === null) {
+      throw new Error('no allocation');
+    }
+    expect(within(row).getByText(amountText('218.000,00'))).toBeInTheDocument();
+    const sum = (label: string) => screen.getByRole('status', { name: label }).textContent;
+    expect(sum(text.discountTotalLabel)).toContain('218.000,00');
+    expect(sum(text.feeLabel)).toContain('6.500,00');
+    expect(sum(text.outflowLabel)).toContain('10.688.500,00');
+    expect(sum(text.settledTotalLabel)).toContain('10.900.000,00');
+    expect(
+      screen.getByText(shared.refLabel('6301', 'Beban Administrasi Bank')),
+    ).toBeInTheDocument();
   });
 
   it('menawarkan Cetak setelah diposting', async () => {

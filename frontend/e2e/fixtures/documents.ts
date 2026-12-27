@@ -389,7 +389,9 @@ export const vendorPayment: Schemas['VendorPayment'] = {
       due_date: '2026-04-09',
     },
     cash: '5450000',
+    discount: '0',
     settled: '5450000',
   })),
   total_cash: '10900000',
+  total_discount: '0',
 };

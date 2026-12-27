@@ -42,6 +42,9 @@ const (
 	AccountMappingPPNIn AccountMappingCode = "PPN_IN"
 	// AccountMappingPPh23Payable is Utang PPh 23, the PPh 23 withheld from Vendors and not yet paid.
 	AccountMappingPPh23Payable AccountMappingCode = "PPH23_PAYABLE"
+	// AccountMappingPurchaseDiscount is Potongan Pembelian, the Account a Vendor Payment credits with the
+	// Potongan it takes off what it pays.
+	AccountMappingPurchaseDiscount AccountMappingCode = "PURCHASE_DISCOUNT"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
@@ -109,6 +112,11 @@ var accountMappingCodes = []struct {
 	{AccountMappingPPh23Payable, "Utang PPh 23", mappableAccount{
 		accountTypes: []AccountType{AccountTypeLiability}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
+	}},
+	// Like Diskon Penjualan, the client picks whether it reads as other income or as less expense.
+	{AccountMappingPurchaseDiscount, "Potongan Pembelian", mappableAccount{
+		accountTypes: []AccountType{AccountTypeRevenue, AccountTypeExpense}, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Pendapatan atau Beban yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 

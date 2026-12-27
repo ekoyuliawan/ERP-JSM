@@ -45,6 +45,7 @@ func (s *Server) UpdateVendorPayment(ctx context.Context, request gen.UpdateVend
 	draft := vendorPaymentDraftOf(gen.VendorPaymentInput{
 		VendorId: body.VendorId, CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate,
 		Reference: body.Reference, Notes: body.Notes, Allocations: body.Allocations,
+		FeeAccountId: body.FeeAccountId, FeeAmount: body.FeeAmount, FeeCostCenterId: body.FeeCostCenterId,
 	})
 	updated, err := s.procurement.UpdateVendorPayment(ctx, user.ID, request.VendorPaymentId, draft, body.Version)
 	if err != nil {
@@ -95,6 +96,7 @@ func (s *Server) GetVendorPaymentFormOptions(ctx context.Context, _ gen.GetVendo
 	return gen.GetVendorPaymentFormOptions200JSONResponse{
 		Currency: toCurrency(options.Currency), Vendors: mapSlice(options.Vendors, toVendorRef),
 		CashAccounts: toCashMovementCashAccounts(options.CashAccounts),
+		FeeAccounts:  mapSlice(options.FeeAccounts, toAccountRef), CostCenters: mapSlice(options.CostCenters, toCostCenterRef),
 	}, nil
 }
 
@@ -117,7 +119,7 @@ func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsReq
 		return gen.OpenBill{
 			Id: b.ID, Number: b.Number, VendorBillNumber: b.VendorBillNumber, BillDate: openapi_types.Date{Time: b.BillDate},
 			PostingDate: openapi_types.Date{Time: b.PostingDate}, DueDate: openapi_types.Date{Time: b.DueDate},
-			Total: b.Total, Outstanding: b.Outstanding,
+			Total: b.Total, Outstanding: b.Outstanding, Discount: b.Discount,
 		}
 	})
 	return gen.ListOpenBills200JSONResponse{Items: items}, nil
@@ -159,13 +161,22 @@ func (s *Server) VoidVendorPayment(ctx context.Context, request gen.VoidVendorPa
 }
 
 func vendorPaymentDraftOf(body gen.VendorPaymentInput) procurement.VendorPaymentDraft {
-	return procurement.VendorPaymentDraft{
+	draft := procurement.VendorPaymentDraft{
 		VendorID: body.VendorId, CashAccountID: body.CashAccountId, DocumentDate: body.DocumentDate.Time,
 		Reference: valueOr(body.Reference), Notes: valueOr(body.Notes),
 		Allocations: mapSlice(body.Allocations, func(a gen.VendorPaymentAllocationInput) procurement.VendorAllocationInput {
-			return procurement.VendorAllocationInput{APBillID: a.ApBillId, Cash: a.Cash}
+			out := procurement.VendorAllocationInput{APBillID: a.ApBillId, Cash: a.Cash}
+			if a.Discount != nil {
+				out.Discount = *a.Discount
+			}
+			return out
 		}),
+		Fee: procurement.VendorPaymentFeeDraft{Amount: decimalOrNil(body.FeeAmount), CostCenterID: body.FeeCostCenterId},
 	}
+	if body.FeeAccountId != nil {
+		draft.Fee.AccountID = *body.FeeAccountId
+	}
+	return draft
 }
 
 func toAPBillSettlement(s *procurement.Settlement) *gen.APBillSettlement {
@@ -189,19 +200,35 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 			BankName: d.VendorBank.BankName, AccountNumber: d.VendorBank.AccountNumber, AccountHolder: d.VendorBank.AccountHolder,
 		}
 	}
+	var fee struct {
+		account    *gen.AccountRef
+		amount     *gen.Decimal4
+		costCenter *gen.CostCenterRef
+	}
+	if d.Fee != nil {
+		account := toAccountRef(d.Fee.Account)
+		fee.account, fee.amount = &account, &d.Fee.Amount
+		if d.Fee.CostCenter != nil {
+			center := toCostCenterRef(*d.Fee.CostCenter)
+			fee.costCenter = &center
+		}
+	}
 	return gen.VendorPayment{
-		Id:           d.ID,
-		DraftCode:    d.DraftCode,
-		Number:       d.Number,
-		Status:       gen.DocumentStatus(d.Status),
-		Vendor:       toVendorRef(d.Vendor),
-		VendorBank:   bank,
-		CashAccount:  toCashMovementCashAccount(d.CashAccount),
-		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
-		Reference:    optionalString(d.Reference),
-		Notes:        optionalString(d.Notes),
-		Currency:     toCurrency(d.Currency),
-		ExchangeRate: d.ExchangeRate,
+		Id:            d.ID,
+		DraftCode:     d.DraftCode,
+		Number:        d.Number,
+		Status:        gen.DocumentStatus(d.Status),
+		Vendor:        toVendorRef(d.Vendor),
+		VendorBank:    bank,
+		CashAccount:   toCashMovementCashAccount(d.CashAccount),
+		DocumentDate:  openapi_types.Date{Time: d.DocumentDate},
+		Reference:     optionalString(d.Reference),
+		Notes:         optionalString(d.Notes),
+		Currency:      toCurrency(d.Currency),
+		ExchangeRate:  d.ExchangeRate,
+		FeeAccount:    fee.account,
+		FeeAmount:     fee.amount,
+		FeeCostCenter: fee.costCenter,
 		Allocations: mapSlice(d.Allocations, func(a procurement.VendorPaymentAllocation) gen.VendorPaymentAllocation {
 			return gen.VendorPaymentAllocation{
 				LineNo: int(a.LineNo),
@@ -209,11 +236,12 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 					Id: a.Bill.ID, Number: a.Bill.Number, VendorBillNumber: a.Bill.VendorBillNumber,
 					PostingDate: openapi_types.Date{Time: a.Bill.PostingDate}, DueDate: openapi_types.Date{Time: a.Bill.DueDate},
 				},
-				Cash: a.Cash, Settled: a.Settled,
+				Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,
 			}
 		}),
-		TotalCash: d.TotalCash,
-		Version:   int(d.Version),
-		Trail:     toDocumentTrail(d.Trail),
+		TotalCash:     d.TotalCash,
+		TotalDiscount: d.TotalDiscount,
+		Version:       int(d.Version),
+		Trail:         toDocumentTrail(d.Trail),
 	}
 }

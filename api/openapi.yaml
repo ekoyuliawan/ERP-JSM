@@ -6630,9 +6630,11 @@ components:
         aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE`
         (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan
         `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya.
+        `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau
+        EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor.
         Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
       type: string
-      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE, PURCHASE_DISCOUNT]
       x-enum-varnames:
         - AccountMappingCodeRetainedEarnings
         - AccountMappingCodeArTrade
@@ -6643,6 +6645,7 @@ components:
         - AccountMappingCodeApTrade
         - AccountMappingCodePpnIn
         - AccountMappingCodePpH23Payable
+        - AccountMappingCodePurchaseDiscount
     AccountMapping:
       type: object
       additionalProperties: false
@@ -8466,7 +8469,7 @@ components:
     VendorPaymentAllocation:
       type: object
       additionalProperties: false
-      required: [line_no, bill, cash, settled]
+      required: [line_no, bill, cash, discount, settled]
       properties:
         line_no:
           type: integer
@@ -8474,8 +8477,12 @@ components:
           $ref: "#/components/schemas/PaymentBillRef"
         cash:
           $ref: "#/components/schemas/Decimal4"
+        discount:
+          description: Potongan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         settled:
-          description: Dilunasi
+          description: Dilunasi, yaitu Tunai ditambah Potongan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     VendorPaymentAllocationInput:
@@ -8487,13 +8494,17 @@ components:
           type: string
           format: uuid
         cash:
-          description: Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
+          description: Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        discount:
+          description: Potongan (diskon pelunasan atau selisih kecil) yang melunasi tagihan ini selain Tunai; bawaan 0
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     VendorPayment:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, vendor, cash_account, document_date, currency, exchange_rate, allocations, total_cash, version, trail]
+      required: [id, draft_code, status, vendor, cash_account, document_date, currency, exchange_rate, allocations, total_cash, total_discount, version, trail]
       properties:
         id:
           type: string
@@ -8533,6 +8544,18 @@ components:
           description: Total Tunai, jumlah Tunai alokasi
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        total_discount:
+          description: Total Potongan, jumlah Potongan alokasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        fee_account:
+          description: Akun biaya transfer; tidak ada bila tanpa Biaya transfer
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        fee_amount:
+          $ref: "#/components/schemas/Decimal4"
+        fee_cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
         version:
           type: integer
         trail:
@@ -8563,6 +8586,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VendorPaymentAllocationInput"
+        fee_account_id:
+          description: Akun Detail Beban untuk Biaya transfer yang ditanggung perusahaan; diisi bersama fee_amount
+          type: string
+          format: uuid
+        fee_amount:
+          description: Nominal Biaya transfer; lebih dari 0 dan mensyaratkan Total Tunai lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        fee_cost_center_id:
+          type: string
+          format: uuid
     UpdateVendorPaymentRequest:
       allOf:
         - $ref: "#/components/schemas/VendorPaymentInput"
@@ -8613,7 +8647,7 @@ components:
     VendorPaymentFormOptions:
       type: object
       additionalProperties: false
-      required: [currency, vendors, cash_accounts]
+      required: [currency, vendors, cash_accounts, fee_accounts, cost_centers]
       properties:
         currency:
           $ref: "#/components/schemas/Currency"
@@ -8627,6 +8661,16 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CashMovementCashAccount"
+        fee_accounts:
+          description: Akun Detail Beban aktif yang bukan Akun Rekening Kas/Bank, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        cost_centers:
+          description: Pusat Biaya aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CostCenterRef"
     VendorPaymentFilterOptions:
       type: object
       additionalProperties: false
@@ -8646,7 +8690,7 @@ components:
       description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
       type: object
       additionalProperties: false
-      required: [id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding]
+      required: [id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount]
       properties:
         id:
           type: string
@@ -8670,6 +8714,10 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         outstanding:
           description: Sisa setelah semua pembayaran POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        discount:
+          description: Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     OpenBillPage:

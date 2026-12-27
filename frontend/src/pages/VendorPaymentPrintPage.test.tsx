@@ -5,6 +5,7 @@ import type { VendorPayment } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, signedInAs } from '../test/auth';
 import { vendorPayment } from '../test/documents';
+import { bankCharges } from '../test/fixtures';
 import { pageRule } from '../test/print';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -67,6 +68,40 @@ describe('Cetak Bukti Pembayaran Vendor', () => {
     }
     expect(screen.queryByText(text.voided)).not.toBeInTheDocument();
     expect(pageRule()).toContain('size: A4 portrait');
+  });
+
+  it('merinci Potongan dan Biaya transfer', async () => {
+    const [allocation] = vendorPayment.draft().allocations;
+    if (allocation === undefined) {
+      throw new Error('no allocation');
+    }
+    await openPrint(
+      vendorPayment.posted({
+        allocations: [{ ...allocation, cash: '10682000', discount: '218000' }],
+        total_cash: '10682000',
+        total_discount: '218000',
+        fee_account: bankCharges,
+        fee_amount: '6500',
+      }),
+    );
+
+    const table = screen.getByText('INV/2026/031').closest('table');
+    if (table === null) {
+      throw new Error('no printed allocations');
+    }
+    expect(within(table).getByText(text.discountLabel)).toBeInTheDocument();
+    expect(within(table).getAllByText('218.000,00')).toHaveLength(2);
+    const totals = screen.getByRole('region', { name: text.totalsTitle });
+    expect(
+      Array.from(totals.querySelectorAll('tr'), (row) =>
+        Array.from(row.querySelectorAll('th, td'), (cell) => cell.textContent),
+      ),
+    ).toEqual([
+      [text.totalCashLabel, '10.682.000,00'],
+      [text.discountTotalLabel, '218.000,00'],
+      [text.feeLabel, '6.500,00'],
+      [text.outflowLabel, '10.688.500,00'],
+    ]);
   });
 
   it('menandai yang dibatalkan', async () => {

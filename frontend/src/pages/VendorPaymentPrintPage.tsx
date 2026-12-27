@@ -13,7 +13,7 @@ import {
 import type { Me, VendorPayment, VendorPaymentAllocation } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, isPositive, sumAmounts } from '../lib/money';
 import { vendorPayments } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
 
@@ -21,7 +21,10 @@ const text = messages.vendorPaymentPrint;
 const route = getRouteApi('/print/purchasing/payments/$vendorPaymentId');
 const signers = [text.preparedBy, text.approvedBy, text.receivedBy];
 
-function columns(minorUnit: number): TableColumnsType<VendorPaymentAllocation> {
+function columns(
+  minorUnit: number,
+  discounted: boolean,
+): TableColumnsType<VendorPaymentAllocation> {
   return [
     { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     { title: text.billLabel, key: 'bill', render: (_, { bill }) => bill.number },
@@ -46,6 +49,32 @@ function columns(minorUnit: number): TableColumnsType<VendorPaymentAllocation> {
       align: 'right',
       render: (_, { cash }) => formatAmount(cash, minorUnit),
     },
+    ...(discounted
+      ? [
+          {
+            title: text.discountLabel,
+            key: 'discount',
+            align: 'right' as const,
+            render: (_: unknown, { discount }: VendorPaymentAllocation) =>
+              formatAmount(discount, minorUnit),
+          },
+        ]
+      : []),
+  ];
+}
+
+/** Total Tunai, and, when the payment has them, the Potongan and Biaya transfer beside it. */
+function printedTotals(payment: VendorPayment) {
+  const { total_cash: cash, total_discount: discount, fee_amount: fee } = payment;
+  return [
+    { label: text.totalCashLabel, amount: cash },
+    ...(isPositive(discount) ? [{ label: text.discountTotalLabel, amount: discount }] : []),
+    ...(fee === undefined
+      ? []
+      : [
+          { label: text.feeLabel, amount: fee },
+          { label: text.outflowLabel, amount: sumAmounts([cash, fee]) },
+        ]),
   ];
 }
 
@@ -81,7 +110,10 @@ function Proof({ payment, company }: { payment: VendorPayment; company: Me['comp
       : [{ label: text.referenceLabel, value: payment.reference }]),
     ...(payment.notes === undefined ? [] : [{ label: text.notesLabel, value: payment.notes }]),
   ];
-  const listed = columns(minorUnit);
+  const discounted = isPositive(payment.total_discount);
+  const listed = columns(minorUnit, discounted);
+  // The label spans every column ahead of the amounts.
+  const amounts = discounted ? 2 : 1;
   return (
     <PrintedPage orientation="portrait">
       <CompanyLetterhead company={company} />
@@ -95,19 +127,24 @@ function Proof({ payment, company }: { payment: VendorPayment; company: Me['comp
         pagination={false}
         summary={() => (
           <Table.Summary.Row>
-            <Table.Summary.Cell index={0} colSpan={listed.length - 1}>
+            <Table.Summary.Cell index={0} colSpan={listed.length - amounts}>
               {text.totalLabel}
             </Table.Summary.Cell>
-            <Table.Summary.Cell index={listed.length - 1} align="right">
+            <Table.Summary.Cell index={listed.length - amounts} align="right">
               {formatAmount(payment.total_cash, minorUnit)}
             </Table.Summary.Cell>
+            {discounted && (
+              <Table.Summary.Cell index={listed.length - 1} align="right">
+                {formatAmount(payment.total_discount, minorUnit)}
+              </Table.Summary.Cell>
+            )}
           </Table.Summary.Row>
         )}
       />
       <PrintedTotals
         id="printed-vendor-payment-totals"
         title={text.totalsTitle}
-        rows={[{ label: text.totalCashLabel, amount: payment.total_cash }]}
+        rows={printedTotals(payment)}
         minorUnit={minorUnit}
       />
       {payment.currency.code === 'IDR' && (

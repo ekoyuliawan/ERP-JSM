@@ -126,6 +126,7 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_cod
        v.bank_name AS current_bank_name, v.bank_account_number AS current_bank_account_number,
        v.bank_account_holder AS current_bank_account_holder,
        p.cash_account_id, p.document_date, p.reference, p.notes, p.currency_code, p.exchange_rate,
+       p.fee_account_id, p.fee_amount, p.fee_cost_center_id,
        p.vendor_bank_name, p.vendor_bank_account_number, p.vendor_bank_account_holder,
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
@@ -152,6 +153,9 @@ type GetVendorPaymentRow struct {
 	Notes                    *string
 	CurrencyCode             string
 	ExchangeRate             decimal.Decimal
+	FeeAccountID             *uuid.UUID
+	FeeAmount                decimal.NullDecimal
+	FeeCostCenterID          *uuid.UUID
 	VendorBankName           *string
 	VendorBankAccountNumber  *string
 	VendorBankAccountHolder  *string
@@ -193,6 +197,9 @@ func (q *Queries) GetVendorPayment(ctx context.Context, id uuid.UUID) (GetVendor
 		&i.Notes,
 		&i.CurrencyCode,
 		&i.ExchangeRate,
+		&i.FeeAccountID,
+		&i.FeeAmount,
+		&i.FeeCostCenterID,
 		&i.VendorBankName,
 		&i.VendorBankAccountNumber,
 		&i.VendorBankAccountHolder,
@@ -217,24 +224,29 @@ func (q *Queries) GetVendorPayment(ctx context.Context, id uuid.UUID) (GetVendor
 
 const insertVendorPayment = `-- name: InsertVendorPayment :one
 INSERT INTO prc_vendor_payments (draft_code, vendor_id, cash_account_id, document_date, reference, notes,
-                                 currency_code, exchange_rate, created_at, created_by_user_id,
+                                 currency_code, exchange_rate, fee_account_id, fee_amount, fee_cost_center_id,
+                                 created_at, created_by_user_id,
                                  updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8::numeric, $9, $10, $9, $10)
+        $7, $8::numeric, $9, $10::numeric,
+        $11, $12, $13, $12, $13)
 RETURNING id
 `
 
 type InsertVendorPaymentParams struct {
-	DraftCode     string
-	VendorID      uuid.UUID
-	CashAccountID uuid.UUID
-	DocumentDate  time.Time
-	Reference     *string
-	Notes         *string
-	CurrencyCode  string
-	ExchangeRate  decimal.Decimal
-	Now           time.Time
-	By            uuid.UUID
+	DraftCode       string
+	VendorID        uuid.UUID
+	CashAccountID   uuid.UUID
+	DocumentDate    time.Time
+	Reference       *string
+	Notes           *string
+	CurrencyCode    string
+	ExchangeRate    decimal.Decimal
+	FeeAccountID    *uuid.UUID
+	FeeAmount       decimal.NullDecimal
+	FeeCostCenterID *uuid.UUID
+	Now             time.Time
+	By              uuid.UUID
 }
 
 func (q *Queries) InsertVendorPayment(ctx context.Context, arg InsertVendorPaymentParams) (uuid.UUID, error) {
@@ -247,6 +259,9 @@ func (q *Queries) InsertVendorPayment(ctx context.Context, arg InsertVendorPayme
 		arg.Notes,
 		arg.CurrencyCode,
 		arg.ExchangeRate,
+		arg.FeeAccountID,
+		arg.FeeAmount,
+		arg.FeeCostCenterID,
 		arg.Now,
 		arg.By,
 	)
@@ -256,8 +271,8 @@ func (q *Queries) InsertVendorPayment(ctx context.Context, arg InsertVendorPayme
 }
 
 const insertVendorPaymentAllocation = `-- name: InsertVendorPaymentAllocation :exec
-INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash)
-VALUES ($1, $2, $3, $4::numeric)
+INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash, discount)
+VALUES ($1, $2, $3, $4::numeric, $5::numeric)
 `
 
 type InsertVendorPaymentAllocationParams struct {
@@ -265,6 +280,7 @@ type InsertVendorPaymentAllocationParams struct {
 	LineNo          int32
 	ApBillID        uuid.UUID
 	Cash            decimal.Decimal
+	Discount        decimal.Decimal
 }
 
 func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertVendorPaymentAllocationParams) error {
@@ -273,6 +289,7 @@ func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertV
 		arg.LineNo,
 		arg.ApBillID,
 		arg.Cash,
+		arg.Discount,
 	)
 	return err
 }
@@ -571,22 +588,28 @@ UPDATE prc_vendor_payments SET
     document_date      = $3,
     reference          = $4,
     notes              = $5,
-    updated_at         = $6,
-    updated_by_user_id = $7,
+    fee_account_id     = $6,
+    fee_amount         = $7::numeric,
+    fee_cost_center_id = $8,
+    updated_at         = $9,
+    updated_by_user_id = $10,
     version            = version + 1
-WHERE id = $8 AND version = $9 AND status = 'DRAFT'
+WHERE id = $11 AND version = $12 AND status = 'DRAFT'
 `
 
 type UpdateVendorPaymentParams struct {
-	VendorID      uuid.UUID
-	CashAccountID uuid.UUID
-	DocumentDate  time.Time
-	Reference     *string
-	Notes         *string
-	Now           time.Time
-	By            uuid.UUID
-	ID            uuid.UUID
-	Version       int32
+	VendorID        uuid.UUID
+	CashAccountID   uuid.UUID
+	DocumentDate    time.Time
+	Reference       *string
+	Notes           *string
+	FeeAccountID    *uuid.UUID
+	FeeAmount       decimal.NullDecimal
+	FeeCostCenterID *uuid.UUID
+	Now             time.Time
+	By              uuid.UUID
+	ID              uuid.UUID
+	Version         int32
 }
 
 func (q *Queries) UpdateVendorPayment(ctx context.Context, arg UpdateVendorPaymentParams) (int64, error) {
@@ -596,6 +619,9 @@ func (q *Queries) UpdateVendorPayment(ctx context.Context, arg UpdateVendorPayme
 		arg.DocumentDate,
 		arg.Reference,
 		arg.Notes,
+		arg.FeeAccountID,
+		arg.FeeAmount,
+		arg.FeeCostCenterID,
 		arg.Now,
 		arg.By,
 		arg.ID,

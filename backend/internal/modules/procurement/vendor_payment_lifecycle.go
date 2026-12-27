@@ -145,9 +145,9 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	if !cash.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
 	}
-	totalSettled, totalCash := decimal.Zero, decimal.Zero
+	totalSettled, totalCash, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero
 	for i, a := range allocations {
-		totalSettled, totalCash = totalSettled.Add(a.Settled), totalCash.Add(a.Cash)
+		totalSettled, totalCash, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalDiscount.Add(a.Discount)
 		if violation, found := billViolation(i, a, bills[a.ApBillID], header); found {
 			violations = append(violations, violation)
 		}
@@ -155,8 +155,18 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	if len(allocations) == 0 {
 		violations = append(violations, finance.PostingViolation{Field: "allocations", Message: "Pembayaran Vendor harus melunasi minimal satu tagihan"})
 	}
+	// What leaves the Cash Account: the Tunai, and the Biaya transfer the company bears on top of it.
+	outflow := totalCash
+	if header.FeeAccountID != nil {
+		outflow = outflow.Add(header.FeeAmount.Decimal)
+		feeViolations, err := c.finance.FeeAccountViolations(ctx, tx, *header.FeeAccountID)
+		if err != nil {
+			return finance.DocumentCheck{}, err
+		}
+		violations = append(violations, feeViolations...)
+	}
 	if stage == finance.CheckPost {
-		overdrawn, err := c.finance.CashBalanceViolations(ctx, tx, cash, header.DocumentDate, totalCash.Neg())
+		overdrawn, err := c.finance.CashBalanceViolations(ctx, tx, cash, header.DocumentDate, outflow.Neg())
 		if err != nil {
 			return finance.DocumentCheck{}, err
 		}
@@ -167,13 +177,7 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 		Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 	}
 	if len(allocations) > 0 {
-		request.Lines = []finance.JournalRequestLine{
-			{Mapping: finance.AccountMappingAPTrade, Side: finance.JournalSideDebit, AmountTx: totalSettled},
-			{
-				AccountID: cash.Account.ID, Side: finance.JournalSideCredit, AmountTx: totalCash,
-				Fields: finance.JournalLineFields{Account: "cash_account_id"},
-			},
-		}
+		request.Lines = paymentLines(header, cash, totalSettled, outflow, totalDiscount)
 	}
 	vendorName := header.VendorName
 	check := finance.DocumentCheck{
@@ -184,6 +188,30 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 		check.Scope = core.DocumentScope{ID: cash.ID, Code: cash.Code}
 	}
 	return check, nil
+}
+
+// paymentLines is the journal of a payment that settles settled: Utang Usaha and the Biaya transfer are
+// debited, the Cash Account credited with what leaves it (outflow) and Potongan Pembelian with discount.
+// Lines of 0 are left out, so a payment of Potongan alone moves no cash. Potongan does not correct PPN
+// Masukan.
+func paymentLines(header store.GetVendorPaymentRow, cash finance.CashAccountRef, settled, outflow, discount decimal.Decimal) []finance.JournalRequestLine {
+	lines := []finance.JournalRequestLine{{Mapping: finance.AccountMappingAPTrade, Side: finance.JournalSideDebit, AmountTx: settled}}
+	if header.FeeAccountID != nil {
+		lines = append(lines, finance.JournalRequestLine{
+			AccountID: *header.FeeAccountID, Side: finance.JournalSideDebit, AmountTx: header.FeeAmount.Decimal, CostCenterID: header.FeeCostCenterID,
+			Memo: "Biaya transfer", Fields: finance.JournalLineFields{Account: "fee_account_id", CostCenter: "fee_cost_center_id"},
+		})
+	}
+	if outflow.IsPositive() {
+		lines = append(lines, finance.JournalRequestLine{
+			AccountID: cash.Account.ID, Side: finance.JournalSideCredit, AmountTx: outflow,
+			Fields: finance.JournalLineFields{Account: "cash_account_id"},
+		})
+	}
+	if discount.IsPositive() {
+		lines = append(lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPurchaseDiscount, Side: finance.JournalSideCredit, AmountTx: discount})
+	}
+	return lines
 }
 
 // lockCashAccount holds the Cash Account of the payment until tx ends: FOR UPDATE at Posting, which

@@ -12,6 +12,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // An open bill (Tagihan terbuka) is a POSTED bill of a Vendor that payments have not fully
@@ -29,6 +30,9 @@ type OpenBill struct {
 	// Total is Utang ke Vendor of the bill, and Outstanding what POSTED payments have left of it.
 	Total       decimal.Decimal
 	Outstanding decimal.Decimal
+	// Discount is the early payment discount (Potongan) the bill's frozen Payment Term gives on the date
+	// asked: its percent of Outstanding up to the last discount day after the bill date, else 0.
+	Discount decimal.Decimal
 }
 
 // Settlement is what is left of a POSTED bill (Sisa) and the POSTED Vendor Payments that settled
@@ -51,13 +55,32 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	if asOf.IsZero() {
 		return nil, &core.ValidationError{Fields: []core.FieldError{{Field: "date", Message: "wajib diisi"}}}
 	}
-	rows, err := s.q.ListOpenBills(ctx, store.ListOpenBillsParams{VendorID: vendorID, AsOf: asOf})
+	var (
+		rows     []store.ListOpenBillsRow
+		currency finance.Currency
+	)
+	// One snapshot, so the bills and the currency they round in are of the same moment.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("open bill currency: %w", err)
+		}
+		currency = documentCurrency.Currency
+		if rows, err = s.q.WithTx(tx).ListOpenBills(ctx, store.ListOpenBillsParams{VendorID: vendorID, AsOf: asOf}); err != nil {
+			return fmt.Errorf("list open bills: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
-		return nil, fmt.Errorf("list open bills: %w", err)
+		return nil, err
 	}
 	bills := make([]OpenBill, 0, len(rows))
 	for _, row := range rows {
-		bills = append(bills, OpenBill(row))
+		bills = append(bills, OpenBill{
+			ID: row.ID, Number: row.Number, VendorBillNumber: row.VendorBillNumber, BillDate: row.BillDate,
+			PostingDate: row.PostingDate, DueDate: row.DueDate, Total: row.Total, Outstanding: row.Outstanding,
+			Discount: finance.EarlyPaymentDiscountOn(row.Outstanding, row.TermDiscountPercent, row.TermDiscountDays, row.BillDate, asOf, currency),
+		})
 	}
 	return bills, nil
 }

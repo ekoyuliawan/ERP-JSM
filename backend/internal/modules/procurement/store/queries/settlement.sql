@@ -24,9 +24,10 @@ GROUP BY a.ap_bill_id;
 
 -- name: ListOpenBills :many
 -- The POSTED bills of a Vendor in the books on or before a date that still owe something, oldest due
--- date first.
+-- date first, with the early payment discount each froze off its Payment Term.
 SELECT * FROM (
     SELECT b.id, b.number::text AS number, b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date,
+           b.term_discount_percent, b.term_discount_days,
            (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
            (b.total - b.total_pph23 - b.total_deductions
             - COALESCE((SELECT sum(a.cash + a.discount)
