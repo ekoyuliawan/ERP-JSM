@@ -101,7 +101,7 @@ CREATE TABLE prc_ap_bills (
 CREATE UNIQUE INDEX prc_ap_bills_vendor_bill_number_key
     ON prc_ap_bills (vendor_id, lower(vendor_bill_number)) WHERE status IN ('SUBMITTED', 'POSTED');
 CREATE INDEX prc_ap_bills_vendor_idx ON prc_ap_bills (vendor_id, lower(vendor_bill_number));
-CREATE INDEX prc_ap_bills_bill_date_idx ON prc_ap_bills (bill_date DESC, created_at DESC);
+CREATE INDEX prc_ap_bills_posting_date_idx ON prc_ap_bills (posting_date DESC, created_at DESC);
 CREATE INDEX prc_ap_bills_term_idx ON prc_ap_bills (term_id) WHERE term_id IS NOT NULL;
 -- Closing a Fiscal Period counts the SUBMITTED bills posted in it (ADR 0012).
 CREATE INDEX prc_ap_bills_submitted_idx ON prc_ap_bills (posting_date) WHERE status = 'SUBMITTED';

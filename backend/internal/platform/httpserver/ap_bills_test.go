@@ -438,13 +438,13 @@ func TestAnAPBillListFiltersByVendorStatusAndDates(t *testing.T) {
 	}
 	both := []string{"INV-3 PT Mitra Teknik 1000", "KW-4 Budi 1000"}
 	for query, want := range map[string][]string{
-		"":                           both,
-		"?vendor_id=" + v.ID:         both[:1],
-		"?status=DRAFT":              both[1:],
-		"?bill_date_from=2026-04-01": both[1:],
-		"?bill_date_to=2026-03-31":   both[:1],
-		"?due_date_from=2027-01-01":  {},
-		"?due_date_to=2026-12-31":    both,
+		"":                              both,
+		"?vendor_id=" + v.ID:            both[:1],
+		"?status=DRAFT":                 both[1:],
+		"?posting_date_from=2026-04-01": both[1:],
+		"?posting_date_to=2026-03-31":   both[:1],
+		"?due_date_from=2027-01-01":     {},
+		"?due_date_to=2026-12-31":       both,
 	} {
 		if got := numbers(query); !slices.Equal(got, want) {
 			t.Errorf("list%s = %q, want %q", query, got, want)

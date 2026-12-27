@@ -725,12 +725,12 @@ func refusedHolding(holding finance.AccountHolding) string {
 // APBillFilter keeps the AP Bills matching every field set; nil fields keep all. Date ranges are
 // inclusive.
 type APBillFilter struct {
-	VendorID     *uuid.UUID
-	Status       *finance.DocumentStatus
-	BillDateFrom *time.Time
-	BillDateTo   *time.Time
-	DueDateFrom  *time.Time
-	DueDateTo    *time.Time
+	VendorID        *uuid.UUID
+	Status          *finance.DocumentStatus
+	PostingDateFrom *time.Time
+	PostingDateTo   *time.Time
+	DueDateFrom     *time.Time
+	DueDateTo       *time.Time
 }
 
 // APBillSummary is one row of the AP Bill list.
@@ -756,17 +756,17 @@ type APBillPage struct {
 
 func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error) {
 	if err := finance.CheckDocumentFilter(filter.Status,
-		finance.DateRangeFilter{FromField: "bill_date_from", ToField: "bill_date_to", From: filter.BillDateFrom, To: filter.BillDateTo},
+		finance.DateRangeFilter{FromField: "posting_date_from", ToField: "posting_date_to", From: filter.PostingDateFrom, To: filter.PostingDateTo},
 		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
 	); err != nil {
 		return APBillPage{}, err
 	}
 	params := store.CountAPBillsParams{
-		VendorID:     filter.VendorID,
-		BillDateFrom: filter.BillDateFrom,
-		BillDateTo:   filter.BillDateTo,
-		DueDateFrom:  filter.DueDateFrom,
-		DueDateTo:    filter.DueDateTo,
+		VendorID:        filter.VendorID,
+		PostingDateFrom: filter.PostingDateFrom,
+		PostingDateTo:   filter.PostingDateTo,
+		DueDateFrom:     filter.DueDateFrom,
+		DueDateTo:       filter.DueDateTo,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -781,14 +781,14 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListAPBills(ctx, store.ListAPBillsParams{
-			VendorID:     params.VendorID,
-			Status:       params.Status,
-			BillDateFrom: params.BillDateFrom,
-			BillDateTo:   params.BillDateTo,
-			DueDateFrom:  params.DueDateFrom,
-			DueDateTo:    params.DueDateTo,
-			PageOffset:   page.Offset(),
-			PageSize:     int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			VendorID:        params.VendorID,
+			Status:          params.Status,
+			PostingDateFrom: params.PostingDateFrom,
+			PostingDateTo:   params.PostingDateTo,
+			DueDateFrom:     params.DueDateFrom,
+			DueDateTo:       params.DueDateTo,
+			PageOffset:      page.Offset(),
+			PageSize:        int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list ap bills: %w", err)

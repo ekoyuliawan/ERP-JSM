@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import {
   type SourceDocumentAdapter,
   type SourceDocumentType,
+  apBills,
   cashDisbursements,
   manualJournals,
   openingReceivables,
@@ -22,12 +23,13 @@ import {
   cashTransfer,
   creditNote,
   customerPayment,
+  apBill,
   customerRefund,
   manualJournal,
   openingReceivable,
   salesInvoice,
 } from '../test/documents';
-import { bcaRef, idr, sinar } from '../test/fixtures';
+import { bcaRef, idr, mitra, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { chooseOption } from '../test/select';
@@ -136,6 +138,30 @@ const cases: Case[] = [
     },
     emptyFiltered: messages.cashDisbursements.emptyFiltered,
   },
+  {
+    document: apBills,
+    page: '/purchasing/bills',
+    api: '/api/v1/ap-bills',
+    summary: {
+      id: '0190f1d2-0000-7000-8000-00000000b001',
+      draft_code: 'DRAFT-0001',
+      status: 'DRAFT',
+      vendor: mitra,
+      vendor_bill_number: 'INV/2026/031',
+      bill_date: '2026-03-10',
+      posting_date: '2026-03-12',
+      due_date: '2026-04-09',
+      currency: idr,
+      total: '11100000',
+    },
+    range: {
+      from: 'posting_date_from',
+      to: 'posting_date_to',
+      fromLabel: messages.apBills.postingDateFromLabel,
+      toLabel: messages.apBills.postingDateToLabel,
+    },
+    emptyFiltered: messages.apBills.emptyFiltered,
+  },
 ];
 
 describe.each(cases)(
@@ -153,7 +179,7 @@ describe.each(cases)(
         }),
         // A list may offer filters of its own, such as Pelanggan.
         http.get(`${window.location.origin}${api}/filter-options`, () =>
-          HttpResponse.json({ customers: [], cash_accounts: [] }),
+          HttpResponse.json({ customers: [], cash_accounts: [], vendors: [] }),
         ),
       );
       return queries;
@@ -225,6 +251,7 @@ const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
   CUSTOMER_PAYMENT: { text: messages.customerPayments, fixtures: customerPayment },
   CREDIT_NOTE: { text: messages.creditNotes, fixtures: creditNote },
   CUSTOMER_REFUND: { text: messages.customerRefunds, fixtures: customerRefund },
+  AP_BILL: { text: messages.apBills, fixtures: apBill },
 };
 
 /** Every document's list and its filter options, answered by `answer`. */
@@ -233,7 +260,7 @@ function serveEveryList(answer: (info: { request: Request }) => Response | Promi
     signedInAs(admin),
     http.get(`${window.location.origin}/api/v1/:documents`, answer),
     http.get(`${window.location.origin}/api/v1/:documents/filter-options`, () =>
-      HttpResponse.json({ customers: [], cash_accounts: [] }),
+      HttpResponse.json({ customers: [], cash_accounts: [], vendors: [] }),
     ),
   );
 }

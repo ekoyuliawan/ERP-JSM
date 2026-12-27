@@ -100,6 +100,24 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
   },
 });
 
+export const apBills = adapter('/api/v1/ap-bills', {
+  type: 'AP_BILL',
+  label: 'Tagihan Vendor',
+  entity: 'apBills',
+  permissions: 'ap_bill',
+  routes: {
+    list: linkOptions({ to: '/purchasing/bills' }),
+    create: linkOptions({ to: '/purchasing/bills/new' }),
+    detail: (id) => linkOptions({ to: '/purchasing/bills/$apBillId', params: { apBillId: id } }),
+    edit: (id) => linkOptions({ to: '/purchasing/bills/$apBillId/edit', params: { apBillId: id } }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/purchasing/bills',
+        search: { page: 1, status: 'SUBMITTED', posting_date_from: from, posting_date_to: to },
+      }),
+  },
+});
+
 export const openingReceivables = adapter('/api/v1/opening-receivables', {
   type: 'OPENING_RECEIVABLE',
   label: 'Saldo Awal Piutang',
@@ -284,6 +302,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CUSTOMER_PAYMENT: customerPayments,
   CREDIT_NOTE: creditNotes,
   CUSTOMER_REFUND: customerRefunds,
+  AP_BILL: apBills,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

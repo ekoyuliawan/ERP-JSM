@@ -1,39 +1,51 @@
 import { Typography } from 'antd';
 
-import type { InvoiceCustomer } from '../lib/api/client';
-import { messages } from '../lib/messages';
+import type { PaymentTermRef } from '../lib/api/client';
 import { formatQuantity } from '../lib/money';
 import styles from './PaymentTermPanel.module.css';
 import { SideSection } from './SideSection';
 
-const text = messages.salesInvoices;
+interface PaymentTermPanelText {
+  termTitle: string;
+  termDue: (days: number) => string;
+  termDiscount: (percent: string, days: number) => string;
+}
 
 /**
- * The Termin pembayaran of the Customer chosen on a form, and the address it bills, beside the
- * form. `missing` says why there is neither: no Customer chosen, or one no longer offered.
+ * The Termin pembayaran of who a form's document is with, and what else is said about them, beside
+ * the form. `missing` says why there is no Termin: nobody chosen, or one no longer offered.
  */
 export function PaymentTermPanel({
-  customer,
+  term,
+  text,
   missing,
+  note,
 }: {
-  customer: InvoiceCustomer | undefined;
+  term: PaymentTermRef | undefined;
+  text: PaymentTermPanelText;
   missing: string;
+  /** Such as the address a Pelanggan is billed at. */
+  note?: string | undefined;
 }) {
   return (
     <SideSection title={text.termTitle}>
-      {customer === undefined ? (
+      {term === undefined ? (
         <Typography.Text type="secondary">{missing}</Typography.Text>
       ) : (
-        <Term customer={customer} />
+        <Term term={term} text={text} note={note} />
       )}
     </SideSection>
   );
 }
 
 function Term({
-  customer: { payment_term: term, billing_address },
+  term,
+  text,
+  note,
 }: {
-  customer: InvoiceCustomer;
+  term: PaymentTermRef;
+  text: PaymentTermPanelText;
+  note: string | undefined;
 }) {
   const { discount_percent: percent, discount_days: days } = term;
   return (
@@ -45,7 +57,7 @@ function Term({
           <div>{text.termDiscount(formatQuantity(percent), days)}</div>
         )}
       </div>
-      <div className={styles.address}>{billing_address}</div>
+      {note !== undefined && <div className={styles.address}>{note}</div>}
     </>
   );
 }

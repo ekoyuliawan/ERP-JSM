@@ -106,12 +106,12 @@ func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequest
 	}
 	params := request.Params
 	page, err := s.procurement.APBills(ctx, procurement.APBillFilter{
-		VendorID:     params.VendorId,
-		Status:       documentStatusOf(params.Status),
-		BillDateFrom: dateOf(params.BillDateFrom),
-		BillDateTo:   dateOf(params.BillDateTo),
-		DueDateFrom:  dateOf(params.DueDateFrom),
-		DueDateTo:    dateOf(params.DueDateTo),
+		VendorID:        params.VendorId,
+		Status:          documentStatusOf(params.Status),
+		PostingDateFrom: dateOf(params.PostingDateFrom),
+		PostingDateTo:   dateOf(params.PostingDateTo),
+		DueDateFrom:     dateOf(params.DueDateFrom),
+		DueDateTo:       dateOf(params.DueDateTo),
 	}, window)
 	if err != nil {
 		return nil, err

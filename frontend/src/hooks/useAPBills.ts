@@ -1,0 +1,54 @@
+import { useQuery } from '@tanstack/react-query';
+
+import type { APBillSearch } from '../lib/apBillSearch';
+import {
+  api,
+  type APBill,
+  type APBillFilterOptions,
+  type APBillFormOptions,
+  type APBillInput,
+  type APBillPage,
+} from '../lib/api/client';
+import { unwrap } from '../lib/api/errors';
+import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
+import { documentListQuery } from '../lib/documentSearch';
+import { queryKeys } from '../lib/queryKeys';
+
+/** One page of the list, for the document list module. */
+export async function fetchAPBills(search: APBillSearch): Promise<APBillPage> {
+  return unwrap(
+    await api.GET('/api/v1/ap-bills', { params: { query: documentListQuery(search) } }),
+    'daftar Tagihan Vendor',
+  );
+}
+
+async function fetchFilterOptions(): Promise<APBillFilterOptions> {
+  return unwrap(await api.GET('/api/v1/ap-bills/filter-options'), 'pilihan filter Tagihan Vendor');
+}
+
+export function useAPBillFilterOptions() {
+  return useQuery({
+    queryKey: queryKeys.apBills.filterOptions,
+    queryFn: fetchFilterOptions,
+    retry: false,
+  });
+}
+
+/** The form endpoints of Tagihan Vendor, for the document form module. */
+export const apBillFormApi = {
+  fetchOptions: async (): Promise<APBillFormOptions> => {
+    return unwrap(await api.GET('/api/v1/ap-bills/form-options'), 'pilihan Tagihan Vendor');
+  },
+  create: async (body: APBillInput): Promise<APBill> => {
+    return unwrap(await api.POST('/api/v1/ap-bills', { body }), 'simpan Tagihan Vendor');
+  },
+  update: async ({ id, version, body }: DocumentUpdate<APBillInput>): Promise<APBill> => {
+    return unwrap(
+      await api.PUT('/api/v1/ap-bills/{apBillId}', {
+        params: { path: { apBillId: id } },
+        body: { ...body, version },
+      }),
+      'simpan Tagihan Vendor',
+    );
+  },
+};

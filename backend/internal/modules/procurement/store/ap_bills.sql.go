@@ -20,27 +20,27 @@ FROM prc_ap_bills b
 WHERE b.kind = 'AP_BILL'
   AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
   AND ($2::text IS NULL OR b.status = $2::text)
-  AND ($3::date IS NULL OR b.bill_date >= $3::date)
-  AND ($4::date IS NULL OR b.bill_date <= $4::date)
+  AND ($3::date IS NULL OR b.posting_date >= $3::date)
+  AND ($4::date IS NULL OR b.posting_date <= $4::date)
   AND ($5::date IS NULL OR b.due_date >= $5::date)
   AND ($6::date IS NULL OR b.due_date <= $6::date)
 `
 
 type CountAPBillsParams struct {
-	VendorID     *uuid.UUID
-	Status       *string
-	BillDateFrom *time.Time
-	BillDateTo   *time.Time
-	DueDateFrom  *time.Time
-	DueDateTo    *time.Time
+	VendorID        *uuid.UUID
+	Status          *string
+	PostingDateFrom *time.Time
+	PostingDateTo   *time.Time
+	DueDateFrom     *time.Time
+	DueDateTo       *time.Time
 }
 
 func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAPBills,
 		arg.VendorID,
 		arg.Status,
-		arg.BillDateFrom,
-		arg.BillDateTo,
+		arg.PostingDateFrom,
+		arg.PostingDateTo,
 		arg.DueDateFrom,
 		arg.DueDateTo,
 	)
@@ -433,23 +433,23 @@ JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.kind = 'AP_BILL'
   AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
   AND ($2::text IS NULL OR b.status = $2::text)
-  AND ($3::date IS NULL OR b.bill_date >= $3::date)
-  AND ($4::date IS NULL OR b.bill_date <= $4::date)
+  AND ($3::date IS NULL OR b.posting_date >= $3::date)
+  AND ($4::date IS NULL OR b.posting_date <= $4::date)
   AND ($5::date IS NULL OR b.due_date >= $5::date)
   AND ($6::date IS NULL OR b.due_date <= $6::date)
-ORDER BY b.bill_date DESC, b.created_at DESC, b.id DESC
+ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
 LIMIT $8::integer OFFSET $7::bigint
 `
 
 type ListAPBillsParams struct {
-	VendorID     *uuid.UUID
-	Status       *string
-	BillDateFrom *time.Time
-	BillDateTo   *time.Time
-	DueDateFrom  *time.Time
-	DueDateTo    *time.Time
-	PageOffset   int64
-	PageSize     int32
+	VendorID        *uuid.UUID
+	Status          *string
+	PostingDateFrom *time.Time
+	PostingDateTo   *time.Time
+	DueDateFrom     *time.Time
+	DueDateTo       *time.Time
+	PageOffset      int64
+	PageSize        int32
 }
 
 type ListAPBillsRow struct {
@@ -472,8 +472,8 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 	rows, err := q.db.Query(ctx, listAPBills,
 		arg.VendorID,
 		arg.Status,
-		arg.BillDateFrom,
-		arg.BillDateTo,
+		arg.PostingDateFrom,
+		arg.PostingDateTo,
 		arg.DueDateFrom,
 		arg.DueDateTo,
 		arg.PageOffset,

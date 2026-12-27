@@ -43,6 +43,7 @@ import {
   unreceivedReportSearchDefaults,
   unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
+import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
 import {
   newSalesInvoiceSearchSchema,
   salesInvoiceSearchDefaults,
@@ -76,6 +77,9 @@ import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
 import { CustomersPage } from './pages/CustomersPage';
 import { VendorsPage } from './pages/VendorsPage';
+import { APBillsPage } from './pages/APBillsPage';
+import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
+import { APBillPage } from './pages/APBillPage';
 import { ItemsPage } from './pages/ItemsPage';
 import { PaymentTermsPage } from './pages/PaymentTermsPage';
 import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
@@ -256,6 +260,32 @@ const vendorsRoute = createRoute({
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: VendorsPage,
+});
+
+const apBillsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/bills',
+  validateSearch: apBillSearchSchema,
+  search: { middlewares: [stripSearchParams(apBillSearchDefaults)] },
+  component: APBillsPage,
+});
+
+const newAPBillRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/bills/new',
+  component: NewAPBillPage,
+});
+
+const apBillRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/bills/$apBillId',
+  component: APBillPage,
+});
+
+const editAPBillRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/bills/$apBillId/edit',
+  component: EditAPBillPage,
 });
 
 const paymentTermsRoute = createRoute({
@@ -687,6 +717,10 @@ const routeTree = rootRoute.addChildren([
     taxCodesRoute,
     customersRoute,
     vendorsRoute,
+    apBillsRoute,
+    newAPBillRoute,
+    apBillRoute,
+    editAPBillRoute,
     paymentTermsRoute,
     itemsRoute,
     cashAccountsRoute,

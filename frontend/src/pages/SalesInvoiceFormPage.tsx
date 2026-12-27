@@ -172,9 +172,12 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
 function InvoiceAside({ form, options, saved }: PartProps) {
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
+  const customer = catalog.customers.get(customerId);
   return (
     <PaymentTermPanel
-      customer={catalog.customers.get(customerId)}
+      term={customer?.payment_term}
+      text={text}
+      note={customer?.billing_address}
       missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
     />
   );

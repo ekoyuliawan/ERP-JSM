@@ -100,11 +100,11 @@ JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.kind = 'AP_BILL'
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
-  AND (sqlc.narg(bill_date_from)::date IS NULL OR b.bill_date >= sqlc.narg(bill_date_from)::date)
-  AND (sqlc.narg(bill_date_to)::date IS NULL OR b.bill_date <= sqlc.narg(bill_date_to)::date)
+  AND (sqlc.narg(posting_date_from)::date IS NULL OR b.posting_date >= sqlc.narg(posting_date_from)::date)
+  AND (sqlc.narg(posting_date_to)::date IS NULL OR b.posting_date <= sqlc.narg(posting_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date)
-ORDER BY b.bill_date DESC, b.created_at DESC, b.id DESC
+ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountAPBills :one
@@ -113,8 +113,8 @@ FROM prc_ap_bills b
 WHERE b.kind = 'AP_BILL'
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
-  AND (sqlc.narg(bill_date_from)::date IS NULL OR b.bill_date >= sqlc.narg(bill_date_from)::date)
-  AND (sqlc.narg(bill_date_to)::date IS NULL OR b.bill_date <= sqlc.narg(bill_date_to)::date)
+  AND (sqlc.narg(posting_date_from)::date IS NULL OR b.posting_date >= sqlc.narg(posting_date_from)::date)
+  AND (sqlc.narg(posting_date_to)::date IS NULL OR b.posting_date <= sqlc.narg(posting_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date);
 

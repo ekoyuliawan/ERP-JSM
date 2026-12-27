@@ -909,6 +909,160 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ap-bills': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu */
+    get: operations['listAPBills'];
+    put?: never;
+    /**
+     * Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Mata uangnya Base Currency dengan kurs 1. Jumlah, DPP Nilai Lain, PPN, PPh 23 (dua kali tarif untuk Vendor tanpa NPWP), dan total dihitung server. Kode Pajak ber-PPN ditolak bagi Vendor bukan PKP. No. tagihan Vendor yang sama dengan Draf lain diterima dan hanya diperingatkan.
+     */
+    post: operations['createAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya) */
+    get: operations['getAPBillFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak) */
+    get: operations['getAPBillFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Tagihan Vendor beserta barisnya dan totalnya */
+    get: operations['getAPBill'];
+    /** Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking */
+    put: operations['updateAPBill'];
+    post?: never;
+    /** Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteAPBill'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Tagihan Vendor DRAFT untuk diperiksa
+     * @description Dalam satu transaksi: PPh 23 dihitung ulang dari Vendor saat ini, identitas Vendor dan Termin pembayarannya dibekukan, lalu diperiksa Vendor aktif, Akun yang boleh dipakai baris, Kode Pajak (tanpa PPN bagi Vendor bukan PKP), Pusat Biaya, minimal satu baris, Total tagihan > 0, Utang ke Vendor >= 0, No. tagihan Vendor belum dipakai tagihan yang diajukan atau diposting, pemetaan yang barisnya bernilai, dan seluruh aturan Posting Engine. Semua pelanggaran dijawab sekaligus.
+     */
+    post: operations['submitAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Tagihan Vendor SUBMITTED ke buku besar
+     * @description Semua pemeriksaan Ajukan diulang atas data yang dibekukan, tagihan mendapat nomor `TV/{YYYY}/{MM}/{SEQ:4}` menurut tanggal pembukuan, lalu Entri Jurnal pada tanggal pembukuan: Debit Akun tiap baris, Debit PPN Masukan, Kredit Utang PPh 23, Kredit Utang Usaha sebesar Utang ke Vendor. Baris bernilai 0 dihilangkan dan pemetaannya hanya wajib bila barisnya bernilai.
+     */
+    post: operations['postAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
+     * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib.
+     */
+    post: operations['voidAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `ap_bill.submit` atau `ap_bill.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+     */
+    post: operations['returnAPBillToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-receivables': {
     parameters: {
       query?: never;
@@ -2615,6 +2769,11 @@ export interface components {
       | 'sales_invoice.submit'
       | 'sales_invoice.post'
       | 'sales_invoice.void'
+      | 'ap_bill.create'
+      | 'ap_bill.read'
+      | 'ap_bill.submit'
+      | 'ap_bill.post'
+      | 'ap_bill.void'
       | 'opening_receivable.create'
       | 'opening_receivable.read'
       | 'opening_receivable.submit'
@@ -3491,6 +3650,180 @@ export interface components {
       code: string;
       name: string;
     };
+    APBillLineInput: {
+      description: string;
+      /**
+       * Format: uuid
+       * @description Akun Detail aktif bertipe Beban, Aset, atau Liabilitas
+       */
+      account_id: string;
+      /** @description Lebih dari 0 */
+      quantity: components['schemas']['Decimal4'];
+      /** @description 0 atau lebih */
+      unit_price: components['schemas']['Decimal4'];
+      /**
+       * Format: uuid
+       * @description Kosong untuk baris tanpa PPN dan PPh 23
+       */
+      tax_code_id?: string;
+      /** Format: uuid */
+      cost_center_id?: string;
+    };
+    /** @description Header dan seluruh baris Tagihan Vendor. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`. */
+    APBillInput: {
+      /** Format: uuid */
+      vendor_id: string;
+      /** @description Nomor tagihan dari Vendor */
+      vendor_bill_number: string;
+      /**
+       * Format: date
+       * @description Tanggal tagihan Vendor, dasar jatuh tempo
+       */
+      bill_date: string;
+      /**
+       * Format: date
+       * @description Tanggal pembukuan; tidak lebih awal dari bill_date
+       */
+      posting_date: string;
+      /**
+       * Format: date
+       * @description Tidak boleh lebih awal dari bill_date
+       */
+      due_date: string;
+      notes?: string;
+      lines: components['schemas']['APBillLineInput'][];
+    };
+    UpdateAPBillRequest: components['schemas']['APBillInput'] & {
+      /** @description `version` dari Tagihan Vendor yang sedang diubah */
+      version: number;
+    };
+    APBillLine: {
+      line_no: number;
+      description: string;
+      account: components['schemas']['AccountRef'];
+      quantity: components['schemas']['Decimal4'];
+      unit_price: components['schemas']['Decimal4'];
+      /** @description Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang */
+      amount: components['schemas']['Decimal4'];
+      tax_code?: components['schemas']['TaxCodeRef'];
+      dpp_amount: components['schemas']['Decimal4'];
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang dipotong dari Vendor atas baris ini */
+      pph23_amount: components['schemas']['Decimal4'];
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
+    VendorRef: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+    };
+    /** @description Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan. */
+    BilledVendor: {
+      name: string;
+      vendor_type: components['schemas']['VendorType'];
+      npwp?: string;
+      nitku?: string;
+      is_pkp: boolean;
+      payment_term: components['schemas']['InvoicePaymentTerm'];
+    };
+    /** @description Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama */
+    APBillRef: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+    };
+    BillableVendor: {
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      vendor_type: components['schemas']['VendorType'];
+      /** @description Tanpa NPWP, PPh 23 dipotong dua kali tarif */
+      npwp?: string;
+      nitku?: string;
+      /** @description Vendor bukan PKP tidak dapat dikenai PPN */
+      is_pkp: boolean;
+      /** @description Jatuh tempo awal = tanggal tagihan + Net hari */
+      payment_term: components['schemas']['PaymentTermRef'];
+    };
+    APBillFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Vendor aktif, urut kode */
+      vendors: components['schemas']['BillableVendor'][];
+      /** @description Akun Detail aktif yang boleh didebit baris tagihan (Beban, Aset, atau Liabilitas, bukan akun kontrol, Akun Rekening Kas/Bank, PPN Masukan, atau Utang PPh 23), urut kode */
+      accounts: components['schemas']['AccountRef'][];
+      /** @description Kode Pajak aktif, urut kode */
+      tax_codes: components['schemas']['InvoiceTaxCode'][];
+      /** @description Pusat Biaya aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
+    };
+    APBillSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      vendor: components['schemas']['VendorRef'];
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      posting_date: string;
+      /** Format: date */
+      due_date: string;
+      currency: components['schemas']['Currency'];
+      /** @description Total tagihan (nilai baris + PPN) */
+      total: components['schemas']['Decimal4'];
+    };
+    APBillPage: {
+      items: components['schemas']['APBillSummary'][];
+      /** @description Jumlah seluruh Tagihan Vendor yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    APBillFilterOptions: {
+      /** @description Semua Vendor, aktif atau tidak, urut kode */
+      vendors: components['schemas']['VendorRef'][];
+    };
+    APBill: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      vendor: components['schemas']['VendorRef'];
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      posting_date: string;
+      /** Format: date */
+      due_date: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['APBillLine'][];
+      /** @description Σ Jumlah baris */
+      subtotal: components['schemas']['Decimal4'];
+      total_dpp: components['schemas']['Decimal4'];
+      total_ppn: components['schemas']['Decimal4'];
+      /** @description Total tagihan = Subtotal + Total PPN */
+      total: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang dipotong dari Vendor */
+      total_pph23: components['schemas']['Decimal4'];
+      /** @description Utang ke Vendor = Total tagihan - PPh 23 */
+      net_payable: components['schemas']['Decimal4'];
+      billed_vendor: components['schemas']['BilledVendor'];
+      /** @description Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
+      duplicates: components['schemas']['APBillRef'][];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
     SalesInvoiceLineInput: {
       /** Format: uuid */
       item_id: string;
@@ -3679,7 +4012,7 @@ export interface components {
       recorded_at: string;
       recorded_by: components['schemas']['UserRef'];
     };
-    /** @description Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. */
+    /** @description Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan. */
     InvoicePaymentTerm: {
       net_days: number;
       /** @description Persen diskon pelunasan yang tercetak di faktur; tidak ada bila tanpa diskon */
@@ -4760,7 +5093,8 @@ export interface components {
         | 'CASH_TRANSFER'
         | 'CUSTOMER_PAYMENT'
         | 'CREDIT_NOTE'
-        | 'CUSTOMER_REFUND';
+        | 'CUSTOMER_REFUND'
+        | 'AP_BILL';
       /** Format: int64 */
       count: number;
     };
@@ -5481,6 +5815,7 @@ export interface components {
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
     ReportDateTo: string;
+    APBillId: string;
     SalesInvoiceId: string;
     OpeningReceivableId: string;
     CustomerPaymentId: string;
@@ -7452,6 +7787,334 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listAPBills: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Tagihan Vendor Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: string;
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Tagihan Vendor beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBillPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['APBillInput'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getAPBillFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Tagihan Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBillFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getAPBillFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter daftar Tagihan Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBillFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tagihan Vendor yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateAPBillRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteAPBill: {
+    parameters: {
+      query: {
+        /** @description `version` dari Tagihan Vendor yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tagihan Vendor dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidAPBill: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnAPBillToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
         };
       };
       400: components['responses']['InvalidRequest'];

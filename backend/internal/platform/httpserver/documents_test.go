@@ -176,7 +176,7 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
-		name: "Tagihan Vendor", client: apBills, fromField: "bill_date_from", toField: "bill_date_to",
+		name: "Tagihan Vendor", client: apBills, fromField: "posting_date_from", toField: "posting_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return apBillBody(w.pkpVendor(t), "INV-1", "2026-03-15", "2026-03-15", apLine(w.salaries, "Jasa", "1", "1000", nil))
 		},

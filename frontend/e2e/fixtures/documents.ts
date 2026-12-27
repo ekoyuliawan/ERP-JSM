@@ -69,6 +69,23 @@ export const manualJournals: Schemas['ManualJournalSummary'][] = [
   },
 ];
 
+export const vendor: Schemas['VendorRef'] = {
+  id: '0190f1d2-0000-7000-8000-0000000c0101',
+  code: 'MT-01',
+  name: 'PT Mitra Teknik',
+};
+export const apBills: Schemas['APBillSummary'][] = [
+  {
+    ...listed,
+    vendor,
+    vendor_bill_number: 'INV/2026/031',
+    bill_date: '2026-03-10',
+    posting_date: '2026-03-12',
+    due_date: '2026-04-09',
+    total: '11100000',
+  },
+];
+
 // One posted document of each of the other four Sales kinds, with the columns that are widest.
 export const postedTrail: Schemas['DocumentTrail'] = { ...posted.trail };
 export const numbered = (id: string, number: string) => ({
@@ -292,3 +309,43 @@ export const waiting = [
     },
   };
 });
+
+export const apBill: Schemas['APBill'] = {
+  ...numbered('a901', 'TV/2026/03/0001'),
+  vendor,
+  vendor_bill_number: 'INV/2026/031',
+  bill_date: '2026-03-10',
+  posting_date: '2026-03-12',
+  due_date: '2026-04-09',
+  notes: 'Pemeliharaan bulan Maret',
+  lines: [
+    {
+      line_no: 1,
+      description: 'Jasa pemeliharaan gudang',
+      account: account('6201', 'Beban Sewa Gudang dan Kantor Cabang'),
+      quantity: '1',
+      unit_price: '10000000',
+      amount: '10000000',
+      tax_code: line.tax_code,
+      dpp_amount: '9166667',
+      ppn_amount: '1100000',
+      pph23_amount: '200000',
+      cost_center: costCenter,
+    },
+  ],
+  subtotal: '10000000',
+  total_dpp: '9166667',
+  total_ppn: '1100000',
+  total: '11100000',
+  total_pph23: '200000',
+  net_payable: '10900000',
+  billed_vendor: {
+    name: vendor.name,
+    vendor_type: 'COMPANY',
+    npwp: '0098765432101000',
+    nitku: '0098765432101000000000',
+    is_pkp: true,
+    payment_term: { net_days: 30, discount_percent: '2', discount_days: 10 },
+  },
+  duplicates: [],
+};

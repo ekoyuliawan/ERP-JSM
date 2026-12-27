@@ -5091,11 +5091,11 @@ type ListAPBillsParams struct {
 	// Status Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
 	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// BillDateFrom Tanggal tagihan paling awal yang ikut (inklusif)
-	BillDateFrom *openapi_types.Date `form:"bill_date_from,omitempty" json:"bill_date_from,omitempty"`
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *openapi_types.Date `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
 
-	// BillDateTo Tanggal tagihan paling akhir yang ikut (inklusif); tidak boleh sebelum bill_date_from (422)
-	BillDateTo *openapi_types.Date `form:"bill_date_to,omitempty" json:"bill_date_to,omitempty"`
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *openapi_types.Date `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
 
 	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
 	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
@@ -7834,28 +7834,28 @@ func (siw *ServerInterfaceWrapper) ListAPBills(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	// ------------- Optional query parameter "bill_date_from" -------------
+	// ------------- Optional query parameter "posting_date_from" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "bill_date_from", r.URL.Query(), &params.BillDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "bill_date_from"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bill_date_from", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
 		}
 		return
 	}
 
-	// ------------- Optional query parameter "bill_date_to" -------------
+	// ------------- Optional query parameter "posting_date_to" -------------
 
-	err = runtime.BindQueryParameterWithOptions("form", true, false, "bill_date_to", r.URL.Query(), &params.BillDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
 	if err != nil {
 		var requiredError *runtime.RequiredParameterError
 		if errors.As(err, &requiredError) {
-			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "bill_date_to"})
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
 		} else {
-			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "bill_date_to", Err: err})
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
 		}
 		return
 	}

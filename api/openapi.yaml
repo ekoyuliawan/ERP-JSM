@@ -2011,15 +2011,15 @@ paths:
           description: Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
           schema:
             $ref: "#/components/schemas/DocumentStatus"
-        - name: bill_date_from
+        - name: posting_date_from
           in: query
-          description: Tanggal tagihan paling awal yang ikut (inklusif)
+          description: Tanggal pembukuan paling awal yang ikut (inklusif)
           schema:
             type: string
             format: date
-        - name: bill_date_to
+        - name: posting_date_to
           in: query
-          description: Tanggal tagihan paling akhir yang ikut (inklusif); tidak boleh sebelum bill_date_from (422)
+          description: Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
           schema:
             type: string
             format: date
