@@ -179,13 +179,9 @@ func (m cashTransfers) FormOptions(ctx context.Context) (CashTransferFormOptions
 	if err != nil {
 		return CashTransferFormOptions{}, err
 	}
-	rows, err := m.s.q.ListFeeAccountRefs(ctx)
+	fee, err := m.s.FeeAccounts(ctx)
 	if err != nil {
-		return CashTransferFormOptions{}, fmt.Errorf("list fee accounts: %w", err)
-	}
-	fee := make([]AccountRef, len(rows))
-	for i, row := range rows {
-		fee[i] = AccountRef(row)
+		return CashTransferFormOptions{}, err
 	}
 	return CashTransferFormOptions{Currency: journal.Currency, CashAccounts: cashAccounts, FeeAccounts: fee, CostCenters: journal.CostCenters}, nil
 }
@@ -331,40 +327,59 @@ func (m cashTransfers) checkCashAccounts(ctx context.Context, tx pgx.Tx, draft C
 	return fields, nil
 }
 
-// checkFee is what the fee of a draft must satisfy to be saved at all: all of its parts, a
-// positive amount, and for the destination to bear it, an amount below the transfer's, so that
-// the destination does not receive nothing or less.
-func (m cashTransfers) checkFee(ctx context.Context, tx pgx.Tx, draft CashTransferDraft, currency Currency) ([]core.FieldError, error) {
-	fee := draft.Fee
-	if fee.isEmpty() {
-		return nil, nil
-	}
+// TransferFee is the parts every transfer fee names, whichever document bears it.
+type TransferFee struct {
+	AccountID    uuid.UUID
+	Amount       *decimal.Decimal
+	CostCenterID *uuid.UUID
+}
+
+// TransferFeeErrors is what a transfer fee must satisfy to be saved at all: an Account and a
+// positive amount that exist together, and references that exist.
+func (s *service) TransferFeeErrors(ctx context.Context, tx pgx.Tx, fee TransferFee, currency Currency) ([]core.FieldError, error) {
 	var fields []core.FieldError
 	if fee.AccountID == uuid.Nil {
 		fields = append(fields, core.FieldError{Field: "fee_account_id", Message: "wajib diisi"})
-	}
-	switch fee.Bearer {
-	case FeeBearerSource, FeeBearerDestination:
-	case "":
-		fields = append(fields, core.FieldError{Field: "fee_bearer", Message: "wajib diisi"})
-	default:
-		fields = append(fields, core.FieldError{Field: "fee_bearer", Message: "harus SOURCE atau DESTINATION"})
 	}
 	switch {
 	case fee.Amount == nil:
 		fields = append(fields, core.FieldError{Field: "fee_amount", Message: "wajib diisi"})
 	case amountError(*fee.Amount, currency) != "":
 		fields = append(fields, core.FieldError{Field: "fee_amount", Message: amountError(*fee.Amount, currency)})
-	case fee.Bearer == FeeBearerDestination && draft.Amount.IsPositive() && fee.Amount.GreaterThanOrEqual(draft.Amount):
-		fields = append(fields, core.FieldError{Field: "fee_amount", Message: "harus lebih kecil dari nominal bila ditanggung rekening tujuan"})
 	}
-	missing, err := m.s.missingReferences(ctx, tx, []lineRefs{{AccountID: fee.AccountID, CostCenterID: fee.CostCenterID}})
+	missing, err := s.missingReferences(ctx, tx, []lineRefs{{AccountID: fee.AccountID, CostCenterID: fee.CostCenterID}})
 	if err != nil {
 		return nil, err
 	}
 	for _, f := range missing {
 		f.Field = strings.Replace(strings.Replace(f.Field, "lines.0.account_id", "fee_account_id", 1), "lines.0.cost_center_id", "fee_cost_center_id", 1)
 		fields = append(fields, f)
+	}
+	return fields, nil
+}
+
+// checkFee is what the fee of a draft must satisfy to be saved at all: what any transfer fee must,
+// a bearer, and for the destination to bear it, an amount below the transfer's, so that the
+// destination does not receive nothing or less.
+func (m cashTransfers) checkFee(ctx context.Context, tx pgx.Tx, draft CashTransferDraft, currency Currency) ([]core.FieldError, error) {
+	fee := draft.Fee
+	if fee.isEmpty() {
+		return nil, nil
+	}
+	fields, err := m.s.TransferFeeErrors(ctx, tx, TransferFee{AccountID: fee.AccountID, Amount: fee.Amount, CostCenterID: fee.CostCenterID}, currency)
+	if err != nil {
+		return nil, err
+	}
+	switch fee.Bearer {
+	case FeeBearerSource:
+	case FeeBearerDestination:
+		if !core.HasFieldError(fields, "fee_amount") && draft.Amount.IsPositive() && fee.Amount.GreaterThanOrEqual(draft.Amount) {
+			fields = append(fields, core.FieldError{Field: "fee_amount", Message: "harus lebih kecil dari nominal bila ditanggung rekening tujuan"})
+		}
+	case "":
+		fields = append(fields, core.FieldError{Field: "fee_bearer", Message: "wajib diisi"})
+	default:
+		fields = append(fields, core.FieldError{Field: "fee_bearer", Message: "harus SOURCE atau DESTINATION"})
 	}
 	return fields, nil
 }
@@ -495,4 +510,16 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		})
 	}
 	return CashTransferPage{Items: items, Total: total}, nil
+}
+
+func (s *service) FeeAccounts(ctx context.Context) ([]AccountRef, error) {
+	rows, err := s.q.ListFeeAccountRefs(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list fee accounts: %w", err)
+	}
+	accounts := make([]AccountRef, len(rows))
+	for i, row := range rows {
+		accounts[i] = AccountRef(row)
+	}
+	return accounts, nil
 }

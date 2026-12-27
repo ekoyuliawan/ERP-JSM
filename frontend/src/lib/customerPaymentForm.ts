@@ -9,11 +9,10 @@ import type {
   OpenInvoice,
   SalesInvoice,
 } from './api/client';
-import { documentFields, documentLines, documentText } from './documentForm';
+import { documentFields, documentLines, documentText, typedAmount } from './documentForm';
 import { messages } from './messages';
 import {
   compareAmounts,
-  decimalPlaces,
   formatAmount,
   isPositive,
   optionalAmount,
@@ -54,24 +53,6 @@ export interface CustomerPaymentValues {
   lines: CustomerPaymentLineValues[];
 }
 
-/** An amount typed in id-ID form, held to the currency's decimals. */
-function typedAmount(
-  { code, minor_unit }: Currency,
-  messagesFor: Record<'required' | 'invalid', string>,
-) {
-  return z.string().superRefine((value, ctx) => {
-    const parsed = parseAmount(value);
-    if (parsed === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: value.trim() === '' ? messagesFor.required : messagesFor.invalid,
-      });
-    } else if (decimalPlaces(parsed) > minor_unit) {
-      ctx.addIssue({ code: 'custom', message: text.amountDecimals(minor_unit, code) });
-    }
-  });
-}
-
 /** The draft rules the server also checks; whether the Tunai add up is left to Ajukan. */
 export function customerPaymentSchema(currency: Currency) {
   const line = z
@@ -80,18 +61,21 @@ export function customerPaymentSchema(currency: Currency) {
       invoice_id: z.string().min(1, { error: text.invoiceRequired }),
       number: z.string(),
       due_date: z.string(),
-      cash: typedAmount(currency, { required: text.cashRequired, invalid: text.cashInvalid }),
+      cash: typedAmount(currency, text, { required: text.cashRequired, invalid: text.cashInvalid }),
       discount: z.union([
         z.literal(''),
-        typedAmount(currency, { required: text.discountRequired, invalid: text.discountRequired }),
+        typedAmount(currency, text, {
+          required: text.discountRequired,
+          invalid: text.discountRequired,
+        }),
       ]),
       pph23_withheld: z.union([
         z.literal(''),
-        typedAmount(currency, { required: text.pph23Required, invalid: text.pph23Required }),
+        typedAmount(currency, text, { required: text.pph23Required, invalid: text.pph23Required }),
       ]),
       credit_used: z.union([
         z.literal(''),
-        typedAmount(currency, {
+        typedAmount(currency, text, {
           required: text.creditUsedRequired,
           invalid: text.creditUsedRequired,
         }),
@@ -113,7 +97,7 @@ export function customerPaymentSchema(currency: Currency) {
     customer_id: z.string().min(1, { error: text.customerRequired }),
     cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
     document_date: requiredDate(text.dateRequired),
-    cash_received: typedAmount(currency, {
+    cash_received: typedAmount(currency, text, {
       required: text.cashReceivedRequired,
       invalid: text.cashReceivedInvalid,
     }),

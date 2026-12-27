@@ -161,6 +161,25 @@ export interface AmountText {
   amountDecimals: (decimals: number, currency: string) => string;
 }
 
+/** An amount typed in id-ID form, held to the currency's decimals. It has no sign to type. */
+export function typedAmount(
+  { code, minor_unit }: Currency,
+  amountText: Pick<AmountText, 'amountDecimals'>,
+  messagesFor: { required: string; invalid: string },
+) {
+  return z.string().superRefine((value, ctx) => {
+    const parsed = parseAmount(value);
+    if (parsed === null) {
+      ctx.addIssue({
+        code: 'custom',
+        message: value.trim() === '' ? messagesFor.required : messagesFor.invalid,
+      });
+    } else if (decimalPlaces(parsed) > minor_unit) {
+      ctx.addIssue({ code: 'custom', message: amountText.amountDecimals(minor_unit, code) });
+    }
+  });
+}
+
 /** A line amount typed in id-ID form: more than 0, with no more decimals than the currency has. */
 export function positiveAmount({ code, minor_unit }: Currency, amountText: AmountText) {
   return z.string().superRefine((value, ctx) => {

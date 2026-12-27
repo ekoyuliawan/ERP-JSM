@@ -560,6 +560,10 @@ export const messages = {
         label: 'Utang PPh 23',
         hint: 'Akun Detail aktif bertipe Liabilitas tanpa kewajiban Pusat Biaya. Tagihan Vendor mengkredit Akun ini sebesar PPh 23 yang dipotong dari Vendor.',
       },
+      PURCHASE_DISCOUNT: {
+        label: 'Potongan Pembelian',
+        hint: 'Akun Detail aktif bertipe Pendapatan atau Beban tanpa kewajiban Pusat Biaya. Pembayaran Vendor mengkredit Akun ini sebesar Potongan.',
+      },
     },
   },
   accounts: {
@@ -1434,6 +1438,8 @@ export const messages = {
     editTitle: (code: string) => `Ubah Pembayaran Vendor ${code}`,
     sourceFilled: (number: string, amount: string) =>
       `Dibuka dari Tagihan Vendor ${number}: sisa tagihan ${amount} sudah diisikan.`,
+    sourceFilledWithDiscount: (number: string, amount: string, discount: string) =>
+      `Dibuka dari Tagihan Vendor ${number}: sisa tagihan ${amount} sudah diisikan, ${discount} di antaranya Potongan diskon Termin.`,
     openSource: 'Lihat Tagihan Vendor',
     backToSource: 'Kembali ke Tagihan Vendor',
     sourceNotFound:
@@ -1469,12 +1475,28 @@ export const messages = {
     cashLabel: 'Tunai',
     remainingAfterLabel: 'Sisa setelah pembayaran',
     totalCashLabel: 'Total Tunai',
+    discountLabel: 'Potongan',
+    discountTotalLabel: 'Total Potongan',
+    settledTotalLabel: 'Total Dilunasi',
+    outflowLabel: 'Keluar dari rekening',
+    discountDiffers: (termDiscount: string) =>
+      `Potongan berbeda dari diskon termin ${termDiscount} pada tanggal pembayaran`,
+    feeAccountLabel: 'Akun biaya transfer',
+    feeAmountLabel: 'Nominal biaya',
+    feeCostCenterLabel: 'Pusat Biaya',
+    feeLabel: 'Biaya transfer',
+    feeAccountRequired: 'Pilih Akun biaya transfer',
+    feeAmountRequired: 'Nominal biaya wajib diisi',
+    feeAmountInvalid: 'Tulis Nominal biaya seperti 6.500,00',
+    feeAmountPositive: 'Nominal biaya harus lebih dari 0',
+    feeNeedsCash: 'Biaya transfer mensyaratkan Total Tunai lebih dari 0',
+    discountInvalid: 'Tulis Potongan seperti 20.000,00',
     loadOpenBills: 'Muat tagihan terbuka',
     loadOpenBillsHelp:
       'Mengisi baris dengan semua tagihan terbuka Vendor pada tanggal pembayaran beserta sisanya, yang jatuh tempo terlama lebih dulu.',
     linesHelpToggle: 'Cara mengisi baris',
     linesHelp:
-      'Satu baris untuk setiap tagihan yang dibayar. Tunai boleh sebagian, tetapi tidak boleh melebihi sisa tagihan. Total Tunai dihitung dari baris.',
+      'Satu baris untuk setiap tagihan yang dibayar. Tunai dan Potongan bersama boleh sebagian, tetapi tidak boleh melebihi sisa tagihan. Potongan terisi dari diskon Termin bila masih dalam batas hari. Total Tunai dihitung dari baris.',
     chooseVendorAndDate: 'Pilih Vendor dan tanggal pembayaran lebih dulu',
     noOpenBills: 'Vendor ini tidak punya tagihan terbuka pada tanggal itu.',
     openBillsFailed: 'Tagihan terbuka gagal dimuat. Coba lagi beberapa saat lagi.',
@@ -1487,13 +1509,13 @@ export const messages = {
     billRequired: 'Pilih tagihan yang dibayar',
     cashRequired: 'Tunai wajib diisi',
     cashInvalid: 'Tulis Tunai seperti 1.500.000,50',
-    cashPositive: 'Tunai harus lebih dari 0',
+    cashPositive: 'Tunai harus lebih dari 0 bila tanpa Potongan',
     amountDecimals: (decimals: number, currency: string) =>
       `Paling banyak ${String(decimals)} desimal untuk ${currency}`,
     saveFailed: 'Pembayaran Vendor gagal disimpan. Coba lagi beberapa saat lagi.',
     notDraft: 'Hanya Pembayaran Vendor berstatus Draf yang dapat diubah.',
     optionsFailed:
-      'Pilihan Vendor dan Rekening Kas/Bank gagal dimuat. Coba lagi beberapa saat lagi.',
+      'Pilihan Vendor, Rekening Kas/Bank, Akun, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   vendorPaymentPrint: {
     title: 'BUKTI PEMBAYARAN VENDOR',
@@ -1512,6 +1534,10 @@ export const messages = {
     totalLabel: 'Total',
     totalsTitle: 'Ringkasan pembayaran',
     totalCashLabel: 'Total Tunai',
+    discountLabel: 'Potongan',
+    discountTotalLabel: 'Total Potongan',
+    feeLabel: 'Biaya transfer',
+    outflowLabel: 'Keluar dari rekening',
     inWords: (words: string) => `Terbilang: ${words}`,
     preparedBy: 'Dibuat oleh',
     approvedBy: 'Disetujui oleh',

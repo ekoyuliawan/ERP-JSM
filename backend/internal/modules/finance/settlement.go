@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 )
 
@@ -70,4 +71,17 @@ func (p SettlingPayments) VoidViolations(what string, posted []string, voided []
 		})
 	}
 	return violations
+}
+
+// EarlyPaymentDiscountOn is the early payment discount a bill or invoice gives, from the percent and
+// days it froze off its Payment Term, on outstanding for a payment dated asOf: the percent, rounded half
+// up to the minor unit, while asOf is no later than documentDate plus the days, and 0 after it and for a
+// term without discount.
+func EarlyPaymentDiscountOn(
+	outstanding decimal.Decimal, percent decimal.NullDecimal, days pgtype.Int4, documentDate, asOf time.Time, currency Currency,
+) decimal.Decimal {
+	if !percent.Valid || !days.Valid || asOf.After(documentDate.AddDate(0, 0, int(days.Int32))) {
+		return decimal.Zero
+	}
+	return outstanding.Mul(percent.Decimal).Div(hundred).Round(int32(currency.MinorUnit)) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 }

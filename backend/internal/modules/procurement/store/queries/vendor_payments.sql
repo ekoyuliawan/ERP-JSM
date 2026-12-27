@@ -3,15 +3,17 @@ SELECT nextval('prc_vendor_payment_draft_seq')::bigint;
 
 -- name: InsertVendorPayment :one
 INSERT INTO prc_vendor_payments (draft_code, vendor_id, cash_account_id, document_date, reference, notes,
-                                 currency_code, exchange_rate, created_at, created_by_user_id,
+                                 currency_code, exchange_rate, fee_account_id, fee_amount, fee_cost_center_id,
+                                 created_at, created_by_user_id,
                                  updated_at, updated_by_user_id)
 VALUES (@draft_code, @vendor_id, @cash_account_id, @document_date, sqlc.narg(reference), sqlc.narg(notes),
-        @currency_code, sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by)
+        @currency_code, sqlc.arg(exchange_rate)::numeric, sqlc.narg(fee_account_id), sqlc.narg(fee_amount)::numeric,
+        sqlc.narg(fee_cost_center_id), @now, @by, @now, @by)
 RETURNING id;
 
 -- name: InsertVendorPaymentAllocation :exec
-INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash)
-VALUES (@vendor_payment_id, @line_no, @ap_bill_id, sqlc.arg(cash)::numeric);
+INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash, discount)
+VALUES (@vendor_payment_id, @line_no, @ap_bill_id, sqlc.arg(cash)::numeric, sqlc.arg(discount)::numeric);
 
 -- name: GetVendorPayment :one
 -- The Vendor's account as it is now; a payment no longer DRAFT reads the frozen columns instead.
@@ -19,6 +21,7 @@ SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_cod
        v.bank_name AS current_bank_name, v.bank_account_number AS current_bank_account_number,
        v.bank_account_holder AS current_bank_account_holder,
        p.cash_account_id, p.document_date, p.reference, p.notes, p.currency_code, p.exchange_rate,
+       p.fee_account_id, p.fee_amount, p.fee_cost_center_id,
        p.vendor_bank_name, p.vendor_bank_account_number, p.vendor_bank_account_holder,
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
@@ -56,6 +59,9 @@ UPDATE prc_vendor_payments SET
     document_date      = @document_date,
     reference          = sqlc.narg(reference),
     notes              = sqlc.narg(notes),
+    fee_account_id     = sqlc.narg(fee_account_id),
+    fee_amount         = sqlc.narg(fee_amount)::numeric,
+    fee_cost_center_id = sqlc.narg(fee_cost_center_id),
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1

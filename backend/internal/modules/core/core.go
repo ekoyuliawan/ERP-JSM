@@ -333,6 +333,11 @@ type FieldError struct {
 	Message string
 }
 
+// HasFieldError reports whether fields already refuses field.
+func HasFieldError(fields []FieldError, field string) bool {
+	return slices.ContainsFunc(fields, func(f FieldError) bool { return f.Field == field })
+}
+
 type ValidationError struct {
 	Fields []FieldError
 }

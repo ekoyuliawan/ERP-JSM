@@ -94,6 +94,16 @@ type Service interface {
 	// caller has cash locked FOR UPDATE in tx, which a Void already holds for the Cash Accounts of the
 	// entry it reverses.
 	CashBalanceViolations(ctx context.Context, tx pgx.Tx, cash CashAccountRef, date time.Time, change decimal.Decimal) ([]PostingViolation, error)
+	// FeeAccounts lists the Accounts a transfer fee may be booked to: active Akun Detail Beban that no
+	// Cash Account owns, by code.
+	FeeAccounts(ctx context.Context) ([]AccountRef, error)
+	// FeeAccountViolations is why, read in tx, accountID may not carry the fee of a payment or transfer:
+	// it is not an expense Account, or it is a Cash Account's. Its being active and a leaf is left to the
+	// Posting Engine.
+	FeeAccountViolations(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) ([]PostingViolation, error)
+	// TransferFeeErrors is what a transfer fee must satisfy to be saved at all, read in tx: an Account
+	// and a positive amount that exist together, and references that exist.
+	TransferFeeErrors(ctx context.Context, tx pgx.Tx, fee TransferFee, currency Currency) ([]core.FieldError, error)
 	// ActiveCashAccounts lists the Cash Accounts a new cash document may still choose, by code.
 	ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error)
 	// AllCashAccounts lists every Cash Account, inactive ones too, by code: what a list of cash

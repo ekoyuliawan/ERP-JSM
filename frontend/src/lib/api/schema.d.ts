@@ -3067,7 +3067,7 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
      * @enum {string}
      */
     AccountMappingCode:
@@ -3079,7 +3079,8 @@ export interface components {
       | 'SALES_DISCOUNT'
       | 'AP_TRADE'
       | 'PPN_IN'
-      | 'PPH23_PAYABLE';
+      | 'PPH23_PAYABLE'
+      | 'PURCHASE_DISCOUNT';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -4026,7 +4027,9 @@ export interface components {
       line_no: number;
       bill: components['schemas']['PaymentBillRef'];
       cash: components['schemas']['Decimal4'];
-      /** @description Dilunasi */
+      /** @description Potongan */
+      discount: components['schemas']['Decimal4'];
+      /** @description Dilunasi, yaitu Tunai ditambah Potongan */
       settled: components['schemas']['Decimal4'];
     };
     VendorPaymentAllocationInput: {
@@ -4035,8 +4038,10 @@ export interface components {
        * @description Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
        */
       ap_bill_id: string;
-      /** @description Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan */
+      /** @description Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan */
       cash: components['schemas']['Decimal4'];
+      /** @description Potongan (diskon pelunasan atau selisih kecil) yang melunasi tagihan ini selain Tunai; bawaan 0 */
+      discount?: components['schemas']['Decimal4'];
     };
     VendorPayment: {
       /** Format: uuid */
@@ -4059,6 +4064,12 @@ export interface components {
       allocations: components['schemas']['VendorPaymentAllocation'][];
       /** @description Total Tunai, jumlah Tunai alokasi */
       total_cash: components['schemas']['Decimal4'];
+      /** @description Total Potongan, jumlah Potongan alokasi */
+      total_discount: components['schemas']['Decimal4'];
+      /** @description Akun biaya transfer; tidak ada bila tanpa Biaya transfer */
+      fee_account?: components['schemas']['AccountRef'];
+      fee_amount?: components['schemas']['Decimal4'];
+      fee_cost_center?: components['schemas']['CostCenterRef'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -4077,6 +4088,15 @@ export interface components {
       reference?: string;
       notes?: string;
       allocations: components['schemas']['VendorPaymentAllocationInput'][];
+      /**
+       * Format: uuid
+       * @description Akun Detail Beban untuk Biaya transfer yang ditanggung perusahaan; diisi bersama fee_amount
+       */
+      fee_account_id?: string;
+      /** @description Nominal Biaya transfer; lebih dari 0 dan mensyaratkan Total Tunai lebih dari 0 */
+      fee_amount?: components['schemas']['Decimal4'];
+      /** Format: uuid */
+      fee_cost_center_id?: string;
     };
     UpdateVendorPaymentRequest: components['schemas']['VendorPaymentInput'] & {
       /** @description `version` dari Pembayaran Vendor yang sedang diubah */
@@ -4107,6 +4127,10 @@ export interface components {
       vendors: components['schemas']['VendorRef'][];
       /** @description Rekening Kas/Bank aktif, urut kode */
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
+      /** @description Akun Detail Beban aktif yang bukan Akun Rekening Kas/Bank, urut kode */
+      fee_accounts: components['schemas']['AccountRef'][];
+      /** @description Pusat Biaya aktif, urut kode */
+      cost_centers: components['schemas']['CostCenterRef'][];
     };
     VendorPaymentFilterOptions: {
       /** @description Semua Vendor, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar */
@@ -4130,6 +4154,8 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa setelah semua pembayaran POSTED */
       outstanding: components['schemas']['Decimal4'];
+      /** @description Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon */
+      discount: components['schemas']['Decimal4'];
     };
     OpenBillPage: {
       /** @description Jatuh tempo terlama lebih dulu */

@@ -27,6 +27,7 @@ const (
 	AccountMappingCodePpH23Prepaid         AccountMappingCode = "PPH23_PREPAID"
 	AccountMappingCodePpnIn                AccountMappingCode = "PPN_IN"
 	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
+	AccountMappingCodePurchaseDiscount     AccountMappingCode = "PURCHASE_DISCOUNT"
 	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
 	AccountMappingCodeSalesDiscount        AccountMappingCode = "SALES_DISCOUNT"
 )
@@ -47,6 +48,8 @@ func (e AccountMappingCode) Valid() bool {
 	case AccountMappingCodePpnIn:
 		return true
 	case AccountMappingCodePpnOut:
+		return true
+	case AccountMappingCodePurchaseDiscount:
 		return true
 	case AccountMappingCodeRetainedEarnings:
 		return true
@@ -1407,7 +1410,7 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 	Code AccountMappingCode `json:"code"`
 
 	// Locked true bila pemetaan tidak dapat diganti lagi: akun kontrol (`AR_TRADE`, `AP_TRADE`) yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
@@ -1417,7 +1420,7 @@ type AccountMapping struct {
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.
@@ -3524,6 +3527,9 @@ type Me struct {
 // OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
 type OpenBill struct {
 	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Discount Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon
+	Discount Decimal4           `json:"discount"`
 	DueDate  openapi_types.Date `json:"due_date"`
 	Id       openapi_types.UUID `json:"id"`
 	Number   string             `json:"number"`
@@ -4867,7 +4873,14 @@ type UpdateVendorPaymentRequest struct {
 
 	// DocumentDate Tanggal pembayaran; tanggal Entri Jurnalnya
 	DocumentDate openapi_types.Date `json:"document_date"`
-	Notes        *string            `json:"notes,omitempty"`
+
+	// FeeAccountId Akun Detail Beban untuk Biaya transfer yang ditanggung perusahaan; diisi bersama fee_amount
+	FeeAccountId *openapi_types.UUID `json:"fee_account_id,omitempty"`
+
+	// FeeAmount Nominal Biaya transfer; lebih dari 0 dan mensyaratkan Total Tunai lebih dari 0
+	FeeAmount       *Decimal4           `json:"fee_amount,omitempty"`
+	FeeCostCenterId *openapi_types.UUID `json:"fee_cost_center_id,omitempty"`
+	Notes           *string             `json:"notes,omitempty"`
 
 	// Reference Referensi pembayaran, misal nomor transfer
 	Reference *string            `json:"reference,omitempty"`
@@ -5084,9 +5097,19 @@ type VendorPayment struct {
 	DraftCode string `json:"draft_code"`
 
 	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
-	ExchangeRate Decimal6           `json:"exchange_rate"`
-	Id           openapi_types.UUID `json:"id"`
-	Notes        *string            `json:"notes,omitempty"`
+	ExchangeRate Decimal6 `json:"exchange_rate"`
+
+	// FeeAccount Akun biaya transfer; tidak ada bila tanpa Biaya transfer
+	FeeAccount *AccountRef `json:"fee_account,omitempty"`
+
+	// FeeAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	FeeAmount     *Decimal4          `json:"fee_amount,omitempty"`
+	FeeCostCenter *CostCenterRef     `json:"fee_cost_center,omitempty"`
+	Id            openapi_types.UUID `json:"id"`
+	Notes         *string            `json:"notes,omitempty"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number    *string `json:"number,omitempty"`
@@ -5097,6 +5120,9 @@ type VendorPayment struct {
 
 	// TotalCash Total Tunai, jumlah Tunai alokasi
 	TotalCash Decimal4 `json:"total_cash"`
+
+	// TotalDiscount Total Potongan, jumlah Potongan alokasi
+	TotalDiscount Decimal4 `json:"total_discount"`
 
 	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail  DocumentTrail `json:"trail"`
@@ -5116,10 +5142,13 @@ type VendorPaymentAllocation struct {
 	//
 	//
 	// Example: 1250000.5000
-	Cash   Decimal4 `json:"cash"`
-	LineNo int      `json:"line_no"`
+	Cash Decimal4 `json:"cash"`
 
-	// Settled Dilunasi
+	// Discount Potongan
+	Discount Decimal4 `json:"discount"`
+	LineNo   int      `json:"line_no"`
+
+	// Settled Dilunasi, yaitu Tunai ditambah Potongan
 	Settled Decimal4 `json:"settled"`
 }
 
@@ -5128,8 +5157,11 @@ type VendorPaymentAllocationInput struct {
 	// ApBillId Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
 	ApBillId openapi_types.UUID `json:"ap_bill_id"`
 
-	// Cash Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
+	// Cash Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
 	Cash Decimal4 `json:"cash"`
+
+	// Discount Potongan (diskon pelunasan atau selisih kecil) yang melunasi tagihan ini selain Tunai; bawaan 0
+	Discount *Decimal4 `json:"discount,omitempty"`
 }
 
 // VendorPaymentFilterOptions defines model for VendorPaymentFilterOptions.
@@ -5145,7 +5177,13 @@ type VendorPaymentFilterOptions struct {
 type VendorPaymentFormOptions struct {
 	// CashAccounts Rekening Kas/Bank aktif, urut kode
 	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
-	Currency     Currency                  `json:"currency"`
+
+	// CostCenters Pusat Biaya aktif, urut kode
+	CostCenters []CostCenterRef `json:"cost_centers"`
+	Currency    Currency        `json:"currency"`
+
+	// FeeAccounts Akun Detail Beban aktif yang bukan Akun Rekening Kas/Bank, urut kode
+	FeeAccounts []AccountRef `json:"fee_accounts"`
 
 	// Vendors Vendor aktif, atau yang masih berutang, urut kode
 	Vendors []VendorRef `json:"vendors"`
@@ -5158,7 +5196,14 @@ type VendorPaymentInput struct {
 
 	// DocumentDate Tanggal pembayaran; tanggal Entri Jurnalnya
 	DocumentDate openapi_types.Date `json:"document_date"`
-	Notes        *string            `json:"notes,omitempty"`
+
+	// FeeAccountId Akun Detail Beban untuk Biaya transfer yang ditanggung perusahaan; diisi bersama fee_amount
+	FeeAccountId *openapi_types.UUID `json:"fee_account_id,omitempty"`
+
+	// FeeAmount Nominal Biaya transfer; lebih dari 0 dan mensyaratkan Total Tunai lebih dari 0
+	FeeAmount       *Decimal4           `json:"fee_amount,omitempty"`
+	FeeCostCenterId *openapi_types.UUID `json:"fee_cost_center_id,omitempty"`
+	Notes           *string             `json:"notes,omitempty"`
 
 	// Reference Referensi pembayaran, misal nomor transfer
 	Reference *string            `json:"reference,omitempty"`

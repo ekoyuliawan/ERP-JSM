@@ -102,7 +102,7 @@ func (s *service) checkCashTransfer(ctx context.Context, tx pgx.Tx, id uuid.UUID
 		Fields: JournalLineFields{Account: "destination_cash_account_id"},
 	})
 	if header.FeeAccountID != nil && header.FeeAmount.Valid {
-		feeViolations, err := s.cashTransferFeeViolations(ctx, tx, *header.FeeAccountID)
+		feeViolations, err := s.FeeAccountViolations(ctx, tx, *header.FeeAccountID)
 		if err != nil {
 			return DocumentCheck{}, err
 		}
@@ -137,9 +137,9 @@ func (s *service) checkCashTransfer(ctx context.Context, tx pgx.Tx, id uuid.UUID
 	return check, nil
 }
 
-// cashTransferFeeViolations is what the fee's Account must be: an expense that no Cash Account
+// FeeAccountViolations is what the fee's Account must be: an expense that no Cash Account
 // owns, since a fee that moves money between Cash Accounts is no fee.
-func (s *service) cashTransferFeeViolations(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) ([]PostingViolation, error) {
+func (s *service) FeeAccountViolations(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) ([]PostingViolation, error) {
 	rows, err := s.q.WithTx(tx).ListPostingAccountRefs(ctx, []uuid.UUID{accountID})
 	if err != nil {
 		return nil, fmt.Errorf("read the fee account: %w", err)

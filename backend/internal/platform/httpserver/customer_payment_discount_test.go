@@ -160,8 +160,8 @@ func TestSalesDiscountMapsToAnActiveRevenueOrExpenseAccountThatNeedsNoCostCenter
 	}
 	// Whether the discount reads as less revenue or as an expense is the client's choice of Account and Report Line;
 	// the world's Kas, PPN Keluaran and Beban Sewa (which requires a Cost Center) are none of them.
-	if got := refCodes(mapping.Candidates); got != "4101 4201 6101 " {
-		t.Errorf("candidates = %q, want 4101 4201 6101 ", got)
+	if got := refCodes(mapping.Candidates); got != "4101 4201 4301 6101 " {
+		t.Errorf("candidates = %q, want 4101 4201 4301 6101 ", got)
 	}
 	for _, refused := range []account{w.cash, w.outputVAT, w.rent} {
 		if res := mapAccount(t, w.srv.URL, w.admin, "SALES_DISCOUNT", refused.ID, 0); res.status != http.StatusUnprocessableEntity {

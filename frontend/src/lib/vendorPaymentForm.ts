@@ -2,9 +2,22 @@ import { z } from 'zod';
 
 import type { APBill, Currency, OpenBill, VendorPayment, VendorPaymentInput } from './api/client';
 import { formatDate, requiredDate } from './dates';
-import { documentFields, documentLines, documentText } from './documentForm';
+import {
+  documentFields,
+  documentLines,
+  documentText,
+  positiveAmount,
+  typedAmount,
+} from './documentForm';
 import { messages } from './messages';
-import { decimalPlaces, formatAmount, isPositive, parseAmount, sumAmounts } from './money';
+import {
+  formatAmount,
+  isPositive,
+  optionalAmount,
+  parseAmount,
+  subtractAmounts,
+  sumAmounts,
+} from './money';
 
 const text = messages.vendorPayments;
 
@@ -19,6 +32,8 @@ export interface VendorPaymentLineValues {
   number: string;
   due_date: string;
   cash: string;
+  /** Potongan typed, in id-ID form; "" is none. */
+  discount: string;
 }
 
 export interface VendorPaymentValues {
@@ -27,38 +42,90 @@ export interface VendorPaymentValues {
   document_date: string;
   reference: string;
   notes: string;
+  /** Biaya transfer the company bears; all "" for none. */
+  fee_account_id: string;
+  fee_amount: string;
+  fee_cost_center_id: string;
   lines: VendorPaymentLineValues[];
 }
 
-/** The draft rules the server also checks; whether a bill still owes the Tunai is left to Ajukan. */
-export function vendorPaymentSchema({ code, minor_unit }: Currency) {
-  const line = z.object({
-    ap_bill_id: z.string().min(1, { error: text.billRequired }),
-    number: z.string(),
-    due_date: z.string(),
-    cash: z.string().superRefine((value, ctx) => {
-      const parsed = parseAmount(value);
-      if (parsed === null) {
-        ctx.addIssue({
-          code: 'custom',
-          message: value.trim() === '' ? text.cashRequired : text.cashInvalid,
-        });
-      } else if (decimalPlaces(parsed) > minor_unit) {
-        ctx.addIssue({ code: 'custom', message: text.amountDecimals(minor_unit, code) });
-      } else if (!isPositive(parsed)) {
-        ctx.addIssue({ code: 'custom', message: text.cashPositive });
-      }
-    }),
-  });
-  return z.object({
-    vendor_id: z.string().min(1, { error: text.vendorRequired }),
-    cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
-    document_date: requiredDate(text.dateRequired),
-    reference: documentText('short'),
-    notes: documentText('long'),
-    lines: documentLines(line),
-  }) satisfies z.ZodType<VendorPaymentValues>;
+/** Whether any of the Biaya transfer is named, which makes its Akun and Nominal required. */
+export function hasFee(
+  values: Pick<VendorPaymentValues, 'fee_account_id' | 'fee_amount' | 'fee_cost_center_id'>,
+): boolean {
+  return (
+    values.fee_account_id !== '' ||
+    values.fee_amount.trim() !== '' ||
+    values.fee_cost_center_id !== ''
+  );
 }
+
+/** The draft rules the server also checks; whether a bill still owes the sum is left to Ajukan. */
+export function vendorPaymentSchema(currency: Currency) {
+  const line = z
+    .object({
+      ap_bill_id: z.string().min(1, { error: text.billRequired }),
+      number: z.string(),
+      due_date: z.string(),
+      cash: typedAmount(currency, text, {
+        required: text.cashRequired,
+        invalid: text.cashInvalid,
+      }),
+      discount: z.union([
+        z.literal(''),
+        typedAmount(currency, text, {
+          required: text.discountInvalid,
+          invalid: text.discountInvalid,
+        }),
+      ]),
+    })
+    .superRefine((value, ctx) => {
+      const cash = parseAmount(value.cash);
+      // A Potongan that cannot be read is told at its own field, not as a Tunai too small.
+      const discount = value.discount.trim() === '' ? '0' : parseAmount(value.discount);
+      if (cash !== null && discount !== null && !isPositive(cash) && !isPositive(discount)) {
+        ctx.addIssue({ code: 'custom', path: ['cash'], message: text.cashPositive });
+      }
+    });
+  return z
+    .object({
+      vendor_id: z.string().min(1, { error: text.vendorRequired }),
+      cash_account_id: z.string().min(1, { error: text.cashAccountRequired }),
+      document_date: requiredDate(text.dateRequired),
+      reference: documentText('short'),
+      notes: documentText('long'),
+      fee_account_id: z.string(),
+      fee_amount: z.string(),
+      fee_cost_center_id: z.string(),
+      lines: documentLines(line),
+    })
+    .superRefine((values, ctx) => {
+      if (!hasFee(values)) {
+        return;
+      }
+      const report = (path: keyof VendorPaymentValues, message: string) => {
+        ctx.addIssue({ code: 'custom', path: [path], message });
+      };
+      if (values.fee_account_id === '') {
+        report('fee_account_id', text.feeAccountRequired);
+      }
+      const fee = positiveAmount(currency, feeAmountText).safeParse(values.fee_amount);
+      if (!fee.success) {
+        for (const issue of fee.error.issues) {
+          report('fee_amount', issue.message);
+        }
+      } else if (!isPositive(totalCash(values.lines))) {
+        report('fee_amount', text.feeNeedsCash);
+      }
+    }) satisfies z.ZodType<VendorPaymentValues>;
+}
+
+const feeAmountText = {
+  amountRequired: text.feeAmountRequired,
+  amountInvalid: text.feeAmountInvalid,
+  amountPositive: text.feeAmountPositive,
+  amountDecimals: text.amountDecimals,
+};
 
 const headerFields = [
   'vendor_id',
@@ -66,8 +133,11 @@ const headerFields = [
   'cash_account_id',
   'reference',
   'notes',
+  'fee_account_id',
+  'fee_amount',
+  'fee_cost_center_id',
 ] as const;
-const lineFields = ['ap_bill_id', 'cash'] as const;
+const lineFields = ['ap_bill_id', 'cash', 'discount'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function vendorPaymentFields(lineCount: number) {
@@ -75,7 +145,7 @@ export function vendorPaymentFields(lineCount: number) {
 }
 
 export function emptyVendorLine(): VendorPaymentLineValues {
-  return { ap_bill_id: '', number: '', due_date: '', cash: '' };
+  return { ap_bill_id: '', number: '', due_date: '', cash: '', discount: '' };
 }
 
 export function newVendorPaymentValues(today: string): VendorPaymentValues {
@@ -85,18 +155,32 @@ export function newVendorPaymentValues(today: string): VendorPaymentValues {
     document_date: today,
     reference: '',
     notes: '',
+    fee_account_id: '',
+    fee_amount: '',
+    fee_cost_center_id: '',
     lines: [],
   };
 }
 
-/** The line of a bill, paying all that is left of it. */
+/** The line of a bill, paying all that is left of it: the Potongan its Termin gives, and the rest Tunai. */
 export function billLine(bill: OpenBill, minorUnit: number): VendorPaymentLineValues {
   return {
     ap_bill_id: bill.id,
     number: bill.number,
     due_date: bill.due_date,
-    cash: formatAmount(bill.outstanding, minorUnit),
+    cash: formatAmount(subtractAmounts(bill.outstanding, bill.discount), minorUnit),
+    discount: optionalAmount(bill.discount, minorUnit),
   };
+}
+
+/** The Potongan of a line as an exact decimal; "0" while none is typed. */
+export function discountOf(line: Pick<VendorPaymentLineValues, 'discount'>): string {
+  return parseAmount(line.discount) ?? '0';
+}
+
+/** The Total Potongan the lines typed so far add up to. */
+export function totalDiscount(lines: readonly VendorPaymentLineValues[]): string {
+  return sumAmounts(lines.map(discountOf));
 }
 
 /** The Total Tunai the lines typed so far add up to. */
@@ -134,9 +218,20 @@ export function vendorPaymentFrom(
         ? { filled: false, message: whyLeftOut(bill, today) }
         : {
             filled: true,
-            message: text.sourceFilled(chosen.number, formatAmount(chosen.outstanding, minorUnit)),
+            message: filledMessage(chosen, minorUnit),
           },
   };
+}
+
+function filledMessage(bill: OpenBill, minorUnit: number): string {
+  const outstanding = formatAmount(bill.outstanding, minorUnit);
+  return isPositive(bill.discount)
+    ? text.sourceFilledWithDiscount(
+        bill.number,
+        outstanding,
+        formatAmount(bill.discount, minorUnit),
+      )
+    : text.sourceFilled(bill.number, outstanding);
 }
 
 /** Why a Tagihan Vendor cannot go on a Pembayaran Vendor dated `today`. */
@@ -163,26 +258,36 @@ export function vendorPaymentValues(document: VendorPayment): VendorPaymentValue
     document_date: document.document_date,
     reference: document.reference ?? '',
     notes: document.notes ?? '',
-    lines: document.allocations.map(({ bill, cash }) => ({
+    fee_account_id: document.fee_account?.id ?? '',
+    fee_amount:
+      document.fee_amount === undefined ? '' : formatAmount(document.fee_amount, minorUnit),
+    fee_cost_center_id: document.fee_cost_center?.id ?? '',
+    lines: document.allocations.map(({ bill, cash, discount }) => ({
       ap_bill_id: bill.id,
       number: bill.number,
       due_date: bill.due_date,
       cash: formatAmount(cash, minorUnit),
+      discount: optionalAmount(discount, minorUnit),
     })),
   };
 }
 
 /** The request for values that passed the schema: amounts become exact decimal strings. */
 export function vendorPaymentInput(values: VendorPaymentValues): VendorPaymentInput {
+  const fee = parseAmount(values.fee_amount);
   return {
     vendor_id: values.vendor_id,
     cash_account_id: values.cash_account_id,
     document_date: values.document_date,
     ...(values.reference === '' ? {} : { reference: values.reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
+    ...(values.fee_account_id === '' ? {} : { fee_account_id: values.fee_account_id }),
+    ...(fee === null ? {} : { fee_amount: fee }),
+    ...(values.fee_cost_center_id === '' ? {} : { fee_cost_center_id: values.fee_cost_center_id }),
     allocations: values.lines.map((line) => ({
       ap_bill_id: line.ap_bill_id,
       cash: parseAmount(line.cash) ?? line.cash,
+      ...(isPositive(discountOf(line)) ? { discount: discountOf(line) } : {}),
     })),
   };
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -21,6 +22,7 @@ var ErrVendorPaymentNotFound = core.NotFound("pembayaran vendor tidak ditemukan"
 
 // VendorPaymentDraft is what a User fills in for a draft Vendor Payment, on create and on every
 // change. Allocations are numbered in the order given. The Total Tunai is their sum, never typed.
+// Fee is left empty for a payment without Biaya transfer.
 type VendorPaymentDraft struct {
 	VendorID      uuid.UUID
 	CashAccountID uuid.UUID
@@ -28,12 +30,34 @@ type VendorPaymentDraft struct {
 	Reference     string
 	Notes         string
 	Allocations   []VendorAllocationInput
+	Fee           VendorPaymentFeeDraft
+}
+
+// VendorPaymentFeeDraft is the Biaya transfer the company bears as written: its Account, amount and
+// Cost Center, all given together except the Cost Center, which the Account may or may not require.
+type VendorPaymentFeeDraft struct {
+	AccountID    uuid.UUID
+	Amount       *decimal.Decimal
+	CostCenterID *uuid.UUID
+}
+
+func (f VendorPaymentFeeDraft) isEmpty() bool {
+	return f.AccountID == uuid.Nil && f.Amount == nil && f.CostCenterID == nil
+}
+
+// VendorPaymentFee is the Biaya transfer of a saved Vendor Payment.
+type VendorPaymentFee struct {
+	Account    finance.AccountRef
+	Amount     decimal.Decimal
+	CostCenter *core.CostCenterRef
 }
 
 // VendorAllocationInput is the part of a payment that settles one open bill.
 type VendorAllocationInput struct {
 	APBillID uuid.UUID
 	Cash     decimal.Decimal
+	// Discount (Potongan) settles besides the cash: an early payment discount or a small difference.
+	Discount decimal.Decimal
 }
 
 // VendorBankAccount is the Vendor's account a payment goes to.
@@ -71,17 +95,21 @@ type VendorPayment struct {
 	Currency     finance.Currency
 	ExchangeRate decimal.Decimal
 	Allocations  []VendorPaymentAllocation
-	// TotalCash (Total Tunai) is Σ Cash of the allocations, what leaves the Cash Account.
-	TotalCash decimal.Decimal
-	Version   int32
-	Trail     finance.DocumentTrail
+	// TotalCash (Total Tunai) is Σ Cash of the allocations; with Fee it is what leaves the Cash Account.
+	TotalCash     decimal.Decimal
+	TotalDiscount decimal.Decimal
+	// Fee is nil for a payment without Biaya transfer.
+	Fee     *VendorPaymentFee
+	Version int32
+	Trail   finance.DocumentTrail
 }
 
 type VendorPaymentAllocation struct {
-	LineNo int32
-	Bill   PaymentBillRef
-	Cash   decimal.Decimal
-	// Settled (Dilunasi) is Cash, plus Potongan once a payment takes it.
+	LineNo   int32
+	Bill     PaymentBillRef
+	Cash     decimal.Decimal
+	Discount decimal.Decimal
+	// Settled (Dilunasi) is Cash + Discount.
 	Settled decimal.Decimal
 }
 
@@ -115,11 +143,14 @@ type VendorPaymentPage struct {
 }
 
 // VendorPaymentFormOptions is what a Vendor Payment form may choose: the Base Currency, the Vendors
-// that are active or still owed, and the active Cash Accounts, ordered by code.
+// that are active or still owed, the active Cash Accounts, and for Biaya transfer the Accounts it may
+// be booked to and the active Cost Centers, each ordered by code.
 type VendorPaymentFormOptions struct {
 	Currency     finance.Currency
 	Vendors      []VendorRef
 	CashAccounts []finance.CashAccountRef
+	FeeAccounts  []finance.AccountRef
+	CostCenters  []core.CostCenterRef
 }
 
 // VendorPaymentFilterOptions is what the Vendor Payment list may filter by: every Vendor and every
@@ -155,6 +186,7 @@ func (s *service) CreateVendorPayment(ctx context.Context, by uuid.UUID, draft V
 			ExchangeRate:  currency.ExchangeRate,
 			Now:           s.now(),
 			By:            by,
+			FeeAccountID:  optionalID(draft.Fee.AccountID), FeeAmount: nullDecimal(draft.Fee.Amount), FeeCostCenterID: draft.Fee.CostCenterID,
 		})
 		if err != nil {
 			return fmt.Errorf("insert vendor payment: %w", err)
@@ -182,6 +214,7 @@ func (s *service) UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid
 		rows, err := q.UpdateVendorPayment(ctx, store.UpdateVendorPaymentParams{
 			ID: id, Version: w.Version, VendorID: draft.VendorID, CashAccountID: draft.CashAccountID, DocumentDate: draft.DocumentDate,
 			Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes), Now: w.At, By: w.By,
+			FeeAccountID: optionalID(draft.Fee.AccountID), FeeAmount: nullDecimal(draft.Fee.Amount), FeeCostCenterID: draft.Fee.CostCenterID,
 		})
 		if err != nil || rows != 1 {
 			// The lifecycle reads any row count but one as a version conflict.
@@ -202,6 +235,7 @@ func insertVendorAllocations(ctx context.Context, q *store.Queries, id uuid.UUID
 			LineNo:          int32(i + 1), //nolint:gosec // a draft holds far fewer allocations than int32.
 			ApBillID:        a.APBillID,
 			Cash:            a.Cash,
+			Discount:        a.Discount,
 		}); err != nil {
 			return fmt.Errorf("insert vendor payment allocation %d: %w", i+1, err)
 		}
@@ -261,16 +295,54 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 			fields = append(fields, core.FieldError{Field: at("ap_bill_id"), Message: "tagihan ini sudah ada di dokumen ini"})
 		}
 		seen[a.APBillID] = true
-		if amount := finance.AmountFieldErrors(at("cash"), a.Cash, currency); len(amount) > 0 {
-			fields = append(fields, amount...)
-		} else if a.Cash.IsZero() {
-			fields = append(fields, core.FieldError{Field: at("cash"), Message: "harus lebih dari 0"})
+		cash := finance.AmountFieldErrors(at("cash"), a.Cash, currency)
+		discount := finance.AmountFieldErrors(at("discount"), a.Discount, currency)
+		if len(cash) == 0 && len(discount) == 0 && a.Cash.IsZero() && a.Discount.IsZero() {
+			cash = []core.FieldError{{Field: at("cash"), Message: "harus lebih dari 0 bila tanpa Potongan"}}
 		}
+		fields = append(append(fields, cash...), discount...)
 	}
-	if len(fields) > 0 {
+	feeFields, err := s.checkFee(ctx, tx, draft, currency)
+	if err != nil {
+		return err
+	}
+	if fields = append(fields, feeFields...); len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}
 	}
 	return nil
+}
+
+// checkFee is what the Biaya transfer of a draft must satisfy to be saved at all: what any
+// transfer fee must, and Tunai to go with it.
+func (s *service) checkFee(ctx context.Context, tx pgx.Tx, draft *VendorPaymentDraft, currency finance.Currency) ([]core.FieldError, error) {
+	fee := draft.Fee
+	if fee.isEmpty() {
+		return nil, nil
+	}
+	fields, err := s.finance.TransferFeeErrors(ctx, tx, finance.TransferFee{
+		AccountID: fee.AccountID, Amount: fee.Amount, CostCenterID: fee.CostCenterID,
+	}, currency)
+	if err != nil {
+		return nil, err
+	}
+	if !core.HasFieldError(fields, "fee_amount") && !slices.ContainsFunc(draft.Allocations, func(a VendorAllocationInput) bool { return a.Cash.IsPositive() }) {
+		fields = append(fields, core.FieldError{Field: "fee_amount", Message: "Biaya transfer mensyaratkan Total Tunai lebih dari 0"})
+	}
+	return fields, nil
+}
+
+func optionalID(id uuid.UUID) *uuid.UUID {
+	if id == uuid.Nil {
+		return nil
+	}
+	return &id
+}
+
+func nullDecimal(d *decimal.Decimal) decimal.NullDecimal {
+	if d == nil {
+		return decimal.NullDecimal{}
+	}
+	return decimal.NewNullDecimal(*d)
 }
 
 func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPayment, error) {
@@ -310,14 +382,18 @@ func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPaymen
 		return VendorPayment{}, fmt.Errorf("vendor payment %s: %w", id, finance.ErrCashAccountNotFound)
 	}
 	allocations := make([]VendorPaymentAllocation, 0, len(rows))
-	total := decimal.Zero
+	total, totalDiscount := decimal.Zero, decimal.Zero
 	for _, a := range rows {
 		allocations = append(allocations, VendorPaymentAllocation{
 			LineNo: a.LineNo,
 			Bill:   PaymentBillRef{ID: a.ApBillID, Number: a.BillNumber, VendorBillNumber: a.VendorBillNumber, PostingDate: a.PostingDate, DueDate: a.DueDate},
-			Cash:   a.Cash, Settled: a.Settled,
+			Cash:   a.Cash, Discount: a.Discount, Settled: a.Settled,
 		})
-		total = total.Add(a.Cash)
+		total, totalDiscount = total.Add(a.Cash), totalDiscount.Add(a.Discount)
+	}
+	fee, err := s.vendorPaymentFee(ctx, row)
+	if err != nil {
+		return VendorPayment{}, err
 	}
 	bankName, number, holder := row.CurrentBankName, row.CurrentBankAccountNumber, row.CurrentBankAccountHolder
 	if row.Status != string(finance.DocumentDraft) {
@@ -328,23 +404,46 @@ func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPaymen
 		bank = &VendorBankAccount{BankName: *bankName, AccountNumber: *number, AccountHolder: *holder}
 	}
 	return VendorPayment{
-		ID:           row.ID,
-		DraftCode:    row.DraftCode,
-		Number:       row.Number,
-		Status:       finance.DocumentStatus(row.Status),
-		Vendor:       VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
-		VendorBank:   bank,
-		CashAccount:  cashAccount,
-		DocumentDate: row.DocumentDate,
-		Reference:    db.TextOf(row.Reference),
-		Notes:        db.TextOf(row.Notes),
-		Currency:     currency,
-		ExchangeRate: row.ExchangeRate,
-		Allocations:  allocations,
-		TotalCash:    total,
-		Version:      row.Version,
-		Trail:        trail,
+		ID:            row.ID,
+		DraftCode:     row.DraftCode,
+		Number:        row.Number,
+		Status:        finance.DocumentStatus(row.Status),
+		Vendor:        VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
+		VendorBank:    bank,
+		CashAccount:   cashAccount,
+		DocumentDate:  row.DocumentDate,
+		Reference:     db.TextOf(row.Reference),
+		Notes:         db.TextOf(row.Notes),
+		Currency:      currency,
+		ExchangeRate:  row.ExchangeRate,
+		Allocations:   allocations,
+		TotalCash:     total,
+		TotalDiscount: totalDiscount,
+		Fee:           fee,
+		Version:       row.Version,
+		Trail:         trail,
 	}, nil
+}
+
+// vendorPaymentFee is the Biaya transfer of row, nil for none.
+func (s *service) vendorPaymentFee(ctx context.Context, row store.GetVendorPaymentRow) (*VendorPaymentFee, error) {
+	if row.FeeAccountID == nil {
+		return nil, nil
+	}
+	accounts, err := s.finance.PostingAccountRefs(ctx, []uuid.UUID{*row.FeeAccountID})
+	if err != nil {
+		return nil, fmt.Errorf("resolve the fee account of vendor payment %s: %w", row.ID, err)
+	}
+	fee := &VendorPaymentFee{Account: accounts[*row.FeeAccountID].AccountRef, Amount: row.FeeAmount.Decimal}
+	if row.FeeCostCenterID != nil {
+		centers, err := s.core.CostCenterRefs(ctx, []uuid.UUID{*row.FeeCostCenterID})
+		if err != nil {
+			return nil, fmt.Errorf("resolve the fee cost center of vendor payment %s: %w", row.ID, err)
+		}
+		center := centers[*row.FeeCostCenterID]
+		fee.CostCenter = &center
+	}
+	return fee, nil
 }
 
 func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error) {
@@ -425,7 +524,18 @@ func (s *service) VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFo
 	if err != nil {
 		return VendorPaymentFormOptions{}, fmt.Errorf("list active cash accounts: %w", err)
 	}
-	options := VendorPaymentFormOptions{Currency: currency, Vendors: make([]VendorRef, 0, len(vendors)), CashAccounts: cashAccounts}
+	feeAccounts, err := s.finance.FeeAccounts(ctx)
+	if err != nil {
+		return VendorPaymentFormOptions{}, err
+	}
+	costCenters, err := s.core.ActiveCostCenters(ctx)
+	if err != nil {
+		return VendorPaymentFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
+	}
+	options := VendorPaymentFormOptions{
+		Currency: currency, Vendors: make([]VendorRef, 0, len(vendors)), CashAccounts: cashAccounts,
+		FeeAccounts: feeAccounts, CostCenters: costCenters,
+	}
 	for _, row := range vendors {
 		options.Vendors = append(options.Vendors, VendorRef(row))
 	}
