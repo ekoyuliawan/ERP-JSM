@@ -33,11 +33,12 @@ WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
 -- name: LockAPBillsForWithholding :many
 -- Locked in id order, the order a Vendor Payment locks bills in, so the two cannot deadlock. A bill
 -- locked here cannot be voided until the recording commits, and a void under way is waited for.
+-- FOR NO KEY UPDATE, as LockOpenBills: saving a draft payment that names the bill is not held up.
 SELECT id, vendor_id, status, total_pph23, withholding_certificate_number
 FROM prc_ap_bills
 WHERE id = ANY(@ids::uuid[]) AND kind = 'AP_BILL'
 ORDER BY id
-FOR UPDATE;
+FOR NO KEY UPDATE;
 
 -- name: RecordAPBillWithholdingCertificates :execrows
 -- Outside the version and updated_at: a Bukti Potong is a tax note on the bill, not a change of it.

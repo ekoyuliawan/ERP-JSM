@@ -94,7 +94,17 @@ function serve(initial: VendorWithholding[]) {
       return new HttpResponse(null, { status: 204 });
     }),
     http.post('/api/v1/vendor-withholding-certificates/cancel', async ({ request }) => {
-      served.cancelled.push(await request.json());
+      const body = await request.json();
+      served.cancelled.push(body);
+      held = held.map((w) => {
+        if (!body.ap_bill_ids.includes(w.ap_bill_id)) {
+          return w;
+        }
+        const pending = { ...w };
+        delete pending.certificate_number;
+        delete pending.certificate_date;
+        return pending;
+      });
       return new HttpResponse(null, { status: 204 });
     }),
   ];
@@ -208,6 +218,7 @@ describe('Bukti Potong Vendor', () => {
     expect(recordButton()).toBeDisabled();
     // Cancelling is for recorded ones only.
     expect(cancelButton()).toBeDisabled();
+    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
   });
 
   it('membatalkan pencatatan sesudah konfirmasi', async () => {
@@ -222,6 +233,66 @@ describe('Bukti Potong Vendor', () => {
 
     expect(await screen.findByText(text.cancelled(1))).toBeInTheDocument();
     expect(served.cancelled).toEqual([{ ap_bill_ids: [done.ap_bill_id] }]);
+    await waitFor(() => {
+      expect(screen.queryByText('2600001234')).not.toBeInTheDocument();
+    });
+  });
+
+  it('mundur satu halaman saat pencatatan mengosongkan halaman terakhir dari filter', async () => {
+    const { served, handlers } = serve([first]);
+    server.use(signedInAs(admin), ...handlers);
+    server.use(
+      http.get('/api/v1/vendor-withholding-certificates', ({ request, response }) => {
+        served.lists.push(new URL(request.url).searchParams);
+        return response(200).json({
+          items: served.recorded.length === 0 ? [first] : [],
+          total: served.recorded.length === 0 ? 51 : 50,
+          total_base: '1000000',
+          total_pph23: '20000',
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/purchasing/withholding-certificates?state=pending&page=2');
+    await screen.findByText(text.total(51));
+
+    await tick(user, first);
+    await user.click(recordButton());
+    const dialog = within(await screen.findByRole('dialog', { name: text.record }));
+    await user.type(dialog.getByRole('textbox', { name: text.numberLabel }), '2600009999');
+    await user.click(dialog.getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(served.lists.at(-1)?.get('page')).toBe('1');
+    });
+    expect(screen.getByText(text.recordSucceeded(1))).toBeInTheDocument();
+  });
+
+  it('memuat ulang daftar sesudah server menolak', async () => {
+    const { user, served } = await openAs();
+    server.use(
+      http.post('/api/v1/vendor-withholding-certificates/record', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'ap_bill_ids', message: 'semua harus tagihan satu Vendor' }],
+        }),
+      ),
+    );
+    await screen.findByText(text.total(4));
+    await tick(user, first);
+    await user.click(recordButton());
+    const dialog = within(await screen.findByRole('dialog', { name: text.record }));
+    await user.type(dialog.getByRole('textbox', { name: text.numberLabel }), '2600009999');
+    const asked = served.lists.length;
+    await user.click(dialog.getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(served.lists.length).toBeGreaterThan(asked);
+    });
   });
 
   it('menampilkan penolakan server di dialog tanpa menghilangkan isian', async () => {

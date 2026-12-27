@@ -34,6 +34,7 @@ export function useVendorWithholdings(search: VendorWithholdingSearch, enabled: 
   });
 }
 
+/** Also after a refusal: it says the list shown is no longer what is stored. */
 function useReloadVendorWithholdings() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.vendorWithholdings.all });
@@ -48,7 +49,7 @@ export function useRecordVendorWithholding() {
         'catat Bukti Potong Vendor',
       );
     },
-    onSuccess: reload,
+    onSettled: reload,
   });
 }
 
@@ -63,6 +64,6 @@ export function useCancelVendorWithholding() {
         'batalkan pencatatan Bukti Potong Vendor',
       );
     },
-    onSuccess: reload,
+    onSettled: reload,
   });
 }

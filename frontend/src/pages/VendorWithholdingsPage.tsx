@@ -162,7 +162,7 @@ function VendorWithholdings() {
   const navigate = route.useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
   const [recording, setRecording] = useState(false);
-  const [recorded, setRecorded] = useState(0);
+  const [recordedCount, setRecordedCount] = useState(0);
   const rangeValid = isVendorWithholdingRangeValid(search);
   const range = vendorWithholdingRange(search);
   const query = useVendorWithholdings(search, rangeValid);
@@ -177,7 +177,7 @@ function VendorWithholdings() {
 
   // What the last action said, cleared once the User moves on.
   const forget = () => {
-    setRecorded(0);
+    setRecordedCount(0);
     if (cancel.isSuccess) {
       cancel.reset();
     }
@@ -190,6 +190,18 @@ function VendorWithholdings() {
   };
   const onFilter = (change: Partial<VendorWithholdingSearch>) => {
     onSearch({ ...change, page: 1 });
+  };
+  // Rows recorded or cancelled leave a filter by state; a last page they empty is stepped back from.
+  const stepBack = (changed: number) => {
+    const before = (search.page - 1) * vendorWithholdingPageSize;
+    if (search.state !== 'all' && search.page > 1 && (query.data?.total ?? 0) - changed <= before) {
+      // Saved, though the dialog that recorded it has not closed yet: nothing to ask about.
+      void navigate({
+        search: (prev) => ({ ...prev, page: search.page - 1 }),
+        replace: true,
+        ignoreBlocker: true,
+      });
+    }
   };
   const canUpdate = me.data !== undefined && can(me.data, 'vendor_withholding_certificate.update');
   // Only the rows of this page are known, and only they can be ticked.
@@ -207,6 +219,7 @@ function VendorWithholdings() {
     <>
       {!none && <span>{text.selectedCount(chosen.length)}</span>}
       {!oneVendor && noneRecorded && <span>{text.oneVendor}</span>}
+      {!allRecorded && !noneRecorded && <span>{text.mixedState}</span>}
       <ExcelExportButton
         download={() => exportVendorWithholdings(vendorWithholdingFilterQuery(search))}
         disabled={!rangeValid}
@@ -223,6 +236,7 @@ function VendorWithholdings() {
               forget();
               await cancel.mutateAsync(chosen.map(({ ap_bill_id }) => ap_bill_id));
               setSelected([]);
+              stepBack(chosen.length);
             }}
             disabled={none || !allRecorded}
           >
@@ -312,7 +326,7 @@ function VendorWithholdings() {
             title={text.invalidRange}
           />
         )}
-        {recorded > 0 && <SuccessMessage message={text.recordSucceeded(recorded)} />}
+        {recordedCount > 0 && <SuccessMessage message={text.recordSucceeded(recordedCount)} />}
         <CancelOutcome
           cancel={cancel}
           success={text.cancelled}
@@ -372,7 +386,8 @@ function VendorWithholdings() {
           }}
           onRecorded={(ids) => {
             setSelected([]);
-            setRecorded(ids.length);
+            setRecordedCount(ids.length);
+            stepBack(ids.length);
           }}
         />
       )}

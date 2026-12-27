@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
 	"strings"
 	"time"
 
@@ -171,7 +170,7 @@ func (s *service) changeVendorWithholding(
 	refuse func([]store.LockAPBillsForWithholdingRow) string,
 	change func(q *store.Queries, ids []uuid.UUID) (int64, error),
 ) error {
-	ids := slices.Compact(slices.SortedFunc(slices.Values(billIDs), func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }))
+	ids := core.DistinctIDs(billIDs)
 	switch {
 	case len(ids) == 0:
 		return core.InvalidField("ap_bill_ids", "pilih minimal satu tagihan")

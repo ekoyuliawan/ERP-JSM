@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	openapi_types "github.com/oapi-codegen/runtime/types"
@@ -118,7 +119,18 @@ func (s *Server) ExportVendorWithholdings(ctx context.Context, request gen.Expor
 	if err != nil {
 		return nil, err
 	}
-	header, err := s.newReportHeader(ctx, "Bukti Potong Vendor", vendorWithholdingPeriod(from, to, params.Recorded), nil)
+	period := vendorWithholdingPeriod(from, to, params.Recorded)
+	if params.VendorId != nil {
+		// A total of one Vendor must not be read as the total of the range.
+		vendors, err := s.procurement.AllVendors(ctx)
+		if err != nil {
+			return nil, err
+		}
+		if i := slices.IndexFunc(vendors, func(v procurement.VendorRef) bool { return v.ID == *params.VendorId }); i >= 0 {
+			period += ", Vendor " + vendors[i].Code + " " + vendors[i].Name
+		}
+	}
+	header, err := s.newReportHeader(ctx, "Bukti Potong Vendor", period, nil)
 	if err != nil {
 		return nil, err
 	}

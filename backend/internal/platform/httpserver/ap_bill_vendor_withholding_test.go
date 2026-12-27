@@ -1,11 +1,13 @@
 package httpserver_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/shopspring/decimal"
 )
@@ -132,8 +134,9 @@ func TestVendorWithholdingsListThePostedAPBillsThatWithholdPPh23(t *testing.T) {
 	if len(page.Items) != 1 || page.Total != 2 || page.TotalPPh23 != "40000" {
 		t.Errorf("page 2 = %d rows of %d, pph23 %s, want 1 of 2 and 40000", len(page.Items), page.Total, page.TotalPPh23)
 	}
-	if got := w.withholdings(t, "vendor_id="+w.person.ID).lines(); len(got) != 1 || !strings.HasPrefix(got[0], "BUDI ") {
-		t.Errorf("of BUDI = %q, want his row alone", got)
+	of := w.withholdings(t, "vendor_id="+w.person.ID)
+	if got := of.lines(); len(got) != 1 || !strings.HasPrefix(got[0], "BUDI ") || of.Total != 1 || of.TotalBase != "500000" || of.TotalPPh23 != "20000" {
+		t.Errorf("of BUDI = %q with totals %d, %s, %s, want their row alone and 1, 500000, 20000", got, of.Total, of.TotalBase, of.TotalPPh23)
 	}
 
 	// The month's PPh 23 is what its bills credited to Utang PPh 23, less what was voided in it.
@@ -239,6 +242,32 @@ func TestVoidingAnAPBillIsRefusedWhileItsVendorWithholdingCertificateIsRecorded(
 	apBills.mustVoid(t, w.srv.URL, w.admin, bill.ID, bill.Version, "2026-03-31", "salah")
 }
 
+// A draft that names a bill takes a key share of it, which a tax note must not wait for.
+func TestRecordingAVendorWithholdingCertificateDoesNotWaitForADraftNamingTheBill(t *testing.T) {
+	w := newWithheldWorld(t)
+	bill := w.withheldBill(t, w.pkp, "INV-1", "2026-03-10", "1000000")
+	tx, err := w.Pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(context.Background()) }()
+	if _, err := tx.Exec(t.Context(), "SELECT 1 FROM prc_ap_bills WHERE id = $1 FOR KEY SHARE", bill.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	recorded := make(chan response, 1)
+	go func() { recorded <- recordVendorWithholding(t, w.srv.URL, w.admin, "BP-001", "2026-03-31", bill.ID) }()
+
+	select {
+	case res := <-recorded:
+		wantNoContent(t, res)
+	case <-time.After(5 * time.Second):
+		_ = tx.Rollback(context.Background())
+		<-recorded
+		t.Fatal("record waited for the key share of the bill")
+	}
+}
+
 func TestTheVendorWithholdingExportHoldsWhatTheScreenShows(t *testing.T) {
 	w := newWithheldWorld(t)
 	first := w.withheldBill(t, w.pkp, "INV-1", "2026-03-10", "1000000")
@@ -265,6 +294,14 @@ func TestTheVendorWithholdingExportHoldsWhatTheScreenShows(t *testing.T) {
 	}
 	if sheet.filename != "Bukti-Potong-Vendor_2026-03-01_2026-03-31.xlsx" {
 		t.Errorf("filename = %s", sheet.filename)
+	}
+	// Narrowed to one Vendor, the file holds theirs alone and its heading names them.
+	ofOne := mustExport(t, w.srv.URL, w.admin, "vendor-withholding-certificates/export?"+query+"&vendor_id="+w.person.ID)
+	if got, want := ofOne.table(t), []string{want[0], want[1], "Total |  |  |  | 500,000.00 | 20,000.00"}; !slices.Equal(got, want) {
+		t.Errorf("table of one Vendor = %q, want %q", got, want)
+	}
+	if kop, period := ofOne.kop(t), "1 Maret 2026 s.d. 31 Maret 2026, Vendor BUDI "+second.Vendor.Name; !slices.Contains(kop, period) {
+		t.Errorf("kop = %q, want %q", kop, period)
 	}
 	// Narrowed to those not made yet, the file and its heading say so.
 	pending := mustExport(t, w.srv.URL, w.admin, "vendor-withholding-certificates/export?recorded=false")

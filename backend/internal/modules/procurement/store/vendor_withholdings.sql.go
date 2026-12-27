@@ -129,7 +129,7 @@ SELECT id, vendor_id, status, total_pph23, withholding_certificate_number
 FROM prc_ap_bills
 WHERE id = ANY($1::uuid[]) AND kind = 'AP_BILL'
 ORDER BY id
-FOR UPDATE
+FOR NO KEY UPDATE
 `
 
 type LockAPBillsForWithholdingRow struct {
@@ -142,6 +142,7 @@ type LockAPBillsForWithholdingRow struct {
 
 // Locked in id order, the order a Vendor Payment locks bills in, so the two cannot deadlock. A bill
 // locked here cannot be voided until the recording commits, and a void under way is waited for.
+// FOR NO KEY UPDATE, as LockOpenBills: saving a draft payment that names the bill is not held up.
 func (q *Queries) LockAPBillsForWithholding(ctx context.Context, ids []uuid.UUID) ([]LockAPBillsForWithholdingRow, error) {
 	rows, err := q.db.Query(ctx, lockAPBillsForWithholding, ids)
 	if err != nil {

@@ -392,7 +392,7 @@ func (s *service) CancelWithholdingReceipt(ctx context.Context, ids []uuid.UUID)
 func (s *service) changeReceipt(ctx context.Context, ids []uuid.UUID, from WithholdingCertificateStatus, fromLabel string,
 	change func(ctx context.Context, q *store.Queries, ids []uuid.UUID) (int64, error), onePayer bool,
 ) ([]WithholdingCertificate, error) {
-	ids = slices.Compact(slices.SortedFunc(slices.Values(ids), func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) }))
+	ids = core.DistinctIDs(ids)
 	if len(ids) == 0 {
 		return nil, &core.ValidationError{Fields: []core.FieldError{{Field: "certificate_ids", Message: "pilih minimal satu Bukti Potong"}}}
 	}

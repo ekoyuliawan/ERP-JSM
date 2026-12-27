@@ -2007,6 +2007,7 @@ export const messages = {
     cancelRecord: 'Batalkan pencatatan',
     selectedCount: (count: number) => `${String(count)} dipilih`,
     oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
+    mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
     selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,
     cancelConfirm: (count: number) =>
       `Menghapus nomor dan tanggal Bukti Potong dari ${String(count)} tagihan; keadaannya kembali Belum dibuat.`,
