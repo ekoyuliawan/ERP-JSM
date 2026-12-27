@@ -1,5 +1,5 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Typography, type TableColumnsType } from 'antd';
+import { Alert, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
@@ -178,8 +178,7 @@ function lineColumns(minorUnit: number): TableColumnsType<APBillLine> {
         <LineTax line={line} text={text} minorUnit={minorUnit}>
           {isPositive(line.pph23_amount) && (
             <LineNote figure>
-              <Typography.Text type="secondary">{text.pph23Label}</Typography.Text>{' '}
-              <span>{money(line.pph23_amount)}</span>
+              <span>{text.pph23Label}</span> <span>{money(line.pph23_amount)}</span>
             </LineNote>
           )}
         </LineTax>
