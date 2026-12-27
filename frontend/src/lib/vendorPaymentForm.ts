@@ -72,7 +72,7 @@ export function hasFee(
 export function vendorPaymentSchema(currency: Currency) {
   const line = z
     .object({
-      bill_kind: z.enum(['AP_BILL', 'OPENING_PAYABLE']),
+      bill_kind: z.enum(['AP_BILL', 'VENDOR_DEPOSIT', 'OPENING_PAYABLE']),
       bill_id: z.string().min(1, { error: text.billRequired }),
       number: z.string(),
       due_date: z.string(),
@@ -208,18 +208,28 @@ export function totalCash(lines: readonly VendorPaymentLineValues[]): string {
   return sumAmounts(lines.map(({ cash }) => parseAmount(cash) ?? '0'));
 }
 
+/** What of a Tagihan Vendor or Uang Muka Vendor a payment opened from it reads. */
+export type PayableDocument = Pick<
+  APBill,
+  'id' | 'vendor' | 'status' | 'number' | 'draft_code' | 'posting_date' | 'settlement'
+>;
+
+/** What a payment says of the document it is opened from, by that document's kind. */
+export type SourceText = typeof text.depositSource;
+
 /** Whether a bill has something left to pay: only a posted one carries a settlement. */
-export function stillPayable(bill: APBill): boolean {
+export function stillPayable(bill: Pick<APBill, 'settlement'>): boolean {
   return isPositive(bill.settlement?.outstanding ?? '0');
 }
 
 /**
- * What a new Pembayaran Vendor opened from the Tagihan Vendor `bill` starts with: its Vendor, while
+ * What a new Pembayaran Vendor opened from the document `bill` starts with: its Vendor, while
  * the form `offered` has it, and the bill's line while it is among the Vendor's `open` bills of
  * `today`. `notice` says what of the bill was filled in, or why it is not on it.
  */
 export function vendorPaymentFrom(
-  bill: APBill,
+  bill: PayableDocument,
+  source: SourceText,
   offered: readonly { id: string }[],
   open: readonly OpenBill[],
   today: string,
@@ -235,39 +245,39 @@ export function vendorPaymentFrom(
     },
     notice:
       chosen === undefined
-        ? { filled: false, message: whyLeftOut(bill, today) }
+        ? { filled: false, message: whyLeftOut(bill, source, today) }
         : {
             filled: true,
-            message: filledMessage(chosen, minorUnit),
+            message: filledMessage(chosen, source, minorUnit),
           },
   };
 }
 
-function filledMessage(bill: OpenBill, minorUnit: number): string {
+function filledMessage(bill: OpenBill, source: SourceText, minorUnit: number): string {
   const outstanding = formatAmount(bill.outstanding, minorUnit);
   return isPositive(bill.discount)
-    ? text.sourceFilledWithDiscount(
+    ? source.sourceFilledWithDiscount(
         bill.number,
         outstanding,
         formatAmount(bill.discount, minorUnit),
       )
-    : text.sourceFilled(bill.number, outstanding);
+    : source.sourceFilled(bill.number, outstanding);
 }
 
-/** Why a Tagihan Vendor cannot go on a Pembayaran Vendor dated `today`. */
-function whyLeftOut(bill: APBill, today: string): string {
+/** Why the document cannot go on a Pembayaran Vendor dated `today`. */
+function whyLeftOut(bill: PayableDocument, source: SourceText, today: string): string {
   const number = bill.number ?? bill.draft_code;
   if (bill.status === 'VOIDED') {
-    return text.sourceVoided(number);
+    return source.sourceVoided(number);
   }
   if (bill.status !== 'POSTED') {
-    return text.sourceNotPosted(number);
+    return source.sourceNotPosted(number);
   }
   if (stillPayable(bill) && bill.posting_date > today) {
-    return text.sourceDatedAhead(number, formatDate(bill.posting_date));
+    return source.sourceDatedAhead(number, formatDate(bill.posting_date));
   }
   // Also one paid off between the two reads, which still says it is owed.
-  return text.sourcePaid(number);
+  return source.sourcePaid(number);
 }
 
 export function vendorPaymentValues(document: VendorPayment): VendorPaymentValues {

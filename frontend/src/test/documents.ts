@@ -18,6 +18,7 @@ import type {
   OpeningPayable,
   OpeningReceivable,
   SalesInvoice,
+  VendorDeposit,
   VendorPayment,
 } from '../lib/api/client';
 import { admin } from './auth';
@@ -38,6 +39,7 @@ import {
   ppn12,
   ppnIn,
   ppnOut,
+  purchaseDeposit,
   receivables,
   rent,
   revenue,
@@ -455,6 +457,75 @@ export const apBill = documentFixtures<APBill>({
         side: 'CREDIT' as const,
         amount: bill.net_payable,
         memo: bill.vendor_bill_number,
+      },
+    ],
+  }),
+});
+
+/**
+ * The advance PT Mitra Teknik asks before its maintenance, taxed like apBill (spec #436). Posting
+ * debits Uang Muka Pembelian and PPN Masukan, and credits Utang PPh 23 and Utang Usaha.
+ */
+export const vendorDeposit = documentFixtures<VendorDeposit>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000b401',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    vendor: mitra,
+    vendor_bill_number: 'DP/2026/007',
+    bill_date: '2026-03-10',
+    posting_date: '2026-03-12',
+    due_date: '2026-04-09',
+    currency: idr,
+    exchange_rate: '1',
+    description: 'Uang muka jasa pemeliharaan',
+    amount: '10000000',
+    tax_code: ppn12,
+    dpp_amount: '9166667',
+    ppn_amount: '1100000',
+    pph23_amount: '200000',
+    ppn_computed: '1100000',
+    pph23_computed: '200000',
+    ppn_overridden: false,
+    pph23_overridden: false,
+    ppn_creditable: true,
+    total: '11100000',
+    net_payable: '10900000',
+    billed_vendor: {
+      name: 'PT Mitra Teknik',
+      vendor_type: 'COMPANY',
+      npwp: '0098765432101000',
+      is_pkp: true,
+      payment_term: { net_days: 30 },
+    },
+    duplicates: [],
+    version: 3,
+    trail: draftTrail('2026-03-10'),
+  },
+  sourceType: 'VENDOR_DEPOSIT',
+  number: 'UMV/2026/03/0001',
+  submittedAt: '2026-03-12T02:00:00Z',
+  postedAt: '2026-03-13T02:00:00Z',
+  voidedAt: '2026-04-02T02:00:00Z',
+  voidDate: '2026-04-02',
+  voidReason: 'Salah input',
+  entryOf: (deposit) => ({
+    entry_date: deposit.posting_date,
+    description: `Uang Muka Vendor ${deposit.number ?? ''} - ${deposit.billed_vendor.name}`,
+    lines: [
+      {
+        account: purchaseDeposit,
+        side: 'DEBIT' as const,
+        amount: deposit.amount,
+        memo: deposit.description,
+      },
+      { account: ppnIn, side: 'DEBIT' as const, amount: deposit.ppn_amount },
+      { account: pph23Payable, side: 'CREDIT' as const, amount: deposit.pph23_amount },
+      {
+        account: payables,
+        side: 'CREDIT' as const,
+        amount: deposit.net_payable,
+        memo: deposit.vendor_bill_number,
       },
     ],
   }),

@@ -51,7 +51,11 @@ describe('Detail Tagihan Vendor', () => {
 
   it('memperingatkan nomor tagihan yang sama dengan tautan ke tagihan lainnya', async () => {
     const other = '0190f1d2-0000-7000-8000-00000000b009';
-    open(apBill.draft({ duplicates: [{ id: other, draft_code: 'DRAFT-0009', status: 'DRAFT' }] }));
+    open(
+      apBill.draft({
+        duplicates: [{ id: other, draft_code: 'DRAFT-0009', status: 'DRAFT', kind: 'AP_BILL' }],
+      }),
+    );
 
     const alert = await screen.findByRole('alert');
 

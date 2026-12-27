@@ -1,8 +1,8 @@
 import { Button, Checkbox, Flex, Input, Typography, theme } from 'antd';
-import { type Control, Controller, type FieldPath, useWatch } from 'react-hook-form';
+import { type Control, Controller, type FieldPath, type FieldValues } from 'react-hook-form';
 
-import { type APBillValues, heldTax, typedTax } from '../lib/apBillForm';
-import { lineAt, linePath } from '../lib/documentForm';
+import { type TaxField as TaxName, type TaxedLine, heldTax, typedTax } from '../lib/billForm';
+import { linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount } from '../lib/money';
 import { FormField } from './FormField';
@@ -11,16 +11,47 @@ import { SettledWarning } from './SettledWarning';
 const text = messages.apBills;
 const { inLine } = messages.documentForm;
 
+interface TaxValues {
+  ppn_amount: string | null;
+  pph23_amount: string | null;
+  ppn_creditable: boolean;
+}
+
+/** A form as only its taxes: of one value, or of each of its lines. */
+interface TaxFormValues extends TaxValues {
+  lines: TaxValues[];
+}
+
+/**
+ * The control of a form that holds taxes, seen as only those fields, so one component can draw
+ * them. Like moneyHeaderControl, it only reads and writes those fields by path.
+ */
+export function taxControl<Values extends FieldValues>(
+  control: Control<Values>,
+): Control<TaxFormValues> {
+  return control as unknown as Control<TaxFormValues>;
+}
+
+/** A tax's name in the form, on line `index` or, without one, on the one value. */
+export function taxPath<Name extends keyof TaxValues>(index: number | undefined, field: Name) {
+  return index === undefined ? field : linePath(index, field);
+}
+
+/** A field's name as said of line `line`; as it is where there are no lines. */
+function named(label: string, line: number | undefined) {
+  return line === undefined ? label : inLine(label, line);
+}
+
 interface TaxFieldProps {
-  control: Control<APBillValues>;
-  name: FieldPath<APBillValues> & `lines.${number}.${'ppn_amount' | 'pph23_amount'}`;
+  control: Control<TaxFormValues>;
+  name: FieldPath<TaxFormValues> & (TaxName | `lines.${number}.${TaxName}`);
   /** What the User typed, while it still holds (heldTax); null shows the computation. */
   held: string | null;
   /** Said before the field takes what is typed, to hold it against the line as it is now. */
   onType: () => void;
   idPrefix: string;
-  /** The line's 1-based number. */
-  line: number;
+  /** The line's 1-based number; none where there are no lines. */
+  line: number | undefined;
   label: string;
   /** What the Kode Pajak gives the line, which the field holds until the User types another. */
   computed: string;
@@ -62,7 +93,7 @@ function TaxField({
           <Input
             ref={field.ref}
             variant="outlined"
-            aria-label={inLine(label, line)}
+            aria-label={named(label, line)}
             style={{ width: 'var(--ant-amount-column-width)', textAlign: 'right' }}
             inputMode="decimal"
             value={held ?? format(computed)}
@@ -92,7 +123,7 @@ function TaxField({
         <SettledWarning type="warning" message={isChanged ? differs(format(computed)) : null} />
       </div>
       {isChanged && (
-        <Button type="link" aria-label={inLine(restoreLabel, line)} onClick={onRestore}>
+        <Button type="link" aria-label={named(restoreLabel, line)} onClick={onRestore}>
           {restoreLabel}
         </Button>
       )}
@@ -101,10 +132,12 @@ function TaxField({
 }
 
 interface LineTaxFieldsProps {
-  control: Control<APBillValues>;
+  control: Control<TaxFormValues>;
   idPrefix: string;
-  /** The line's 0-based place in the form's lines. */
-  index: number;
+  /** The line's 0-based place in the form's lines; none where there are no lines. */
+  index?: number;
+  /** The priced value the taxes are of, as the form holds it now. */
+  values: TaxedLine;
   /** What the Kode Pajak gives the line; null while it has none or its amount is not known. */
   computed: { ppn: string; pph23: string } | null;
   /** Which of the two taxes the line's Kode Pajak bears. */
@@ -112,15 +145,16 @@ interface LineTaxFieldsProps {
   /** Whether the Vendor is a person, whose PPh is commonly 21 rather than 23. */
   isIndividual: boolean;
   minorUnit: number;
-  onRestore: (field: 'ppn_amount' | 'pph23_amount') => void;
-  onType: (field: 'ppn_amount' | 'pph23_amount') => void;
+  onRestore: (field: TaxName) => void;
+  onType: (field: TaxName) => void;
 }
 
-/** The taxes of a priced line, as the User may make them follow Faktur Pajak and Coretax. */
+/** The taxes of a priced value, as the User may make them follow Faktur Pajak and Coretax. */
 export function LineTaxFields({
   control,
   idPrefix,
   index,
+  values,
   computed,
   bears,
   isIndividual,
@@ -129,8 +163,7 @@ export function LineTaxFields({
   onType,
 }: LineTaxFieldsProps) {
   const { token } = theme.useToken();
-  const line = index + 1;
-  const values = useWatch({ control, name: lineAt(index) });
+  const line = index === undefined ? undefined : index + 1;
   const held = {
     ppn: heldTax(values, 'ppn_amount'),
     pph23: heldTax(values, 'pph23_amount'),
@@ -143,7 +176,7 @@ export function LineTaxFields({
         <>
           <TaxField
             control={control}
-            name={linePath(index, 'ppn_amount')}
+            name={taxPath(index, 'ppn_amount')}
             held={held.ppn}
             onType={() => {
               onType('ppn_amount');
@@ -161,13 +194,13 @@ export function LineTaxFields({
           />
           <Controller
             control={control}
-            name={linePath(index, 'ppn_creditable')}
+            name={taxPath(index, 'ppn_creditable')}
             render={({ field }) => (
               <Checkbox
                 ref={field.ref}
                 checked={field.value}
                 style={{ lineHeight: `${String(token.controlHeight)}px` }}
-                aria-label={inLine(text.ppnCreditableLabel, line)}
+                aria-label={named(text.ppnCreditableLabel, line)}
                 onChange={(event) => {
                   field.onChange(event.target.checked);
                 }}
@@ -181,7 +214,7 @@ export function LineTaxFields({
       {computed !== null && bears.pph23 && (
         <TaxField
           control={control}
-          name={linePath(index, 'pph23_amount')}
+          name={taxPath(index, 'pph23_amount')}
           held={held.pph23}
           onType={() => {
             onType('pph23_amount');

@@ -1083,6 +1083,180 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-deposits': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Uang Muka Vendor berhalaman, tanggal pembukuan terbaru lebih dulu */
+    get: operations['listVendorDeposits'];
+    put?: never;
+    /**
+     * Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Mata uangnya Base Currency dengan kurs 1. Satu nilai, tanpa baris: DPP Nilai Lain, PPN, dan PPh 23 (dua kali tarif untuk Vendor tanpa NPWP) dihitung server. Kode Pajak ber-PPN ditolak bagi Vendor bukan PKP. No. tagihan Vendor yang sama dengan Draf lain, juga Draf Tagihan Vendor, diterima dan hanya diperingatkan. Error memakai field `description`, `amount`, `tax_code_id`, `ppn_amount`, `pph23_amount`.
+     */
+    post: operations['createVendorDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Uang Muka Vendor (mata uang, Vendor, Kode Pajak) */
+    get: operations['getVendorDepositFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak) */
+    get: operations['getVendorDepositFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Uang Muka Vendor beserta pajaknya */
+    get: operations['getVendorDeposit'];
+    /** Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking */
+    put: operations['updateVendorDeposit'];
+    post?: never;
+    /** Menghapus Uang Muka Vendor DRAFT, dengan optimistic locking */
+    delete: operations['deleteVendorDeposit'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Uang Muka Vendor DRAFT untuk diperiksa
+     * @description Sama seperti Tagihan Vendor: PPh 23 dihitung ulang, Vendor dan Termin dibekukan, lalu diperiksa Vendor aktif, Kode Pajak, nominal > 0, No. tagihan Vendor belum dipakai dokumen Pembelian yang diajukan atau diposting, pemetaan yang dibutuhkan (Uang Muka Pembelian, Utang Usaha, dan PPN Masukan atau Utang PPh 23 bila bernilai), dan seluruh aturan Posting Engine.
+     */
+    post: operations['submitVendorDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Uang Muka Vendor SUBMITTED ke buku besar
+     * @description Uang muka mendapat nomor `UMV/{YYYY}/{MM}/{SEQ:4}` menurut tanggal pembukuan, lalu Entri Jurnal pada tanggal pembukuan: Debit Uang Muka Pembelian (ditambah PPN bila tidak dikreditkan), Debit PPN Masukan, Kredit Utang PPh 23, Kredit Utang Usaha sebesar Utang ke Vendor.
+     */
+    post: operations['postVendorDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
+     * @description Sama seperti Tagihan Vendor: ditolak `DOCUMENT_SETTLED` selama dibayar Pembayaran Vendor POSTED, dan `WITHHOLDING_CERTIFICATE_ISSUED` selama Bukti Potongnya tercatat.
+     */
+    post: operations['voidVendorDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}/tax-invoice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Uang Muka Vendor POSTED
+     * @description Sama seperti Tagihan Vendor, dan pemanggil juga harus berizin `vendor_deposit.read`.
+     */
+    put: operations['recordVendorDepositTaxInvoice'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-deposits/{vendorDepositId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `vendor_deposit.submit` atau `vendor_deposit.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+     */
+    post: operations['returnVendorDepositToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-receivables': {
     parameters: {
       query?: never;
@@ -2042,7 +2216,7 @@ export interface paths {
     };
     /**
      * PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
-     * @description Satu baris per Tagihan Vendor POSTED yang memotong PPh 23, urut kode Vendor, tanggal pembukuan, lalu nomor. `total_base` dan `total_pph23` adalah jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini.
+     * @description Satu baris per Tagihan Vendor POSTED, dan per Uang Muka Vendor POSTED bagi yang juga berizin `vendor_deposit.read`, yang memotong PPh 23, urut kode Vendor, tanggal pembukuan, lalu nomor. `total_base` dan `total_pph23` adalah jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini.
      */
     get: operations['listVendorWithholdings'];
     put?: never;
@@ -2084,7 +2258,7 @@ export interface paths {
     put?: never;
     /**
      * Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
-     * @description Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum tercatat, atau semuanya ditolak (422). Selama tercatat, Void tagihannya ditolak. Tidak menjurnal dan tidak mengubah `version` tagihan.
+     * @description Uang Muka Vendor hanya dikenai pemanggil yang juga berizin `vendor_deposit.read`. Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum tercatat, atau semuanya ditolak (422). Selama tercatat, Void tagihannya ditolak. Tidak menjurnal dan tidak mengubah `version` tagihan.
      */
     post: operations['recordVendorWithholdingCertificate'];
     delete?: never;
@@ -3185,6 +3359,11 @@ export interface components {
       | 'ap_bill.submit'
       | 'ap_bill.post'
       | 'ap_bill.void'
+      | 'vendor_deposit.create'
+      | 'vendor_deposit.read'
+      | 'vendor_deposit.submit'
+      | 'vendor_deposit.post'
+      | 'vendor_deposit.void'
       | 'vendor_payment.create'
       | 'vendor_payment.read'
       | 'vendor_payment.submit'
@@ -3311,7 +3490,7 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
      * @enum {string}
      */
     AccountMappingCode:
@@ -3324,7 +3503,8 @@ export interface components {
       | 'AP_TRADE'
       | 'PPN_IN'
       | 'PPH23_PAYABLE'
-      | 'PURCHASE_DISCOUNT';
+      | 'PURCHASE_DISCOUNT'
+      | 'PURCHASE_DEPOSIT';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -4149,6 +4329,109 @@ export interface components {
       /** @description `version` dari Tagihan Vendor yang sedang diubah */
       version: number;
     };
+    /** @description Kepala yang sama dengan Tagihan Vendor dan satu nilai (ADR 0021). Akunnya dari Pemetaan Akun Uang Muka Pembelian. */
+    VendorDepositInput: {
+      /** Format: uuid */
+      vendor_id: string;
+      /** @description Nomor tagihan dari Vendor */
+      vendor_bill_number: string;
+      /**
+       * Format: date
+       * @description Tanggal tagihan Vendor, dasar jatuh tempo
+       */
+      bill_date: string;
+      /**
+       * Format: date
+       * @description Tanggal pembukuan; tidak lebih awal dari bill_date
+       */
+      posting_date: string;
+      /**
+       * Format: date
+       * @description Tidak boleh lebih awal dari bill_date
+       */
+      due_date: string;
+      notes?: string;
+      /** @description Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak */
+      tax_invoice_number?: string;
+      /**
+       * Format: date
+       * @description Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+       */
+      tax_invoice_date?: string;
+      /** @description Keterangan */
+      description: string;
+      /** @description Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan */
+      amount: components['schemas']['Decimal4'];
+      /**
+       * Format: uuid
+       * @description Kosong untuk uang muka tanpa PPN dan PPh 23
+       */
+      tax_code_id?: string;
+      /** @description PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah. */
+      ppn_amount?: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nominal, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah. */
+      pph23_amount?: components['schemas']['Decimal4'];
+      /** @description PPN yang tidak dapat dikreditkan menjadi bagian biaya uang mukanya. Bawaan true. */
+      ppn_creditable?: boolean;
+    };
+    UpdateVendorDepositRequest: components['schemas']['VendorDepositInput'] & {
+      /** @description `version` dari Uang Muka Vendor yang sedang diubah */
+      version: number;
+    };
+    VendorDeposit: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      vendor: components['schemas']['VendorRef'];
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      posting_date: string;
+      /** Format: date */
+      due_date: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      exchange_rate: components['schemas']['Decimal6'];
+      /** @description Nominal uang muka sebelum PPN */
+      amount: components['schemas']['Decimal4'];
+      description: string;
+      tax_code?: components['schemas']['TaxCodeRef'];
+      dpp_amount: components['schemas']['Decimal4'];
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang dipotong dari Vendor atas uang muka ini */
+      pph23_amount: components['schemas']['Decimal4'];
+      /** @description PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah */
+      ppn_computed: components['schemas']['Decimal4'];
+      pph23_computed: components['schemas']['Decimal4'];
+      /** @description ppn_amount diubah pengguna */
+      ppn_overridden: boolean;
+      pph23_overridden: boolean;
+      ppn_creditable: boolean;
+      /** @description Total tagihan = Nominal + PPN */
+      total: components['schemas']['Decimal4'];
+      /** @description Utang ke Vendor = Total tagihan - PPh 23 */
+      net_payable: components['schemas']['Decimal4'];
+      billed_vendor: components['schemas']['BilledVendor'];
+      tax_invoice?: components['schemas']['TaxInvoice'];
+      /** @description Sisa dan pembayaran; hanya pada tagihan POSTED */
+      settlement?: components['schemas']['APBillSettlement'];
+      /** @description Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
+      duplicates: components['schemas']['APBillRef'][];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    VendorDepositFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Vendor aktif, urut kode */
+      vendors: components['schemas']['BillableVendor'][];
+      /** @description Kode Pajak aktif, urut kode */
+      tax_codes: components['schemas']['InvoiceTaxCode'][];
+    };
     APBillLine: {
       line_no: number;
       description: string;
@@ -4193,10 +4476,11 @@ export interface components {
       is_pkp: boolean;
       payment_term: components['schemas']['InvoicePaymentTerm'];
     };
-    /** @description Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama */
+    /** @description Tagihan Vendor atau Uang Muka Vendor lain, misal yang memakai nomor tagihan yang sama */
     APBillRef: {
       /** Format: uuid */
       id: string;
+      kind: components['schemas']['BillKind'];
       draft_code: string;
       number?: string;
       status: components['schemas']['DocumentStatus'];
@@ -4257,9 +4541,10 @@ export interface components {
       total: number;
     };
     VendorWithholding: {
+      kind: components['schemas']['BillKind'];
       /** Format: uuid */
       ap_bill_id: string;
-      /** @description Nomor resmi Tagihan Vendor */
+      /** @description Nomor resmi Tagihan Vendor atau Uang Muka Vendor */
       bill_number: string;
       /** @description Vendor seperti dibekukan pada tagihan */
       vendor: components['schemas']['VendorRef'];
@@ -4307,7 +4592,7 @@ export interface components {
       kind: components['schemas']['BillKind'];
       /**
        * Format: uuid
-       * @description Id Tagihan Vendor, atau id baris Saldo Awal Utang
+       * @description Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
        */
       id: string;
       /**
@@ -4336,12 +4621,12 @@ export interface components {
      * @description Jenis tagihan terbuka yang dilunasi sebuah alokasi
      * @enum {string}
      */
-    BillKind: 'AP_BILL' | 'OPENING_PAYABLE';
+    BillKind: 'AP_BILL' | 'VENDOR_DEPOSIT' | 'OPENING_PAYABLE';
     VendorPaymentAllocationInput: {
       bill_kind: components['schemas']['BillKind'];
       /**
        * Format: uuid
-       * @description Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
+       * @description Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, Uang Muka Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
        */
       bill_id: string;
       /** @description Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan */
@@ -4444,15 +4729,15 @@ export interface components {
       /** @description Semua Rekening Kas/Bank, urut kode */
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
-    /** @description Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa */
+    /** @description Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED, Uang Muka Vendor POSTED, atau satu baris Saldo Awal Utang POSTED yang masih bersisa */
     OpenBill: {
       kind: components['schemas']['BillKind'];
       /**
        * Format: uuid
-       * @description Id Tagihan Vendor, atau id baris Saldo Awal Utang
+       * @description Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
        */
       id: string;
-      /** @description Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya */
+      /** @description Nomor resmi Tagihan Vendor atau Uang Muka Vendor, atau nomor Saldo Awal Utang barisnya */
       number: string;
       vendor_bill_number: string;
       /** Format: date */
@@ -4465,7 +4750,7 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Sisa setelah semua pembayaran POSTED */
       outstanding: components['schemas']['Decimal4'];
-      /** @description Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon */
+      /** @description Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon, tanpa diskon, atau bagi Uang Muka Vendor */
       discount: components['schemas']['Decimal4'];
     };
     OpenBillPage: {
@@ -4527,7 +4812,7 @@ export interface components {
       tax_invoice?: components['schemas']['TaxInvoice'];
       /** @description Sisa dan pembayaran; hanya pada tagihan POSTED */
       settlement?: components['schemas']['APBillSettlement'];
-      /** @description Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
+      /** @description Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
       duplicates: components['schemas']['APBillRef'][];
       version: number;
       trail: components['schemas']['DocumentTrail'];
@@ -5897,7 +6182,8 @@ export interface components {
         | 'CUSTOMER_REFUND'
         | 'AP_BILL'
         | 'VENDOR_PAYMENT'
-        | 'OPENING_PAYABLE';
+        | 'OPENING_PAYABLE'
+        | 'VENDOR_DEPOSIT';
       /** Format: int64 */
       count: number;
     };
@@ -6619,6 +6905,7 @@ export interface components {
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
     ReportDateTo: string;
+    VendorDepositId: string;
     APBillId: string;
     SalesInvoiceId: string;
     OpeningPayableId: string;
@@ -8962,6 +9249,367 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listVendorDeposits: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Uang Muka Vendor Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: string;
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Uang Muka Vendor beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBillPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VendorDepositInput'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVendorDepositFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Uang Muka Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDepositFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getVendorDepositFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter daftar Uang Muka Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBillFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Uang Muka Vendor yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVendorDepositRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteVendorDeposit: {
+    parameters: {
+      query: {
+        /** @description `version` dari Uang Muka Vendor yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Uang Muka Vendor sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidVendorDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  recordVendorDepositTaxInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaxInvoiceInput'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor beserta Faktur Pajak yang kini tercatat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  returnVendorDepositToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Vendor yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorDeposit'];
         };
       };
       400: components['responses']['InvalidRequest'];

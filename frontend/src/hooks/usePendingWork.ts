@@ -42,12 +42,13 @@ const menuPlace: Record<SourceDocumentType, number> = {
   CUSTOMER_REFUND: 4,
   OPENING_RECEIVABLE: 5,
   AP_BILL: 6,
-  VENDOR_PAYMENT: 7,
-  OPENING_PAYABLE: 8,
-  CASH_RECEIPT: 9,
-  CASH_DISBURSEMENT: 10,
-  CASH_TRANSFER: 11,
-  MANUAL_JOURNAL: 12,
+  VENDOR_DEPOSIT: 7,
+  VENDOR_PAYMENT: 8,
+  OPENING_PAYABLE: 9,
+  CASH_RECEIPT: 10,
+  CASH_DISBURSEMENT: 11,
+  CASH_TRANSFER: 12,
+  MANUAL_JOURNAL: 13,
 };
 
 const waitingDocuments = Object.values(sourceDocuments).sort(

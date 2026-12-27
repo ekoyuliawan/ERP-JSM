@@ -94,6 +94,7 @@ export const vendorWithholdings: Schemas['VendorWithholdingPage'] = {
   items: [
     {
       ap_bill_id: listed.id,
+      kind: 'AP_BILL',
       bill_number: 'TV/2026/03/0001',
       vendor,
       npwp: '0123456789012345',
@@ -103,6 +104,7 @@ export const vendorWithholdings: Schemas['VendorWithholdingPage'] = {
     },
     {
       ap_bill_id: '0190f1d2-0000-7000-8000-00000000f102',
+      kind: 'AP_BILL',
       bill_number: 'TV/2026/03/0002',
       vendor,
       npwp: '0123456789012345',

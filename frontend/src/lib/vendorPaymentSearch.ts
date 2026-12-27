@@ -26,9 +26,10 @@ export const vendorPaymentSearchDefaults: VendorPaymentSearch = {
   date_to: '',
 };
 
-/** The Tagihan Vendor a new Pembayaran Vendor is opened from, if any. */
+/** The Tagihan Vendor or Uang Muka Vendor a new Pembayaran Vendor is opened from, if any. */
 export const newVendorPaymentSearchSchema = z.object({
   ap_bill_id: z.uuid().optional().catch(undefined),
+  vendor_deposit_id: z.uuid().optional().catch(undefined),
 });
 
 export const vendorPaymentDateRange: DateRange<VendorPaymentSearch> = {

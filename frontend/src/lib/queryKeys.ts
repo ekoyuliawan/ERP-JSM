@@ -35,6 +35,7 @@ export const queryKeys = {
   },
   vendors: entityKeys('vendors'),
   apBills: entityKeys('ap-bills'),
+  vendorDeposits: entityKeys('vendor-deposits'),
   vendorWithholdings: entityKeys('vendor-withholding-certificates'),
   vendorPayments: {
     ...entityKeys('vendor-payments'),
@@ -110,6 +111,7 @@ const {
   fiscalYears,
   withholdingCertificates,
   roles,
+  vendorDeposits,
   vendorPayments,
   vendorWithholdings,
   vendors,
@@ -146,7 +148,12 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     vendorPayments.formOptions,
     generalLedger.filterOptions,
   ],
-  taxCodes: [items.formOptions, salesInvoices.formOptions, apBills.formOptions],
+  taxCodes: [
+    items.formOptions,
+    salesInvoices.formOptions,
+    apBills.formOptions,
+    vendorDeposits.formOptions,
+  ],
   // A Cash Account takes an Account off the Account Mappings' candidates, and is offered for a
   // Bank Reconciliation, as a choice of Kas Keluar or Kas Masuk, and as a filter of each's list.
   cashAccounts: [
@@ -190,11 +197,14 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     vendors.formOptions,
     vendors.all,
     apBills.formOptions,
+    vendorDeposits.formOptions,
   ],
   vendors: [
     openingPayables.formOptions,
     apBills.formOptions,
     apBills.filterOptions,
+    vendorDeposits.formOptions,
+    vendorDeposits.filterOptions,
     vendorPayments.formOptions,
     vendorPayments.filterOptions,
   ],

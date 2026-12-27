@@ -6,16 +6,23 @@ import { stillPayable } from '../lib/vendorPaymentForm';
 import { ButtonLink } from './ButtonLink';
 
 /**
- * Buat Pembayaran: opens the form of a Pembayaran Vendor with this Tagihan Vendor filled in. Only
- * a posted bill still owed is offered it, and only to a User who may create Pembayaran Vendor.
+ * Buat Pembayaran: opens the form of a Pembayaran Vendor with this Tagihan Vendor or Uang Muka
+ * Vendor filled in. Only a posted one still owed is offered it, and only to a User who may create Pembayaran Vendor.
  */
-export function CreateVendorPaymentButton({ bill }: { bill: APBill }) {
+export function CreateVendorPaymentButton({
+  bill,
+  from,
+}: {
+  bill: Pick<APBill, 'settlement'>;
+  /** Which document the form of the payment reads. */
+  from: { ap_bill_id: string } | { vendor_deposit_id: string };
+}) {
   const me = useMe();
   if (me.data === undefined || !can(me.data, 'vendor_payment.create') || !stillPayable(bill)) {
     return null;
   }
   return (
-    <ButtonLink to="/purchasing/payments/new" search={{ ap_bill_id: bill.id }} primary>
+    <ButtonLink to="/purchasing/payments/new" search={from} primary>
       {messages.vendorPayments.createFromBill}
     </ButtonLink>
   );
