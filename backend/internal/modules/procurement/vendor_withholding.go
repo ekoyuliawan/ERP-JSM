@@ -148,7 +148,7 @@ func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, kin
 		return ""
 	}, func(q *store.Queries, ids []uuid.UUID) (int64, error) {
 		return q.RecordAPBillWithholdingCertificates(ctx, store.RecordAPBillWithholdingCertificatesParams{
-			Number: certificate.Number, Date: certificate.Date, Now: s.now(), By: by, Ids: ids,
+			Number: certificate.Number, Date: certificate.Date, Now: s.now(), By: by, Ids: ids, Kinds: kindNames(kinds),
 		})
 	})
 }
@@ -162,7 +162,9 @@ func (s *service) CancelVendorWithholding(ctx context.Context, kinds []BillKind,
 		}
 		return ""
 	}, func(q *store.Queries, ids []uuid.UUID) (int64, error) {
-		return q.CancelAPBillWithholdingCertificates(ctx, ids)
+		return q.CancelAPBillWithholdingCertificates(ctx, store.CancelAPBillWithholdingCertificatesParams{
+			Ids: ids, Kinds: kindNames(kinds),
+		})
 	})
 }
 

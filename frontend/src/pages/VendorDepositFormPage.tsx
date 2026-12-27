@@ -173,7 +173,7 @@ function DepositHeader(props: PartProps) {
 
 function DepositAside({ form, options, saved }: PartProps) {
   const vendorId = useWatch({ control: form.control, name: 'vendor_id' });
-  return <VendorTermAside options={options} saved={saved} vendorId={vendorId} />;
+  return <VendorTermAside options={options} saved={saved} vendorId={vendorId} discounted={false} />;
 }
 
 /** The totals of the form as the server will work them out, with what is owed to the Vendor. */

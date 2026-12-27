@@ -89,7 +89,7 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
 
 function BillAside({ form, options, saved }: PartProps) {
   const vendorId = useWatch({ control: form.control, name: 'vendor_id' });
-  return <VendorTermAside options={options} saved={saved} vendorId={vendorId} />;
+  return <VendorTermAside options={options} saved={saved} vendorId={vendorId} discounted />;
 }
 
 type LineCellProps = DocumentLineProps<APBill, APBillFormOptions, APBillValues>;

@@ -61,6 +61,27 @@ describe('Detail Uang Muka Vendor', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual([`/purchasing/bills/${bill}`, `/purchasing/deposits/${other}`]);
+    // Each kind numbers its drafts from 1, so the code alone would not say which document.
+    expect(within(alert).getByRole('link', { name: /DRAFT-0009/ })).toHaveTextContent(
+      'Tagihan Vendor DRAFT-0009 (Draf)',
+    );
+    expect(within(alert).getByRole('link', { name: /DRAFT-0010/ })).toHaveTextContent(
+      'Uang Muka Vendor DRAFT-0010 (Draf)',
+    );
+  });
+
+  it('tidak menjanjikan diskon pelunasan Termin, yang tidak diberikan pada uang muka', async () => {
+    const draft = vendorDeposit.draft();
+    open({
+      ...draft,
+      billed_vendor: {
+        ...draft.billed_vendor,
+        payment_term: { net_days: 30, discount_percent: '2', discount_days: 10 },
+      },
+    });
+
+    expect(await screen.findByText(text.paymentTermNet(30))).toBeInTheDocument();
+    expect(screen.queryByText(text.paymentTermDiscount('2', 10, 30))).not.toBeInTheDocument();
   });
 
   it('menawarkan Buat Pembayaran selama belum lunas', async () => {

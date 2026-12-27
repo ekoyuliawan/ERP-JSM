@@ -79,7 +79,13 @@ function useAPBillActions(bill: APBill): DocumentActions {
 function BillSheet({ bill }: { bill: APBill }) {
   return (
     <>
-      <BillSheetHead bill={bill} text={text} label={apBills.label} bearsPpn={bearsPpn(bill)} />
+      <BillSheetHead
+        bill={bill}
+        text={text}
+        label={apBills.label}
+        bearsPpn={bearsPpn(bill)}
+        discounted
+      />
       <SheetLines<APBillLine>
         rowKey="line_no"
         columns={lineColumns(bill.currency.minor_unit)}

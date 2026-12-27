@@ -61,6 +61,7 @@ describe('Detail Tagihan Vendor', () => {
 
     expect(alert).toHaveTextContent(text.duplicateTitle);
     expect(within(alert).getByRole('link')).toHaveAttribute('href', `/purchasing/bills/${other}`);
+    expect(within(alert).getByRole('link')).toHaveTextContent('Tagihan Vendor DRAFT-0009 (Draf)');
   });
 
   it('menampilkan pajak yang diubah, PPN yang tidak dikreditkan, dan baris pengurang, dan memperingatkan pemeriksa', async () => {

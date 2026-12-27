@@ -187,19 +187,27 @@ export function VendorTermAside({
   options,
   saved,
   vendorId,
+  discounted,
 }: {
   options: Pick<APBillFormOptions, 'vendors'>;
   saved: SavedBill | undefined;
   vendorId: string;
+  /** Whether paying it early takes the Termin's discount, which a Uang Muka never does. */
+  discounted: boolean;
 }) {
   const vendor = chosenVendor(options, saved, vendorId);
+  const offered = vendor.offered?.payment_term;
+  const term =
+    offered === undefined || discounted
+      ? offered
+      : { id: offered.id, name: offered.name, net_days: offered.net_days };
   const note = [
     ...(vendor.isPkp ? [] : [text.notPkpHelp]),
     ...(vendor.hasNpwp ? [] : [text.noNpwpHelp]),
   ].join('\n');
   return (
     <PaymentTermPanel
-      term={vendor.offered?.payment_term}
+      term={term}
       text={text}
       note={note === '' ? undefined : note}
       missing={vendorId === '' ? text.termNoVendor : text.termInactiveVendor}

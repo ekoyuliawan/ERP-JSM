@@ -93,6 +93,25 @@ function servePost(bodies: VendorDepositInput[]) {
 }
 
 describe('Form Uang Muka Vendor', () => {
+  it('tidak menjanjikan diskon pelunasan Termin di samping form', async () => {
+    const discounted = { ...net30, discount_percent: '2', discount_days: 10 };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendor-deposits/form-options', ({ response }) =>
+        response(200).json({
+          ...formOptions,
+          vendors: formOptions.vendors.map((vendor) => ({ ...vendor, payment_term: discounted })),
+        }),
+      ),
+    );
+    const user = await openNew();
+
+    await chooseOption(user, document.body, text.vendorLabel, vendorOption(mitra));
+
+    expect(screen.getByText(text.termDue(30))).toBeInTheDocument();
+    expect(screen.queryByText(text.termDiscount('2', 10))).not.toBeInTheDocument();
+  });
+
   it('menghitung DPP, PPN, PPh 23, dan Utang ke Vendor dari satu Nominal, lalu menyimpannya persis', async () => {
     const bodies: VendorDepositInput[] = [];
     server.use(signedInAs(admin), serveOptions, servePost(bodies), serveDeposit);

@@ -26,7 +26,9 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   CustomerFormOptions: [queryKeys.customers.formOptions],
   VendorFormOptions: [queryKeys.vendors.formOptions],
   APBillFormOptions: [queryKeys.apBills.formOptions],
-  APBillFilterOptions: [queryKeys.apBills.filterOptions],
+  // A Uang Muka Vendor list is filtered by the same choices as the Tagihan Vendor list.
+  APBillFilterOptions: [queryKeys.apBills.filterOptions, queryKeys.vendorDeposits.filterOptions],
+  VendorDepositFormOptions: [queryKeys.vendorDeposits.formOptions],
   VendorPaymentFormOptions: [queryKeys.vendorPayments.formOptions],
   VendorPaymentFilterOptions: [queryKeys.vendorPayments.filterOptions],
   CashAccountFormOptions: [queryKeys.cashAccounts.formOptions],

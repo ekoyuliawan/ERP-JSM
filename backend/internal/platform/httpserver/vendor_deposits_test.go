@@ -139,6 +139,17 @@ func TestAVendorDepositNamesEveryProblemOnItsOwnFields(t *testing.T) {
 	wantRefusal(t, vendorDeposits.transition(t, w.srv.URL, w.admin, "submit", empty.ID, empty.Version), "amount: harus lebih dari 0")
 }
 
+func TestAVendorDepositOfNoAmountIsRefusedThoughItsPPNIsTyped(t *testing.T) {
+	w := newWorld(t)
+	body := depositBody(w.pkpVendor(t), "DP/000", "2026-03-10", "0", &w.ppn)
+	body["ppn_amount"] = "1000"
+	draft := w.createVendorDeposit(t, body)
+
+	res := vendorDeposits.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
+
+	wantRefusal(t, res, "amount: harus lebih dari 0")
+}
+
 func TestAVendorDepositIsNotServedAsAnAPBillNorTheOtherWay(t *testing.T) {
 	w := newWorld(t)
 	v := w.pkpVendor(t)

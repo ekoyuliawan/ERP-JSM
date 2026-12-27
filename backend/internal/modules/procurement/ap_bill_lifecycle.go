@@ -109,7 +109,7 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 				return q.WithTx(tx).DeleteAPBill(ctx, store.DeleteAPBillParams{ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
-				return checkAPBillVoid(ctx, tx, q, doc.label, id, void.Date)
+				return checkAPBillVoid(ctx, tx, q, doc, id, void.Date)
 			},
 			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
 				return q.WithTx(tx).CountSubmittedAPBills(ctx, store.CountSubmittedAPBillsParams{Kind: kind, FromDate: from, ToDate: to})
@@ -186,7 +186,7 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	net := header.Total.Sub(withheld).Sub(header.TotalDeductions)
 	incomplete := false
 	switch {
-	case c.doc.deposit && !header.Total.IsPositive():
+	case c.doc.deposit && !header.Subtotal.IsPositive():
 		violations = append(violations, finance.PostingViolation{Field: "amount", Message: "harus lebih dari 0"})
 		incomplete = true
 	case len(lines) == 0:
@@ -243,7 +243,7 @@ func (c billChecker) freeze(
 	}
 	params := store.FreezeBilledVendorParams{
 		VendorName: vendor.Name, VendorType: vendor.VendorType, VendorNpwp: vendor.Npwp, VendorNitku: vendor.Nitku,
-		VendorIsPkp: vendor.IsPkp, TermID: term.ID, TermNetDays: term.NetDays, TotalPph23: withheld, ID: header.ID,
+		VendorIsPkp: vendor.IsPkp, TermID: term.ID, TermNetDays: term.NetDays, TotalPph23: withheld, ID: header.ID, Kind: string(c.doc.source),
 	}
 	if term.Discount != nil {
 		params.TermDiscountPercent = decimal.NullDecimal{Decimal: term.Discount.Percent, Valid: true}

@@ -47,7 +47,7 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = sqlc.arg(date)::date,
     withholding_certificate_recorded_at         = sqlc.arg(now)::timestamptz,
     withholding_certificate_recorded_by_user_id = sqlc.arg(by)::uuid
-WHERE id = ANY(@ids::uuid[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL;
+WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL;
 
 -- name: CancelAPBillWithholdingCertificates :execrows
 UPDATE prc_ap_bills SET
@@ -55,9 +55,9 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = NULL,
     withholding_certificate_recorded_at         = NULL,
     withholding_certificate_recorded_by_user_id = NULL
-WHERE id = ANY(@ids::uuid[]) AND withholding_certificate_number IS NOT NULL;
+WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[]) AND withholding_certificate_number IS NOT NULL;
 
 -- name: GetAPBillWithholdingNumber :one
 SELECT withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = @id;
+WHERE id = @id AND kind = @kind;

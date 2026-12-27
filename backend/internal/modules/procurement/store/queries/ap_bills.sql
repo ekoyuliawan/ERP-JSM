@@ -1,5 +1,6 @@
 -- The Tagihan Vendor and the Uang Muka Vendor share prc_ap_bills, told apart by kind (ADR 0021):
 -- every query on the head of one filters it, so an id of one kind is never served as the other.
+-- LockOpenBills (settlement.sql) alone takes both: a Pembayaran Vendor settles the two together.
 
 -- name: NextAPBillDraftNumber :one
 SELECT nextval('prc_ap_bill_draft_seq')::bigint;
@@ -190,7 +191,7 @@ UPDATE prc_ap_bills SET
     term_discount_percent = sqlc.narg(term_discount_percent)::numeric,
     term_discount_days    = sqlc.narg(term_discount_days)::integer,
     total_pph23           = sqlc.arg(total_pph23)::numeric
-WHERE id = @id AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND status = 'DRAFT';
 
 -- name: SubmitAPBill :execrows
 UPDATE prc_ap_bills SET

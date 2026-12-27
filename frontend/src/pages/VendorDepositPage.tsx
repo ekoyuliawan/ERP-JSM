@@ -72,6 +72,7 @@ function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
         text={text}
         label={vendorDeposits.label}
         bearsPpn={bearsPpn(deposit)}
+        discounted={false}
       />
       <SheetLines<VendorDeposit>
         rowKey="id"

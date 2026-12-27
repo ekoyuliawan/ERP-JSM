@@ -293,6 +293,7 @@ describe('Pemetaan Akun', () => {
     ['PPN_IN', 'PPN Masukan', account('1401', 'PPN Masukan')],
     ['PPH23_PAYABLE', 'Utang PPh 23', account('2110', 'Utang PPh 23')],
     ['PURCHASE_DISCOUNT', 'Potongan Pembelian', account('4301', 'Potongan Pembelian')],
+    ['PURCHASE_DEPOSIT', 'Uang Muka Pembelian', account('1402', 'Uang Muka Pembelian')],
   ] as const)('menunjuk %s sebagai %s', async (code, label, target) => {
     const sent: unknown[] = [];
     const mapping: AccountMapping = { ...unmapped, code, candidates: [target] };

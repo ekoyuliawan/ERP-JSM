@@ -7,7 +7,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { apBills, vendorDeposits, vendorPayments } from '../lib/sourceDocuments';
+import { sourceDocuments, vendorPayments } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
 import type { KeyFigures } from './DocumentSheet';
@@ -130,17 +130,18 @@ function Duplicates({ bill, text }: { bill: Bill; text: BillText }) {
       title={text.duplicateTitle}
       description={
         <ul>
-          {bill.duplicates.map((other) => (
-            <li key={other.id}>
-              <Link
-                {...(other.kind === 'VENDOR_DEPOSIT' ? vendorDeposits : apBills).routes.detail(
-                  other.id,
-                )}
-              >
-                {text.duplicateItem(other.number ?? other.draft_code, statusText[other.status])}
-              </Link>
-            </li>
-          ))}
+          {bill.duplicates.map((other) => {
+            const { label, routes } = sourceDocuments[other.kind];
+            // Named with its kind: each kind numbers its drafts from 1.
+            const code = `${label} ${other.number ?? other.draft_code}`;
+            return (
+              <li key={other.id}>
+                <Link {...routes.detail(other.id)}>
+                  {text.duplicateItem(code, statusText[other.status])}
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       }
     />
@@ -195,12 +196,15 @@ export function BillSheetHead({
   text,
   label,
   bearsPpn,
+  discounted,
 }: {
   bill: Bill;
   text: BillText;
   /** The kind of document, as its Label UI. */
   label: string;
   bearsPpn: boolean;
+  /** Whether paying it early takes the Termin's discount, which a Uang Muka never does. */
+  discounted: boolean;
 }) {
   const vendor = bill.billed_vendor;
   const facts: SheetFact[] = [
@@ -209,7 +213,10 @@ export function BillSheetHead({
     { label: text.postingDateLabel, value: formatDate(bill.posting_date) },
     {
       label: messages.customers.paymentTermLabel,
-      value: paymentTermName(vendor.payment_term, text),
+      value: paymentTermName(
+        discounted ? vendor.payment_term : { net_days: vendor.payment_term.net_days },
+        text,
+      ),
     },
     ...closingFacts(text, label, bill),
     ...(bill.tax_invoice !== undefined || (bill.status === 'POSTED' && bearsPpn)

@@ -133,7 +133,7 @@ UPDATE prc_ap_bills SET
     term_discount_percent = $8::numeric,
     term_discount_days    = $9::integer,
     total_pph23           = $10::numeric
-WHERE id = $11 AND status = 'DRAFT'
+WHERE id = $11 AND kind = $12 AND status = 'DRAFT'
 `
 
 type FreezeBilledVendorParams struct {
@@ -148,6 +148,7 @@ type FreezeBilledVendorParams struct {
 	TermDiscountDays    pgtype.Int4
 	TotalPph23          decimal.Decimal
 	ID                  uuid.UUID
+	Kind                string
 }
 
 // The Vendor and its Payment Term are frozen on a DRAFT being submitted as they are now, with the
@@ -165,6 +166,7 @@ func (q *Queries) FreezeBilledVendor(ctx context.Context, arg FreezeBilledVendor
 		arg.TermDiscountDays,
 		arg.TotalPph23,
 		arg.ID,
+		arg.Kind,
 	)
 	return err
 }
@@ -772,6 +774,7 @@ SELECT nextval('prc_ap_bill_draft_seq')::bigint
 
 // The Tagihan Vendor and the Uang Muka Vendor share prc_ap_bills, told apart by kind (ADR 0021):
 // every query on the head of one filters it, so an id of one kind is never served as the other.
+// LockOpenBills (settlement.sql) alone takes both: a Pembayaran Vendor settles the two together.
 func (q *Queries) NextAPBillDraftNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextAPBillDraftNumber)
 	var column_1 int64

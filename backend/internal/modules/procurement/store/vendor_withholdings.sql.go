@@ -19,11 +19,16 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = NULL,
     withholding_certificate_recorded_at         = NULL,
     withholding_certificate_recorded_by_user_id = NULL
-WHERE id = ANY($1::uuid[]) AND withholding_certificate_number IS NOT NULL
+WHERE id = ANY($1::uuid[]) AND kind = ANY($2::text[]) AND withholding_certificate_number IS NOT NULL
 `
 
-func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, cancelAPBillWithholdingCertificates, ids)
+type CancelAPBillWithholdingCertificatesParams struct {
+	Ids   []uuid.UUID
+	Kinds []string
+}
+
+func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, arg CancelAPBillWithholdingCertificatesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelAPBillWithholdingCertificates, arg.Ids, arg.Kinds)
 	if err != nil {
 		return 0, err
 	}
@@ -33,11 +38,16 @@ func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, ids [
 const getAPBillWithholdingNumber = `-- name: GetAPBillWithholdingNumber :one
 SELECT withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = $1
+WHERE id = $1 AND kind = $2
 `
 
-func (q *Queries) GetAPBillWithholdingNumber(ctx context.Context, id uuid.UUID) (*string, error) {
-	row := q.db.QueryRow(ctx, getAPBillWithholdingNumber, id)
+type GetAPBillWithholdingNumberParams struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+func (q *Queries) GetAPBillWithholdingNumber(ctx context.Context, arg GetAPBillWithholdingNumberParams) (*string, error) {
+	row := q.db.QueryRow(ctx, getAPBillWithholdingNumber, arg.ID, arg.Kind)
 	var withholding_certificate_number *string
 	err := row.Scan(&withholding_certificate_number)
 	return withholding_certificate_number, err
@@ -184,7 +194,7 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = $2::date,
     withholding_certificate_recorded_at         = $3::timestamptz,
     withholding_certificate_recorded_by_user_id = $4::uuid
-WHERE id = ANY($5::uuid[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL
+WHERE id = ANY($5::uuid[]) AND kind = ANY($6::text[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL
 `
 
 type RecordAPBillWithholdingCertificatesParams struct {
@@ -193,6 +203,7 @@ type RecordAPBillWithholdingCertificatesParams struct {
 	Now    time.Time
 	By     uuid.UUID
 	Ids    []uuid.UUID
+	Kinds  []string
 }
 
 // Outside the version and updated_at: a Bukti Potong is a tax note on the bill, not a change of it.
@@ -203,6 +214,7 @@ func (q *Queries) RecordAPBillWithholdingCertificates(ctx context.Context, arg R
 		arg.Now,
 		arg.By,
 		arg.Ids,
+		arg.Kinds,
 	)
 	if err != nil {
 		return 0, err
