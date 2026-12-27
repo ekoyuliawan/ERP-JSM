@@ -156,20 +156,28 @@ func (c refundChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage
 	if !ok {
 		return finance.DocumentCheck{}, fmt.Errorf("customer refund %s: %w", header.ID, finance.ErrCashAccountNotFound)
 	}
-	customers, err := q.LockOpeningCustomersShared(ctx, []uuid.UUID{header.CustomerID})
+	customerActive, err := lockCreditCustomer(ctx, q, header.CustomerID, stage == finance.CheckPost)
 	if err != nil {
-		return finance.DocumentCheck{}, fmt.Errorf("lock customer: %w", err)
+		return finance.DocumentCheck{}, err
 	}
 
 	var violations []finance.PostingViolation
 	if !cash.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
 	}
-	if len(customers) == 0 || !customers[0].IsActive {
+	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
 	if violation, found := insufficientRefundViolation(header.Amount, totalAvailable(sources), header.DocumentDate); found {
 		violations = append(violations, violation)
+	} else {
+		take, err := creditTake(ctx, q, header.CustomerID, header.CustomerCode, header.Amount)
+		if err != nil {
+			return finance.DocumentCheck{}, err
+		}
+		if violation, found := finance.BackdatedViolation("tanggal pengembalian", header.DocumentDate, []finance.PendingReduction{take}); found {
+			violations = append(violations, violation)
+		}
 	}
 	if stage == finance.CheckPost {
 		overdrawn, err := c.finance.CashBalanceViolations(ctx, tx, cash, header.DocumentDate, header.Amount.Neg())

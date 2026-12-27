@@ -12506,7 +12506,14 @@ components:
         `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi
         minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya
         menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling
-        awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan
+        awal yang dapat dipakai. Kredit Pelanggan juga tidak boleh minus pada tanggal mana pun (per
+        Pelanggan): Ajukan dan Posting Penerimaan Pelanggan yang memakai kredit dan Pengembalian Dana
+        Pelanggan ditolak dengan cara yang sama (tanpa kode, field `document_date`; penerimaan mendapat
+        satu pelanggaran bersama fakturnya), dan Void Penerimaan Pelanggan yang menambah kredit bersih
+        atau Void Nota Kredit dengan Kredit Pelanggan terbentuk ditolak dengan `CUSTOMER_CREDIT_USED`
+        (field `void_date`) bila mulai tanggal void ada tanggal yang menjadi minus; pesannya menyebut
+        dokumen yang di-Void beserta tanggal void-nya dan tanggal paling awal yang dapat dipakai.
+        Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.

@@ -285,3 +285,247 @@ func TestTheRefusedVoidOfASalesInvoiceNamesItsVoidedPaymentAndCreditNoteByVoidDa
 		valueOf(note.Number)+" dibatalkan 2026-04-10, Penerimaan Pelanggan "+valueOf(paid.Number)+
 		" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
 }
+
+// Kredit Pelanggan (#462): a payment or refund that drew credit and was voided still takes it in the
+// ledger until its void date, so no document may leave the Customer's credit below zero on a date.
+
+// creditScene is Customer SINAR holding 500.000 of credit from 11 March: a receipt of 1.500.000 that
+// settled an invoice of 1.000.000, into a bank funded for refunds.
+type creditScene struct {
+	world
+	bank   cashAccount
+	source customerPayment
+}
+
+func newCreditScene(t *testing.T) creditScene {
+	t.Helper()
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	return creditScene{world: w, bank: bank, source: w.postedOverpayment(t, bank, "2026-03-11", paid, "1500000", "1000000")}
+}
+
+// openInvoice posts an invoice of amount dated 12 March, to draw credit on.
+func (s creditScene) openInvoice(t *testing.T, amount string) submittedInvoice {
+	t.Helper()
+	return s.postedPlainInvoice(t, "2026-03-12", amount)
+}
+
+// drawing is a receipt of no cash on date settling invoice with credit alone.
+func (s creditScene) drawing(date string, invoice submittedInvoice, credit string) map[string]any {
+	return paymentBody(s.sinar, s.bank, date, "0", withCredit(invoiceAllocation(invoice, "0"), credit))
+}
+
+func (s creditScene) postedDrawing(t *testing.T, date string, invoice submittedInvoice, credit string) customerPayment {
+	t.Helper()
+	return s.postedReceipt(t, s.bank, date, "0", withCredit(invoiceAllocation(invoice, "0"), credit))
+}
+
+func (s creditScene) voidReceipt(t *testing.T, p customerPayment, date string) {
+	t.Helper()
+	customerPayments.mustVoid(t, s.srv.URL, s.admin, p.ID, p.Version, date, "Salah terima")
+}
+
+// voidedDrawing posts a receipt on 15 March that draws 500.000 of credit and voids it on 20 April.
+func (s creditScene) voidedDrawing(t *testing.T) customerPayment {
+	t.Helper()
+	a := s.postedDrawing(t, "2026-03-15", s.openInvoice(t, "500000"), "500000")
+	s.voidReceipt(t, a, "2026-04-20")
+	return a
+}
+
+func (s creditScene) submitReceipt(t *testing.T, body map[string]any) response {
+	t.Helper()
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, s.srv.URL, s.admin, body))
+	return customerPayments.transition(t, s.srv.URL, s.admin, "submit", draft.ID, draft.Version)
+}
+
+func (s creditScene) submitRefund(t *testing.T, date, amount string) response {
+	t.Helper()
+	draft := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, s.srv.URL, s.admin, refundBody(s.sinar, s.bank, date, amount)))
+	return customerRefunds.transition(t, s.srv.URL, s.admin, "submit", draft.ID, draft.Version)
+}
+
+// creditShortFrom is how the refusal of dateName reads when it leaves SINAR's credit below zero because
+// the document inTheWay was only voided later, naming earliest.
+func (s creditScene) creditShortFrom(field, dateName, date, inTheWay, voidDate, earliest string) string {
+	return field + ": " + dateName + " " + date + " membuat sisa Kredit Pelanggan " + s.sinar.Code +
+		" minus, karena " + inTheWay + " baru dibatalkan " + voidDate + "; pakai tanggal " + earliest + " atau sesudahnya"
+}
+
+func (s creditScene) requireNoNegativeCredit(t *testing.T, days ...string) {
+	t.Helper()
+	for _, day := range days {
+		if credit := decimal.RequireFromString(s.agingOn(t, day).Totals.Credit); credit.IsNegative() {
+			t.Errorf("aging credit on %s = %s, want none below zero", day, credit)
+		}
+	}
+	s.requireAgingEqualsLedger(t, days...)
+}
+
+func TestAReceiptThatDrawsCreditBeforeTheVoidOfTheReceiptThatDrewItIsRefused(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.voidedDrawing(t)
+	invoice := s.openInvoice(t, "500000")
+	refusal := func(date string) string {
+		return s.creditShortFrom("document_date", "tanggal penerimaan", date, "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20")
+	}
+
+	// Inside the days A still stands, and dated before A itself.
+	for _, date := range []string{"2026-04-01", "2026-03-12", "2026-04-19"} {
+		wantOnlyRefusals(t, s.submitReceipt(t, s.drawing(date, invoice, "500000")), refusal(date))
+	}
+
+	s.postedDrawing(t, "2026-04-20", invoice, "500000")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-10", "2026-04-20")
+}
+
+func TestARefundBeforeTheVoidOfTheReceiptThatDrewTheCreditIsRefused(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.voidedDrawing(t)
+
+	wantOnlyRefusals(t, s.submitRefund(t, "2026-04-01", "500000"),
+		s.creditShortFrom("document_date", "tanggal pengembalian", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+
+	s.postedRefund(t, s.bank, "2026-04-20", "500000")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-10", "2026-04-20")
+}
+
+func TestAReceiptThatDrawsCreditBeforeTheVoidOfTheRefundThatPaidItBackIsRefused(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.postedRefund(t, s.bank, "2026-03-15", "500000")
+	customerRefunds.mustVoid(t, s.srv.URL, s.admin, a.ID, a.Version, "2026-04-20", "Salah kirim")
+	invoice := s.openInvoice(t, "500000")
+
+	wantOnlyRefusals(t, s.submitReceipt(t, s.drawing("2026-04-01", invoice, "500000")),
+		s.creditShortFrom("document_date", "tanggal penerimaan", "2026-04-01", "Pengembalian Dana Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+
+	s.postedDrawing(t, "2026-04-20", invoice, "500000")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+}
+
+func TestPostingAReceiptThatDrawsCreditRechecksTheVoidsSinceItWasSubmitted(t *testing.T) {
+	s := newCreditScene(t)
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, s.srv.URL, s.admin,
+		s.drawing("2026-04-01", s.openInvoice(t, "500000"), "500000")))
+	waiting := decodeInto[customerPayment](t, customerPayments.mustTransition(t, s.srv.URL, s.admin, "submit", draft.ID, draft.Version))
+	a := s.voidedDrawing(t)
+
+	res := customerPayments.transition(t, s.srv.URL, s.admin, "post", waiting.ID, waiting.Version)
+
+	wantOnlyRefusals(t, res,
+		s.creditShortFrom("document_date", "tanggal penerimaan", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+}
+
+func TestVoidingTheReceiptThatMadeTheCreditBeforeTheVoidOfTheReceiptThatDrewItIsRefused(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.voidedDrawing(t)
+
+	res := customerPayments.void(t, s.srv.URL, s.admin, s.source.ID, s.source.Version, "2026-04-01", "Salah terima")
+
+	if got, want := res.postingProblem(t).fields, []string{"void_date CUSTOMER_CREDIT_USED"}; !slices.Equal(got, want) {
+		t.Errorf("fields = %v, want %v", got, want)
+	}
+	wantOnlyRefusals(t, res,
+		s.creditShortFrom("void_date", "tanggal void", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+	s.voidReceipt(t, s.source, "2026-04-20")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-10", "2026-04-20")
+}
+
+func TestVoidingTheCreditNoteThatMadeTheCreditBeforeTheVoidOfTheReceiptThatDrewItIsRefused(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedReceipt(t, bank, "2026-03-11", "1000000", invoiceAllocation(paid, "1000000"))
+	note := w.postedCreditNote(t, paid, "2026-03-11", "500000")
+	s := creditScene{world: w, bank: bank}
+	a := s.voidedDrawing(t)
+
+	res := creditNotes.void(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-01", "Salah faktur")
+
+	wantOnlyRefusals(t, res,
+		s.creditShortFrom("void_date", "tanggal void", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-20", "Salah faktur")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+}
+
+func TestAReceiptMayDrawBeforeAVoidTheCreditTheVoidedDocumentLeft(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.postedDrawing(t, "2026-03-15", s.openInvoice(t, "200000"), "200000")
+	s.voidReceipt(t, a, "2026-04-20")
+
+	s.postedDrawing(t, "2026-04-01", s.openInvoice(t, "300000"), "300000")
+
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+}
+
+func TestAReceiptMayDrawBeforeAVoidTheCreditAnotherSourceCovers(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.voidedDrawing(t)
+	invoice := s.openInvoice(t, "500000")
+	paid := s.openInvoice(t, "1000000")
+	// The second source is only booked on 10 April, so the days before it stay short.
+	s.postedOverpayment(t, s.bank, "2026-04-10", paid, "1500000", "1000000")
+
+	wantOnlyRefusals(t, s.submitReceipt(t, s.drawing("2026-04-01", invoice, "500000")),
+		s.creditShortFrom("document_date", "tanggal penerimaan", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-10"))
+
+	s.postedDrawing(t, "2026-04-10", invoice, "500000")
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-10", "2026-04-20")
+}
+
+func TestAReceiptMayDrawBeforeAVoidTheCreditAnEarlierSourceCovers(t *testing.T) {
+	s := newCreditScene(t)
+	s.voidedDrawing(t)
+	s.postedOverpayment(t, s.bank, "2026-03-20", s.openInvoice(t, "1000000"), "1500000", "1000000")
+
+	s.postedDrawing(t, "2026-04-01", s.openInvoice(t, "500000"), "500000")
+
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+}
+
+func TestAReceiptShortOfBothItsInvoiceAndItsCreditNamesOneDateThatFitsBoth(t *testing.T) {
+	s := newCreditScene(t)
+	a := s.voidedDrawing(t)
+	invoice := s.openInvoice(t, "500000")
+	c := s.postedReceipt(t, s.bank, "2026-03-20", "500000", invoiceAllocation(invoice, "500000"))
+	s.voidReceipt(t, c, "2026-04-25")
+
+	wantOnlyRefusals(t, s.submitReceipt(t, s.drawing("2026-04-01", invoice, "500000")),
+		"document_date: tanggal penerimaan 2026-04-01 membuat sisa faktur "+valueOf(invoice.Number)+
+			" minus, karena Penerimaan Pelanggan "+valueOf(c.Number)+" baru dibatalkan 2026-04-25, dan membuat sisa Kredit Pelanggan "+
+			s.sinar.Code+" minus, karena Penerimaan Pelanggan "+valueOf(a.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-25 atau sesudahnya")
+}
+
+// A receipt that draws credit and overpays adds only the difference to the credit, so its Void takes only
+// that away: 500.000 of the first receipt and 200.000 of this one cover 500.000 drawn, but not 600.000.
+func TestVoidingAReceiptThatDrewCreditAndOverpaidCountsOnlyWhatItAdded(t *testing.T) {
+	for name, c := range map[string]struct {
+		drawn   string
+		refused bool
+	}{
+		"the voided drawing fits without it":         {drawn: "500000"},
+		"the voided drawing needs what it has added": {drawn: "600000", refused: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newCreditScene(t)
+			// Draws 100.000 of the first 500.000 and overpays 300.000.
+			mixed := s.postedReceipt(t, s.bank, "2026-03-13", "400000",
+				withCredit(invoiceAllocation(s.openInvoice(t, "200000"), "100000"), "100000"))
+			a := s.postedDrawing(t, "2026-03-15", s.openInvoice(t, "700000"), c.drawn)
+			s.voidReceipt(t, a, "2026-04-20")
+
+			res := customerPayments.void(t, s.srv.URL, s.admin, mixed.ID, mixed.Version, "2026-04-01", "Salah terima")
+
+			if c.refused {
+				wantOnlyRefusals(t, res,
+					s.creditShortFrom("void_date", "tanggal void", "2026-04-01", "Penerimaan Pelanggan "+valueOf(a.Number), "2026-04-20", "2026-04-20"))
+				return
+			}
+			if res.status != http.StatusOK {
+				t.Fatalf("status = %d, want 200; body %s", res.status, res.body)
+			}
+			s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+		})
+	}
+}

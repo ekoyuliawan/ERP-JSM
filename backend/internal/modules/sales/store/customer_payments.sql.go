@@ -513,6 +513,60 @@ func (q *Queries) ListCreditUses(ctx context.Context, sourceIds []uuid.UUID) ([]
 	return items, nil
 }
 
+const listCustomerCreditTakes = `-- name: ListCustomerCreditTakes :many
+SELECT 'CUSTOMER_PAYMENT'::text AS kind, p.number::text AS number, p.document_date, p.void_date,
+       (COALESCE((SELECT sum(a.cash + a.credit_used) FROM sls_customer_payment_allocations a
+                  WHERE a.customer_payment_id = p.id), 0) - p.cash_received)::numeric AS amount
+FROM sls_customer_payments p
+WHERE p.customer_id = $1 AND p.status IN ('POSTED', 'VOIDED')
+UNION ALL
+SELECT 'CUSTOMER_REFUND'::text, r.number::text, r.document_date, r.void_date, r.amount
+FROM sls_customer_refunds r
+WHERE r.customer_id = $1 AND r.status IN ('POSTED', 'VOIDED')
+UNION ALL
+SELECT 'CREDIT_NOTE'::text, n.number::text, n.document_date, n.void_date, (-COALESCE(n.credit_amount, 0))::numeric
+FROM sls_credit_notes n
+WHERE n.customer_id = $1 AND n.status IN ('POSTED', 'VOIDED')
+`
+
+type ListCustomerCreditTakesRow struct {
+	Kind         string
+	Number       string
+	DocumentDate time.Time
+	VoidDate     *time.Time
+	Amount       decimal.Decimal
+}
+
+// What each payment, refund and Credit Note of a Customer, POSTED or VOIDED, takes of the Customer's
+// credit, net: negative when it adds some. The opposite sign of ListAgingCredits, one row per document
+// rather than a sum on a date, so the days a voided document still stands can be read off. One
+// statement, so POSTED and VOIDED are of one snapshot.
+func (q *Queries) ListCustomerCreditTakes(ctx context.Context, customerID uuid.UUID) ([]ListCustomerCreditTakesRow, error) {
+	rows, err := q.db.Query(ctx, listCustomerCreditTakes, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCustomerCreditTakesRow
+	for rows.Next() {
+		var i ListCustomerCreditTakesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.Number,
+			&i.DocumentDate,
+			&i.VoidDate,
+			&i.Amount,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCustomerPaymentAllocations = `-- name: ListCustomerPaymentAllocations :many
 SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.discount, a.pph23_withheld, a.credit_used,
        (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled,

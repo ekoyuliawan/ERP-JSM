@@ -259,9 +259,9 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
-	customers, err := q.LockOpeningCustomersShared(ctx, []uuid.UUID{header.CustomerID})
+	customerActive, err := lockCreditCustomer(ctx, q, header.CustomerID, stage == finance.CheckPost && totalCredit.IsPositive())
 	if err != nil {
-		return finance.DocumentCheck{}, fmt.Errorf("lock customer: %w", err)
+		return finance.DocumentCheck{}, err
 	}
 	states, err := invoiceStates(ctx, q, id, allocations)
 	if err != nil {
@@ -272,7 +272,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if !cash.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
 	}
-	if len(customers) == 0 || !customers[0].IsActive {
+	if !customerActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
 	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
@@ -294,14 +294,24 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			takes = append(takes, finance.PendingReduction{Owing: "faktur " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
 		}
 	}
-	if violation, found := finance.BackdatedViolation("tanggal penerimaan", header.DocumentDate, takes); found {
-		violations = append(violations, violation)
-	}
 	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
 	overpayment := header.CashReceived.Sub(totalCash)
 	incomplete := len(allocations) == 0 || overpayment.IsNegative()
-	if violation, found := insufficientCreditViolation(allocations, totalAvailable(sources), header.DocumentDate); found {
+	insufficient, short := insufficientCreditViolation(allocations, totalAvailable(sources), header.DocumentDate)
+	// The date rule of the credit is only asked of credit that suffices, and of what the payment takes net of
+	// what it overpays.
+	if totalCredit.IsPositive() && !short {
+		take, err := creditTake(ctx, q, header.CustomerID, header.CustomerCode, totalCredit.Sub(decimal.Max(overpayment, decimal.Zero)))
+		if err != nil {
+			return finance.DocumentCheck{}, err
+		}
+		takes = append(takes, take)
+	}
+	if violation, found := finance.BackdatedViolation("tanggal penerimaan", header.DocumentDate, takes); found {
 		violations = append(violations, violation)
+	}
+	if short {
+		violations = append(violations, insufficient)
 	}
 	if len(allocations) == 0 {
 		violations = append(violations, finance.PostingViolation{
@@ -425,8 +435,9 @@ func (c paymentChecker) cashAccountOf(ctx context.Context, tx pgx.Tx, header sto
 // it reverses) and the payment itself, which a payment drawing its credit waits for. The invoices it
 // settled are locked here, as posting locks them, so a Credit Note posting on one of them runs before
 // this void or after it, never between reading the PPh 23 withheld and reducing its Bukti Potong. The
-// certificates are locked here too, after the invoices, so none is received while the void runs. Its
-// Void effect deletes the PENDING certificates and gives back the credit it drew.
+// certificates are locked here too, after the invoices, so none is received while the void runs. A
+// payment that added to the Customer's credit is checked against it first (creditVoidViolations), which
+// locks the Customer before the invoices. Its Void effect deletes the PENDING certificates and gives back the credit it drew.
 func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCustomerPayment(ctx, id)
@@ -440,6 +451,21 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	allocations, err := q.ListCustomerPaymentAllocations(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
+	}
+	// The credit is checked before the invoices are locked: the Customer is locked before them, as
+	// posting does.
+	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
+	}
+	added := header.CashReceived
+	for _, a := range allocations {
+		added = added.Sub(a.Cash).Sub(a.CreditUsed)
+	}
+	source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: added}
+	creditViolations, err := creditVoidViolations(ctx, q, "Lebih bayar penerimaan ini", users, source, void.Date)
+	if err != nil {
+		return finance.VoidCheck{}, err
 	}
 	locked, err := lockInvoices(ctx, q, allocations)
 	if err != nil {
@@ -476,11 +502,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if corrected = slices.Compact(corrected); len(corrected) > 0 {
 		violations = append(violations, blockingCorrectionViolation(corrected, "memperhitungkan PPh 23 penerimaan ini"))
 	}
-	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
-	}
-	violations = append(violations, creditUsedByOthersViolation("Lebih bayar penerimaan ini", users)...)
+	violations = append(violations, creditViolations...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
 		if err := q.DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)

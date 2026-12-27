@@ -251,6 +251,29 @@ func insertAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allo
 	return nil
 }
 
+// partyFieldErrors is what refuses the Customer and the Cash Account of a draft of money in or out. Both
+// stay as they are until tx ends. The account is locked first, as posting and voiding lock it before the
+// Customer: a save that held the Customer and waited for the account would deadlock with one of them.
+func (s *service) partyFieldErrors(ctx context.Context, tx pgx.Tx, customerID, cashAccountID uuid.UUID) ([]core.FieldError, error) {
+	var cashFields []core.FieldError
+	if cashAccountID == uuid.Nil {
+		cashFields = []core.FieldError{{Field: "cash_account_id", Message: "wajib diisi"}}
+	} else {
+		found, err := s.finance.LockCashAccountRefs(ctx, tx, []uuid.UUID{cashAccountID})
+		if err != nil {
+			return nil, err
+		}
+		if _, ok := found[cashAccountID]; !ok {
+			cashFields = []core.FieldError{{Field: "cash_account_id", Message: finance.ErrCashAccountNotFound.Error()}}
+		}
+	}
+	fields, err := customerFieldErrors(ctx, s.q.WithTx(tx), customerID)
+	if err != nil {
+		return nil, err
+	}
+	return append(fields, cashFields...), nil
+}
+
 // validateCustomerPaymentDraft trims draft and rejects, with every problem at once, what no draft
 // may hold: a Customer or Cash Account that is not a registered one, an invoice that does not
 // exist or is named twice, an amount no payment can have. Whether the invoices are open and the
@@ -266,22 +289,11 @@ func (s *service) validateCustomerPaymentDraft(ctx context.Context, tx pgx.Tx, d
 		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
 	}
 	fields = append(fields, finance.AmountFieldErrors("cash_received", draft.CashReceived, currency)...)
-	customerFields, err := customerFieldErrors(ctx, q, draft.CustomerID)
+	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID)
 	if err != nil {
 		return err
 	}
-	fields = append(fields, customerFields...)
-	if draft.CashAccountID == uuid.Nil {
-		fields = append(fields, core.FieldError{Field: "cash_account_id", Message: "wajib diisi"})
-	} else {
-		found, err := s.finance.LockCashAccountRefs(ctx, tx, []uuid.UUID{draft.CashAccountID})
-		if err != nil {
-			return err
-		}
-		if _, ok := found[draft.CashAccountID]; !ok {
-			fields = append(fields, core.FieldError{Field: "cash_account_id", Message: finance.ErrCashAccountNotFound.Error()})
-		}
-	}
+	fields = append(fields, partyFields...)
 	if len(draft.Allocations) > core.MaxDocumentLines {
 		fields = append(fields, core.FieldError{Field: "allocations", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 		return &core.ValidationError{Fields: fields}
