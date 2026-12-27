@@ -1,5 +1,5 @@
 import { Col } from 'antd';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { type FieldValues, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import type { APBill, APBillFormOptions } from '../lib/api/client';
@@ -49,6 +49,8 @@ interface BillHeaderFieldsProps<Values extends BillHeaderValues> {
   idPrefix: string;
   /** Said once another Vendor is chosen: its taxes are not this one's. */
   onVendorChosen: () => void;
+  /** What the bill is for, where that is in the header too: it comes before Catatan. */
+  children?: ReactNode;
 }
 
 /** The fields of the Vendor's bill itself: who, its number and dates, its Faktur Pajak. */
@@ -58,6 +60,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   saved,
   idPrefix,
   onVendorChosen,
+  children,
 }: BillHeaderFieldsProps<Values>) {
   const form = billHeaderForm(ownForm);
   const { control, getValues, setValue, trigger } = form;
@@ -169,6 +172,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           onChanged={recheckTaxInvoice}
         />
       </Col>
+      {children !== undefined && <Col span={24}>{children}</Col>}
       <Col span={24}>
         <TextField
           control={control}

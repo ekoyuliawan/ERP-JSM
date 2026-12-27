@@ -115,18 +115,17 @@ function DepositHeader(props: PartProps) {
   const { form, options, saved, currency, idPrefix } = props;
   const { control, trigger } = form;
   return (
-    <>
-      <BillHeaderFields
-        form={form}
-        options={options}
-        saved={saved}
-        idPrefix={idPrefix}
-        onVendorChosen={() => {
-          restoreTaxes(taxedDeposit(form));
-          // A Vendor not PKP refuses the Kode Pajak with PPN already chosen.
-          void trigger('tax_code_id');
-        }}
-      />
+    <BillHeaderFields
+      form={form}
+      options={options}
+      saved={saved}
+      idPrefix={idPrefix}
+      onVendorChosen={() => {
+        restoreTaxes(taxedDeposit(form));
+        // A Vendor not PKP refuses the Kode Pajak with PPN already chosen.
+        void trigger('tax_code_id');
+      }}
+    >
       <HeaderFields>
         <Col span={12}>
           <TextField
@@ -167,7 +166,7 @@ function DepositHeader(props: PartProps) {
         </Col>
       </HeaderFields>
       <DepositTaxes {...props} />
-    </>
+    </BillHeaderFields>
   );
 }
 
