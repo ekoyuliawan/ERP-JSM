@@ -154,6 +154,7 @@ describe('menu atas', () => {
     ['/sales/customers?q=sinar', nav.sales, nav.customers],
     ['/purchasing/vendors?q=mitra', nav.purchasing, nav.vendors],
     ['/sales/receivables-aging', nav.reports, nav.receivablesAging],
+    ['/purchasing/payables-aging', nav.reports, nav.payablesAging],
     ['/finance/profit-and-loss', nav.reports, nav.profitAndLoss],
     ['/finance/accounts', nav.finance, nav.chartOfAccounts],
     // The page moved to Keuangan; its address did not.
