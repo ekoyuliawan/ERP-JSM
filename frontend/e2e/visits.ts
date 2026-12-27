@@ -27,6 +27,7 @@ import {
   refund,
   transfer,
   vendor,
+  vendorPayment,
 } from './fixtures/documents.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as ownPages from './fixtures/ownPages.ts';
@@ -66,6 +67,8 @@ const everything: Schemas['Me'] = {
     'credit_note.submit',
     'ap_bill.create',
     'ap_bill.submit',
+    'vendor_payment.create',
+    'vendor_payment.submit',
     'sales_invoice.submit',
     'cash_receipt.create',
     'cash_receipt.submit',
@@ -129,6 +132,12 @@ const formAnswers = {
     tax_codes: formOptions.tax_codes,
     cost_centers: [costCenter],
   },
+  '/api/v1/vendor-payments/form-options': {
+    currency: idr,
+    vendors: [vendor],
+    cash_accounts: [bankAccount],
+  },
+  '/api/v1/vendor-payments/open-bills': { items: [] },
   '/api/v1/cash-receipts/form-options': cashForm,
   '/api/v1/cash-disbursements/form-options': cashForm,
   '/api/v1/cash-transfers/form-options': {
@@ -179,6 +188,12 @@ const documents = [
   },
   { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
   { at: '/purchasing/bills', api: 'ap-bills', param: 'apBillId', document: apBill },
+  {
+    at: '/purchasing/payments',
+    api: 'vendor-payments',
+    param: 'vendorPaymentId',
+    document: vendorPayment,
+  },
   { at: '/cash-bank/receipts', api: 'cash-receipts', param: 'cashReceiptId', document: receipt },
   {
     at: '/cash-bank/disbursements',
@@ -202,6 +217,7 @@ const documents = [
 const printed = [
   'salesInvoiceId',
   'customerPaymentId',
+  'vendorPaymentId',
   'creditNoteId',
   'cashReceiptId',
   'cashDisbursementId',

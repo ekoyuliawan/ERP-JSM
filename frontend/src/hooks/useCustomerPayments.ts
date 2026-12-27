@@ -9,7 +9,8 @@ import {
   type CustomerPaymentPage,
   type OpenInvoice,
 } from '../lib/api/client';
-import { ServerValidationError, unwrap } from '../lib/api/errors';
+import { unwrap } from '../lib/api/errors';
+import { inFormFields } from '../lib/api/formFields';
 import { isDate } from '../lib/dates';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import type { CustomerPaymentSearch } from '../lib/customerPaymentSearch';
@@ -24,26 +25,6 @@ export async function fetchCustomerPayments(
     await api.GET('/api/v1/customer-payments', { params: { query: documentListQuery(search) } }),
     'daftar Penerimaan Pelanggan',
   );
-}
-
-/**
- * The form names the allocations `lines`, as every document's form does, while the API names
- * them `allocations`: a refusal says which allocation it means in the form's own words.
- */
-async function inFormFields<Saved>(save: Promise<Saved>): Promise<Saved> {
-  try {
-    return await save;
-  } catch (error) {
-    if (error instanceof ServerValidationError) {
-      throw new ServerValidationError(
-        error.fields.map((field) => ({
-          ...field,
-          field: field.field.replace(/^allocations(?=\.|$)/, 'lines'),
-        })),
-      );
-    }
-    throw error;
-  }
 }
 
 /** The form endpoints of Penerimaan Pelanggan, for the document form module. */

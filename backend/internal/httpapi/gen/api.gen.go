@@ -507,6 +507,7 @@ const (
 	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
 	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
+	VENDORPAYMENT                        PendingDocumentDocumentType = "VENDOR_PAYMENT"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
@@ -532,6 +533,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 		return true
 	case PendingDocumentTypeSalesInvoice:
 		return true
+	case VENDORPAYMENT:
+		return true
 	default:
 		return false
 	}
@@ -539,6 +542,7 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
+	FakturPajakUpdate                  Permission = "faktur_pajak.update"
 	PermissionAPBillCreate             Permission = "ap_bill.create"
 	PermissionAPBillPost               Permission = "ap_bill.post"
 	PermissionAPBillRead               Permission = "ap_bill.read"
@@ -556,45 +560,45 @@ const (
 	PermissionCashAccountCreate        Permission = "cash_account.create"
 	PermissionCashAccountRead          Permission = "cash_account.read"
 	PermissionCashAccountUpdate        Permission = "cash_account.update"
-	PermissionCashDisbursementCreate   Permission = "withholding_certificate.read"
-	PermissionCashDisbursementPost     Permission = "cash_disbursement.read"
-	PermissionCashDisbursementRead     Permission = "withholding_certificate.update"
-	PermissionCashDisbursementSubmit   Permission = "cash_disbursement.create"
-	PermissionCashDisbursementVoid     Permission = "cash_disbursement.submit"
-	PermissionCashReceiptCreate        Permission = "cash_disbursement.post"
-	PermissionCashReceiptPost          Permission = "cash_receipt.read"
-	PermissionCashReceiptRead          Permission = "cash_disbursement.void"
-	PermissionCashReceiptSubmit        Permission = "cash_receipt.create"
-	PermissionCashReceiptVoid          Permission = "cash_receipt.submit"
-	PermissionCashTransferCreate       Permission = "cash_receipt.post"
-	PermissionCashTransferPost         Permission = "cash_transfer.read"
-	PermissionCashTransferRead         Permission = "cash_receipt.void"
-	PermissionCashTransferSubmit       Permission = "cash_transfer.create"
-	PermissionCashTransferVoid         Permission = "cash_transfer.submit"
+	PermissionCashDisbursementCreate   Permission = "customer_refund.create"
+	PermissionCashDisbursementPost     Permission = "customer_refund.post"
+	PermissionCashDisbursementRead     Permission = "customer_refund.read"
+	PermissionCashDisbursementSubmit   Permission = "customer_refund.submit"
+	PermissionCashDisbursementVoid     Permission = "customer_refund.void"
+	PermissionCashReceiptCreate        Permission = "withholding_certificate.read"
+	PermissionCashReceiptPost          Permission = "cash_disbursement.read"
+	PermissionCashReceiptRead          Permission = "withholding_certificate.update"
+	PermissionCashReceiptSubmit        Permission = "cash_disbursement.create"
+	PermissionCashReceiptVoid          Permission = "cash_disbursement.submit"
+	PermissionCashTransferCreate       Permission = "cash_disbursement.post"
+	PermissionCashTransferPost         Permission = "cash_receipt.read"
+	PermissionCashTransferRead         Permission = "cash_disbursement.void"
+	PermissionCashTransferSubmit       Permission = "cash_receipt.create"
+	PermissionCashTransferVoid         Permission = "cash_receipt.submit"
 	PermissionCompanySettingsRead      Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate    Permission = "company_settings.update"
 	PermissionCostCenterCreate         Permission = "cost_center.create"
 	PermissionCostCenterRead           Permission = "cost_center.read"
 	PermissionCostCenterUpdate         Permission = "cost_center.update"
-	PermissionCreditNoteCreate         Permission = "credit_note.create"
-	PermissionCreditNotePost           Permission = "credit_note.post"
-	PermissionCreditNoteRead           Permission = "credit_note.read"
-	PermissionCreditNoteSubmit         Permission = "credit_note.submit"
-	PermissionCreditNoteVoid           Permission = "credit_note.void"
+	PermissionCreditNoteCreate         Permission = "customer_payment.create"
+	PermissionCreditNotePost           Permission = "customer_payment.post"
+	PermissionCreditNoteRead           Permission = "customer_payment.read"
+	PermissionCreditNoteSubmit         Permission = "customer_payment.submit"
+	PermissionCreditNoteVoid           Permission = "customer_payment.void"
 	PermissionCustomerCreate           Permission = "customer.create"
-	PermissionCustomerPaymentCreate    Permission = "customer_payment.create"
-	PermissionCustomerPaymentPost      Permission = "customer_payment.post"
-	PermissionCustomerPaymentRead      Permission = "customer_payment.read"
-	PermissionCustomerPaymentSubmit    Permission = "customer_payment.submit"
-	PermissionCustomerPaymentVoid      Permission = "customer_payment.void"
+	PermissionCustomerPaymentCreate    Permission = "opening_receivable.create"
+	PermissionCustomerPaymentPost      Permission = "opening_receivable.post"
+	PermissionCustomerPaymentRead      Permission = "opening_receivable.read"
+	PermissionCustomerPaymentSubmit    Permission = "opening_receivable.submit"
+	PermissionCustomerPaymentVoid      Permission = "opening_receivable.void"
 	PermissionCustomerRead             Permission = "customer.read"
-	PermissionCustomerRefundCreate     Permission = "customer_refund.create"
-	PermissionCustomerRefundPost       Permission = "customer_refund.post"
-	PermissionCustomerRefundRead       Permission = "customer_refund.read"
-	PermissionCustomerRefundSubmit     Permission = "customer_refund.submit"
-	PermissionCustomerRefundVoid       Permission = "customer_refund.void"
+	PermissionCustomerRefundCreate     Permission = "credit_note.create"
+	PermissionCustomerRefundPost       Permission = "credit_note.post"
+	PermissionCustomerRefundRead       Permission = "credit_note.read"
+	PermissionCustomerRefundSubmit     Permission = "credit_note.submit"
+	PermissionCustomerRefundVoid       Permission = "credit_note.void"
 	PermissionCustomerUpdate           Permission = "customer.update"
-	PermissionFakturPajakUpdate        Permission = "cash_transfer.post"
+	PermissionFakturPajakUpdate        Permission = "cash_receipt.post"
 	PermissionFinancialReportRead      Permission = "financial_report.read"
 	PermissionFiscalPeriodCreate       Permission = "fiscal_period.create"
 	PermissionFiscalPeriodRead         Permission = "fiscal_period.read"
@@ -608,17 +612,17 @@ const (
 	PermissionManualJournalRead        Permission = "manual_journal.read"
 	PermissionManualJournalSubmit      Permission = "manual_journal.submit"
 	PermissionManualJournalVoid        Permission = "manual_journal.void"
-	PermissionOpeningReceivableCreate  Permission = "opening_receivable.create"
-	PermissionOpeningReceivablePost    Permission = "opening_receivable.post"
-	PermissionOpeningReceivableRead    Permission = "opening_receivable.read"
-	PermissionOpeningReceivableSubmit  Permission = "opening_receivable.submit"
-	PermissionOpeningReceivableVoid    Permission = "opening_receivable.void"
+	PermissionOpeningReceivableCreate  Permission = "vendor_payment.create"
+	PermissionOpeningReceivablePost    Permission = "vendor_payment.post"
+	PermissionOpeningReceivableRead    Permission = "vendor_payment.read"
+	PermissionOpeningReceivableSubmit  Permission = "vendor_payment.submit"
+	PermissionOpeningReceivableVoid    Permission = "vendor_payment.void"
 	PermissionPaymentTermCreate        Permission = "payment_term.create"
 	PermissionPaymentTermRead          Permission = "payment_term.read"
 	PermissionPaymentTermUpdate        Permission = "payment_term.update"
-	PermissionRoleCreate               Permission = "cash_transfer.void"
-	PermissionRoleRead                 Permission = "faktur_pajak.update"
-	PermissionRoleUpdate               Permission = "role.create"
+	PermissionRoleCreate               Permission = "cash_receipt.void"
+	PermissionRoleRead                 Permission = "cash_transfer.create"
+	PermissionRoleUpdate               Permission = "cash_transfer.read"
 	PermissionSalesInvoiceCreate       Permission = "sales_invoice.create"
 	PermissionSalesInvoicePost         Permission = "sales_invoice.post"
 	PermissionSalesInvoiceRead         Permission = "sales_invoice.read"
@@ -627,12 +631,16 @@ const (
 	PermissionTaxCodeCreate            Permission = "tax_code.create"
 	PermissionTaxCodeRead              Permission = "tax_code.read"
 	PermissionTaxCodeUpdate            Permission = "tax_code.update"
-	PermissionUserCreate               Permission = "role.read"
-	PermissionUserRead                 Permission = "role.update"
-	PermissionUserUpdate               Permission = "user.create"
+	PermissionUserCreate               Permission = "cash_transfer.submit"
+	PermissionUserRead                 Permission = "cash_transfer.post"
+	PermissionUserUpdate               Permission = "cash_transfer.void"
 	PermissionVendorCreate             Permission = "vendor.create"
 	PermissionVendorRead               Permission = "vendor.read"
 	PermissionVendorUpdate             Permission = "vendor.update"
+	RoleCreate                         Permission = "role.create"
+	RoleRead                           Permission = "role.read"
+	RoleUpdate                         Permission = "role.update"
+	UserCreate                         Permission = "user.create"
 	UserRead                           Permission = "user.read"
 	UserUpdate                         Permission = "user.update"
 )
@@ -640,6 +648,8 @@ const (
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
+	case FakturPajakUpdate:
+		return true
 	case PermissionAPBillCreate:
 		return true
 	case PermissionAPBillPost:
@@ -827,6 +837,14 @@ func (e Permission) Valid() bool {
 	case PermissionVendorRead:
 		return true
 	case PermissionVendorUpdate:
+		return true
+	case RoleCreate:
+		return true
+	case RoleRead:
+		return true
+	case RoleUpdate:
+		return true
+	case UserCreate:
 		return true
 	case UserRead:
 		return true
@@ -1103,6 +1121,9 @@ type APBill struct {
 	Number      *string            `json:"number,omitempty"`
 	PostingDate openapi_types.Date `json:"posting_date"`
 
+	// Settlement Sisa dan pembayaran; hanya pada tagihan POSTED
+	Settlement *APBillSettlement `json:"settlement,omitempty"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -1295,6 +1316,16 @@ type APBillPage struct {
 	Total int `json:"total"`
 }
 
+// APBillPayment Satu Pembayaran Vendor POSTED yang melunasi sebagian tagihan
+type APBillPayment struct {
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Number       string             `json:"number"`
+
+	// Settled Dilunasi alokasi pembayaran itu pada tagihan ini
+	Settled         Decimal4           `json:"settled"`
+	VendorPaymentId openapi_types.UUID `json:"vendor_payment_id"`
+}
+
 // APBillRef Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama
 type APBillRef struct {
 	DraftCode string             `json:"draft_code"`
@@ -1303,6 +1334,18 @@ type APBillRef struct {
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
+}
+
+// APBillSettlement Sisa Tagihan Vendor POSTED dan Pembayaran Vendor POSTED yang melunasinya
+type APBillSettlement struct {
+	// Outstanding Sisa = Utang ke Vendor dikurangi Σ Dilunasi
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// Payments Pembayaran yang melunasinya, menurut urutan posting
+	Payments []APBillPayment `json:"payments"`
+
+	// Status Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+	Status SettlementStatus `json:"status"`
 }
 
 // APBillSummary defines model for APBillSummary.
@@ -3478,6 +3521,28 @@ type Me struct {
 	UsesCostCenters bool `json:"uses_cost_centers"`
 }
 
+// OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
+type OpenBill struct {
+	BillDate openapi_types.Date `json:"bill_date"`
+	DueDate  openapi_types.Date `json:"due_date"`
+	Id       openapi_types.UUID `json:"id"`
+	Number   string             `json:"number"`
+
+	// Outstanding Sisa setelah semua pembayaran POSTED
+	Outstanding Decimal4           `json:"outstanding"`
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Total Utang ke Vendor
+	Total            Decimal4 `json:"total"`
+	VendorBillNumber string   `json:"vendor_bill_number"`
+}
+
+// OpenBillPage defines model for OpenBillPage.
+type OpenBillPage struct {
+	// Items Jatuh tempo terlama lebih dulu
+	Items []OpenBill `json:"items"`
+}
+
 // OpenInvoice Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
 type OpenInvoice struct {
 	// Discount Diskon pelunasan yang berlaku pada tanggal yang diminta: persen diskon termin yang dibekukan faktur dikali sisa faktur, dibulatkan ke satuan terkecil mata uang, selama tanggal itu tidak melewati tanggal faktur ditambah batas hari diskon. 0 di luar batas itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang.
@@ -3630,6 +3695,17 @@ type OpeningReceivableSummary struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
+}
+
+// PaymentBillRef Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
+type PaymentBillRef struct {
+	DueDate openapi_types.Date `json:"due_date"`
+	Id      openapi_types.UUID `json:"id"`
+
+	// Number Nomor resmi tagihan, atau kode Draf bila belum diposting
+	Number           string             `json:"number"`
+	PostingDate      openapi_types.Date `json:"posting_date"`
+	VendorBillNumber string             `json:"vendor_bill_number"`
 }
 
 // PaymentInvoiceRef Faktur yang dilunasi sebuah alokasi, sebagaimana faktur itu menyebut dirinya
@@ -4784,6 +4860,23 @@ type UpdateUserRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateVendorPaymentRequest defines model for UpdateVendorPaymentRequest.
+type UpdateVendorPaymentRequest struct {
+	Allocations   []VendorPaymentAllocationInput `json:"allocations"`
+	CashAccountId openapi_types.UUID             `json:"cash_account_id"`
+
+	// DocumentDate Tanggal pembayaran; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string            `json:"reference,omitempty"`
+	VendorId  openapi_types.UUID `json:"vendor_id"`
+
+	// Version `version` dari Pembayaran Vendor yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateVendorRequest Kode tidak dapat diubah. Vendor tidak pernah dihapus, hanya dinonaktifkan.
 type UpdateVendorRequest struct {
 	Address           *string `json:"address,omitempty"`
@@ -4929,6 +5022,13 @@ type Vendor struct {
 	Version int `json:"version"`
 }
 
+// VendorBankAccount Rekening tujuan Vendor; seperti sekarang pada DRAFT, dibekukan sejak diajukan
+type VendorBankAccount struct {
+	AccountHolder string `json:"account_holder"`
+	AccountNumber string `json:"account_number"`
+	BankName      string `json:"bank_name"`
+}
+
 // VendorFields Data Vendor yang diisi User, sama saat membuat dan mengubah.
 type VendorFields struct {
 	Address           *string `json:"address,omitempty"`
@@ -4969,6 +5069,131 @@ type VendorPage struct {
 
 	// Total Jumlah seluruh Vendor yang cocok dengan filter, di semua halaman
 	Total int `json:"total"`
+}
+
+// VendorPayment defines model for VendorPayment.
+type VendorPayment struct {
+	Allocations []VendorPaymentAllocation `json:"allocations"`
+
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount  CashMovementCashAccount `json:"cash_account"`
+	Currency     Currency                `json:"currency"`
+	DocumentDate openapi_types.Date      `json:"document_date"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string `json:"draft_code"`
+
+	// ExchangeRate Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number    *string `json:"number,omitempty"`
+	Reference *string `json:"reference,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// TotalCash Total Tunai, jumlah Tunai alokasi
+	TotalCash Decimal4 `json:"total_cash"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail  DocumentTrail `json:"trail"`
+	Vendor VendorRef     `json:"vendor"`
+
+	// VendorBank Rekening tujuan Vendor; seperti sekarang pada DRAFT, dibekukan sejak diajukan
+	VendorBank *VendorBankAccount `json:"vendor_bank,omitempty"`
+	Version    int                `json:"version"`
+}
+
+// VendorPaymentAllocation defines model for VendorPaymentAllocation.
+type VendorPaymentAllocation struct {
+	// Bill Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
+	Bill PaymentBillRef `json:"bill"`
+
+	// Cash Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Cash   Decimal4 `json:"cash"`
+	LineNo int      `json:"line_no"`
+
+	// Settled Dilunasi
+	Settled Decimal4 `json:"settled"`
+}
+
+// VendorPaymentAllocationInput defines model for VendorPaymentAllocationInput.
+type VendorPaymentAllocationInput struct {
+	// ApBillId Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
+	ApBillId openapi_types.UUID `json:"ap_bill_id"`
+
+	// Cash Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
+	Cash Decimal4 `json:"cash"`
+}
+
+// VendorPaymentFilterOptions defines model for VendorPaymentFilterOptions.
+type VendorPaymentFilterOptions struct {
+	// CashAccounts Semua Rekening Kas/Bank, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+
+	// Vendors Semua Vendor, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+	Vendors []VendorRef `json:"vendors"`
+}
+
+// VendorPaymentFormOptions defines model for VendorPaymentFormOptions.
+type VendorPaymentFormOptions struct {
+	// CashAccounts Rekening Kas/Bank aktif, urut kode
+	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
+	Currency     Currency                  `json:"currency"`
+
+	// Vendors Vendor aktif, atau yang masih berutang, urut kode
+	Vendors []VendorRef `json:"vendors"`
+}
+
+// VendorPaymentInput Header dan seluruh alokasi Pembayaran Vendor. Error per alokasi memakai field `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`.
+type VendorPaymentInput struct {
+	Allocations   []VendorPaymentAllocationInput `json:"allocations"`
+	CashAccountId openapi_types.UUID             `json:"cash_account_id"`
+
+	// DocumentDate Tanggal pembayaran; tanggal Entri Jurnalnya
+	DocumentDate openapi_types.Date `json:"document_date"`
+	Notes        *string            `json:"notes,omitempty"`
+
+	// Reference Referensi pembayaran, misal nomor transfer
+	Reference *string            `json:"reference,omitempty"`
+	VendorId  openapi_types.UUID `json:"vendor_id"`
+}
+
+// VendorPaymentPage defines model for VendorPaymentPage.
+type VendorPaymentPage struct {
+	Items []VendorPaymentSummary `json:"items"`
+
+	// Total Jumlah seluruh Pembayaran Vendor yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// VendorPaymentSummary defines model for VendorPaymentSummary.
+type VendorPaymentSummary struct {
+	// CashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
+	CashAccount  CashMovementCashAccount `json:"cash_account"`
+	Currency     Currency                `json:"currency"`
+	DocumentDate openapi_types.Date      `json:"document_date"`
+	DraftCode    string                  `json:"draft_code"`
+	Id           openapi_types.UUID      `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number *string `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// TotalCash Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalCash Decimal4  `json:"total_cash"`
+	Vendor    VendorRef `json:"vendor"`
 }
 
 // VendorRef defines model for VendorRef.
@@ -5101,6 +5326,9 @@ type ReportDateTo = openapi_types.Date
 
 // SalesInvoiceId defines model for SalesInvoiceId.
 type SalesInvoiceId = openapi_types.UUID
+
+// VendorPaymentId defines model for VendorPaymentId.
+type VendorPaymentId = openapi_types.UUID
 
 // AccountConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type AccountConflict = Problem
@@ -5689,6 +5917,44 @@ type ListUsersParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ListVendorPaymentsParams defines parameters for ListVendorPayments.
+type ListVendorPaymentsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Status Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// VendorId Hanya pembayaran ke Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// CashAccountId Hanya pembayaran dari Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// ListOpenBillsParams defines parameters for ListOpenBills.
+type ListOpenBillsParams struct {
+	VendorId openapi_types.UUID `form:"vendor_id" json:"vendor_id"`
+
+	// Date Tanggal pembayaran; tagihan yang belum dibukukan pada tanggal itu tidak ikut
+	Date openapi_types.Date `form:"date" json:"date"`
+}
+
+// DeleteVendorPaymentParams defines parameters for DeleteVendorPayment.
+type DeleteVendorPaymentParams struct {
+	// Version `version` dari Pembayaran Vendor yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
 // ListVendorsParams defines parameters for ListVendors.
 type ListVendorsParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -5997,6 +6263,24 @@ type UpdateUserJSONRequestBody = UpdateUserRequest
 
 // ResetUserPasswordJSONRequestBody defines body for ResetUserPassword for application/json ContentType.
 type ResetUserPasswordJSONRequestBody = ResetUserPasswordRequest
+
+// CreateVendorPaymentJSONRequestBody defines body for CreateVendorPayment for application/json ContentType.
+type CreateVendorPaymentJSONRequestBody = VendorPaymentInput
+
+// UpdateVendorPaymentJSONRequestBody defines body for UpdateVendorPayment for application/json ContentType.
+type UpdateVendorPaymentJSONRequestBody = UpdateVendorPaymentRequest
+
+// PostVendorPaymentJSONRequestBody defines body for PostVendorPayment for application/json ContentType.
+type PostVendorPaymentJSONRequestBody = DocumentTransitionRequest
+
+// ReturnVendorPaymentToDraftJSONRequestBody defines body for ReturnVendorPaymentToDraft for application/json ContentType.
+type ReturnVendorPaymentToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitVendorPaymentJSONRequestBody defines body for SubmitVendorPayment for application/json ContentType.
+type SubmitVendorPaymentJSONRequestBody = DocumentTransitionRequest
+
+// VoidVendorPaymentJSONRequestBody defines body for VoidVendorPayment for application/json ContentType.
+type VoidVendorPaymentJSONRequestBody = DocumentVoidRequest
 
 // CreateVendorJSONRequestBody defines body for CreateVendor for application/json ContentType.
 type CreateVendorJSONRequestBody = CreateVendorRequest
@@ -6549,6 +6833,42 @@ type ServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListVendorPayments Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/vendor-payments)
+	ListVendorPayments(w http.ResponseWriter, r *http.Request, params ListVendorPaymentsParams)
+	// CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/vendor-payments)
+	CreateVendorPayment(w http.ResponseWriter, r *http.Request)
+	// GetVendorPaymentFilterOptions Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
+	// (GET /api/v1/vendor-payments/filter-options)
+	GetVendorPaymentFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetVendorPaymentFormOptions Pilihan untuk form Pembayaran Vendor (mata uang, Vendor aktif atau masih berutang, Rekening Kas/Bank aktif)
+	// (GET /api/v1/vendor-payments/form-options)
+	GetVendorPaymentFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListOpenBills Tagihan terbuka seorang Vendor pada suatu tanggal
+	// (GET /api/v1/vendor-payments/open-bills)
+	ListOpenBills(w http.ResponseWriter, r *http.Request, params ListOpenBillsParams)
+	// DeleteVendorPayment Menghapus Pembayaran Vendor DRAFT beserta alokasinya, dengan optimistic locking
+	// (DELETE /api/v1/vendor-payments/{vendorPaymentId})
+	DeleteVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId, params DeleteVendorPaymentParams)
+	// GetVendorPayment Detail satu Pembayaran Vendor beserta alokasinya
+	// (GET /api/v1/vendor-payments/{vendorPaymentId})
+	GetVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
+	UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// PostVendorPayment Memposting Pembayaran Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/post)
+	PostVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// ReturnVendorPaymentToDraft Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/return-to-draft)
+	ReturnVendorPaymentToDraft(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// SubmitVendorPayment Mengajukan Pembayaran Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/submit)
+	SubmitVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
+	VoidVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
 	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams)
@@ -7649,6 +7969,78 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, userId
 // ResetUserPassword Membuat Password sementara baru untuk User lain
 // (POST /api/v1/users/{userId}/reset-password)
 func (_ Unimplemented) ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVendorPayments Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
+// (GET /api/v1/vendor-payments)
+func (_ Unimplemented) ListVendorPayments(w http.ResponseWriter, r *http.Request, params ListVendorPaymentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/vendor-payments)
+func (_ Unimplemented) CreateVendorPayment(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorPaymentFilterOptions Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
+// (GET /api/v1/vendor-payments/filter-options)
+func (_ Unimplemented) GetVendorPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorPaymentFormOptions Pilihan untuk form Pembayaran Vendor (mata uang, Vendor aktif atau masih berutang, Rekening Kas/Bank aktif)
+// (GET /api/v1/vendor-payments/form-options)
+func (_ Unimplemented) GetVendorPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpenBills Tagihan terbuka seorang Vendor pada suatu tanggal
+// (GET /api/v1/vendor-payments/open-bills)
+func (_ Unimplemented) ListOpenBills(w http.ResponseWriter, r *http.Request, params ListOpenBillsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteVendorPayment Menghapus Pembayaran Vendor DRAFT beserta alokasinya, dengan optimistic locking
+// (DELETE /api/v1/vendor-payments/{vendorPaymentId})
+func (_ Unimplemented) DeleteVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId, params DeleteVendorPaymentParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorPayment Detail satu Pembayaran Vendor beserta alokasinya
+// (GET /api/v1/vendor-payments/{vendorPaymentId})
+func (_ Unimplemented) GetVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
+// (PUT /api/v1/vendor-payments/{vendorPaymentId})
+func (_ Unimplemented) UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostVendorPayment Memposting Pembayaran Vendor SUBMITTED ke buku besar
+// (POST /api/v1/vendor-payments/{vendorPaymentId}/post)
+func (_ Unimplemented) PostVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnVendorPaymentToDraft Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
+// (POST /api/v1/vendor-payments/{vendorPaymentId}/return-to-draft)
+func (_ Unimplemented) ReturnVendorPaymentToDraft(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitVendorPayment Mengajukan Pembayaran Vendor DRAFT untuk diperiksa
+// (POST /api/v1/vendor-payments/{vendorPaymentId}/submit)
+func (_ Unimplemented) SubmitVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
+// (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
+func (_ Unimplemented) VoidVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13378,6 +13770,403 @@ func (siw *ServerInterfaceWrapper) ResetUserPassword(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListVendorPayments operation middleware
+func (siw *ServerInterfaceWrapper) ListVendorPayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVendorPaymentsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVendorPayments(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) CreateVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVendorPayment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorPaymentFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorPaymentFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorPaymentFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorPaymentFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOpenBills operation middleware
+func (siw *ServerInterfaceWrapper) ListOpenBills(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpenBillsParams
+
+	// ------------- Required query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date", r.URL.Query(), &params.Date, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpenBills(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteVendorPaymentParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVendorPayment(w, r, vendorPaymentId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) PostVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnVendorPaymentToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnVendorPaymentToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnVendorPaymentToDraft(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) SubmitVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidVendorPayment operation middleware
+func (siw *ServerInterfaceWrapper) VoidVendorPayment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVendors operation middleware
 func (siw *ServerInterfaceWrapper) ListVendors(w http.ResponseWriter, r *http.Request) {
 
@@ -14085,6 +14874,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/return-to-draft", wrapper.ReturnCustomerPaymentToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments", wrapper.ListVendorPayments)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments", wrapper.CreateVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/form-options", wrapper.GetVendorPaymentFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/filter-options", wrapper.GetVendorPaymentFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/open-bills", wrapper.ListOpenBills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}", wrapper.DeleteVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}", wrapper.GetVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}", wrapper.UpdateVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/submit", wrapper.SubmitVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/post", wrapper.PostVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/void", wrapper.VoidVendorPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/return-to-draft", wrapper.ReturnVendorPaymentToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customer-refunds", wrapper.ListCustomerRefunds)
@@ -31220,6 +32045,1164 @@ func (response ResetUserPassword422ApplicationProblemPlusJSONResponse) VisitRese
 	return err
 }
 
+type ListVendorPaymentsRequestObject struct {
+	Params ListVendorPaymentsParams
+}
+
+type ListVendorPaymentsResponseObject interface {
+	VisitListVendorPaymentsResponse(w http.ResponseWriter) error
+}
+
+type ListVendorPayments200JSONResponse VendorPaymentPage
+
+func (response ListVendorPayments200JSONResponse) VisitListVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorPayments400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorPayments400ApplicationProblemPlusJSONResponse) VisitListVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorPayments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorPayments401ApplicationProblemPlusJSONResponse) VisitListVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorPayments403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorPayments403ApplicationProblemPlusJSONResponse) VisitListVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorPayments422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorPayments422ApplicationProblemPlusJSONResponse) VisitListVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorPaymentRequestObject struct {
+	Body *CreateVendorPaymentJSONRequestBody
+}
+
+type CreateVendorPaymentResponseObject interface {
+	VisitCreateVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type CreateVendorPayment201JSONResponse VendorPayment
+
+func (response CreateVendorPayment201JSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorPayment400ApplicationProblemPlusJSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorPayment401ApplicationProblemPlusJSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorPayment403ApplicationProblemPlusJSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorPayment422ApplicationProblemPlusJSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFilterOptionsRequestObject struct {
+}
+
+type GetVendorPaymentFilterOptionsResponseObject interface {
+	VisitGetVendorPaymentFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVendorPaymentFilterOptions200JSONResponse VendorPaymentFilterOptions
+
+func (response GetVendorPaymentFilterOptions200JSONResponse) VisitGetVendorPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPaymentFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPaymentFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFormOptionsRequestObject struct {
+}
+
+type GetVendorPaymentFormOptionsResponseObject interface {
+	VisitGetVendorPaymentFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVendorPaymentFormOptions200JSONResponse VendorPaymentFormOptions
+
+func (response GetVendorPaymentFormOptions200JSONResponse) VisitGetVendorPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPaymentFormOptions401ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPaymentFormOptions403ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenBillsRequestObject struct {
+	Params ListOpenBillsParams
+}
+
+type ListOpenBillsResponseObject interface {
+	VisitListOpenBillsResponse(w http.ResponseWriter) error
+}
+
+type ListOpenBills200JSONResponse OpenBillPage
+
+func (response ListOpenBills200JSONResponse) VisitListOpenBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenBills400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenBills400ApplicationProblemPlusJSONResponse) VisitListOpenBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenBills401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenBills401ApplicationProblemPlusJSONResponse) VisitListOpenBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenBills403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenBills403ApplicationProblemPlusJSONResponse) VisitListOpenBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenBills422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenBills422ApplicationProblemPlusJSONResponse) VisitListOpenBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Params          DeleteVendorPaymentParams
+}
+
+type DeleteVendorPaymentResponseObject interface {
+	VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type DeleteVendorPayment204Response struct {
+}
+
+func (response DeleteVendorPayment204Response) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment400ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment401ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment403ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment404ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment409ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorPayment422ApplicationProblemPlusJSONResponse) VisitDeleteVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+}
+
+type GetVendorPaymentResponseObject interface {
+	VisitGetVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type GetVendorPayment200JSONResponse VendorPayment
+
+func (response GetVendorPayment200JSONResponse) VisitGetVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPayment400ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPayment401ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPayment403ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorPayment404ApplicationProblemPlusJSONResponse) VisitGetVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *UpdateVendorPaymentJSONRequestBody
+}
+
+type UpdateVendorPaymentResponseObject interface {
+	VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type UpdateVendorPayment200JSONResponse VendorPayment
+
+func (response UpdateVendorPayment200JSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment400ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment401ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment403ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment404ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment409ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorPayment422ApplicationProblemPlusJSONResponse) VisitUpdateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *PostVendorPaymentJSONRequestBody
+}
+
+type PostVendorPaymentResponseObject interface {
+	VisitPostVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type PostVendorPayment200JSONResponse VendorPayment
+
+func (response PostVendorPayment200JSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment400ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment401ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment403ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment404ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment409ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorPayment422ApplicationProblemPlusJSONResponse) VisitPostVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraftRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *ReturnVendorPaymentToDraftJSONRequestBody
+}
+
+type ReturnVendorPaymentToDraftResponseObject interface {
+	VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnVendorPaymentToDraft200JSONResponse VendorPayment
+
+func (response ReturnVendorPaymentToDraft200JSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft400ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft401ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft403ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft404ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft409ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorPaymentToDraft422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorPaymentToDraft422ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *SubmitVendorPaymentJSONRequestBody
+}
+
+type SubmitVendorPaymentResponseObject interface {
+	VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type SubmitVendorPayment200JSONResponse VendorPayment
+
+func (response SubmitVendorPayment200JSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment400ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment401ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment403ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment404ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment409ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorPayment422ApplicationProblemPlusJSONResponse) VisitSubmitVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPaymentRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+	Body            *VoidVendorPaymentJSONRequestBody
+}
+
+type VoidVendorPaymentResponseObject interface {
+	VisitVoidVendorPaymentResponse(w http.ResponseWriter) error
+}
+
+type VoidVendorPayment200JSONResponse VendorPayment
+
+func (response VoidVendorPayment200JSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment400ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment401ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment403ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment404ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment409ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorPayment422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorPayment422ApplicationProblemPlusJSONResponse) VisitVoidVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVendorsRequestObject struct {
 	Params ListVendorsParams
 }
@@ -32532,6 +34515,42 @@ type StrictServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(ctx context.Context, request ResetUserPasswordRequestObject) (ResetUserPasswordResponseObject, error)
+	// ListVendorPayments Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
+	// (GET /api/v1/vendor-payments)
+	ListVendorPayments(ctx context.Context, request ListVendorPaymentsRequestObject) (ListVendorPaymentsResponseObject, error)
+	// CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/vendor-payments)
+	CreateVendorPayment(ctx context.Context, request CreateVendorPaymentRequestObject) (CreateVendorPaymentResponseObject, error)
+	// GetVendorPaymentFilterOptions Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
+	// (GET /api/v1/vendor-payments/filter-options)
+	GetVendorPaymentFilterOptions(ctx context.Context, request GetVendorPaymentFilterOptionsRequestObject) (GetVendorPaymentFilterOptionsResponseObject, error)
+	// GetVendorPaymentFormOptions Pilihan untuk form Pembayaran Vendor (mata uang, Vendor aktif atau masih berutang, Rekening Kas/Bank aktif)
+	// (GET /api/v1/vendor-payments/form-options)
+	GetVendorPaymentFormOptions(ctx context.Context, request GetVendorPaymentFormOptionsRequestObject) (GetVendorPaymentFormOptionsResponseObject, error)
+	// ListOpenBills Tagihan terbuka seorang Vendor pada suatu tanggal
+	// (GET /api/v1/vendor-payments/open-bills)
+	ListOpenBills(ctx context.Context, request ListOpenBillsRequestObject) (ListOpenBillsResponseObject, error)
+	// DeleteVendorPayment Menghapus Pembayaran Vendor DRAFT beserta alokasinya, dengan optimistic locking
+	// (DELETE /api/v1/vendor-payments/{vendorPaymentId})
+	DeleteVendorPayment(ctx context.Context, request DeleteVendorPaymentRequestObject) (DeleteVendorPaymentResponseObject, error)
+	// GetVendorPayment Detail satu Pembayaran Vendor beserta alokasinya
+	// (GET /api/v1/vendor-payments/{vendorPaymentId})
+	GetVendorPayment(ctx context.Context, request GetVendorPaymentRequestObject) (GetVendorPaymentResponseObject, error)
+	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
+	UpdateVendorPayment(ctx context.Context, request UpdateVendorPaymentRequestObject) (UpdateVendorPaymentResponseObject, error)
+	// PostVendorPayment Memposting Pembayaran Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/post)
+	PostVendorPayment(ctx context.Context, request PostVendorPaymentRequestObject) (PostVendorPaymentResponseObject, error)
+	// ReturnVendorPaymentToDraft Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/return-to-draft)
+	ReturnVendorPaymentToDraft(ctx context.Context, request ReturnVendorPaymentToDraftRequestObject) (ReturnVendorPaymentToDraftResponseObject, error)
+	// SubmitVendorPayment Mengajukan Pembayaran Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/submit)
+	SubmitVendorPayment(ctx context.Context, request SubmitVendorPaymentRequestObject) (SubmitVendorPaymentResponseObject, error)
+	// VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
+	VoidVendorPayment(ctx context.Context, request VoidVendorPaymentRequestObject) (VoidVendorPaymentResponseObject, error)
 	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(ctx context.Context, request ListVendorsRequestObject) (ListVendorsResponseObject, error)
@@ -37770,6 +39789,355 @@ func (sh *strictHandler) ResetUserPassword(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetUserPasswordResponseObject); ok {
 		if err := validResponse.VisitResetUserPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVendorPayments operation middleware
+func (sh *strictHandler) ListVendorPayments(w http.ResponseWriter, r *http.Request, params ListVendorPaymentsParams) {
+	var request ListVendorPaymentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVendorPayments(ctx, request.(ListVendorPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVendorPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVendorPaymentsResponseObject); ok {
+		if err := validResponse.VisitListVendorPaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVendorPayment operation middleware
+func (sh *strictHandler) CreateVendorPayment(w http.ResponseWriter, r *http.Request) {
+	var request CreateVendorPaymentRequestObject
+
+	var body CreateVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateVendorPayment(ctx, request.(CreateVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitCreateVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorPaymentFilterOptions operation middleware
+func (sh *strictHandler) GetVendorPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetVendorPaymentFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorPaymentFilterOptions(ctx, request.(GetVendorPaymentFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorPaymentFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorPaymentFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVendorPaymentFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorPaymentFormOptions operation middleware
+func (sh *strictHandler) GetVendorPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetVendorPaymentFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorPaymentFormOptions(ctx, request.(GetVendorPaymentFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorPaymentFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorPaymentFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVendorPaymentFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOpenBills operation middleware
+func (sh *strictHandler) ListOpenBills(w http.ResponseWriter, r *http.Request, params ListOpenBillsParams) {
+	var request ListOpenBillsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpenBills(ctx, request.(ListOpenBillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpenBills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpenBillsResponseObject); ok {
+		if err := validResponse.VisitListOpenBillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVendorPayment operation middleware
+func (sh *strictHandler) DeleteVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId, params DeleteVendorPaymentParams) {
+	var request DeleteVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteVendorPayment(ctx, request.(DeleteVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitDeleteVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorPayment operation middleware
+func (sh *strictHandler) GetVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request GetVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorPayment(ctx, request.(GetVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitGetVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVendorPayment operation middleware
+func (sh *strictHandler) UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request UpdateVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body UpdateVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateVendorPayment(ctx, request.(UpdateVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitUpdateVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostVendorPayment operation middleware
+func (sh *strictHandler) PostVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request PostVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body PostVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostVendorPayment(ctx, request.(PostVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitPostVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnVendorPaymentToDraft operation middleware
+func (sh *strictHandler) ReturnVendorPaymentToDraft(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request ReturnVendorPaymentToDraftRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body ReturnVendorPaymentToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnVendorPaymentToDraft(ctx, request.(ReturnVendorPaymentToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnVendorPaymentToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnVendorPaymentToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnVendorPaymentToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitVendorPayment operation middleware
+func (sh *strictHandler) SubmitVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request SubmitVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body SubmitVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitVendorPayment(ctx, request.(SubmitVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitSubmitVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidVendorPayment operation middleware
+func (sh *strictHandler) VoidVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request VoidVendorPaymentRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	var body VoidVendorPaymentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidVendorPayment(ctx, request.(VoidVendorPaymentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidVendorPayment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidVendorPaymentResponseObject); ok {
+		if err := validResponse.VisitVoidVendorPaymentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

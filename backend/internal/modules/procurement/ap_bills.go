@@ -108,6 +108,9 @@ type APBill struct {
 	// Duplicates are the other bills of the Vendor with the same number, so a DRAFT can be warned
 	// about them; empty for any other status.
 	Duplicates []APBillRef
+	// Settlement is what is left of a POSTED bill and the payments that settled the rest; nil for
+	// any other status.
+	Settlement *Settlement
 	Version    int32
 	Trail      finance.DocumentTrail
 }
@@ -557,6 +560,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		rows       []store.ListAPBillLinesRow
 		deducted   []store.ListAPBillDeductionsRow
 		duplicates []store.ListAPBillsOfVendorNumberRow
+		settlement *Settlement
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "ap bill", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
@@ -582,6 +586,13 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 			if err != nil {
 				return none, fmt.Errorf("read the bills with the same number: %w", err)
 			}
+		}
+		if row.Status == string(finance.DocumentPosted) {
+			settled, err := settlementOfBill(ctx, q, id, row.Total.Sub(row.TotalPph23).Sub(row.TotalDeductions))
+			if err != nil {
+				return none, err
+			}
+			settlement = &settled
 		}
 		return apBillTrailRecord(row), nil
 	})
@@ -639,6 +650,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		TotalDeductions:  row.TotalDeductions,
 		NetPayable:       row.Total.Sub(withheld).Sub(row.TotalDeductions),
 		BilledVendor:     billed,
+		Settlement:       settlement,
 		Version:          row.Version,
 		Trail:            trail,
 	}

@@ -17,6 +17,7 @@ import type {
   Me,
   OpeningReceivable,
   SalesInvoice,
+  VendorPayment,
 } from '../lib/api/client';
 import { admin } from './auth';
 import {
@@ -712,6 +713,61 @@ export const customerPayment = documentFixtures<CustomerPayment>({
     lines: [
       { account: bankBca, side: 'DEBIT' as const, amount: document.cash_received },
       { account: receivables, side: 'CREDIT' as const, amount: document.total_settled },
+    ],
+  }),
+});
+
+/**
+ * A payment of the whole AP Bill of PT Mitra Teknik (10.900.000) from the bank BCA to the Vendor's
+ * account: Utang Usaha is debited, the bank credited.
+ */
+export const vendorPayment = documentFixtures<VendorPayment>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000b101',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    vendor: mitra,
+    vendor_bank: {
+      bank_name: 'Bank Mandiri',
+      account_number: '1310099887766',
+      account_holder: 'PT Mitra Teknik',
+    },
+    cash_account: bcaRef,
+    document_date: '2026-03-20',
+    reference: 'TRF-V-001',
+    currency: idr,
+    exchange_rate: '1',
+    allocations: [
+      {
+        line_no: 1,
+        bill: {
+          id: '0190f1d2-0000-7000-8000-00000000b001',
+          number: 'TV/2026/03/0001',
+          vendor_bill_number: 'INV/2026/031',
+          posting_date: '2026-03-12',
+          due_date: '2026-04-09',
+        },
+        cash: '10900000',
+        settled: '10900000',
+      },
+    ],
+    total_cash: '10900000',
+    version: 3,
+    trail: draftTrail('2026-03-20'),
+  },
+  sourceType: 'VENDOR_PAYMENT',
+  number: 'PV/BCA/2026/03/0001',
+  submittedAt: '2026-03-20T02:00:00Z',
+  postedAt: '2026-03-21T02:00:00Z',
+  voidedAt: '2026-04-02T02:00:00Z',
+  voidDate: '2026-04-02',
+  voidReason: 'Salah bayar',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Pembayaran Vendor ${document.number ?? ''} kepada ${document.vendor.name}`,
+    lines: [
+      { account: payables, side: 'DEBIT' as const, amount: document.total_cash },
+      { account: bankBca, side: 'CREDIT' as const, amount: document.total_cash },
     ],
   }),
 });

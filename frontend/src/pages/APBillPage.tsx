@@ -1,10 +1,14 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
+import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Alert, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
 import { RowsTitle } from '../components/RowsTitle';
+import { CreateVendorPaymentButton } from '../components/CreateVendorPaymentButton';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { RelatedDocuments } from '../components/RelatedDocuments';
+import { PaidShare, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
   LineAccount,
@@ -15,14 +19,14 @@ import {
   LineTax,
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
-import { SourceDocumentPage } from '../components/SourceDocumentPage';
+import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { APBill, APBillDeduction, APBillLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { apBills } from '../lib/sourceDocuments';
+import { apBills, vendorPayments } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
 const shared = messages.documentForm;
@@ -52,8 +56,16 @@ export function APBillPage() {
               : [],
         }),
         figures: billFigures,
+        standing: (bill) =>
+          bill.settlement !== undefined && <SettlementStanding status={bill.settlement.status} />,
         sheet: (bill) => <BillSheet bill={bill} />,
-        related: (bill) => bill.duplicates.length > 0 && <Duplicates bill={bill} />,
+        related: (bill) => (
+          <>
+            {bill.duplicates.length > 0 && <Duplicates bill={bill} />}
+            {bill.settlement !== undefined && <Payments bill={bill} />}
+          </>
+        ),
+        useActions: useBillActions,
       }}
     />
   );
@@ -63,20 +75,56 @@ const ppnChanged = (line: APBillLine) => compareAmounts(line.ppn_amount, line.pp
 const pph23Changed = (line: APBillLine) =>
   compareAmounts(line.pph23_amount, line.pph23_computed) !== 0;
 
-/** What is owed to the Vendor, when it falls due, and the number on the Vendor's own invoice. */
+function useBillActions(bill: APBill): DocumentActions {
+  return { more: [], buttons: <CreateVendorPaymentButton bill={bill} /> };
+}
+
+/** The Pembayaran Vendor that settled a posted bill, beside its sheet. */
+function Payments({ bill }: { bill: APBill }) {
+  const minorUnit = bill.currency.minor_unit;
+  return (
+    <RelatedDocuments
+      title={vendorPayments.label}
+      empty={text.noPayments}
+      entries={(bill.settlement?.payments ?? []).map((payment) => ({
+        id: payment.vendor_payment_id,
+        icon: WalletIcon,
+        link: vendorPayments.routes.detail(payment.vendor_payment_id),
+        number: payment.number,
+        detail: formatDate(payment.document_date),
+        value: formatAmount(payment.settled, minorUnit),
+      }))}
+    />
+  );
+}
+
+/**
+ * What is still owed on a posted bill, or what it owes to the Vendor otherwise; when it falls due,
+ * and the number on the Vendor's own invoice.
+ */
 function billFigures(bill: APBill): KeyFigures {
   const minorUnit = bill.currency.minor_unit;
+  const { settlement } = bill;
   return [
-    {
-      label: text.netPayableLabel,
-      lead: true,
-      value: (
-        <Amount
-          shown={formatAmount(bill.net_payable, minorUnit)}
-          struck={bill.status === 'VOIDED'}
-        />
-      ),
-    },
+    settlement === undefined
+      ? {
+          label: text.netPayableLabel,
+          lead: true,
+          value: (
+            <Amount
+              shown={formatAmount(bill.net_payable, minorUnit)}
+              struck={bill.status === 'VOIDED'}
+            />
+          ),
+        }
+      : {
+          label: text.outstandingLabel,
+          lead: true,
+          value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
+          note: (
+            <PaidShare settlement={settlement} total={bill.net_payable} minorUnit={minorUnit} />
+          ),
+        },
     { label: text.dueDateLabel, value: formatDate(bill.due_date) },
     { label: text.billNumberLabel, value: bill.vendor_bill_number },
   ];

@@ -14,23 +14,13 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
 )
 
-// SettlementStatus is how far the payments of a Customer have settled an open invoice. It is
-// worked out from what is left of the invoice, never stored as a Document Status.
-type SettlementStatus string
-
-const (
-	SettlementUnpaid  SettlementStatus = "UNPAID"
-	SettlementPartial SettlementStatus = "PARTIAL"
-	SettlementPaid    SettlementStatus = "PAID"
-)
-
 // Settlement is what is left of a POSTED Sales Invoice or old invoice (Faktur terbuka) and the
 // POSTED Customer Payments that settled the rest, in the order they were posted.
 type Settlement struct {
 	// Outstanding is the invoice's value less Σ Settled of Payments and what its POSTED Credit Notes took
 	// off it (Reduction); Sisa in the UI.
 	Outstanding decimal.Decimal
-	Status      SettlementStatus
+	Status      finance.SettlementStatus
 	Payments    []SettlementPayment
 	// CreditNotes are the POSTED Credit Notes that cancelled part of the invoice, in the order they were
 	// posted; none for an old invoice.
@@ -65,13 +55,7 @@ func settlementOf(value decimal.Decimal, payments []SettlementPayment, creditNot
 	for _, p := range payments {
 		outstanding = outstanding.Sub(p.Settled)
 	}
-	status := SettlementPartial
-	switch {
-	case len(payments) == 0 && !creditNotes.IsPositive():
-		status = SettlementUnpaid
-	case !outstanding.IsPositive():
-		status = SettlementPaid
-	}
+	status := finance.SettlementStatusOf(outstanding, len(payments) > 0 || creditNotes.IsPositive())
 	return Settlement{Outstanding: outstanding, Status: status, Payments: payments}
 }
 

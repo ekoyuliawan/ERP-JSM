@@ -1,0 +1,237 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type {
+  OpenBill,
+  VendorPayment,
+  VendorPaymentFormOptions,
+  VendorPaymentInput,
+} from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, signedInAs } from '../test/auth';
+import { typeDate } from '../test/date';
+import { apBill, vendorPayment } from '../test/documents';
+import { bcaRef, idr, mitra } from '../test/fixtures';
+import { expectSilentOutputs } from '../test/readValues';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+
+const text = messages.vendorPayments;
+const shared = messages.documentForm;
+
+const formOptions: VendorPaymentFormOptions = {
+  currency: idr,
+  vendors: [mitra],
+  cash_accounts: [bcaRef],
+};
+const documentId = vendorPayment.draft().id;
+
+/** Mitra's open bills on 20 Maret 2026, the oldest due date first, as the server lists them. */
+const older: OpenBill = {
+  id: '0190f1d2-0000-7000-8000-00000000b002',
+  number: 'TV/2026/02/0007',
+  vendor_bill_number: 'INV/2026/007',
+  bill_date: '2026-02-10',
+  posting_date: '2026-02-11',
+  due_date: '2026-03-12',
+  total: '700000',
+  outstanding: '400000',
+};
+const newer: OpenBill = {
+  id: apBill.draft().id,
+  number: 'TV/2026/03/0001',
+  vendor_bill_number: 'INV/2026/031',
+  bill_date: '2026-03-10',
+  posting_date: '2026-03-12',
+  due_date: '2026-04-09',
+  total: '10900000',
+  outstanding: '10900000',
+};
+
+function serveOpenBills(asked: string[] = [], bills: readonly OpenBill[] = [older, newer]) {
+  return http.get('/api/v1/vendor-payments/open-bills', ({ request, response }) => {
+    const query = new URL(request.url).searchParams;
+    asked.push(`${query.get('vendor_id') ?? ''} ${query.get('date') ?? ''}`);
+    return response(200).json({ items: [...bills] });
+  });
+}
+
+const serveOptions = http.get('/api/v1/vendor-payments/form-options', ({ response }) =>
+  response(200).json(formOptions),
+);
+
+function serveDocument(current: VendorPayment) {
+  return http.get('/api/v1/vendor-payments/{vendorPaymentId}', ({ response }) =>
+    response(200).json(current),
+  );
+}
+
+type User = ReturnType<typeof userEvent.setup>;
+
+async function choose(user: User, label: string, option: string) {
+  await user.click(screen.getByRole('combobox', { name: label }));
+  const options = (await screen.findAllByTitle(option)).filter((element) =>
+    element.classList.contains('ant-select-item-option'),
+  );
+  const target = options.at(-1);
+  if (target === undefined) {
+    throw new Error(`no option ${option}`);
+  }
+  await user.click(target);
+}
+
+function cashOf(line: number): HTMLElement {
+  return screen.getByRole('textbox', { name: shared.inLine(text.cashLabel, line) });
+}
+
+function billOf(line: number): HTMLElement {
+  return screen.getByLabelText(shared.inLine(text.billLabel, line));
+}
+
+function total(): string | null {
+  return screen.getByRole('status', { name: text.totalCashLabel }).textContent;
+}
+
+function remainingOf(line: number): HTMLElement {
+  return screen.getByLabelText(shared.inLine(text.remainingAfterLabel, line));
+}
+
+/** A new payment to Mitra from BCA on 20 Maret 2026. */
+async function startPayment() {
+  const user = userEvent.setup();
+  renderApp('/purchasing/payments/new');
+  await screen.findByRole('button', { name: shared.save });
+  await choose(user, text.vendorLabel, shared.refLabel(mitra.code, mitra.name));
+  await choose(user, text.cashAccountLabel, shared.refLabel(bcaRef.code, bcaRef.name));
+  await typeDate(user, screen.getByLabelText(text.dateLabel), '20/3/2026');
+  return user;
+}
+
+describe('Form Pembayaran Vendor', () => {
+  it('memuat tagihan terbuka dengan sisanya, jatuh tempo terlama lebih dulu, dan menghitung Total Tunai', async () => {
+    const asked: string[] = [];
+    server.use(signedInAs(admin), serveOptions, serveOpenBills(asked));
+    const user = await startPayment();
+
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+
+    expect(billOf(1)).toHaveTextContent(older.number);
+    expect(billOf(2)).toHaveTextContent(newer.number);
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('10.900.000,00');
+    expect(total()).toContain('11.300.000,00');
+    expect(remainingOf(1)).toHaveTextContent('0,00');
+    expect(asked.at(-1)).toBe(`${mitra.id} 2026-03-20`);
+
+    await user.clear(cashOf(2));
+    await user.type(cashOf(2), '900.000');
+
+    expect(total()).toContain('1.300.000,00');
+    expect(remainingOf(2)).toHaveTextContent('10.000.000,00');
+    expectSilentOutputs();
+  });
+
+  it('mengirim alokasi tagihan yang dipilih dan menampilkan penolakan pada barisnya', async () => {
+    const sent: VendorPaymentInput[] = [];
+    const message = 'Dilunasi 500000 melebihi sisa tagihan TV/2026/02/0007, yaitu 400000';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills(),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED' as const,
+          errors: [{ field: 'allocations.0.cash', code: 'VALIDATION_FAILED' as const, message }],
+        });
+      }),
+    );
+    const user = await startPayment();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(
+      user,
+      shared.inLine(text.billLabel, 1),
+      `${older.number} (${older.vendor_bill_number}), sisa 400.000,00`,
+    );
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '500.000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(cashOf(1)).toHaveAccessibleDescription(message);
+    expect(sent).toEqual([
+      {
+        vendor_id: mitra.id,
+        cash_account_id: bcaRef.id,
+        document_date: '2026-03-20',
+        allocations: [{ ap_bill_id: older.id, cash: '500000' }],
+      },
+    ]);
+  });
+
+  it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [newer]),
+      serveDocument(vendorPayment.draft()),
+    );
+    renderApp(`/purchasing/payments/${documentId}/edit`);
+
+    await screen.findByRole('heading', { name: text.editTitle('DRAFT-0001') });
+    expect(billOf(1)).toHaveTextContent('TV/2026/03/0001');
+    expect(cashOf(1)).toHaveValue('10.900.000,00');
+    expect(total()).toContain('10.900.000,00');
+  });
+});
+
+describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
+  const posted = apBill.posted({
+    settlement: { outstanding: '10900000', status: 'UNPAID', payments: [] },
+  });
+
+  async function openFrom(bills: readonly OpenBill[], bill = posted) {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], bills),
+      http.get('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(bill)),
+    );
+    renderApp(`/purchasing/payments/new?ap_bill_id=${bill.id}`);
+    await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
+  }
+
+  it('mengisi Vendor dan tagihan itu dengan sisanya, dan menautkan kembali', async () => {
+    await openFrom([newer, older]);
+
+    expect(billOf(1)).toHaveTextContent('TV/2026/03/0001');
+    expect(cashOf(1)).toHaveValue('10.900.000,00');
+    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 2))).not.toBeInTheDocument();
+    const alert = screen
+      .getByText(text.sourceFilled('TV/2026/03/0001', '10.900.000,00'))
+      .closest<HTMLElement>('[role="alert"]');
+    if (alert === null) {
+      throw new Error('the notice is not an alert');
+    }
+    expect(within(alert).getByRole('link', { name: text.openSource })).toHaveAttribute(
+      'href',
+      `/purchasing/bills/${posted.id}`,
+    );
+  });
+
+  it('mengatakan mengapa tagihan yang sudah lunas tidak diisikan', async () => {
+    await openFrom([older], {
+      ...posted,
+      settlement: { outstanding: '0', status: 'PAID', payments: [] },
+    });
+
+    expect(await screen.findByText(text.sourcePaid('TV/2026/03/0001'))).toBeInTheDocument();
+    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 1))).not.toBeInTheDocument();
+  });
+});

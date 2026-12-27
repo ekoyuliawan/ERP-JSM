@@ -182,6 +182,18 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Pembayaran Vendor", client: vendorPayments, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			// A Cash Account and a Vendor of its own, as the cases around it claim theirs.
+			asset := w.createBankAsset(t, "1109", "Bank CIMB")
+			bank := createCashAccount(t, w.served, bca("CIMB", asset))
+			w.fund(t, asset, "2026-01-01", enough)
+			v := createVendor(t, w.srv.URL, w.admin, vendorBody("PV-01"))
+			bill := w.postedAPBill(t, apBillBody(v, "INV-PV", "2026-03-01", "2026-03-01", apLine(w.salaries, "Jasa", "1", "1000", nil)))
+			return vendorPaymentBody(v, bank, "2026-03-15", vendorAllocation(bill.ID, "1000"))
+		},
+	},
+	{
 		name: "Kas Keluar", client: cashDisbursements, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			bank := createCashAccount(t, w.served, bca("BCA", w.cash))

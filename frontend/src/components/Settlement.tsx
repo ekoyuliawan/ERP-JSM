@@ -71,7 +71,7 @@ export function SettlementRelated({
 }
 
 /**
- * How much of an invoice's Total its Penerimaan Pelanggan have paid, under what it still owes;
+ * How much of an invoice's or bill's Total its payments have paid, under what is still owed;
  * nothing before the first. What a Nota Kredit cancelled is not paid.
  */
 export function PaidShare({
@@ -79,7 +79,7 @@ export function PaidShare({
   total,
   minorUnit,
 }: {
-  settlement: Settlement;
+  settlement: { payments: readonly { settled: string }[] };
   total: string;
   minorUnit: number;
 }) {

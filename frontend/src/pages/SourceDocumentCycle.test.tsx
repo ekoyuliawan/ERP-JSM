@@ -16,6 +16,7 @@ import {
   openingReceivables,
   salesInvoices,
   apBills,
+  vendorPayments,
 } from '../lib/sourceDocuments';
 import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
@@ -33,6 +34,7 @@ import {
   manualJournal,
   openingReceivable,
   salesInvoice,
+  vendorPayment,
 } from '../test/documents';
 import { reconnectAndSettle } from '../test/reconnect';
 import { reloadApp, renderApp } from '../test/renderApp';
@@ -137,6 +139,12 @@ const cases: Case[] = [
     page: '/purchasing/bills',
     api: '/api/v1/ap-bills',
     fixtures: apBill,
+  },
+  {
+    document: vendorPayments,
+    page: '/purchasing/payments',
+    api: '/api/v1/vendor-payments',
+    fixtures: vendorPayment,
   },
 ];
 

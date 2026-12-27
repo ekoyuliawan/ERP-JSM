@@ -132,7 +132,7 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	if err != nil {
 		t.Fatalf("read the invoice: %v", err)
 	}
-	if got := reduced.Settlement; got == nil || !got.Outstanding.Equal(decimal.NewFromInt(400)) || got.Status != sales.SettlementPartial {
+	if got := reduced.Settlement; got == nil || !got.Outstanding.Equal(decimal.NewFromInt(400)) || got.Status != finance.SettlementPartial {
 		t.Errorf("the invoice's settlement is %+v, want 400 left, partly settled", got)
 	}
 }

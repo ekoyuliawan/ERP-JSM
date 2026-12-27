@@ -16,6 +16,8 @@ import { long, longDraft, unposted, worst, worstDraft, worstUnposted } from './i
 import { certificates, customers, unreceived } from './records.ts';
 import {
   apBills,
+  vendorPayment,
+  vendorPayments,
   cashDisbursements,
   cashReceipts,
   cashTransfers,
@@ -111,6 +113,8 @@ export const responses: Record<string, unknown> = {
   '/api/v1/cash-transfers/filter-options': noFilters,
   '/api/v1/ap-bills': oneRow(apBills),
   '/api/v1/ap-bills/filter-options': { vendors: [] },
+  '/api/v1/vendor-payments': oneRow(vendorPayments),
+  '/api/v1/vendor-payments/filter-options': { vendors: [], cash_accounts: [] },
   '/api/v1/manual-journals': oneRow(manualJournals),
   '/api/v1/me': me,
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
@@ -140,6 +144,7 @@ export const responses: Record<string, unknown> = {
   },
   '/api/v1/opening-receivables/form-options': { currency: idr, customers: [] },
   [`/api/v1/customer-payments/${payment.id}`]: payment,
+  [`/api/v1/vendor-payments/${vendorPayment.id}`]: vendorPayment,
   ...Object.fromEntries(waiting.map(({ api, body }) => [api, body])),
   [`/api/v1/credit-notes/${note.id}`]: note,
   [`/api/v1/customer-refunds/${refund.id}`]: refund,

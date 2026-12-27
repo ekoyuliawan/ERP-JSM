@@ -13,6 +13,7 @@ import {
   openingReceivables,
   salesInvoices,
   sourceDocuments,
+  vendorPayments,
 } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
@@ -28,6 +29,7 @@ import {
   manualJournal,
   openingReceivable,
   salesInvoice,
+  vendorPayment,
 } from '../test/documents';
 import { bcaRef, idr, mitra, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -162,6 +164,28 @@ const cases: Case[] = [
     },
     emptyFiltered: messages.apBills.emptyFiltered,
   },
+  {
+    document: vendorPayments,
+    page: '/purchasing/payments',
+    api: '/api/v1/vendor-payments',
+    summary: {
+      id: '0190f1d2-0000-7000-8000-00000000b101',
+      draft_code: 'DRAFT-0001',
+      status: 'DRAFT',
+      vendor: mitra,
+      cash_account: bcaRef,
+      document_date: '2026-03-20',
+      currency: idr,
+      total_cash: '10900000',
+    },
+    range: {
+      from: 'date_from',
+      to: 'date_to',
+      fromLabel: messages.vendorPayments.dateFromLabel,
+      toLabel: messages.vendorPayments.dateToLabel,
+    },
+    emptyFiltered: messages.vendorPayments.emptyFiltered,
+  },
 ];
 
 describe.each(cases)(
@@ -252,6 +276,7 @@ const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
   CREDIT_NOTE: { text: messages.creditNotes, fixtures: creditNote },
   CUSTOMER_REFUND: { text: messages.customerRefunds, fixtures: customerRefund },
   AP_BILL: { text: messages.apBills, fixtures: apBill },
+  VENDOR_PAYMENT: { text: messages.vendorPayments, fixtures: vendorPayment },
 };
 
 /** Every document's list and its filter options, answered by `answer`. */
