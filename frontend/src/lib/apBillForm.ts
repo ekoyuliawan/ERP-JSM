@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { APBill, APBillFormOptions, APBillInput } from './api/client';
+import type { APBill, APBillFormOptions, APBillInput, Currency } from './api/client';
 import { addDays, isBefore, isDate, requiredDate } from './dates';
 import {
   documentFields,
@@ -8,15 +8,37 @@ import {
   documentText,
   type PricedLineValues,
   pricedLineRules,
+  positiveAmount,
 } from './documentForm';
+import { type PricedLine, priceLine, taxDecimals } from './lineTax';
 import { messages } from './messages';
-import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
+import {
+  compareAmounts,
+  decimalPlaces,
+  formatAmount,
+  formatQuantity,
+  isPositive,
+  parseAmount,
+  sumAmounts,
+} from './money';
 
 const text = messages.apBills;
 
 /** A line as the form holds it: numbers as typed (id-ID), an unchosen id as "". */
 export interface APBillLineValues extends PricedLineValues {
   account_id: string;
+  /** PPN and PPh 23 as the User made them; null while they follow the computation. */
+  ppn_amount: string | null;
+  pph23_amount: string | null;
+  ppn_creditable: boolean;
+}
+
+/** A Baris pengurang as the form holds it. */
+export interface APBillDeductionValues {
+  account_id: string;
+  description: string;
+  cost_center_id: string;
+  amount: string;
 }
 
 export interface APBillValues {
@@ -27,18 +49,60 @@ export interface APBillValues {
   due_date: string;
   notes: string;
   lines: APBillLineValues[];
+  deductions: APBillDeductionValues[];
+}
+
+/** What the User made of a tax, as a canonical decimal; null while it follows the computation. */
+export function typedTax(value: string | null): string | null {
+  return value === null ? null : parseAmount(value);
+}
+
+/** The line's taxes as the bill will hold them: the User's where changed, `computed` otherwise. */
+export function withTypedTaxes(
+  computed: PricedLine,
+  line: Pick<APBillLineValues, 'ppn_amount' | 'pph23_amount'>,
+): PricedLine {
+  return {
+    ...computed,
+    ppn: typedTax(line.ppn_amount) ?? computed.ppn,
+    pph23: typedTax(line.pph23_amount) ?? computed.pph23,
+  };
+}
+
+/** Σ Nominal of the deductions typed so far. */
+export function totalDeductions(deductions: readonly Pick<APBillDeductionValues, 'amount'>[]) {
+  return sumAmounts(deductions.map(({ amount }) => parseAmount(amount) ?? '0'));
 }
 
 /**
  * The draft rules the server also checks, so most mistakes show before saving. `options` says who
- * is not PKP and which Kode Pajak bears PPN.
+ * is not PKP and which Kode Pajak bears PPN; `currency` what a tax and a Nominal may hold.
  */
-export function apBillSchema({
-  vendors,
-  tax_codes,
-}: Pick<APBillFormOptions, 'vendors' | 'tax_codes'>) {
+export function apBillSchema(
+  { vendors, tax_codes }: Pick<APBillFormOptions, 'vendors' | 'tax_codes'>,
+  currency: Currency,
+) {
   const notPkp = new Set(vendors.filter((v) => !v.is_pkp).map((v) => v.id));
   const withPpn = new Set(tax_codes.filter((t) => isPositive(t.ppn_rate)).map((t) => t.id));
+  const decimals = taxDecimals(currency);
+  // Left empty, the tax follows the computation again.
+  const changedTax = z
+    .string()
+    .nullable()
+    .superRefine((value, ctx) => {
+      if (value === null || value.trim() === '') {
+        return;
+      }
+      const parsed = parseAmount(value);
+      if (parsed === null) {
+        ctx.addIssue({ code: 'custom', message: text.taxInvalid });
+      } else if (decimalPlaces(parsed) > decimals) {
+        ctx.addIssue({
+          code: 'custom',
+          message: decimals === 0 ? text.taxWholeUnit : text.tooManyDecimals(decimals),
+        });
+      }
+    });
   return z
     .object({
       vendor_id: z.string().min(1, { error: text.vendorRequired }),
@@ -51,6 +115,17 @@ export function apBillSchema({
         z.object({
           account_id: z.string().min(1, { error: text.accountRequired }),
           ...pricedLineRules(text),
+          ppn_amount: changedTax,
+          pph23_amount: changedTax,
+          ppn_creditable: z.boolean(),
+        }),
+      ),
+      deductions: documentLines(
+        z.object({
+          account_id: z.string().min(1, { error: text.accountRequired }),
+          description: documentText('long', text.descriptionRequired),
+          cost_center_id: z.string(),
+          amount: positiveAmount(currency, text),
         }),
       ),
     })
@@ -61,6 +136,21 @@ export function apBillSchema({
       if (isBefore(values.due_date, values.bill_date)) {
         ctx.addIssue({ code: 'custom', path: ['due_date'], message: text.dueBeforeBill });
       }
+      values.lines.forEach((line, index) => {
+        const pph23 = typedTax(line.pph23_amount);
+        const quantity = parseAmount(line.quantity);
+        const price = parseAmount(line.unit_price);
+        if (pph23 !== null && quantity !== null && price !== null) {
+          const amount = priceLine(quantity, price, null, currency).amount;
+          if (compareAmounts(pph23, amount) > 0) {
+            ctx.addIssue({
+              code: 'custom',
+              path: ['lines', index, 'pph23_amount'],
+              message: text.pph23OverLine,
+            });
+          }
+        }
+      });
       if (notPkp.has(values.vendor_id)) {
         values.lines.forEach((line, index) => {
           if (withPpn.has(line.tax_code_id)) {
@@ -90,11 +180,32 @@ const lineFields = [
   'unit_price',
   'tax_code_id',
   'cost_center_id',
+  'ppn_amount',
+  'pph23_amount',
 ] as const;
+const deductionFields = ['account_id', 'description', 'cost_center_id', 'amount'] as const;
 
-/** Every field the form shows a server error on, for a form with `lineCount` lines. */
-export function apBillFields(lineCount: number) {
-  return documentFields(headerFields, lineFields, lineCount);
+/**
+ * Every field the form shows a server error on, for a form with `lineCount` lines and
+ * `deductionCount` deductions.
+ */
+export function apBillFields(lineCount: number, deductionCount: number) {
+  const deductions = Array.from({ length: deductionCount }, (_, i) =>
+    deductionFields.map((field) => deductionPath(i, field)),
+  ).flat();
+  return [...documentFields(headerFields, lineFields, lineCount), ...deductions];
+}
+
+export function deductionPath<Field extends keyof APBillDeductionValues>(
+  index: number,
+  field: Field,
+): `deductions.${number}.${Field}` {
+  // String(index) of an integer index is what the template type stands for.
+  return `deductions.${String(index)}.${field}` as `deductions.${number}.${Field}`;
+}
+
+export function emptyDeduction(): APBillDeductionValues {
+  return { account_id: '', description: '', cost_center_id: '', amount: '' };
 }
 
 export function emptyLine(): APBillLineValues {
@@ -105,6 +216,9 @@ export function emptyLine(): APBillLineValues {
     unit_price: '',
     tax_code_id: '',
     cost_center_id: '',
+    ppn_amount: null,
+    pph23_amount: null,
+    ppn_creditable: true,
   };
 }
 
@@ -118,6 +232,7 @@ export function newAPBillValues(today: string): APBillValues {
     due_date: '',
     notes: '',
     lines: [emptyLine()],
+    deductions: [],
   };
 }
 
@@ -136,7 +251,30 @@ export function apBillValues(bill: APBill): APBillValues {
       unit_price: formatAmount(line.unit_price, bill.currency.minor_unit),
       tax_code_id: line.tax_code?.id ?? '',
       cost_center_id: line.cost_center?.id ?? '',
+      ppn_amount: line.ppn_overridden
+        ? formatAmount(line.ppn_amount, bill.currency.minor_unit)
+        : null,
+      pph23_amount: line.pph23_overridden
+        ? formatAmount(line.pph23_amount, bill.currency.minor_unit)
+        : null,
+      ppn_creditable: line.ppn_creditable,
     })),
+    deductions: bill.deductions.map((deduction) => ({
+      account_id: deduction.account.id,
+      description: deduction.description,
+      cost_center_id: deduction.cost_center?.id ?? '',
+      amount: formatAmount(deduction.amount, bill.currency.minor_unit),
+    })),
+  };
+}
+
+/** The taxes of a line the User changed, as the request names them. */
+function changedTaxes(line: Pick<APBillLineValues, 'ppn_amount' | 'pph23_amount'>) {
+  const ppn = typedTax(line.ppn_amount);
+  const pph23 = typedTax(line.pph23_amount);
+  return {
+    ...(ppn === null ? {} : { ppn_amount: ppn }),
+    ...(pph23 === null ? {} : { pph23_amount: pph23 }),
   };
 }
 
@@ -156,7 +294,21 @@ export function apBillInput(values: APBillValues): APBillInput {
       unit_price: parseAmount(line.unit_price) ?? line.unit_price,
       ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
       ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
+      ...changedTaxes(line),
+      ...(line.ppn_creditable ? {} : { ppn_creditable: false }),
     })),
+    ...(values.deductions.length === 0
+      ? {}
+      : {
+          deductions: values.deductions.map((deduction) => ({
+            account_id: deduction.account_id,
+            description: deduction.description,
+            amount: parseAmount(deduction.amount) ?? deduction.amount,
+            ...(deduction.cost_center_id === ''
+              ? {}
+              : { cost_center_id: deduction.cost_center_id }),
+          })),
+        }),
   };
 }
 

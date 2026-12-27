@@ -104,6 +104,8 @@ interface SheetLinesProps<Row> extends Pick<
 > {
   /** Names, to the keyboard, the box the table scrolls sideways in. */
   label?: string;
+  /** False for a second table of a sheet, whose rows are not the lines its checks lead to. */
+  anchored?: boolean;
 }
 
 /**
@@ -116,6 +118,7 @@ export function SheetLines<Row extends object>({
   dataSource,
   locale,
   label = messages.documentForm.linesTitle,
+  anchored = true,
 }: SheetLinesProps<Row>) {
   const offsetHeader = useStickyOffset();
   const scrollRegion = useScrollRegion(label);
@@ -131,7 +134,7 @@ export function SheetLines<Row extends object>({
           size="small"
           pagination={false}
           // Its rows are in the order of the line numbers.
-          onRow={(_, index) => lineRow((index ?? 0) + 1)}
+          {...(anchored && { onRow: (_, index) => lineRow((index ?? 0) + 1) })}
           scroll={{ x: true }}
           sticky={{ offsetHeader }}
           className={styles.lines ?? ''}

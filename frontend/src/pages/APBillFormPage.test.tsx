@@ -8,7 +8,7 @@ import { cycleText, apBills } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
 import { apBill } from '../test/documents';
-import { bpo, idr, mitra, net14, net30, ppn12, salaries } from '../test/fixtures';
+import { account, bpo, idr, mitra, net14, net30, ppn12, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
@@ -17,6 +17,7 @@ const text = messages.apBills;
 const shared = messages.documentForm;
 const cycle = cycleText(apBills);
 
+const pph4 = account('2120', 'Utang PPh 4 ayat (2)');
 const person = { id: '0190f1d2-0000-7000-8000-0000000c0102', code: 'BUDI', name: 'Budi' };
 const pph23Only = {
   id: '0190f1d2-0000-7000-8000-0000000d0023',
@@ -38,6 +39,7 @@ const formOptions: APBillFormOptions = {
     { ...person, vendor_type: 'INDIVIDUAL', is_pkp: false, payment_term: net14 },
   ],
   accounts: [salaries],
+  deduction_accounts: [pph4],
   tax_codes: [
     { ...ppn12, dpp_numerator: 11, dpp_denominator: 12, ppn_rate: '0.12', pph23_rate: '0.02' },
     { ...pph23Only, dpp_numerator: 1, dpp_denominator: 1, ppn_rate: '0', pph23_rate: '0.02' },
@@ -89,6 +91,12 @@ function figure(label: string): string | null {
 }
 
 const dateInput = (label: string) => screen.getByLabelText(label);
+
+async function retype(user: User, input: HTMLElement, value: string) {
+  await user.clear(input);
+  await user.type(input, value);
+  await user.tab();
+}
 
 async function openNew() {
   const user = userEvent.setup();
@@ -237,5 +245,180 @@ describe('Form Tagihan Vendor', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(rejected.message)).toBeInTheDocument();
+  });
+
+  it('memperingatkan PPN dan PPh 23 yang diubah, mengembalikannya ke hitungan, dan mengirim yang diubah', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV-1');
+    await fillLine(user, '10000000', ppn12);
+    expect(field(text.ppnLabel)).toHaveValue('1.100.000,00');
+    expect(field(text.pph23Label)).toHaveValue('200.000,00');
+
+    await retype(user, field(text.ppnLabel), '1100001');
+    await retype(user, field(text.pph23Label), '0');
+
+    expect(await screen.findByText(text.ppnDiffers('1.100.000,00'))).toBeInTheDocument();
+    expect(await screen.findByText(text.pph23Differs('200.000,00'))).toBeInTheDocument();
+    expect(figure(text.totalLabel)).toBe('11.100.001,00');
+    expect(figure(text.netPayableLabel)).toBe('11.100.001,00');
+
+    await user.click(screen.getByRole('button', { name: shared.inLine(text.restorePph23, 1) }));
+
+    expect(field(text.pph23Label)).toHaveValue('200.000,00');
+    expect(field(text.pph23Label)).toHaveFocus();
+    expect(screen.queryByText(text.pph23Differs('200.000,00'))).not.toBeInTheDocument();
+    expect(figure(text.netPayableLabel)).toBe('10.900.001,00');
+    await user.click(
+      screen.getByRole('checkbox', { name: shared.inLine(text.ppnCreditableLabel, 1) }),
+    );
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.map(({ lines }) => lines[0])).toEqual([
+      {
+        account_id: salaries.id,
+        description: 'Jasa pemeliharaan',
+        quantity: '1',
+        unit_price: '10000000',
+        tax_code_id: ppn12.id,
+        ppn_amount: '1100001',
+        ppn_creditable: false,
+      },
+    ]);
+  });
+
+  it('menghitung ulang pajak baris saat nilai baris, Kode Pajak, atau Vendor berubah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '1000000', ppn12);
+    const changeBoth = async () => {
+      await retype(user, field(text.ppnLabel), '7');
+      await retype(user, field(text.pph23Label), '9');
+    };
+
+    await changeBoth();
+    await retype(user, field(text.unitPriceLabel), '2000000');
+    expect(field(text.ppnLabel)).toHaveValue('220.000,00');
+    expect(field(text.pph23Label)).toHaveValue('40.000,00');
+
+    await changeBoth();
+    await retype(user, field(text.quantityLabel), '2');
+    expect(field(text.ppnLabel)).toHaveValue('440.000,00');
+
+    await changeBoth();
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.taxCodeLabel, 1),
+      shared.refLabel(pph23Only.code, pph23Only.name),
+    );
+    expect(field(text.pph23Label)).toHaveValue('80.000,00');
+    expect(
+      screen.queryByRole('textbox', { name: shared.inLine(text.ppnLabel, 1) }),
+    ).not.toBeInTheDocument();
+
+    await retype(user, field(text.pph23Label), '9');
+    await chooseVendor(user, person);
+    // Twice the rate from a Vendor without NPWP, and a person draws the PPh 21 warning.
+    expect(field(text.pph23Label)).toHaveValue('160.000,00');
+    expect(await screen.findByText(text.pph23Individual)).toBeInTheDocument();
+  });
+
+  it('menolak pajak yang bukan rupiah penuh atau PPh 23 di atas Jumlah baris', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '1000', ppn12);
+
+    await retype(user, field(text.ppnLabel), '1,5');
+    await retype(user, field(text.pph23Label), '1001');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.taxWholeUnit)).toBeInTheDocument();
+    expect(await screen.findByText(text.pph23OverLine)).toBeInTheDocument();
+  });
+
+  it('membuka Baris pengurang hanya saat diisi, menguranginya dari Utang ke Vendor, dan mengirimnya', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV-1');
+    await fillLine(user, '1000000', ppn12);
+    expect(screen.queryByRole('table', { name: text.deductionsTitle })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.addDeduction }));
+    expect(
+      screen.getByRole('combobox', { name: shared.inLine(text.deductionAccountLabel, 1) }),
+    ).toHaveFocus();
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.deductionAccountLabel, 1),
+      shared.refLabel(pph4.code, pph4.name),
+    );
+    await user.type(field(text.deductionDescriptionLabel), 'PPh 4 ayat (2)');
+    await user.type(field(text.deductionAmountLabel), '100000');
+
+    expect(screen.getByLabelText('PPh 4 ayat (2)')).toHaveTextContent('100.000,00');
+    expect(figure(text.netPayableLabel)).toBe('990.000,00');
+    await user.click(screen.getByRole('button', { name: text.removeDeduction(1) }));
+    expect(figure(text.netPayableLabel)).toBe('1.090.000,00');
+    expect(screen.getByText(text.deductionRemoved(1))).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: shared.undo }));
+    expect(figure(text.netPayableLabel)).toBe('990.000,00');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.map(({ deductions }) => deductions)).toEqual([
+      [{ account_id: pph4.id, description: 'PPh 4 ayat (2)', amount: '100000' }],
+    ]);
+  });
+
+  it('membuka Draf yang pajaknya diubah dengan peringatannya', async () => {
+    const [line] = apBill.draft().lines;
+    if (line === undefined) {
+      throw new Error('the fixture has a line');
+    }
+    const draft = apBill.draft({
+      lines: [{ ...line, ppn_amount: '1100001', ppn_overridden: true }],
+      deductions: [{ line_no: 1, description: 'Retensi', account: pph4, amount: '100000' }],
+      total_deductions: '100000',
+    });
+    server.use(signedInAs(admin), serveOptions, serveBill(draft));
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(field(text.ppnLabel)).toHaveValue('1.100.001,00');
+    expect(
+      await screen.findByText(text.ppnDiffers('1.100.000,00'), {}, { timeout: 3000 }),
+    ).toBeInTheDocument();
+    expect(field(text.deductionAmountLabel)).toHaveValue('100.000,00');
+    expect(figure(text.netPayableLabel)).toBe('10.800.001,00');
+    await user.click(screen.getByRole('button', { name: shared.inLine(text.restorePpn, 1) }));
+    expect(figure(text.netPayableLabel)).toBe('10.800.000,00');
   });
 });

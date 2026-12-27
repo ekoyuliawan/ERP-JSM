@@ -1,5 +1,5 @@
 import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, type TableColumnsType } from 'antd';
+import { Alert, type TableColumnsType, Typography } from 'antd';
 
 import { Amount } from '../components/Amount';
 import type { KeyFigures } from '../components/DocumentSheet';
@@ -15,11 +15,11 @@ import {
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
-import type { APBill, APBillLine } from '../lib/api/client';
+import type { APBill, APBillDeduction, APBillLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity, isPositive } from '../lib/money';
+import { compareAmounts, formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
 import { apBills } from '../lib/sourceDocuments';
 
@@ -43,6 +43,12 @@ export function APBillPage() {
           zeroPrice: lineNumbers(bill.lines, (line) => !isPositive(line.unit_price)),
           untaxed: lineNumbers(bill.lines, (line) => line.tax_code === undefined),
           uncentred: uncentredLines(bill.lines),
+          ppnChanged: lineNumbers(bill.lines, ppnChanged),
+          pph23Changed: lineNumbers(bill.lines, pph23Changed),
+          pph23Individual:
+            bill.billed_vendor.vendor_type === 'INDIVIDUAL'
+              ? lineNumbers(bill.lines, (line) => isPositive(line.pph23_amount))
+              : [],
         }),
         figures: billFigures,
         sheet: (bill) => <BillSheet bill={bill} />,
@@ -51,6 +57,10 @@ export function APBillPage() {
     />
   );
 }
+
+const ppnChanged = (line: APBillLine) => compareAmounts(line.ppn_amount, line.ppn_computed) !== 0;
+const pph23Changed = (line: APBillLine) =>
+  compareAmounts(line.pph23_amount, line.pph23_computed) !== 0;
 
 /** What is owed to the Vendor, when it falls due, and the number on the Vendor's own invoice. */
 function billFigures(bill: APBill): KeyFigures {
@@ -127,6 +137,20 @@ function BillSheet({ bill }: { bill: APBill }) {
         columns={lineColumns(bill.currency.minor_unit)}
         dataSource={bill.lines}
       />
+      {bill.deductions.length > 0 && (
+        <>
+          <Typography.Title level={2} style={{ fontSize: 'var(--ant-font-size-lg)' }}>
+            {text.deductionsTitle}
+          </Typography.Title>
+          <SheetLines<APBillDeduction>
+            rowKey="line_no"
+            label={text.deductionsTitle}
+            anchored={false}
+            columns={deductionColumns(bill.currency.minor_unit)}
+            dataSource={bill.deductions}
+          />
+        </>
+      )}
       <SheetFoot>
         <SheetNotes label={text.notesLabel} notes={bill.notes} />
         <DocumentTotals
@@ -137,12 +161,40 @@ function BillSheet({ bill }: { bill: APBill }) {
             { id: 'ap-bill-total-ppn', label: text.totalPpnLabel, amount: bill.total_ppn },
             { id: 'ap-bill-total', label: text.totalLabel, amount: bill.total, final: true },
             { id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: bill.total_pph23 },
+            ...bill.deductions.map((deduction) => ({
+              id: `ap-bill-deduction-${String(deduction.line_no)}`,
+              label: deduction.description,
+              amount: deduction.amount,
+            })),
             { id: 'ap-bill-net', label: text.netPayableLabel, amount: bill.net_payable },
           ]}
         />
       </SheetFoot>
     </>
   );
+}
+
+function deductionColumns(minorUnit: number): TableColumnsType<APBillDeduction> {
+  return [
+    { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
+    {
+      title: text.accountLabel,
+      key: 'account',
+      render: (_, line) => <LineAccount account={line.account} note={line.description} />,
+    },
+    {
+      title: text.costCenterLabel,
+      key: 'cost-center',
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
+    },
+    {
+      title: text.deductionAmountLabel,
+      key: 'amount',
+      align: 'right',
+      fixed: 'end',
+      render: (_, line) => <Amount shown={formatAmount(line.amount, minorUnit)} />,
+    },
+  ];
 }
 
 function lineColumns(minorUnit: number): TableColumnsType<APBillLine> {
@@ -171,10 +223,19 @@ function lineColumns(minorUnit: number): TableColumnsType<APBillLine> {
       key: 'tax-code',
       render: (_, line) => (
         <LineTax line={line} text={text} minorUnit={minorUnit}>
-          {isPositive(line.pph23_amount) && (
+          {ppnChanged(line) && (
+            <LineNote>{text.ppnDiffers(formatAmount(line.ppn_computed, minorUnit))}</LineNote>
+          )}
+          {!line.ppn_creditable && isPositive(line.ppn_amount) && (
+            <LineNote>{text.ppnNotCredited}</LineNote>
+          )}
+          {(isPositive(line.pph23_amount) || pph23Changed(line)) && (
             <LineNote figure>
               <span>{text.pph23Label}</span> <span>{money(line.pph23_amount)}</span>
             </LineNote>
+          )}
+          {pph23Changed(line) && (
+            <LineNote>{text.pph23Differs(formatAmount(line.pph23_computed, minorUnit))}</LineNote>
           )}
         </LineTax>
       ),
