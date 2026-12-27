@@ -5,6 +5,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Button, Form, Table, Typography, theme, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
+import { CancelOutcome } from '../components/CancelOutcome';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { DateFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
@@ -16,9 +17,7 @@ import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
-import { SaveErrors } from '../components/SaveErrors';
 import { StatusLabel } from '../components/StatusLabel';
-import { SuccessMessage } from '../components/SuccessMessage';
 import { UnreceivedWithholdingCertificatesReport } from '../components/UnreceivedWithholdingCertificatesReport';
 import { useMe } from '../hooks/useAuth';
 import {
@@ -276,10 +275,9 @@ function WithholdingCertificates() {
             title={text.invalidRange}
           />
         )}
-        {cancel.isSuccess && <SuccessMessage message={text.cancelled(cancel.variables.length)} />}
-        <SaveErrors
-          error={cancel.error}
-          fields={[]}
+        <CancelOutcome
+          cancel={cancel}
+          success={text.cancelled}
           conflictMessage={text.conflict}
           failedMessage={text.cancelFailed}
           mayFocus={mayFocus}

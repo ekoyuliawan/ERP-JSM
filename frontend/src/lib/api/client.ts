@@ -186,6 +186,9 @@ export type WithholdingCertificateFilterOptions =
   components['schemas']['WithholdingCertificateFilterOptions'];
 export type ReceiveWithholdingCertificatesInput =
   components['schemas']['ReceiveWithholdingCertificatesInput'];
+export type VendorWithholding = components['schemas']['VendorWithholding'];
+export type VendorWithholdingPage = components['schemas']['VendorWithholdingPage'];
+export type RecordVendorWithholdingInput = components['schemas']['RecordVendorWithholdingInput'];
 export type UnreceivedWithholdingCertificates =
   components['schemas']['UnreceivedWithholdingCertificates'];
 export type UnreceivedWithholdingCertificateAging =

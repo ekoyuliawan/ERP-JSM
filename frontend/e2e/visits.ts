@@ -305,6 +305,7 @@ function reconciliationVisits(): Visit[] {
     screen('/cash-bank/reconciliations', '/cash-bank/reconciliations'),
     screen('/cash-bank/reconciliations/$bankReconciliationId', detail),
     screen('/sales/withholding-certificates', '/sales/withholding-certificates'),
+    screen('/purchasing/withholding-certificates', '/purchasing/withholding-certificates'),
     screen('/print/cash-bank/reconciliations/$bankReconciliationId', `/print${detail}`),
   ];
 }

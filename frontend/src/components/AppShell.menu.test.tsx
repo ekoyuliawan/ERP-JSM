@@ -76,6 +76,7 @@ describe('menu atas', () => {
       messages.apBills.create,
       nav.vendorPayments,
       messages.vendorPayments.create,
+      nav.vendorWithholdings,
       nav.openingPayables,
       messages.openingPayables.create,
       nav.vendors,

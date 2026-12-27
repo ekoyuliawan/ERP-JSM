@@ -92,6 +92,12 @@ export const navModules: readonly NavModule[] = [
     pages: [
       documentPage(apBills, nav.apBills, messages.apBills.create),
       documentPage(vendorPayments, nav.vendorPayments, messages.vendorPayments.create),
+      page(
+        'document',
+        nav.vendorWithholdings,
+        linkOptions({ to: '/purchasing/withholding-certificates' }),
+        'ap_bill.read',
+      ),
       documentPage(openingPayables, nav.openingPayables, messages.openingPayables.create),
       page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read'),
     ],

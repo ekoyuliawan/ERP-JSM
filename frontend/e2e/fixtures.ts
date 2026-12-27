@@ -82,6 +82,7 @@ export const me: Schemas['Me'] = {
     'withholding_certificate.read',
     'withholding_certificate.update',
     'faktur_pajak.update',
+    'vendor_withholding_certificate.update',
   ],
 };
 

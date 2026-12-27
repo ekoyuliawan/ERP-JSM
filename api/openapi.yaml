@@ -555,7 +555,8 @@ paths:
       summary: Mengubah nama dan izin Role, dengan optimistic locking
       description: >
         Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya
-        (`faktur_pajak.update` membutuhkan `sales_invoice.read`, `vendor_tax_invoice.update` membutuhkan `ap_bill.read`), dan izin atas User dan Role hanya
+        (`faktur_pajak.update` membutuhkan `sales_invoice.read`, `vendor_tax_invoice.update` dan
+        `vendor_withholding_certificate.update` membutuhkan `ap_bill.read`), dan izin atas User dan Role hanya
         milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku
         pada permintaan berikutnya dari setiap User yang memakai Role itu.
       x-required-permission: role.update
@@ -2281,7 +2282,8 @@ paths:
         Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan
         menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari
         tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan
-        `DOCUMENT_SETTLED` (lihat PostingRejected).
+        `DOCUMENT_SETTLED`, dan yang Bukti Potong Vendornya tercatat dengan
+        `WITHHOLDING_CERTIFICATE_ISSUED` (lihat PostingRejected).
       x-required-permission: ap_bill.void
       parameters:
         - $ref: "#/components/parameters/APBillId"
@@ -4512,6 +4514,110 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/VersionConflict"
+  /api/v1/vendor-withholding-certificates:
+    get:
+      operationId: listVendorWithholdings
+      summary: PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
+      description: >
+        Satu baris per Tagihan Vendor POSTED yang memotong PPh 23, urut kode Vendor, tanggal
+        pembukuan, lalu nomor. `total_base` dan `total_pph23` adalah jumlah seluruh baris yang cocok
+        dengan filter, bukan hanya halaman ini.
+      x-required-permission: ap_bill.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - $ref: "#/components/parameters/WithholdingVendorId"
+        - $ref: "#/components/parameters/WithholdingRecorded"
+        - $ref: "#/components/parameters/WithholdingPostingDateFrom"
+        - $ref: "#/components/parameters/WithholdingPostingDateTo"
+      responses:
+        "200":
+          description: Satu halaman baris beserta jumlah dan total seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorWithholdingPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/vendor-withholding-certificates/export:
+    get:
+      operationId: exportVendorWithholdings
+      summary: PPh 23 yang dipotong dari Vendor sebagai file Excel
+      description: Filter dan urutan sama seperti daftarnya, tanpa halaman.
+      x-required-permission: ap_bill.read
+      parameters:
+        - $ref: "#/components/parameters/WithholdingVendorId"
+        - $ref: "#/components/parameters/WithholdingRecorded"
+        - $ref: "#/components/parameters/WithholdingPostingDateFrom"
+        - $ref: "#/components/parameters/WithholdingPostingDateTo"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-withholding-certificates/record:
+    post:
+      operationId: recordVendorWithholdingCertificate
+      summary: Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
+      description: >
+        Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum
+        tercatat, atau semuanya ditolak (422). Selama tercatat, Void tagihannya ditolak. Tidak
+        menjurnal dan tidak mengubah `version` tagihan.
+      x-required-permission: vendor_withholding_certificate.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordVendorWithholdingInput"
+      responses:
+        "204":
+          description: Bukti Potong tercatat
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-withholding-certificates/cancel:
+    post:
+      operationId: cancelVendorWithholdingCertificate
+      summary: Batalkan pencatatan Bukti Potong Vendor
+      description: >
+        Semua tagihan harus sudah tercatat Bukti Potongnya, atau semuanya ditolak (422). Nomor,
+        tanggal, dan pencatatnya dihapus. Tidak menjurnal.
+      x-required-permission: vendor_withholding_certificate.update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelVendorWithholdingInput"
+      responses:
+        "204":
+          description: Pencatatan dibatalkan
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/withholding-certificates:
     get:
       operationId: listWithholdingCertificates
@@ -6663,6 +6769,33 @@ components:
       schema:
         type: string
         format: uuid
+    WithholdingVendorId:
+      name: vendor_id
+      in: query
+      description: Hanya tagihan Vendor ini
+      schema:
+        type: string
+        format: uuid
+    WithholdingRecorded:
+      name: recorded
+      in: query
+      description: true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum
+      schema:
+        type: boolean
+    WithholdingPostingDateFrom:
+      name: posting_date_from
+      in: query
+      description: Tanggal pembukuan paling awal yang ikut (inklusif)
+      schema:
+        type: string
+        format: date
+    WithholdingPostingDateTo:
+      name: posting_date_to
+      in: query
+      description: Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+      schema:
+        type: string
+        format: date
     Page:
       name: page
       in: query
@@ -6790,6 +6923,7 @@ components:
         - cash_transfer.void
         - faktur_pajak.update
         - vendor_tax_invoice.update
+        - vendor_withholding_certificate.update
         - role.create
         - role.read
         - role.update
@@ -6891,6 +7025,7 @@ components:
         - PermissionCashTransferVoid
         - PermissionFakturPajakUpdate
         - PermissionVendorTaxInvoiceUpdate
+        - PermissionVendorWithholdingCertificateUpdate
         - PermissionRoleCreate
         - PermissionRoleRead
         - PermissionRoleUpdate
@@ -8821,6 +8956,82 @@ components:
         total:
           description: Jumlah seluruh Tagihan Vendor yang cocok dengan filter, bukan hanya halaman ini
           type: integer
+    VendorWithholding:
+      type: object
+      additionalProperties: false
+      required: [ap_bill_id, bill_number, vendor, posting_date, base, pph23]
+      properties:
+        ap_bill_id:
+          type: string
+          format: uuid
+        bill_number:
+          description: Nomor resmi Tagihan Vendor
+          type: string
+        vendor:
+          description: Vendor seperti dibekukan pada tagihan
+          allOf:
+            - $ref: "#/components/schemas/VendorRef"
+        npwp:
+          description: NPWP Vendor saat tagihan diajukan; tidak ada bila Vendor tanpa NPWP
+          type: string
+        posting_date:
+          type: string
+          format: date
+        base:
+          description: Dasar PPh 23, jumlah nilai baris yang dipotong
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23:
+          $ref: "#/components/schemas/Decimal4"
+        certificate_number:
+          description: Nomor Bukti Potong; tidak ada selama belum dibuat
+          type: string
+        certificate_date:
+          type: string
+          format: date
+    VendorWithholdingPage:
+      type: object
+      additionalProperties: false
+      required: [items, total, total_base, total_pph23, currency]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorWithholding"
+        total:
+          description: Jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+        total_base:
+          $ref: "#/components/schemas/Decimal4"
+        total_pph23:
+          $ref: "#/components/schemas/Decimal4"
+        currency:
+          $ref: "#/components/schemas/Currency"
+    RecordVendorWithholdingInput:
+      type: object
+      additionalProperties: false
+      required: [ap_bill_ids, number, date]
+      properties:
+        ap_bill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        number:
+          type: string
+        date:
+          type: string
+          format: date
+    CancelVendorWithholdingInput:
+      type: object
+      additionalProperties: false
+      required: [ap_bill_ids]
+      properties:
+        ap_bill_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
     APBillFilterOptions:
       type: object
       additionalProperties: false
@@ -12858,6 +13069,7 @@ components:
         - CASH_BALANCE_NEGATIVE
         - DOCUMENT_SETTLED
         - WITHHOLDING_CERTIFICATE_RECEIVED
+        - WITHHOLDING_CERTIFICATE_ISSUED
         - CUSTOMER_CREDIT_INSUFFICIENT
         - CUSTOMER_CREDIT_USED
         - CREDIT_NOTE_LINE_EXCEEDED
@@ -12893,6 +13105,7 @@ components:
         - ErrorCodeCashBalanceNegative
         - ErrorCodeDocumentSettled
         - ErrorCodeWithholdingCertificateReceived
+        - ErrorCodeWithholdingCertificateIssued
         - ErrorCodeCustomerCreditInsufficient
         - ErrorCodeCustomerCreditUsed
         - ErrorCodeCreditNoteLineExceeded

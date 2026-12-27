@@ -52,6 +52,16 @@ type Service interface {
 	// changing its status, version or journal.
 	RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (APBill, error)
 
+	// VendorWithholdings lists the PPh 23 withheld by POSTED AP Bills, one page at a time, with the
+	// totals of every match.
+	VendorWithholdings(ctx context.Context, filter VendorWithholdingFilter, page core.Page) (VendorWithholdingPage, error)
+	// AllVendorWithholdings is VendorWithholdings without pages, for the export.
+	AllVendorWithholdings(ctx context.Context, filter VendorWithholdingFilter) (VendorWithholdingPage, error)
+	// RecordVendorWithholding records one Bukti Potong on bills of one Vendor that have none, and
+	// CancelVendorWithholding takes it off again. Neither journals or changes a bill's version.
+	RecordVendorWithholding(ctx context.Context, by uuid.UUID, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error
+	CancelVendorWithholding(ctx context.Context, billIDs []uuid.UUID) error
+
 	// OpeningPayables lists the Opening Payables matching filter, newest first, one page at a time.
 	OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error)
 	// OpeningPayable reads one Opening Payable with its lines.

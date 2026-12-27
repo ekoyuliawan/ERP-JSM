@@ -112,6 +112,7 @@ export const everyPermission = [
   'withholding_certificate.update',
   'faktur_pajak.update',
   'vendor_tax_invoice.update',
+  'vendor_withholding_certificate.update',
   'role.create',
   'role.read',
   'role.update',

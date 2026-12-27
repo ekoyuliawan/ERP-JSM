@@ -161,6 +161,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   CASH_BALANCE_NEGATIVE: validation,
   DOCUMENT_SETTLED: validation,
   WITHHOLDING_CERTIFICATE_RECEIVED: validation,
+  WITHHOLDING_CERTIFICATE_ISSUED: validation,
   WITHHOLDING_CERTIFICATE_CORRECTED: validation,
   WITHHOLDING_CORRECTION_RECEIVED: validation,
   CUSTOMER_CREDIT_INSUFFICIENT: validation,

@@ -56,6 +56,14 @@ describe('Bukti Potong mengikuti Penerimaan Pelanggan dan Pelanggan', () => {
   });
 });
 
+describe('Bukti Potong Vendor mengikuti Tagihan Vendor', () => {
+  it('Posting atau Void Tagihan Vendor memuat ulang daftarnya', async () => {
+    expect(await reaches(invalidateLedger, queryKeys.vendorWithholdings.list({ page: 1 }))).toBe(
+      true,
+    );
+  });
+});
+
 describe('Kredit Pelanggan mengikuti Penerimaan Pelanggan', () => {
   it('Posting atau Void memuat ulang Kredit Pelanggan yang tampil di form dan halaman Pelanggan', async () => {
     expect(
