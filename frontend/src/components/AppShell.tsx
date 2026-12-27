@@ -166,7 +166,7 @@ export function AppShell() {
                       aria-keyshortcuts={searchKeys().aria}
                       onClick={handleSearchClick}
                     >
-                      <span>
+                      <span className={styles.searchWords}>
                         {messages.search.button}{' '}
                         <span className={styles.searchRest}>{messages.search.buttonRest}</span>
                       </span>

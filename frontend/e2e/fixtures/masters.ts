@@ -1,4 +1,4 @@
-// The six masters (#283), with short records and with records as bad as they get.
+// The masters (#283, #441), with short records and with records as bad as they get.
 import { type Schemas, account, huge, idr, me, unbroken, user } from '../fixtures.ts';
 import { note } from './documents.ts';
 import { cashAccounts, holding } from './responses.ts';
@@ -34,6 +34,18 @@ export const lists = (named: (index: number, name: string) => { code: string; na
       }),
     ),
   );
+  const vendors: Schemas['VendorPage'] = page(
+    of(
+      '0a10',
+      ['PT Mitra Teknik Abadi', 'Budi Santoso', 'Dinas Perhubungan Provinsi Kalimantan Tengah'],
+      (index) => ({
+        vendor_type: (['COMPANY', 'INDIVIDUAL', 'GOVERNMENT'] as const)[index] ?? 'COMPANY',
+        npwp: '0012345678901000',
+        is_pkp: index === 0,
+        payment_term: term,
+      }),
+    ),
+  );
   const items: Schemas['ItemPage'] = page(
     of(
       '0b00',
@@ -63,7 +75,7 @@ export const lists = (named: (index: number, name: string) => { code: string; na
       pph23_rate: '0.020000',
     })),
   );
-  return { customers, items, terms, costCenters, taxCodes };
+  return { customers, vendors, items, terms, costCenters, taxCodes };
 };
 
 export const short = lists((index, name) => ({
@@ -152,6 +164,8 @@ export const answers = (
     ],
   },
   '/api/v1/customers': from.customers,
+  '/api/v1/vendors': from.vendors,
+  '/api/v1/vendors/form-options': { payment_terms: [term] },
   '/api/v1/items': from.items,
   '/api/v1/items/form-options': { revenue_accounts: [revenue], tax_codes: [taxRef] },
   '/api/v1/payment-terms': terms,
@@ -166,6 +180,7 @@ export const answers = (
 
 export const masters = [
   { path: '/sales/customers', text: messages.customers },
+  { path: '/purchasing/vendors', text: messages.vendors },
   { path: '/sales/items', text: messages.items },
   { path: '/sales/payment-terms', text: messages.paymentTerms },
   { path: '/finance/cost-centers', text: messages.costCenters },

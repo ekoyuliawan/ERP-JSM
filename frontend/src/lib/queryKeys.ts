@@ -33,6 +33,7 @@ export const queryKeys = {
     creditOf: (customerId: string, date: string) =>
       ['customers', 'credit', customerId, date] as const,
   },
+  vendors: entityKeys('vendors'),
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -97,6 +98,7 @@ const {
   fiscalYears,
   withholdingCertificates,
   roles,
+  vendors,
 } = queryKeys;
 
 /**
@@ -158,9 +160,15 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     creditNotes.filterOptions,
     withholdingCertificates.all,
   ],
-  // A Customer takes a Payment Term from its form options and its list names it; an invoice form
-  // shows the Net days.
-  paymentTerms: [customers.formOptions, customers.all, salesInvoices.formOptions],
+  // A Customer or Vendor takes a Payment Term from its form options and its list names it; an
+  // invoice form shows the Net days.
+  paymentTerms: [
+    customers.formOptions,
+    customers.all,
+    salesInvoices.formOptions,
+    vendors.formOptions,
+    vendors.all,
+  ],
   items: [salesInvoices.formOptions],
   // A Role counts the Users who hold it, and the User changed may be the one signed in.
   users: [roles.all, me.all],

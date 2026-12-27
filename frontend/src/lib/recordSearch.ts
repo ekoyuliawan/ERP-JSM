@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { operations } from './api/schema';
 
-// The URL search of a master list (Pusat Biaya, Kode Pajak, Pelanggan, Barang & Jasa): a page,
+// The URL search of a master list (Pusat Biaya, Kode Pajak, Pelanggan, Vendor, Barang & Jasa): a page,
 // a status filter, and for some a text search. A hand-edited or stale URL falls back to the
 // first page of everything instead of failing the page.
 
@@ -36,6 +36,7 @@ type RecordListQuery = ListQuery<'listCostCenters'> &
   ListQuery<'listTaxCodes'> &
   ListQuery<'listCashAccounts'> &
   ListQuery<'listCustomers'> &
+  ListQuery<'listVendors'> &
   ListQuery<'listPaymentTerms'> &
   ListQuery<'listItems'>;
 

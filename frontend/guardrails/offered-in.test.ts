@@ -24,6 +24,7 @@ const schemas = openapi.components.schemas;
 const offeringQueries: Record<string, readonly QueryKey[]> = {
   ItemFormOptions: [queryKeys.items.formOptions],
   CustomerFormOptions: [queryKeys.customers.formOptions],
+  VendorFormOptions: [queryKeys.vendors.formOptions],
   CashAccountFormOptions: [queryKeys.cashAccounts.formOptions],
   BankReconciliationFormOptions: [queryKeys.bankReconciliations.formOptions],
   ManualJournalFormOptions: [queryKeys.manualJournals.formOptions],

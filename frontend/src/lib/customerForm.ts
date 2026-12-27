@@ -1,47 +1,27 @@
 import { z } from 'zod';
 
-import type {
-  CreateCustomerRequest,
-  Customer,
-  CustomerFormOptions,
-  PaymentTermRef,
-  UpdateCustomerRequest,
-} from './api/client';
+import type { CreateCustomerRequest, Customer, UpdateCustomerRequest } from './api/client';
 import { documentText } from './documentForm';
-import { withHeld } from './masterRecords';
 import { messages } from './messages';
+import { taxIdentityShape, withNitkuRules } from './taxIdentity';
 
 const text = messages.customers;
 
 // One shape for both dialogs: the create dialog leaves is_active at true, and the edit dialog
 // shows the code without letting it change. Field names follow the API, so a server error on
 // nitku lands on the field the User typed.
-export const customerSchema = z
-  .object({
+export const customerSchema = withNitkuRules(
+  z.object({
     code: z.string().trim().min(1, { error: text.codeRequired }),
     name: documentText('short', text.nameRequired),
-    npwp: z
-      .string()
-      .trim()
-      .regex(/^(\d{16})?$/, { error: text.npwpInvalid }),
-    nitku: z
-      .string()
-      .trim()
-      .regex(/^(\d{22})?$/, { error: text.nitkuInvalid }),
+    ...taxIdentityShape(text),
     billing_address: documentText('long', text.billingAddressRequired),
     payment_term_id: z.string().min(1, { error: text.paymentTermRequired }),
     withholds_pph23: z.boolean(),
     is_active: z.boolean(),
-  })
-  // A NITKU is the NPWP followed by six digits for the place of business.
-  .refine(({ npwp, nitku }) => nitku === '' || npwp !== '', {
-    error: text.nitkuWithoutNpwp,
-    path: ['nitku'],
-  })
-  .refine(({ npwp, nitku }) => nitku === '' || npwp === '' || nitku.startsWith(npwp), {
-    error: text.nitkuOtherNpwp,
-    path: ['nitku'],
-  });
+  }),
+  text,
+);
 
 export type CustomerValues = z.infer<typeof customerSchema>;
 
@@ -104,11 +84,4 @@ export function updateCustomerRequest(
   values: CustomerValues,
 ): Omit<UpdateCustomerRequest, 'version'> {
   return { ...fieldsOf(values), is_active: values.is_active };
-}
-
-/** What the form may choose: the active Payment Terms, plus the one the Customer holds. */
-export function paymentTermChoices(options: CustomerFormOptions | undefined, customer?: Customer) {
-  return withHeld<PaymentTermRef>(options?.payment_terms, customer?.payment_term).map(
-    ({ id, name }) => ({ value: id, label: name }),
-  );
 }

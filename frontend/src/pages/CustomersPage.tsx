@@ -1,13 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Checkbox, Flex, Form, theme } from 'antd';
-import { Controller } from 'react-hook-form';
-
+import { CheckboxField } from '../components/CheckboxField';
 import { CustomerCreditButton } from '../components/CustomerCreditButton';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
 import { textColumn } from '../components/listColumns';
 import { SelectField } from '../components/SelectField';
+import { TaxIdentityFields } from '../components/TaxIdentityFields';
 import { TextField } from '../components/TextField';
 import { customerApi, useCustomerFormOptions, useCustomers } from '../hooks/useCustomers';
 import type { CreateCustomerRequest, Customer, UpdateCustomerRequest } from '../lib/api/client';
@@ -17,10 +16,10 @@ import {
   customerDefaults,
   customerFields,
   customerSchema,
-  paymentTermChoices,
   updateCustomerRequest,
 } from '../lib/customerForm';
 import { messages } from '../lib/messages';
+import { paymentTermChoices } from '../lib/paymentTermForm';
 
 const text = messages.customers;
 const route = getRouteApi('/shell/sales/customers');
@@ -30,7 +29,6 @@ function CustomerFields({
   form: { control },
   record,
 }: MasterFieldsProps<Customer, CustomerValues>) {
-  const { token } = theme.useToken();
   const options = useCustomerFormOptions();
   return (
     <>
@@ -41,13 +39,12 @@ function CustomerFields({
         label={text.nameLabel}
         required
       />
-      <Flex gap={token.marginSM}>
-        <TextField control={control} idPrefix="customer" name="npwp" label={text.npwpLabel} />
-        <TextField control={control} idPrefix="customer" name="nitku" label={text.nitkuLabel} />
-      </Flex>
-      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>
-        {text.npwpHelp} {text.nitkuHelp}
-      </p>
+      <TaxIdentityFields
+        control={control}
+        idPrefix="customer"
+        names={{ npwp: 'npwp', nitku: 'nitku' }}
+        text={text}
+      />
       <TextField
         control={control}
         idPrefix="customer"
@@ -63,25 +60,16 @@ function CustomerFields({
         label={text.paymentTermLabel}
         placeholder={text.paymentTermPlaceholder}
         extra={text.paymentTermHelp}
-        options={paymentTermChoices(options.data, record)}
+        options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
         source={{ query: options, failedMessage: text.optionsFailed }}
         required
       />
-      <Controller
-        name="withholds_pph23"
+      <CheckboxField
         control={control}
-        render={({ field }) => (
-          <Form.Item extra={text.withholdsPph23Help}>
-            <Checkbox
-              checked={field.value}
-              onChange={(event) => {
-                field.onChange(event.target.checked);
-              }}
-            >
-              {text.withholdsPph23Label}
-            </Checkbox>
-          </Form.Item>
-        )}
+        idPrefix="customer"
+        name="withholds_pph23"
+        label={text.withholdsPph23Label}
+        note={text.withholdsPph23Help}
       />
     </>
   );

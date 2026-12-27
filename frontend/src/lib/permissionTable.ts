@@ -100,6 +100,10 @@ export const permissionGroups = [
     ],
   },
   {
+    module: nav.purchasing,
+    rows: [row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update'])],
+  },
+  {
     module: nav.cashAndBank,
     rows: [
       row(

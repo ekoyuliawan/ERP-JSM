@@ -44,6 +44,9 @@ export const everyPermission = [
   'customer.create',
   'customer.read',
   'customer.update',
+  'vendor.create',
+  'vendor.read',
+  'vendor.update',
   'payment_term.create',
   'payment_term.read',
   'payment_term.update',
@@ -240,6 +243,17 @@ export const customerReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['customer.read'],
+  uses_cost_centers: true,
+  must_change_password: false,
+};
+
+export const vendorReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0f41',
+  email: 'pembaca.vendor@jsm.co.id',
+  name: 'Pembaca Vendor',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['vendor.read'],
   uses_cost_centers: true,
   must_change_password: false,
 };

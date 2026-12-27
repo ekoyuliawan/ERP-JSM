@@ -1,0 +1,319 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { PaymentTermRef, Vendor } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { admin, signedInAs, vendorReader, warehouseStaff } from '../test/auth';
+import { net30, net45 } from '../test/fixtures';
+import { findMainMenu, menuEntry } from '../test/menu';
+import { renderApp } from '../test/renderApp';
+import { expectRequired } from '../test/required';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.vendors;
+
+const mitraNpwp = '0012345678901000';
+
+// Deactivated after Budi took it: still theirs, but no one else may take it.
+const tunai: PaymentTermRef = {
+  id: '0190f1d2-0000-7000-8000-0000000d0002',
+  name: 'Tunai',
+  net_days: 0,
+};
+
+function vendor(fields: Partial<Vendor> & Pick<Vendor, 'id' | 'code' | 'name'>): Vendor {
+  return {
+    vendor_type: 'COMPANY',
+    is_pkp: false,
+    payment_term: net30,
+    is_active: true,
+    version: 1,
+    updated_at: '2026-12-01T03:00:00Z',
+    updated_by: { id: admin.id, email: admin.email, name: admin.name },
+    ...fields,
+  };
+}
+
+const mitra = vendor({
+  id: '0190f1d2-0000-7000-8000-0000000f0001',
+  code: 'MT-01',
+  name: 'PT Mitra Teknik',
+  npwp: mitraNpwp,
+  nitku: `${mitraNpwp}000000`,
+  is_pkp: true,
+  address: 'Jl. Raya Bekasi 5',
+  bank_name: 'BCA',
+  bank_account_number: '1234567890',
+  bank_account_holder: 'PT Mitra Teknik',
+  version: 3,
+});
+const budi = vendor({
+  id: '0190f1d2-0000-7000-8000-0000000f0002',
+  code: 'BUDI',
+  name: 'Budi Santoso',
+  vendor_type: 'INDIVIDUAL',
+  payment_term: tunai,
+  is_active: false,
+});
+
+function serveList(items: Vendor[]) {
+  const queries: URLSearchParams[] = [];
+  const handler = http.get('/api/v1/vendors', ({ request, response }) => {
+    queries.push(new URL(request.url).searchParams);
+    return response(200).json({ items, total: items.length });
+  });
+  return { handler, queries };
+}
+
+async function openVendorsAs(me = admin, items = [mitra, budi]) {
+  const list = serveList(items);
+  server.use(
+    signedInAs(me),
+    list.handler,
+    http.get('/api/v1/vendors/form-options', ({ response }) =>
+      response(200).json({ payment_terms: [net30, net45] }),
+    ),
+  );
+  const user = userEvent.setup();
+  renderApp('/purchasing/vendors');
+  await screen.findByRole('heading', { name: text.title });
+  // The title shows while the list loads; the records are in once it counts them.
+  await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
+  return { user, queries: list.queries };
+}
+
+function row(code: string): HTMLElement {
+  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  if (tr === null) {
+    throw new Error(`no row for ${code}`);
+  }
+  return tr;
+}
+
+async function openAdd(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: text.add }));
+  return screen.findByRole('dialog', { name: text.addTitle });
+}
+
+async function openEdit(user: ReturnType<typeof userEvent.setup>, v: Vendor) {
+  await user.click(
+    within(row(v.code)).getByRole('button', { name: messages.masterRecords.editRow(v.name) }),
+  );
+  return screen.findByRole('dialog', { name: text.editTitle(v.code) });
+}
+
+describe('Vendor', () => {
+  it('tampil di menu Pembelian beserta jenis, NPWP, PKP, dan termin pembayaran', async () => {
+    const { queries } = await openVendorsAs();
+
+    expect(await menuEntry(messages.nav.purchasing, messages.nav.vendors)).toBeInTheDocument();
+    const mt = within(row('MT-01'));
+    expect(mt.getByText(text.types.COMPANY)).toBeInTheDocument();
+    expect(mt.getByText(mitraNpwp)).toBeInTheDocument();
+    expect(mt.getByText(text.pkpYes)).toBeInTheDocument();
+    expect(mt.getByText('Net 30')).toBeInTheDocument();
+    const personal = within(row('BUDI'));
+    expect(personal.getByText(text.types.INDIVIDUAL)).toBeInTheDocument();
+    expect(personal.getByText(text.noNpwp)).toBeInTheDocument();
+    expect(personal.getByText(text.pkpNo)).toBeInTheDocument();
+    expect(personal.getByText(text.inactive)).toBeInTheDocument();
+    expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('mencari dan menyaring dari halaman pertama', async () => {
+    const { user, queries } = await openVendorsAs();
+
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.statusFilter.active,
+    );
+    await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), ' mitra {Enter}');
+
+    await waitFor(() => {
+      expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({
+        page: '1',
+        page_size: '50',
+        is_active: 'true',
+        search: 'mitra',
+      });
+    });
+  });
+
+  it('tidak tampil bagi User tanpa vendor.read, dan rutenya menampilkan 403', async () => {
+    server.use(signedInAs(warehouseStaff));
+    renderApp('/purchasing/vendors');
+
+    expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    expect(
+      within(await findMainMenu()).queryByRole('button', { name: messages.nav.purchasing }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('hanya menampilkan tombol tambah dan ubah kepada pemegang Permission-nya', async () => {
+    await openVendorsAs(vendorReader);
+
+    expect(within(row('MT-01')).getByText(mitraNpwp)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
+  });
+
+  it('menandai isian wajib di dialog Tambah', async () => {
+    const { user } = await openVendorsAs();
+
+    const dialog = await openAdd(user);
+
+    expectRequired(
+      dialog,
+      [text.codeLabel, text.nameLabel, text.typeLabel, text.paymentTermLabel],
+      [
+        text.npwpLabel,
+        text.nitkuLabel,
+        text.addressLabel,
+        text.bankNameLabel,
+        text.accountNumberLabel,
+        text.accountHolderLabel,
+      ],
+    );
+  });
+
+  it('menambah Vendor PKP dengan rekening bank dan Termin yang dipilih dari yang aktif', async () => {
+    let sent: unknown;
+    server.use(
+      http.post('/api/v1/vendors', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json(mitra);
+      }),
+    );
+    const { user } = await openVendorsAs(admin, []);
+
+    const dialog = await openAdd(user);
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'MT-01');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Mitra Teknik');
+    await chooseOption(user, dialog, text.typeLabel, text.types.COMPANY);
+    await user.type(within(dialog).getByLabelText(text.npwpLabel), mitraNpwp);
+    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
+    await user.click(within(dialog).getByRole('checkbox', { name: text.pkpLabel }));
+    await user.type(within(dialog).getByLabelText(text.addressLabel), 'Jl. Raya Bekasi 5');
+    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
+    await user.type(within(dialog).getByLabelText(text.bankNameLabel), 'BCA');
+    await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '1234567890');
+    await user.type(within(dialog).getByLabelText(text.accountHolderLabel), 'PT Mitra Teknik');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual({
+      code: 'MT-01',
+      name: 'PT Mitra Teknik',
+      vendor_type: 'COMPANY',
+      npwp: mitraNpwp,
+      nitku: `${mitraNpwp}000000`,
+      is_pkp: true,
+      address: 'Jl. Raya Bekasi 5',
+      payment_term_id: net45.id,
+      bank_name: 'BCA',
+      bank_account_number: '1234567890',
+      bank_account_holder: 'PT Mitra Teknik',
+    });
+  });
+
+  it('mengubah Vendor tanpa Kodenya, dengan version yang dibuka, sambil mempertahankan Termin nonaktifnya', async () => {
+    let sent: unknown;
+    server.use(
+      http.put('/api/v1/vendors/{vendorId}', async ({ request, response }) => {
+        sent = await request.json();
+        return response(200).json(budi);
+      }),
+    );
+    const { user } = await openVendorsAs();
+
+    const dialog = await openEdit(user, budi);
+    expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
+    await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual({
+      name: 'Budi Santoso',
+      vendor_type: 'INDIVIDUAL',
+      npwp: '',
+      nitku: '',
+      is_pkp: false,
+      address: '',
+      payment_term_id: tunai.id,
+      bank_name: '',
+      bank_account_number: '',
+      bank_account_holder: '',
+      is_active: true,
+      version: 1,
+    });
+  });
+
+  it('menahan PKP tanpa NPWP, dan PKP serta NPWP dapat dilepas lagi', async () => {
+    let sent: unknown;
+    server.use(
+      http.put('/api/v1/vendors/{vendorId}', async ({ request, response }) => {
+        sent = await request.json();
+        return response(200).json({ ...mitra, version: 4 });
+      }),
+    );
+    const { user } = await openVendorsAs();
+
+    const dialog = await openEdit(user, mitra);
+    await user.clear(within(dialog).getByLabelText(text.npwpLabel));
+    await user.clear(within(dialog).getByLabelText(text.nitkuLabel));
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    const pkp = within(dialog).getByRole('checkbox', { name: text.pkpLabel });
+    await waitFor(() => {
+      expect(pkp).toHaveAccessibleDescription(`${text.pkpHelp} ${text.pkpWithoutNpwp}`);
+    });
+    expect(pkp).toHaveFocus();
+    expect(sent).toBeUndefined();
+
+    await user.click(pkp);
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toMatchObject({ npwp: '', is_pkp: false, version: 3 });
+  });
+
+  it('menahan rekening bank yang hanya sebagian diisi, Jenis yang kosong, dan NITKU yang tidak sesuai', async () => {
+    let posts = 0;
+    server.use(
+      http.post('/api/v1/vendors', ({ response }) => {
+        posts += 1;
+        return response(201).json(mitra);
+      }),
+    );
+    const { user } = await openVendorsAs(admin, []);
+
+    const dialog = await openAdd(user);
+    await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
+    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
+    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
+    await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '12-3');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(text.bankNameLabel)).toHaveAccessibleDescription(
+        text.bankIncomplete,
+      );
+    });
+    expect(within(dialog).getByLabelText(text.accountNumberLabel)).toHaveAccessibleDescription(
+      text.accountNumberDigits,
+    );
+    expect(within(dialog).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription(
+      text.bankIncomplete,
+    );
+    expect(within(dialog).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
+      text.nitkuWithoutNpwp,
+    );
+    expect(
+      within(dialog).getByRole('combobox', { name: text.typeLabel }),
+    ).toHaveAccessibleDescription(`${text.typePlaceholder} ${text.typeRequired}`);
+    expect(posts).toBe(0);
+  });
+});
