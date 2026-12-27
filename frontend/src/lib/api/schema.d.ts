@@ -593,6 +593,58 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendors': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Vendor berhalaman, diurutkan menurut kode */
+    get: operations['listVendors'];
+    put?: never;
+    /** Membuat Vendor baru yang langsung aktif; kodenya tidak dapat diubah setelahnya */
+    post: operations['createVendor'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendors/{vendorId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /** Mengubah data Vendor selain kodenya, dengan optimistic locking */
+    put: operations['updateVendor'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendors/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Vendor (Termin pembayaran aktif) */
+    get: operations['getVendorFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/payment-terms': {
     parameters: {
       query?: never;
@@ -2549,6 +2601,9 @@ export interface components {
       | 'customer.create'
       | 'customer.read'
       | 'customer.update'
+      | 'vendor.create'
+      | 'vendor.read'
+      | 'vendor.update'
       | 'payment_term.create'
       | 'payment_term.read'
       | 'payment_term.update'
@@ -3226,6 +3281,78 @@ export interface components {
       /** @description Termin pembayaran yang aktif, urut nama */
       payment_terms: components['schemas']['PaymentTermRef'][];
     };
+    /**
+     * @description Jenis Vendor.
+     * @enum {string}
+     */
+    VendorType: 'COMPANY' | 'INDIVIDUAL' | 'GOVERNMENT';
+    /** @description Vendor (GLOSSARY: Vendor). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. */
+    Vendor: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat */
+      code: string;
+      name: string;
+      vendor_type: components['schemas']['VendorType'];
+      /** @description NPWP 16 digit; tidak ada bila Vendor tanpa NPWP. Tidak unik (cabang berbagi NPWP) */
+      npwp?: string;
+      /** @description NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi */
+      nitku?: string;
+      /** @description Pengusaha Kena Pajak; hanya Vendor yang PKP dapat dikenai PPN */
+      is_pkp: boolean;
+      address?: string;
+      payment_term: components['schemas']['PaymentTermRef'];
+      /** @description Rekening bank tujuan pembayaran; ketiga isiannya ada semua atau tidak sama sekali */
+      bank_name?: string;
+      bank_account_number?: string;
+      bank_account_holder?: string;
+      is_active: boolean;
+      /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
+      version: number;
+      /** Format: date-time */
+      updated_at: string;
+      updated_by: components['schemas']['UserRef'];
+    };
+    VendorPage: {
+      items: components['schemas']['Vendor'][];
+      /** @description Jumlah seluruh Vendor yang cocok dengan filter, di semua halaman */
+      total: number;
+    };
+    /** @description Data Vendor yang diisi User, sama saat membuat dan mengubah. */
+    VendorFields: {
+      name: string;
+      vendor_type: components['schemas']['VendorType'];
+      /** @description 16 digit angka; kosong atau tidak dikirim bila Vendor tanpa NPWP */
+      npwp?: string;
+      /** @description 22 digit angka diawali NPWP; hanya bila NPWP diisi */
+      nitku?: string;
+      /** @description Hanya bila NPWP diisi; tidak dikirim berarti bukan (bawaan), juga saat mengubah */
+      is_pkp?: boolean;
+      address?: string;
+      /**
+       * Format: uuid
+       * @description Termin pembayaran yang aktif, atau yang sudah dimiliki Vendor
+       */
+      payment_term_id: string;
+      /** @description Rekening bank diisi ketiganya atau tidak sama sekali */
+      bank_name?: string;
+      /** @description Hanya angka */
+      bank_account_number?: string;
+      bank_account_holder?: string;
+    };
+    VendorFormOptions: {
+      /** @description Termin pembayaran yang aktif, urut nama */
+      payment_terms: components['schemas']['PaymentTermRef'][];
+    };
+    CreateVendorRequest: components['schemas']['VendorFields'] & {
+      code: string;
+    };
+    /** @description Kode tidak dapat diubah. Vendor tidak pernah dihapus, hanya dinonaktifkan. */
+    UpdateVendorRequest: components['schemas']['VendorFields'] & {
+      is_active: boolean;
+      /** @description `version` dari Vendor yang sedang diubah */
+      version: number;
+    };
     /** @description Termin pembayaran (GLOSSARY: Payment Term): jatuh tempo Net hari sejak tanggal faktur, dan opsional diskon pelunasan persen bila dibayar paling lambat sekian hari sejak tanggal faktur. */
     PaymentTermRef: {
       /** Format: uuid */
@@ -3237,7 +3364,7 @@ export interface components {
       /** @description Batas hari diskon sejak tanggal faktur; ada bila dan hanya bila ada diskon */
       discount_days?: number;
     };
-    /** @description Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan atau Faktur Penjualan yang diajukan. */
+    /** @description Master Termin pembayaran. Tidak pernah dihapus, hanya dinonaktifkan; angkanya tidak berubah selama sudah dipakai, yaitu dirujuk Pelanggan, Vendor, atau Faktur Penjualan yang diajukan. */
     PaymentTerm: {
       /** Format: uuid */
       id: string;
@@ -6645,6 +6772,121 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CustomerFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listVendors: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Vendor aktif (`true`) atau nonaktif (`false`); tanpa filter bila tidak dikirim */
+        is_active?: boolean;
+        /** @description Hanya Vendor yang kode, nama, atau NPWP-nya memuat teks ini (tanpa membedakan huruf besar/kecil) */
+        search?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Vendor beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createVendor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateVendorRequest'];
+      };
+    };
+    responses: {
+      /** @description Vendor yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Vendor'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  updateVendor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorId: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVendorRequest'];
+      };
+    };
+    responses: {
+      /** @description Vendor setelah diubah */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Vendor'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVendorFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di form Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorFormOptions'];
         };
       };
       401: components['responses']['Unauthenticated'];

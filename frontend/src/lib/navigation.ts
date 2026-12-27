@@ -85,6 +85,10 @@ export const navModules: readonly NavModule[] = [
     ],
   },
   {
+    label: nav.purchasing,
+    pages: [page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read')],
+  },
+  {
     label: nav.cashAndBank,
     pages: [
       documentPage(cashReceipts, nav.cashReceipts, messages.cashReceipts.create),

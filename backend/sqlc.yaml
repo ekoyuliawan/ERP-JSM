@@ -87,3 +87,13 @@ sql:
         # Same rule as core: sls_* tables only; other modules are reached through their Service.
         omit_unused_structs: true
         sql_package: pgx/v5
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/modules/procurement/store/queries
+    gen:
+      go:
+        package: store
+        out: internal/modules/procurement/store
+        # Same rule as core: prc_* tables only; other modules are reached through their Service.
+        omit_unused_structs: true
+        sql_package: pgx/v5

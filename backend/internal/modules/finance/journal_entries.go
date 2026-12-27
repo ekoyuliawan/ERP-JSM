@@ -54,7 +54,7 @@ func (s *service) postJournal(ctx context.Context, tx pgx.Tx, req postJournalReq
 			AmountTx:       l.AmountTx,
 			AmountBase:     amountBase(l.AmountTx, req.ExchangeRate),
 			CostCenterID:   l.CostCenterID,
-			Memo:           optionalText(l.Memo),
+			Memo:           core.OptionalText(l.Memo),
 		})
 		if err != nil {
 			return uuid.Nil, fmt.Errorf("write journal entry line %d: %w", i+1, err)

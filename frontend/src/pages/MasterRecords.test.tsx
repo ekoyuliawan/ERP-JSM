@@ -656,3 +656,37 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
     expect(me.reads()).toBe(1);
   });
 });
+
+describe('Dialog Vendor', () => {
+  const vendorText = messages.vendors;
+
+  async function openAddVendor() {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendors', ({ response }) => response(200).json({ items: [], total: 0 })),
+      http.get('/api/v1/vendors/form-options', ({ response }) =>
+        response(200).json({ payment_terms: [] }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp('/purchasing/vendors');
+    await user.click(await screen.findByRole('button', { name: vendorText.add }));
+    const dialog = await screen.findByRole('dialog', { name: vendorText.addTitle });
+    return { user, dialog };
+  }
+
+  it('memfokuskan Kode saat Tambah dibuka, dan isian salah pertama saat simpan ditahan', async () => {
+    const { user, dialog } = await openAddVendor();
+    const code = within(dialog).getByLabelText(vendorText.codeLabel);
+    await waitFor(() => {
+      expect(code).toHaveFocus();
+    });
+
+    await user.type(code, 'MT-01');
+    await user.click(within(dialog).getByRole('button', { name: vendorText.submit }));
+
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText(vendorText.nameLabel)).toHaveFocus();
+    });
+  });
+});

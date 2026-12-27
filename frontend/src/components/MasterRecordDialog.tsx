@@ -1,8 +1,7 @@
 import { useBlocker } from '@tanstack/react-router';
-import { Button, Checkbox, Flex, Form, Input, theme } from 'antd';
+import { Button, Flex, Form, Input, theme } from 'antd';
 import type { ComponentType, ReactNode } from 'react';
 import {
-  Controller,
   type DefaultValues,
   type Path,
   type Resolver,
@@ -21,6 +20,7 @@ import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl } from '../lib/masterRecords';
 import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
+import { CheckboxField } from './CheckboxField';
 import { ConfirmButton } from './ConfirmButton';
 import { FailureMessage } from './FailureMessage';
 import { FormDialog } from './FormDialog';
@@ -229,39 +229,14 @@ export function MasterRecordDialog<
             )}
             <Fields form={form} record={record} />
             {record !== undefined && (
-              <Controller
-                name="is_active"
+              // Only the server refuses a status, e.g. an Akun Header with active children.
+              <CheckboxField
                 control={shared}
-                render={({ field, fieldState }) => {
-                  // Only the server refuses a status, e.g. an Akun Header with active children.
-                  const help = fieldState.error?.message;
-                  const helpId = `${idPrefix}-is_active-help`;
-                  const noteId = `${idPrefix}-is_active-note`;
-                  const describedBy = [
-                    note === undefined ? undefined : noteId,
-                    help === undefined ? undefined : helpId,
-                  ].filter((id) => id !== undefined);
-                  return (
-                    <Form.Item
-                      validateStatus={help === undefined ? '' : 'error'}
-                      help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
-                      extra={note === undefined ? undefined : <span id={noteId}>{note.text}</span>}
-                    >
-                      <Checkbox
-                        ref={field.ref}
-                        checked={field.value}
-                        onChange={(event) => {
-                          field.onChange(event.target.checked);
-                        }}
-                        disabled={note?.locked === true}
-                        aria-invalid={help !== undefined}
-                        aria-describedby={describedBy.join(' ') || undefined}
-                      >
-                        {text.activeLabel}
-                      </Checkbox>
-                    </Form.Item>
-                  );
-                }}
+                idPrefix={idPrefix}
+                name="is_active"
+                label={text.activeLabel}
+                note={note?.text}
+                disabled={note?.locked}
               />
             )}
             <Flex justify="end" gap={token.marginSM}>

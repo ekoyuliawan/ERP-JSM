@@ -141,8 +141,8 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
 			DueDate:           draft.DueDate,
-			CustomerReference: optional(draft.CustomerReference),
-			Notes:             optional(draft.Notes),
+			CustomerReference: core.OptionalText(draft.CustomerReference),
+			Notes:             core.OptionalText(draft.Notes),
 			CurrencyCode:      currency.Code,
 			ExchangeRate:      currency.ExchangeRate,
 			Subtotal:          priced.totals.Subtotal,
@@ -183,8 +183,8 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
 			DueDate:           draft.DueDate,
-			CustomerReference: optional(draft.CustomerReference),
-			Notes:             optional(draft.Notes),
+			CustomerReference: core.OptionalText(draft.CustomerReference),
+			Notes:             core.OptionalText(draft.Notes),
 			Subtotal:          priced.totals.Subtotal,
 			TotalDpp:          priced.totals.TotalDPP,
 			TotalPpn:          priced.totals.TotalPPN,
@@ -579,7 +579,7 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	for _, row := range customers {
 		termIDs = append(termIDs, row.PaymentTermID)
 	}
-	terms, err := s.paymentTermsOf(ctx, termIDs)
+	terms, err := finance.HeldPaymentTerms(ctx, s.finance, termIDs)
 	if err != nil {
 		return SalesInvoiceFormOptions{}, err
 	}

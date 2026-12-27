@@ -209,7 +209,7 @@ func (m cashTransfers) Create(ctx context.Context, by uuid.UUID, draft CashTrans
 		}
 		id, err = q.InsertCashTransfer(ctx, store.InsertCashTransferParams{
 			DraftCode: DraftCode(n), SourceCashAccountID: draft.SourceCashAccountID, DestinationCashAccountID: draft.DestinationCashAccountID,
-			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: optionalText(draft.Reference), Notes: optionalText(draft.Notes),
+			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes),
 			FeeAccountID: idOrNil(draft.Fee.AccountID), FeeAmount: nullDecimalOf(draft.Fee.Amount), FeeCostCenterID: draft.Fee.CostCenterID,
 			FeeBearer: optionalBearer(draft.Fee.Bearer), CurrencyCode: currency.Code, ExchangeRate: currency.ExchangeRate, Now: s.now(), By: by,
 		})
@@ -240,7 +240,7 @@ func (m cashTransfers) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 		}
 		rows, err := s.q.WithTx(tx).UpdateCashTransfer(ctx, store.UpdateCashTransferParams{
 			ID: id, Version: w.Version, SourceCashAccountID: draft.SourceCashAccountID, DestinationCashAccountID: draft.DestinationCashAccountID,
-			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: optionalText(draft.Reference), Notes: optionalText(draft.Notes),
+			DocumentDate: draft.DocumentDate, Amount: draft.Amount, Reference: core.OptionalText(draft.Reference), Notes: core.OptionalText(draft.Notes),
 			FeeAccountID: idOrNil(draft.Fee.AccountID), FeeAmount: nullDecimalOf(draft.Fee.Amount), FeeCostCenterID: draft.Fee.CostCenterID,
 			FeeBearer: optionalBearer(draft.Fee.Bearer), Now: w.At, By: w.By,
 		})
@@ -270,7 +270,7 @@ func nullDecimalOf(d *decimal.Decimal) decimal.NullDecimal {
 }
 
 func optionalBearer(b CashTransferFeeBearer) *string {
-	return optionalText(string(b))
+	return core.OptionalText(string(b))
 }
 
 // checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading

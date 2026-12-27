@@ -127,7 +127,7 @@ func (s *service) CreateOpeningReceivable(ctx context.Context, by uuid.UUID, dra
 		id, err = q.InsertOpeningReceivable(ctx, store.InsertOpeningReceivableParams{
 			DraftCode:    finance.DraftCode(n),
 			DocumentDate: draft.DocumentDate,
-			Notes:        optional(draft.Notes),
+			Notes:        core.OptionalText(draft.Notes),
 			CurrencyCode: currency.Code,
 			ExchangeRate: currency.ExchangeRate,
 			Total:        total,
@@ -159,7 +159,7 @@ func (s *service) UpdateOpeningReceivable(ctx context.Context, by uuid.UUID, id 
 			return 0, err
 		}
 		rows, err := q.UpdateOpeningReceivable(ctx, store.UpdateOpeningReceivableParams{
-			ID: id, Version: w.Version, DocumentDate: draft.DocumentDate, Notes: optional(draft.Notes),
+			ID: id, Version: w.Version, DocumentDate: draft.DocumentDate, Notes: core.OptionalText(draft.Notes),
 			Total: total, Now: w.At, By: w.By,
 		})
 		if err != nil || rows != 1 {

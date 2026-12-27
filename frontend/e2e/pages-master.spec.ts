@@ -151,7 +151,7 @@ test.describe('tambah User dan Password sementara', () => {
   }
 });
 
-// The six masters (#283): the list arrangement of the documents, and their dialogs.
+// The masters (#283, #441): the list arrangement of the documents, and their dialogs.
 test.describe('master', () => {
   const { accounts, answers, masters, short, worst, worstTerms } = masterData;
   const title = (page: Page) => page.getByRole('heading', { level: 1 });
@@ -254,11 +254,12 @@ test.describe('master', () => {
     expect(await colorOf('CV Lama Abadi')).not.toBe(await colorOf('PT Sinar Jaya'));
   });
 
-  test('tanpa data, keenamnya tidak meluap ke samping pada 1024px', async ({ page }) => {
+  test('tanpa data, tiap master tidak meluap ke samping pada 1024px', async ({ page }) => {
     const nothing = { items: [], total: 0 };
     const empty = {
       ...answers(short),
       '/api/v1/customers': nothing,
+      '/api/v1/vendors': nothing,
       '/api/v1/items': nothing,
       '/api/v1/payment-terms': nothing,
       '/api/v1/cost-centers': nothing,

@@ -17,6 +17,10 @@ const (
 	// Customer's PO number.
 	MaxLongText  = 500
 	MaxShortText = 100
+	// MaxAccountNumber is the longest digit string a bank account number may be, on a Cash
+	// Account or a Vendor; their tables check the same limit. Indonesian bank account numbers run
+	// to 16 digits; 30 leaves room.
+	MaxAccountNumber = 30
 )
 
 // amountLimit is the first amount a NUMERIC(20,4) column cannot hold.
@@ -26,6 +30,16 @@ var amountLimit = decimal.New(1, 16)
 // module stores amounts in.
 func IsAmountTooLarge(amount decimal.Decimal) bool {
 	return amount.GreaterThanOrEqual(amountLimit)
+}
+
+// IsDigits reports whether s is one or more digits, as a bank account number is.
+func IsDigits(s string) bool {
+	for _, r := range s {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return s != ""
 }
 
 func AppendTooLong(fields []FieldError, field, value string, maxLength int) []FieldError {

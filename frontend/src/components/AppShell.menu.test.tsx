@@ -19,7 +19,14 @@ import { server } from '../test/server';
 import { answer, expectNoQuestion, unsavedQuestion } from '../test/unsavedChanges';
 
 const nav = messages.nav;
-const modules = [nav.sales, nav.cashAndBank, nav.finance, nav.reports, nav.settings];
+const modules = [
+  nav.sales,
+  nav.purchasing,
+  nav.cashAndBank,
+  nav.finance,
+  nav.reports,
+  nav.settings,
+];
 const documentId = '0190f1d2-0000-7000-8000-00000000f001';
 
 function open(path: string, me = admin) {
@@ -64,7 +71,8 @@ describe('menu atas', () => {
     ]);
     expect(within(sales).getByRole('list', { name: nav.documents })).toBeInTheDocument();
     expect(within(sales).getByRole('list', { name: nav.masters })).toBeInTheDocument();
-    // Termin pembayaran is finance's: a Vendor will name one too (spec #436).
+    expect(links(await openModule(user, nav.purchasing))).toEqual([nav.vendors]);
+    // Termin pembayaran is finance's: a Customer and a Vendor both name one.
     expect(links(await openModule(user, nav.finance))).toContain(nav.paymentTerms);
   });
 
@@ -133,6 +141,7 @@ describe('menu atas', () => {
 
   it.each([
     ['/sales/customers?q=sinar', nav.sales, nav.customers],
+    ['/purchasing/vendors?q=mitra', nav.purchasing, nav.vendors],
     ['/sales/receivables-aging', nav.reports, nav.receivablesAging],
     ['/finance/profit-and-loss', nav.reports, nav.profitAndLoss],
     ['/finance/accounts', nav.finance, nav.chartOfAccounts],

@@ -190,8 +190,8 @@ func (s *service) CreateCreditNote(ctx context.Context, by uuid.UUID, draft Cred
 		}
 		id, err = q.InsertCreditNote(ctx, store.InsertCreditNoteParams{
 			DraftCode: finance.DraftCode(n), SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
-			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: optional(draft.BuyerNoteNumber),
-			BuyerNoteDate: draft.BuyerNoteDate, Notes: optional(draft.Notes), CurrencyCode: currency.Code,
+			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
+			BuyerNoteDate: draft.BuyerNoteDate, Notes: core.OptionalText(draft.Notes), CurrencyCode: currency.Code,
 			ExchangeRate: currency.ExchangeRate, Subtotal: priced.totals.Subtotal, TotalDpp: priced.totals.TotalDPP,
 			TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: s.now(), By: by,
 		})
@@ -221,8 +221,8 @@ func (s *service) UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UU
 		}
 		rows, err := q.UpdateCreditNote(ctx, store.UpdateCreditNoteParams{
 			ID: id, Version: w.Version, SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
-			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: optional(draft.BuyerNoteNumber),
-			BuyerNoteDate: draft.BuyerNoteDate, Notes: optional(draft.Notes), Subtotal: priced.totals.Subtotal,
+			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
+			BuyerNoteDate: draft.BuyerNoteDate, Notes: core.OptionalText(draft.Notes), Subtotal: priced.totals.Subtotal,
 			TotalDpp: priced.totals.TotalDPP, TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: w.At, By: w.By,
 		})
 		if err != nil || rows != 1 {

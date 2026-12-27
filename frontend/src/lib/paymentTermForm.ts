@@ -7,6 +7,7 @@ import type {
   UpdatePaymentTermRequest,
 } from './api/client';
 import { documentText } from './documentForm';
+import { withHeld } from './masterRecords';
 import { messages } from './messages';
 
 const text = messages.paymentTerms;
@@ -129,4 +130,12 @@ export function discountText({ discount_percent, discount_days }: PaymentTermRef
   return discount_percent === undefined || discount_days === undefined
     ? text.noDiscount
     : text.discount(percentText(discount_percent), discount_days);
+}
+
+/** What a form may choose: the active Payment Terms offered, plus the one its record holds. */
+export function paymentTermChoices(
+  offered: readonly PaymentTermRef[] | undefined,
+  held: PaymentTermRef | undefined,
+) {
+  return withHeld(offered, held).map(({ id, name }) => ({ value: id, label: name }));
 }

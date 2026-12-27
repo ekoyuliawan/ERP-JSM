@@ -233,11 +233,8 @@
   padding-bottom: 0;
 }
 
-@media (min-width: 1200px) {
-  .menu .tab {
-    padding-inline: var(--ant-padding-sm);
-  }
-
+/* The search is written out, as wide as its field, only where the menu leaves room for it. */
+@media (min-width: 1360px) {
   .tools .search {
     width: var(--ant-search-width);
     justify-content: flex-start;
@@ -245,6 +242,12 @@
 
   .searchRest {
     display: inline;
+  }
+}
+
+@media (min-width: 1200px) {
+  .menu .tab {
+    padding-inline: var(--ant-padding-sm);
   }
 
   .bar,
