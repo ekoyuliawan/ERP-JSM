@@ -70,7 +70,7 @@ func (s *service) CreateManualJournal(ctx context.Context, by uuid.UUID, draft M
 			DraftCode:         DraftCode(n),
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
-			ExternalReference: optionalText(draft.ExternalReference),
+			ExternalReference: core.OptionalText(draft.ExternalReference),
 			CurrencyCode:      currency.Code,
 			ExchangeRate:      currency.ExchangeRate,
 			Now:               s.now(),
@@ -105,7 +105,7 @@ func (s *service) UpdateManualJournal(ctx context.Context, by uuid.UUID, id uuid
 			Version:           w.Version,
 			JournalDate:       draft.JournalDate,
 			Description:       draft.Description,
-			ExternalReference: optionalText(draft.ExternalReference),
+			ExternalReference: core.OptionalText(draft.ExternalReference),
 			Now:               w.At,
 			By:                w.By,
 		})
@@ -247,7 +247,7 @@ func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lin
 			Side:            string(l.Side),
 			Amount:          l.Amount,
 			CostCenterID:    l.CostCenterID,
-			Memo:            optionalText(l.Memo),
+			Memo:            core.OptionalText(l.Memo),
 		})
 		if err != nil {
 			return fmt.Errorf("insert manual journal line %d: %w", i+1, err)
@@ -257,13 +257,6 @@ func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lin
 		}
 	}
 	return nil
-}
-
-func optionalText(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }
 
 func textOf(s *string) string {

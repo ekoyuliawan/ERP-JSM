@@ -922,11 +922,11 @@ export const messages = {
     // The name is the master's code: a Payment Term has no separate code.
     codeLabel: 'Nama',
     netDaysLabel: 'Net (hari)',
-    netDaysHelp: '0 untuk tunai. Jatuh tempo faktur = tanggal faktur + Net hari.',
+    netDaysHelp: '0 untuk tunai. Jatuh tempo = tanggal tagihan + Net hari.',
     discountPercentLabel: 'Diskon pelunasan (%)',
     discountDaysLabel: 'Batas hari diskon',
     discountHelp:
-      'Isi bila Pelanggan mendapat diskon karena melunasi lebih cepat, mis. 2% bila lunas dalam 10 hari. Kosongkan keduanya bila tanpa diskon.',
+      'Isi bila ada diskon karena tagihan dilunasi lebih cepat, mis. 2% bila lunas dalam 10 hari. Kosongkan keduanya bila tanpa diskon.',
     numbersFixed:
       'Net dan diskon tidak dapat diubah selama Termin ini sudah dipakai. Nonaktifkan Termin ini dan buat yang baru bila angkanya perlu berbeda.',
     netColumn: 'Net',

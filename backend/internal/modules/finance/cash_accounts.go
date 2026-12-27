@@ -19,9 +19,6 @@ import (
 const (
 	cashAccountCodeKey    = "fin_cash_accounts_code_key"
 	cashAccountAccountKey = "fin_cash_accounts_account_key"
-	// maxAccountNumber is the longest digit string a bank account number may be; fin_cash_accounts
-	// checks the same limit. Indonesian bank account numbers run to 16 digits; 30 leaves room.
-	maxAccountNumber = 30
 )
 
 // ErrCashAccountNotFound is returned when no Cash Account has the given id.
@@ -169,9 +166,9 @@ func (s *service) CreateCashAccount(ctx context.Context, by uuid.UUID, in NewCas
 			Code:          in.Code,
 			Name:          in.Name,
 			Kind:          string(in.Kind),
-			BankName:      optionalText(in.BankName),
-			AccountNumber: optionalText(in.AccountNumber),
-			AccountHolder: optionalText(in.AccountHolder),
+			BankName:      core.OptionalText(in.BankName),
+			AccountNumber: core.OptionalText(in.AccountNumber),
+			AccountHolder: core.OptionalText(in.AccountHolder),
 			AccountID:     in.AccountID,
 			Now:           s.now(),
 			By:            by,
@@ -223,9 +220,9 @@ func (s *service) UpdateCashAccount(ctx context.Context, by uuid.UUID, id uuid.U
 			ID:             id,
 			Name:           change.Name,
 			Kind:           string(change.Kind),
-			BankName:       optionalText(change.BankName),
-			AccountNumber:  optionalText(change.AccountNumber),
-			AccountHolder:  optionalText(change.AccountHolder),
+			BankName:       core.OptionalText(change.BankName),
+			AccountNumber:  core.OptionalText(change.AccountNumber),
+			AccountHolder:  core.OptionalText(change.AccountHolder),
 			AccountID:      change.AccountID,
 			AllowOverdraft: change.AllowOverdraft,
 			IsActive:       change.IsActive,
@@ -388,23 +385,14 @@ func bankDetailViolations(bank BankDetails) []core.FieldError {
 	switch {
 	case bank.AccountNumber == "":
 		fields = append(fields, core.FieldError{Field: "account_number", Message: "wajib diisi untuk rekening Bank"})
-	case !isDigits(bank.AccountNumber):
+	case !core.IsDigits(bank.AccountNumber):
 		fields = append(fields, core.FieldError{Field: "account_number", Message: "hanya boleh berisi angka"})
 	}
-	fields = core.AppendTooLong(fields, "account_number", bank.AccountNumber, maxAccountNumber)
+	fields = core.AppendTooLong(fields, "account_number", bank.AccountNumber, core.MaxAccountNumber)
 	if bank.AccountHolder == "" {
 		fields = append(fields, core.FieldError{Field: "account_holder", Message: "wajib diisi untuk rekening Bank"})
 	}
 	return core.AppendTooLong(fields, "account_holder", bank.AccountHolder, core.MaxShortText)
-}
-
-func isDigits(s string) bool {
-	for _, r := range s {
-		if r < '0' || r > '9' {
-			return false
-		}
-	}
-	return s != ""
 }
 
 // cashAccountOwnership checks a Cash Account may take accountID as its Account: an active Akun

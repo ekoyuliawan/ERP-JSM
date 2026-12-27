@@ -1,5 +1,5 @@
 import { Flex, theme } from 'antd';
-import type { Control, FieldPathByValue, FieldValues } from 'react-hook-form';
+import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-hook-form';
 
 import { TextField } from './TextField';
 
@@ -12,6 +12,8 @@ interface TaxIdentityFieldsProps<Values extends FieldValues> {
     nitku: FieldPathByValue<Values, string>;
   };
   text: { npwpLabel: string; npwpHelp: string; nitkuLabel: string; nitkuHelp: string };
+  /** Fields whose error the NPWP may clear, e.g. a Vendor's PKP (see TextField). */
+  npwpRevalidates?: readonly FieldPath<Values>[] | undefined;
 }
 
 /** The NPWP and NITKU of a party, side by side, with what each takes. */
@@ -20,12 +22,19 @@ export function TaxIdentityFields<Values extends FieldValues>({
   idPrefix,
   names,
   text,
+  npwpRevalidates,
 }: TaxIdentityFieldsProps<Values>) {
   const { token } = theme.useToken();
   return (
     <>
       <Flex gap={token.marginSM}>
-        <TextField control={control} idPrefix={idPrefix} name={names.npwp} label={text.npwpLabel} />
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name={names.npwp}
+          label={text.npwpLabel}
+          revalidates={npwpRevalidates}
+        />
         <TextField
           control={control}
           idPrefix={idPrefix}

@@ -1,5 +1,11 @@
 import { Form, Input } from 'antd';
-import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
+import {
+  type Control,
+  Controller,
+  type FieldPath,
+  type FieldPathByValue,
+  type FieldValues,
+} from 'react-hook-form';
 
 interface TextFieldProps<
   Values extends FieldValues,
@@ -15,6 +21,11 @@ interface TextFieldProps<
   required?: boolean;
   /** Said under the input, whether or not it has an error. */
   extra?: string | undefined;
+  /**
+   * Fields checked again when this one changes: those showing an error of a rule that reads it,
+   * which would otherwise stay after the User has put it right.
+   */
+  revalidates?: readonly FieldPath<Values>[] | undefined;
 }
 
 /**
@@ -33,6 +44,7 @@ export function TextField<
   multiline = false,
   required = false,
   extra,
+  revalidates,
 }: TextFieldProps<Values, Name>) {
   const id = `${idPrefix}-${name}`;
   const helpId = `${id}-help`;
@@ -40,6 +52,7 @@ export function TextField<
     <Controller
       name={name}
       control={control}
+      {...(revalidates !== undefined && { rules: { deps: [...revalidates] } })}
       render={({ field, fieldState }) => {
         const help = fieldState.error?.message;
         const inputProps = {

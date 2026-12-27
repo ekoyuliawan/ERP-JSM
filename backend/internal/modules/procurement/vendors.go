@@ -16,12 +16,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-const (
-	vendorCodeKey = "prc_vendors_code_key"
-	// maxBankAccountNumber is the longest digit string a bank account number may be, as for a
-	// Cash Account; prc_vendors checks the same limit.
-	maxBankAccountNumber = 30
-)
+const vendorCodeKey = "prc_vendors_code_key"
 
 // VendorType is what kind of party a Vendor is (GLOSSARY: Vendor).
 type VendorType string
@@ -273,11 +268,11 @@ func appendBankViolations(fields []core.FieldError, in VendorFields) []core.Fiel
 			fields = append(fields, core.FieldError{Field: f.field, Message: "wajib diisi bersama isian rekening bank lainnya"})
 		}
 	}
-	if strings.Trim(in.BankAccountNumber, "0123456789") != "" {
+	if in.BankAccountNumber != "" && !core.IsDigits(in.BankAccountNumber) {
 		fields = append(fields, core.FieldError{Field: "bank_account_number", Message: "hanya boleh berisi angka"})
 	}
 	fields = core.AppendTooLong(fields, "bank_name", in.BankName, core.MaxShortText)
-	fields = core.AppendTooLong(fields, "bank_account_number", in.BankAccountNumber, maxBankAccountNumber)
+	fields = core.AppendTooLong(fields, "bank_account_number", in.BankAccountNumber, core.MaxAccountNumber)
 	return core.AppendTooLong(fields, "bank_account_holder", in.BankAccountHolder, core.MaxShortText)
 }
 

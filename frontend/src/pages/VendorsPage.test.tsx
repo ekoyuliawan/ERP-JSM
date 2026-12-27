@@ -316,4 +316,28 @@ describe('Vendor', () => {
     ).toHaveAccessibleDescription(`${text.typePlaceholder} ${text.typeRequired}`);
     expect(posts).toBe(0);
   });
+
+  it('mencabut pesan PKP dan rekening bank begitu isiannya diperbaiki, tanpa menekan Simpan lagi', async () => {
+    const { user } = await openVendorsAs(admin, []);
+
+    const dialog = await openAdd(user);
+    await user.click(within(dialog).getByRole('checkbox', { name: text.pkpLabel }));
+    await user.type(within(dialog).getByLabelText(text.bankNameLabel), 'BCA');
+    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const pkp = within(dialog).getByRole('checkbox', { name: text.pkpLabel });
+    const number = within(dialog).getByLabelText(text.accountNumberLabel);
+    await waitFor(() => {
+      expect(pkp).toHaveAccessibleDescription(`${text.pkpHelp} ${text.pkpWithoutNpwp}`);
+    });
+    expect(number).toHaveAccessibleDescription(text.bankIncomplete);
+
+    await user.type(within(dialog).getByLabelText(text.npwpLabel), mitraNpwp);
+    await user.clear(within(dialog).getByLabelText(text.bankNameLabel));
+
+    await waitFor(() => {
+      expect(pkp).toHaveAccessibleDescription(text.pkpHelp);
+    });
+    expect(number).toHaveAccessibleDescription('');
+    expect(within(dialog).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription('');
+  });
 });

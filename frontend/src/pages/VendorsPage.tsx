@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Flex, theme } from 'antd';
+import { useFormState } from 'react-hook-form';
 
 import { CheckboxField } from '../components/CheckboxField';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
@@ -25,6 +26,7 @@ import {
 
 const text = messages.vendors;
 const route = getRouteApi('/shell/purchasing/vendors');
+const bankFields = ['bank_name', 'bank_account_number', 'bank_account_holder'] as const;
 
 const typeOptions = vendorTypes.map((type) => ({ value: type, label: text.types[type] }));
 
@@ -32,6 +34,9 @@ const typeOptions = vendorTypes.map((type) => ({ value: type, label: text.types[
 function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, VendorValues>) {
   const { token } = theme.useToken();
   const options = useVendorFormOptions();
+  // The PKP and bank rules read other fields, so a change to those checks them again.
+  const { errors } = useFormState({ control });
+  const bankErrors = bankFields.filter((field) => errors[field] !== undefined);
   return (
     <>
       <TextField control={control} idPrefix="vendor" name="name" label={text.nameLabel} required />
@@ -49,6 +54,7 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
         idPrefix="vendor"
         names={{ npwp: 'npwp', nitku: 'nitku' }}
         text={text}
+        npwpRevalidates={errors.is_pkp === undefined ? [] : ['is_pkp']}
       />
       <CheckboxField
         control={control}
@@ -75,19 +81,27 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
         source={{ query: options, failedMessage: text.optionsFailed }}
         required
       />
-      <TextField control={control} idPrefix="vendor" name="bank_name" label={text.bankNameLabel} />
+      <TextField
+        control={control}
+        idPrefix="vendor"
+        name="bank_name"
+        label={text.bankNameLabel}
+        revalidates={bankErrors}
+      />
       <Flex gap={token.marginSM}>
         <TextField
           control={control}
           idPrefix="vendor"
           name="bank_account_number"
           label={text.accountNumberLabel}
+          revalidates={bankErrors}
         />
         <TextField
           control={control}
           idPrefix="vendor"
           name="bank_account_holder"
           label={text.accountHolderLabel}
+          revalidates={bankErrors}
         />
       </Flex>
       <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.bankHelp}</p>
