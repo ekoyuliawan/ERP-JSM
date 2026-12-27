@@ -12486,6 +12486,9 @@ components:
         yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak
         dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu
         kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya.
+        Hal yang sama berlaku bagi Void Faktur Penjualan terhadap tanggal void Nota Kredit atas faktur itu,
+        juga Nota Kredit yang tidak mengurangi sisanya; pesannya menyebut Nota Kredit dan penerimaan yang
+        menghalangi menurut tanggal void, lalu tanggal paling akhir.
         Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field
         `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void
         pembayarannya). Void

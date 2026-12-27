@@ -227,3 +227,61 @@ func TestACreditNoteThatTakesNothingOffAnInvoiceMayBeDatedBeforeAVoid(t *testing
 
 	w.requireAgingEqualsLedger(t, "2026-04-01", "2026-04-20")
 }
+
+// voidedCreditNote posts a Nota Kredit of amount on date over invoice and voids it on voidDate.
+func (w world) voidedCreditNote(t *testing.T, invoice submittedInvoice, date, amount, voidDate string) creditNote {
+	t.Helper()
+	note := w.postedCreditNote(t, invoice, date, amount)
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, voidDate, "Salah faktur")
+	return note
+}
+
+// refusedInvoiceVoid voids invoice on 2026-04-01 and wants it refused for message alone.
+func (w world) refusedInvoiceVoid(t *testing.T, invoice submittedInvoice, message string) {
+	t.Helper()
+	res := salesInvoices.void(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-01", "Salah harga")
+	wantOnlyRefusals(t, res, "void_date: "+message)
+	if code := res.postingProblem(t).code; code != "DOCUMENT_SETTLED" {
+		t.Errorf("code = %s, want DOCUMENT_SETTLED", code)
+	}
+}
+
+func TestVoidingASalesInvoiceBeforeTheVoidOfItsCreditNoteIsRefused(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	note := w.voidedCreditNote(t, invoice, "2026-03-15", "1000000", "2026-04-20")
+
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+
+	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-20", "Salah harga")
+	w.requireAgingEqualsLedger(t, "2026-04-10", "2026-04-20")
+	mustBalanceSheet(t, w.srv.URL, w.admin, "as_of=2026-04-10")
+}
+
+// A Nota Kredit of a paid invoice takes nothing off it, and still holds the invoice's Void while it stands.
+func TestVoidingASalesInvoiceBeforeTheVoidOfACreditNoteThatTookNothingOffItIsRefused(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	paid := w.postedReceipt(t, bank, "2026-03-15", "1000000", invoiceAllocation(invoice, "1000000"))
+	note := w.postedCreditNote(t, invoice, "2026-03-16", "1000000")
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-03-25", "Salah terima")
+	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-20", "Salah faktur")
+
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+}
+
+func TestTheRefusedVoidOfASalesInvoiceNamesItsVoidedPaymentAndCreditNoteByVoidDate(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	paid := w.postedReceipt(t, bank, "2026-03-15", "500000", invoiceAllocation(invoice, "500000"))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-04-20", "Salah terima")
+	note := w.voidedCreditNote(t, invoice, "2026-03-16", "500000", "2026-04-10")
+
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 2026-04-10, Penerimaan Pelanggan "+valueOf(paid.Number)+
+		" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+}
