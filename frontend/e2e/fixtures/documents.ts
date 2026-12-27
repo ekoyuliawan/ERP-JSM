@@ -86,6 +86,16 @@ export const apBills: Schemas['APBillSummary'][] = [
   },
 ];
 
+export const vendorPayments: Schemas['VendorPaymentSummary'][] = [
+  {
+    ...listed,
+    vendor,
+    cash_account: bankAccount,
+    document_date: '2026-03-20',
+    total_cash: '10900000',
+  },
+];
+
 // One posted document of each of the other four Sales kinds, with the columns that are widest.
 export const postedTrail: Schemas['DocumentTrail'] = { ...posted.trail };
 export const numbered = (id: string, number: string) => ({
@@ -355,4 +365,31 @@ export const apBill: Schemas['APBill'] = {
     payment_term: { net_days: 30, discount_percent: '2', discount_days: 10 },
   },
   duplicates: [],
+};
+
+export const vendorPayment: Schemas['VendorPayment'] = {
+  ...numbered('a951', 'PV/BCA/2026/03/0001'),
+  vendor,
+  vendor_bank: {
+    bank_name: 'Bank Mandiri',
+    account_number: '1310099887766',
+    account_holder: 'PT Mitra Teknik',
+  },
+  cash_account: bankAccount,
+  document_date: '2026-03-20',
+  reference: 'TRF-002',
+  notes: 'Pelunasan bulan Maret',
+  allocations: [1, 2].map((line_no) => ({
+    line_no,
+    bill: {
+      id: apBill.id,
+      number: `TV/2026/03/000${String(line_no)}`,
+      vendor_bill_number: `INV/2026/03${String(line_no)}`,
+      posting_date: '2026-03-12',
+      due_date: '2026-04-09',
+    },
+    cash: '5450000',
+    settled: '5450000',
+  })),
+  total_cash: '10900000',
 };

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Link, getRouteApi } from '@tanstack/react-router';
-import { Alert, Col, Flex, Typography, theme } from 'antd';
+import { getRouteApi } from '@tanstack/react-router';
+import { Col, Flex, Typography, theme } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -24,6 +24,7 @@ import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
+import { SourceNotice } from '../components/SourceNotice';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -571,33 +572,6 @@ const customerPaymentForm: DocumentFormDeclaration<
 };
 
 /**
- * Above the form: the Faktur Penjualan it was opened from, what of it was filled in or why none,
- * and the way back to it.
- */
-function SourceNotice({
-  invoiceId,
-  filled,
-  message,
-}: {
-  invoiceId: string;
-  filled: boolean;
-  message: string;
-}) {
-  const { token } = theme.useToken();
-  // Kept as the form opened with it: choices loaded again later do not refill the form.
-  const [said] = useState({ filled, message });
-  return (
-    <Alert
-      type={said.filled ? 'info' : 'warning'}
-      showIcon
-      style={{ marginBottom: token.marginMD }}
-      title={said.message}
-      action={<Link {...salesInvoices.routes.detail(invoiceId)}>{text.openSource}</Link>}
-    />
-  );
-}
-
-/**
  * The form of a Penerimaan Pelanggan opened from a Faktur Penjualan, filled from that invoice and
  * the Pelanggan's open invoices.
  */
@@ -633,7 +607,11 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
         fill={() => source.data && open.data && { invoice: source.data, invoices: open.data }}
         values={(from, options) => filledFrom(from, options).values}
         notice={(from, options) => (
-          <SourceNotice invoiceId={invoiceId} {...filledFrom(from, options).notice} />
+          <SourceNotice
+            to={salesInvoices.routes.detail(invoiceId)}
+            linkLabel={text.openSource}
+            {...filledFrom(from, options).notice}
+          />
         )}
       />
     </CashFollows>

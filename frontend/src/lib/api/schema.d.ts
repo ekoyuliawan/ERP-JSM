@@ -1034,7 +1034,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
-     * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib.
+     * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan `DOCUMENT_SETTLED` (lihat PostingRejected).
      */
     post: operations['voidAPBill'];
     delete?: never;
@@ -1368,6 +1368,180 @@ export interface paths {
      * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `customer_payment.submit` atau `customer_payment.post`.
      */
     post: operations['returnCustomerPaymentToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listVendorPayments'];
+    put?: never;
+    /**
+     * Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Total Tunai adalah jumlah Tunai alokasi, tidak diketik.
+     */
+    post: operations['createVendorPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Pembayaran Vendor (mata uang, Vendor aktif atau masih berutang, Rekening Kas/Bank aktif) */
+    get: operations['getVendorPaymentFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank) */
+    get: operations['getVendorPaymentFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/open-bills': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Tagihan terbuka seorang Vendor pada suatu tanggal
+     * @description Tagihan Vendor POSTED milik Vendor itu, dibukukan paling lambat `date` (tanggal pembukuan) dan masih bersisa, jatuh tempo terlama lebih dulu. Sisa adalah Utang ke Vendor dikurangi Dilunasi semua Pembayaran Vendor POSTED.
+     */
+    get: operations['listOpenBills'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/{vendorPaymentId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Pembayaran Vendor beserta alokasinya */
+    get: operations['getVendorPayment'];
+    /** Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking */
+    put: operations['updateVendorPayment'];
+    post?: never;
+    /** Menghapus Pembayaran Vendor DRAFT beserta alokasinya, dengan optimistic locking */
+    delete: operations['deleteVendorPayment'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/{vendorPaymentId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Pembayaran Vendor DRAFT untuk diperiksa
+     * @description Dalam satu transaksi: rekening tujuan Vendor dibekukan, lalu diperiksa Rekening Kas/Bank aktif, minimal satu tagihan, tiap tagihan POSTED milik Vendor itu dan dibukukan paling lambat tanggal pembayaran, Dilunasi tidak melebihi sisa, dan seluruh aturan Posting Engine. Vendor nonaktif boleh dibayar. Semua pelanggaran dijawab sekaligus.
+     */
+    post: operations['submitVendorPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/{vendorPaymentId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Pembayaran Vendor SUBMITTED ke buku besar
+     * @description Memeriksa ulang seluruh aturan Ajukan di bawah kunci (Rekening Kas/Bank, lalu tagihan menurut id), menolak saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`), memberi nomor `PV/{kode}/{YYYY}/{MM}/{SEQ:4}` per Rekening, dan menjurnal Debit Utang Usaha, Kredit Rekening Kas/Bank.
+     */
+    post: operations['postVendorPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/{vendorPaymentId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void, lalu dokumen menjadi VOIDED dengan nomornya tetap dan tagihan yang dilunasinya mendapat sisanya kembali. Void ditolak bila barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain.
+     */
+    post: operations['voidVendorPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-payments/{vendorPaymentId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `vendor_payment.submit` atau `vendor_payment.post`.
+     */
+    post: operations['returnVendorPaymentToDraft'];
     delete?: never;
     options?: never;
     head?: never;
@@ -2774,6 +2948,11 @@ export interface components {
       | 'ap_bill.submit'
       | 'ap_bill.post'
       | 'ap_bill.void'
+      | 'vendor_payment.create'
+      | 'vendor_payment.read'
+      | 'vendor_payment.submit'
+      | 'vendor_payment.post'
+      | 'vendor_payment.void'
       | 'opening_receivable.create'
       | 'opening_receivable.read'
       | 'opening_receivable.submit'
@@ -3825,6 +4004,155 @@ export interface components {
       /** @description Semua Vendor, aktif atau tidak, urut kode */
       vendors: components['schemas']['VendorRef'][];
     };
+    /** @description Rekening tujuan Vendor; seperti sekarang pada DRAFT, dibekukan sejak diajukan */
+    VendorBankAccount: {
+      bank_name: string;
+      account_number: string;
+      account_holder: string;
+    };
+    /** @description Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya */
+    PaymentBillRef: {
+      /** Format: uuid */
+      id: string;
+      /** @description Nomor resmi tagihan, atau kode Draf bila belum diposting */
+      number: string;
+      vendor_bill_number: string;
+      /** Format: date */
+      posting_date: string;
+      /** Format: date */
+      due_date: string;
+    };
+    VendorPaymentAllocation: {
+      line_no: number;
+      bill: components['schemas']['PaymentBillRef'];
+      cash: components['schemas']['Decimal4'];
+      /** @description Dilunasi */
+      settled: components['schemas']['Decimal4'];
+    };
+    VendorPaymentAllocationInput: {
+      /**
+       * Format: uuid
+       * @description Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
+       */
+      ap_bill_id: string;
+      /** @description Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan */
+      cash: components['schemas']['Decimal4'];
+    };
+    VendorPayment: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      vendor: components['schemas']['VendorRef'];
+      vendor_bank?: components['schemas']['VendorBankAccount'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      allocations: components['schemas']['VendorPaymentAllocation'][];
+      /** @description Total Tunai, jumlah Tunai alokasi */
+      total_cash: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    /** @description Header dan seluruh alokasi Pembayaran Vendor. Error per alokasi memakai field `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`. */
+    VendorPaymentInput: {
+      /** Format: uuid */
+      vendor_id: string;
+      /** Format: uuid */
+      cash_account_id: string;
+      /**
+       * Format: date
+       * @description Tanggal pembayaran; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      /** @description Referensi pembayaran, misal nomor transfer */
+      reference?: string;
+      notes?: string;
+      allocations: components['schemas']['VendorPaymentAllocationInput'][];
+    };
+    UpdateVendorPaymentRequest: components['schemas']['VendorPaymentInput'] & {
+      /** @description `version` dari Pembayaran Vendor yang sedang diubah */
+      version: number;
+    };
+    VendorPaymentSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      vendor: components['schemas']['VendorRef'];
+      cash_account: components['schemas']['CashMovementCashAccount'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      total_cash: components['schemas']['Decimal4'];
+    };
+    VendorPaymentPage: {
+      items: components['schemas']['VendorPaymentSummary'][];
+      /** @description Jumlah seluruh Pembayaran Vendor yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    VendorPaymentFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Vendor aktif, atau yang masih berutang, urut kode */
+      vendors: components['schemas']['VendorRef'][];
+      /** @description Rekening Kas/Bank aktif, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    VendorPaymentFilterOptions: {
+      /** @description Semua Vendor, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar */
+      vendors: components['schemas']['VendorRef'][];
+      /** @description Semua Rekening Kas/Bank, urut kode */
+      cash_accounts: components['schemas']['CashMovementCashAccount'][];
+    };
+    /** @description Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa */
+    OpenBill: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      posting_date: string;
+      /** Format: date */
+      due_date: string;
+      /** @description Utang ke Vendor */
+      total: components['schemas']['Decimal4'];
+      /** @description Sisa setelah semua pembayaran POSTED */
+      outstanding: components['schemas']['Decimal4'];
+    };
+    OpenBillPage: {
+      /** @description Jatuh tempo terlama lebih dulu */
+      items: components['schemas']['OpenBill'][];
+    };
+    /** @description Satu Pembayaran Vendor POSTED yang melunasi sebagian tagihan */
+    APBillPayment: {
+      /** Format: uuid */
+      vendor_payment_id: string;
+      number: string;
+      /** Format: date */
+      document_date: string;
+      /** @description Dilunasi alokasi pembayaran itu pada tagihan ini */
+      settled: components['schemas']['Decimal4'];
+    };
+    /** @description Sisa Tagihan Vendor POSTED dan Pembayaran Vendor POSTED yang melunasinya */
+    APBillSettlement: {
+      /** @description Sisa = Utang ke Vendor dikurangi Σ Dilunasi */
+      outstanding: components['schemas']['Decimal4'];
+      status: components['schemas']['SettlementStatus'];
+      /** @description Pembayaran yang melunasinya, menurut urutan posting */
+      payments: components['schemas']['APBillPayment'][];
+    };
     APBill: {
       /** Format: uuid */
       id: string;
@@ -3859,6 +4187,8 @@ export interface components {
       /** @description Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang */
       net_payable: components['schemas']['Decimal4'];
       billed_vendor: components['schemas']['BilledVendor'];
+      /** @description Sisa dan pembayaran; hanya pada tagihan POSTED */
+      settlement?: components['schemas']['APBillSettlement'];
       /** @description Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
       duplicates: components['schemas']['APBillRef'][];
       version: number;
@@ -5134,7 +5464,8 @@ export interface components {
         | 'CUSTOMER_PAYMENT'
         | 'CREDIT_NOTE'
         | 'CUSTOMER_REFUND'
-        | 'AP_BILL';
+        | 'AP_BILL'
+        | 'VENDOR_PAYMENT';
       /** Format: int64 */
       count: number;
     };
@@ -5813,7 +6144,7 @@ export interface components {
         'application/problem+json': components['schemas']['Problem'];
       };
     };
-    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
+    /** @description Ditolak Posting Engine dengan kode stabil: `JOURNAL_UNBALANCED` (termasuk kurang dari 2 baris), `ACCOUNT_NOT_POSTABLE`, `DIMENSION_REQUIRED`, `FISCAL_PERIOD_CLOSED`, `CURRENCY_NOT_SUPPORTED`, atau `CONTROL_ACCOUNT` (baris pada akun kontrol, Piutang Usaha atau Utang Usaha, dari dokumen yang tidak boleh mempostingnya). Void dokumen apa pun juga ditolak dengan `DOCUMENT_RECONCILED` bila salah satu baris Entri Jurnal yang dibalik dicentang di Rekonsiliasi Bank Selesai (`reconciliation_id` menyebutnya); centang di rekonsiliasi Draf tidak menahan. Posting Kas Keluar dan Void Kas Masuk ditolak dengan `CASH_BALANCE_NEGATIVE` (field `cash_account_id`) bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif pada tanggal efek jurnalnya atau pada tanggal bermutasi sesudahnya; pesannya menyebut rekening, tanggal pertama negatif, dan kekurangannya. Void Faktur Penjualan dan Saldo Awal Piutang ditolak dengan `DOCUMENT_SETTLED` (field `customer_payment`) bila sudah ada Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void pembayarannya). Void Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota Kredit POSTED masih mengoreksi Bukti Potongnya atau Koreksi PPh 23-nya menjadi terlalu besar tanpa penerimaan itu (kecuali penerimaan yang memakai Kredit Pelanggan satu-satunya Nota Kredit pengoreksi di faktur itu, yang Bukti Potong pembetulannya belum dicatat); pesannya menyebut nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya. Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`. */
     PostingRejected: {
       headers: {
         [name: string]: unknown;
@@ -5858,6 +6189,7 @@ export interface components {
     APBillId: string;
     SalesInvoiceId: string;
     OpeningReceivableId: string;
+    VendorPaymentId: string;
     CustomerPaymentId: string;
     CustomerRefundId: string;
     CreditNoteId: string;
@@ -8809,6 +9141,360 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CustomerPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  listVendorPayments: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya pembayaran ke Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya pembayaran dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Pembayaran Vendor beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPaymentPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['VendorPaymentInput'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVendorPaymentFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Pembayaran Vendor */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPaymentFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getVendorPaymentFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter, termasuk yang sudah nonaktif */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPaymentFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listOpenBills: {
+    parameters: {
+      query: {
+        vendor_id: string;
+        /** @description Tanggal pembayaran; tagihan yang belum dibukukan pada tanggal itu tidak ikut */
+        date: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tagihan terbuka Vendor itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenBillPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pembayaran Vendor yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateVendorPaymentRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteVendorPayment: {
+    parameters: {
+      query: {
+        /** @description `version` dari Pembayaran Vendor yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pembayaran Vendor dan alokasinya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidVendorPayment: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnVendorPaymentToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Pembayaran Vendor yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorPayment'];
         };
       };
       400: components['responses']['InvalidRequest'];

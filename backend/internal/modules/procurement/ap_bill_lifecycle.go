@@ -102,6 +102,9 @@ func APBillDocument(pool *pgxpool.Pool, coreService core.Service) finance.Docume
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).DeleteAPBill(ctx, store.DeleteAPBillParams{ID: w.ID, Version: w.Version})
 			},
+			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
+				return checkAPBillVoid(ctx, tx, q, id, void.Date)
+			},
 			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
 				return q.WithTx(tx).CountSubmittedAPBills(ctx, store.CountSubmittedAPBillsParams{FromDate: from, ToDate: to})
 			},

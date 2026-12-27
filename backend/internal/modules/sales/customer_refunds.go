@@ -160,7 +160,7 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 	if draft.DocumentDate.IsZero() {
 		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
 	}
-	if amountFields := amountFieldErrors("amount", draft.Amount, currency); len(amountFields) > 0 {
+	if amountFields := finance.AmountFieldErrors("amount", draft.Amount, currency); len(amountFields) > 0 {
 		fields = append(fields, amountFields...)
 	} else if !draft.Amount.IsPositive() {
 		fields = append(fields, core.FieldError{Field: "amount", Message: "harus lebih dari 0"})

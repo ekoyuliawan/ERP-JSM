@@ -264,8 +264,9 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		Duplicates: mapSlice(b.Duplicates, func(d procurement.APBillRef) gen.APBillRef {
 			return gen.APBillRef{Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status)}
 		}),
-		Version: int(b.Version),
-		Trail:   toDocumentTrail(b.Trail),
+		Settlement: toAPBillSettlement(b.Settlement),
+		Version:    int(b.Version),
+		Trail:      toDocumentTrail(b.Trail),
 	}
 }
 

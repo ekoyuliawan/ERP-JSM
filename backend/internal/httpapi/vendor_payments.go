@@ -1,0 +1,219 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
+)
+
+func (s *Server) CreateVendorPayment(ctx context.Context, request gen.CreateVendorPaymentRequestObject) (gen.CreateVendorPaymentResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.procurement.CreateVendorPayment(ctx, user.ID, vendorPaymentDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateVendorPayment201JSONResponse(toVendorPayment(created)), nil
+}
+
+func (s *Server) GetVendorPayment(ctx context.Context, request gen.GetVendorPaymentRequestObject) (gen.GetVendorPaymentResponseObject, error) {
+	document, err := s.procurement.VendorPayment(ctx, request.VendorPaymentId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetVendorPayment200JSONResponse(toVendorPayment(document)), nil
+}
+
+func (s *Server) UpdateVendorPayment(ctx context.Context, request gen.UpdateVendorPaymentRequestObject) (gen.UpdateVendorPaymentResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := vendorPaymentDraftOf(gen.VendorPaymentInput{
+		VendorId: body.VendorId, CashAccountId: body.CashAccountId, DocumentDate: body.DocumentDate,
+		Reference: body.Reference, Notes: body.Notes, Allocations: body.Allocations,
+	})
+	updated, err := s.procurement.UpdateVendorPayment(ctx, user.ID, request.VendorPaymentId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateVendorPayment200JSONResponse(toVendorPayment(updated)), nil
+}
+
+func (s *Server) DeleteVendorPayment(ctx context.Context, request gen.DeleteVendorPaymentRequestObject) (gen.DeleteVendorPaymentResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.procurement.DeleteVendorPayment(ctx, user.ID, request.VendorPaymentId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteVendorPayment204Response{}, nil
+}
+
+func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorPaymentsRequestObject) (gen.ListVendorPaymentsResponseObject, error) {
+	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	params := request.Params
+	page, err := s.procurement.VendorPayments(ctx, procurement.VendorPaymentFilter{
+		Status: documentStatusOf(params.Status), VendorID: params.VendorId, CashAccountID: params.CashAccountId,
+		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+	}, window)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(page.Items, func(d procurement.VendorPaymentSummary) gen.VendorPaymentSummary {
+		return gen.VendorPaymentSummary{
+			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Vendor: toVendorRef(d.Vendor), CashAccount: toCashMovementCashAccount(d.CashAccount),
+			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency), TotalCash: d.TotalCash,
+		}
+	})
+	return gen.ListVendorPayments200JSONResponse{Items: items, Total: int(page.Total)}, nil
+}
+
+func (s *Server) GetVendorPaymentFormOptions(ctx context.Context, _ gen.GetVendorPaymentFormOptionsRequestObject) (gen.GetVendorPaymentFormOptionsResponseObject, error) {
+	options, err := s.procurement.VendorPaymentFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetVendorPaymentFormOptions200JSONResponse{
+		Currency: toCurrency(options.Currency), Vendors: mapSlice(options.Vendors, toVendorRef),
+		CashAccounts: toCashMovementCashAccounts(options.CashAccounts),
+	}, nil
+}
+
+func (s *Server) GetVendorPaymentFilterOptions(ctx context.Context, _ gen.GetVendorPaymentFilterOptionsRequestObject) (gen.GetVendorPaymentFilterOptionsResponseObject, error) {
+	options, err := s.procurement.VendorPaymentFilterOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetVendorPaymentFilterOptions200JSONResponse{
+		Vendors: mapSlice(options.Vendors, toVendorRef), CashAccounts: toCashMovementCashAccounts(options.CashAccounts),
+	}, nil
+}
+
+func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsRequestObject) (gen.ListOpenBillsResponseObject, error) {
+	bills, err := s.procurement.OpenBills(ctx, request.Params.VendorId, request.Params.Date.Time)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(bills, func(b procurement.OpenBill) gen.OpenBill {
+		return gen.OpenBill{
+			Id: b.ID, Number: b.Number, VendorBillNumber: b.VendorBillNumber, BillDate: openapi_types.Date{Time: b.BillDate},
+			PostingDate: openapi_types.Date{Time: b.PostingDate}, DueDate: openapi_types.Date{Time: b.DueDate},
+			Total: b.Total, Outstanding: b.Outstanding,
+		}
+	})
+	return gen.ListOpenBills200JSONResponse{Items: items}, nil
+}
+
+func (s *Server) SubmitVendorPayment(ctx context.Context, request gen.SubmitVendorPaymentRequestObject) (gen.SubmitVendorPaymentResponseObject, error) {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.SubmitVendorPayment, func(d procurement.VendorPayment) gen.SubmitVendorPaymentResponseObject {
+		return gen.SubmitVendorPayment200JSONResponse(toVendorPayment(d))
+	})
+}
+
+func (s *Server) ReturnVendorPaymentToDraft(ctx context.Context, request gen.ReturnVendorPaymentToDraftRequestObject) (gen.ReturnVendorPaymentToDraftResponseObject, error) {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.ReturnVendorPaymentToDraft, func(d procurement.VendorPayment) gen.ReturnVendorPaymentToDraftResponseObject {
+		return gen.ReturnVendorPaymentToDraft200JSONResponse(toVendorPayment(d))
+	})
+}
+
+func (s *Server) PostVendorPayment(ctx context.Context, request gen.PostVendorPaymentRequestObject) (gen.PostVendorPaymentResponseObject, error) {
+	return transition(ctx, request.VendorPaymentId, request.Body, s.procurement.PostVendorPayment, func(d procurement.VendorPayment) gen.PostVendorPaymentResponseObject {
+		return gen.PostVendorPayment200JSONResponse(toVendorPayment(d))
+	})
+}
+
+func (s *Server) VoidVendorPayment(ctx context.Context, request gen.VoidVendorPaymentRequestObject) (gen.VoidVendorPaymentResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.procurement.VoidVendorPayment(ctx, user.ID, request.VendorPaymentId, request.Body.Version, finance.DocumentVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidVendorPayment200JSONResponse(toVendorPayment(voided)), nil
+}
+
+func vendorPaymentDraftOf(body gen.VendorPaymentInput) procurement.VendorPaymentDraft {
+	return procurement.VendorPaymentDraft{
+		VendorID: body.VendorId, CashAccountID: body.CashAccountId, DocumentDate: body.DocumentDate.Time,
+		Reference: valueOr(body.Reference), Notes: valueOr(body.Notes),
+		Allocations: mapSlice(body.Allocations, func(a gen.VendorPaymentAllocationInput) procurement.VendorAllocationInput {
+			return procurement.VendorAllocationInput{APBillID: a.ApBillId, Cash: a.Cash}
+		}),
+	}
+}
+
+func toAPBillSettlement(s *procurement.Settlement) *gen.APBillSettlement {
+	if s == nil {
+		return nil
+	}
+	return &gen.APBillSettlement{
+		Outstanding: s.Outstanding, Status: gen.SettlementStatus(s.Status),
+		Payments: mapSlice(s.Payments, func(p procurement.SettlementPayment) gen.APBillPayment {
+			return gen.APBillPayment{
+				VendorPaymentId: p.VendorPaymentID, Number: p.Number, DocumentDate: openapi_types.Date{Time: p.DocumentDate}, Settled: p.Settled,
+			}
+		}),
+	}
+}
+
+func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
+	var bank *gen.VendorBankAccount
+	if d.VendorBank != nil {
+		bank = &gen.VendorBankAccount{
+			BankName: d.VendorBank.BankName, AccountNumber: d.VendorBank.AccountNumber, AccountHolder: d.VendorBank.AccountHolder,
+		}
+	}
+	return gen.VendorPayment{
+		Id:           d.ID,
+		DraftCode:    d.DraftCode,
+		Number:       d.Number,
+		Status:       gen.DocumentStatus(d.Status),
+		Vendor:       toVendorRef(d.Vendor),
+		VendorBank:   bank,
+		CashAccount:  toCashMovementCashAccount(d.CashAccount),
+		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Reference:    optionalString(d.Reference),
+		Notes:        optionalString(d.Notes),
+		Currency:     toCurrency(d.Currency),
+		ExchangeRate: d.ExchangeRate,
+		Allocations: mapSlice(d.Allocations, func(a procurement.VendorPaymentAllocation) gen.VendorPaymentAllocation {
+			return gen.VendorPaymentAllocation{
+				LineNo: int(a.LineNo),
+				Bill: gen.PaymentBillRef{
+					Id: a.Bill.ID, Number: a.Bill.Number, VendorBillNumber: a.Bill.VendorBillNumber,
+					PostingDate: openapi_types.Date{Time: a.Bill.PostingDate}, DueDate: openapi_types.Date{Time: a.Bill.DueDate},
+				},
+				Cash: a.Cash, Settled: a.Settled,
+			}
+		}),
+		TotalCash: d.TotalCash,
+		Version:   int(d.Version),
+		Trail:     toDocumentTrail(d.Trail),
+	}
+}

@@ -45,6 +45,11 @@ import {
 } from './lib/withholdingCertificateSearch';
 import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
 import {
+  newVendorPaymentSearchSchema,
+  vendorPaymentSearchDefaults,
+  vendorPaymentSearchSchema,
+} from './lib/vendorPaymentSearch';
+import {
   newSalesInvoiceSearchSchema,
   salesInvoiceSearchDefaults,
   salesInvoiceSearchSchema,
@@ -80,6 +85,10 @@ import { VendorsPage } from './pages/VendorsPage';
 import { APBillsPage } from './pages/APBillsPage';
 import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
 import { APBillPage } from './pages/APBillPage';
+import { EditVendorPaymentPage, NewVendorPaymentPage } from './pages/VendorPaymentFormPage';
+import { VendorPaymentPage } from './pages/VendorPaymentPage';
+import { VendorPaymentPrintPage } from './pages/VendorPaymentPrintPage';
+import { VendorPaymentsPage } from './pages/VendorPaymentsPage';
 import { ItemsPage } from './pages/ItemsPage';
 import { PaymentTermsPage } from './pages/PaymentTermsPage';
 import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
@@ -286,6 +295,33 @@ const editAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/$apBillId/edit',
   component: EditAPBillPage,
+});
+
+const vendorPaymentsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/payments',
+  validateSearch: vendorPaymentSearchSchema,
+  search: { middlewares: [stripSearchParams(vendorPaymentSearchDefaults)] },
+  component: VendorPaymentsPage,
+});
+
+const newVendorPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/payments/new',
+  validateSearch: newVendorPaymentSearchSchema,
+  component: NewVendorPaymentPage,
+});
+
+const vendorPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/payments/$vendorPaymentId',
+  component: VendorPaymentPage,
+});
+
+const editVendorPaymentRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/payments/$vendorPaymentId/edit',
+  component: EditVendorPaymentPage,
 });
 
 const paymentTermsRoute = createRoute({
@@ -665,6 +701,12 @@ const customerPaymentPrintRoute = createRoute({
   component: CustomerPaymentPrintPage,
 });
 
+const vendorPaymentPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/purchasing/payments/$vendorPaymentId',
+  component: VendorPaymentPrintPage,
+});
+
 const creditNotePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/credit-notes/$creditNoteId',
@@ -699,6 +741,7 @@ const routeTree = rootRoute.addChildren([
     unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
+    vendorPaymentPrintRoute,
     creditNotePrintRoute,
     cashDisbursementPrintRoute,
     cashReceiptPrintRoute,
@@ -721,6 +764,10 @@ const routeTree = rootRoute.addChildren([
     newAPBillRoute,
     apBillRoute,
     editAPBillRoute,
+    vendorPaymentsRoute,
+    newVendorPaymentRoute,
+    vendorPaymentRoute,
+    editVendorPaymentRoute,
     paymentTermsRoute,
     itemsRoute,
     cashAccountsRoute,

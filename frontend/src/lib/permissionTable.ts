@@ -107,6 +107,17 @@ export const permissionGroups = [
         ['ap_bill.read', 'ap_bill.create', 'ap_bill.submit', 'ap_bill.post', 'ap_bill.void'],
         sourceDocument,
       ),
+      row(
+        nav.vendorPayments,
+        [
+          'vendor_payment.read',
+          'vendor_payment.create',
+          'vendor_payment.submit',
+          'vendor_payment.post',
+          'vendor_payment.void',
+        ],
+        sourceDocument,
+      ),
       row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update']),
     ],
   },

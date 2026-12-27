@@ -377,7 +377,7 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 			}
 		}
 		seen[l.InvoiceLineNo] = true
-		amountFields := amountFieldErrors(at("amount"), l.Amount, currency)
+		amountFields := finance.AmountFieldErrors(at("amount"), l.Amount, currency)
 		if len(amountFields) == 0 && !l.Amount.IsPositive() {
 			amountFields = []core.FieldError{{Field: at("amount"), Message: "harus lebih dari 0"}}
 		}

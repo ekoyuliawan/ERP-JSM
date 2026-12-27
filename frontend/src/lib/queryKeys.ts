@@ -35,6 +35,13 @@ export const queryKeys = {
   },
   vendors: entityKeys('vendors'),
   apBills: entityKeys('ap-bills'),
+  vendorPayments: {
+    ...entityKeys('vendor-payments'),
+    /** The open bills of a Vendor a payment form offers to settle, by Vendor and date. */
+    openBills: ['vendor-payments', 'open-bills'] as const,
+    openBillsOf: (vendorId: string, date: string) =>
+      ['vendor-payments', 'open-bills', vendorId, date] as const,
+  },
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -100,6 +107,7 @@ const {
   fiscalYears,
   withholdingCertificates,
   roles,
+  vendorPayments,
   vendors,
 } = queryKeys;
 
@@ -149,6 +157,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     customerPayments.filterOptions,
     customerRefunds.formOptions,
     customerRefunds.filterOptions,
+    vendorPayments.formOptions,
+    vendorPayments.filterOptions,
   ],
   // A mapped Account is no longer offered to a Cash Account.
   accountMappings: [cashAccounts.formOptions, apBills.formOptions],
@@ -175,7 +185,12 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     vendors.all,
     apBills.formOptions,
   ],
-  vendors: [apBills.formOptions, apBills.filterOptions],
+  vendors: [
+    apBills.formOptions,
+    apBills.filterOptions,
+    vendorPayments.formOptions,
+    vendorPayments.filterOptions,
+  ],
   items: [salesInvoices.formOptions],
   // A Role counts the Users who hold it, and the User changed may be the one signed in.
   users: [roles.all, me.all],
@@ -204,6 +219,9 @@ const ledgerReaders: readonly QueryKey[] = [
   bankReconciliations.all,
   // A posted or voided invoice or payment changes which invoices are open to settle.
   customerPayments.openInvoices,
+  // ...and which bills are open to pay, and which Vendors are still owed.
+  vendorPayments.openBills,
+  vendorPayments.formOptions,
   // ...and which invoices, and which of their lines, a Nota Kredit may still cancel.
   creditNotes.formOptions,
   creditNotes.invoiceLines,

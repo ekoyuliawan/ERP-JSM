@@ -265,7 +265,7 @@ func (s *service) validateCustomerPaymentDraft(ctx context.Context, tx pgx.Tx, d
 	if draft.DocumentDate.IsZero() {
 		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
 	}
-	fields = append(fields, amountFieldErrors("cash_received", draft.CashReceived, currency)...)
+	fields = append(fields, finance.AmountFieldErrors("cash_received", draft.CashReceived, currency)...)
 	customerFields, err := customerFieldErrors(ctx, q, draft.CustomerID)
 	if err != nil {
 		return err
@@ -338,30 +338,15 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 			fields = append(fields, core.FieldError{Field: at("invoice_id"), Message: "faktur ini sudah ada di dokumen ini"})
 		}
 		seen[invoiceKey{a.InvoiceKind, a.InvoiceID}] = true
-		fields = append(fields, amountFieldErrors(at("cash"), a.Cash, currency)...)
-		fields = append(fields, amountFieldErrors(at("discount"), a.Discount, currency)...)
-		fields = append(fields, amountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
-		fields = append(fields, amountFieldErrors(at("credit_used"), a.CreditUsed, currency)...)
+		fields = append(fields, finance.AmountFieldErrors(at("cash"), a.Cash, currency)...)
+		fields = append(fields, finance.AmountFieldErrors(at("discount"), a.Discount, currency)...)
+		fields = append(fields, finance.AmountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
+		fields = append(fields, finance.AmountFieldErrors(at("credit_used"), a.CreditUsed, currency)...)
 		if a.Cash.IsZero() && a.Discount.IsZero() && a.PPh23Withheld.IsZero() && a.CreditUsed.IsZero() {
 			fields = append(fields, core.FieldError{Field: at("cash"), Message: "harus lebih dari 0"})
 		}
 	}
 	return fields, nil
-}
-
-// amountFieldErrors is what refuses amount at field as an amount of a payment: not negative, no
-// finer than the currency's minor unit, and not beyond what a number may hold.
-func amountFieldErrors(field string, amount decimal.Decimal, currency finance.Currency) []core.FieldError {
-	minor := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0-4.
-	switch {
-	case amount.IsNegative():
-		return []core.FieldError{{Field: field, Message: "tidak boleh negatif"}}
-	case !amount.Equal(amount.Truncate(minor)):
-		return []core.FieldError{{Field: field, Message: fmt.Sprintf("paling banyak %d desimal untuk %s", currency.MinorUnit, currency.Code)}}
-	case core.IsAmountTooLarge(amount):
-		return []core.FieldError{{Field: field, Message: "terlalu besar"}}
-	}
-	return nil
 }
 
 func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPayment, error) {

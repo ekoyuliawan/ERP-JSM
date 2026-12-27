@@ -12,6 +12,7 @@ import {
   cashTransfers,
   creditNotes,
   customerPayments,
+  vendorPayments,
   customerRefunds,
   documentPermission,
   manualJournals,
@@ -89,6 +90,7 @@ export const navModules: readonly NavModule[] = [
     label: nav.purchasing,
     pages: [
       documentPage(apBills, nav.apBills, messages.apBills.create),
+      documentPage(vendorPayments, nav.vendorPayments, messages.vendorPayments.create),
       page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read'),
     ],
   },

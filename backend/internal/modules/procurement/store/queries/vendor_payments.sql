@@ -1,0 +1,162 @@
+-- name: NextVendorPaymentDraftNumber :one
+SELECT nextval('prc_vendor_payment_draft_seq')::bigint;
+
+-- name: InsertVendorPayment :one
+INSERT INTO prc_vendor_payments (draft_code, vendor_id, cash_account_id, document_date, reference, notes,
+                                 currency_code, exchange_rate, created_at, created_by_user_id,
+                                 updated_at, updated_by_user_id)
+VALUES (@draft_code, @vendor_id, @cash_account_id, @document_date, sqlc.narg(reference), sqlc.narg(notes),
+        @currency_code, sqlc.arg(exchange_rate)::numeric, @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertVendorPaymentAllocation :exec
+INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash)
+VALUES (@vendor_payment_id, @line_no, @ap_bill_id, sqlc.arg(cash)::numeric);
+
+-- name: GetVendorPayment :one
+-- The Vendor's account as it is now; a payment no longer DRAFT reads the frozen columns instead.
+SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
+       v.bank_name AS current_bank_name, v.bank_account_number AS current_bank_account_number,
+       v.bank_account_holder AS current_bank_account_holder,
+       p.cash_account_id, p.document_date, p.reference, p.notes, p.currency_code, p.exchange_rate,
+       p.vendor_bank_name, p.vendor_bank_account_number, p.vendor_bank_account_holder,
+       p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
+       p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
+       p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id
+FROM prc_vendor_payments p
+JOIN prc_vendors v ON v.id = p.vendor_id
+WHERE p.id = @id;
+
+-- name: ListVendorPaymentAllocations :many
+-- Each allocation with the bill it settles, as the bill names itself.
+SELECT a.line_no, a.ap_bill_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
+       COALESCE(b.number, b.draft_code)::text AS bill_number, b.vendor_bill_number, b.posting_date, b.due_date
+FROM prc_vendor_payment_allocations a
+JOIN prc_ap_bills b ON b.id = a.ap_bill_id
+WHERE a.vendor_payment_id = @vendor_payment_id
+ORDER BY a.line_no;
+
+-- name: LockVendorPayment :one
+SELECT status, version, journal_entry_id
+FROM prc_vendor_payments
+WHERE id = @id
+FOR UPDATE;
+
+-- name: LockVendorToPay :one
+-- FOR SHARE: the account the money goes to cannot change while the payment is submitted.
+SELECT bank_name, bank_account_number, bank_account_holder
+FROM prc_vendors
+WHERE id = @id
+FOR SHARE;
+
+-- name: UpdateVendorPayment :execrows
+UPDATE prc_vendor_payments SET
+    vendor_id          = @vendor_id,
+    cash_account_id    = @cash_account_id,
+    document_date      = @document_date,
+    reference          = sqlc.narg(reference),
+    notes              = sqlc.narg(notes),
+    updated_at         = @now,
+    updated_by_user_id = @by,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: DeleteVendorPaymentAllocations :exec
+-- Allocations may only be deleted while their document is a DRAFT (ADR 0003).
+DELETE FROM prc_vendor_payment_allocations a
+USING prc_vendor_payments p
+WHERE a.vendor_payment_id = p.id AND p.id = @vendor_payment_id AND p.status = 'DRAFT';
+
+-- name: DeleteVendorPayment :execrows
+-- Only a DRAFT is deleted; its allocations go with it (ON DELETE CASCADE).
+DELETE FROM prc_vendor_payments
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ListVendorPayments :many
+SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
+       p.cash_account_id, p.document_date, p.currency_code,
+       COALESCE((SELECT sum(a.cash) FROM prc_vendor_payment_allocations a WHERE a.vendor_payment_id = p.id), 0)::numeric AS total_cash
+FROM prc_vendor_payments p
+JOIN prc_vendors v ON v.id = p.vendor_id
+WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(vendor_id)::uuid IS NULL OR p.vendor_id = sqlc.narg(vendor_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
+ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountVendorPayments :one
+SELECT count(*)
+FROM prc_vendor_payments p
+WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(vendor_id)::uuid IS NULL OR p.vendor_id = sqlc.narg(vendor_id)::uuid)
+  AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date);
+
+-- name: FreezeVendorPaymentBank :exec
+-- The Vendor's account is frozen on a DRAFT being submitted; the submit's status write follows in
+-- the same transaction.
+UPDATE prc_vendor_payments SET
+    vendor_bank_name           = sqlc.narg(bank_name),
+    vendor_bank_account_number = sqlc.narg(bank_account_number),
+    vendor_bank_account_holder = sqlc.narg(bank_account_holder)
+WHERE id = @id AND status = 'DRAFT';
+
+-- name: SubmitVendorPayment :execrows
+UPDATE prc_vendor_payments SET
+    status               = 'SUBMITTED',
+    submitted_at         = sqlc.arg(now)::timestamptz,
+    submitted_by_user_id = sqlc.arg(by)::uuid,
+    updated_at           = sqlc.arg(now)::timestamptz,
+    updated_by_user_id   = sqlc.arg(by)::uuid,
+    version              = version + 1
+WHERE id = @id AND version = @version AND status = 'DRAFT';
+
+-- name: ReturnVendorPaymentToDraft :execrows
+-- The frozen account is dropped and taken again on the next submit.
+UPDATE prc_vendor_payments SET
+    status                     = 'DRAFT',
+    vendor_bank_name           = NULL,
+    vendor_bank_account_number = NULL,
+    vendor_bank_account_holder = NULL,
+    submitted_at               = NULL,
+    submitted_by_user_id       = NULL,
+    updated_at                 = @now,
+    updated_by_user_id         = @by,
+    version                    = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: PostVendorPayment :execrows
+-- The official number and Journal Entry are fixed for good once posted.
+UPDATE prc_vendor_payments SET
+    status             = 'POSTED',
+    number             = sqlc.arg(number)::text,
+    journal_entry_id   = sqlc.arg(journal_entry_id)::uuid,
+    posted_at          = sqlc.arg(now)::timestamptz,
+    posted_by_user_id  = sqlc.arg(by)::uuid,
+    updated_at         = sqlc.arg(now)::timestamptz,
+    updated_by_user_id = sqlc.arg(by)::uuid,
+    version            = version + 1
+WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+
+-- name: VoidVendorPayment :execrows
+-- The document keeps its number and Journal Entry; the reversal undoes it in the ledger.
+UPDATE prc_vendor_payments SET
+    status                    = 'VOIDED',
+    void_date                 = sqlc.arg(void_date)::date,
+    void_reason               = sqlc.arg(void_reason)::text,
+    reversal_journal_entry_id = sqlc.arg(reversal_journal_entry_id)::uuid,
+    voided_at                 = sqlc.arg(now)::timestamptz,
+    voided_by_user_id         = sqlc.arg(by)::uuid,
+    updated_at                = sqlc.arg(now)::timestamptz,
+    updated_by_user_id        = sqlc.arg(by)::uuid,
+    version                   = version + 1
+WHERE id = @id AND version = @version AND status = 'POSTED';
+
+-- name: CountSubmittedVendorPayments :one
+-- A SUBMITTED document waits to be posted on its date, which a CLOSED period would refuse.
+SELECT count(*)
+FROM prc_vendor_payments
+WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;

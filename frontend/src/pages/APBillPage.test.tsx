@@ -1,23 +1,25 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { APBill } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { apBills, cycleText } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, without } from '../test/auth';
 import { apBill } from '../test/documents';
+import { chooseAction } from '../test/cycle';
 import { account } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
-import { figure, head } from '../test/sheet';
+import { aside, figure, head } from '../test/sheet';
 
 const text = messages.apBills;
 const cycle = cycleText(apBills);
 
-function open(bill: APBill) {
+function open(bill: APBill, me = admin) {
   server.use(
-    signedInAs(admin),
+    signedInAs(me),
     http.get('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(bill)),
   );
   renderApp(`/purchasing/bills/${bill.id}`);
@@ -94,5 +96,77 @@ describe('Detail Tagihan Vendor', () => {
     expect(screen.getByRole('heading', { name: text.deductionsTitle })).toBeInTheDocument();
     expect(screen.getByRole('status', { name: 'Retensi 5%' })).toHaveTextContent('500.000,00');
     expect(figure(text.netPayableLabel)).toHaveTextContent('10.400.001,00');
+  });
+
+  it('memimpin dengan Sisa tagihan, status pelunasan, dan Pembayaran Vendor yang melunasinya', async () => {
+    const paymentId = '0190f1d2-0000-7000-8000-00000000b101';
+    open(
+      apBill.posted({
+        settlement: {
+          outstanding: '6900000',
+          status: 'PARTIAL',
+          payments: [
+            {
+              vendor_payment_id: paymentId,
+              number: 'PV/BCA/2026/03/0001',
+              document_date: '2026-03-20',
+              settled: '4000000',
+            },
+          ],
+        },
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('TV/2026/03/0001') });
+
+    expect(figure(text.outstandingLabel)).toHaveTextContent('6.900.000,00');
+    expect(head().getByText(messages.settlement.status.PARTIAL)).toBeInTheDocument();
+    const link = aside().getByRole('link', { name: /PV\/BCA\/2026\/03\/0001/ });
+    expect(link).toHaveAttribute('href', `/purchasing/payments/${paymentId}`);
+    expect(aside().getByText(amountText('4.000.000,00'))).toBeInTheDocument();
+    const pay = head().getByRole('link', { name: messages.vendorPayments.createFromBill });
+    expect(pay).toHaveAttribute('href', `/purchasing/payments/new?ap_bill_id=${apBill.draft().id}`);
+  });
+
+  it('menjelaskan bahwa tagihan yang sudah dibayar belum bisa dibatalkan, tanpa isian Void', async () => {
+    const user = userEvent.setup();
+    const paymentId = '0190f1d2-0000-7000-8000-00000000b101';
+    const payment = { vendor_payment_id: paymentId, number: 'PV/BCA/2026/03/0001' };
+    open(
+      apBill.posted({
+        settlement: {
+          outstanding: '6900000',
+          status: 'PARTIAL',
+          payments: [{ ...payment, document_date: '2026-03-20', settled: '4000000' }],
+        },
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('TV/2026/03/0001') });
+
+    await chooseAction(user, cycle.void);
+
+    const dialog = within(await screen.findByRole('dialog', { name: text.voidPaidTitle }));
+    expect(dialog.getByText(text.voidPaidHelp)).toBeInTheDocument();
+    expect(dialog.getByRole('link', { name: payment.number })).toHaveAttribute(
+      'href',
+      `/purchasing/payments/${paymentId}`,
+    );
+    expect(dialog.queryByLabelText(messages.voidForm.reasonLabel)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['sudah lunas', { outstanding: '0', status: 'PAID' as const }, admin],
+    [
+      'tanpa vendor_payment.create',
+      { outstanding: '10900000', status: 'UNPAID' as const },
+      without(admin, 'vendor_payment.create'),
+    ],
+  ])('tidak menawarkan Buat Pembayaran bila %s', async (_, standing, me) => {
+    open(apBill.posted({ settlement: { ...standing, payments: [] } }), me);
+    await screen.findByRole('heading', { name: cycle.detailTitle('TV/2026/03/0001') });
+
+    expect(aside().getByText(text.noPayments)).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.vendorPayments.createFromBill }),
+    ).not.toBeInTheDocument();
   });
 });

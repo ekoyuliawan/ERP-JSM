@@ -118,6 +118,33 @@ export const apBills = adapter('/api/v1/ap-bills', {
   },
 });
 
+export const vendorPayments = adapter('/api/v1/vendor-payments', {
+  type: 'VENDOR_PAYMENT',
+  label: 'Pembayaran Vendor',
+  entity: 'vendorPayments',
+  permissions: 'vendor_payment',
+  settles: ['apBills'],
+  routes: {
+    list: linkOptions({ to: '/purchasing/payments' }),
+    create: linkOptions({ to: '/purchasing/payments/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/purchasing/payments/$vendorPaymentId',
+        params: { vendorPaymentId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/purchasing/payments/$vendorPaymentId/edit',
+        params: { vendorPaymentId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/purchasing/payments',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
 export const openingReceivables = adapter('/api/v1/opening-receivables', {
   type: 'OPENING_RECEIVABLE',
   label: 'Saldo Awal Piutang',
@@ -303,6 +330,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CREDIT_NOTE: creditNotes,
   CUSTOMER_REFUND: customerRefunds,
   AP_BILL: apBills,
+  VENDOR_PAYMENT: vendorPayments,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

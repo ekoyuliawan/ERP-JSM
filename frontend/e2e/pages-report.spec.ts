@@ -350,6 +350,7 @@ test.describe('Beranda', () => {
           'customer-refunds',
           'opening-receivables',
           'ap-bills',
+          'vendor-payments',
           'cash-receipts',
           'cash-disbursements',
           'cash-transfers',

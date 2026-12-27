@@ -27,6 +27,8 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   VendorFormOptions: [queryKeys.vendors.formOptions],
   APBillFormOptions: [queryKeys.apBills.formOptions],
   APBillFilterOptions: [queryKeys.apBills.filterOptions],
+  VendorPaymentFormOptions: [queryKeys.vendorPayments.formOptions],
+  VendorPaymentFilterOptions: [queryKeys.vendorPayments.filterOptions],
   CashAccountFormOptions: [queryKeys.cashAccounts.formOptions],
   BankReconciliationFormOptions: [queryKeys.bankReconciliations.formOptions],
   ManualJournalFormOptions: [queryKeys.manualJournals.formOptions],

@@ -39,6 +39,8 @@ const (
 	DocumentTypeCustomerRefund DocumentType = "CUSTOMER_REFUND"
 	// DocumentTypeAPBill is numbered by a global sequence of its own, counted again every month.
 	DocumentTypeAPBill DocumentType = "AP_BILL"
+	// DocumentTypeVendorPayment is numbered per Cash Account (ScopedNumbering), not globally.
+	DocumentTypeVendorPayment DocumentType = "VENDOR_PAYMENT"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the

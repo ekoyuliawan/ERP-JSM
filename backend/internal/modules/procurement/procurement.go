@@ -1,5 +1,5 @@
-// Package procurement is the Procure-to-Pay module: Vendors, AP Bills and, later, Vendor
-// Payments (GLOSSARY: Procurement / P2P). It reaches core and finance only through their Service,
+// Package procurement is the Procure-to-Pay module: Vendors, AP Bills and Vendor Payments
+// (GLOSSARY: Procurement / P2P). It reaches core and finance only through their Service,
 // and never imports sales.
 package procurement
 
@@ -48,6 +48,29 @@ type Service interface {
 	ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
+
+	// VendorPayments lists the Vendor Payments matching filter, newest first, one page at a time.
+	VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error)
+	// VendorPayment reads one Vendor Payment with its allocations.
+	VendorPayment(ctx context.Context, id uuid.UUID) (VendorPayment, error)
+	// VendorPaymentFormOptions lists what a Vendor Payment form may choose.
+	VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFormOptions, error)
+	// VendorPaymentFilterOptions lists every Vendor and Cash Account the list may filter by.
+	VendorPaymentFilterOptions(ctx context.Context) (VendorPaymentFilterOptions, error)
+	// OpenBills lists the bills of a Vendor still owed on a date, oldest due date first.
+	OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.Time) ([]OpenBill, error)
+	// CreateVendorPayment saves a new DRAFT.
+	CreateVendorPayment(ctx context.Context, by uuid.UUID, draft VendorPaymentDraft) (VendorPayment, error)
+	// UpdateVendorPayment replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
+	UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, draft VendorPaymentDraft, version int) (VendorPayment, error)
+	// DeleteVendorPayment deletes a DRAFT at version.
+	DeleteVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
+	// SubmitVendorPayment, ReturnVendorPaymentToDraft, PostVendorPayment and VoidVendorPayment move
+	// a payment along its Document Status (finance.SourceDocumentLifecycle).
+	SubmitVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
+	ReturnVendorPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
+	PostVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
+	VoidVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (VendorPayment, error)
 }
 
 var ErrVendorNotFound = core.NotFound("vendor tidak ditemukan")

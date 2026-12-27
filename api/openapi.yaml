@@ -2273,7 +2273,8 @@ paths:
       description: >
         Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan
         menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari
-        tanggal pembukuan; alasan wajib.
+        tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan
+        `DOCUMENT_SETTLED` (lihat PostingRejected).
       x-required-permission: ap_bill.void
       parameters:
         - $ref: "#/components/parameters/APBillId"
@@ -3035,6 +3036,382 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments:
+    get:
+      operationId: listVendorPayments
+      summary: Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: vendor_payment.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: vendor_id
+          in: query
+          description: Hanya pembayaran ke Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya pembayaran dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Pembayaran Vendor beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPaymentPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createVendorPayment
+      summary: Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base
+        Currency dengan kurs 1. Total Tunai adalah jumlah Tunai alokasi, tidak diketik.
+      x-required-permission: vendor_payment.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorPaymentInput"
+      responses:
+        "201":
+          description: Pembayaran Vendor DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-payments/form-options:
+    get:
+      operationId: getVendorPaymentFormOptions
+      summary: Pilihan untuk form Pembayaran Vendor (mata uang, Vendor aktif atau masih berutang, Rekening Kas/Bank aktif)
+      x-required-permission: vendor_payment.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Pembayaran Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPaymentFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/vendor-payments/filter-options:
+    get:
+      operationId: getVendorPaymentFilterOptions
+      summary: Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
+      x-required-permission: vendor_payment.read
+      responses:
+        "200":
+          description: Pilihan filter, termasuk yang sudah nonaktif
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPaymentFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/vendor-payments/open-bills:
+    get:
+      operationId: listOpenBills
+      summary: Tagihan terbuka seorang Vendor pada suatu tanggal
+      description: >
+        Tagihan Vendor POSTED milik Vendor itu, dibukukan paling lambat `date` (tanggal pembukuan)
+        dan masih bersisa, jatuh tempo terlama lebih dulu. Sisa adalah Utang ke Vendor dikurangi
+        Dilunasi semua Pembayaran Vendor POSTED.
+      x-required-permission: vendor_payment.create
+      parameters:
+        - name: vendor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: date
+          in: query
+          required: true
+          description: Tanggal pembayaran; tagihan yang belum dibukukan pada tanggal itu tidak ikut
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Tagihan terbuka Vendor itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenBillPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-payments/{vendorPaymentId}:
+    get:
+      operationId: getVendorPayment
+      summary: Detail satu Pembayaran Vendor beserta alokasinya
+      x-required-permission: vendor_payment.read
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateVendorPayment
+      summary: Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
+      x-required-permission: vendor_payment.create
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorPaymentRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteVendorPayment
+      summary: Menghapus Pembayaran Vendor DRAFT beserta alokasinya, dengan optimistic locking
+      x-required-permission: vendor_payment.create
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Pembayaran Vendor yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Pembayaran Vendor dan alokasinya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-payments/{vendorPaymentId}/submit:
+    post:
+      operationId: submitVendorPayment
+      summary: Mengajukan Pembayaran Vendor DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi: rekening tujuan Vendor dibekukan, lalu diperiksa Rekening Kas/Bank
+        aktif, minimal satu tagihan, tiap tagihan POSTED milik Vendor itu dan dibukukan paling lambat
+        tanggal pembayaran, Dilunasi tidak melebihi sisa, dan seluruh aturan Posting Engine. Vendor
+        nonaktif boleh dibayar. Semua pelanggaran dijawab sekaligus.
+      x-required-permission: vendor_payment.submit
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments/{vendorPaymentId}/post:
+    post:
+      operationId: postVendorPayment
+      summary: Memposting Pembayaran Vendor SUBMITTED ke buku besar
+      description: >
+        Memeriksa ulang seluruh aturan Ajukan di bawah kunci (Rekening Kas/Bank, lalu tagihan
+        menurut id), menolak saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif
+        (`CASH_BALANCE_NEGATIVE`), memberi nomor `PV/{kode}/{YYYY}/{MM}/{SEQ:4}` per Rekening, dan
+        menjurnal Debit Utang Usaha, Kredit Rekening Kas/Bank.
+      x-required-permission: vendor_payment.post
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments/{vendorPaymentId}/void:
+    post:
+      operationId: voidVendorPayment
+      summary: Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void, lalu dokumen
+        menjadi VOIDED dengan nomornya tetap dan tagihan yang dilunasinya mendapat sisanya kembali.
+        Void ditolak bila barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`),
+        selain aturan tanggal void seperti dokumen lain.
+      x-required-permission: vendor_payment.void
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments/{vendorPaymentId}/return-to-draft:
+    post:
+      operationId: returnVendorPaymentToDraft
+      summary: Mengembalikan Pembayaran Vendor SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `vendor_payment.submit` atau `vendor_payment.post`.
+      x-required-permission: [vendor_payment.submit, vendor_payment.post]
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Pembayaran Vendor yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorPayment"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -5849,6 +6226,13 @@ components:
       schema:
         type: string
         format: uuid
+    VendorPaymentId:
+      name: vendorPaymentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     CustomerPaymentId:
       name: customerPaymentId
       in: path
@@ -5990,6 +6374,11 @@ components:
         - ap_bill.submit
         - ap_bill.post
         - ap_bill.void
+        - vendor_payment.create
+        - vendor_payment.read
+        - vendor_payment.submit
+        - vendor_payment.post
+        - vendor_payment.void
         - opening_receivable.create
         - opening_receivable.read
         - opening_receivable.submit
@@ -8042,6 +8431,292 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VendorRef"
+    VendorBankAccount:
+      description: Rekening tujuan Vendor; seperti sekarang pada DRAFT, dibekukan sejak diajukan
+      type: object
+      additionalProperties: false
+      required: [bank_name, account_number, account_holder]
+      properties:
+        bank_name:
+          type: string
+        account_number:
+          type: string
+        account_holder:
+          type: string
+    PaymentBillRef:
+      description: Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
+      type: object
+      additionalProperties: false
+      required: [id, number, vendor_bill_number, posting_date, due_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor resmi tagihan, atau kode Draf bila belum diposting
+          type: string
+        vendor_bill_number:
+          type: string
+        posting_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+    VendorPaymentAllocation:
+      type: object
+      additionalProperties: false
+      required: [line_no, bill, cash, settled]
+      properties:
+        line_no:
+          type: integer
+        bill:
+          $ref: "#/components/schemas/PaymentBillRef"
+        cash:
+          $ref: "#/components/schemas/Decimal4"
+        settled:
+          description: Dilunasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    VendorPaymentAllocationInput:
+      type: object
+      required: [ap_bill_id, cash]
+      properties:
+        ap_bill_id:
+          description: Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
+          type: string
+          format: uuid
+        cash:
+          description: Tunai yang melunasi tagihan ini; lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    VendorPayment:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, vendor, cash_account, document_date, currency, exchange_rate, allocations, total_cash, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        vendor_bank:
+          $ref: "#/components/schemas/VendorBankAccount"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorPaymentAllocation"
+        total_cash:
+          description: Total Tunai, jumlah Tunai alokasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    VendorPaymentInput:
+      description: >
+        Header dan seluruh alokasi Pembayaran Vendor. Error per alokasi memakai field
+        `allocations.<indeks>.<field>` dengan indeks mulai 0, misal `allocations.1.cash`.
+      type: object
+      required: [vendor_id, cash_account_id, document_date, allocations]
+      properties:
+        vendor_id:
+          type: string
+          format: uuid
+        cash_account_id:
+          type: string
+          format: uuid
+        document_date:
+          description: Tanggal pembayaran; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        reference:
+          description: Referensi pembayaran, misal nomor transfer
+          type: string
+        notes:
+          type: string
+        allocations:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorPaymentAllocationInput"
+    UpdateVendorPaymentRequest:
+      allOf:
+        - $ref: "#/components/schemas/VendorPaymentInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Pembayaran Vendor yang sedang diubah"
+              type: integer
+    VendorPaymentSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, vendor, cash_account, document_date, currency, total_cash]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        cash_account:
+          $ref: "#/components/schemas/CashMovementCashAccount"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total_cash:
+          $ref: "#/components/schemas/Decimal4"
+    VendorPaymentPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorPaymentSummary"
+        total:
+          description: Jumlah seluruh Pembayaran Vendor yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    VendorPaymentFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, vendors, cash_accounts]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        vendors:
+          description: Vendor aktif, atau yang masih berutang, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorRef"
+        cash_accounts:
+          description: Rekening Kas/Bank aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    VendorPaymentFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [vendors, cash_accounts]
+      properties:
+        vendors:
+          description: Semua Vendor, urut kode; yang nonaktif tetap ada karena dokumen lamanya masih di daftar
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorRef"
+        cash_accounts:
+          description: Semua Rekening Kas/Bank, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/CashMovementCashAccount"
+    OpenBill:
+      description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
+      type: object
+      additionalProperties: false
+      required: [id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        vendor_bill_number:
+          type: string
+        bill_date:
+          type: string
+          format: date
+        posting_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        total:
+          description: Utang ke Vendor
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa setelah semua pembayaran POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    OpenBillPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          description: Jatuh tempo terlama lebih dulu
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenBill"
+    APBillPayment:
+      description: Satu Pembayaran Vendor POSTED yang melunasi sebagian tagihan
+      type: object
+      additionalProperties: false
+      required: [vendor_payment_id, number, document_date, settled]
+      properties:
+        vendor_payment_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        document_date:
+          type: string
+          format: date
+        settled:
+          description: Dilunasi alokasi pembayaran itu pada tagihan ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    APBillSettlement:
+      description: Sisa Tagihan Vendor POSTED dan Pembayaran Vendor POSTED yang melunasinya
+      type: object
+      additionalProperties: false
+      required: [outstanding, status, payments]
+      properties:
+        outstanding:
+          description: Sisa = Utang ke Vendor dikurangi Σ Dilunasi
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        status:
+          $ref: "#/components/schemas/SettlementStatus"
+        payments:
+          description: Pembayaran yang melunasinya, menurut urutan posting
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillPayment"
     APBill:
       type: object
       additionalProperties: false
@@ -8134,6 +8809,10 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         billed_vendor:
           $ref: "#/components/schemas/BilledVendor"
+        settlement:
+          description: Sisa dan pembayaran; hanya pada tagihan POSTED
+          allOf:
+            - $ref: "#/components/schemas/APBillSettlement"
         duplicates:
           description: Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
           type: array
@@ -10499,7 +11178,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -11758,7 +12437,10 @@ components:
         Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void
         yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak
         dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu
-        kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void
+        kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya.
+        Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field
+        `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void
+        pembayarannya). Void
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
         nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota
