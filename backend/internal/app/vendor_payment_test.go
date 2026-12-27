@@ -147,3 +147,47 @@ func TestTwoVendorPaymentsPostedTogetherThatExceedAnAPBillSettleItOnlyOnce(t *te
 		t.Errorf("the settlement of the APBill is %+v, want 490 left, partly settled", got)
 	}
 }
+
+// A Pembayaran Vendor dated before the Void of another that settled the same APBill never posts,
+// however the two run. The Void locks no bill, so the Posting may read the other as still Posted or,
+// once the Void commits, as voided; both refuse it (#460). The race holds the Void just before it
+// writes its document and starts the Posting alongside it.
+func TestAPostingThatRacesTheVoidOfTheVendorPaymentBeforeItDoesNotTakeAnAPBillBelowZero(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	bill := inStatusOn(t, in, apBill, "POSTED", date(time.March, 10))
+	submitted := func(day int) documentState {
+		// 1100 with PPN less PPh 23 of 20 is owed.
+		draft, err := in.Procurement.CreateVendorPayment(ctx, in.By(),
+			in.vendorPaymentDraft(t, in.cashAccount(t).ID, date(time.March, day), bill.ID, decimal.NewFromInt(1090)))
+		if err != nil {
+			t.Fatalf("create vendor payment: %v", err)
+		}
+		state := vendorPaymentState(draft)
+		if err := submit(in)(ref(vendorPayment, state.ID, state.Version)); err != nil {
+			t.Fatalf("submit vendor payment: %v", err)
+		}
+		return vendorPayment.read(t, in, state.ID)
+	}
+	in.allowOverdraft(t, in.cashAccount(t), true)
+	backdated, first := submitted(12), submitted(15)
+	if err := post(in)(ref(vendorPayment, first.ID, first.Version)); err != nil {
+		t.Fatalf("post vendor payment: %v", err)
+	}
+	first = vendorPayment.read(t, in, first.ID)
+
+	r := race(t, in, vendorPayment.table,
+		func() error { return voidOn(in, date(time.April, 20))(ref(vendorPayment, first.ID, first.Version)) },
+		func() error { return post(in)(ref(vendorPayment, backdated.ID, backdated.Version)) })
+
+	if r.action != nil {
+		t.Fatalf("void: %v", r.action)
+	}
+	// Refused as more than what is left, or as dated before the Void, by which of the two it read.
+	if got := rejectedFields(t, r.contender); !slices.Equal(got, []string{"document_date "}) && !slices.Equal(got, []string{"allocations.0.cash "}) {
+		t.Errorf("the Posting named %v, want it refused over the other payment", got)
+	}
+	if got := vendorPayment.read(t, in, backdated.ID).Status; got != "SUBMITTED" {
+		t.Errorf("the backdated Pembayaran Vendor is %s, want SUBMITTED", got)
+	}
+}

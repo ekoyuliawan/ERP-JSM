@@ -120,7 +120,10 @@ type openInvoice struct {
 	bookedOn time.Time
 	// openingNumber is the number of the Opening Receivable an old invoice belongs to, and empty for a Sales Invoice.
 	openingNumber string
-	outstanding   decimal.Decimal
+	// owed is what the invoice owed before anything took from it, and outstanding what is left of it.
+	owed, outstanding decimal.Decimal
+	// reductions are what the other payments and the Credit Notes, POSTED or VOIDED, take off it on their dates.
+	reductions []finance.Reduction
 }
 
 // lockedInvoices are the invoices a payment's allocations name, as lockInvoices holds them.
@@ -163,27 +166,19 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 		return nil, err
 	}
 	states := map[uuid.UUID]openInvoice{}
-	salesSettled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: locked.salesIDs, ExcludedPaymentID: paymentID})
+	reductions, err := salesInvoiceReductions(ctx, q, paymentID, locked.salesIDs)
 	if err != nil {
-		return nil, fmt.Errorf("read what sales invoices have settled: %w", err)
-	}
-	settled := map[uuid.UUID]decimal.Decimal{}
-	for _, r := range salesSettled {
-		settled[r.InvoiceID] = r.Settled
+		return nil, err
 	}
 	for _, r := range locked.sales {
 		states[r.ID] = openInvoice{
 			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.InvoiceDate,
-			outstanding: r.Total.Sub(settled[r.ID]),
+			owed: r.Total, outstanding: r.Total.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
 		}
 	}
-	oldSettled, err := q.SettledOfOldInvoices(ctx, store.SettledOfOldInvoicesParams{Ids: locked.oldIDs, ExcludedPaymentID: paymentID})
+	reductions, err = oldInvoiceReductions(ctx, q, paymentID, locked.oldIDs)
 	if err != nil {
-		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
-	}
-	settled = map[uuid.UUID]decimal.Decimal{}
-	for _, r := range oldSettled {
-		settled[*r.InvoiceID] = r.Settled
+		return nil, err
 	}
 	for _, r := range locked.old {
 		openingNumber := ""
@@ -192,15 +187,51 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 		}
 		states[r.ID] = openInvoice{
 			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.DocumentDate, openingNumber: openingNumber,
-			outstanding: r.OutstandingAmount.Sub(settled[r.ID]),
+			owed: r.OutstandingAmount, outstanding: r.OutstandingAmount.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
 		}
 	}
 	return states, nil
 }
 
+// salesInvoiceReductions is what the payments other than paymentID and the Credit Notes take off each of the
+// Sales Invoices ids.
+func salesInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]finance.Reduction, error) {
+	rows, err := q.ReductionsOfSalesInvoices(ctx, store.ReductionsOfSalesInvoicesParams{Ids: ids, ExcludedPaymentID: paymentID})
+	if err != nil {
+		return nil, fmt.Errorf("read what sales invoices have settled: %w", err)
+	}
+	reductions := map[uuid.UUID][]finance.Reduction{}
+	for _, r := range rows {
+		reduction := paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount)
+		if r.CreditNote {
+			reduction.Kind = "Nota Kredit"
+		}
+		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], reduction)
+	}
+	return reductions, nil
+}
+
+// oldInvoiceReductions is what the payments other than paymentID take off each of the old invoices ids.
+func oldInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]finance.Reduction, error) {
+	rows, err := q.ReductionsOfOldInvoices(ctx, store.ReductionsOfOldInvoicesParams{Ids: ids, ExcludedPaymentID: paymentID})
+	if err != nil {
+		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
+	}
+	reductions := map[uuid.UUID][]finance.Reduction{}
+	for _, r := range rows {
+		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount))
+	}
+	return reductions, nil
+}
+
+func paymentReduction(number string, date time.Time, voidDate *time.Time, amount decimal.Decimal) finance.Reduction {
+	return finance.Reduction{Kind: "Penerimaan Pelanggan", Number: number, Date: date, VoidDate: voidDate, Amount: amount}
+}
+
 // check builds the journal of the payment id and names every violation the Posting Engine cannot
 // see: a Cash Account or Customer no longer active, an invoice that is not an open one of the
-// Customer's dated by the receipt, more settled than what is left, no invoice at all, cash
+// Customer's dated by the receipt, more settled than what is left now or on any date from the receipt date
+// on (finance.BackdatedViolation), no invoice at all, cash
 // received below the cash allocated, and more Kredit dipakai than the Customer has available. Submit
 // and post check the same rules, since all of it may change while the document waits; the credit
 // sources, the invoices and the Customer stay locked until tx ends.
@@ -245,6 +276,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
 	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
+	var takes []finance.PendingReduction
 	for i, a := range allocations {
 		totalSettled, totalCash, totalPPh23, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld), totalDiscount.Add(a.Discount)
 		invoiceID := uuid.Nil
@@ -253,9 +285,17 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		} else if a.OpeningReceivableLineID != nil {
 			invoiceID = *a.OpeningReceivableLineID
 		}
-		if violation, found := allocationViolation(i, a, states[invoiceID], header); found {
+		invoice := states[invoiceID]
+		if violation, found := allocationViolation(i, a, invoice, header); found {
 			violations = append(violations, violation)
 		}
+		// A line refused only for its date still counts towards the date named.
+		if invoice.posted && invoice.customerID == header.CustomerID && a.Settled.LessThanOrEqual(invoice.outstanding) {
+			takes = append(takes, finance.PendingReduction{Owing: "faktur " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
+		}
+	}
+	if violation, found := finance.BackdatedViolation("tanggal penerimaan", header.DocumentDate, takes); found {
+		violations = append(violations, violation)
 	}
 	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
 	overpayment := header.CashReceived.Sub(totalCash)

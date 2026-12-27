@@ -34,7 +34,8 @@ func churnOverpayments(t *testing.T, in instance, invoice documentState, bank fi
 				func(s documentState) error { return submit(in)(ref(customerPayment, s.ID, s.Version)) },
 				func(s documentState) error { return post(in)(ref(customerPayment, s.ID, s.Version)) },
 				func(s documentState) error {
-					return voidOn(in, date(time.March, 20))(ref(customerPayment, s.ID, s.Version))
+					// On the payment's own date, so the next one of that date may be posted (#460).
+					return voidOn(in, date(time.March, 15))(ref(customerPayment, s.ID, s.Version))
 				},
 			} {
 				if err := step(customerPayment.read(t, in, created.ID)); err != nil {

@@ -78,7 +78,11 @@ func TestACreditNotePostedAlongsideTheVoidOfTheWithholdingPaymentRunsBeforeOrAft
 		payment := mustPosted(t, in, customerPayment, in.withholdingPayment(t, invoice.ID, 9850, 150).ID, 1)
 		note := in.submittedServiceNote(t, invoice.ID, 1)
 
-		r := race(t, in, customerPayment.table, in.voidPayment(payment), in.postNote(note))
+		// Voided on the Nota Kredit's own date: dated before the Void it would be refused (#460).
+		void := func() error {
+			return voidOn(in, date(time.March, 15))(ref(customerPayment, payment.ID, payment.Version))
+		}
+		r := race(t, in, customerPayment.table, void, in.postNote(note))
 
 		if r.action != nil || r.contender != nil {
 			t.Fatalf("the Void answered %v and the Posting %v, want both to go through", r.action, r.contender)

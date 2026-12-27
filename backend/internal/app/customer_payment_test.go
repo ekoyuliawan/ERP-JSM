@@ -130,6 +130,45 @@ func TestTwoCustomerPaymentsPostedTogetherThatExceedTheRemainderOfAnInvoiceSettl
 	}
 }
 
+// A Penerimaan Pelanggan dated before the Void of another that settled the same invoice is refused
+// however the two run: here the Void is held just before it writes its document, the invoice locked,
+// and the Posting starts alongside it, to read the other as voided once the Void commits (#460).
+func TestAPostingThatRacesTheVoidOfTheCustomerPaymentBeforeItDoesNotTakeAnInvoiceBelowZero(t *testing.T) {
+	in := newInstance(t)
+	ctx := context.Background()
+	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
+	submitted := func(day int) documentState {
+		draft, err := in.Sales.CreateCustomerPayment(ctx, in.By(), in.paymentDraft(in.cashAccount(t).ID, date(time.March, day), invoice.ID, decimal.NewFromInt(1000)))
+		if err != nil {
+			t.Fatalf("create customer payment: %v", err)
+		}
+		state := customerPaymentState(draft)
+		if err := submit(in)(ref(customerPayment, state.ID, state.Version)); err != nil {
+			t.Fatalf("submit customer payment: %v", err)
+		}
+		return customerPayment.read(t, in, state.ID)
+	}
+	backdated, first := submitted(12), submitted(15)
+	if err := post(in)(ref(customerPayment, first.ID, first.Version)); err != nil {
+		t.Fatalf("post customer payment: %v", err)
+	}
+	first = customerPayment.read(t, in, first.ID)
+
+	r := race(t, in, customerPayment.table,
+		func() error { return voidOn(in, date(time.April, 20))(ref(customerPayment, first.ID, first.Version)) },
+		func() error { return post(in)(ref(customerPayment, backdated.ID, backdated.Version)) })
+
+	if r.action != nil {
+		t.Fatalf("void: %v", r.action)
+	}
+	if got, want := rejectedFields(t, r.contender), []string{"document_date "}; !slices.Equal(got, want) {
+		t.Errorf("the Posting named %v, want %v", got, want)
+	}
+	if got := customerPayment.read(t, in, backdated.ID).Status; got != "SUBMITTED" {
+		t.Errorf("the backdated Penerimaan Pelanggan is %s, want SUBMITTED", got)
+	}
+}
+
 // Customer Credit that two Penerimaan Pelanggan together would use beyond what is available may be
 // used by only one of them: each checks the credit at Posting with its sources locked, and the second
 // must find what the first drew. The race holds the first Posting just before it writes its document,

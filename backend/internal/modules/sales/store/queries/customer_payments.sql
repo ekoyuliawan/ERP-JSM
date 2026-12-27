@@ -171,26 +171,27 @@ ORDER BY l.id
 FOR NO KEY UPDATE OF l
 FOR SHARE OF r;
 
--- name: SettledOfSalesInvoices :many
--- What POSTED payments other than excluded_payment_id settled of each Sales Invoice, and what its POSTED
--- Credit Notes took off it: both reduce what the invoice still owes. Every invoice named has a row.
-SELECT i.id AS invoice_id,
-       (COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                  FROM sls_customer_payment_allocations a
-                  JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                  WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.sales_invoice_id = i.id), 0)
-        + COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                    WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS settled
-FROM sls_sales_invoices i
-WHERE i.id = ANY(@ids::uuid[]);
-
--- name: SettledOfOldInvoices :many
--- What POSTED payments other than excluded_payment_id settled of each old invoice.
-SELECT a.opening_receivable_line_id AS invoice_id, sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
+-- name: ReductionsOfSalesInvoices :many
+-- What each payment other than excluded_payment_id and each Credit Note takes off each Sales Invoice,
+-- POSTED or VOIDED, in one statement. A POSTED one reduces what the invoice still owes, and a VOIDED one
+-- stands in the ledger until its void date.
+SELECT a.sales_invoice_id::uuid AS invoice_id, false AS credit_note, p.number::text AS number, p.document_date, p.void_date,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
 FROM sls_customer_payment_allocations a
 JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND p.id <> @excluded_payment_id AND a.opening_receivable_line_id = ANY(@ids::uuid[])
-GROUP BY a.opening_receivable_line_id;
+WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id AND a.sales_invoice_id = ANY(@ids::uuid[])
+UNION ALL
+SELECT n.sales_invoice_id, true, n.number::text, n.document_date, n.void_date, COALESCE(n.invoice_reduction, 0)::numeric
+FROM sls_credit_notes n
+WHERE n.status IN ('POSTED', 'VOIDED') AND n.sales_invoice_id = ANY(@ids::uuid[]);
+
+-- name: ReductionsOfOldInvoices :many
+-- As ReductionsOfSalesInvoices for old invoices, which no Credit Note reduces.
+SELECT a.opening_receivable_line_id::uuid AS invoice_id, p.number::text AS number, p.document_date, p.void_date,
+       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
+FROM sls_customer_payment_allocations a
+JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id AND a.opening_receivable_line_id = ANY(@ids::uuid[]);
 
 -- name: ListOpenInvoices :many
 -- The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
