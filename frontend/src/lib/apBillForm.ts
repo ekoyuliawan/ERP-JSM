@@ -2,23 +2,21 @@ import { z } from 'zod';
 
 import type { APBill, APBillFormOptions, APBillInput, BillableVendor } from './api/client';
 import { addDays, isBefore, isDate, requiredDate } from './dates';
-import { documentFields, documentLines, documentText } from './documentForm';
+import {
+  documentFields,
+  documentLines,
+  documentText,
+  type PricedLineValues,
+  pricedLineRules,
+} from './documentForm';
 import { messages } from './messages';
-import { decimalPlaces, formatAmount, formatQuantity, isPositive, parseAmount } from './money';
+import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 
 const text = messages.apBills;
 
-/** Quantities and unit prices are Decimal4. */
-const maxDecimals = 4;
-
 /** A line as the form holds it: numbers as typed (id-ID), an unchosen id as "". */
-export interface APBillLineValues {
+export interface APBillLineValues extends PricedLineValues {
   account_id: string;
-  description: string;
-  quantity: string;
-  unit_price: string;
-  tax_code_id: string;
-  cost_center_id: string;
 }
 
 export interface APBillValues {
@@ -29,22 +27,6 @@ export interface APBillValues {
   due_date: string;
   notes: string;
   lines: APBillLineValues[];
-}
-
-function decimalText(messagesFor: { required: string; invalid: string }, positive: boolean) {
-  return z.string().superRefine((value, ctx) => {
-    const parsed = parseAmount(value);
-    if (parsed === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: value.trim() === '' ? messagesFor.required : messagesFor.invalid,
-      });
-    } else if (positive && !isPositive(parsed)) {
-      ctx.addIssue({ code: 'custom', message: text.quantityPositive });
-    } else if (decimalPlaces(parsed) > maxDecimals) {
-      ctx.addIssue({ code: 'custom', message: text.tooManyDecimals(maxDecimals) });
-    }
-  });
 }
 
 /**
@@ -68,17 +50,7 @@ export function apBillSchema({
       lines: documentLines(
         z.object({
           account_id: z.string().min(1, { error: text.accountRequired }),
-          description: documentText('long', text.descriptionRequired),
-          quantity: decimalText(
-            { required: text.quantityRequired, invalid: text.quantityInvalid },
-            true,
-          ),
-          unit_price: decimalText(
-            { required: text.priceRequired, invalid: text.priceInvalid },
-            false,
-          ),
-          tax_code_id: z.string(),
-          cost_center_id: z.string(),
+          ...pricedLineRules(text),
         }),
       ),
     })

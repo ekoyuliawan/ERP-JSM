@@ -3,8 +3,10 @@ import { ConfigProvider, Table, type TableProps, Typography } from 'antd';
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
 import { lineRow } from '../lib/lineChecks';
+import { formatAmount } from '../lib/money';
 import { messages } from '../lib/messages';
 import { sheetLinesTheme } from '../theme';
+import { Amount } from './Amount';
 import styles from './SheetLines.module.css';
 
 /** What a line is for. It keeps its room, however many figures stand beside it. */
@@ -33,6 +35,41 @@ export function LineAccount({
 /** A cell's code, kept whole. */
 export function LineCode({ children }: { children: React.ReactNode }) {
   return <div className={styles.code}>{children}</div>;
+}
+
+/**
+ * A line's Kode Pajak, with the DPP and PPN it gives; `children` adds what else the document
+ * works out from it.
+ */
+export function LineTax({
+  line,
+  text,
+  minorUnit,
+  children,
+}: {
+  line: {
+    tax_code?: { code: string; name: string } | undefined;
+    dpp_amount: string;
+    ppn_amount: string;
+  };
+  text: { noTax: string; dppLabel: string; ppnLabel: string };
+  minorUnit: number;
+  children?: React.ReactNode;
+}) {
+  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  return (
+    <>
+      <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
+      {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
+      <LineNote figure>
+        <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
+      </LineNote>
+      <LineNote figure>
+        <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
+      </LineNote>
+      {children}
+    </>
+  );
 }
 
 /** A line's Pusat Biaya, its code over its name; nothing while it has none. */

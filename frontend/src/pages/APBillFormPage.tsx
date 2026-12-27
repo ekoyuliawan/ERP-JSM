@@ -5,7 +5,7 @@ import { useMemo, useRef } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import { DateField, LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
+import { DateField, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -14,8 +14,8 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import type { LineColumn } from '../components/LineGrid';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
+import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
 import { TextField } from '../components/TextField';
 import { apBillFormApi } from '../hooks/useAPBills';
@@ -35,7 +35,7 @@ import type { APBill, APBillFormOptions, APBillInput, Currency } from '../lib/ap
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, forPayee, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity, subtractAmounts } from '../lib/money';
+import { formatAmount, subtractAmounts } from '../lib/money';
 import { apBills } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
@@ -78,8 +78,7 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
     }
   };
   const number = useWatch({ control, name: 'vendor_bill_number' });
-  const duplicates =
-    saved !== undefined && number === saved.vendor_bill_number ? saved.duplicates : [];
+  const duplicates = number === saved?.vendor_bill_number ? saved.duplicates : [];
   return (
     <HeaderFields>
       <Col span={12}>
@@ -188,83 +187,6 @@ function AccountCell({ form, options, idPrefix, index }: LineCellProps) {
   );
 }
 
-function DescriptionCell({ form, idPrefix, index }: LineCellProps) {
-  return (
-    <LineText
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'description')}
-      label={text.descriptionLabel}
-      line={index + 1}
-      required
-      width="100%"
-    />
-  );
-}
-
-function QuantityCell({ form, idPrefix, index }: LineCellProps) {
-  return (
-    <NumberInput
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'quantity')}
-      label={text.quantityLabel}
-      line={index + 1}
-      required
-      width="100%"
-      format={formatQuantity}
-    />
-  );
-}
-
-function PriceCell({ form, currency, idPrefix, index }: LineCellProps) {
-  return (
-    <NumberInput
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'unit_price')}
-      label={text.unitPriceLabel}
-      line={index + 1}
-      required
-      width="100%"
-      format={(price) => formatAmount(price, currency.minor_unit)}
-    />
-  );
-}
-
-function TaxCodeCell({ form, options, idPrefix, index }: LineCellProps) {
-  return (
-    <RefSelect
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'tax_code_id')}
-      label={text.taxCodeLabel}
-      line={index + 1}
-      placeholder={text.noTax}
-      width="100%"
-      shows="code"
-      offered={options.tax_codes}
-      clearable
-    />
-  );
-}
-
-function CostCenterCell({ form, options, idPrefix, index }: LineCellProps) {
-  return (
-    <RefSelect
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'cost_center_id')}
-      label={text.costCenterLabel}
-      line={index + 1}
-      width="100%"
-      shows="code"
-      offered={options.cost_centers}
-      clearable
-    />
-  );
-}
-
 function rulesOf(options: APBillFormOptions): Map<string, TaxRule> {
   return new Map(options.tax_codes.map((t) => [t.id, taxRuleOf(t)]));
 }
@@ -297,45 +219,16 @@ function AmountCell({ form, options, currency, index }: LineCellProps) {
   );
 }
 
-const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'account', title: text.accountLabel, required: true, holds: 'name', Cell: AccountCell },
-  { key: 'description', title: text.descriptionLabel, required: true, Cell: DescriptionCell },
-  {
-    key: 'quantity',
-    title: text.quantityLabel,
+const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
+  first: {
+    key: 'account',
+    title: text.accountLabel,
     required: true,
-    align: 'end',
-    width: 'var(--ant-quantity-column-width)',
-    Cell: QuantityCell,
+    holds: 'name',
+    Cell: AccountCell,
   },
-  {
-    key: 'price',
-    title: text.unitPriceLabel,
-    required: true,
-    align: 'end',
-    width: 'var(--ant-amount-column-width)',
-    Cell: PriceCell,
-  },
-  {
-    key: 'tax-code',
-    title: text.taxCodeLabel,
-    width: 'var(--ant-code-column-width)',
-    Cell: TaxCodeCell,
-  },
-  {
-    key: 'cost-center',
-    title: text.costCenterLabel,
-    width: 'var(--ant-code-column-width)',
-    Cell: CostCenterCell,
-  },
-  {
-    key: 'amount',
-    title: text.amountLabel,
-    align: 'end',
-    width: 'var(--ant-amount-column-width)',
-    Cell: AmountCell,
-  },
-];
+  Amount: AmountCell,
+});
 
 /** The totals of the form as the server will work them out, with what is owed to the Vendor. */
 function usePreview(

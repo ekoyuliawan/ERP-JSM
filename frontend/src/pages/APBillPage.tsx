@@ -7,11 +7,11 @@ import { DocumentTotals } from '../components/DocumentTotals';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
   LineAccount,
-  LineCode,
   LineCostCenter,
   LineNote,
   SheetFoot,
   SheetLines,
+  LineTax,
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -175,22 +175,14 @@ function lineColumns(minorUnit: number): TableColumnsType<APBillLine> {
       title: text.taxCodeLabel,
       key: 'tax-code',
       render: (_, line) => (
-        <>
-          <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
-          {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
-          <LineNote figure>
-            <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-          </LineNote>
-          <LineNote figure>
-            <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-          </LineNote>
+        <LineTax line={line} text={text} minorUnit={minorUnit}>
           {isPositive(line.pph23_amount) && (
             <LineNote figure>
               <Typography.Text type="secondary">{text.pph23Label}</Typography.Text>{' '}
               <span>{money(line.pph23_amount)}</span>
             </LineNote>
           )}
-        </>
+        </LineTax>
       ),
     },
     {

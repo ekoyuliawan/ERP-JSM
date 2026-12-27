@@ -14,12 +14,12 @@ import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
-  LineCode,
   LineCostCenter,
   LineName,
   LineNote,
   SheetFoot,
   SheetLines,
+  LineTax,
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
@@ -330,18 +330,7 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
     {
       title: text.taxCodeLabel,
       key: 'tax-code',
-      render: (_, line) => (
-        <>
-          <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
-          {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
-          <LineNote figure>
-            <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-          </LineNote>
-          <LineNote figure>
-            <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-          </LineNote>
-        </>
-      ),
+      render: (_, line) => <LineTax line={line} text={text} minorUnit={minorUnit} />,
     },
     {
       title: text.costCenterLabel,
