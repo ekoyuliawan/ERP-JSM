@@ -105,7 +105,8 @@ type creditNoteChecker struct {
 }
 
 // check builds the journal of the Credit Note id and names, inside tx, every violation the Posting Engine
-// cannot see: an invoice no longer POSTED, a date before the invoice's, and a line cancelling more than POSTED
+// cannot see: an invoice no longer POSTED, a date before the invoice's or one that would leave it owing less than
+// nothing before a later Void date (finance.BackdatedViolation), and a line cancelling more than POSTED
 // Credit Notes left of its invoice line. The invoice and its lines stay locked until tx ends, so a payment or
 // another Credit Note posting against them waits; submit and post check the same rules, since all of it may
 // change while the document waits. Only post goes further: it needs the tax notes of an invoice with PPN
@@ -136,9 +137,9 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice lines: %w", err)
 	}
-	settled, err := q.SettledOfSalesInvoices(ctx, store.SettledOfSalesInvoicesParams{Ids: []uuid.UUID{header.SalesInvoiceID}, ExcludedPaymentID: uuid.Nil})
+	reductions, err := salesInvoiceReductions(ctx, q, uuid.Nil, []uuid.UUID{header.SalesInvoiceID})
 	if err != nil {
-		return finance.DocumentCheck{}, fmt.Errorf("read what the sales invoice has settled: %w", err)
+		return finance.DocumentCheck{}, err
 	}
 
 	correction, err := c.pph23Correction(ctx, tx, header, lines, invoiceLines)
@@ -152,7 +153,8 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 
 	var violations []finance.PostingViolation
 	incomplete := false
-	owed := decimal.Zero
+	net := header.Total.Sub(correction)
+	reduction := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
 		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", db.TextOf(header.InvoiceNumber))})
@@ -160,11 +162,15 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		if stage == finance.CheckPost {
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)
 		}
+		taken := reductions[header.SalesInvoiceID]
+		owed := decimal.Max(invoices[0].Total.Sub(finance.PostedTotal(taken)), decimal.Zero)
+		reduction = decimal.Min(net, owed)
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
-		}
-		if len(settled) > 0 {
-			owed = decimal.Max(invoices[0].Total.Sub(settled[0].Settled), decimal.Zero)
+		} else if violation, found := finance.BackdatedViolation("tanggal Nota Kredit", header.DocumentDate, []finance.NewReduction{{
+			Owing: "faktur " + db.TextOf(header.InvoiceNumber), Owed: invoices[0].Total, Amount: reduction, Reductions: taken,
+		}}); found {
+			violations = append(violations, violation)
 		}
 	}
 	left := make(map[uuid.UUID]decimal.Decimal, len(invoiceLines))
@@ -192,8 +198,6 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		},
 	}
 	if stage == finance.CheckPost {
-		net := header.Total.Sub(correction)
-		reduction := decimal.Min(net, owed)
 		credit := net.Sub(reduction)
 		check.AfterPost = func(ctx context.Context, tx pgx.Tx, posted finance.PostedDocument) error {
 			if err := c.storeTax(ctx, tx, header, lines); err != nil {

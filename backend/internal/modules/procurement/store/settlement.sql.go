@@ -285,35 +285,44 @@ func (q *Queries) LockOpenBills(ctx context.Context, ids []uuid.UUID) ([]LockOpe
 	return items, nil
 }
 
-const settledOfOpenBills = `-- name: SettledOfOpenBills :many
-SELECT a.ap_bill_id, sum(a.cash + a.discount)::numeric AS settled
+const reductionsOfBills = `-- name: ReductionsOfBills :many
+SELECT a.ap_bill_id, p.number::text AS number, p.document_date, p.void_date, (a.cash + a.discount)::numeric AS amount
 FROM prc_vendor_payment_allocations a
 JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-WHERE p.status = 'POSTED' AND p.id <> $1 AND a.ap_bill_id = ANY($2::uuid[])
-GROUP BY a.ap_bill_id
+WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> $1 AND a.ap_bill_id = ANY($2::uuid[])
 `
 
-type SettledOfOpenBillsParams struct {
+type ReductionsOfBillsParams struct {
 	ExcludedPaymentID uuid.UUID
 	Ids               []uuid.UUID
 }
 
-type SettledOfOpenBillsRow struct {
-	ApBillID uuid.UUID
-	Settled  decimal.Decimal
+type ReductionsOfBillsRow struct {
+	ApBillID     uuid.UUID
+	Number       string
+	DocumentDate time.Time
+	VoidDate     *time.Time
+	Amount       decimal.Decimal
 }
 
-// What POSTED payments other than excluded_payment_id settled of each bill.
-func (q *Queries) SettledOfOpenBills(ctx context.Context, arg SettledOfOpenBillsParams) ([]SettledOfOpenBillsRow, error) {
-	rows, err := q.db.Query(ctx, settledOfOpenBills, arg.ExcludedPaymentID, arg.Ids)
+// What each Vendor Payment other than excluded_payment_id takes off each bill, POSTED or VOIDED, in one
+// statement: a Void locks no bill, so one committing meanwhile is read as one or the other, never missed.
+func (q *Queries) ReductionsOfBills(ctx context.Context, arg ReductionsOfBillsParams) ([]ReductionsOfBillsRow, error) {
+	rows, err := q.db.Query(ctx, reductionsOfBills, arg.ExcludedPaymentID, arg.Ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []SettledOfOpenBillsRow
+	var items []ReductionsOfBillsRow
 	for rows.Next() {
-		var i SettledOfOpenBillsRow
-		if err := rows.Scan(&i.ApBillID, &i.Settled); err != nil {
+		var i ReductionsOfBillsRow
+		if err := rows.Scan(
+			&i.ApBillID,
+			&i.Number,
+			&i.DocumentDate,
+			&i.VoidDate,
+			&i.Amount,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

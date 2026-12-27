@@ -108,8 +108,10 @@ type openBill struct {
 	vendorID uuid.UUID
 	// bookedOn is the date the bill entered the ledger, its posting date: a payment dated before it
 	// would debit Utang Usaha before the credit it settles.
-	bookedOn    time.Time
-	outstanding decimal.Decimal
+	bookedOn                time.Time
+	netPayable, outstanding decimal.Decimal
+	// reductions are what the other payments, POSTED or VOIDED, take off it on their dates.
+	reductions []finance.Reduction
 }
 
 // lockOpenBills locks the bills ids in the order every payment shares, by id (spec #436), and says
@@ -120,19 +122,22 @@ func lockOpenBills(ctx context.Context, q *store.Queries, paymentID uuid.UUID, i
 	if err != nil {
 		return nil, fmt.Errorf("lock bills: %w", err)
 	}
-	paid, err := q.SettledOfOpenBills(ctx, store.SettledOfOpenBillsParams{Ids: ids, ExcludedPaymentID: paymentID})
+	paid, err := q.ReductionsOfBills(ctx, store.ReductionsOfBillsParams{Ids: ids, ExcludedPaymentID: paymentID})
 	if err != nil {
 		return nil, fmt.Errorf("read what the bills have settled: %w", err)
 	}
-	settled := map[uuid.UUID]decimal.Decimal{}
+	reductions := map[uuid.UUID][]finance.Reduction{}
 	for _, r := range paid {
-		settled[r.ApBillID] = r.Settled
+		reductions[r.ApBillID] = append(reductions[r.ApBillID], finance.Reduction{
+			Kind: vendorPaymentsSettling.Kind, Number: r.Number, Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
+		})
 	}
 	bills := make(map[uuid.UUID]openBill, len(rows))
 	for _, r := range rows {
 		bills[r.ID] = openBill{
 			number: r.Number, posted: r.Status == string(finance.DocumentPosted), vendorID: r.VendorID,
-			bookedOn: r.PostingDate, outstanding: r.NetPayable.Sub(settled[r.ID]),
+			bookedOn: r.PostingDate, netPayable: r.NetPayable, outstanding: r.NetPayable.Sub(finance.PostedTotal(reductions[r.ID])),
+			reductions: reductions[r.ID],
 		}
 	}
 	return bills, nil

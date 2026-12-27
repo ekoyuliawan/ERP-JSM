@@ -12498,7 +12498,12 @@ components:
         nomor Nota Kredit itu, atau dengan `CUSTOMER_CREDIT_USED` (field `customer_credit`) bila lebih
         bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain; pesannya menyebut nomor pemakainya.
         Ajukan dan Posting Penerimaan Pelanggan menolak Kredit dipakai yang melebihi Kredit Pelanggan
-        tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Setiap pelanggaran tercantum di `errors` beserta field dan
+        tersedia dengan `CUSTOMER_CREDIT_INSUFFICIENT` (field `allocations.<i>.credit_used`). Ajukan dan
+        Posting Pembayaran Vendor, Penerimaan Pelanggan, dan Nota Kredit juga ditolak (tanpa kode, field
+        `document_date`) bila pada suatu tanggal mulai tanggal dokumennya sisa tagihan atau faktur menjadi
+        minus karena dokumen yang di-Void masih ada di buku besar sampai tanggal void-nya; pesannya
+        menyebut tagihan atau faktur, dokumen yang di-Void beserta tanggal void-nya, dan tanggal paling
+        awal yang dapat dipakai. Setiap pelanggaran tercantum di `errors` beserta field dan
         kodenya. Ajukan Faktur Penjualan menambahkan `ACCOUNT_MAPPING_MISSING` untuk pemetaan yang
         belum ada, serta pelanggaran tanpa kode (misal Pelanggan atau Barang/Jasa nonaktif). Input yang tidak dapat diproses sama sekali (misal alasan void kosong atau
         tanggal void sebelum tanggal jurnal) memakai `VALIDATION_FAILED`.
