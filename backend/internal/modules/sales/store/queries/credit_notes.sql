@@ -260,3 +260,10 @@ FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id AND n.pph23_correction > 0
   AND n.id <> @excluded_credit_note_id
 ORDER BY n.number;
+
+-- name: ListCreditNoteVoidsAfterOfSalesInvoice :many
+-- The VOIDED Credit Notes of a Sales Invoice that were voided after void_date, with that date.
+SELECT n.number::text AS number, n.void_date::date AS void_date
+FROM sls_credit_notes n
+WHERE n.status = 'VOIDED' AND n.sales_invoice_id = @sales_invoice_id AND n.void_date > @void_date
+ORDER BY n.void_date, n.number;

@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -65,8 +66,9 @@ var customerPaymentsSettling = finance.SettlingPayments{
 }
 
 // checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled or a POSTED
-// Credit Note cancelled part of, or on a date before the Void of a payment that settled it. The
-// lifecycle holds the invoice FOR UPDATE, which a payment or Credit Note posting waits for.
+// Credit Note cancelled part of, or on a date before the Void of a payment that settled it or of a
+// Credit Note over it, one that took nothing off it included. The lifecycle holds the invoice FOR
+// UPDATE, which a payment or Credit Note posting waits for.
 func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	numbers, err := q.WithTx(tx).ListPostedPaymentNumbersOfSalesInvoice(ctx, &id)
 	if err != nil {
@@ -84,7 +86,17 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the credit notes of sales invoice %s: %w", id, err)
 	}
-	violations := customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, voided, voidDate)
+	voidedNotes, err := q.WithTx(tx).ListCreditNoteVoidsAfterOfSalesInvoice(ctx, store.ListCreditNoteVoidsAfterOfSalesInvoiceParams{VoidDate: &voidDate, SalesInvoiceID: id})
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the voided credit notes of sales invoice %s: %w", id, err)
+	}
+	var violations []finance.PostingViolation
+	if len(voidedNotes) == 0 {
+		violations = customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, voided, voidDate)
+	} else {
+		violations = append(customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, nil, voidDate),
+			voidedReductionsViolation(voided, voidedNotes, voidDate))
+	}
 	if len(creditNotes) > 0 {
 		violations = append(violations, finance.PostingViolation{
 			Code: finance.PostingDocumentSettled, Field: "credit_note",
@@ -92,6 +104,32 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 		})
 	}
 	return finance.VoidCheck{Violations: violations}, nil
+}
+
+// voidedReductionsViolation refuses a Sales Invoice Void dated before the Void of a Credit Note, naming
+// with it the payments that stand in the way too: a refusal keeps one violation per code and field.
+func voidedReductionsViolation(payments []finance.VoidedPayment, notes []store.ListCreditNoteVoidsAfterOfSalesInvoiceRow, voidDate time.Time) finance.PostingViolation {
+	type voided struct {
+		name string
+		date time.Time
+	}
+	documents := make([]voided, 0, len(payments)+len(notes))
+	for _, p := range payments {
+		documents = append(documents, voided{customerPaymentsSettling.Kind + " " + p.Number, p.VoidDate})
+	}
+	for _, n := range notes {
+		documents = append(documents, voided{"Nota Kredit " + n.Number, n.VoidDate})
+	}
+	slices.SortStableFunc(documents, func(a, b voided) int { return a.date.Compare(b.date) })
+	named := make([]string, 0, len(documents))
+	for _, d := range documents {
+		named = append(named, d.name+" dibatalkan "+d.date.Format(time.DateOnly))
+	}
+	return finance.PostingViolation{
+		Code: finance.PostingDocumentSettled, Field: "void_date",
+		Message: fmt.Sprintf("tanggal void Faktur Penjualan %s lebih awal daripada void dokumen yang menguranginya (%s); pakai tanggal %s atau sesudahnya",
+			voidDate.Format(time.DateOnly), strings.Join(named, ", "), documents[len(documents)-1].date.Format(time.DateOnly)),
+	}
 }
 
 // checkOpeningReceivableVoid refuses to void an Opening Receivable of which a POSTED Customer

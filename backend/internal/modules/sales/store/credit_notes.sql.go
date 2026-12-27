@@ -486,6 +486,44 @@ func (q *Queries) ListCreditNoteLines(ctx context.Context, creditNoteID uuid.UUI
 	return items, nil
 }
 
+const listCreditNoteVoidsAfterOfSalesInvoice = `-- name: ListCreditNoteVoidsAfterOfSalesInvoice :many
+SELECT n.number::text AS number, n.void_date::date AS void_date
+FROM sls_credit_notes n
+WHERE n.status = 'VOIDED' AND n.sales_invoice_id = $1 AND n.void_date > $2
+ORDER BY n.void_date, n.number
+`
+
+type ListCreditNoteVoidsAfterOfSalesInvoiceParams struct {
+	SalesInvoiceID uuid.UUID
+	VoidDate       *time.Time
+}
+
+type ListCreditNoteVoidsAfterOfSalesInvoiceRow struct {
+	Number   string
+	VoidDate time.Time
+}
+
+// The VOIDED Credit Notes of a Sales Invoice that were voided after void_date, with that date.
+func (q *Queries) ListCreditNoteVoidsAfterOfSalesInvoice(ctx context.Context, arg ListCreditNoteVoidsAfterOfSalesInvoiceParams) ([]ListCreditNoteVoidsAfterOfSalesInvoiceRow, error) {
+	rows, err := q.db.Query(ctx, listCreditNoteVoidsAfterOfSalesInvoice, arg.SalesInvoiceID, arg.VoidDate)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCreditNoteVoidsAfterOfSalesInvoiceRow
+	for rows.Next() {
+		var i ListCreditNoteVoidsAfterOfSalesInvoiceRow
+		if err := rows.Scan(&i.Number, &i.VoidDate); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCreditNotes = `-- name: ListCreditNotes :many
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number,
        n.customer_id, c.code AS customer_code, c.name AS customer_name,
