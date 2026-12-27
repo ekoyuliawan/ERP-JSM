@@ -21,6 +21,11 @@ const documentNotFound = (label: string) =>
 const documentNotPrintable = (label: string) =>
   `Hanya ${label} yang sudah diposting atau dibatalkan yang dapat dicetak.`;
 
+/** A Termin written short, the same wherever a document shows the one it froze. */
+const paymentTermNet = (days: number) => `Net ${String(days)}`;
+const paymentTermDiscount = (percent: string, days: number, net: number) =>
+  `${percent}/${String(days)} n/${String(net)}`;
+
 export const messages = {
   appName,
   auth: {
@@ -1340,9 +1345,8 @@ export const messages = {
     notesLabel: 'Catatan',
     currencyLabel: 'Mata uang',
     currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
-    paymentTermNet: (days: number) => `Net ${String(days)}`,
-    paymentTermDiscount: (percent: string, days: number, net: number) =>
-      `${percent}/${String(days)} n/${String(net)}`,
+    paymentTermNet,
+    paymentTermDiscount,
     descriptionLabel: 'Keterangan',
     accountLabel: 'Akun',
     quantityLabel: 'Kuantitas',
@@ -1445,9 +1449,8 @@ export const messages = {
     overdueBy: (days: number) => `lewat ${String(days)} hari`,
     paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
     paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
-    paymentTermNet: (days: number) => `Net ${String(days)}`,
-    paymentTermDiscount: (percent: string, days: number, net: number) =>
-      `${percent}/${String(days)} n/${String(net)}`,
+    paymentTermNet,
+    paymentTermDiscount,
     taxInvoiceMissing: 'Belum dicatat',
     invoiceDateFromLabel: 'Tanggal faktur dari',
     invoiceDateToLabel: 'Tanggal faktur sampai',

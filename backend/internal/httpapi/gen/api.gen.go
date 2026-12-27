@@ -5969,7 +5969,7 @@ type ServerInterface interface {
 	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
 	// (PUT /api/v1/accounts/{accountId})
 	UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID)
-	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu
+	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
 	// (GET /api/v1/ap-bills)
 	ListAPBills(w http.ResponseWriter, r *http.Request, params ListAPBillsParams)
 	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
@@ -6553,7 +6553,7 @@ func (_ Unimplemented) UpdateAccount(w http.ResponseWriter, r *http.Request, acc
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu
+// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
 // (GET /api/v1/ap-bills)
 func (_ Unimplemented) ListAPBills(w http.ResponseWriter, r *http.Request, params ListAPBillsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -31952,7 +31952,7 @@ type StrictServerInterface interface {
 	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
 	// (PUT /api/v1/accounts/{accountId})
 	UpdateAccount(ctx context.Context, request UpdateAccountRequestObject) (UpdateAccountResponseObject, error)
-	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu
+	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
 	// (GET /api/v1/ap-bills)
 	ListAPBills(ctx context.Context, request ListAPBillsRequestObject) (ListAPBillsResponseObject, error)
 	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx

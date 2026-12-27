@@ -51,6 +51,7 @@ function chosenVendor(options: APBillFormOptions, saved: APBill | undefined, ven
   const known = offered ?? held;
   return {
     offered,
+    known,
     // Unknown counts as having an NPWP, so nothing is doubled before a Vendor is chosen.
     hasNpwp: known === undefined || known.npwp !== undefined,
     isPkp: known?.is_pkp ?? true,
@@ -59,7 +60,8 @@ function chosenVendor(options: APBillFormOptions, saved: APBill | undefined, ven
 
 function BillHeader({ form, options, saved, idPrefix }: PartProps) {
   const { control, getValues, setValue, trigger } = form;
-  const vendorOf = (id: string) => chosenVendor(options, saved, id).offered;
+  // A Draf's Vendor no longer offered still says which Termin filled its Jatuh tempo.
+  const vendorOf = (id: string) => chosenVendor(options, saved, id).known;
   // What the form filled in by itself; it starts from what the dates hold when the form opens.
   const filled = useRef({
     posting_date: getValues('bill_date'),
@@ -77,8 +79,9 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
       setValue('due_date', next.changes.due_date, change);
     }
   };
-  const number = useWatch({ control, name: 'vendor_bill_number' });
-  const duplicates = number === saved?.vendor_bill_number ? saved.duplicates : [];
+  const [vendorId, number] = useWatch({ control, name: ['vendor_id', 'vendor_bill_number'] });
+  const duplicates =
+    vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
   return (
     <HeaderFields>
       <Col span={12}>

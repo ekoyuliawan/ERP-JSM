@@ -10,6 +10,7 @@ import (
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // cashMovementDocument is a Kas Keluar or Kas Masuk, by kind, as a Source Document of the
@@ -110,12 +111,12 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 		sides[i] = sideAmount{Side: side, Amount: l.Amount}
 		if owner, owned := owners[l.AccountID]; owned {
 			violations = append(violations, PostingViolation{
-				Field:   lineField(i, "account_id"),
+				Field:   LineField(i, "account_id"),
 				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.AccountCode, owner),
 			})
 		}
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: l.AccountID, Side: side, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: textOf(l.Description),
+			AccountID: l.AccountID, Side: side, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Description),
 		})
 	}
 	net := netCashTotal(kind.defaultSide, sides)
@@ -140,7 +141,7 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 		violations = append(violations, overdrawn...)
 	}
 
-	counterparty := textOf(header.Counterparty)
+	counterparty := db.TextOf(header.Counterparty)
 	check := DocumentCheck{
 		Journal: request, Violations: violations, JournalIncomplete: incomplete,
 		Describe: func(number string) string { return kind.description(number, counterparty) },

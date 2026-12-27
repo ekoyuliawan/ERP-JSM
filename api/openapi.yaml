@@ -1995,7 +1995,7 @@ paths:
   /api/v1/ap-bills:
     get:
       operationId: listAPBills
-      summary: Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu
+      summary: Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
       x-required-permission: ap_bill.read
       parameters:
         - $ref: "#/components/parameters/Page"

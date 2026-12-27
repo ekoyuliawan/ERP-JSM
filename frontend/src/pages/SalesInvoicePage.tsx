@@ -31,6 +31,7 @@ import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
+import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
@@ -199,15 +200,6 @@ function Countdown({ due }: { due: string }) {
   return days === 0 ? text.dueToday : text.dueIn(days);
 }
 
-/** "Net 30", or with its discount for paying early "2/10 n/30". */
-function termText({ net_days, discount_percent, discount_days }: PaymentTerm): string {
-  return discount_percent === undefined || discount_days === undefined
-    ? text.paymentTermNet(net_days)
-    : text.paymentTermDiscount(formatQuantity(discount_percent), discount_days, net_days);
-}
-
-type PaymentTerm = NonNullable<SalesInvoice['payment_term']>;
-
 /** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */
 function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
   const billed = invoice.billed_customer;
@@ -215,7 +207,10 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
     { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
     {
       label: messages.customers.paymentTermLabel,
-      value: invoice.payment_term === undefined ? undefined : termText(invoice.payment_term),
+      value:
+        invoice.payment_term === undefined
+          ? undefined
+          : paymentTermName(invoice.payment_term, text),
     },
     { label: text.customerReferenceLabel, value: invoice.customer_reference },
     ...closingFacts(text, salesInvoices.label, invoice),

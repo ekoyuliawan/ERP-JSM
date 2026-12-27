@@ -20,6 +20,7 @@ import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
+import { paymentTermName } from '../lib/paymentTermName';
 import { apBills } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
@@ -93,15 +94,6 @@ function Duplicates({ bill }: { bill: APBill }) {
   );
 }
 
-/** "Net 30", or with its discount for paying early "2/10 n/30". */
-function termText({ net_days, discount_percent, discount_days }: PaymentTerm): string {
-  return discount_percent === undefined || discount_days === undefined
-    ? text.paymentTermNet(net_days)
-    : text.paymentTermDiscount(formatQuantity(discount_percent), discount_days, net_days);
-}
-
-type PaymentTerm = APBill['billed_vendor']['payment_term'];
-
 /** The bill as a document: who it is from, its own dates and number, lines, and totals. */
 function BillSheet({ bill }: { bill: APBill }) {
   const vendor = bill.billed_vendor;
@@ -109,7 +101,10 @@ function BillSheet({ bill }: { bill: APBill }) {
     { label: text.billNumberLabel, value: bill.vendor_bill_number },
     { label: text.billDateLabel, value: formatDate(bill.bill_date) },
     { label: text.postingDateLabel, value: formatDate(bill.posting_date) },
-    { label: messages.customers.paymentTermLabel, value: termText(vendor.payment_term) },
+    {
+      label: messages.customers.paymentTermLabel,
+      value: paymentTermName(vendor.payment_term, text),
+    },
     ...closingFacts(text, apBills.label, bill),
   ];
   return (

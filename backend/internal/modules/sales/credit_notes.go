@@ -423,12 +423,12 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 	return CreditNote{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 		Customer:         CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		SalesInvoice:     CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
+		SalesInvoice:     CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
 		DocumentDate:     row.DocumentDate,
 		Reason:           row.Reason,
-		BuyerNoteNumber:  textOf(row.BuyerNoteNumber),
+		BuyerNoteNumber:  db.TextOf(row.BuyerNoteNumber),
 		BuyerNoteDate:    row.BuyerNoteDate,
-		Notes:            textOf(row.Notes),
+		Notes:            db.TextOf(row.Notes),
 		Currency:         currency,
 		ExchangeRate:     row.ExchangeRate,
 		Lines:            lines,
@@ -521,7 +521,7 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 		items = append(items, CreditNoteSummary{
 			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: textOf(row.InvoiceNumber)},
+			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber)},
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
 		})
 	}

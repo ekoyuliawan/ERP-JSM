@@ -916,7 +916,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Daftar Tagihan Vendor berhalaman, tanggal tagihan terbaru lebih dulu */
+    /** Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu */
     get: operations['listAPBills'];
     put?: never;
     /**

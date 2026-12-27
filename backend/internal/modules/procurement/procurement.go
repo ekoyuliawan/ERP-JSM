@@ -30,7 +30,7 @@ type Service interface {
 	// AllVendors lists every Vendor, active or not, ordered by code.
 	AllVendors(ctx context.Context) ([]VendorRef, error)
 
-	// APBills lists the AP Bills matching filter, newest bill date first, one page at a time.
+	// APBills lists the AP Bills matching filter, newest posting date first, one page at a time.
 	APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error)
 	// APBill reads one AP Bill with its lines.
 	APBill(ctx context.Context, id uuid.UUID) (APBill, error)

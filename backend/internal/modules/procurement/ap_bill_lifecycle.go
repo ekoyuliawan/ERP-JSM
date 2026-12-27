@@ -148,7 +148,7 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 			return finance.DocumentCheck{}, err
 		}
 	} else if header.VendorIsPkp != nil {
-		isPKP, name = *header.VendorIsPkp, textOf(header.VendorName)
+		isPKP, name = *header.VendorIsPkp, db.TextOf(header.VendorName)
 	}
 
 	var violations []finance.PostingViolation
@@ -293,7 +293,7 @@ func (c billChecker) refusedLines(
 	}
 	var violations []finance.PostingViolation
 	refuse := func(i int, field, message string) {
-		violations = append(violations, finance.PostingViolation{Field: lineField(i, field), Message: message})
+		violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, field), Message: message})
 	}
 	for i, l := range lines {
 		account := accounts[l.AccountID]
@@ -351,7 +351,7 @@ func billJournal(header store.GetAPBillRow, lines []store.ListAPBillLinesRow, wi
 		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			AccountID: l.AccountID, Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
-			Fields: finance.JournalLineFields{Account: lineField(i, "account_id"), CostCenter: lineField(i, "cost_center_id")},
+			Fields: finance.JournalLineFields{Account: finance.LineField(i, "account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}
 	mapped := func(code finance.AccountMappingCode, side finance.JournalSide, amount decimal.Decimal, memo string) {

@@ -14,6 +14,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // JournalSourceCreditNote is the kind a Credit Note registers with the finance lifecycle, and the
@@ -154,7 +155,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	owed := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
-		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", textOf(header.InvoiceNumber))})
+		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", db.TextOf(header.InvoiceNumber))})
 	default:
 		if stage == finance.CheckPost {
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)
@@ -173,7 +174,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	for i, l := range lines {
 		if l.Amount.GreaterThan(left[l.SalesInvoiceLineID]) {
 			violations = append(violations, finance.PostingViolation{
-				Code: finance.PostingCreditNoteLineExceeded, Field: lineField(i, "amount"),
+				Code: finance.PostingCreditNoteLineExceeded, Field: finance.LineField(i, "amount"),
 				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", l.Amount, l.InvoiceLineNo, left[l.SalesInvoiceLineID]),
 			})
 		}
@@ -187,7 +188,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		Violations:        violations,
 		JournalIncomplete: incomplete,
 		Describe: func(number string) string {
-			return fmt.Sprintf("Nota Kredit %s atas %s - %s", number, textOf(header.InvoiceNumber), textOf(header.BilledName))
+			return fmt.Sprintf("Nota Kredit %s atas %s - %s", number, db.TextOf(header.InvoiceNumber), db.TextOf(header.BilledName))
 		},
 	}
 	if stage == finance.CheckPost {
@@ -360,7 +361,7 @@ func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNo
 	for i, l := range lines {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			AccountID: l.RevenueAccountID, Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
-			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
+			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}
 	if header.TotalPpn.IsPositive() {

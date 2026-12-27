@@ -293,7 +293,7 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines)), totals: priced.Totals}
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
-		at := func(field string) string { return lineField(i, field) }
+		at := func(field string) string { return finance.LineField(i, field) }
 		if l.Description == "" {
 			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
 		} else {
@@ -393,43 +393,35 @@ func (s *service) lockBillLineRefs(ctx context.Context, tx pgx.Tx, lines []APBil
 	return refs, nil
 }
 
-// lineField names field of the bill line at index i, e.g. "lines.2.account_id".
-func lineField(i int, field string) string {
-	return fmt.Sprintf("lines.%d.%s", i, field)
-}
-
 func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 	var (
 		row        store.GetAPBillRow
 		rows       []store.ListAPBillLinesRow
 		duplicates []store.ListAPBillsOfVendorNumberRow
-		trail      finance.DocumentTrail
 	)
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "ap bill", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
+		var none finance.DocumentTrailRecord
 		q := s.q.WithTx(tx)
 		var err error
 		row, err = q.GetAPBill(ctx, id)
 		if errors.Is(err, pgx.ErrNoRows) {
-			return ErrAPBillNotFound
+			return none, ErrAPBillNotFound
 		}
 		if err != nil {
-			return fmt.Errorf("read ap bill: %w", err)
+			return none, fmt.Errorf("read ap bill: %w", err)
 		}
 		if rows, err = billLines(ctx, q, id); err != nil {
-			return err
+			return none, err
 		}
 		if row.Status == string(finance.DocumentDraft) {
 			duplicates, err = q.ListAPBillsOfVendorNumber(ctx, store.ListAPBillsOfVendorNumberParams{
 				VendorID: row.VendorID, VendorBillNumber: row.VendorBillNumber, ExcludedID: id,
 			})
 			if err != nil {
-				return fmt.Errorf("read the bills with the same number: %w", err)
+				return none, fmt.Errorf("read the bills with the same number: %w", err)
 			}
 		}
-		if trail, err = s.finance.DocumentTrail(ctx, tx, apBillTrailRecord(row)); err != nil {
-			return fmt.Errorf("read ap bill trail: %w", err)
-		}
-		return nil
+		return apBillTrailRecord(row), nil
 	})
 	if err != nil {
 		return APBill{}, err
@@ -467,7 +459,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		BillDate:         row.BillDate,
 		PostingDate:      row.PostingDate,
 		DueDate:          row.DueDate,
-		Notes:            textOf(row.Notes),
+		Notes:            db.TextOf(row.Notes),
 		Currency:         currency,
 		ExchangeRate:     row.ExchangeRate,
 		Lines:            lines,
@@ -597,14 +589,6 @@ func apBillTrailRecord(row store.GetAPBillRow) finance.DocumentTrailRecord {
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
 	}
-}
-
-// textOf is the text of a nullable column, "" for NULL.
-func textOf(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // BillableVendor is a Vendor a bill form may choose, with what the form works a bill out from.

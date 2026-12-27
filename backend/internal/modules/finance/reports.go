@@ -296,7 +296,7 @@ func (s *service) ledgerLines(ctx context.Context, opening decimal.Decimal, rows
 		line := GeneralLedgerLine{
 			EntryDate: row.EntryDate, SourceType: JournalSourceType(row.SourceType), SourceID: row.SourceID,
 			SourceNumber: row.SourceNumber, Kind: JournalEntryKind(row.EntryKind), Description: row.Description,
-			Memo: textOf(row.Memo), Side: JournalSide(row.Side), Amount: row.Amount, Balance: balanceOf(opening.Add(row.MovementToDate)),
+			Memo: db.TextOf(row.Memo), Side: JournalSide(row.Side), Amount: row.Amount, Balance: balanceOf(opening.Add(row.MovementToDate)),
 		}
 		if row.CostCenterID != nil {
 			ref := costCenters[*row.CostCenterID]

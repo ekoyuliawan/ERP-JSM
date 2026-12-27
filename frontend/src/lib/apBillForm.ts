@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { APBill, APBillFormOptions, APBillInput, BillableVendor } from './api/client';
+import type { APBill, APBillFormOptions, APBillInput } from './api/client';
 import { addDays, isBefore, isDate, requiredDate } from './dates';
 import {
   documentFields,
@@ -160,11 +160,13 @@ export function apBillInput(values: APBillValues): APBillInput {
   };
 }
 
+/** What of a Vendor says when its bills fall due. */
+interface DueTerm {
+  payment_term: { net_days: number };
+}
+
 /** The Jatuh tempo the Vendor's Termin gives a bill of `billDate`; unknown until both are known. */
-export function termDueDate(
-  vendor: BillableVendor | undefined,
-  billDate: string,
-): string | undefined {
+export function termDueDate(vendor: DueTerm | undefined, billDate: string): string | undefined {
   return vendor === undefined || !isDate(billDate)
     ? undefined
     : addDays(billDate, vendor.payment_term.net_days);
@@ -185,7 +187,7 @@ export interface FilledDates {
  */
 export function followBillDates(
   current: Pick<APBillValues, 'bill_date' | 'posting_date' | 'due_date'>,
-  vendor: BillableVendor | undefined,
+  vendor: DueTerm | undefined,
   filled: FilledDates,
 ): { changes: Partial<FilledDates>; filled: FilledDates } {
   const next: FilledDates = { ...filled };

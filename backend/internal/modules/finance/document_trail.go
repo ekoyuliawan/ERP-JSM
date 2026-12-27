@@ -7,8 +7,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // DocumentTrail is the Document Trail of a Source Document (GLOSSARY): who created, last changed,
@@ -55,6 +57,26 @@ type DocumentTrailRecord struct {
 	ReversalJournalEntryID *uuid.UUID
 }
 
+// ReadWithTrail reads a Source Document in one snapshot, so its header, its lines and its Document
+// Trail are of the same save: read fills the document inside tx and answers the record of its
+// Document Trail, which ledger resolves in the same snapshot. what names the document in an error.
+func ReadWithTrail(
+	ctx context.Context, pool *pgxpool.Pool, ledger Service, what string, read func(tx pgx.Tx) (DocumentTrailRecord, error),
+) (DocumentTrail, error) {
+	var trail DocumentTrail
+	err := db.ReadSnapshot(ctx, pool, func(tx pgx.Tx) error {
+		record, err := read(tx)
+		if err != nil {
+			return err
+		}
+		if trail, err = ledger.DocumentTrail(ctx, tx, record); err != nil {
+			return fmt.Errorf("read %s trail: %w", what, err)
+		}
+		return nil
+	})
+	return trail, err
+}
+
 func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentTrailRecord) (DocumentTrail, error) {
 	userIDs := []uuid.UUID{record.CreatedByUserID, record.UpdatedByUserID}
 	for _, id := range []*uuid.UUID{record.SubmittedByUserID, record.PostedByUserID, record.VoidedByUserID} {
@@ -78,7 +100,7 @@ func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentT
 		VoidedAt:    record.VoidedAt,
 		VoidedBy:    userRefOf(users, record.VoidedByUserID),
 		VoidDate:    record.VoidDate,
-		VoidReason:  textOf(record.VoidReason),
+		VoidReason:  db.TextOf(record.VoidReason),
 	}
 	if trail.JournalEntry, err = s.optionalJournalEntryIn(ctx, tx, record.JournalEntryID); err != nil {
 		return DocumentTrail{}, err

@@ -183,6 +183,21 @@ describe('Form Tagihan Vendor', () => {
     });
   });
 
+  it('menghitung ulang jatuh tempo Draf yang Vendornya sudah nonaktif saat Vendor diganti', async () => {
+    const draft = apBill.draft({
+      vendor: { id: '0190f1d2-0000-7000-8000-0000000c0103', code: 'LAMA', name: 'PT Lama' },
+    });
+    server.use(signedInAs(admin), serveOptions, serveBill(draft));
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    expect(dateInput(text.dueDateLabel)).toHaveValue('9 Apr 2026');
+
+    await chooseVendor(user, person);
+
+    expect(dateInput(text.dueDateLabel)).toHaveValue('24 Mar 2026');
+  });
+
   it('menaruh penolakan server pada barisnya dan memperingatkan nomor tagihan yang sudah ada', async () => {
     const draft = apBill.draft({
       duplicates: [
@@ -215,6 +230,10 @@ describe('Form Tagihan Vendor', () => {
     renderApp(`/purchasing/bills/${draft.id}/edit`);
 
     expect(await screen.findByText(text.duplicateTitle)).toBeInTheDocument();
+    // Another Vendor's bills of that number are not these.
+    await chooseVendor(user, person);
+    expect(screen.queryByText(text.duplicateTitle)).not.toBeInTheDocument();
+    await chooseVendor(user, mitra);
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(rejected.message)).toBeInTheDocument();

@@ -426,8 +426,8 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		Customer:          CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		InvoiceDate:       row.InvoiceDate,
 		DueDate:           row.DueDate,
-		CustomerReference: textOf(row.CustomerReference),
-		Notes:             textOf(row.Notes),
+		CustomerReference: db.TextOf(row.CustomerReference),
+		Notes:             db.TextOf(row.Notes),
 		Currency:          currency,
 		ExchangeRate:      row.ExchangeRate,
 		Lines:             lines,
@@ -507,14 +507,6 @@ func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvo
 		lines = append(lines, l)
 	}
 	return lines, nil
-}
-
-// textOf is the text of a nullable column, "" for NULL.
-func textOf(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // InvoiceCustomer is a Customer a Sales Invoice may still choose, with the Payment Term its due
@@ -765,7 +757,7 @@ func billedCustomerOf(row store.GetSalesInvoiceRow) *BilledCustomer {
 	if row.BilledName == nil {
 		return nil
 	}
-	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: textOf(row.BilledAddress)}
+	return &BilledCustomer{Name: *row.BilledName, NPWP: row.BilledNpwp, NITKU: row.BilledNitku, BillingAddress: db.TextOf(row.BilledAddress)}
 }
 
 func invoiceTrailRecord(row store.GetSalesInvoiceRow) finance.DocumentTrailRecord {

@@ -520,7 +520,7 @@ func (s *service) reconciliationCandidates(ctx context.Context, q *store.Queries
 	for _, r := range rows {
 		lines = append(lines, ReconciliationLine{
 			ID: r.ID, EntryDate: r.EntryDate, SourceType: r.SourceType, SourceNumber: r.SourceNumber,
-			Description: r.Description, Memo: textOf(r.Memo), Side: JournalSide(r.Side), Amount: r.AmountBase, IsTicked: r.IsTicked,
+			Description: r.Description, Memo: db.TextOf(r.Memo), Side: JournalSide(r.Side), Amount: r.AmountBase, IsTicked: r.IsTicked,
 		})
 	}
 	return lines, nil
@@ -590,7 +590,7 @@ func (s *service) readBankReconciliation(ctx context.Context, id uuid.UUID) (Ban
 			for _, r := range kept {
 				lines = append(lines, ReconciliationLine{
 					ID: r.ID, EntryDate: r.EntryDate, SourceType: r.SourceType, SourceNumber: r.SourceNumber,
-					Description: r.Description, Memo: textOf(r.Memo), Side: JournalSide(r.Side), Amount: r.AmountBase, IsTicked: r.IsTicked,
+					Description: r.Description, Memo: db.TextOf(r.Memo), Side: JournalSide(r.Side), Amount: r.AmountBase, IsTicked: r.IsTicked,
 				})
 			}
 			figures = reconciliationFigures{book: header.BookBalance.Decimal, receipts: header.ReceiptsInTransit.Decimal, payments: header.PaymentsInTransit.Decimal}

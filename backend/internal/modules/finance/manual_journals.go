@@ -225,7 +225,7 @@ func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (Jour
 	for _, row := range rows {
 		request.Lines = append(request.Lines, JournalRequestLine{
 			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: row.Amount,
-			CostCenterID: row.CostCenterID, Memo: textOf(row.Memo),
+			CostCenterID: row.CostCenterID, Memo: db.TextOf(row.Memo),
 		})
 	}
 	return request, header.Description, nil
@@ -257,13 +257,6 @@ func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lin
 		}
 	}
 	return nil
-}
-
-func textOf(s *string) string {
-	if s == nil {
-		return ""
-	}
-	return *s
 }
 
 // checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading
@@ -426,7 +419,7 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		Number:            row.Number,
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
-		ExternalReference: textOf(row.ExternalReference),
+		ExternalReference: db.TextOf(row.ExternalReference),
 		Status:            DocumentStatus(row.Status),
 		Currency:          currency,
 		ExchangeRate:      row.ExchangeRate,
@@ -440,7 +433,7 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 			AccountType: AccountType(l.AccountType),
 			Side:        JournalSide(l.Side),
 			Amount:      l.Amount,
-			Memo:        textOf(l.Memo),
+			Memo:        db.TextOf(l.Memo),
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]
@@ -514,7 +507,7 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 		Number:            row.Number,
 		JournalDate:       row.JournalDate,
 		Description:       row.Description,
-		ExternalReference: textOf(row.ExternalReference),
+		ExternalReference: db.TextOf(row.ExternalReference),
 		Status:            DocumentStatus(row.Status),
 		Currency:          currency,
 		TotalDebit:        row.TotalDebit,
