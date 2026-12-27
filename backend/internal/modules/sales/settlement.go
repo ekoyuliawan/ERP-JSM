@@ -67,7 +67,8 @@ var customerPaymentsSettling = finance.SettlingPayments{
 
 // checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled or a POSTED
 // Credit Note cancelled part of, or on a date before the Void of a payment that settled it or of a
-// Credit Note over it, one that took nothing off it included. The lifecycle holds the invoice FOR UPDATE, which a payment or Credit Note posting waits for.
+// Credit Note over it, one that took nothing off it included. The lifecycle holds the invoice FOR
+// UPDATE, which a payment or Credit Note posting waits for.
 func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	numbers, err := q.WithTx(tx).ListPostedPaymentNumbersOfSalesInvoice(ctx, &id)
 	if err != nil {
