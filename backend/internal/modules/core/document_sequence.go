@@ -39,6 +39,9 @@ const (
 	DocumentTypeCustomerRefund DocumentType = "CUSTOMER_REFUND"
 	// DocumentTypeAPBill is numbered by a global sequence of its own, counted again every month.
 	DocumentTypeAPBill DocumentType = "AP_BILL"
+	// DocumentTypeVendorDeposit is numbered by a global sequence of its own, counted again every
+	// month.
+	DocumentTypeVendorDeposit DocumentType = "VENDOR_DEPOSIT"
 	// DocumentTypeVendorPayment is numbered per Cash Account (ScopedNumbering), not globally.
 	DocumentTypeVendorPayment DocumentType = "VENDOR_PAYMENT"
 	// DocumentTypeOpeningPayable is numbered globally and counted again each year.

@@ -2384,6 +2384,389 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits:
+    get:
+      operationId: listVendorDeposits
+      summary: Daftar Uang Muka Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+      x-required-permission: vendor_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: vendor_id
+          in: query
+          description: Hanya Uang Muka Vendor Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: posting_date_from
+          in: query
+          description: Tanggal pembukuan paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: posting_date_to
+          in: query
+          description: Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Satu halaman Uang Muka Vendor beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBillPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createVendorDeposit
+      summary: Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Mata uangnya Base Currency dengan kurs 1. Satu nilai, tanpa baris: DPP Nilai Lain, PPN, dan PPh 23
+        (dua kali tarif untuk Vendor tanpa NPWP) dihitung server. Kode Pajak ber-PPN ditolak bagi Vendor
+        bukan PKP. No. tagihan Vendor yang sama dengan Draf lain, juga Draf Tagihan Vendor, diterima dan
+        hanya diperingatkan. Error memakai field `description`, `amount`, `tax_code_id`, `ppn_amount`,
+        `pph23_amount`.
+      x-required-permission: vendor_deposit.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VendorDepositInput"
+      responses:
+        "201":
+          description: Uang Muka Vendor DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits/form-options:
+    get:
+      operationId: getVendorDepositFormOptions
+      summary: Pilihan untuk form Uang Muka Vendor (mata uang, Vendor, Kode Pajak)
+      x-required-permission: vendor_deposit.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Uang Muka Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDepositFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/vendor-deposits/filter-options:
+    get:
+      operationId: getVendorDepositFilterOptions
+      summary: Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
+      x-required-permission: vendor_deposit.read
+      responses:
+        "200":
+          description: Pilihan filter daftar Uang Muka Vendor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/APBillFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/vendor-deposits/{vendorDepositId}:
+    get:
+      operationId: getVendorDeposit
+      summary: Detail satu Uang Muka Vendor beserta pajaknya
+      x-required-permission: vendor_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateVendorDeposit
+      summary: Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
+      x-required-permission: vendor_deposit.create
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateVendorDepositRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteVendorDeposit
+      summary: Menghapus Uang Muka Vendor DRAFT, dengan optimistic locking
+      x-required-permission: vendor_deposit.create
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Uang Muka Vendor yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Uang Muka Vendor sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits/{vendorDepositId}/submit:
+    post:
+      operationId: submitVendorDeposit
+      summary: Mengajukan Uang Muka Vendor DRAFT untuk diperiksa
+      description: >
+        Sama seperti Tagihan Vendor: PPh 23 dihitung ulang, Vendor dan Termin dibekukan, lalu diperiksa
+        Vendor aktif, Kode Pajak, nominal > 0, No. tagihan Vendor belum dipakai dokumen Pembelian yang
+        diajukan atau diposting, pemetaan yang dibutuhkan (Uang Muka Pembelian, Utang Usaha, dan PPN
+        Masukan atau Utang PPh 23 bila bernilai), dan seluruh aturan Posting Engine.
+      x-required-permission: vendor_deposit.submit
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-deposits/{vendorDepositId}/post:
+    post:
+      operationId: postVendorDeposit
+      summary: Memposting Uang Muka Vendor SUBMITTED ke buku besar
+      description: >
+        Uang muka mendapat nomor `UMV/{YYYY}/{MM}/{SEQ:4}` menurut tanggal pembukuan, lalu Entri Jurnal
+        pada tanggal pembukuan: Debit Uang Muka Pembelian (ditambah PPN bila tidak dikreditkan), Debit PPN
+        Masukan, Kredit Utang PPh 23, Kredit Utang Usaha sebesar Utang ke Vendor.
+      x-required-permission: vendor_deposit.post
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-deposits/{vendorDepositId}/void:
+    post:
+      operationId: voidVendorDeposit
+      summary: Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
+      description: >
+        Sama seperti Tagihan Vendor: ditolak `DOCUMENT_SETTLED` selama dibayar Pembayaran Vendor POSTED,
+        dan `WITHHOLDING_CERTIFICATE_ISSUED` selama Bukti Potongnya tercatat.
+      x-required-permission: vendor_deposit.void
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-deposits/{vendorDepositId}/tax-invoice:
+    put:
+      operationId: recordVendorDepositTaxInvoice
+      summary: Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Uang Muka Vendor POSTED
+      description: >
+        Sama seperti Tagihan Vendor, dan pemanggil juga harus berizin `vendor_deposit.read`.
+      x-required-permission: vendor_tax_invoice.update
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxInvoiceInput"
+      responses:
+        "200":
+          description: Uang Muka Vendor beserta Faktur Pajak yang kini tercatat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits/{vendorDepositId}/return-to-draft:
+    post:
+      operationId: returnVendorDepositToDraft
+      summary: Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `vendor_deposit.submit` atau `vendor_deposit.post`. Identitas Vendor dan Termin yang dibekukan dilepas.
+      x-required-permission: [vendor_deposit.submit, vendor_deposit.post]
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Vendor yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VendorDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/opening-receivables:
     get:
       operationId: listOpeningReceivables
@@ -4519,7 +4902,8 @@ paths:
       operationId: listVendorWithholdings
       summary: PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
       description: >
-        Satu baris per Tagihan Vendor POSTED yang memotong PPh 23, urut kode Vendor, tanggal
+        Satu baris per Tagihan Vendor POSTED, dan per Uang Muka Vendor POSTED bagi yang juga berizin
+        `vendor_deposit.read`, yang memotong PPh 23, urut kode Vendor, tanggal
         pembukuan, lalu nomor. `total_base` dan `total_pph23` adalah jumlah seluruh baris yang cocok
         dengan filter, bukan hanya halaman ini.
       x-required-permission: ap_bill.read
@@ -4572,7 +4956,7 @@ paths:
       operationId: recordVendorWithholdingCertificate
       summary: Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
       description: >
-        Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum
+        Uang Muka Vendor hanya dikenai pemanggil yang juga berizin `vendor_deposit.read`. Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum
         tercatat, atau semuanya ditolak (422). Selama tercatat, Void tagihannya ditolak. Tidak
         menjurnal dan tidak mengubah `version` tagihan.
       x-required-permission: vendor_withholding_certificate.update
@@ -6671,6 +7055,13 @@ components:
       schema:
         type: string
         format: date
+    VendorDepositId:
+      name: vendorDepositId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     APBillId:
       name: apBillId
       in: path
@@ -6874,6 +7265,11 @@ components:
         - ap_bill.submit
         - ap_bill.post
         - ap_bill.void
+        - vendor_deposit.create
+        - vendor_deposit.read
+        - vendor_deposit.submit
+        - vendor_deposit.post
+        - vendor_deposit.void
         - vendor_payment.create
         - vendor_payment.read
         - vendor_payment.submit
@@ -6983,6 +7379,11 @@ components:
         - PermissionAPBillSubmit
         - PermissionAPBillPost
         - PermissionAPBillVoid
+        - PermissionVendorDepositCreate
+        - PermissionVendorDepositRead
+        - PermissionVendorDepositSubmit
+        - PermissionVendorDepositPost
+        - PermissionVendorDepositVoid
         - PermissionOpeningReceivableCreate
         - PermissionOpeningReceivableRead
         - PermissionOpeningReceivableSubmit
@@ -7146,9 +7547,11 @@ components:
         `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya.
         `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau
         EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor.
+        `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa
+        kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor.
         Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
       type: string
-      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE, PURCHASE_DISCOUNT]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE, PURCHASE_DISCOUNT, PURCHASE_DEPOSIT]
       x-enum-varnames:
         - AccountMappingCodeRetainedEarnings
         - AccountMappingCodeArTrade
@@ -7160,6 +7563,7 @@ components:
         - AccountMappingCodePpnIn
         - AccountMappingCodePpH23Payable
         - AccountMappingCodePurchaseDiscount
+        - AccountMappingCodePurchaseDeposit
     AccountMapping:
       type: object
       additionalProperties: false
@@ -8722,6 +9126,210 @@ components:
             version:
               description: "`version` dari Tagihan Vendor yang sedang diubah"
               type: integer
+    VendorDepositInput:
+      description: >
+        Kepala yang sama dengan Tagihan Vendor dan satu nilai (ADR 0021). Akunnya dari Pemetaan Akun
+        Uang Muka Pembelian.
+      type: object
+      required: [vendor_id, vendor_bill_number, bill_date, posting_date, due_date, description, amount]
+      properties:
+        vendor_id:
+          type: string
+          format: uuid
+        vendor_bill_number:
+          description: Nomor tagihan dari Vendor
+          type: string
+        bill_date:
+          description: Tanggal tagihan Vendor, dasar jatuh tempo
+          type: string
+          format: date
+        posting_date:
+          description: Tanggal pembukuan; tidak lebih awal dari bill_date
+          type: string
+          format: date
+        due_date:
+          description: Tidak boleh lebih awal dari bill_date
+          type: string
+          format: date
+        notes:
+          type: string
+        tax_invoice_number:
+          description: >-
+            Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date,
+            unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat
+            Faktur Pajak
+          type: string
+        tax_invoice_date:
+          description: Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+          type: string
+          format: date
+        description:
+          description: Keterangan
+          type: string
+        amount:
+          description: Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code_id:
+          description: Kosong untuk uang muka tanpa PPN dan PPh 23
+          type: string
+          format: uuid
+        ppn_amount:
+          description: >-
+            PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau
+            lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah.
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          description: >-
+            PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nominal,
+            rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_creditable:
+          description: PPN yang tidak dapat dikreditkan menjadi bagian biaya uang mukanya. Bawaan true.
+          type: boolean
+    UpdateVendorDepositRequest:
+      allOf:
+        - $ref: "#/components/schemas/VendorDepositInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Uang Muka Vendor yang sedang diubah"
+              type: integer
+    VendorDeposit:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - draft_code
+        - status
+        - vendor
+        - vendor_bill_number
+        - bill_date
+        - posting_date
+        - due_date
+        - currency
+        - exchange_rate
+        - description
+        - amount
+        - dpp_amount
+        - ppn_amount
+        - pph23_amount
+        - ppn_computed
+        - pph23_computed
+        - ppn_overridden
+        - pph23_overridden
+        - ppn_creditable
+        - total
+        - net_payable
+        - billed_vendor
+        - duplicates
+        - version
+        - trail
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        vendor_bill_number:
+          type: string
+        bill_date:
+          type: string
+          format: date
+        posting_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          $ref: "#/components/schemas/Decimal6"
+        amount:
+          description: Nominal uang muka sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        description:
+          type: string
+        tax_code:
+          $ref: "#/components/schemas/TaxCodeRef"
+        dpp_amount:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          description: PPh 23 yang dipotong dari Vendor atas uang muka ini
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_computed:
+          description: PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_computed:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_overridden:
+          description: ppn_amount diubah pengguna
+          type: boolean
+        pph23_overridden:
+          type: boolean
+        ppn_creditable:
+          type: boolean
+        total:
+          description: Total tagihan = Nominal + PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_payable:
+          description: Utang ke Vendor = Total tagihan - PPh 23
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        billed_vendor:
+          $ref: "#/components/schemas/BilledVendor"
+        tax_invoice:
+          $ref: "#/components/schemas/TaxInvoice"
+        settlement:
+          description: Sisa dan pembayaran; hanya pada tagihan POSTED
+          allOf:
+            - $ref: "#/components/schemas/APBillSettlement"
+        duplicates:
+          description: Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillRef"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    VendorDepositFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, vendors, tax_codes]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        vendors:
+          description: Vendor aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/BillableVendor"
+        tax_codes:
+          description: Kode Pajak aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceTaxCode"
     APBillLine:
       type: object
       additionalProperties: false
@@ -8828,14 +9436,16 @@ components:
         payment_term:
           $ref: "#/components/schemas/InvoicePaymentTerm"
     APBillRef:
-      description: Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama
+      description: Tagihan Vendor atau Uang Muka Vendor lain, misal yang memakai nomor tagihan yang sama
       type: object
       additionalProperties: false
-      required: [id, draft_code, status]
+      required: [id, kind, draft_code, status]
       properties:
         id:
           type: string
           format: uuid
+        kind:
+          $ref: "#/components/schemas/BillKind"
         draft_code:
           type: string
         number:
@@ -8959,13 +9569,15 @@ components:
     VendorWithholding:
       type: object
       additionalProperties: false
-      required: [ap_bill_id, bill_number, vendor, posting_date, base, pph23]
+      required: [ap_bill_id, kind, bill_number, vendor, posting_date, base, pph23]
       properties:
+        kind:
+          $ref: "#/components/schemas/BillKind"
         ap_bill_id:
           type: string
           format: uuid
         bill_number:
-          description: Nomor resmi Tagihan Vendor
+          description: Nomor resmi Tagihan Vendor atau Uang Muka Vendor
           type: string
         vendor:
           description: Vendor seperti dibekukan pada tagihan
@@ -9063,7 +9675,7 @@ components:
         kind:
           $ref: "#/components/schemas/BillKind"
         id:
-          description: Id Tagihan Vendor, atau id baris Saldo Awal Utang
+          description: Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
           type: string
           format: uuid
         document_id:
@@ -9103,8 +9715,8 @@ components:
     BillKind:
       description: Jenis tagihan terbuka yang dilunasi sebuah alokasi
       type: string
-      enum: [AP_BILL, OPENING_PAYABLE]
-      x-enum-varnames: [BillKindAPBill, BillKindOpeningPayable]
+      enum: [AP_BILL, VENDOR_DEPOSIT, OPENING_PAYABLE]
+      x-enum-varnames: [BillKindAPBill, BillKindVendorDeposit, BillKindOpeningPayable]
     VendorPaymentAllocationInput:
       type: object
       required: [bill_kind, bill_id, cash]
@@ -9112,7 +9724,7 @@ components:
         bill_kind:
           $ref: "#/components/schemas/BillKind"
         bill_id:
-          description: Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
+          description: Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, Uang Muka Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
           type: string
           format: uuid
         cash:
@@ -9309,7 +9921,7 @@ components:
           items:
             $ref: "#/components/schemas/CashMovementCashAccount"
     OpenBill:
-      description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa
+      description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED, Uang Muka Vendor POSTED, atau satu baris Saldo Awal Utang POSTED yang masih bersisa
       type: object
       additionalProperties: false
       required: [kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount]
@@ -9317,11 +9929,11 @@ components:
         kind:
           $ref: "#/components/schemas/BillKind"
         id:
-          description: Id Tagihan Vendor, atau id baris Saldo Awal Utang
+          description: Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
           type: string
           format: uuid
         number:
-          description: Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya
+          description: Nomor resmi Tagihan Vendor atau Uang Muka Vendor, atau nomor Saldo Awal Utang barisnya
           type: string
         vendor_bill_number:
           type: string
@@ -9343,7 +9955,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         discount:
-          description: Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon
+          description: Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon, tanpa diskon, atau bagi Uang Muka Vendor
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     OpenBillPage:
@@ -9490,7 +10102,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/APBillSettlement"
         duplicates:
-          description: Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+          description: Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
           type: array
           items:
             $ref: "#/components/schemas/APBillRef"
@@ -12017,7 +12629,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE, VENDOR_DEPOSIT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice

@@ -1,4 +1,5 @@
-// Package procurement is the Procure-to-Pay module: Vendors, AP Bills, Vendor Payments and Opening Payables
+// Package procurement is the Procure-to-Pay module: Vendors, AP Bills, Vendor Deposits, Vendor Payments and
+// Opening Payables
 // (GLOSSARY: Procurement / P2P). It reaches core and finance only through their Service,
 // and never imports sales.
 package procurement
@@ -30,37 +31,19 @@ type Service interface {
 	// AllVendors lists every Vendor, active or not, ordered by code.
 	AllVendors(ctx context.Context) ([]VendorRef, error)
 
-	// APBills lists the AP Bills matching filter, newest posting date first, one page at a time.
-	APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error)
-	// APBill reads one AP Bill with its lines.
-	APBill(ctx context.Context, id uuid.UUID) (APBill, error)
-	// APBillFormOptions lists what an AP Bill form may choose.
-	APBillFormOptions(ctx context.Context) (APBillFormOptions, error)
-	// CreateAPBill saves a new DRAFT.
-	CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error)
-	// UpdateAPBill replaces a DRAFT at version; finance.ErrVersionConflict otherwise.
-	UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error)
-	// DeleteAPBill deletes a DRAFT at version.
-	DeleteAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitAPBill, ReturnAPBillToDraft, PostAPBill and VoidAPBill move a bill along its Document
-	// Status (finance.SourceDocumentLifecycle).
-	SubmitAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
-	// RecordAPBillTaxInvoice records, or replaces, the Faktur Pajak of a POSTED bill, without
-	// changing its status, version or journal.
-	RecordAPBillTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (APBill, error)
+	// APBills are the Tagihan Vendor, and VendorDeposits the Uang Muka Vendor.
+	APBills() BillDocuments
+	VendorDeposits() BillDocuments
 
-	// VendorWithholdings lists the PPh 23 withheld by POSTED AP Bills, one page at a time, with the
+	// VendorWithholdings lists the PPh 23 withheld by POSTED AP Bills and Vendor Deposits, one page at a time, with the
 	// totals of every match.
 	VendorWithholdings(ctx context.Context, filter VendorWithholdingFilter, page core.Page) (VendorWithholdingPage, error)
 	// AllVendorWithholdings is VendorWithholdings without pages, for the export.
 	AllVendorWithholdings(ctx context.Context, filter VendorWithholdingFilter) (VendorWithholdingPage, error)
 	// RecordVendorWithholding records one Bukti Potong on bills of one Vendor that have none, and
 	// CancelVendorWithholding takes it off again. Neither journals or changes a bill's version.
-	RecordVendorWithholding(ctx context.Context, by uuid.UUID, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error
-	CancelVendorWithholding(ctx context.Context, billIDs []uuid.UUID) error
+	RecordVendorWithholding(ctx context.Context, by uuid.UUID, kinds []BillKind, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error
+	CancelVendorWithholding(ctx context.Context, kinds []BillKind, billIDs []uuid.UUID) error
 
 	// OpeningPayables lists the Opening Payables matching filter, newest first, one page at a time.
 	OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error)

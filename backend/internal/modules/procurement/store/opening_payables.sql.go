@@ -218,9 +218,9 @@ func (q *Queries) InsertOpeningPayableLine(ctx context.Context, arg InsertOpenin
 }
 
 const listAPBillsHoldingNumbers = `-- name: ListAPBillsHoldingNumbers :many
-SELECT vendor_id, lower(vendor_bill_number)::text AS number_key, COALESCE(number, draft_code)::text AS label
+SELECT vendor_id, kind, lower(vendor_bill_number)::text AS number_key, COALESCE(number, draft_code)::text AS label
 FROM prc_ap_bills
-WHERE status IN ('SUBMITTED', 'POSTED') AND kind = 'AP_BILL'
+WHERE status IN ('SUBMITTED', 'POSTED')
   AND vendor_id = ANY($1::uuid[])
   AND lower(vendor_bill_number) IN (SELECT lower(n) FROM unnest($2::text[]) AS n)
 ORDER BY created_at, id
@@ -233,11 +233,12 @@ type ListAPBillsHoldingNumbersParams struct {
 
 type ListAPBillsHoldingNumbersRow struct {
 	VendorID  uuid.UUID
+	Kind      string
 	NumberKey string
 	Label     string
 }
 
-// Tagihan Vendor on their way to the ledger or in it holding one of the bill numbers for one of the
+// Tagihan Vendor and Uang Muka Vendor on their way to the ledger or in it holding one of the bill numbers for one of the
 // Vendors, whatever its case. The caller pairs Vendor and number.
 func (q *Queries) ListAPBillsHoldingNumbers(ctx context.Context, arg ListAPBillsHoldingNumbersParams) ([]ListAPBillsHoldingNumbersRow, error) {
 	rows, err := q.db.Query(ctx, listAPBillsHoldingNumbers, arg.VendorIds, arg.Numbers)
@@ -248,7 +249,12 @@ func (q *Queries) ListAPBillsHoldingNumbers(ctx context.Context, arg ListAPBills
 	var items []ListAPBillsHoldingNumbersRow
 	for rows.Next() {
 		var i ListAPBillsHoldingNumbersRow
-		if err := rows.Scan(&i.VendorID, &i.NumberKey, &i.Label); err != nil {
+		if err := rows.Scan(
+			&i.VendorID,
+			&i.Kind,
+			&i.NumberKey,
+			&i.Label,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

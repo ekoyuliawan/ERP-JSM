@@ -10,9 +10,20 @@ import (
 	"github.com/xuri/excelize/v2"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
 )
+
+// withholdingKinds are the documents whose PPh 23 user may see and record: a Uang Muka Vendor asks
+// for its own read Permission on top of the one of the operation.
+func withholdingKinds(user core.User) []procurement.BillKind {
+	kinds := []procurement.BillKind{procurement.BillKindAPBill}
+	if requireDepositRead(user) == nil {
+		kinds = append(kinds, procurement.BillKindVendorDeposit)
+	}
+	return kinds
+}
 
 func (s *Server) ListVendorWithholdings(ctx context.Context, request gen.ListVendorWithholdingsRequestObject) (gen.ListVendorWithholdingsResponseObject, error) {
 	window, err := pageOf(request.Params.Page, request.Params.PageSize)
@@ -20,7 +31,12 @@ func (s *Server) ListVendorWithholdings(ctx context.Context, request gen.ListVen
 		return nil, err
 	}
 	params := request.Params
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	page, err := s.procurement.VendorWithholdings(ctx, procurement.VendorWithholdingFilter{
+		Kinds:    withholdingKinds(user),
 		VendorID: params.VendorId, Recorded: params.Recorded,
 		PostingDateFrom: dateOf(params.PostingDateFrom), PostingDateTo: dateOf(params.PostingDateTo),
 	}, window)
@@ -30,7 +46,7 @@ func (s *Server) ListVendorWithholdings(ctx context.Context, request gen.ListVen
 	items := make([]gen.VendorWithholding, 0, len(page.Items))
 	for _, w := range page.Items {
 		item := gen.VendorWithholding{
-			ApBillId: w.APBillID, BillNumber: w.BillNumber,
+			ApBillId: w.APBillID, Kind: gen.BillKind(w.Kind), BillNumber: w.BillNumber,
 			Vendor:      gen.VendorRef{Id: w.Vendor.ID, Code: w.Vendor.Code, Name: w.Vendor.Name},
 			Npwp:        w.NPWP,
 			PostingDate: openapi_types.Date{Time: w.PostingDate},
@@ -56,7 +72,7 @@ func (s *Server) RecordVendorWithholdingCertificate(
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	err = s.procurement.RecordVendorWithholding(ctx, user.ID, request.Body.ApBillIds, procurement.VendorWithholdingCertificate{
+	err = s.procurement.RecordVendorWithholding(ctx, user.ID, withholdingKinds(user), request.Body.ApBillIds, procurement.VendorWithholdingCertificate{
 		Number: request.Body.Number, Date: request.Body.Date.Time,
 	})
 	if err != nil {
@@ -68,10 +84,14 @@ func (s *Server) RecordVendorWithholdingCertificate(
 func (s *Server) CancelVendorWithholdingCertificate(
 	ctx context.Context, request gen.CancelVendorWithholdingCertificateRequestObject,
 ) (gen.CancelVendorWithholdingCertificateResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	if err := s.procurement.CancelVendorWithholding(ctx, request.Body.ApBillIds); err != nil {
+	if err := s.procurement.CancelVendorWithholding(ctx, withholdingKinds(user), request.Body.ApBillIds); err != nil {
 		return nil, err
 	}
 	return gen.CancelVendorWithholdingCertificate204Response{}, nil
@@ -113,8 +133,12 @@ func vendorWithholdingPeriod(from, to *time.Time, recorded *bool) string {
 func (s *Server) ExportVendorWithholdings(ctx context.Context, request gen.ExportVendorWithholdingsRequestObject) (gen.ExportVendorWithholdingsResponseObject, error) {
 	params := request.Params
 	from, to := dateOf(params.PostingDateFrom), dateOf(params.PostingDateTo)
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	report, err := s.procurement.AllVendorWithholdings(ctx, procurement.VendorWithholdingFilter{
-		VendorID: params.VendorId, Recorded: params.Recorded, PostingDateFrom: from, PostingDateTo: to,
+		Kinds: withholdingKinds(user), VendorID: params.VendorId, Recorded: params.Recorded, PostingDateFrom: from, PostingDateTo: to,
 	})
 	if err != nil {
 		return nil, err

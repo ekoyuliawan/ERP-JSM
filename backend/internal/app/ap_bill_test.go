@@ -26,7 +26,7 @@ var apBill = sourceDocument{
 	table:        "prc_ap_bills",
 	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
 		t.Helper()
-		bill, err := in.Procurement.CreateAPBill(context.Background(), in.By(), in.apBillDraft(t, date, freshVendorBillNumber()))
+		bill, err := in.Procurement.APBills().Create(context.Background(), in.By(), in.apBillDraft(t, date, freshVendorBillNumber()))
 		if err != nil {
 			t.Fatalf("create ap bill: %v", err)
 		}
@@ -34,15 +34,15 @@ var apBill = sourceDocument{
 	},
 	dateField: "posting_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		bill, err := in.Procurement.APBill(context.Background(), id)
+		bill, err := in.Procurement.APBills().Get(context.Background(), id)
 		return apBillState(bill), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		bill, err := in.Procurement.APBill(context.Background(), id)
+		bill, err := in.Procurement.APBills().Get(context.Background(), id)
 		return bill.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		bill, err := in.Procurement.APBill(context.Background(), id)
+		bill, err := in.Procurement.APBills().Get(context.Background(), id)
 		if err != nil {
 			return err
 		}
@@ -51,11 +51,11 @@ var apBill = sourceDocument{
 			BillDate: date(time.March, 15), PostingDate: date(time.March, 15), DueDate: date(time.April, 14),
 			Lines: []procurement.APBillLineInput{{AccountID: in.Salaries.ID, Description: "Jasa diubah", Quantity: decimal.NewFromInt(2), UnitPrice: decimal.NewFromInt(1000)}},
 		}
-		_, err = in.Procurement.UpdateAPBill(context.Background(), in.By(), id, draft, version)
+		_, err = in.Procurement.APBills().Update(context.Background(), in.By(), id, draft, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Procurement.UpdateAPBill(context.Background(), in.By(), id, procurement.APBillDraft{BillDate: date(time.March, 15)}, version)
+		_, err := in.Procurement.APBills().Update(context.Background(), in.By(), id, procurement.APBillDraft{BillDate: date(time.March, 15)}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -134,7 +134,7 @@ func TestTwoAPBillsOfOneVendorBillNumberSubmittedAtOnceLetOneIn(t *testing.T) {
 	in := newInstance(t)
 	var drafts []documentState
 	for _, number := range []string{"FK-001", "fk-001"} {
-		bill, err := in.Procurement.CreateAPBill(ctx, in.By(), in.apBillDraft(t, date(time.March, 15), number))
+		bill, err := in.Procurement.APBills().Create(ctx, in.By(), in.apBillDraft(t, date(time.March, 15), number))
 		if err != nil {
 			t.Fatalf("create ap bill: %v", err)
 		}

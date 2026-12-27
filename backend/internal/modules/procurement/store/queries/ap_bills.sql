@@ -1,12 +1,18 @@
+-- The Tagihan Vendor and the Uang Muka Vendor share prc_ap_bills, told apart by kind (ADR 0021):
+-- every query on the head of one filters it, so an id of one kind is never served as the other.
+
 -- name: NextAPBillDraftNumber :one
 SELECT nextval('prc_ap_bill_draft_seq')::bigint;
+
+-- name: NextVendorDepositDraftNumber :one
+SELECT nextval('prc_vendor_deposit_draft_seq')::bigint;
 
 -- name: InsertAPBill :one
 INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
                           currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
                           tax_invoice_number, tax_invoice_date, tax_invoice_recorded_at, tax_invoice_recorded_by_user_id,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES ('AP_BILL', @draft_code, @vendor_id, @vendor_bill_number, @bill_date, @posting_date, @due_date, sqlc.narg(notes),
+VALUES (@kind, @draft_code, @vendor_id, @vendor_bill_number, @bill_date, @posting_date, @due_date, sqlc.narg(notes),
         @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
         sqlc.arg(total)::numeric, sqlc.arg(total_pph23)::numeric, sqlc.arg(total_deductions)::numeric,
@@ -43,7 +49,7 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.id = @id AND b.kind = 'AP_BILL';
+WHERE b.id = @id AND b.kind = @kind;
 
 -- name: ListAPBillLines :many
 SELECT ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id, dpp_amount, ppn_amount,
@@ -59,17 +65,18 @@ WHERE ap_bill_id = @ap_bill_id
 ORDER BY line_no;
 
 -- name: ListAPBillsOfVendorNumber :many
--- The other bills of the Vendor that carry the same number, whatever its case, that are not VOIDED.
-SELECT id, draft_code, number, status
+-- The other Tagihan Vendor and Uang Muka Vendor of the Vendor that carry the same number, whatever its
+-- case, that are not VOIDED: the number is unique across both kinds, so this filters neither.
+SELECT id, kind, draft_code, number, status
 FROM prc_ap_bills
 WHERE vendor_id = @vendor_id AND lower(vendor_bill_number) = lower(@vendor_bill_number::text)
-  AND status <> 'VOIDED' AND id <> @excluded_id AND kind = 'AP_BILL'
+  AND status <> 'VOIDED' AND id <> @excluded_id
 ORDER BY created_at, id;
 
 -- name: LockAPBill :one
 SELECT status, version, journal_entry_id
 FROM prc_ap_bills
-WHERE id = @id AND kind = 'AP_BILL'
+WHERE id = @id AND kind = @kind
 FOR UPDATE;
 
 -- name: LockVendorToBill :one
@@ -109,7 +116,7 @@ UPDATE prc_ap_bills SET
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: DeleteAPBillLines :exec
 -- Lines may only be deleted while their bill is a DRAFT (ADR 0003).
@@ -126,7 +133,7 @@ WHERE d.ap_bill_id = b.id AND b.id = @ap_bill_id AND b.status = 'DRAFT';
 -- name: DeleteAPBill :execrows
 -- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
 DELETE FROM prc_ap_bills
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: ListAPBills :many
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
@@ -135,7 +142,7 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = 'AP_BILL'
+WHERE b.kind = @kind
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
   AND (sqlc.narg(posting_date_from)::date IS NULL OR b.posting_date >= sqlc.narg(posting_date_from)::date)
@@ -152,7 +159,7 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- name: CountAPBills :one
 SELECT count(*)
 FROM prc_ap_bills b
-WHERE b.kind = 'AP_BILL'
+WHERE b.kind = @kind
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR b.status = sqlc.narg(status)::text)
   AND (sqlc.narg(posting_date_from)::date IS NULL OR b.posting_date >= sqlc.narg(posting_date_from)::date)
@@ -193,7 +200,7 @@ UPDATE prc_ap_bills SET
     updated_at           = sqlc.arg(now)::timestamptz,
     updated_by_user_id   = sqlc.arg(by)::uuid,
     version              = version + 1
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: ReturnAPBillToDraft :execrows
 -- The frozen Vendor and Payment Term are dropped and taken again on the next submit.
@@ -213,7 +220,7 @@ UPDATE prc_ap_bills SET
     updated_at            = @now,
     updated_by_user_id    = @by,
     version               = version + 1
-WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostAPBill :execrows
 -- The official number and Journal Entry are fixed for good once posted.
@@ -226,7 +233,7 @@ UPDATE prc_ap_bills SET
     updated_at         = sqlc.arg(now)::timestamptz,
     updated_by_user_id = sqlc.arg(by)::uuid,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'SUBMITTED';
 
 -- name: VoidAPBill :execrows
 -- The bill keeps its number and Journal Entry; the reversal undoes it in the ledger.
@@ -240,13 +247,13 @@ UPDATE prc_ap_bills SET
     updated_at                = sqlc.arg(now)::timestamptz,
     updated_by_user_id        = sqlc.arg(by)::uuid,
     version                   = version + 1
-WHERE id = @id AND version = @version AND status = 'POSTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'POSTED';
 
 -- name: CountSubmittedAPBills :one
 -- A SUBMITTED bill waits to be posted on its posting date, which a CLOSED period would refuse.
 SELECT count(*)
 FROM prc_ap_bills
-WHERE kind = 'AP_BILL' AND status = 'SUBMITTED' AND posting_date BETWEEN @from_date AND @to_date;
+WHERE kind = @kind AND status = 'SUBMITTED' AND posting_date BETWEEN @from_date AND @to_date;
 
 -- name: RecordAPBillTaxInvoice :execrows
 -- Outside the version and updated_at: a Faktur Pajak is a tax note on the bill, not a change of it.
@@ -255,4 +262,4 @@ UPDATE prc_ap_bills SET
     tax_invoice_date                = sqlc.arg(date)::date,
     tax_invoice_recorded_at         = sqlc.arg(now)::timestamptz,
     tax_invoice_recorded_by_user_id = sqlc.arg(by)::uuid
-WHERE id = @id AND status = 'POSTED';
+WHERE id = @id AND kind = @kind AND status = 'POSTED';

@@ -45,6 +45,9 @@ const (
 	// AccountMappingPurchaseDiscount is Potongan Pembelian, the Account a Vendor Payment credits with the
 	// Potongan it takes off what it pays.
 	AccountMappingPurchaseDiscount AccountMappingCode = "PURCHASE_DISCOUNT"
+	// AccountMappingPurchaseDeposit is Uang Muka Pembelian, the Account a Uang Muka Vendor debits with
+	// what it pays ahead.
+	AccountMappingPurchaseDeposit AccountMappingCode = "PURCHASE_DEPOSIT"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
@@ -117,6 +120,10 @@ var accountMappingCodes = []struct {
 	{AccountMappingPurchaseDiscount, "Potongan Pembelian", mappableAccount{
 		accountTypes: []AccountType{AccountTypeRevenue, AccountTypeExpense}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Pendapatan atau Beban yang tidak mewajibkan Pusat Biaya",
+	}},
+	{AccountMappingPurchaseDeposit, "Uang Muka Pembelian", mappableAccount{
+		accountTypes: []AccountType{AccountTypeAsset}, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 

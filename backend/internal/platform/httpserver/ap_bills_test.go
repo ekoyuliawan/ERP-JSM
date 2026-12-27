@@ -5,6 +5,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -127,6 +128,15 @@ func refusals(t *testing.T, res response) []string {
 		out = append(out, e.Field+": "+e.Message)
 	}
 	return out
+}
+
+// wantRefusalContaining wants a 422 one of whose errors contains part.
+func wantRefusalContaining(t *testing.T, res response, part string) {
+	t.Helper()
+	got := refusals(t, res)
+	if !slices.ContainsFunc(got, func(r string) bool { return strings.Contains(r, part) }) {
+		t.Errorf("refusals = %q, want one containing %q", got, part)
+	}
 }
 
 func wantRefusal(t *testing.T, res response, want string) {

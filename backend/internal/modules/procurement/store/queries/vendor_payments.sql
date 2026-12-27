@@ -35,6 +35,7 @@ WHERE p.id = @id;
 -- Each allocation with the bill it settles, as the bill names itself: a Tagihan Vendor, or a row of a
 -- Saldo Awal Utang, which is numbered by its document.
 SELECT a.line_no, a.ap_bill_id, a.opening_payable_line_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
+       b.kind AS bill_kind,
        COALESCE(b.id, o.id)::uuid AS document_id,
        COALESCE(b.number, b.draft_code, o.number, o.draft_code)::text AS bill_number,
        COALESCE(b.vendor_bill_number, l.vendor_bill_number)::text AS vendor_bill_number,

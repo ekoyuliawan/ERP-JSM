@@ -182,6 +182,12 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Uang Muka Vendor", client: vendorDeposits, fromField: "posting_date_from", toField: "posting_date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			return depositBody(createVendor(t, w.srv.URL, w.admin, vendorBody("UMV-01")), "DP-1", "2026-03-15", "1000", nil)
+		},
+	},
+	{
 		name: "Pembayaran Vendor", client: vendorPayments, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			// A Cash Account and a Vendor of its own, as the cases around it claim theirs.

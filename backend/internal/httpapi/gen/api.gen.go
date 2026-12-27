@@ -27,6 +27,7 @@ const (
 	AccountMappingCodePpH23Prepaid         AccountMappingCode = "PPH23_PREPAID"
 	AccountMappingCodePpnIn                AccountMappingCode = "PPN_IN"
 	AccountMappingCodePpnOut               AccountMappingCode = "PPN_OUT"
+	AccountMappingCodePurchaseDeposit      AccountMappingCode = "PURCHASE_DEPOSIT"
 	AccountMappingCodePurchaseDiscount     AccountMappingCode = "PURCHASE_DISCOUNT"
 	AccountMappingCodeRetainedEarnings     AccountMappingCode = "RETAINED_EARNINGS"
 	AccountMappingCodeSalesDiscount        AccountMappingCode = "SALES_DISCOUNT"
@@ -48,6 +49,8 @@ func (e AccountMappingCode) Valid() bool {
 	case AccountMappingCodePpnIn:
 		return true
 	case AccountMappingCodePpnOut:
+		return true
+	case AccountMappingCodePurchaseDeposit:
 		return true
 	case AccountMappingCodePurchaseDiscount:
 		return true
@@ -169,6 +172,7 @@ func (e BankReconciliationStatus) Valid() bool {
 const (
 	BillKindAPBill         BillKind = "AP_BILL"
 	BillKindOpeningPayable BillKind = "OPENING_PAYABLE"
+	BillKindVendorDeposit  BillKind = "VENDOR_DEPOSIT"
 )
 
 // Valid indicates whether the value is a known member of the BillKind enum.
@@ -177,6 +181,8 @@ func (e BillKind) Valid() bool {
 	case BillKindAPBill:
 		return true
 	case BillKindOpeningPayable:
+		return true
+	case BillKindVendorDeposit:
 		return true
 	default:
 		return false
@@ -533,6 +539,7 @@ const (
 	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
 	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
 	PendingDocumentTypeVendorPayment     PendingDocumentDocumentType = "VENDOR_PAYMENT"
+	VENDORDEPOSIT                        PendingDocumentDocumentType = "VENDOR_DEPOSIT"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
@@ -561,6 +568,8 @@ func (e PendingDocumentDocumentType) Valid() bool {
 	case PendingDocumentTypeSalesInvoice:
 		return true
 	case PendingDocumentTypeVendorPayment:
+		return true
+	case VENDORDEPOSIT:
 		return true
 	default:
 		return false
@@ -666,6 +675,11 @@ const (
 	PermissionUserRead                           Permission = "faktur_pajak.update"
 	PermissionUserUpdate                         Permission = "vendor_tax_invoice.update"
 	PermissionVendorCreate                       Permission = "vendor.create"
+	PermissionVendorDepositCreate                Permission = "vendor_deposit.create"
+	PermissionVendorDepositPost                  Permission = "vendor_deposit.post"
+	PermissionVendorDepositRead                  Permission = "vendor_deposit.read"
+	PermissionVendorDepositSubmit                Permission = "vendor_deposit.submit"
+	PermissionVendorDepositVoid                  Permission = "vendor_deposit.void"
 	PermissionVendorRead                         Permission = "vendor.read"
 	PermissionVendorTaxInvoiceUpdate             Permission = "cash_receipt.void"
 	PermissionVendorUpdate                       Permission = "vendor.update"
@@ -875,6 +889,16 @@ func (e Permission) Valid() bool {
 	case PermissionUserUpdate:
 		return true
 	case PermissionVendorCreate:
+		return true
+	case PermissionVendorDepositCreate:
+		return true
+	case PermissionVendorDepositPost:
+		return true
+	case PermissionVendorDepositRead:
+		return true
+	case PermissionVendorDepositSubmit:
+		return true
+	case PermissionVendorDepositVoid:
 		return true
 	case PermissionVendorRead:
 		return true
@@ -1150,7 +1174,7 @@ type APBill struct {
 	DraftCode string             `json:"draft_code"`
 	DueDate   openapi_types.Date `json:"due_date"`
 
-	// Duplicates Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+	// Duplicates Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
 	Duplicates []APBillRef `json:"duplicates"`
 
 	// ExchangeRate Kurs atau rasio pajak (NUMERIC(20,6)) sebagai string desimal, tidak pernah `number` (coding-standards.md §2a).
@@ -1383,11 +1407,14 @@ type APBillPayment struct {
 	VendorPaymentId openapi_types.UUID `json:"vendor_payment_id"`
 }
 
-// APBillRef Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama
+// APBillRef Tagihan Vendor atau Uang Muka Vendor lain, misal yang memakai nomor tagihan yang sama
 type APBillRef struct {
 	DraftCode string             `json:"draft_code"`
 	Id        openapi_types.UUID `json:"id"`
-	Number    *string            `json:"number,omitempty"`
+
+	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	Kind   BillKind `json:"kind"`
+	Number *string  `json:"number,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -1469,7 +1496,7 @@ type AccountMapping struct {
 	// Candidates Akun yang sah dipilih untuk kode ini sekarang, diurutkan menurut kode
 	Candidates []AccountRef `json:"candidates"`
 
-	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+	// Code Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 	Code AccountMappingCode `json:"code"`
 
 	// Locked true bila pemetaan tidak dapat diganti lagi: akun kontrol (`AR_TRADE`, `AP_TRADE`) yang Akunnya sudah memiliki baris Entri Jurnal (ADR 0013)
@@ -1479,7 +1506,7 @@ type AccountMapping struct {
 	Version int `json:"version"`
 }
 
-// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+// AccountMappingCode Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
 type AccountMappingCode string
 
 // AccountMappingList defines model for AccountMappingList.
@@ -3591,21 +3618,21 @@ type Me struct {
 	UsesCostCenters bool `json:"uses_cost_centers"`
 }
 
-// OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa
+// OpenBill Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED, Uang Muka Vendor POSTED, atau satu baris Saldo Awal Utang POSTED yang masih bersisa
 type OpenBill struct {
 	BillDate openapi_types.Date `json:"bill_date"`
 
-	// Discount Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon atau tanpa diskon
+	// Discount Potongan yang diberikan Termin beku tagihan pada tanggal yang diminta; 0 lewat batas hari diskon, tanpa diskon, atau bagi Uang Muka Vendor
 	Discount Decimal4           `json:"discount"`
 	DueDate  openapi_types.Date `json:"due_date"`
 
-	// Id Id Tagihan Vendor, atau id baris Saldo Awal Utang
+	// Id Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
 	Id openapi_types.UUID `json:"id"`
 
 	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
 	Kind BillKind `json:"kind"`
 
-	// Number Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya
+	// Number Nomor resmi Tagihan Vendor atau Uang Muka Vendor, atau nomor Saldo Awal Utang barisnya
 	Number string `json:"number"`
 
 	// Outstanding Sisa setelah semua pembayaran POSTED
@@ -3895,7 +3922,7 @@ type PaymentBillRef struct {
 	DocumentId openapi_types.UUID `json:"document_id"`
 	DueDate    openapi_types.Date `json:"due_date"`
 
-	// Id Id Tagihan Vendor, atau id baris Saldo Awal Utang
+	// Id Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
 	Id openapi_types.UUID `json:"id"`
 
 	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
@@ -5083,6 +5110,50 @@ type UpdateUserRequest struct {
 	Version int `json:"version"`
 }
 
+// UpdateVendorDepositRequest defines model for UpdateVendorDepositRequest.
+type UpdateVendorDepositRequest struct {
+	// Amount Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
+	Amount Decimal4 `json:"amount"`
+
+	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Description Keterangan
+	Description string `json:"description"`
+
+	// DueDate Tidak boleh lebih awal dari bill_date
+	DueDate openapi_types.Date `json:"due_date"`
+	Notes   *string            `json:"notes,omitempty"`
+
+	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Pph23Amount PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nominal, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
+	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
+
+	// PpnAmount PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah.
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
+
+	// PpnCreditable PPN yang tidak dapat dikreditkan menjadi bagian biaya uang mukanya. Bawaan true.
+	PpnCreditable *bool `json:"ppn_creditable,omitempty"`
+
+	// TaxCodeId Kosong untuk uang muka tanpa PPN dan PPh 23
+	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
+
+	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
+
+	// VendorBillNumber Nomor tagihan dari Vendor
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorId         openapi_types.UUID `json:"vendor_id"`
+
+	// Version `version` dari Uang Muka Vendor yang sedang diubah
+	Version int `json:"version"`
+}
+
 // UpdateVendorPaymentRequest defines model for UpdateVendorPaymentRequest.
 type UpdateVendorPaymentRequest struct {
 	Allocations   []VendorPaymentAllocationInput `json:"allocations"`
@@ -5259,6 +5330,140 @@ type VendorBankAccount struct {
 	BankName      string `json:"bank_name"`
 }
 
+// VendorDeposit defines model for VendorDeposit.
+type VendorDeposit struct {
+	// Amount Nominal uang muka sebelum PPN
+	Amount   Decimal4           `json:"amount"`
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
+	BilledVendor BilledVendor `json:"billed_vendor"`
+	Currency     Currency     `json:"currency"`
+	Description  string       `json:"description"`
+
+	// DppAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	DppAmount Decimal4 `json:"dpp_amount"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string             `json:"draft_code"`
+	DueDate   openapi_types.Date `json:"due_date"`
+
+	// Duplicates Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+	Duplicates []APBillRef `json:"duplicates"`
+
+	// ExchangeRate Kurs atau rasio pajak (NUMERIC(20,6)) sebagai string desimal, tidak pernah `number` (coding-standards.md §2a).
+	//
+	//
+	// Example: 0.916667
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+
+	// NetPayable Utang ke Vendor = Total tagihan - PPh 23
+	NetPayable Decimal4 `json:"net_payable"`
+	Notes      *string  `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number      *string            `json:"number,omitempty"`
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Pph23Amount PPh 23 yang dipotong dari Vendor atas uang muka ini
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// Pph23Computed Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Computed   Decimal4 `json:"pph23_computed"`
+	Pph23Overridden bool     `json:"pph23_overridden"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// PpnComputed PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
+	PpnComputed   Decimal4 `json:"ppn_computed"`
+	PpnCreditable bool     `json:"ppn_creditable"`
+
+	// PpnOverridden ppn_amount diubah pengguna
+	PpnOverridden bool `json:"ppn_overridden"`
+
+	// Settlement Sisa dan pembayaran; hanya pada tagihan POSTED
+	Settlement *APBillSettlement `json:"settlement,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status  DocumentStatus `json:"status"`
+	TaxCode *TaxCodeRef    `json:"tax_code,omitempty"`
+
+	// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
+	TaxInvoice *TaxInvoice `json:"tax_invoice,omitempty"`
+
+	// Total Total tagihan = Nominal + PPN
+	Total Decimal4 `json:"total"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail            DocumentTrail `json:"trail"`
+	Vendor           VendorRef     `json:"vendor"`
+	VendorBillNumber string        `json:"vendor_bill_number"`
+	Version          int           `json:"version"`
+}
+
+// VendorDepositFormOptions defines model for VendorDepositFormOptions.
+type VendorDepositFormOptions struct {
+	Currency Currency `json:"currency"`
+
+	// TaxCodes Kode Pajak aktif, urut kode
+	TaxCodes []InvoiceTaxCode `json:"tax_codes"`
+
+	// Vendors Vendor aktif, urut kode
+	Vendors []BillableVendor `json:"vendors"`
+}
+
+// VendorDepositInput Kepala yang sama dengan Tagihan Vendor dan satu nilai (ADR 0021). Akunnya dari Pemetaan Akun Uang Muka Pembelian.
+type VendorDepositInput struct {
+	// Amount Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
+	Amount Decimal4 `json:"amount"`
+
+	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Description Keterangan
+	Description string `json:"description"`
+
+	// DueDate Tidak boleh lebih awal dari bill_date
+	DueDate openapi_types.Date `json:"due_date"`
+	Notes   *string            `json:"notes,omitempty"`
+
+	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Pph23Amount PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nominal, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
+	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
+
+	// PpnAmount PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah.
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
+
+	// PpnCreditable PPN yang tidak dapat dikreditkan menjadi bagian biaya uang mukanya. Bawaan true.
+	PpnCreditable *bool `json:"ppn_creditable,omitempty"`
+
+	// TaxCodeId Kosong untuk uang muka tanpa PPN dan PPh 23
+	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
+
+	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
+
+	// VendorBillNumber Nomor tagihan dari Vendor
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorId         openapi_types.UUID `json:"vendor_id"`
+}
+
 // VendorFields Data Vendor yang diisi User, sama saat membuat dan mengubah.
 type VendorFields struct {
 	Address           *string `json:"address,omitempty"`
@@ -5371,7 +5576,7 @@ type VendorPaymentAllocation struct {
 
 // VendorPaymentAllocationInput defines model for VendorPaymentAllocationInput.
 type VendorPaymentAllocationInput struct {
-	// BillId Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
+	// BillId Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, Uang Muka Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
 	BillId openapi_types.UUID `json:"bill_id"`
 
 	// BillKind Jenis tagihan terbuka yang dilunasi sebuah alokasi
@@ -5478,12 +5683,15 @@ type VendorWithholding struct {
 	// Base Dasar PPh 23, jumlah nilai baris yang dipotong
 	Base Decimal4 `json:"base"`
 
-	// BillNumber Nomor resmi Tagihan Vendor
+	// BillNumber Nomor resmi Tagihan Vendor atau Uang Muka Vendor
 	BillNumber      string              `json:"bill_number"`
 	CertificateDate *openapi_types.Date `json:"certificate_date,omitempty"`
 
 	// CertificateNumber Nomor Bukti Potong; tidak ada selama belum dibuat
 	CertificateNumber *string `json:"certificate_number,omitempty"`
+
+	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	Kind BillKind `json:"kind"`
 
 	// Npwp NPWP Vendor saat tagihan diajukan; tidak ada bila Vendor tanpa NPWP
 	Npwp        *string            `json:"npwp,omitempty"`
@@ -5643,6 +5851,9 @@ type ReportDateTo = openapi_types.Date
 
 // SalesInvoiceId defines model for SalesInvoiceId.
 type SalesInvoiceId = openapi_types.UUID
+
+// VendorDepositId defines model for VendorDepositId.
+type VendorDepositId = openapi_types.UUID
 
 // VendorPaymentId defines model for VendorPaymentId.
 type VendorPaymentId = openapi_types.UUID
@@ -6288,6 +6499,42 @@ type ListUsersParams struct {
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 }
 
+// ListVendorDepositsParams defines parameters for ListVendorDeposits.
+type ListVendorDepositsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// VendorId Hanya Uang Muka Vendor Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Status Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *openapi_types.Date `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *openapi_types.Date `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+}
+
+// DeleteVendorDepositParams defines parameters for DeleteVendorDeposit.
+type DeleteVendorDepositParams struct {
+	// Version `version` dari Uang Muka Vendor yang sedang dihapus
+	Version int `form:"version" json:"version"`
+}
+
 // ListVendorPaymentsParams defines parameters for ListVendorPayments.
 type ListVendorPaymentsParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -6676,6 +6923,27 @@ type UpdateUserJSONRequestBody = UpdateUserRequest
 
 // ResetUserPasswordJSONRequestBody defines body for ResetUserPassword for application/json ContentType.
 type ResetUserPasswordJSONRequestBody = ResetUserPasswordRequest
+
+// CreateVendorDepositJSONRequestBody defines body for CreateVendorDeposit for application/json ContentType.
+type CreateVendorDepositJSONRequestBody = VendorDepositInput
+
+// UpdateVendorDepositJSONRequestBody defines body for UpdateVendorDeposit for application/json ContentType.
+type UpdateVendorDepositJSONRequestBody = UpdateVendorDepositRequest
+
+// PostVendorDepositJSONRequestBody defines body for PostVendorDeposit for application/json ContentType.
+type PostVendorDepositJSONRequestBody = DocumentTransitionRequest
+
+// ReturnVendorDepositToDraftJSONRequestBody defines body for ReturnVendorDepositToDraft for application/json ContentType.
+type ReturnVendorDepositToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitVendorDepositJSONRequestBody defines body for SubmitVendorDeposit for application/json ContentType.
+type SubmitVendorDepositJSONRequestBody = DocumentTransitionRequest
+
+// RecordVendorDepositTaxInvoiceJSONRequestBody defines body for RecordVendorDepositTaxInvoice for application/json ContentType.
+type RecordVendorDepositTaxInvoiceJSONRequestBody = TaxInvoiceInput
+
+// VoidVendorDepositJSONRequestBody defines body for VoidVendorDeposit for application/json ContentType.
+type VoidVendorDepositJSONRequestBody = DocumentVoidRequest
 
 // CreateVendorPaymentJSONRequestBody defines body for CreateVendorPayment for application/json ContentType.
 type CreateVendorPaymentJSONRequestBody = VendorPaymentInput
@@ -7288,6 +7556,42 @@ type ServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID)
+	// ListVendorDeposits Daftar Uang Muka Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+	// (GET /api/v1/vendor-deposits)
+	ListVendorDeposits(w http.ResponseWriter, r *http.Request, params ListVendorDepositsParams)
+	// CreateVendorDeposit Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/vendor-deposits)
+	CreateVendorDeposit(w http.ResponseWriter, r *http.Request)
+	// GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
+	// (GET /api/v1/vendor-deposits/filter-options)
+	GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetVendorDepositFormOptions Pilihan untuk form Uang Muka Vendor (mata uang, Vendor, Kode Pajak)
+	// (GET /api/v1/vendor-deposits/form-options)
+	GetVendorDepositFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteVendorDeposit Menghapus Uang Muka Vendor DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/vendor-deposits/{vendorDepositId})
+	DeleteVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId, params DeleteVendorDepositParams)
+	// GetVendorDeposit Detail satu Uang Muka Vendor beserta pajaknya
+	// (GET /api/v1/vendor-deposits/{vendorDepositId})
+	GetVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
+	UpdateVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
+	PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// ReturnVendorDepositToDraft Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/return-to-draft)
+	ReturnVendorDepositToDraft(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// SubmitVendorDeposit Mengajukan Uang Muka Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/submit)
+	SubmitVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// RecordVendorDepositTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Uang Muka Vendor POSTED
+	// (PUT /api/v1/vendor-deposits/{vendorDepositId}/tax-invoice)
+	RecordVendorDepositTaxInvoice(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// VoidVendorDeposit Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/void)
+	VoidVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
 	// ListVendorPayments Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/vendor-payments)
 	ListVendorPayments(w http.ResponseWriter, r *http.Request, params ListVendorPaymentsParams)
@@ -8505,6 +8809,78 @@ func (_ Unimplemented) UpdateUser(w http.ResponseWriter, r *http.Request, userId
 // ResetUserPassword Membuat Password sementara baru untuk User lain
 // (POST /api/v1/users/{userId}/reset-password)
 func (_ Unimplemented) ResetUserPassword(w http.ResponseWriter, r *http.Request, userId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVendorDeposits Daftar Uang Muka Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+// (GET /api/v1/vendor-deposits)
+func (_ Unimplemented) ListVendorDeposits(w http.ResponseWriter, r *http.Request, params ListVendorDepositsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateVendorDeposit Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/vendor-deposits)
+func (_ Unimplemented) CreateVendorDeposit(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
+// (GET /api/v1/vendor-deposits/filter-options)
+func (_ Unimplemented) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorDepositFormOptions Pilihan untuk form Uang Muka Vendor (mata uang, Vendor, Kode Pajak)
+// (GET /api/v1/vendor-deposits/form-options)
+func (_ Unimplemented) GetVendorDepositFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteVendorDeposit Menghapus Uang Muka Vendor DRAFT, dengan optimistic locking
+// (DELETE /api/v1/vendor-deposits/{vendorDepositId})
+func (_ Unimplemented) DeleteVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId, params DeleteVendorDepositParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendorDeposit Detail satu Uang Muka Vendor beserta pajaknya
+// (GET /api/v1/vendor-deposits/{vendorDepositId})
+func (_ Unimplemented) GetVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
+// (PUT /api/v1/vendor-deposits/{vendorDepositId})
+func (_ Unimplemented) UpdateVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
+// (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
+func (_ Unimplemented) PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnVendorDepositToDraft Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
+// (POST /api/v1/vendor-deposits/{vendorDepositId}/return-to-draft)
+func (_ Unimplemented) ReturnVendorDepositToDraft(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitVendorDeposit Mengajukan Uang Muka Vendor DRAFT untuk diperiksa
+// (POST /api/v1/vendor-deposits/{vendorDepositId}/submit)
+func (_ Unimplemented) SubmitVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordVendorDepositTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Uang Muka Vendor POSTED
+// (PUT /api/v1/vendor-deposits/{vendorDepositId}/tax-invoice)
+func (_ Unimplemented) RecordVendorDepositTaxInvoice(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidVendorDeposit Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
+// (POST /api/v1/vendor-deposits/{vendorDepositId}/void)
+func (_ Unimplemented) VoidVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14746,6 +15122,409 @@ func (siw *ServerInterfaceWrapper) ResetUserPassword(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListVendorDeposits operation middleware
+func (siw *ServerInterfaceWrapper) ListVendorDeposits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVendorDepositsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVendorDeposits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) CreateVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateVendorDeposit(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorDepositFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorDepositFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorDepositFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorDepositFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorDepositFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) DeleteVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteVendorDepositParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteVendorDeposit(w, r, vendorDepositId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) GetVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) UpdateVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) PostVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnVendorDepositToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnVendorDepositToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnVendorDepositToDraft(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) SubmitVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordVendorDepositTaxInvoice operation middleware
+func (siw *ServerInterfaceWrapper) RecordVendorDepositTaxInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordVendorDepositTaxInvoice(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidVendorDeposit operation middleware
+func (siw *ServerInterfaceWrapper) VoidVendorDeposit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidVendorDeposit(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVendorPayments operation middleware
 func (siw *ServerInterfaceWrapper) ListVendorPayments(w http.ResponseWriter, r *http.Request) {
 
@@ -15913,6 +16692,42 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/return-to-draft", wrapper.ReturnAPBillToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits", wrapper.ListVendorDeposits)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits", wrapper.CreateVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits/form-options", wrapper.GetVendorDepositFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits/filter-options", wrapper.GetVendorDepositFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}", wrapper.DeleteVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}", wrapper.GetVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}", wrapper.UpdateVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/submit", wrapper.SubmitVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/post", wrapper.PostVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/void", wrapper.VoidVendorDeposit)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/tax-invoice", wrapper.RecordVendorDepositTaxInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/return-to-draft", wrapper.ReturnVendorDepositToDraft)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/opening-receivables", wrapper.ListOpeningReceivables)
@@ -34412,6 +35227,1181 @@ func (response ResetUserPassword422ApplicationProblemPlusJSONResponse) VisitRese
 	return err
 }
 
+type ListVendorDepositsRequestObject struct {
+	Params ListVendorDepositsParams
+}
+
+type ListVendorDepositsResponseObject interface {
+	VisitListVendorDepositsResponse(w http.ResponseWriter) error
+}
+
+type ListVendorDeposits200JSONResponse APBillPage
+
+func (response ListVendorDeposits200JSONResponse) VisitListVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorDeposits400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorDeposits400ApplicationProblemPlusJSONResponse) VisitListVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorDeposits401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorDeposits401ApplicationProblemPlusJSONResponse) VisitListVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorDeposits403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorDeposits403ApplicationProblemPlusJSONResponse) VisitListVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorDeposits422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorDeposits422ApplicationProblemPlusJSONResponse) VisitListVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorDepositRequestObject struct {
+	Body *CreateVendorDepositJSONRequestBody
+}
+
+type CreateVendorDepositResponseObject interface {
+	VisitCreateVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type CreateVendorDeposit201JSONResponse VendorDeposit
+
+func (response CreateVendorDeposit201JSONResponse) VisitCreateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorDeposit400ApplicationProblemPlusJSONResponse) VisitCreateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorDeposit401ApplicationProblemPlusJSONResponse) VisitCreateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorDeposit403ApplicationProblemPlusJSONResponse) VisitCreateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateVendorDeposit422ApplicationProblemPlusJSONResponse) VisitCreateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFilterOptionsRequestObject struct {
+}
+
+type GetVendorDepositFilterOptionsResponseObject interface {
+	VisitGetVendorDepositFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVendorDepositFilterOptions200JSONResponse APBillFilterOptions
+
+func (response GetVendorDepositFilterOptions200JSONResponse) VisitGetVendorDepositFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDepositFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetVendorDepositFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDepositFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetVendorDepositFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFormOptionsRequestObject struct {
+}
+
+type GetVendorDepositFormOptionsResponseObject interface {
+	VisitGetVendorDepositFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetVendorDepositFormOptions200JSONResponse VendorDepositFormOptions
+
+func (response GetVendorDepositFormOptions200JSONResponse) VisitGetVendorDepositFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDepositFormOptions401ApplicationProblemPlusJSONResponse) VisitGetVendorDepositFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDepositFormOptions403ApplicationProblemPlusJSONResponse) VisitGetVendorDepositFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Params          DeleteVendorDepositParams
+}
+
+type DeleteVendorDepositResponseObject interface {
+	VisitDeleteVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type DeleteVendorDeposit204Response struct {
+}
+
+func (response DeleteVendorDeposit204Response) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit400ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit401ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit403ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit404ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit409ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteVendorDeposit422ApplicationProblemPlusJSONResponse) VisitDeleteVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+}
+
+type GetVendorDepositResponseObject interface {
+	VisitGetVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type GetVendorDeposit200JSONResponse VendorDeposit
+
+func (response GetVendorDeposit200JSONResponse) VisitGetVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDeposit400ApplicationProblemPlusJSONResponse) VisitGetVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDeposit401ApplicationProblemPlusJSONResponse) VisitGetVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDeposit403ApplicationProblemPlusJSONResponse) VisitGetVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendorDeposit404ApplicationProblemPlusJSONResponse) VisitGetVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *UpdateVendorDepositJSONRequestBody
+}
+
+type UpdateVendorDepositResponseObject interface {
+	VisitUpdateVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type UpdateVendorDeposit200JSONResponse VendorDeposit
+
+func (response UpdateVendorDeposit200JSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit400ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit401ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit403ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit404ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit409ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateVendorDeposit422ApplicationProblemPlusJSONResponse) VisitUpdateVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *PostVendorDepositJSONRequestBody
+}
+
+type PostVendorDepositResponseObject interface {
+	VisitPostVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type PostVendorDeposit200JSONResponse VendorDeposit
+
+func (response PostVendorDeposit200JSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit400ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit401ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit403ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit404ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit409ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostVendorDeposit422ApplicationProblemPlusJSONResponse) VisitPostVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraftRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *ReturnVendorDepositToDraftJSONRequestBody
+}
+
+type ReturnVendorDepositToDraftResponseObject interface {
+	VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnVendorDepositToDraft200JSONResponse VendorDeposit
+
+func (response ReturnVendorDepositToDraft200JSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft400ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft401ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft403ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft404ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft409ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnVendorDepositToDraft422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnVendorDepositToDraft422ApplicationProblemPlusJSONResponse) VisitReturnVendorDepositToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *SubmitVendorDepositJSONRequestBody
+}
+
+type SubmitVendorDepositResponseObject interface {
+	VisitSubmitVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type SubmitVendorDeposit200JSONResponse VendorDeposit
+
+func (response SubmitVendorDeposit200JSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit400ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit401ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit403ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit404ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit409ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitVendorDeposit422ApplicationProblemPlusJSONResponse) VisitSubmitVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoiceRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *RecordVendorDepositTaxInvoiceJSONRequestBody
+}
+
+type RecordVendorDepositTaxInvoiceResponseObject interface {
+	VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error
+}
+
+type RecordVendorDepositTaxInvoice200JSONResponse VendorDeposit
+
+func (response RecordVendorDepositTaxInvoice200JSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoice400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorDepositTaxInvoice400ApplicationProblemPlusJSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoice401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorDepositTaxInvoice401ApplicationProblemPlusJSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoice403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorDepositTaxInvoice403ApplicationProblemPlusJSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorDepositTaxInvoice404ApplicationProblemPlusJSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorDepositTaxInvoice422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorDepositTaxInvoice422ApplicationProblemPlusJSONResponse) VisitRecordVendorDepositTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDepositRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+	Body            *VoidVendorDepositJSONRequestBody
+}
+
+type VoidVendorDepositResponseObject interface {
+	VisitVoidVendorDepositResponse(w http.ResponseWriter) error
+}
+
+type VoidVendorDeposit200JSONResponse VendorDeposit
+
+func (response VoidVendorDeposit200JSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit400ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit401ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit403ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit404ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit409ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidVendorDeposit422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidVendorDeposit422ApplicationProblemPlusJSONResponse) VisitVoidVendorDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVendorPaymentsRequestObject struct {
 	Params ListVendorPaymentsParams
 }
@@ -37164,6 +39154,42 @@ type StrictServerInterface interface {
 	// ResetUserPassword Membuat Password sementara baru untuk User lain
 	// (POST /api/v1/users/{userId}/reset-password)
 	ResetUserPassword(ctx context.Context, request ResetUserPasswordRequestObject) (ResetUserPasswordResponseObject, error)
+	// ListVendorDeposits Daftar Uang Muka Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+	// (GET /api/v1/vendor-deposits)
+	ListVendorDeposits(ctx context.Context, request ListVendorDepositsRequestObject) (ListVendorDepositsResponseObject, error)
+	// CreateVendorDeposit Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/vendor-deposits)
+	CreateVendorDeposit(ctx context.Context, request CreateVendorDepositRequestObject) (CreateVendorDepositResponseObject, error)
+	// GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
+	// (GET /api/v1/vendor-deposits/filter-options)
+	GetVendorDepositFilterOptions(ctx context.Context, request GetVendorDepositFilterOptionsRequestObject) (GetVendorDepositFilterOptionsResponseObject, error)
+	// GetVendorDepositFormOptions Pilihan untuk form Uang Muka Vendor (mata uang, Vendor, Kode Pajak)
+	// (GET /api/v1/vendor-deposits/form-options)
+	GetVendorDepositFormOptions(ctx context.Context, request GetVendorDepositFormOptionsRequestObject) (GetVendorDepositFormOptionsResponseObject, error)
+	// DeleteVendorDeposit Menghapus Uang Muka Vendor DRAFT, dengan optimistic locking
+	// (DELETE /api/v1/vendor-deposits/{vendorDepositId})
+	DeleteVendorDeposit(ctx context.Context, request DeleteVendorDepositRequestObject) (DeleteVendorDepositResponseObject, error)
+	// GetVendorDeposit Detail satu Uang Muka Vendor beserta pajaknya
+	// (GET /api/v1/vendor-deposits/{vendorDepositId})
+	GetVendorDeposit(ctx context.Context, request GetVendorDepositRequestObject) (GetVendorDepositResponseObject, error)
+	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
+	UpdateVendorDeposit(ctx context.Context, request UpdateVendorDepositRequestObject) (UpdateVendorDepositResponseObject, error)
+	// PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
+	PostVendorDeposit(ctx context.Context, request PostVendorDepositRequestObject) (PostVendorDepositResponseObject, error)
+	// ReturnVendorDepositToDraft Mengembalikan Uang Muka Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/return-to-draft)
+	ReturnVendorDepositToDraft(ctx context.Context, request ReturnVendorDepositToDraftRequestObject) (ReturnVendorDepositToDraftResponseObject, error)
+	// SubmitVendorDeposit Mengajukan Uang Muka Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/submit)
+	SubmitVendorDeposit(ctx context.Context, request SubmitVendorDepositRequestObject) (SubmitVendorDepositResponseObject, error)
+	// RecordVendorDepositTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Uang Muka Vendor POSTED
+	// (PUT /api/v1/vendor-deposits/{vendorDepositId}/tax-invoice)
+	RecordVendorDepositTaxInvoice(ctx context.Context, request RecordVendorDepositTaxInvoiceRequestObject) (RecordVendorDepositTaxInvoiceResponseObject, error)
+	// VoidVendorDeposit Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/vendor-deposits/{vendorDepositId}/void)
+	VoidVendorDeposit(ctx context.Context, request VoidVendorDepositRequestObject) (VoidVendorDepositResponseObject, error)
 	// ListVendorPayments Daftar Pembayaran Vendor berhalaman, tanggal dokumen terbaru lebih dulu
 	// (GET /api/v1/vendor-payments)
 	ListVendorPayments(ctx context.Context, request ListVendorPaymentsRequestObject) (ListVendorPaymentsResponseObject, error)
@@ -42805,6 +44831,362 @@ func (sh *strictHandler) ResetUserPassword(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetUserPasswordResponseObject); ok {
 		if err := validResponse.VisitResetUserPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVendorDeposits operation middleware
+func (sh *strictHandler) ListVendorDeposits(w http.ResponseWriter, r *http.Request, params ListVendorDepositsParams) {
+	var request ListVendorDepositsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVendorDeposits(ctx, request.(ListVendorDepositsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVendorDeposits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVendorDepositsResponseObject); ok {
+		if err := validResponse.VisitListVendorDepositsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateVendorDeposit operation middleware
+func (sh *strictHandler) CreateVendorDeposit(w http.ResponseWriter, r *http.Request) {
+	var request CreateVendorDepositRequestObject
+
+	var body CreateVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateVendorDeposit(ctx, request.(CreateVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateVendorDepositResponseObject); ok {
+		if err := validResponse.VisitCreateVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorDepositFilterOptions operation middleware
+func (sh *strictHandler) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetVendorDepositFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorDepositFilterOptions(ctx, request.(GetVendorDepositFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorDepositFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorDepositFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVendorDepositFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorDepositFormOptions operation middleware
+func (sh *strictHandler) GetVendorDepositFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetVendorDepositFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorDepositFormOptions(ctx, request.(GetVendorDepositFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorDepositFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorDepositFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetVendorDepositFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteVendorDeposit operation middleware
+func (sh *strictHandler) DeleteVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId, params DeleteVendorDepositParams) {
+	var request DeleteVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteVendorDeposit(ctx, request.(DeleteVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteVendorDepositResponseObject); ok {
+		if err := validResponse.VisitDeleteVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendorDeposit operation middleware
+func (sh *strictHandler) GetVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request GetVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendorDeposit(ctx, request.(GetVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorDepositResponseObject); ok {
+		if err := validResponse.VisitGetVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateVendorDeposit operation middleware
+func (sh *strictHandler) UpdateVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request UpdateVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body UpdateVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateVendorDeposit(ctx, request.(UpdateVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateVendorDepositResponseObject); ok {
+		if err := validResponse.VisitUpdateVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostVendorDeposit operation middleware
+func (sh *strictHandler) PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request PostVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body PostVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostVendorDeposit(ctx, request.(PostVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostVendorDepositResponseObject); ok {
+		if err := validResponse.VisitPostVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnVendorDepositToDraft operation middleware
+func (sh *strictHandler) ReturnVendorDepositToDraft(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request ReturnVendorDepositToDraftRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body ReturnVendorDepositToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnVendorDepositToDraft(ctx, request.(ReturnVendorDepositToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnVendorDepositToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnVendorDepositToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnVendorDepositToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitVendorDeposit operation middleware
+func (sh *strictHandler) SubmitVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request SubmitVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body SubmitVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitVendorDeposit(ctx, request.(SubmitVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitVendorDepositResponseObject); ok {
+		if err := validResponse.VisitSubmitVendorDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordVendorDepositTaxInvoice operation middleware
+func (sh *strictHandler) RecordVendorDepositTaxInvoice(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request RecordVendorDepositTaxInvoiceRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body RecordVendorDepositTaxInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordVendorDepositTaxInvoice(ctx, request.(RecordVendorDepositTaxInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordVendorDepositTaxInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordVendorDepositTaxInvoiceResponseObject); ok {
+		if err := validResponse.VisitRecordVendorDepositTaxInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidVendorDeposit operation middleware
+func (sh *strictHandler) VoidVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request VoidVendorDepositRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	var body VoidVendorDepositJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidVendorDeposit(ctx, request.(VoidVendorDepositRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidVendorDeposit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidVendorDepositResponseObject); ok {
+		if err := validResponse.VisitVoidVendorDepositResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -17,20 +17,21 @@ import (
 const countAPBills = `-- name: CountAPBills :one
 SELECT count(*)
 FROM prc_ap_bills b
-WHERE b.kind = 'AP_BILL'
-  AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
-  AND ($2::text IS NULL OR b.status = $2::text)
-  AND ($3::date IS NULL OR b.posting_date >= $3::date)
-  AND ($4::date IS NULL OR b.posting_date <= $4::date)
-  AND ($5::date IS NULL OR b.due_date >= $5::date)
-  AND ($6::date IS NULL OR b.due_date <= $6::date)
-  AND ($7::boolean IS NULL
-       OR ($7::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $7::boolean AND b.tax_invoice_number IS NULL
+WHERE b.kind = $1
+  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+  AND ($3::text IS NULL OR b.status = $3::text)
+  AND ($4::date IS NULL OR b.posting_date >= $4::date)
+  AND ($5::date IS NULL OR b.posting_date <= $5::date)
+  AND ($6::date IS NULL OR b.due_date >= $6::date)
+  AND ($7::date IS NULL OR b.due_date <= $7::date)
+  AND ($8::boolean IS NULL
+       OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
            AND b.status = 'POSTED' AND b.total_ppn > 0))
 `
 
 type CountAPBillsParams struct {
+	Kind               string
 	VendorID           *uuid.UUID
 	Status             *string
 	PostingDateFrom    *time.Time
@@ -42,6 +43,7 @@ type CountAPBillsParams struct {
 
 func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countAPBills,
+		arg.Kind,
 		arg.VendorID,
 		arg.Status,
 		arg.PostingDateFrom,
@@ -58,17 +60,18 @@ func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int
 const countSubmittedAPBills = `-- name: CountSubmittedAPBills :one
 SELECT count(*)
 FROM prc_ap_bills
-WHERE kind = 'AP_BILL' AND status = 'SUBMITTED' AND posting_date BETWEEN $1 AND $2
+WHERE kind = $1 AND status = 'SUBMITTED' AND posting_date BETWEEN $2 AND $3
 `
 
 type CountSubmittedAPBillsParams struct {
+	Kind     string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
 // A SUBMITTED bill waits to be posted on its posting date, which a CLOSED period would refuse.
 func (q *Queries) CountSubmittedAPBills(ctx context.Context, arg CountSubmittedAPBillsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSubmittedAPBills, arg.FromDate, arg.ToDate)
+	row := q.db.QueryRow(ctx, countSubmittedAPBills, arg.Kind, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -76,17 +79,18 @@ func (q *Queries) CountSubmittedAPBills(ctx context.Context, arg CountSubmittedA
 
 const deleteAPBill = `-- name: DeleteAPBill :execrows
 DELETE FROM prc_ap_bills
-WHERE id = $1 AND version = $2 AND status = 'DRAFT'
+WHERE id = $1 AND kind = $2 AND version = $3 AND status = 'DRAFT'
 `
 
 type DeleteAPBillParams struct {
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
 // Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
 func (q *Queries) DeleteAPBill(ctx context.Context, arg DeleteAPBillParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteAPBill, arg.ID, arg.Version)
+	result, err := q.db.Exec(ctx, deleteAPBill, arg.ID, arg.Kind, arg.Version)
 	if err != nil {
 		return 0, err
 	}
@@ -179,8 +183,13 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.id = $1 AND b.kind = 'AP_BILL'
+WHERE b.id = $1 AND b.kind = $2
 `
+
+type GetAPBillParams struct {
+	ID   uuid.UUID
+	Kind string
+}
 
 type GetAPBillRow struct {
 	ID                         uuid.UUID
@@ -240,8 +249,8 @@ type GetAPBillRow struct {
 }
 
 // The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
-func (q *Queries) GetAPBill(ctx context.Context, id uuid.UUID) (GetAPBillRow, error) {
-	row := q.db.QueryRow(ctx, getAPBill, id)
+func (q *Queries) GetAPBill(ctx context.Context, arg GetAPBillParams) (GetAPBillRow, error) {
+	row := q.db.QueryRow(ctx, getAPBill, arg.ID, arg.Kind)
 	var i GetAPBillRow
 	err := row.Scan(
 		&i.ID,
@@ -307,18 +316,19 @@ INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_
                           currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
                           tax_invoice_number, tax_invoice_date, tax_invoice_recorded_at, tax_invoice_recorded_by_user_id,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES ('AP_BILL', $1, $2, $3, $4, $5, $6, $7,
-        $8, $9::numeric,
-        $10::numeric, $11::numeric, $12::numeric,
-        $13::numeric, $14::numeric, $15::numeric,
-        $16::text, $17::date,
-        CASE WHEN $16::text IS NULL THEN NULL ELSE $18::timestamptz END,
-        CASE WHEN $16::text IS NULL THEN NULL ELSE $19::uuid END,
-        $18, $19, $18, $19)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+        $9, $10::numeric,
+        $11::numeric, $12::numeric, $13::numeric,
+        $14::numeric, $15::numeric, $16::numeric,
+        $17::text, $18::date,
+        CASE WHEN $17::text IS NULL THEN NULL ELSE $19::timestamptz END,
+        CASE WHEN $17::text IS NULL THEN NULL ELSE $20::uuid END,
+        $19, $20, $19, $20)
 RETURNING id
 `
 
 type InsertAPBillParams struct {
+	Kind             string
 	DraftCode        string
 	VendorID         uuid.UUID
 	VendorBillNumber string
@@ -342,6 +352,7 @@ type InsertAPBillParams struct {
 
 func (q *Queries) InsertAPBill(ctx context.Context, arg InsertAPBillParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertAPBill,
+		arg.Kind,
 		arg.DraftCode,
 		arg.VendorID,
 		arg.VendorBillNumber,
@@ -406,7 +417,7 @@ type InsertAPBillLineParams struct {
 	ApBillID        uuid.UUID
 	LineNo          int32
 	Description     string
-	AccountID       uuid.UUID
+	AccountID       *uuid.UUID
 	Quantity        decimal.Decimal
 	UnitPrice       decimal.Decimal
 	Amount          decimal.Decimal
@@ -496,7 +507,7 @@ type ListAPBillLinesRow struct {
 	ApBillID        uuid.UUID
 	LineNo          int32
 	Description     string
-	AccountID       uuid.UUID
+	AccountID       *uuid.UUID
 	Quantity        decimal.Decimal
 	UnitPrice       decimal.Decimal
 	Amount          decimal.Decimal
@@ -553,22 +564,23 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = 'AP_BILL'
-  AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
-  AND ($2::text IS NULL OR b.status = $2::text)
-  AND ($3::date IS NULL OR b.posting_date >= $3::date)
-  AND ($4::date IS NULL OR b.posting_date <= $4::date)
-  AND ($5::date IS NULL OR b.due_date >= $5::date)
-  AND ($6::date IS NULL OR b.due_date <= $6::date)
-  AND ($7::boolean IS NULL
-       OR ($7::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $7::boolean AND b.tax_invoice_number IS NULL
+WHERE b.kind = $1
+  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+  AND ($3::text IS NULL OR b.status = $3::text)
+  AND ($4::date IS NULL OR b.posting_date >= $4::date)
+  AND ($5::date IS NULL OR b.posting_date <= $5::date)
+  AND ($6::date IS NULL OR b.due_date >= $6::date)
+  AND ($7::date IS NULL OR b.due_date <= $7::date)
+  AND ($8::boolean IS NULL
+       OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
            AND b.status = 'POSTED' AND b.total_ppn > 0))
 ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
-LIMIT $9::integer OFFSET $8::bigint
+LIMIT $10::integer OFFSET $9::bigint
 `
 
 type ListAPBillsParams struct {
+	Kind               string
 	VendorID           *uuid.UUID
 	Status             *string
 	PostingDateFrom    *time.Time
@@ -600,6 +612,7 @@ type ListAPBillsRow struct {
 
 func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]ListAPBillsRow, error) {
 	rows, err := q.db.Query(ctx, listAPBills,
+		arg.Kind,
 		arg.VendorID,
 		arg.Status,
 		arg.PostingDateFrom,
@@ -645,10 +658,10 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 }
 
 const listAPBillsOfVendorNumber = `-- name: ListAPBillsOfVendorNumber :many
-SELECT id, draft_code, number, status
+SELECT id, kind, draft_code, number, status
 FROM prc_ap_bills
 WHERE vendor_id = $1 AND lower(vendor_bill_number) = lower($2::text)
-  AND status <> 'VOIDED' AND id <> $3 AND kind = 'AP_BILL'
+  AND status <> 'VOIDED' AND id <> $3
 ORDER BY created_at, id
 `
 
@@ -660,12 +673,14 @@ type ListAPBillsOfVendorNumberParams struct {
 
 type ListAPBillsOfVendorNumberRow struct {
 	ID        uuid.UUID
+	Kind      string
 	DraftCode string
 	Number    *string
 	Status    string
 }
 
-// The other bills of the Vendor that carry the same number, whatever its case, that are not VOIDED.
+// The other Tagihan Vendor and Uang Muka Vendor of the Vendor that carry the same number, whatever its
+// case, that are not VOIDED: the number is unique across both kinds, so this filters neither.
 func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBillsOfVendorNumberParams) ([]ListAPBillsOfVendorNumberRow, error) {
 	rows, err := q.db.Query(ctx, listAPBillsOfVendorNumber, arg.VendorID, arg.VendorBillNumber, arg.ExcludedID)
 	if err != nil {
@@ -677,6 +692,7 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 		var i ListAPBillsOfVendorNumberRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.DraftCode,
 			&i.Number,
 			&i.Status,
@@ -694,9 +710,14 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 const lockAPBill = `-- name: LockAPBill :one
 SELECT status, version, journal_entry_id
 FROM prc_ap_bills
-WHERE id = $1 AND kind = 'AP_BILL'
+WHERE id = $1 AND kind = $2
 FOR UPDATE
 `
+
+type LockAPBillParams struct {
+	ID   uuid.UUID
+	Kind string
+}
 
 type LockAPBillRow struct {
 	Status         string
@@ -704,8 +725,8 @@ type LockAPBillRow struct {
 	JournalEntryID *uuid.UUID
 }
 
-func (q *Queries) LockAPBill(ctx context.Context, id uuid.UUID) (LockAPBillRow, error) {
-	row := q.db.QueryRow(ctx, lockAPBill, id)
+func (q *Queries) LockAPBill(ctx context.Context, arg LockAPBillParams) (LockAPBillRow, error) {
+	row := q.db.QueryRow(ctx, lockAPBill, arg.ID, arg.Kind)
 	var i LockAPBillRow
 	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
 	return i, err
@@ -745,11 +766,25 @@ func (q *Queries) LockVendorToBill(ctx context.Context, id uuid.UUID) (LockVendo
 }
 
 const nextAPBillDraftNumber = `-- name: NextAPBillDraftNumber :one
+
 SELECT nextval('prc_ap_bill_draft_seq')::bigint
 `
 
+// The Tagihan Vendor and the Uang Muka Vendor share prc_ap_bills, told apart by kind (ADR 0021):
+// every query on the head of one filters it, so an id of one kind is never served as the other.
 func (q *Queries) NextAPBillDraftNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextAPBillDraftNumber)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const nextVendorDepositDraftNumber = `-- name: NextVendorDepositDraftNumber :one
+SELECT nextval('prc_vendor_deposit_draft_seq')::bigint
+`
+
+func (q *Queries) NextVendorDepositDraftNumber(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, nextVendorDepositDraftNumber)
 	var column_1 int64
 	err := row.Scan(&column_1)
 	return column_1, err
@@ -765,7 +800,7 @@ UPDATE prc_ap_bills SET
     updated_at         = $3::timestamptz,
     updated_by_user_id = $4::uuid,
     version            = version + 1
-WHERE id = $5 AND version = $6 AND status = 'SUBMITTED'
+WHERE id = $5 AND kind = $6 AND version = $7 AND status = 'SUBMITTED'
 `
 
 type PostAPBillParams struct {
@@ -774,6 +809,7 @@ type PostAPBillParams struct {
 	Now            time.Time
 	By             uuid.UUID
 	ID             uuid.UUID
+	Kind           string
 	Version        int32
 }
 
@@ -785,6 +821,7 @@ func (q *Queries) PostAPBill(ctx context.Context, arg PostAPBillParams) (int64, 
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -799,7 +836,7 @@ UPDATE prc_ap_bills SET
     tax_invoice_date                = $2::date,
     tax_invoice_recorded_at         = $3::timestamptz,
     tax_invoice_recorded_by_user_id = $4::uuid
-WHERE id = $5 AND status = 'POSTED'
+WHERE id = $5 AND kind = $6 AND status = 'POSTED'
 `
 
 type RecordAPBillTaxInvoiceParams struct {
@@ -808,6 +845,7 @@ type RecordAPBillTaxInvoiceParams struct {
 	Now    time.Time
 	By     uuid.UUID
 	ID     uuid.UUID
+	Kind   string
 }
 
 // Outside the version and updated_at: a Faktur Pajak is a tax note on the bill, not a change of it.
@@ -818,6 +856,7 @@ func (q *Queries) RecordAPBillTaxInvoice(ctx context.Context, arg RecordAPBillTa
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 	)
 	if err != nil {
 		return 0, err
@@ -842,13 +881,14 @@ UPDATE prc_ap_bills SET
     updated_at            = $1,
     updated_by_user_id    = $2,
     version               = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnAPBillToDraftParams struct {
 	Now     time.Time
 	By      uuid.UUID
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
@@ -858,6 +898,7 @@ func (q *Queries) ReturnAPBillToDraft(ctx context.Context, arg ReturnAPBillToDra
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -891,13 +932,14 @@ UPDATE prc_ap_bills SET
     updated_at           = $1::timestamptz,
     updated_by_user_id   = $2::uuid,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'DRAFT'
+WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'DRAFT'
 `
 
 type SubmitAPBillParams struct {
 	Now     time.Time
 	By      uuid.UUID
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
@@ -906,6 +948,7 @@ func (q *Queries) SubmitAPBill(ctx context.Context, arg SubmitAPBillParams) (int
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -944,7 +987,7 @@ UPDATE prc_ap_bills SET
     updated_at         = $15,
     updated_by_user_id = $16,
     version            = version + 1
-WHERE id = $17 AND version = $18 AND status = 'DRAFT'
+WHERE id = $17 AND kind = $18 AND version = $19 AND status = 'DRAFT'
 `
 
 type UpdateAPBillParams struct {
@@ -965,6 +1008,7 @@ type UpdateAPBillParams struct {
 	Now              time.Time
 	By               uuid.UUID
 	ID               uuid.UUID
+	Kind             string
 	Version          int32
 }
 
@@ -987,6 +1031,7 @@ func (q *Queries) UpdateAPBill(ctx context.Context, arg UpdateAPBillParams) (int
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -1006,7 +1051,7 @@ UPDATE prc_ap_bills SET
     updated_at                = $4::timestamptz,
     updated_by_user_id        = $5::uuid,
     version                   = version + 1
-WHERE id = $6 AND version = $7 AND status = 'POSTED'
+WHERE id = $6 AND kind = $7 AND version = $8 AND status = 'POSTED'
 `
 
 type VoidAPBillParams struct {
@@ -1016,6 +1061,7 @@ type VoidAPBillParams struct {
 	Now                    time.Time
 	By                     uuid.UUID
 	ID                     uuid.UUID
+	Kind                   string
 	Version                int32
 }
 
@@ -1028,6 +1074,7 @@ func (q *Queries) VoidAPBill(ctx context.Context, arg VoidAPBillParams) (int64, 
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {

@@ -299,6 +299,7 @@ func (q *Queries) InsertVendorPaymentAllocation(ctx context.Context, arg InsertV
 
 const listVendorPaymentAllocations = `-- name: ListVendorPaymentAllocations :many
 SELECT a.line_no, a.ap_bill_id, a.opening_payable_line_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
+       b.kind AS bill_kind,
        COALESCE(b.id, o.id)::uuid AS document_id,
        COALESCE(b.number, b.draft_code, o.number, o.draft_code)::text AS bill_number,
        COALESCE(b.vendor_bill_number, l.vendor_bill_number)::text AS vendor_bill_number,
@@ -319,6 +320,7 @@ type ListVendorPaymentAllocationsRow struct {
 	Cash                 decimal.Decimal
 	Discount             decimal.Decimal
 	Settled              decimal.Decimal
+	BillKind             *string
 	DocumentID           uuid.UUID
 	BillNumber           string
 	VendorBillNumber     string
@@ -344,6 +346,7 @@ func (q *Queries) ListVendorPaymentAllocations(ctx context.Context, vendorPaymen
 			&i.Cash,
 			&i.Discount,
 			&i.Settled,
+			&i.BillKind,
 			&i.DocumentID,
 			&i.BillNumber,
 			&i.VendorBillNumber,
