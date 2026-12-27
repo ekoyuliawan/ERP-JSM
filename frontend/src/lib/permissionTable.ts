@@ -118,6 +118,17 @@ export const permissionGroups = [
         ],
         sourceDocument,
       ),
+      row(
+        nav.openingPayables,
+        [
+          'opening_payable.read',
+          'opening_payable.create',
+          'opening_payable.submit',
+          'opening_payable.post',
+          'opening_payable.void',
+        ],
+        sourceDocument,
+      ),
       row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update']),
     ],
   },

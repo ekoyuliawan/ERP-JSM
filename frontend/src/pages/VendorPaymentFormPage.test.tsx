@@ -9,6 +9,7 @@ import type {
   VendorPaymentInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { cycleText, vendorPayments } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
 import { apBill, vendorPayment } from '../test/documents';
@@ -31,6 +32,7 @@ const documentId = vendorPayment.draft().id;
 
 /** Mitra's open bills on 20 Maret 2026, the oldest due date first, as the server lists them. */
 const older: OpenBill = {
+  kind: 'AP_BILL',
   id: '0190f1d2-0000-7000-8000-00000000b002',
   number: 'TV/2026/02/0007',
   vendor_bill_number: 'INV/2026/007',
@@ -42,6 +44,7 @@ const older: OpenBill = {
   discount: '0',
 };
 const newer: OpenBill = {
+  kind: 'AP_BILL',
   id: apBill.draft().id,
   number: 'TV/2026/03/0001',
   vendor_bill_number: 'INV/2026/031',
@@ -124,6 +127,47 @@ async function startPayment() {
 }
 
 describe('Form Pembayaran Vendor', () => {
+  it('membayar tagihan lama Saldo Awal Utang bersama Tagihan Vendor, masing-masing dengan jenisnya', async () => {
+    const old: OpenBill = {
+      kind: 'OPENING_PAYABLE',
+      id: '0190f1d2-0000-7000-8000-00000000d211',
+      number: 'SAU/2026/0001',
+      vendor_bill_number: 'LAMA-0412',
+      bill_date: '2025-11-20',
+      posting_date: '2026-01-01',
+      due_date: '2025-12-20',
+      total: '13320000',
+      outstanding: '13320000',
+      discount: '0',
+    };
+    const sent: VendorPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [old, newer]),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+      serveDocument(vendorPayment.draft()),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+
+    // Its own number, not only the Saldo Awal Utang's, which many old bills share.
+    expect(billOf(1)).toHaveTextContent(text.oldBillName('LAMA-0412', 'SAU/2026/0001'));
+    expect(billOf(2)).toHaveTextContent(newer.number);
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', {
+      name: cycleText(vendorPayments).detailTitle('DRAFT-0001'),
+    });
+    expect(sent[0]?.allocations).toEqual([
+      { bill_kind: 'OPENING_PAYABLE', bill_id: old.id, cash: '13320000' },
+      { bill_kind: 'AP_BILL', bill_id: newer.id, cash: '10900000' },
+    ]);
+  });
+
   it('memuat tagihan terbuka dengan sisanya, jatuh tempo terlama lebih dulu, dan menghitung Total Tunai', async () => {
     const asked: string[] = [];
     server.use(signedInAs(admin), serveOptions, serveOpenBills(asked));
@@ -184,7 +228,7 @@ describe('Form Pembayaran Vendor', () => {
         vendor_id: mitra.id,
         cash_account_id: bcaRef.id,
         document_date: '2026-03-20',
-        allocations: [{ ap_bill_id: older.id, cash: '500000' }],
+        allocations: [{ bill_kind: 'AP_BILL', bill_id: older.id, cash: '500000' }],
       },
     ]);
   });
@@ -201,9 +245,7 @@ describe('Form Pembayaran Vendor', () => {
           title: 'Unprocessable Entity',
           status: 422,
           code: 'VALIDATION_FAILED' as const,
-          errors: [
-            { field: 'allocations.0.ap_bill_id', code: 'VALIDATION_FAILED' as const, message },
-          ],
+          errors: [{ field: 'allocations.0.bill_id', code: 'VALIDATION_FAILED' as const, message }],
         }),
       ),
     );
@@ -275,7 +317,9 @@ describe('Form Pembayaran Vendor', () => {
     expect(sent[0]).toMatchObject({
       fee_account_id: bankCharges.id,
       fee_amount: '6500',
-      allocations: [{ ap_bill_id: discounted.id, cash: '10682000', discount: '218000' }],
+      allocations: [
+        { bill_kind: 'AP_BILL', bill_id: discounted.id, cash: '10682000', discount: '218000' },
+      ],
     });
   });
 
@@ -349,7 +393,9 @@ describe('Form Pembayaran Vendor', () => {
     await waitFor(() => {
       expect(sent).toHaveLength(1);
     });
-    expect(sent[0]?.allocations).toEqual([{ ap_bill_id: older.id, cash: '0', discount: '400000' }]);
+    expect(sent[0]?.allocations).toEqual([
+      { bill_kind: 'AP_BILL', bill_id: older.id, cash: '0', discount: '400000' },
+    ]);
   });
 
   it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {

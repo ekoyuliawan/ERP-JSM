@@ -123,7 +123,7 @@ export const vendorPayments = adapter('/api/v1/vendor-payments', {
   label: 'Pembayaran Vendor',
   entity: 'vendorPayments',
   permissions: 'vendor_payment',
-  settles: ['apBills'],
+  settles: ['apBills', 'openingPayables'],
   routes: {
     list: linkOptions({ to: '/purchasing/payments' }),
     create: linkOptions({ to: '/purchasing/payments/new' }),
@@ -140,6 +140,32 @@ export const vendorPayments = adapter('/api/v1/vendor-payments', {
     submittedBetween: (from, to) =>
       linkOptions({
         to: '/purchasing/payments',
+        search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
+      }),
+  },
+});
+
+export const openingPayables = adapter('/api/v1/opening-payables', {
+  type: 'OPENING_PAYABLE',
+  label: 'Saldo Awal Utang',
+  entity: 'openingPayables',
+  permissions: 'opening_payable',
+  routes: {
+    list: linkOptions({ to: '/purchasing/opening-payables' }),
+    create: linkOptions({ to: '/purchasing/opening-payables/new' }),
+    detail: (id) =>
+      linkOptions({
+        to: '/purchasing/opening-payables/$openingPayableId',
+        params: { openingPayableId: id },
+      }),
+    edit: (id) =>
+      linkOptions({
+        to: '/purchasing/opening-payables/$openingPayableId/edit',
+        params: { openingPayableId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/purchasing/opening-payables',
         search: { page: 1, status: 'SUBMITTED', date_from: from, date_to: to },
       }),
   },
@@ -331,6 +357,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CUSTOMER_REFUND: customerRefunds,
   AP_BILL: apBills,
   VENDOR_PAYMENT: vendorPayments,
+  OPENING_PAYABLE: openingPayables,
 };
 
 /** The Source Document of a Journal Entry's source type; none for e.g. a Closing Entry. */

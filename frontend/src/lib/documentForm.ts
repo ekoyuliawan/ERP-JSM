@@ -67,6 +67,20 @@ export function amountLinesControl<Values extends AmountLinedValues>(
   return control as unknown as Control<AmountLinedValues>;
 }
 
+/** The form of an opening balance: its date, its note, and a line of typed texts per old document. */
+export interface OpeningValues extends FieldValues {
+  document_date: string;
+  notes: string;
+  lines: Record<string, string>[];
+}
+
+/** The control of such a form, seen as only those fields, as amountLinesControl does. */
+export function openingControl<Values extends FieldValues>(
+  control: Control<Values>,
+): Control<OpeningValues> {
+  return control as unknown as Control<OpeningValues>;
+}
+
 /** A line that sells or buys a quantity at a price: what every such document's line holds. */
 export interface PricedLineValues {
   description: string;

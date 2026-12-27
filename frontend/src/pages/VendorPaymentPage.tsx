@@ -13,7 +13,7 @@ import type { VendorPayment, VendorPaymentAllocation } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
-import { apBills, isPrintable, vendorPayments } from '../lib/sourceDocuments';
+import { apBills, isPrintable, openingPayables, vendorPayments } from '../lib/sourceDocuments';
 
 const text = messages.vendorPayments;
 const shared = messages.documentForm;
@@ -153,7 +153,13 @@ function SettledBill({ bill }: { bill: VendorPaymentAllocation['bill'] }) {
   return (
     <LineName>
       <Typography.Text strong>
-        <Link {...apBills.routes.detail(bill.id)}>{bill.number}</Link>
+        <Link
+          {...(bill.kind === 'OPENING_PAYABLE' ? openingPayables : apBills).routes.detail(
+            bill.document_id,
+          )}
+        >
+          {bill.number}
+        </Link>
       </Typography.Text>
       <LineNote>
         <span>{text.billNumberLabel}:</span> <span>{bill.vendor_bill_number}</span>

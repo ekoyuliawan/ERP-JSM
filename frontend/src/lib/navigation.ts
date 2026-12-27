@@ -16,6 +16,7 @@ import {
   customerRefunds,
   documentPermission,
   manualJournals,
+  openingPayables,
   openingReceivables,
   salesInvoices,
   type Destination,
@@ -91,6 +92,7 @@ export const navModules: readonly NavModule[] = [
     pages: [
       documentPage(apBills, nav.apBills, messages.apBills.create),
       documentPage(vendorPayments, nav.vendorPayments, messages.vendorPayments.create),
+      documentPage(openingPayables, nav.openingPayables, messages.openingPayables.create),
       page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read'),
     ],
   },

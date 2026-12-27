@@ -1200,6 +1200,143 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-payables': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Saldo Awal Utang berhalaman, tanggal dokumen terbaru lebih dulu */
+    get: operations['listOpeningPayables'];
+    put?: never;
+    /**
+     * Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Total dihitung server.
+     */
+    post: operations['createOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif) */
+    get: operations['getOpeningPayableFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Saldo Awal Utang beserta barisnya dan totalnya */
+    get: operations['getOpeningPayable'];
+    /** Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking */
+    put: operations['updateOpeningPayable'];
+    post?: never;
+    /** Menghapus Saldo Awal Utang DRAFT beserta barisnya, dengan optimistic locking */
+    delete: operations['deleteOpeningPayable'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Saldo Awal Utang DRAFT untuk diperiksa
+     * @description Dalam satu transaksi memeriksa tiap baris (Vendor aktif, tanggal tagihan lama, jatuh tempo, sisa tagihan), nomor tagihan lama yang belum dipakai Vendor itu di Saldo Awal Utang lain yang POSTED atau di Tagihan Vendor yang diajukan atau diposting (tanpa membedakan huruf besar/kecil), minimal satu baris, pemetaan `AP_TRADE` dan `OPENING_BALANCE_EQUITY`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     */
+    post: operations['submitOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Saldo Awal Utang SUBMITTED ke buku besar
+     * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang (nomor tagihan lama per Vendor diperiksa di bawah kunci Vendor), dokumen mendapat nomor resmi tanpa celah dari Document Sequence-nya sendiri (`SAU/{YYYY}/{SEQ:4}`, dihitung ulang tiap tahun), lalu Posting Engine menulis Entri Jurnalnya: Debit Ekuitas Saldo Awal sebesar total dan Kredit Utang Usaha per baris. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+     */
+    post: operations['postOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Saldo Awal Utang POSTED dengan Jurnal Pembalik
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`) dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`). Ditolak selama ada Pembayaran Vendor POSTED atas salah satu barisnya (`DOCUMENT_SETTLED`), dan tanggal void-nya tidak lebih awal dari tanggal void pembayaran yang pernah melunasinya.
+     */
+    post: operations['voidOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
+     * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `opening_payable.submit` atau `opening_payable.post`.
+     */
+    post: operations['returnOpeningPayableToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-payments': {
     parameters: {
       query?: never;
@@ -2958,6 +3095,11 @@ export interface components {
       | 'opening_receivable.submit'
       | 'opening_receivable.post'
       | 'opening_receivable.void'
+      | 'opening_payable.create'
+      | 'opening_payable.read'
+      | 'opening_payable.submit'
+      | 'opening_payable.post'
+      | 'opening_payable.void'
       | 'customer_payment.create'
       | 'customer_payment.read'
       | 'customer_payment.submit'
@@ -4013,8 +4155,17 @@ export interface components {
     };
     /** @description Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya */
     PaymentBillRef: {
-      /** Format: uuid */
+      kind: components['schemas']['BillKind'];
+      /**
+       * Format: uuid
+       * @description Id Tagihan Vendor, atau id baris Saldo Awal Utang
+       */
       id: string;
+      /**
+       * Format: uuid
+       * @description Dokumen yang punya halaman sendiri, yaitu Tagihan Vendor itu atau Saldo Awal Utang barisnya
+       */
+      document_id: string;
       /** @description Nomor resmi tagihan, atau kode Draf bila belum diposting */
       number: string;
       vendor_bill_number: string;
@@ -4032,12 +4183,18 @@ export interface components {
       /** @description Dilunasi, yaitu Tunai ditambah Potongan */
       settled: components['schemas']['Decimal4'];
     };
+    /**
+     * @description Jenis tagihan terbuka yang dilunasi sebuah alokasi
+     * @enum {string}
+     */
+    BillKind: 'AP_BILL' | 'OPENING_PAYABLE';
     VendorPaymentAllocationInput: {
+      bill_kind: components['schemas']['BillKind'];
       /**
        * Format: uuid
-       * @description Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
+       * @description Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
        */
-      ap_bill_id: string;
+      bill_id: string;
       /** @description Tunai yang melunasi tagihan ini; tidak negatif. Tunai ditambah Potongan lebih dari 0, dan Ajukan menolak yang melebihi sisa tagihan */
       cash: components['schemas']['Decimal4'];
       /** @description Potongan (diskon pelunasan atau selisih kecil) yang melunasi tagihan ini selain Tunai; bawaan 0 */
@@ -4138,10 +4295,15 @@ export interface components {
       /** @description Semua Rekening Kas/Bank, urut kode */
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
-    /** @description Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa */
+    /** @description Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa */
     OpenBill: {
-      /** Format: uuid */
+      kind: components['schemas']['BillKind'];
+      /**
+       * Format: uuid
+       * @description Id Tagihan Vendor, atau id baris Saldo Awal Utang
+       */
       id: string;
+      /** @description Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya */
       number: string;
       vendor_bill_number: string;
       /** Format: date */
@@ -4542,6 +4704,99 @@ export interface components {
       exchange_rate: components['schemas']['Decimal6'];
       lines: components['schemas']['OpeningReceivableLine'][];
       /** @description Σ sisa piutang baris */
+      total: components['schemas']['Decimal4'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    OpeningPayableLineInput: {
+      /** Format: uuid */
+      vendor_id: string;
+      /** @description Nomor tagihan lama apa adanya; unik per Vendor tanpa membedakan huruf besar/kecil, juga terhadap Tagihan Vendor */
+      vendor_bill_number: string;
+      /**
+       * Format: date
+       * @description Tanggal tagihan lama; tidak boleh sesudah document_date
+       */
+      bill_date: string;
+      /**
+       * Format: date
+       * @description Jatuh tempo tagihan lama; tidak boleh lebih awal dari bill_date
+       */
+      due_date: string;
+      /** @description Sisa tagihan lama, sudah bersih dari PPh 23; lebih dari 0 */
+      outstanding_amount: components['schemas']['Decimal4'];
+    };
+    /** @description Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.invoice_number`. */
+    OpeningPayableInput: {
+      /**
+       * Format: date
+       * @description Tanggal Go-Live; tanggal Entri Jurnalnya
+       */
+      document_date: string;
+      notes?: string;
+      lines: components['schemas']['OpeningPayableLineInput'][];
+    };
+    UpdateOpeningPayableRequest: components['schemas']['OpeningPayableInput'] & {
+      /** @description `version` dari Saldo Awal Utang yang sedang diubah */
+      version: number;
+    };
+    OpeningPayableLine: {
+      /**
+       * Format: uuid
+       * @description Menamai tagihan lama ini bagi alokasi Pembayaran Vendor
+       */
+      id: string;
+      line_no: number;
+      vendor: components['schemas']['VendorRef'];
+      vendor_bill_number: string;
+      /** Format: date */
+      bill_date: string;
+      /** Format: date */
+      due_date: string;
+      outstanding_amount: components['schemas']['Decimal4'];
+      /** @description Sisa, status pelunasan, dan daftar Pembayaran Vendor yang melunasinya; baru ada setelah dokumen POSTED */
+      settlement?: components['schemas']['APBillSettlement'];
+    };
+    OpeningPayableFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Vendor aktif, urut kode */
+      vendors: components['schemas']['VendorRef'][];
+    };
+    OpeningPayableSummary: {
+      /** Format: uuid */
+      id: string;
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      /** Format: date */
+      document_date: string;
+      currency: components['schemas']['Currency'];
+      total: components['schemas']['Decimal4'];
+      /** @description Jumlah tagihan lama di dokumen */
+      line_count: number;
+    };
+    OpeningPayablePage: {
+      items: components['schemas']['OpeningPayableSummary'][];
+      /** @description Jumlah seluruh Saldo Awal Utang yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+    };
+    OpeningPayable: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      /** Format: date */
+      document_date: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      /** @description Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima */
+      exchange_rate: components['schemas']['Decimal6'];
+      lines: components['schemas']['OpeningPayableLine'][];
+      /** @description Σ sisa tagihan baris */
       total: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
@@ -5491,7 +5746,8 @@ export interface components {
         | 'CREDIT_NOTE'
         | 'CUSTOMER_REFUND'
         | 'AP_BILL'
-        | 'VENDOR_PAYMENT';
+        | 'VENDOR_PAYMENT'
+        | 'OPENING_PAYABLE';
       /** Format: int64 */
       count: number;
     };
@@ -6214,6 +6470,7 @@ export interface components {
     ReportDateTo: string;
     APBillId: string;
     SalesInvoiceId: string;
+    OpeningPayableId: string;
     OpeningReceivableId: string;
     VendorPaymentId: string;
     CustomerPaymentId: string;
@@ -8813,6 +9070,306 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpeningReceivable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listOpeningPayables: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Saldo Awal Utang beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayablePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['OpeningPayableInput'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getOpeningPayableFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Saldo Awal Utang */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayableFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Saldo Awal Utang yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateOpeningPayableRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteOpeningPayable: {
+    parameters: {
+      query: {
+        /** @description `version` dari Saldo Awal Utang yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Saldo Awal Utang dan barisnya sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  postOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidOpeningPayable: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnOpeningPayableToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Saldo Awal Utang yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpeningPayable'];
         };
       };
       400: components['responses']['InvalidRequest'];

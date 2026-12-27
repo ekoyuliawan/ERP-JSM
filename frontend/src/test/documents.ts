@@ -15,6 +15,7 @@ import type {
   JournalSide,
   ManualJournal,
   Me,
+  OpeningPayable,
   OpeningReceivable,
   SalesInvoice,
   VendorPayment,
@@ -29,19 +30,20 @@ import {
   cash,
   idr,
   jasa,
-  mitra,
-  payables,
-  ppnIn,
-  pph23Payable,
   kasKecilRef,
+  mitra,
   openingEquity,
+  payables,
+  pph23Payable,
   ppn12,
+  ppnIn,
   ppnOut,
   receivables,
   rent,
   revenue,
   salaries,
   sinar,
+  sumber,
 } from './fixtures';
 
 /** What every Source Document carries apart from its own fields (ADR 0015). */
@@ -741,7 +743,9 @@ export const vendorPayment = documentFixtures<VendorPayment>({
       {
         line_no: 1,
         bill: {
+          kind: 'AP_BILL',
           id: '0190f1d2-0000-7000-8000-00000000b001',
+          document_id: '0190f1d2-0000-7000-8000-00000000b001',
           number: 'TV/2026/03/0001',
           vendor_bill_number: 'INV/2026/031',
           posting_date: '2026-03-12',
@@ -770,6 +774,70 @@ export const vendorPayment = documentFixtures<VendorPayment>({
     lines: [
       { account: payables, side: 'DEBIT' as const, amount: document.total_cash },
       { account: bankBca, side: 'CREDIT' as const, amount: document.total_cash },
+    ],
+  }),
+});
+
+/**
+ * Two old bills of two Vendors carried into the books at go-live. Posting writes the Journal Entry
+ * the server would (spec #436): Ekuitas Saldo Awal debited by the total, Utang Usaha credited once
+ * per row.
+ */
+export const openingPayable = documentFixtures<OpeningPayable>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000d201',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    document_date: '2026-01-01',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        id: '0190f1d2-0000-7000-8000-00000000d211',
+        line_no: 1,
+        vendor: mitra,
+        vendor_bill_number: 'LAMA-0412',
+        bill_date: '2025-11-20',
+        due_date: '2025-12-20',
+        outstanding_amount: '13320000',
+      },
+      {
+        id: '0190f1d2-0000-7000-8000-00000000d212',
+        line_no: 2,
+        vendor: sumber,
+        vendor_bill_number: 'TG-0099',
+        bill_date: '2025-12-05',
+        due_date: '2026-01-04',
+        outstanding_amount: '5000000.5',
+      },
+    ],
+    total: '18320000.5',
+    version: 3,
+    trail: draftTrail('2025-12-28'),
+  },
+  sourceType: 'OPENING_PAYABLE',
+  number: 'SAU/2026/0001',
+  submittedAt: '2025-12-29T02:00:00Z',
+  postedAt: '2025-12-30T02:00:00Z',
+  voidedAt: '2026-01-05T02:00:00Z',
+  voidDate: '2026-01-05',
+  voidReason: 'Salah angka',
+  entryOf: (document) => ({
+    entry_date: document.document_date,
+    description: `Saldo Awal Utang ${document.number ?? ''}`,
+    lines: [
+      {
+        account: openingEquity,
+        side: 'DEBIT' as const,
+        amount: document.total,
+        memo: 'Saldo awal utang',
+      },
+      ...document.lines.map((line) => ({
+        account: payables,
+        side: 'CREDIT' as const,
+        amount: line.outstanding_amount,
+        memo: `${line.vendor.code} ${line.vendor_bill_number}`,
+      })),
     ],
   }),
 });
