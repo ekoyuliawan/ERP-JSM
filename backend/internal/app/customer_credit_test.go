@@ -11,7 +11,7 @@ import (
 
 // Kredit Pelanggan may not go below zero on any date (#462): a document that drew it and was voided
 // still takes it in the ledger until its void date. These race the Void of such a document against a
-// Posting, and the Voids of two sources against each other.
+// Posting, the Voids of two sources against each other, and the locks of the rule against a draft save.
 
 // submittedDrawing is a submitted Penerimaan Pelanggan dated d that settles a new invoice of amount with
 // credit alone.
@@ -42,23 +42,26 @@ func (in instance) postedDrawing(t *testing.T, d time.Time, amount int64) docume
 
 func TestAPostingThatDrawsCreditAlongsideTheVoidOfItsUserIsNeverDatedInsideTheDaysTheUserStands(t *testing.T) {
 	in := newInstance(t)
-	in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
-	// Submitted while the credit is still there.
+	source := in.postedOverpayment(t, date(time.March, 11), decimal.NewFromInt(500))
+	// Submitted while the source still holds it all.
 	backdated := in.submittedDrawing(t, date(time.April, 1), 500)
-	first := in.postedDrawing(t, date(time.March, 16), 500)
+	first := in.postedDrawing(t, date(time.March, 12), 300)
 
-	r := race(t, in, customerPayment.table,
-		func() error { return voidOn(in, date(time.April, 20))(ref(customerPayment, first.ID, first.Version)) },
-		func() error { return post(in)(ref(customerPayment, backdated.ID, backdated.Version)) })
+	// The Posting picks the source while 200 is left of it, and the Void commits before it reads again, so
+	// the credit suffices and only the dates refuse it.
+	racers, release := holdRow(t, in, "SELECT 1 FROM sls_customer_payments WHERE id = $1 FOR UPDATE", source.ID)
+	posted := make(chan error, 1)
+	racers.Go(func() { posted <- post(in)(ref(customerPayment, backdated.ID, backdated.Version)) })
+	if done, err := untilWaiting(t, in, 1, posted); done {
+		t.Fatalf("the Posting finished while the source was held: %v", err)
+	}
+	if err := voidOn(in, date(time.April, 20))(ref(customerPayment, first.ID, first.Version)); err != nil {
+		t.Fatalf("void the first drawing: %v", err)
+	}
+	release()
 
-	if r.action != nil {
-		t.Fatalf("void: %v", r.action)
-	}
-	if r.contender == nil {
-		t.Errorf("the Posting went through, want it refused: it is dated inside the days the voided payment stands")
-	}
-	if got := customerPayment.read(t, in, backdated.ID).Status; got != "SUBMITTED" {
-		t.Errorf("the backdated Penerimaan Pelanggan is %s, want SUBMITTED", got)
+	if got, want := rejectedFields(t, <-posted), []string{"document_date "}; !slices.Equal(got, want) {
+		t.Errorf("the Posting named %v, want %v", got, want)
 	}
 }
 
@@ -114,5 +117,67 @@ func TestAPostingDrawsOnlyTheCreditSourcesItLocked(t *testing.T) {
 
 	if got, want := rejectedFields(t, <-posted), []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}; !slices.Equal(got, want) {
 		t.Errorf("the Posting named %v, want %v: the older source was not locked", got, want)
+	}
+}
+
+// Saving a draft takes the Rekening before the Customer, as a Posting and a Void that lock the Customer
+// do. Both wait on the Rekening, held by a connection of its own, the Posting or Void first: were the
+// Customer taken first, the save would hold it while they hold the Rekening and want it.
+func TestSavingADraftAlongsideADocumentThatTakesCreditNeverDeadlocks(t *testing.T) {
+	ctx := context.Background()
+	for name, race := range map[string]func(t *testing.T, in instance) (taking, saving func() error){
+		"a Pengembalian Dana posting": func(t *testing.T, in instance) (func() error, func() error) {
+			cash := in.cashAccount(t).ID
+			in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
+			draft := in.refundDraft(cash, date(time.March, 20), decimal.NewFromInt(300))
+			created, err := in.Sales.CreateCustomerRefund(ctx, in.By(), draft)
+			if err != nil {
+				t.Fatalf("create customer refund: %v", err)
+			}
+			if err := submit(in)(ref(customerRefund, created.ID, int(created.Version))); err != nil {
+				t.Fatalf("submit customer refund: %v", err)
+			}
+			s := customerRefund.read(t, in, created.ID)
+			return func() error { return post(in)(ref(customerRefund, s.ID, s.Version)) },
+				func() error {
+					_, err := in.Sales.CreateCustomerRefund(ctx, in.By(), draft)
+					return err
+				}
+		},
+		"a Void of a source": func(t *testing.T, in instance) (func() error, func() error) {
+			source := in.postedOverpayment(t, date(time.March, 15), decimal.NewFromInt(500))
+			invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 16))
+			draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 20), invoice.ID, decimal.NewFromInt(100))
+			return func() error {
+					return voidOn(in, date(time.April, 2))(ref(customerPayment, source.ID, int(source.Version)))
+				},
+				func() error {
+					_, err := in.Sales.CreateCustomerPayment(ctx, in.By(), draft)
+					return err
+				}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := newInstance(t)
+			taking, saving := race(t, in)
+			racers, release := holdRow(t, in, "SELECT 1 FROM fin_cash_accounts WHERE id = $1 FOR UPDATE", in.cashAccount(t).ID)
+			took, saved := make(chan error, 1), make(chan error, 1)
+			racers.Go(func() { took <- taking() })
+			if done, err := untilWaiting(t, in, 1, took); done {
+				t.Fatalf("the first finished while the Cash Account was held: %v", err)
+			}
+			racers.Go(func() { saved <- saving() })
+			if done, err := untilWaiting(t, in, 2, saved); done {
+				t.Fatalf("the save finished while the Cash Account was held: %v", err)
+			}
+			release()
+
+			if err := <-took; err != nil {
+				t.Errorf("the Posting or Void: %v", err)
+			}
+			if err := <-saved; err != nil {
+				t.Errorf("the save: %v", err)
+			}
+		})
 	}
 }

@@ -452,22 +452,20 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read customer payment allocations: %w", err)
 	}
-	// The credit rule is read before the invoices are locked: the Customer is locked before them, as
-	// posting does. A payment another one drew from is refused for that instead.
+	// The credit is checked before the invoices are locked: the Customer is locked before them, as
+	// posting does.
 	users, err := q.ListCreditUserNumbersOfPayment(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments that drew the credit of %s: %w", id, err)
 	}
-	creditViolations := creditUsedByOthersViolation("Lebih bayar penerimaan ini", users)
-	if len(users) == 0 {
-		added := header.CashReceived
-		for _, a := range allocations {
-			added = added.Sub(a.Cash).Sub(a.CreditUsed)
-		}
-		source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: added}
-		if creditViolations, err = creditVoidViolations(ctx, q, source, void.Date); err != nil {
-			return finance.VoidCheck{}, err
-		}
+	added := header.CashReceived
+	for _, a := range allocations {
+		added = added.Sub(a.Cash).Sub(a.CreditUsed)
+	}
+	source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: added}
+	creditViolations, err := creditVoidViolations(ctx, q, "Lebih bayar penerimaan ini", users, source, void.Date)
+	if err != nil {
+		return finance.VoidCheck{}, err
 	}
 	locked, err := lockInvoices(ctx, q, allocations)
 	if err != nil {

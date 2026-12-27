@@ -257,11 +257,16 @@ type voidedSource struct {
 	added      decimal.Decimal
 }
 
-// creditVoidViolations refuses the Void of source dated voidDate when taking what it added away from
-// that date on would leave the Customer's credit below zero on some day, because a document that drew
-// it was only voided later. It locks the Customer, so no other document takes the credit meanwhile.
-// Nothing is checked for a source that adds nothing, nor before its own date, which the reversal refuses.
-func creditVoidViolations(ctx context.Context, q *store.Queries, source voidedSource, voidDate time.Time) ([]finance.PostingViolation, error) {
+// creditVoidViolations refuses the Void of source dated voidDate. While users, the POSTED payments and
+// refunds that drew its credit (what label names), is not empty it names them. Otherwise it refuses when
+// taking what source added away from that date on would leave the Customer's credit below zero on some
+// day, because a document that drew it was only voided later; it then locks the Customer, so no other
+// document takes the credit meanwhile. Nothing is checked for a source that adds nothing, nor before its
+// own date, which the reversal refuses.
+func creditVoidViolations(ctx context.Context, q *store.Queries, label string, users []string, source voidedSource, voidDate time.Time) ([]finance.PostingViolation, error) {
+	if len(users) > 0 {
+		return creditUsedByOthersViolation(label, users), nil
+	}
 	if !source.added.IsPositive() || voidDate.Before(source.date) {
 		return nil, nil
 	}
@@ -304,11 +309,8 @@ func recordCreditUses(ctx context.Context, q *store.Queries, user creditUser, dr
 }
 
 // creditUsedByOthersViolation is the refusal of a Void of a document whose credit (what source names, e.g.
-// "Lebih bayar penerimaan ini") other POSTED payments or refunds drew, naming them, or none when numbers is empty.
+// "Lebih bayar penerimaan ini") the POSTED payments or refunds numbers drew, naming them.
 func creditUsedByOthersViolation(source string, numbers []string) []finance.PostingViolation {
-	if len(numbers) == 0 {
-		return nil
-	}
 	return []finance.PostingViolation{{
 		Code: finance.PostingCustomerCreditUsed, Field: "customer_credit",
 		Message: source + " sudah dipakai " + strings.Join(numbers, ", ") + "; void dokumen itu lebih dulu",

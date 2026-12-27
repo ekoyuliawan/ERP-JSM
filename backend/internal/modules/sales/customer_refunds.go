@@ -165,22 +165,11 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 	} else if !draft.Amount.IsPositive() {
 		fields = append(fields, core.FieldError{Field: "amount", Message: "harus lebih dari 0"})
 	}
-	customerFields, err := customerFieldErrors(ctx, s.q.WithTx(tx), draft.CustomerID)
+	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID)
 	if err != nil {
 		return err
 	}
-	fields = append(fields, customerFields...)
-	if draft.CashAccountID == uuid.Nil {
-		fields = append(fields, core.FieldError{Field: "cash_account_id", Message: "wajib diisi"})
-	} else {
-		found, err := s.finance.LockCashAccountRefs(ctx, tx, []uuid.UUID{draft.CashAccountID})
-		if err != nil {
-			return err
-		}
-		if _, ok := found[draft.CashAccountID]; !ok {
-			fields = append(fields, core.FieldError{Field: "cash_account_id", Message: finance.ErrCashAccountNotFound.Error()})
-		}
-	}
+	fields = append(fields, partyFields...)
 	if len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}
 	}

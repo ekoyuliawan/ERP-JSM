@@ -474,6 +474,16 @@ func TestAReceiptMayDrawBeforeAVoidTheCreditAnotherSourceCovers(t *testing.T) {
 	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-10", "2026-04-20")
 }
 
+func TestAReceiptMayDrawBeforeAVoidTheCreditAnEarlierSourceCovers(t *testing.T) {
+	s := newCreditScene(t)
+	s.voidedDrawing(t)
+	s.postedOverpayment(t, s.bank, "2026-03-20", s.openInvoice(t, "1000000"), "1500000", "1000000")
+
+	s.postedDrawing(t, "2026-04-01", s.openInvoice(t, "500000"), "500000")
+
+	s.requireNoNegativeCredit(t, "2026-04-01", "2026-04-20")
+}
+
 func TestAReceiptShortOfBothItsInvoiceAndItsCreditNamesOneDateThatFitsBoth(t *testing.T) {
 	s := newCreditScene(t)
 	a := s.voidedDrawing(t)

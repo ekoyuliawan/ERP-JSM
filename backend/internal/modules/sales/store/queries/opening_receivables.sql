@@ -90,7 +90,8 @@ FOR SHARE;
 -- credit, a payment or refund posting or a source of credit being voided (GLOSSARY: Customer Credit).
 -- In id order, so two posts never wait on each other in a cycle. FOR NO KEY UPDATE conflicts with
 -- itself and with FOR SHARE, but not with the FOR KEY SHARE that inserting a document naming the
--- Customer takes, so saving a draft is never held up.
+-- Customer takes. Saving a payment or refund draft takes FOR SHARE and so waits for it, after the
+-- Cash Account (partyFieldErrors).
 SELECT id, code, is_active
 FROM sls_customers
 WHERE id = ANY(@ids::uuid[])

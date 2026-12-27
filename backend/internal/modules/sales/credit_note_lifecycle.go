@@ -307,8 +307,10 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 // them: the credit would be taken back from a document that spent it. The credit sources the drawing
 // documents lock include this Credit Note's row, which the lifecycle holds FOR UPDATE, so a draw and this
 // Void never pass each other. It refuses too while another Credit Note's Koreksi PPh 23 would be too large without
-// this one (creditNotesBlockingVoid). The invoice is locked first, as posting a Credit Note or payment over it and
-// voiding its payments lock it, before the Bukti Potong: none of them moves what is read here until tx ends.
+// this one (creditNotesBlockingVoid), and when the Customer's credit would go below zero on a date without it
+// (creditVoidViolations), which locks the Customer before the invoice, as posting a payment does. The invoice is
+// locked as posting a Credit Note or payment over it and voiding its payments lock it, before the Bukti Potong:
+// none of them moves what is read of it here until tx ends.
 func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
@@ -319,13 +321,10 @@ func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUI
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
 	}
-	creditViolations := creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)
-	// The Customer is locked before the invoice, as posting a payment does.
-	if len(users) == 0 && header.CreditAmount.Valid {
-		source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: header.CreditAmount.Decimal}
-		if creditViolations, err = creditVoidViolations(ctx, q, source, void.Date); err != nil {
-			return finance.VoidCheck{}, err
-		}
+	source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: header.CreditAmount.Decimal}
+	creditViolations, err := creditVoidViolations(ctx, q, "Kredit Pelanggan Nota Kredit ini", users, source, void.Date)
+	if err != nil {
+		return finance.VoidCheck{}, err
 	}
 	if _, err := q.LockSalesInvoicesToSettle(ctx, []uuid.UUID{header.SalesInvoiceID}); err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("lock sales invoice: %w", err)
