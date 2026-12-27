@@ -12,8 +12,9 @@ VALUES (@draft_code, @vendor_id, @cash_account_id, @document_date, sqlc.narg(ref
 RETURNING id;
 
 -- name: InsertVendorPaymentAllocation :exec
-INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, cash, discount)
-VALUES (@vendor_payment_id, @line_no, @ap_bill_id, sqlc.arg(cash)::numeric, sqlc.arg(discount)::numeric);
+INSERT INTO prc_vendor_payment_allocations (vendor_payment_id, line_no, ap_bill_id, opening_payable_line_id, cash, discount)
+VALUES (@vendor_payment_id, @line_no, sqlc.narg(ap_bill_id), sqlc.narg(opening_payable_line_id),
+        sqlc.arg(cash)::numeric, sqlc.arg(discount)::numeric);
 
 -- name: GetVendorPayment :one
 -- The Vendor's account as it is now; a payment no longer DRAFT reads the frozen columns instead.
@@ -31,11 +32,18 @@ JOIN prc_vendors v ON v.id = p.vendor_id
 WHERE p.id = @id;
 
 -- name: ListVendorPaymentAllocations :many
--- Each allocation with the bill it settles, as the bill names itself.
-SELECT a.line_no, a.ap_bill_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
-       COALESCE(b.number, b.draft_code)::text AS bill_number, b.vendor_bill_number, b.posting_date, b.due_date
+-- Each allocation with the bill it settles, as the bill names itself: a Tagihan Vendor, or a row of a
+-- Saldo Awal Utang, which is numbered by its document.
+SELECT a.line_no, a.ap_bill_id, a.opening_payable_line_id, a.cash, a.discount, (a.cash + a.discount)::numeric AS settled,
+       COALESCE(b.id, o.id)::uuid AS document_id,
+       COALESCE(b.number, b.draft_code, o.number, o.draft_code)::text AS bill_number,
+       COALESCE(b.vendor_bill_number, l.vendor_bill_number)::text AS vendor_bill_number,
+       COALESCE(b.posting_date, o.document_date)::date AS posting_date,
+       COALESCE(b.due_date, l.due_date)::date AS due_date
 FROM prc_vendor_payment_allocations a
-JOIN prc_ap_bills b ON b.id = a.ap_bill_id
+LEFT JOIN prc_ap_bills b ON b.id = a.ap_bill_id
+LEFT JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
+LEFT JOIN prc_opening_payables o ON o.id = l.opening_payable_id
 WHERE a.vendor_payment_id = @vendor_payment_id
 ORDER BY a.line_no;
 

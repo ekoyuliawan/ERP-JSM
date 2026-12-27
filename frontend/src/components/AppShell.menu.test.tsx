@@ -76,6 +76,8 @@ describe('menu atas', () => {
       messages.apBills.create,
       nav.vendorPayments,
       messages.vendorPayments.create,
+      nav.openingPayables,
+      messages.openingPayables.create,
       nav.vendors,
     ]);
     // Termin pembayaran is finance's: a Customer and a Vendor both name one.

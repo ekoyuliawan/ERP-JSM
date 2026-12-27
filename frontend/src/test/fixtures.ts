@@ -64,6 +64,12 @@ export const mitra: VendorRef = {
   name: 'PT Mitra Teknik',
 };
 
+export const sumber: VendorRef = {
+  id: '0190f1d2-0000-7000-8000-0000000c0102',
+  code: 'SB-02',
+  name: 'CV Sumber Daya',
+};
+
 export const net14: PaymentTermRef = {
   id: '0190f1d2-0000-7000-8000-0000000d0014',
   name: 'Net 14',

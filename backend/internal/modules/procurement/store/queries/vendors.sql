@@ -69,3 +69,9 @@ SELECT id, code, name, vendor_type, npwp, nitku, is_pkp, payment_term_id
 FROM prc_vendors
 WHERE is_active
 ORDER BY lower(code);
+
+-- name: ListActiveVendorRefs :many
+SELECT id, code, name
+FROM prc_vendors
+WHERE is_active
+ORDER BY lower(code), id;

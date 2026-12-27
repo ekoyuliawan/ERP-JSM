@@ -53,6 +53,36 @@ describe('Detail Pembayaran Vendor', () => {
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
   });
 
+  it('menaut tagihan lama ke Saldo Awal Utang yang memuatnya', async () => {
+    const [allocation] = vendorPayment.draft().allocations;
+    if (allocation === undefined) {
+      throw new Error('the fixture pays one bill');
+    }
+    await open(
+      vendorPayment.draft({
+        allocations: [
+          {
+            ...allocation,
+            bill: {
+              ...allocation.bill,
+              kind: 'OPENING_PAYABLE',
+              id: '0190f1d2-0000-7000-8000-00000000d211',
+              document_id: '0190f1d2-0000-7000-8000-00000000d201',
+              number: 'SAU/2026/0001',
+              vendor_bill_number: 'LAMA-0412',
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(screen.getByRole('link', { name: 'SAU/2026/0001' })).toHaveAttribute(
+      'href',
+      '/purchasing/opening-payables/0190f1d2-0000-7000-8000-00000000d201',
+    );
+    expect(screen.getByText('LAMA-0412')).toBeInTheDocument();
+  });
+
   it('merinci Tunai, Potongan, dan Biaya transfer', async () => {
     const [allocation] = vendorPayment.draft().allocations;
     if (allocation === undefined) {

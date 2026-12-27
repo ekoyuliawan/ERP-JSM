@@ -1,6 +1,13 @@
 import { z } from 'zod';
 
-import type { APBill, Currency, OpenBill, VendorPayment, VendorPaymentInput } from './api/client';
+import type {
+  APBill,
+  BillKind,
+  Currency,
+  OpenBill,
+  VendorPayment,
+  VendorPaymentInput,
+} from './api/client';
 import { formatDate, requiredDate } from './dates';
 import {
   documentFields,
@@ -27,8 +34,9 @@ const text = messages.vendorPayments;
  * is left of the bill: loading them would make a saved Draf count as changed.
  */
 export interface VendorPaymentLineValues {
+  bill_kind: BillKind;
   /** "" on a line whose bill is not yet chosen. */
-  ap_bill_id: string;
+  bill_id: string;
   number: string;
   due_date: string;
   cash: string;
@@ -64,7 +72,8 @@ export function hasFee(
 export function vendorPaymentSchema(currency: Currency) {
   const line = z
     .object({
-      ap_bill_id: z.string().min(1, { error: text.billRequired }),
+      bill_kind: z.enum(['AP_BILL', 'OPENING_PAYABLE']),
+      bill_id: z.string().min(1, { error: text.billRequired }),
       number: z.string(),
       due_date: z.string(),
       cash: typedAmount(currency, text, {
@@ -137,7 +146,7 @@ const headerFields = [
   'fee_amount',
   'fee_cost_center_id',
 ] as const;
-const lineFields = ['ap_bill_id', 'cash', 'discount'] as const;
+const lineFields = ['bill_id', 'cash', 'discount'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function vendorPaymentFields(lineCount: number) {
@@ -145,7 +154,17 @@ export function vendorPaymentFields(lineCount: number) {
 }
 
 export function emptyVendorLine(): VendorPaymentLineValues {
-  return { ap_bill_id: '', number: '', due_date: '', cash: '', discount: '' };
+  return { bill_kind: 'AP_BILL', bill_id: '', number: '', due_date: '', cash: '', discount: '' };
+}
+
+/**
+ * How a line names its bill. An old bill of a Saldo Awal Utang is named by its own number: the
+ * document's number alone is shared by every bill it brought in.
+ */
+function billName(bill: { kind: BillKind; number: string; vendor_bill_number: string }): string {
+  return bill.kind === 'OPENING_PAYABLE'
+    ? text.oldBillName(bill.vendor_bill_number, bill.number)
+    : bill.number;
 }
 
 export function newVendorPaymentValues(today: string): VendorPaymentValues {
@@ -165,8 +184,9 @@ export function newVendorPaymentValues(today: string): VendorPaymentValues {
 /** The line of a bill, paying all that is left of it: the Potongan its Termin gives, and the rest Tunai. */
 export function billLine(bill: OpenBill, minorUnit: number): VendorPaymentLineValues {
   return {
-    ap_bill_id: bill.id,
-    number: bill.number,
+    bill_kind: bill.kind,
+    bill_id: bill.id,
+    number: billName(bill),
     due_date: bill.due_date,
     cash: formatAmount(subtractAmounts(bill.outstanding, bill.discount), minorUnit),
     discount: optionalAmount(bill.discount, minorUnit),
@@ -263,8 +283,9 @@ export function vendorPaymentValues(document: VendorPayment): VendorPaymentValue
       document.fee_amount === undefined ? '' : formatAmount(document.fee_amount, minorUnit),
     fee_cost_center_id: document.fee_cost_center?.id ?? '',
     lines: document.allocations.map(({ bill, cash, discount }) => ({
-      ap_bill_id: bill.id,
-      number: bill.number,
+      bill_kind: bill.kind,
+      bill_id: bill.id,
+      number: billName(bill),
       due_date: bill.due_date,
       cash: formatAmount(cash, minorUnit),
       discount: optionalAmount(discount, minorUnit),
@@ -285,7 +306,8 @@ export function vendorPaymentInput(values: VendorPaymentValues): VendorPaymentIn
     ...(fee === null ? {} : { fee_amount: fee }),
     ...(values.fee_cost_center_id === '' ? {} : { fee_cost_center_id: values.fee_cost_center_id }),
     allocations: values.lines.map((line) => ({
-      ap_bill_id: line.ap_bill_id,
+      bill_kind: line.bill_kind,
+      bill_id: line.bill_id,
       cash: parseAmount(line.cash) ?? line.cash,
       ...(isPositive(discountOf(line)) ? { discount: discountOf(line) } : {}),
     })),

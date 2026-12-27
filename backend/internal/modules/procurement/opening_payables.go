@@ -1,0 +1,432 @@
+package procurement
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+)
+
+var ErrOpeningPayableNotFound = core.NotFound("saldo awal utang tidak ditemukan")
+
+// OpeningPayableDraft is what a User fills in for a draft Opening Payable, on create and on every
+// change. Lines are numbered in the order given.
+type OpeningPayableDraft struct {
+	DocumentDate time.Time
+	Notes        string
+	Lines        []OpeningPayableLineInput
+}
+
+// OpeningPayableLineInput is one old bill still outstanding at Go-Live.
+type OpeningPayableLineInput struct {
+	VendorID uuid.UUID
+	// VendorBillNumber is the number on the Vendor's old invoice, kept as typed.
+	VendorBillNumber string
+	BillDate         time.Time
+	DueDate          time.Time
+	// OutstandingAmount is what is still owed on the bill, net of any PPh 23 already withheld.
+	OutstandingAmount decimal.Decimal
+}
+
+// OpeningPayable is an Opening Payable (GLOSSARY: Opening Payable, label Saldo Awal Utang).
+type OpeningPayable struct {
+	ID        uuid.UUID
+	DraftCode string
+	// Number is nil until the document is POSTED.
+	Number       *string
+	Status       finance.DocumentStatus
+	DocumentDate time.Time
+	Notes        string
+	Currency     finance.Currency
+	ExchangeRate decimal.Decimal
+	Lines        []OpeningPayableLine
+	// Total is Σ OutstandingAmount.
+	Total   decimal.Decimal
+	Version int32
+	Trail   finance.DocumentTrail
+}
+
+type OpeningPayableLine struct {
+	// ID names the old bill when a Vendor Payment settles it.
+	ID                uuid.UUID
+	LineNo            int32
+	Vendor            VendorRef
+	VendorBillNumber  string
+	BillDate          time.Time
+	DueDate           time.Time
+	OutstandingAmount decimal.Decimal
+	// Settlement is what is left of the old bill and who settled the rest; nil until the document
+	// is POSTED.
+	Settlement *Settlement
+}
+
+// OpeningPayableFilter keeps the Opening Payables matching every field set; nil fields keep all.
+// Date ranges are inclusive.
+type OpeningPayableFilter struct {
+	Status   *finance.DocumentStatus
+	DateFrom *time.Time
+	DateTo   *time.Time
+}
+
+// OpeningPayableSummary is one row of the Opening Payable list.
+type OpeningPayableSummary struct {
+	ID           uuid.UUID
+	DraftCode    string
+	Number       *string
+	Status       finance.DocumentStatus
+	DocumentDate time.Time
+	Currency     finance.Currency
+	Total        decimal.Decimal
+	LineCount    int64
+}
+
+// Total counts every match of the filter, not just this page.
+type OpeningPayablePage struct {
+	Items []OpeningPayableSummary
+	Total int64
+}
+
+// OpeningPayableFormOptions is what an Opening Payable form may choose: the Base Currency and the
+// active Vendors, ordered by code.
+type OpeningPayableFormOptions struct {
+	Currency finance.Currency
+	Vendors  []VendorRef
+}
+
+func (s *service) CreateOpeningPayable(ctx context.Context, by uuid.UUID, draft OpeningPayableDraft) (OpeningPayable, error) {
+	var id uuid.UUID
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return err
+		}
+		total, err := validateOpeningDraft(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return err
+		}
+		n, err := q.NextOpeningPayableDraftNumber(ctx)
+		if err != nil {
+			return fmt.Errorf("next draft code: %w", err)
+		}
+		id, err = q.InsertOpeningPayable(ctx, store.InsertOpeningPayableParams{
+			DraftCode:    finance.DraftCode(n),
+			DocumentDate: draft.DocumentDate,
+			Notes:        core.OptionalText(draft.Notes),
+			CurrencyCode: currency.Code,
+			ExchangeRate: currency.ExchangeRate,
+			Total:        total,
+			Now:          s.now(),
+			By:           by,
+		})
+		if err != nil {
+			return fmt.Errorf("insert opening payable: %w", err)
+		}
+		return insertOpeningLines(ctx, q, id, draft.Lines)
+	})
+	if err != nil {
+		return OpeningPayable{}, fmt.Errorf("create opening payable: %w", err)
+	}
+	return s.OpeningPayable(ctx, id)
+}
+
+func (s *service) UpdateOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, draft OpeningPayableDraft, version int) (OpeningPayable, error) {
+	// The draft is validated once the document is locked at its current version, so a stale edit
+	// is a version conflict before anything it holds is.
+	err := s.finance.UpdateDraft(ctx, by, openingPayableRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+		q := s.q.WithTx(tx)
+		currency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return 0, err
+		}
+		total, err := validateOpeningDraft(ctx, q, &draft, currency.Currency)
+		if err != nil {
+			return 0, err
+		}
+		rows, err := q.UpdateOpeningPayable(ctx, store.UpdateOpeningPayableParams{
+			ID: id, Version: w.Version, DocumentDate: draft.DocumentDate, Notes: core.OptionalText(draft.Notes),
+			Total: total, Now: w.At, By: w.By,
+		})
+		if err != nil || rows != 1 {
+			// The lifecycle reads any row count but one as a version conflict.
+			return rows, err
+		}
+		if err := q.DeleteOpeningPayableLines(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete opening payable lines: %w", err)
+		}
+		return rows, insertOpeningLines(ctx, q, id, draft.Lines)
+	})
+	return s.openingPayableAfter(ctx, id, err)
+}
+
+func insertOpeningLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []OpeningPayableLineInput) error {
+	for i, l := range lines {
+		err := q.InsertOpeningPayableLine(ctx, store.InsertOpeningPayableLineParams{
+			OpeningPayableID:  id,
+			LineNo:            int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			VendorID:          l.VendorID,
+			VendorBillNumber:  l.VendorBillNumber,
+			BillDate:          l.BillDate,
+			DueDate:           l.DueDate,
+			OutstandingAmount: l.OutstandingAmount,
+		})
+		if err != nil {
+			return fmt.Errorf("insert opening payable line %d: %w", i+1, err)
+		}
+	}
+	return nil
+}
+
+// billNumberKey is a Vendor's bill number as uniqueness reads it: whatever its case.
+type billNumberKey struct {
+	vendor uuid.UUID
+	number string
+}
+
+func billNumberKeyOf(vendor uuid.UUID, number string) billNumberKey {
+	return billNumberKey{vendor, strings.ToLower(number)}
+}
+
+// validateOpeningDraft trims draft and rejects, with every problem at once, what no draft may hold:
+// a Vendor that is not an active one, a date or amount the old bill cannot have, or a bill number
+// twice for one Vendor. It answers the total of the lines. Whether the Vendors stay active, and
+// whether another document already holds a bill number, wait for submit and post.
+func validateOpeningDraft(ctx context.Context, q *store.Queries, draft *OpeningPayableDraft, currency finance.Currency) (decimal.Decimal, error) {
+	var fields []core.FieldError
+	draft.Notes = strings.TrimSpace(draft.Notes)
+	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	if draft.DocumentDate.IsZero() {
+		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
+	}
+	if len(draft.Lines) > core.MaxDocumentLines {
+		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+		return decimal.Zero, &core.ValidationError{Fields: fields}
+	}
+	ids := make([]uuid.UUID, 0, len(draft.Lines))
+	for _, l := range draft.Lines {
+		ids = append(ids, l.VendorID)
+	}
+	rows, err := q.LockVendorsOfOpeningPayable(ctx, ids)
+	if err != nil {
+		return decimal.Zero, fmt.Errorf("lock vendors: %w", err)
+	}
+	active := make(map[uuid.UUID]bool, len(rows))
+	for _, row := range rows {
+		active[row.ID] = row.IsActive
+	}
+	seen := map[billNumberKey]bool{}
+	total := decimal.Zero
+	for i := range draft.Lines {
+		l := &draft.Lines[i]
+		l.VendorBillNumber = strings.TrimSpace(l.VendorBillNumber)
+		at := func(field string) string { return finance.LineField(i, field) }
+		switch isActive, found := active[l.VendorID]; {
+		case !found:
+			fields = append(fields, core.FieldError{Field: at("vendor_id"), Message: "harus Vendor yang terdaftar"})
+		case !isActive:
+			fields = append(fields, core.FieldError{Field: at("vendor_id"), Message: "harus Vendor yang aktif"})
+		}
+		if l.VendorBillNumber == "" {
+			fields = append(fields, core.FieldError{Field: at("vendor_bill_number"), Message: "wajib diisi"})
+		} else {
+			fields = core.AppendTooLong(fields, at("vendor_bill_number"), l.VendorBillNumber, core.MaxShortText)
+			key := billNumberKeyOf(l.VendorID, l.VendorBillNumber)
+			if seen[key] {
+				fields = append(fields, core.FieldError{Field: at("vendor_bill_number"), Message: "nomor tagihan lama ini sudah ada di dokumen ini untuk Vendor yang sama"})
+			}
+			seen[key] = true
+		}
+		fields = append(fields, openingDateViolations(l, draft.DocumentDate, at)...)
+		amount := finance.AmountFieldErrors(at("outstanding_amount"), l.OutstandingAmount, currency)
+		if len(amount) == 0 && !l.OutstandingAmount.IsPositive() {
+			amount = []core.FieldError{{Field: at("outstanding_amount"), Message: "harus lebih dari 0"}}
+		}
+		fields = append(fields, amount...)
+		total = total.Add(l.OutstandingAmount)
+	}
+	if core.IsAmountTooLarge(total) {
+		fields = append(fields, core.FieldError{Field: "lines", Message: "total terlalu besar"})
+	}
+	if len(fields) > 0 {
+		return decimal.Zero, &core.ValidationError{Fields: fields}
+	}
+	return total, nil
+}
+
+func openingDateViolations(l *OpeningPayableLineInput, documentDate time.Time, at func(string) string) []core.FieldError {
+	var fields []core.FieldError
+	switch {
+	case l.BillDate.IsZero():
+		fields = append(fields, core.FieldError{Field: at("bill_date"), Message: "wajib diisi"})
+	case !documentDate.IsZero() && l.BillDate.After(documentDate):
+		fields = append(fields, core.FieldError{Field: at("bill_date"), Message: "tidak boleh sesudah tanggal dokumen"})
+	}
+	switch {
+	case l.DueDate.IsZero():
+		fields = append(fields, core.FieldError{Field: at("due_date"), Message: "wajib diisi"})
+	case !l.BillDate.IsZero() && l.DueDate.Before(l.BillDate):
+		fields = append(fields, core.FieldError{Field: at("due_date"), Message: "tidak boleh lebih awal dari tanggal tagihan lama"})
+	}
+	return fields
+}
+
+func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPayable, error) {
+	var (
+		row  store.GetOpeningPayableRow
+		rows []store.ListOpeningPayableLinesRow
+		paid map[int32][]SettlementPayment
+	)
+	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "opening payable", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
+		var none finance.DocumentTrailRecord
+		q := s.q.WithTx(tx)
+		var err error
+		row, err = q.GetOpeningPayable(ctx, id)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return none, ErrOpeningPayableNotFound
+		}
+		if err != nil {
+			return none, fmt.Errorf("read opening payable: %w", err)
+		}
+		if rows, err = q.ListOpeningPayableLines(ctx, id); err != nil {
+			return none, fmt.Errorf("read opening payable lines: %w", err)
+		}
+		if row.Status == string(finance.DocumentPosted) {
+			settled, err := q.ListOpeningPayableSettlements(ctx, id)
+			if err != nil {
+				return none, fmt.Errorf("read opening payable settlements: %w", err)
+			}
+			paid = map[int32][]SettlementPayment{}
+			for _, p := range settled {
+				paid[p.LineNo] = append(paid[p.LineNo], SettlementPayment{
+					VendorPaymentID: p.VendorPaymentID, Number: p.Number, DocumentDate: p.DocumentDate, Settled: p.Settled,
+				})
+			}
+		}
+		return openingPayableTrailRecord(row), nil
+	})
+	if err != nil {
+		return OpeningPayable{}, err
+	}
+	currency, err := finance.CurrencyOf(row.CurrencyCode)
+	if err != nil {
+		return OpeningPayable{}, err
+	}
+	lines := make([]OpeningPayableLine, 0, len(rows))
+	for _, l := range rows {
+		var settlement *Settlement
+		if row.Status == string(finance.DocumentPosted) {
+			value := settlementOf(l.OutstandingAmount, paid[l.LineNo])
+			settlement = &value
+		}
+		lines = append(lines, OpeningPayableLine{
+			ID:                l.ID,
+			LineNo:            l.LineNo,
+			Vendor:            VendorRef{ID: l.VendorID, Code: l.VendorCode, Name: l.VendorName},
+			VendorBillNumber:  l.VendorBillNumber,
+			BillDate:          l.BillDate,
+			DueDate:           l.DueDate,
+			OutstandingAmount: l.OutstandingAmount,
+			Settlement:        settlement,
+		})
+	}
+	return OpeningPayable{
+		ID:           row.ID,
+		DraftCode:    row.DraftCode,
+		Number:       row.Number,
+		Status:       finance.DocumentStatus(row.Status),
+		DocumentDate: row.DocumentDate,
+		Notes:        db.TextOf(row.Notes),
+		Currency:     currency,
+		ExchangeRate: row.ExchangeRate,
+		Lines:        lines,
+		Total:        row.Total,
+		Version:      row.Version,
+		Trail:        trail,
+	}, nil
+}
+
+func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error) {
+	if err := finance.CheckDocumentFilter(filter.Status,
+		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
+	); err != nil {
+		return OpeningPayablePage{}, err
+	}
+	match := store.CountOpeningPayablesParams{DateFrom: filter.DateFrom, DateTo: filter.DateTo}
+	if filter.Status != nil {
+		status := string(*filter.Status)
+		match.Status = &status
+	}
+	rows, total, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
+			return s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
+				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+		},
+		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountOpeningPayables(ctx, match) },
+	)
+	if err != nil {
+		return OpeningPayablePage{}, fmt.Errorf("read opening payable page: %w", err)
+	}
+	items := make([]OpeningPayableSummary, 0, len(rows))
+	for _, row := range rows {
+		currency, err := finance.CurrencyOf(row.CurrencyCode)
+		if err != nil {
+			return OpeningPayablePage{}, err
+		}
+		items = append(items, OpeningPayableSummary{
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
+		})
+	}
+	return OpeningPayablePage{Items: items, Total: total}, nil
+}
+
+func (s *service) OpeningPayableFormOptions(ctx context.Context) (OpeningPayableFormOptions, error) {
+	var (
+		currency finance.Currency
+		vendors  []VendorRef
+	)
+	// One snapshot, so the currency and the Vendors on offer are of the same moment.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		documentCurrency, err := s.finance.DocumentCurrency(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("opening payable currency: %w", err)
+		}
+		currency = documentCurrency.Currency
+		rows, err := s.q.WithTx(tx).ListActiveVendorRefs(ctx)
+		if err != nil {
+			return fmt.Errorf("list active vendors: %w", err)
+		}
+		vendors = make([]VendorRef, 0, len(rows))
+		for _, row := range rows {
+			vendors = append(vendors, VendorRef(row))
+		}
+		return nil
+	})
+	if err != nil {
+		return OpeningPayableFormOptions{}, err
+	}
+	return OpeningPayableFormOptions{Currency: currency, Vendors: vendors}, nil
+}
+
+func openingPayableTrailRecord(row store.GetOpeningPayableRow) finance.DocumentTrailRecord {
+	return finance.DocumentTrailRecord{
+		CreatedAt: row.CreatedAt, CreatedByUserID: row.CreatedByUserID,
+		UpdatedAt: row.UpdatedAt, UpdatedByUserID: row.UpdatedByUserID,
+		SubmittedAt: row.SubmittedAt, SubmittedByUserID: row.SubmittedByUserID,
+		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
+		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
+		ReversalJournalEntryID: row.ReversalJournalEntryID,
+	}
+}

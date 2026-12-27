@@ -194,6 +194,13 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Saldo Awal Utang", client: openingPayables, fromField: "date_from", toField: "date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			v := createVendor(t, w.srv.URL, w.admin, vendorBody("SAU-01"))
+			return openingBody("2026-03-15", oldBillLine(v, "LAMA-1", "2026-02-15", "2026-04-14", "1000"))
+		},
+	},
+	{
 		name: "Kas Keluar", client: cashDisbursements, fromField: "date_from", toField: "date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			bank := createCashAccount(t, w.served, bca("BCA", w.cash))

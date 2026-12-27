@@ -24,6 +24,10 @@ import {
   openingReceivableSearchSchema,
 } from './lib/openingReceivableSearch';
 import {
+  openingPayableSearchDefaults,
+  openingPayableSearchSchema,
+} from './lib/openingPayableSearch';
+import {
   customerPaymentSearchDefaults,
   customerPaymentSearchSchema,
   newCustomerPaymentSearchSchema,
@@ -129,6 +133,9 @@ import {
 } from './pages/OpeningReceivableFormPage';
 import { OpeningReceivablePage } from './pages/OpeningReceivablePage';
 import { OpeningReceivablesPage } from './pages/OpeningReceivablesPage';
+import { EditOpeningPayablePage, NewOpeningPayablePage } from './pages/OpeningPayableFormPage';
+import { OpeningPayablePage } from './pages/OpeningPayablePage';
+import { OpeningPayablesPage } from './pages/OpeningPayablesPage';
 import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
@@ -391,6 +398,32 @@ const editOpeningReceivableRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/opening-receivables/$openingReceivableId/edit',
   component: EditOpeningReceivablePage,
+});
+
+const openingPayablesRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/opening-payables',
+  validateSearch: openingPayableSearchSchema,
+  search: { middlewares: [stripSearchParams(openingPayableSearchDefaults)] },
+  component: OpeningPayablesPage,
+});
+
+const newOpeningPayableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/opening-payables/new',
+  component: NewOpeningPayablePage,
+});
+
+const openingPayableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/opening-payables/$openingPayableId',
+  component: OpeningPayablePage,
+});
+
+const editOpeningPayableRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/opening-payables/$openingPayableId/edit',
+  component: EditOpeningPayablePage,
 });
 
 const customerPaymentsRoute = createRoute({
@@ -781,6 +814,10 @@ const routeTree = rootRoute.addChildren([
     newOpeningReceivableRoute,
     openingReceivableRoute,
     editOpeningReceivableRoute,
+    openingPayablesRoute,
+    newOpeningPayableRoute,
+    openingPayableRoute,
+    editOpeningPayableRoute,
     customerPaymentsRoute,
     newCustomerPaymentRoute,
     customerPaymentRoute,

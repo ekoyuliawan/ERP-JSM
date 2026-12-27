@@ -132,6 +132,39 @@ func (q *Queries) InsertVendor(ctx context.Context, arg InsertVendorParams) (uui
 	return id, err
 }
 
+const listActiveVendorRefs = `-- name: ListActiveVendorRefs :many
+SELECT id, code, name
+FROM prc_vendors
+WHERE is_active
+ORDER BY lower(code), id
+`
+
+type ListActiveVendorRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+func (q *Queries) ListActiveVendorRefs(ctx context.Context) ([]ListActiveVendorRefsRow, error) {
+	rows, err := q.db.Query(ctx, listActiveVendorRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListActiveVendorRefsRow
+	for rows.Next() {
+		var i ListActiveVendorRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAllVendorRefs = `-- name: ListAllVendorRefs :many
 SELECT id, code, name
 FROM prc_vendors

@@ -12,6 +12,9 @@ export const listed = {
 export const openingReceivables: Schemas['OpeningReceivableSummary'][] = [
   { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },
 ];
+export const openingPayables: Schemas['OpeningPayableSummary'][] = [
+  { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },
+];
 export const customerPayments: Schemas['CustomerPaymentSummary'][] = [
   {
     ...listed,
@@ -200,6 +203,34 @@ export const opening: Schemas['OpeningReceivable'] = {
   total: '196143500',
 };
 
+export const oldPayable: Schemas['OpeningPayable'] = {
+  ...numbered('a402', 'SAU/2026/0001'),
+  document_date: '2026-01-01',
+  notes: 'Go-live Januari',
+  lines: [1, 2].map((line_no) => ({
+    id: `0190f1d2-0000-7000-8000-00000000a42${String(line_no)}`,
+    line_no,
+    vendor,
+    vendor_bill_number: `INV-2025/041${String(line_no)}`,
+    bill_date: '2025-11-20',
+    due_date: '2025-12-20',
+    outstanding_amount: '98071750',
+    settlement: {
+      outstanding: '3320000',
+      status: 'PARTIAL',
+      payments: [
+        {
+          vendor_payment_id: '0190f1d2-0000-7000-8000-0000000f0002',
+          number: 'PV/BCA/2026/03/0001',
+          document_date: '2026-03-10',
+          settled: '94751750',
+        },
+      ],
+    },
+  })),
+  total: '196143500',
+};
+
 // One posted document of each Kas & Bank kind and a Jurnal Umum, with long names beside their
 // figures (#274).
 export const costCenter = {
@@ -382,7 +413,9 @@ export const vendorPayment: Schemas['VendorPayment'] = {
   allocations: [1, 2].map((line_no) => ({
     line_no,
     bill: {
+      kind: 'AP_BILL',
       id: apBill.id,
+      document_id: apBill.id,
       number: `TV/2026/03/000${String(line_no)}`,
       vendor_bill_number: `INV/2026/03${String(line_no)}`,
       posting_date: '2026-03-12',

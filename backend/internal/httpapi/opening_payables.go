@@ -1,0 +1,168 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/procurement"
+)
+
+func (s *Server) CreateOpeningPayable(ctx context.Context, request gen.CreateOpeningPayableRequestObject) (gen.CreateOpeningPayableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.procurement.CreateOpeningPayable(ctx, user.ID, openingPayableDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateOpeningPayable201JSONResponse(toOpeningPayable(created)), nil
+}
+
+func (s *Server) GetOpeningPayable(ctx context.Context, request gen.GetOpeningPayableRequestObject) (gen.GetOpeningPayableResponseObject, error) {
+	document, err := s.procurement.OpeningPayable(ctx, request.OpeningPayableId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetOpeningPayable200JSONResponse(toOpeningPayable(document)), nil
+}
+
+func (s *Server) UpdateOpeningPayable(ctx context.Context, request gen.UpdateOpeningPayableRequestObject) (gen.UpdateOpeningPayableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := openingPayableDraftOf(gen.OpeningPayableInput{DocumentDate: body.DocumentDate, Notes: body.Notes, Lines: body.Lines})
+	updated, err := s.procurement.UpdateOpeningPayable(ctx, user.ID, request.OpeningPayableId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateOpeningPayable200JSONResponse(toOpeningPayable(updated)), nil
+}
+
+func (s *Server) DeleteOpeningPayable(ctx context.Context, request gen.DeleteOpeningPayableRequestObject) (gen.DeleteOpeningPayableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.procurement.DeleteOpeningPayable(ctx, user.ID, request.OpeningPayableId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteOpeningPayable204Response{}, nil
+}
+
+func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpeningPayablesRequestObject) (gen.ListOpeningPayablesResponseObject, error) {
+	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	if err != nil {
+		return nil, err
+	}
+	params := request.Params
+	page, err := s.procurement.OpeningPayables(ctx, procurement.OpeningPayableFilter{
+		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+	}, window)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListOpeningPayables200JSONResponse{Items: mapSlice(page.Items, toOpeningPayableSummary), Total: int(page.Total)}, nil
+}
+
+func toOpeningPayableSummary(d procurement.OpeningPayableSummary) gen.OpeningPayableSummary {
+	return gen.OpeningPayableSummary{
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
+		Total: d.Total, LineCount: int(d.LineCount),
+	}
+}
+
+func (s *Server) GetOpeningPayableFormOptions(ctx context.Context, _ gen.GetOpeningPayableFormOptionsRequestObject) (gen.GetOpeningPayableFormOptionsResponseObject, error) {
+	options, err := s.procurement.OpeningPayableFormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetOpeningPayableFormOptions200JSONResponse{Currency: toCurrency(options.Currency), Vendors: mapSlice(options.Vendors, toVendorRef)}, nil
+}
+
+func (s *Server) SubmitOpeningPayable(ctx context.Context, request gen.SubmitOpeningPayableRequestObject) (gen.SubmitOpeningPayableResponseObject, error) {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.SubmitOpeningPayable, func(d procurement.OpeningPayable) gen.SubmitOpeningPayableResponseObject {
+		return gen.SubmitOpeningPayable200JSONResponse(toOpeningPayable(d))
+	})
+}
+
+func (s *Server) ReturnOpeningPayableToDraft(ctx context.Context, request gen.ReturnOpeningPayableToDraftRequestObject) (gen.ReturnOpeningPayableToDraftResponseObject, error) {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.ReturnOpeningPayableToDraft, func(d procurement.OpeningPayable) gen.ReturnOpeningPayableToDraftResponseObject {
+		return gen.ReturnOpeningPayableToDraft200JSONResponse(toOpeningPayable(d))
+	})
+}
+
+func (s *Server) PostOpeningPayable(ctx context.Context, request gen.PostOpeningPayableRequestObject) (gen.PostOpeningPayableResponseObject, error) {
+	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.PostOpeningPayable, func(d procurement.OpeningPayable) gen.PostOpeningPayableResponseObject {
+		return gen.PostOpeningPayable200JSONResponse(toOpeningPayable(d))
+	})
+}
+
+func (s *Server) VoidOpeningPayable(ctx context.Context, request gen.VoidOpeningPayableRequestObject) (gen.VoidOpeningPayableResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	voided, err := s.procurement.VoidOpeningPayable(ctx, user.ID, request.OpeningPayableId, request.Body.Version, finance.DocumentVoid{
+		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidOpeningPayable200JSONResponse(toOpeningPayable(voided)), nil
+}
+
+func openingPayableDraftOf(body gen.OpeningPayableInput) procurement.OpeningPayableDraft {
+	return procurement.OpeningPayableDraft{
+		DocumentDate: body.DocumentDate.Time, Notes: valueOr(body.Notes),
+		Lines: mapSlice(body.Lines, func(l gen.OpeningPayableLineInput) procurement.OpeningPayableLineInput {
+			return procurement.OpeningPayableLineInput{
+				VendorID: l.VendorId, VendorBillNumber: l.VendorBillNumber, BillDate: l.BillDate.Time, DueDate: l.DueDate.Time,
+				OutstandingAmount: l.OutstandingAmount,
+			}
+		}),
+	}
+}
+
+func toOpeningPayable(d procurement.OpeningPayable) gen.OpeningPayable {
+	return gen.OpeningPayable{
+		Id:           d.ID,
+		DraftCode:    d.DraftCode,
+		Number:       d.Number,
+		Status:       gen.DocumentStatus(d.Status),
+		DocumentDate: openapi_types.Date{Time: d.DocumentDate},
+		Notes:        optionalString(d.Notes),
+		Currency:     toCurrency(d.Currency),
+		ExchangeRate: d.ExchangeRate,
+		Lines: mapSlice(d.Lines, func(l procurement.OpeningPayableLine) gen.OpeningPayableLine {
+			return gen.OpeningPayableLine{
+				Id:                l.ID,
+				LineNo:            int(l.LineNo),
+				Vendor:            toVendorRef(l.Vendor),
+				VendorBillNumber:  l.VendorBillNumber,
+				BillDate:          openapi_types.Date{Time: l.BillDate},
+				DueDate:           openapi_types.Date{Time: l.DueDate},
+				OutstandingAmount: l.OutstandingAmount,
+				Settlement:        toAPBillSettlement(l.Settlement),
+			}
+		}),
+		Total:   d.Total,
+		Version: int(d.Version),
+		Trail:   toDocumentTrail(d.Trail),
+	}
+}

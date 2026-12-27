@@ -2651,6 +2651,322 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-payables:
+    get:
+      operationId: listOpeningPayables
+      summary: Daftar Saldo Awal Utang berhalaman, tanggal dokumen terbaru lebih dulu
+      x-required-permission: opening_payable.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: status
+          in: query
+          description: Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Saldo Awal Utang beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayablePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createOpeningPayable
+      summary: Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base
+        Currency dengan kurs 1. Total dihitung server.
+      x-required-permission: opening_payable.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OpeningPayableInput"
+      responses:
+        "201":
+          description: Saldo Awal Utang DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-payables/form-options:
+    get:
+      operationId: getOpeningPayableFormOptions
+      summary: Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
+      x-required-permission: opening_payable.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Saldo Awal Utang
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayableFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/opening-payables/{openingPayableId}:
+    get:
+      operationId: getOpeningPayable
+      summary: Detail satu Saldo Awal Utang beserta barisnya dan totalnya
+      x-required-permission: opening_payable.read
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateOpeningPayable
+      summary: Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
+      x-required-permission: opening_payable.create
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateOpeningPayableRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteOpeningPayable
+      summary: Menghapus Saldo Awal Utang DRAFT beserta barisnya, dengan optimistic locking
+      x-required-permission: opening_payable.create
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Saldo Awal Utang yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Saldo Awal Utang dan barisnya sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-payables/{openingPayableId}/submit:
+    post:
+      operationId: submitOpeningPayable
+      summary: Mengajukan Saldo Awal Utang DRAFT untuk diperiksa
+      description: >
+        Dalam satu transaksi memeriksa tiap baris (Vendor aktif, tanggal tagihan lama, jatuh
+        tempo, sisa tagihan), nomor tagihan lama yang belum dipakai Vendor itu di Saldo Awal Utang
+        lain yang POSTED atau di Tagihan Vendor yang diajukan atau diposting (tanpa membedakan
+        huruf besar/kecil), minimal satu baris, pemetaan `AP_TRADE` dan `OPENING_BALANCE_EQUITY`,
+        lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua
+        pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+      x-required-permission: opening_payable.submit
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-payables/{openingPayableId}/post:
+    post:
+      operationId: postOpeningPayable
+      summary: Memposting Saldo Awal Utang SUBMITTED ke buku besar
+      description: >
+        Dalam satu transaksi: semua pemeriksaan Ajukan diulang (nomor tagihan lama per Vendor
+        diperiksa di bawah kunci Vendor), dokumen mendapat nomor resmi tanpa celah dari Document
+        Sequence-nya sendiri (`SAU/{YYYY}/{SEQ:4}`, dihitung ulang tiap tahun), lalu Posting Engine
+        menulis Entri Jurnalnya: Debit Ekuitas Saldo Awal sebesar total dan Kredit Utang Usaha per
+        baris. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED
+        dan tidak ada nomor yang terpakai.
+      x-required-permission: opening_payable.post
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang sudah POSTED, dengan nomor resmi dan Entri Jurnalnya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-payables/{openingPayableId}/void:
+    post:
+      operationId: voidOpeningPayable
+      summary: Mem-void Saldo Awal Utang POSTED dengan Jurnal Pembalik
+      description: >
+        Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang
+        menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya
+        tetap. Tanggal void harus berada di Periode Fiskal yang terbuka (`FISCAL_PERIOD_CLOSED`)
+        dan tidak lebih awal dari tanggal dokumen; alasan wajib (`VALIDATION_FAILED`). Ditolak
+        selama ada Pembayaran Vendor POSTED atas salah satu barisnya (`DOCUMENT_SETTLED`), dan
+        tanggal void-nya tidak lebih awal dari tanggal void pembayaran yang pernah melunasinya.
+      x-required-permission: opening_payable.void
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang sudah VOIDED, dengan Entri Jurnal asli dan Jurnal Pembaliknya
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-payables/{openingPayableId}/return-to-draft:
+    post:
+      operationId: returnOpeningPayableToDraft
+      summary: Mengembalikan Saldo Awal Utang SUBMITTED ke DRAFT
+      description: >
+        Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari
+        `opening_payable.submit` atau `opening_payable.post`.
+      x-required-permission: [opening_payable.submit, opening_payable.post]
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Saldo Awal Utang yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customer-payments:
     get:
       operationId: listCustomerPayments
@@ -6219,6 +6535,13 @@ components:
       schema:
         type: string
         format: uuid
+    OpeningPayableId:
+      name: openingPayableId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     OpeningReceivableId:
       name: openingReceivableId
       in: path
@@ -6384,6 +6707,11 @@ components:
         - opening_receivable.submit
         - opening_receivable.post
         - opening_receivable.void
+        - opening_payable.create
+        - opening_payable.read
+        - opening_payable.submit
+        - opening_payable.post
+        - opening_payable.void
         - customer_payment.create
         - customer_payment.read
         - customer_payment.submit
@@ -6481,6 +6809,11 @@ components:
         - PermissionOpeningReceivableSubmit
         - PermissionOpeningReceivablePost
         - PermissionOpeningReceivableVoid
+        - PermissionOpeningPayableCreate
+        - PermissionOpeningPayableRead
+        - PermissionOpeningPayableSubmit
+        - PermissionOpeningPayablePost
+        - PermissionOpeningPayableVoid
         - PermissionCustomerPaymentCreate
         - PermissionCustomerPaymentRead
         - PermissionCustomerPaymentSubmit
@@ -8450,9 +8783,16 @@ components:
       description: Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
       type: object
       additionalProperties: false
-      required: [id, number, vendor_bill_number, posting_date, due_date]
+      required: [kind, document_id, id, number, vendor_bill_number, posting_date, due_date]
       properties:
+        kind:
+          $ref: "#/components/schemas/BillKind"
         id:
+          description: Id Tagihan Vendor, atau id baris Saldo Awal Utang
+          type: string
+          format: uuid
+        document_id:
+          description: Dokumen yang punya halaman sendiri, yaitu Tagihan Vendor itu atau Saldo Awal Utang barisnya
           type: string
           format: uuid
         number:
@@ -8485,12 +8825,19 @@ components:
           description: Dilunasi, yaitu Tunai ditambah Potongan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+    BillKind:
+      description: Jenis tagihan terbuka yang dilunasi sebuah alokasi
+      type: string
+      enum: [AP_BILL, OPENING_PAYABLE]
+      x-enum-varnames: [BillKindAPBill, BillKindOpeningPayable]
     VendorPaymentAllocationInput:
       type: object
-      required: [ap_bill_id, cash]
+      required: [bill_kind, bill_id, cash]
       properties:
-        ap_bill_id:
-          description: Tagihan POSTED milik Vendor yang sama, dibukukan paling lambat tanggal pembayaran; satu alokasi per tagihan
+        bill_kind:
+          $ref: "#/components/schemas/BillKind"
+        bill_id:
+          description: Tagihan terbuka milik Vendor yang sama (Tagihan Vendor, atau baris Saldo Awal Utang), sudah masuk buku besar paling lambat tanggal pembayaran (tagihan lama sejak tanggal dokumen Saldo Awal Utangnya); satu alokasi per tagihan
           type: string
           format: uuid
         cash:
@@ -8687,15 +9034,19 @@ components:
           items:
             $ref: "#/components/schemas/CashMovementCashAccount"
     OpenBill:
-      description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED yang masih bersisa
+      description: Tagihan terbuka seorang Vendor, yaitu Tagihan Vendor POSTED atau satu baris Saldo Awal Utang POSTED yang masih bersisa
       type: object
       additionalProperties: false
-      required: [id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount]
+      required: [kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, total, outstanding, discount]
       properties:
+        kind:
+          $ref: "#/components/schemas/BillKind"
         id:
+          description: Id Tagihan Vendor, atau id baris Saldo Awal Utang
           type: string
           format: uuid
         number:
+          description: Nomor resmi Tagihan Vendor, atau nomor Saldo Awal Utang barisnya
           type: string
         vendor_bill_number:
           type: string
@@ -9470,6 +9821,169 @@ components:
             $ref: "#/components/schemas/OpeningReceivableLine"
         total:
           description: Σ sisa piutang baris
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    OpeningPayableLineInput:
+      type: object
+      required: [vendor_id, vendor_bill_number, bill_date, due_date, outstanding_amount]
+      properties:
+        vendor_id:
+          type: string
+          format: uuid
+        vendor_bill_number:
+          description: Nomor tagihan lama apa adanya; unik per Vendor tanpa membedakan huruf besar/kecil, juga terhadap Tagihan Vendor
+          type: string
+        bill_date:
+          description: Tanggal tagihan lama; tidak boleh sesudah document_date
+          type: string
+          format: date
+        due_date:
+          description: Jatuh tempo tagihan lama; tidak boleh lebih awal dari bill_date
+          type: string
+          format: date
+        outstanding_amount:
+          description: Sisa tagihan lama, sudah bersih dari PPh 23; lebih dari 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    OpeningPayableInput:
+      description: >
+        Header dan seluruh baris Saldo Awal Utang. Error per baris memakai field
+        `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.vendor_bill_number`.
+      type: object
+      required: [document_date, lines]
+      properties:
+        document_date:
+          description: Tanggal Go-Live; tanggal Entri Jurnalnya
+          type: string
+          format: date
+        notes:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningPayableLineInput"
+    UpdateOpeningPayableRequest:
+      allOf:
+        - $ref: "#/components/schemas/OpeningPayableInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Saldo Awal Utang yang sedang diubah"
+              type: integer
+    OpeningPayableLine:
+      type: object
+      additionalProperties: false
+      required: [id, line_no, vendor, vendor_bill_number, bill_date, due_date, outstanding_amount]
+      properties:
+        id:
+          description: Menamai tagihan lama ini bagi alokasi Pembayaran Vendor
+          type: string
+          format: uuid
+        line_no:
+          type: integer
+        vendor:
+          $ref: "#/components/schemas/VendorRef"
+        vendor_bill_number:
+          type: string
+        bill_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        outstanding_amount:
+          $ref: "#/components/schemas/Decimal4"
+        settlement:
+          description: Sisa, status pelunasan, dan daftar Pembayaran Vendor yang melunasinya; baru ada setelah dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/APBillSettlement"
+    OpeningPayableFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, vendors]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        vendors:
+          description: Vendor aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorRef"
+    OpeningPayableSummary:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, document_date, currency, total, line_count]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        document_date:
+          type: string
+          format: date
+        currency:
+          $ref: "#/components/schemas/Currency"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        line_count:
+          description: Jumlah tagihan lama di dokumen
+          type: integer
+    OpeningPayablePage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningPayableSummary"
+        total:
+          description: Jumlah seluruh Saldo Awal Utang yang cocok dengan filter, bukan hanya halaman ini
+          type: integer
+    OpeningPayable:
+      type: object
+      additionalProperties: false
+      required: [id, draft_code, status, document_date, currency, exchange_rate, lines, total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        document_date:
+          type: string
+          format: date
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          description: Kurs ke Base Currency; selalu 1 karena hanya Base Currency yang diterima
+          allOf:
+            - $ref: "#/components/schemas/Decimal6"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpeningPayableLine"
+        total:
+          description: Σ sisa tagihan baris
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         version:
@@ -11226,7 +11740,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -11238,6 +11752,8 @@ components:
             - PendingDocumentTypeCreditNote
             - PendingDocumentTypeCustomerRefund
             - PendingDocumentTypeAPBill
+            - PendingDocumentTypeVendorPayment
+            - PendingDocumentTypeOpeningPayable
         count:
           type: integer
           format: int64

@@ -117,7 +117,7 @@ func (s *Server) ListOpenBills(ctx context.Context, request gen.ListOpenBillsReq
 	}
 	items := mapSlice(bills, func(b procurement.OpenBill) gen.OpenBill {
 		return gen.OpenBill{
-			Id: b.ID, Number: b.Number, VendorBillNumber: b.VendorBillNumber, BillDate: openapi_types.Date{Time: b.BillDate},
+			Kind: gen.BillKind(b.Kind), Id: b.ID, Number: b.Number, VendorBillNumber: b.VendorBillNumber, BillDate: openapi_types.Date{Time: b.BillDate},
 			PostingDate: openapi_types.Date{Time: b.PostingDate}, DueDate: openapi_types.Date{Time: b.DueDate},
 			Total: b.Total, Outstanding: b.Outstanding, Discount: b.Discount,
 		}
@@ -165,7 +165,7 @@ func vendorPaymentDraftOf(body gen.VendorPaymentInput) procurement.VendorPayment
 		VendorID: body.VendorId, CashAccountID: body.CashAccountId, DocumentDate: body.DocumentDate.Time,
 		Reference: valueOr(body.Reference), Notes: valueOr(body.Notes),
 		Allocations: mapSlice(body.Allocations, func(a gen.VendorPaymentAllocationInput) procurement.VendorAllocationInput {
-			out := procurement.VendorAllocationInput{APBillID: a.ApBillId, Cash: a.Cash}
+			out := procurement.VendorAllocationInput{BillKind: procurement.BillKind(a.BillKind), BillID: a.BillId, Cash: a.Cash}
 			if a.Discount != nil {
 				out.Discount = *a.Discount
 			}
@@ -233,7 +233,7 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 			return gen.VendorPaymentAllocation{
 				LineNo: int(a.LineNo),
 				Bill: gen.PaymentBillRef{
-					Id: a.Bill.ID, Number: a.Bill.Number, VendorBillNumber: a.Bill.VendorBillNumber,
+					Kind: gen.BillKind(a.Bill.Kind), Id: a.Bill.ID, DocumentId: a.Bill.DocumentID, Number: a.Bill.Number, VendorBillNumber: a.Bill.VendorBillNumber,
 					PostingDate: openapi_types.Date{Time: a.Bill.PostingDate}, DueDate: openapi_types.Date{Time: a.Bill.DueDate},
 				},
 				Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,

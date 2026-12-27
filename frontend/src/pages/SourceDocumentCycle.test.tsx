@@ -13,6 +13,7 @@ import {
   customerPayments,
   customerRefunds,
   manualJournals,
+  openingPayables,
   openingReceivables,
   salesInvoices,
   apBills,
@@ -32,6 +33,7 @@ import {
   customerRefund,
   apBill,
   manualJournal,
+  openingPayable,
   openingReceivable,
   salesInvoice,
   vendorPayment,
@@ -91,6 +93,12 @@ const cases: Case[] = [
     page: '/sales/invoices',
     api: '/api/v1/sales-invoices',
     fixtures: salesInvoice,
+  },
+  {
+    document: openingPayables,
+    page: '/purchasing/opening-payables',
+    api: '/api/v1/opening-payables',
+    fixtures: openingPayable,
   },
   {
     document: openingReceivables,

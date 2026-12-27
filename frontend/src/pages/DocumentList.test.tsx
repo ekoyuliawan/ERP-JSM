@@ -10,6 +10,7 @@ import {
   apBills,
   cashDisbursements,
   manualJournals,
+  openingPayables,
   openingReceivables,
   salesInvoices,
   sourceDocuments,
@@ -27,6 +28,7 @@ import {
   apBill,
   customerRefund,
   manualJournal,
+  openingPayable,
   openingReceivable,
   salesInvoice,
   vendorPayment,
@@ -165,6 +167,27 @@ const cases: Case[] = [
     emptyFiltered: messages.apBills.emptyFiltered,
   },
   {
+    document: openingPayables,
+    page: '/purchasing/opening-payables',
+    api: '/api/v1/opening-payables',
+    summary: {
+      id: '0190f1d2-0000-7000-8000-00000000d201',
+      draft_code: 'DRAFT-0001',
+      status: 'DRAFT',
+      document_date: '2026-01-01',
+      currency: idr,
+      total: '18320000.5',
+      line_count: 2,
+    },
+    range: {
+      from: 'date_from',
+      to: 'date_to',
+      fromLabel: messages.openingPayables.dateFromLabel,
+      toLabel: messages.openingPayables.dateToLabel,
+    },
+    emptyFiltered: messages.openingPayables.emptyFiltered,
+  },
+  {
     document: vendorPayments,
     page: '/purchasing/payments',
     api: '/api/v1/vendor-payments',
@@ -277,6 +300,7 @@ const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
   CUSTOMER_REFUND: { text: messages.customerRefunds, fixtures: customerRefund },
   AP_BILL: { text: messages.apBills, fixtures: apBill },
   VENDOR_PAYMENT: { text: messages.vendorPayments, fixtures: vendorPayment },
+  OPENING_PAYABLE: { text: messages.openingPayables, fixtures: openingPayable },
 };
 
 /** Every document's list and its filter options, answered by `answer`. */

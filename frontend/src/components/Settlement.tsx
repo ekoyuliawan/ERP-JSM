@@ -3,11 +3,11 @@ import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
 import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
 import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
-import type { OpeningReceivableLine, Settlement, SettlementStatus } from '../lib/api/client';
+import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
-import { creditNotes, customerPayments } from '../lib/sourceDocuments';
+import { type Destination, creditNotes, customerPayments } from '../lib/sourceDocuments';
 import { RelatedDocuments } from './RelatedDocuments';
 import styles from './Settlement.module.css';
 import { StatusLabel } from './StatusLabel';
@@ -101,57 +101,66 @@ export function PaidShare({
   );
 }
 
-/** What one receipt paid of one old invoice. */
-interface OldInvoiceShare {
-  line: OpeningReceivableLine;
-  amount: string;
+/** One old invoice or bill of a Saldo Awal, and what settled it. */
+export interface OldDocument {
+  line_no: number;
+  number: string;
+  payments: readonly { id: string; number: string; document_date: string; settled: string }[];
 }
 
+type OldPayment = OldDocument['payments'][number];
+
 /**
- * The Penerimaan Pelanggan that settled the old invoices of a posted Saldo Awal Piutang, beside its
- * sheet: each receipt once, with what it paid of this document and of which invoices.
+ * The payments that settled the old documents of a posted Saldo Awal, beside its sheet: each payment
+ * once, with what it paid of this document and of which old documents.
  */
-export function OldInvoiceReceipts({
+export function OldDocumentPayments({
   lines,
+  title,
+  empty,
+  link,
   minorUnit,
 }: {
-  lines: readonly OpeningReceivableLine[];
+  lines: readonly OldDocument[];
+  title: string;
+  empty: string;
+  link: (paymentId: string) => Destination;
   minorUnit: number;
 }) {
-  const receipts = new Map<
+  const payments = new Map<
     string,
-    { payment: Settlement['payments'][number]; settled: OldInvoiceShare[] }
+    { payment: OldPayment; settled: { line: OldDocument; amount: string }[] }
   >();
   for (const line of lines) {
-    for (const payment of line.settlement?.payments ?? []) {
-      const receipt = receipts.get(payment.customer_payment_id) ?? { payment, settled: [] };
-      receipt.settled.push({ line, amount: payment.settled });
-      receipts.set(payment.customer_payment_id, receipt);
+    for (const payment of line.payments) {
+      const entry = payments.get(payment.id) ?? { payment, settled: [] };
+      entry.settled.push({ line, amount: payment.settled });
+      payments.set(payment.id, entry);
     }
   }
-  // Oldest first; the number settles what one day received twice.
-  const oldestFirst = [...receipts.values()].sort((a, b) =>
+  // Oldest first; the number settles what one day paid twice.
+  const oldestFirst = [...payments.values()].sort((a, b) =>
     `${a.payment.document_date} ${a.payment.number}`.localeCompare(
       `${b.payment.document_date} ${b.payment.number}`,
     ),
   );
   return (
     <RelatedDocuments
-      title={messages.customerPayments.title}
-      empty={text.noOldInvoicePayments}
+      title={title}
+      empty={empty}
       entries={oldestFirst.map(({ payment, settled }) => ({
-        id: payment.customer_payment_id,
+        id: payment.id,
         icon: WalletIcon,
-        link: customerPayments.routes.detail(payment.customer_payment_id),
+        link: link(payment.id),
         number: payment.number,
         detail: formatDate(payment.document_date),
         value: formatAmount(sumAmounts(settled.map((share) => share.amount)), minorUnit),
         note:
           settled.length === 1
-            ? settled[0]?.line.invoice_number
+            ? settled[0]?.line.number
             : settled.map(({ line, amount }) => (
                 <div key={line.line_no}>
-                  {text.paidOf(line.invoice_number, formatAmount(amount, minorUnit))}
+                  {text.paidOf(line.number, formatAmount(amount, minorUnit))}
                 </div>
               )),
       }))}

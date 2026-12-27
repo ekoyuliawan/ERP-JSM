@@ -50,6 +50,7 @@ export const queryKeys = {
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
   openingReceivables: entityKeys('opening-receivables'),
+  openingPayables: entityKeys('opening-payables'),
   cashDisbursements: entityKeys('cash-disbursements'),
   cashReceipts: entityKeys('cash-receipts'),
   cashTransfers: entityKeys('cash-transfers'),
@@ -99,6 +100,7 @@ const {
   me,
   salesInvoices,
   openingReceivables,
+  openingPayables,
   generalLedger,
   trialBalance,
   profitAndLoss,
@@ -188,6 +190,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     apBills.formOptions,
   ],
   vendors: [
+    openingPayables.formOptions,
     apBills.formOptions,
     apBills.filterOptions,
     vendorPayments.formOptions,

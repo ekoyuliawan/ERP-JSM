@@ -21,6 +21,7 @@ import {
   journal,
   longAccount,
   note,
+  oldPayable,
   opening,
   payment,
   receipt,
@@ -59,6 +60,8 @@ const everything: Schemas['Me'] = {
     ...me.permissions,
     'opening_receivable.create',
     'opening_receivable.submit',
+    'opening_payable.create',
+    'opening_payable.submit',
     'customer_payment.create',
     'customer_payment.submit',
     'customer_refund.create',
@@ -154,6 +157,7 @@ const formAnswers = {
     cost_centers: [costCenter],
   },
   '/api/v1/opening-receivables/form-options': { currency: idr, customers: [customer] },
+  '/api/v1/opening-payables/form-options': { currency: idr, vendors: [vendor] },
 };
 /** The forms of a Nota Kredit of 60 lines, and every other form as above. */
 const crowdedFormAnswers = {
@@ -190,6 +194,12 @@ const documents = [
   },
   { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
   { at: '/purchasing/bills', api: 'ap-bills', param: 'apBillId', document: apBill },
+  {
+    at: '/purchasing/opening-payables',
+    api: 'opening-payables',
+    param: 'openingPayableId',
+    document: oldPayable,
+  },
   {
     at: '/purchasing/payments',
     api: 'vendor-payments',

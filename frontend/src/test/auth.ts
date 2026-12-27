@@ -73,6 +73,11 @@ export const everyPermission = [
   'opening_receivable.submit',
   'opening_receivable.post',
   'opening_receivable.void',
+  'opening_payable.create',
+  'opening_payable.read',
+  'opening_payable.submit',
+  'opening_payable.post',
+  'opening_payable.void',
   'cash_disbursement.create',
   'cash_disbursement.read',
   'cash_disbursement.submit',
@@ -384,6 +389,17 @@ export const openingReceivableReader: Me = {
   fiscal_year_start_month: 1,
   company,
   permissions: ['opening_receivable.read'],
+  uses_cost_centers: true,
+  must_change_password: false,
+};
+
+export const openingPayableReader: Me = {
+  id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e43',
+  email: 'saldo.utang@jsm.co.id',
+  name: 'Saldo Utang JSM',
+  fiscal_year_start_month: 1,
+  company,
+  permissions: ['opening_payable.read'],
   uses_cost_centers: true,
   must_change_password: false,
 };

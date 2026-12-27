@@ -48,7 +48,7 @@ var vendorPayment = sourceDocument{
 		}
 		_, err = in.Procurement.UpdateVendorPayment(context.Background(), in.By(), id, procurement.VendorPaymentDraft{
 			VendorID: current.Vendor.ID, CashAccountID: current.CashAccount.ID, DocumentDate: date(time.March, 15), Notes: "Diubah",
-			Allocations: []procurement.VendorAllocationInput{{APBillID: current.Allocations[0].Bill.ID, Cash: decimal.NewFromInt(900)}},
+			Allocations: []procurement.VendorAllocationInput{{BillKind: procurement.BillKindAPBill, BillID: current.Allocations[0].Bill.ID, Cash: decimal.NewFromInt(900)}},
 		}, version)
 		return err
 	},
@@ -91,7 +91,7 @@ func (in instance) vendorPaymentDraft(t *testing.T, cashAccountID uuid.UUID, dat
 	t.Helper()
 	return procurement.VendorPaymentDraft{
 		VendorID: in.vendor(t).ID, CashAccountID: cashAccountID, DocumentDate: date,
-		Allocations: []procurement.VendorAllocationInput{{APBillID: billID, Cash: amount}},
+		Allocations: []procurement.VendorAllocationInput{{BillKind: procurement.BillKindAPBill, BillID: billID, Cash: amount}},
 	}
 }
 

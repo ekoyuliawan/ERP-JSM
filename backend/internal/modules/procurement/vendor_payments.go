@@ -54,8 +54,10 @@ type VendorPaymentFee struct {
 
 // VendorAllocationInput is the part of a payment that settles one open bill.
 type VendorAllocationInput struct {
-	APBillID uuid.UUID
-	Cash     decimal.Decimal
+	BillKind BillKind
+	// BillID is the Tagihan Vendor, or the row of the Saldo Awal Utang, as BillKind says.
+	BillID uuid.UUID
+	Cash   decimal.Decimal
 	// Discount (Potongan) settles besides the cash: an early payment discount or a small difference.
 	Discount decimal.Decimal
 }
@@ -69,8 +71,12 @@ type VendorBankAccount struct {
 
 // PaymentBillRef names the bill an allocation settles as the bill names itself.
 type PaymentBillRef struct {
-	ID uuid.UUID
-	// Number is the official number of the bill, or its DRAFT code while it has none.
+	Kind BillKind
+	ID   uuid.UUID
+	// DocumentID is the document that has a page of its own: the Tagihan Vendor itself, or the Saldo
+	// Awal Utang of the row.
+	DocumentID uuid.UUID
+	// Number is the official number of that document, or its DRAFT code while it has none.
 	Number           string
 	VendorBillNumber string
 	PostingDate      time.Time
@@ -230,13 +236,18 @@ func (s *service) UpdateVendorPayment(ctx context.Context, by uuid.UUID, id uuid
 
 func insertVendorAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allocations []VendorAllocationInput) error {
 	for i, a := range allocations {
-		if err := q.InsertVendorPaymentAllocation(ctx, store.InsertVendorPaymentAllocationParams{
+		params := store.InsertVendorPaymentAllocationParams{
 			VendorPaymentID: id,
 			LineNo:          int32(i + 1), //nolint:gosec // a draft holds far fewer allocations than int32.
-			ApBillID:        a.APBillID,
 			Cash:            a.Cash,
 			Discount:        a.Discount,
-		}); err != nil {
+		}
+		if a.BillKind == BillKindOpening {
+			params.OpeningPayableLineID = &a.BillID
+		} else {
+			params.ApBillID = &a.BillID
+		}
+		if err := q.InsertVendorPaymentAllocation(ctx, params); err != nil {
 			return fmt.Errorf("insert vendor payment allocation %d: %w", i+1, err)
 		}
 	}
@@ -273,28 +284,22 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 		fields = append(fields, core.FieldError{Field: "allocations", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 		return &core.ValidationError{Fields: fields}
 	}
-	ids := make([]uuid.UUID, 0, len(draft.Allocations))
-	for _, a := range draft.Allocations {
-		ids = append(ids, a.APBillID)
-	}
-	bills, err := q.ExistingAPBillIDs(ctx, ids)
+	exists, err := existingBills(ctx, q, draft.Allocations)
 	if err != nil {
-		return fmt.Errorf("find bills: %w", err)
-	}
-	exists := map[uuid.UUID]bool{}
-	for _, id := range bills {
-		exists[id] = true
+		return err
 	}
 	seen := map[uuid.UUID]bool{}
 	for i, a := range draft.Allocations {
 		at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 		switch {
-		case !exists[a.APBillID]:
-			fields = append(fields, core.FieldError{Field: at("ap_bill_id"), Message: "harus tagihan yang terdaftar"})
-		case seen[a.APBillID]:
-			fields = append(fields, core.FieldError{Field: at("ap_bill_id"), Message: "tagihan ini sudah ada di dokumen ini"})
+		case a.BillKind != BillKindAPBill && a.BillKind != BillKindOpening:
+			fields = append(fields, core.FieldError{Field: at("bill_kind"), Message: "harus AP_BILL atau OPENING_PAYABLE"})
+		case !exists[a.BillKind][a.BillID]:
+			fields = append(fields, core.FieldError{Field: at("bill_id"), Message: "harus tagihan yang terdaftar"})
+		case seen[a.BillID]:
+			fields = append(fields, core.FieldError{Field: at("bill_id"), Message: "tagihan ini sudah ada di dokumen ini"})
 		}
-		seen[a.APBillID] = true
+		seen[a.BillID] = true
 		cash := finance.AmountFieldErrors(at("cash"), a.Cash, currency)
 		discount := finance.AmountFieldErrors(at("discount"), a.Discount, currency)
 		if len(cash) == 0 && len(discount) == 0 && a.Cash.IsZero() && a.Discount.IsZero() {
@@ -310,6 +315,38 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 		return &core.ValidationError{Fields: fields}
 	}
 	return nil
+}
+
+// existingBills is which of the bills the allocations name exist, by kind.
+func existingBills(ctx context.Context, q *store.Queries, allocations []VendorAllocationInput) (map[BillKind]map[uuid.UUID]bool, error) {
+	ids := map[BillKind][]uuid.UUID{}
+	for _, a := range allocations {
+		ids[a.BillKind] = append(ids[a.BillKind], a.BillID)
+	}
+	bills, err := q.ExistingAPBillIDs(ctx, ids[BillKindAPBill])
+	if err != nil {
+		return nil, fmt.Errorf("find bills: %w", err)
+	}
+	rows, err := q.ExistingOpeningLineIDs(ctx, ids[BillKindOpening])
+	if err != nil {
+		return nil, fmt.Errorf("find old bills: %w", err)
+	}
+	exists := map[BillKind]map[uuid.UUID]bool{BillKindAPBill: {}, BillKindOpening: {}}
+	for _, id := range bills {
+		exists[BillKindAPBill][id] = true
+	}
+	for _, id := range rows {
+		exists[BillKindOpening][id] = true
+	}
+	return exists, nil
+}
+
+// billIDOf is the bill an allocation names, whichever kind it is.
+func billIDOf(a store.ListVendorPaymentAllocationsRow) uuid.UUID {
+	if a.OpeningPayableLineID != nil {
+		return *a.OpeningPayableLineID
+	}
+	return *a.ApBillID
 }
 
 // checkFee is what the Biaya transfer of a draft must satisfy to be saved at all: what any
@@ -384,10 +421,17 @@ func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPaymen
 	allocations := make([]VendorPaymentAllocation, 0, len(rows))
 	total, totalDiscount := decimal.Zero, decimal.Zero
 	for _, a := range rows {
+		kind := BillKindAPBill
+		if a.OpeningPayableLineID != nil {
+			kind = BillKindOpening
+		}
 		allocations = append(allocations, VendorPaymentAllocation{
 			LineNo: a.LineNo,
-			Bill:   PaymentBillRef{ID: a.ApBillID, Number: a.BillNumber, VendorBillNumber: a.VendorBillNumber, PostingDate: a.PostingDate, DueDate: a.DueDate},
-			Cash:   a.Cash, Discount: a.Discount, Settled: a.Settled,
+			Bill: PaymentBillRef{
+				Kind: kind, ID: billIDOf(a), DocumentID: a.DocumentID, Number: a.BillNumber,
+				VendorBillNumber: a.VendorBillNumber, PostingDate: a.PostingDate, DueDate: a.DueDate,
+			},
+			Cash: a.Cash, Discount: a.Discount, Settled: a.Settled,
 		})
 		total, totalDiscount = total.Add(a.Cash), totalDiscount.Add(a.Discount)
 	}
