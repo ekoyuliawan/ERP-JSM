@@ -74,6 +74,8 @@ describe('menu atas', () => {
     expect(links(await openModule(user, nav.purchasing))).toEqual([
       nav.apBills,
       messages.apBills.create,
+      nav.vendorPayments,
+      messages.vendorPayments.create,
       nav.vendors,
     ]);
     // Termin pembayaran is finance's: a Customer and a Vendor both name one.
