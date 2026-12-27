@@ -7725,6 +7725,41 @@ components:
         cost_center_id:
           type: string
           format: uuid
+        ppn_amount:
+          description: >-
+            PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau
+            lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah.
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          description: >-
+            PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nilai baris,
+            rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_creditable:
+          description: PPN yang tidak dapat dikreditkan menjadi bagian biaya barisnya. Bawaan true.
+          type: boolean
+    APBillDeductionInput:
+      description: >-
+        Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2),
+        PPh 21, atau retensi.
+      type: object
+      required: [description, account_id, amount]
+      properties:
+        description:
+          type: string
+        account_id:
+          description: Akun Detail aktif bertipe Aset atau Liabilitas
+          type: string
+          format: uuid
+        amount:
+          description: Lebih dari 0, paling banyak sebanyak desimal mata uang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        cost_center_id:
+          type: string
+          format: uuid
     APBillInput:
       description: >
         Header dan seluruh baris Tagihan Vendor. Error per baris memakai field
@@ -7756,6 +7791,12 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/APBillLineInput"
+        deductions:
+          description: >-
+            Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillDeductionInput"
     UpdateAPBillRequest:
       allOf:
         - $ref: "#/components/schemas/APBillInput"
@@ -7768,7 +7809,21 @@ components:
     APBillLine:
       type: object
       additionalProperties: false
-      required: [line_no, description, account, quantity, unit_price, amount, dpp_amount, ppn_amount, pph23_amount]
+      required:
+        - line_no
+        - description
+        - account
+        - quantity
+        - unit_price
+        - amount
+        - dpp_amount
+        - ppn_amount
+        - pph23_amount
+        - ppn_computed
+        - pph23_computed
+        - ppn_overridden
+        - pph23_overridden
+        - ppn_creditable
       properties:
         line_no:
           type: integer
@@ -7794,6 +7849,34 @@ components:
           description: PPh 23 yang dipotong dari Vendor atas baris ini
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        ppn_computed:
+          description: PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        pph23_computed:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_overridden:
+          description: ppn_amount diubah pengguna
+          type: boolean
+        pph23_overridden:
+          type: boolean
+        ppn_creditable:
+          type: boolean
+        cost_center:
+          $ref: "#/components/schemas/CostCenterRef"
+    APBillDeduction:
+      type: object
+      additionalProperties: false
+      required: [line_no, description, account, amount]
+      properties:
+        line_no:
+          type: integer
+        description:
+          type: string
+        account:
+          $ref: "#/components/schemas/AccountRef"
+        amount:
+          $ref: "#/components/schemas/Decimal4"
         cost_center:
           $ref: "#/components/schemas/CostCenterRef"
     VendorRef:
@@ -7872,7 +7955,7 @@ components:
     APBillFormOptions:
       type: object
       additionalProperties: false
-      required: [currency, vendors, accounts, tax_codes, cost_centers]
+      required: [currency, vendors, accounts, deduction_accounts, tax_codes, cost_centers]
       properties:
         currency:
           $ref: "#/components/schemas/Currency"
@@ -7885,6 +7968,11 @@ components:
           description: >-
             Akun Detail aktif yang boleh didebit baris tagihan (Beban, Aset, atau Liabilitas, bukan akun
             kontrol, Akun Rekening Kas/Bank, PPN Masukan, atau Utang PPh 23), urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/AccountRef"
+        deduction_accounts:
+          description: Akun yang boleh dikredit baris pengurang (accounts yang bertipe Aset atau Liabilitas), urut kode
           type: array
           items:
             $ref: "#/components/schemas/AccountRef"
@@ -7974,6 +8062,8 @@ components:
         - total_ppn
         - total
         - total_pph23
+        - deductions
+        - total_deductions
         - net_payable
         - billed_vendor
         - duplicates
@@ -8030,8 +8120,16 @@ components:
           description: PPh 23 yang dipotong dari Vendor
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        deductions:
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillDeduction"
+        total_deductions:
+          description: Σ Baris pengurang
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         net_payable:
-          description: Utang ke Vendor = Total tagihan - PPh 23
+          description: Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         billed_vendor:

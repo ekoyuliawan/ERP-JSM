@@ -73,12 +73,12 @@
 
 /* A line with nothing to say has a second row of no height: it keeps the warnings' regions on the
    page, so what they come to say is read out. */
-.grid .note:not(:has([role='status']:not(:empty))) > td {
+.grid .note:not(:has(input, [role='status']:not(:empty))) > td {
   padding-block: 0;
   border-bottom: none;
 }
 
-.grid tr:has(+ .note [role='status']:not(:empty)) > td {
+.grid tr:has(+ .note :is(input, [role='status']:not(:empty))) > td {
   border-bottom: none;
 }
 

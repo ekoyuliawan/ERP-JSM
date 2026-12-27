@@ -90,11 +90,13 @@ function TaxCodeField({
   taxCodes,
   index,
   text,
+  onChosen,
   ...field
-}: PricedFieldProps & { taxCodes: readonly Ref[] }) {
+}: PricedFieldProps & { taxCodes: readonly Ref[]; onChosen?: (() => void) | undefined }) {
   return (
     <RefSelect
       {...field}
+      {...(onChosen !== undefined && { onChosen })}
       name={linePath(index, 'tax_code_id')}
       label={text.taxCodeLabel}
       line={index + 1}
@@ -135,6 +137,8 @@ interface OwnColumns<Props> {
   afterQuantity?: readonly LineColumn<Props>[];
   /** Jumlah, which each document works out in its own way. */
   Amount: LineColumn<Props>['Cell'];
+  /** Called once the User chooses or clears a line's Kode Pajak. */
+  onTaxCodeChosen?: (props: Props) => void;
 }
 
 /**
@@ -143,7 +147,12 @@ interface OwnColumns<Props> {
  */
 export function pricedLineColumns<Values extends PricedLinedValues, Props>(
   text: PricedLineText,
-  { first, afterQuantity = [], Amount }: OwnColumns<Props & PricedCellProps<Values>>,
+  {
+    first,
+    afterQuantity = [],
+    Amount,
+    onTaxCodeChosen,
+  }: OwnColumns<Props & PricedCellProps<Values>>,
 ): readonly LineColumn<Props & PricedCellProps<Values>>[] {
   const cell = ({ form, idPrefix, index }: PricedCellProps<Values>) => ({
     control: pricedLinesControl(form.control),
@@ -180,7 +189,18 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       key: 'tax-code',
       title: text.taxCodeLabel,
       width: 'var(--ant-code-column-width)',
-      Cell: (props) => <TaxCodeField {...cell(props)} taxCodes={props.options.tax_codes} />,
+      Cell: (props) => (
+        <TaxCodeField
+          {...cell(props)}
+          taxCodes={props.options.tax_codes}
+          onChosen={
+            onTaxCodeChosen &&
+            (() => {
+              onTaxCodeChosen(props);
+            })
+          }
+        />
+      ),
     },
     {
       key: 'cost-center',

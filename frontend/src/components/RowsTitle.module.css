@@ -1,0 +1,5 @@
+/* The heading over a second set of rows of a document: a size for a part of the page, not a page. */
+.title:is(h2) {
+  margin-block: var(--ant-margin) 0;
+  font-size: var(--ant-font-size-lg);
+}

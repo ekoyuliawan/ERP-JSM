@@ -32,6 +32,9 @@ export function DocumentChecks({ date, lines, usesCostCenters }: DocumentChecksP
     { label: text.zeroPrice, numbers: lines.zeroPrice ?? [] },
     { label: text.untaxed, numbers: lines.untaxed ?? [] },
     { label: text.uncentred, numbers: usesCostCenters ? (lines.uncentred ?? []) : [] },
+    { label: text.ppnChanged, numbers: lines.ppnChanged ?? [] },
+    { label: text.pph23Changed, numbers: lines.pph23Changed ?? [] },
+    { label: text.pph23Individual, numbers: lines.pph23Individual ?? [] },
   ].filter(({ numbers }) => numbers.length > 0);
   const uncentredFee = usesCostCenters && lines.uncentredFee === true;
   if (!oddDate && !uncentredFee && found.length === 0) {

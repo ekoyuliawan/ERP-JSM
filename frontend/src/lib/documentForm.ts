@@ -24,9 +24,21 @@ export function linesControl<Values extends FieldValues>(
   return control as unknown as Control<LinedValues>;
 }
 
-/** A copy of what line `index` of a form's values holds, to put it back after it is removed. */
-export function lineCopy(values: FieldValues, index: number): object {
-  return structuredClone((values as LinedValues).lines[index] ?? {});
+/**
+ * The name of a form's other rows, typed as `lines` is, so the module can add and remove them on
+ * the control of linesControl.
+ */
+export function rowsName(name: string): 'lines' {
+  return name as 'lines';
+}
+
+/**
+ * A copy of what line `index` of the rows `name` of a form's values holds, to put it back after it
+ * is removed.
+ */
+export function lineCopy(values: FieldValues, name: string, index: number): object {
+  const rows = (values as Record<string, object[] | undefined>)[name];
+  return structuredClone(rows?.[index] ?? {});
 }
 
 /** The Sisi a line of a document may take. */

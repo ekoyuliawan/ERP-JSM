@@ -25,8 +25,11 @@ export function focusFirstError<Values extends FieldValues>(
   return true;
 }
 
-/** Why the lines as a whole are refused, such as too many of them; no input shows it. */
-export function wholeLinesError(errors: object): string | undefined {
-  const message: unknown = get(errors, 'lines.root.message') ?? get(errors, 'lines.message');
+/**
+ * Why the rows `name` as a whole are refused, such as too many of them; no input shows it. The
+ * lines of the document when `name` is left out.
+ */
+export function wholeLinesError(errors: object, name = 'lines'): string | undefined {
+  const message: unknown = get(errors, `${name}.root.message`) ?? get(errors, `${name}.message`);
   return typeof message === 'string' ? message : undefined;
 }

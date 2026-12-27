@@ -39,7 +39,7 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
-import { type Ref, heldRefs, lineCopy, linesControl } from '../lib/documentForm';
+import { type Ref, heldRefs, lineCopy, linesControl, rowsName } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { messages } from '../lib/messages';
@@ -63,6 +63,7 @@ import { type LineColumn, LineGrid } from './LineGrid';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
+import { RowsTitle } from './RowsTitle';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Loading, Unavailable } from './Unavailable';
@@ -116,10 +117,26 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
   /** What is said under a line of the grid, across its columns; nothing for most lines. */
   Note?: FunctionComponent<DocumentLineProps<Document, Options, Values>>;
+  /** A second grid under the lines, on rows of its own that stay closed while there are none. */
+  more?: MoreRows<Document, Options, Values>;
   /** Stands beside the fields above the lines, e.g. the Termin pembayaran of the Customer. */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
+}
+
+/** The second grid of a form, e.g. the Baris pengurang of a Tagihan Vendor. */
+export interface MoreRows<Document, Options, Values extends FieldValues> {
+  /** The form value the rows are held in, which server errors name too. */
+  name: string;
+  title: string;
+  addLabel: string;
+  /** Names a row's Hapus button. */
+  removeLabel: (no: number) => string;
+  /** Said once a row is removed, by the number it had. */
+  removed: (no: number) => string;
+  columns: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+  emptyRow: () => object;
 }
 
 /**
@@ -147,7 +164,7 @@ export interface DocumentFormDeclaration<
    * Fields the form has an input for, in the order on screen: a failed save focuses the first
    * of them with an error. Server errors on any other field are shown above the form.
    */
-  fields: (lineCount: number) => readonly Path<Values>[];
+  fields: (lineCount: number, moreCount: number) => readonly Path<Values>[];
   /** `known` is what the parts of the form are drawn from, for a value worked out rather than typed. */
   toInput: (values: Values, known: { options: Options; saved: Document | undefined }) => Input;
   /** A line as the Tambah baris button adds it. */
@@ -373,7 +390,9 @@ function DocumentForm<
   const [refused, setRefused] = useState(false);
   // Saves refused only for the lines as a whole, whose message then takes the focus.
   const [refusedLines, setRefusedLines] = useState(0);
-  const linesError = wholeLinesError(form.formState.errors);
+  const linesError =
+    wholeLinesError(form.formState.errors) ??
+    wholeLinesError(form.formState.errors, declaration.framed.more?.name);
   // A document without lines holds no `lines` value, so this stays empty and draws nothing. It is
   // switched off there: the empty list it would add counts as a change to the form.
   const lines = useFieldArray({
@@ -381,15 +400,25 @@ function DocumentForm<
     name: 'lines',
     disabled: emptyLine === undefined,
   });
+  const { more } = framed;
+  const moreName = more?.name ?? 'more';
+  // Seen as `lines` is: append, insert and remove are all the module does with either.
+  const moreRows = useFieldArray({
+    control: linesControl(form.control),
+    name: rowsName(moreName),
+    disabled: more === undefined,
+  });
   const title =
     current === undefined
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
   usePageSubject(title);
-  const fields = declaration.fields(lines.fields.length);
+  const fields = declaration.fields(lines.fields.length, moreRows.fields.length);
   // The lines removed from a grid, the last one put back first. `after` is what the form held
   // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
-  const [removed, setRemoved] = useState<{ index: number; line: object; after: string }[]>([]);
+  const [removed, setRemoved] = useState<
+    { isMore: boolean; index: number; line: object; after: string }[]
+  >([]);
   const forgetRemoved = useCallback(() => {
     setRemoved([]);
   }, [setRemoved]);
@@ -403,23 +432,40 @@ function DocumentForm<
     [saved, declaration],
   );
   const { remove } = lines;
+  const { remove: removeFromMore } = moreRows;
   // Whether something was typed since the last removal, also what its isian has not taken yet.
   const typed = useRef(false);
   const lastRemoved = removed.at(-1);
   const { getValues } = form;
-  const removeLine = useCallback(
-    (index: number) => {
-      const line = lineCopy(getValues(), index);
-      remove(index);
+  const removeRow = useCallback(
+    (isMore: boolean, index: number) => {
+      const line = lineCopy(getValues(), isMore ? moreName : 'lines', index);
+      (isMore ? removeFromMore : remove)(index);
       const after = JSON.stringify(getValues());
       typed.current = false;
-      setRemoved((all) => [...all, { index, line, after }]);
+      setRemoved((all) => [...all, { isMore, index, line, after }]);
     },
-    [remove, getValues, setRemoved],
+    [remove, removeFromMore, moreName, getValues, setRemoved],
+  );
+  const removeLine = useCallback(
+    (index: number) => {
+      removeRow(false, index);
+    },
+    [removeRow],
+  );
+  const removeMore = useCallback(
+    (index: number) => {
+      removeRow(true, index);
+    },
+    [removeRow],
   );
   const addButton = useRef<HTMLButtonElement>(null);
   const focusAddButton = useCallback(() => {
     addButton.current?.focus();
+  }, []);
+  const addMoreButton = useRef<HTMLButtonElement>(null);
+  const focusAddMoreButton = useCallback(() => {
+    addMoreButton.current?.focus();
   }, []);
   const serverError = submit.error ?? save.error;
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
@@ -469,7 +515,8 @@ function DocumentForm<
     return form.handleSubmit(saveDraft, (errors) => {
       setRefused(true);
       const focused = focusFirstError(errors, fields, form.setFocus);
-      if (!focused && wholeLinesError(errors) !== undefined) {
+      const wholeRows = wholeLinesError(errors) ?? wholeLinesError(errors, framed.more?.name);
+      if (!focused && wholeRows !== undefined) {
         setRefusedLines((count) => count + 1);
       }
     });
@@ -585,15 +632,51 @@ function DocumentForm<
       });
     }
   };
+  const appendMore = (formElement: Element) => {
+    if (more !== undefined) {
+      addAndFocus(formElement, () => {
+        moreRows.append(more.emptyRow(), { shouldFocus: false });
+      });
+    }
+  };
+  // Past the last isian of the form, the grid it stands in takes a row: the second one's own.
+  const appendWhere = (formElement: Element, from: EventTarget) => {
+    const inMore = from instanceof Element && from.closest('[data-more-rows]') !== null;
+    (inMore ? appendMore : appendLine)(formElement);
+  };
   const undoRemove = (formElement: Element) => {
     if (lastRemoved !== undefined) {
       addAndFocus(formElement, () => {
-        const at = Math.min(lastRemoved.index, lines.fields.length);
-        lines.insert(at, lastRemoved.line, { shouldFocus: false });
+        const rows = lastRemoved.isMore ? moreRows : lines;
+        const at = Math.min(lastRemoved.index, rows.fields.length);
+        rows.insert(at, lastRemoved.line, { shouldFocus: false });
         setRemoved(removed.slice(0, -1));
       });
     }
   };
+  // Where a grid's removed row is said, with the way back. The region stays while it says nothing,
+  // so what it comes to say is read out.
+  const removedStatus = (isMore: boolean, said: (no: number) => string) => (
+    <Flex role="status" align="center">
+      {lastRemoved?.isMore === isMore && (
+        <>
+          <Typography.Text type="secondary">{said(lastRemoved.index + 1)}</Typography.Text>
+          <Button
+            type="link"
+            onClick={(event) => {
+              const formElement = event.currentTarget.closest('form');
+              if (formElement !== null) {
+                undoRemove(formElement);
+              }
+            }}
+          >
+            {text.undo}
+          </Button>
+          <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
+        </>
+      )}
+    </Flex>
+  );
   const header = (
     <Card>
       <Header {...parts} />
@@ -624,16 +707,16 @@ function DocumentForm<
               return;
             }
             beforeIsian(event, () => {
-              appendLine(event.currentTarget);
+              appendWhere(event.currentTarget, event.target);
             });
           }}
           onInputCapture={() => {
             typed.current = true;
           }}
           onKeyDown={(event) => {
-            const formElement = event.currentTarget;
+            const { currentTarget: formElement, target } = event;
             afterIsian(event, () => {
-              appendLine(formElement);
+              appendWhere(formElement, target);
             });
           }}
           // What takes the focus is brought out from under the bar and the column names, which a
@@ -655,35 +738,17 @@ function DocumentForm<
           )}
           {gridColumns !== undefined ? (
             <Card styles={{ body: { padding: token.paddingSM } }}>
-              <LineGrid
-                columns={gridColumns}
-                shared={parts}
-                ids={lines.fields.map(({ id }) => id)}
-                onRemove={removeLine}
-                onEmptied={focusAddButton}
-                Note={Note}
-              />
-              <Flex role="status" align="center">
-                {lastRemoved !== undefined && (
-                  <>
-                    <Typography.Text type="secondary">
-                      {text.lineRemoved(lastRemoved.index + 1)}
-                    </Typography.Text>
-                    <Button
-                      type="link"
-                      onClick={(event) => {
-                        const formElement = event.currentTarget.closest('form');
-                        if (formElement !== null) {
-                          undoRemove(formElement);
-                        }
-                      }}
-                    >
-                      {text.undo}
-                    </Button>
-                    <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
-                  </>
-                )}
-              </Flex>
+              <div data-own-end={more === undefined ? undefined : true}>
+                <LineGrid
+                  columns={gridColumns}
+                  shared={parts}
+                  ids={lines.fields.map(({ id }) => id)}
+                  onRemove={removeLine}
+                  onEmptied={focusAddButton}
+                  Note={Note}
+                />
+              </div>
+              {removedStatus(false, text.lineRemoved)}
               <div className={styles.underLines}>
                 <Flex align="center" gap={token.marginSM} wrap>
                   <Button
@@ -701,8 +766,48 @@ function DocumentForm<
                   </Button>
                   <KeyHints hints={shortcuts.lineHints} />
                 </Flex>
-                {Totals !== undefined && <Totals {...parts} />}
+                {more === undefined && Totals !== undefined && <Totals {...parts} />}
               </div>
+              {more !== undefined && (
+                <>
+                  <div data-more-rows role="group" aria-label={more.title}>
+                    {moreRows.fields.length > 0 && (
+                      <>
+                        <RowsTitle>{more.title}</RowsTitle>
+                        <LineGrid
+                          label={more.title}
+                          removeLabel={more.removeLabel}
+                          columns={more.columns}
+                          shared={parts}
+                          ids={moreRows.fields.map(({ id }) => id)}
+                          onRemove={removeMore}
+                          onEmptied={focusAddMoreButton}
+                        />
+                      </>
+                    )}
+                    {removedStatus(true, more.removed)}
+                    <Button
+                      ref={addMoreButton}
+                      type="link"
+                      icon={<PlusIcon aria-hidden />}
+                      onClick={(event) => {
+                        const formElement = event.currentTarget.closest('form');
+                        if (formElement !== null) {
+                          appendMore(formElement);
+                        }
+                      }}
+                    >
+                      {more.addLabel}
+                    </Button>
+                  </div>
+                  {Totals !== undefined && (
+                    <div className={styles.underLines}>
+                      <div />
+                      <Totals {...parts} />
+                    </div>
+                  )}
+                </>
+              )}
             </Card>
           ) : (
             Totals !== undefined && (

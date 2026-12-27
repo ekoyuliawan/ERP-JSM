@@ -57,6 +57,10 @@ interface LineGridProps<Shared> {
   onRemove: (index: number) => void;
   /** Called once the last line is removed, to put the focus somewhere. */
   onEmptied: () => void;
+  /** Names the table to a screen reader; the lines of the document when left out. */
+  label?: string;
+  /** Names a line's Hapus button by its number; "Hapus baris 1" when left out. */
+  removeLabel?: (no: number) => string;
   /** What is said under a line, across its columns; a line with nothing to say gets no room. */
   Note?: FunctionComponent<Shared & { index: number }> | undefined;
 }
@@ -74,6 +78,8 @@ export function LineGrid<Shared extends object>({
   onRemove,
   onEmptied,
   Note,
+  label = text.linesTitle,
+  removeLabel = text.removeLine,
 }: LineGridProps<Shared>) {
   const body = useRef<HTMLTableSectionElement>(null);
   // The rows of the lines, not the notes under them.
@@ -113,7 +119,8 @@ export function LineGrid<Shared extends object>({
     const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
     if (
       !(row instanceof HTMLTableRowElement) ||
-      row.dataset.line === undefined ||
+      // The note under a line belongs to it, and so do the isian in that note.
+      (row.dataset.line ?? row.dataset.note) === undefined ||
       cell === null ||
       (step === 0 && key !== 'Delete')
     ) {
@@ -122,7 +129,7 @@ export function LineGrid<Shared extends object>({
     // Ahead of the isian, which would open its list or delete a character.
     event.preventDefault();
     event.stopPropagation();
-    const index = Number(row.dataset.line);
+    const index = Number(row.dataset.line ?? row.dataset.note);
     if (step !== 0) {
       focusCell(index + step, cell.cellIndex);
       return;
@@ -155,7 +162,7 @@ export function LineGrid<Shared extends object>({
       <InGrid value>
         <table
           className={styles.grid}
-          aria-label={text.linesTitle}
+          aria-label={label}
           onKeyDownCapture={onKeyDown}
           // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
           data-marks-invalid
@@ -190,6 +197,7 @@ export function LineGrid<Shared extends object>({
                 index={index}
                 cells={cells}
                 note={Note === undefined ? undefined : note}
+                removeLabel={removeLabel}
                 noteSpan={columns.length + 1}
                 onRemove={remove}
               />
@@ -208,9 +216,10 @@ interface RowProps {
   /** How many columns a note runs across. */
   noteSpan: number;
   onRemove: (index: number) => void;
+  removeLabel: (no: number) => string;
 }
 
-const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowProps) {
+const Row = memo(function Row({ index, cells, note, noteSpan, onRemove, removeLabel }: RowProps) {
   const no = index + 1;
   const row = (
     <tr data-line={index}>
@@ -220,7 +229,7 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowPro
         <Button
           type="text"
           icon={<TrashIcon aria-hidden />}
-          aria-label={text.removeLine(no)}
+          aria-label={removeLabel(no)}
           aria-keyshortcuts="Alt+Delete"
           // Tab goes from one isian to the next; the keyboard removes a line with Alt Delete.
           tabIndex={-1}
@@ -239,7 +248,7 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove }: RowPro
       {row}
       {/* Not a row to a screen reader, or table navigation stops on an empty one after every
           line. Whether or not it speaks: the region has to stay where it is. */}
-      <tr className={styles.note} role="none">
+      <tr className={styles.note} role="none" data-note={index}>
         <td role="none" />
         <td role="none" colSpan={noteSpan}>
           {note(index)}

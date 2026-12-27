@@ -125,6 +125,7 @@ const formAnswers = {
       },
     ],
     accounts: [longAccount],
+    deduction_accounts: [longAccount],
     tax_codes: formOptions.tax_codes,
     cost_centers: [costCenter],
   },

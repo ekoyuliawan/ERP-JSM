@@ -7,6 +7,7 @@ import { apBills, cycleText } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
 import { admin, signedInAs } from '../test/auth';
 import { apBill } from '../test/documents';
+import { account } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { figure, head } from '../test/sheet';
@@ -54,5 +55,44 @@ describe('Detail Tagihan Vendor', () => {
 
     expect(alert).toHaveTextContent(text.duplicateTitle);
     expect(within(alert).getByRole('link')).toHaveAttribute('href', `/purchasing/bills/${other}`);
+  });
+
+  it('menampilkan pajak yang diubah, PPN yang tidak dikreditkan, dan baris pengurang, dan memperingatkan pemeriksa', async () => {
+    const [line] = apBill.submitted().lines;
+    if (line === undefined) {
+      throw new Error('the fixture has a line');
+    }
+    const person = { ...apBill.submitted().billed_vendor, vendor_type: 'INDIVIDUAL' as const };
+    open(
+      apBill.submitted({
+        billed_vendor: person,
+        lines: [{ ...line, ppn_amount: '1100001', ppn_overridden: true, ppn_creditable: false }],
+        deductions: [
+          {
+            line_no: 1,
+            description: 'Retensi 5%',
+            account: account('2120', 'Utang Retensi'),
+            amount: '500000',
+          },
+        ],
+        total_deductions: '500000',
+        net_payable: '10400001',
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    const checks = screen.getByRole('region', { name: messages.documentChecks.title });
+    for (const label of [
+      messages.documentChecks.ppnChanged,
+      messages.documentChecks.pph23Individual,
+    ]) {
+      expect(checks).toHaveTextContent(`${label}: ${messages.documentChecks.lines} 1`);
+    }
+    expect(checks).not.toHaveTextContent(messages.documentChecks.pph23Changed);
+    expect(screen.getByText(text.ppnDiffers('1.100.000,00'))).toBeInTheDocument();
+    expect(screen.getByText(text.ppnNotCredited)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: text.deductionsTitle })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: 'Retensi 5%' })).toHaveTextContent('500.000,00');
+    expect(figure(text.netPayableLabel)).toHaveTextContent('10.400.001,00');
   });
 });

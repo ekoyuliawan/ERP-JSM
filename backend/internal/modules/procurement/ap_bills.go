@@ -20,8 +20,12 @@ import (
 
 var ErrAPBillNotFound = core.NotFound("tagihan vendor tidak ditemukan")
 
-// billLineAccountTypes are the types of the Accounts an AP Bill line may debit (spec #436).
-var billLineAccountTypes = []finance.AccountType{finance.AccountTypeExpense, finance.AccountTypeAsset, finance.AccountTypeLiability}
+// billLineAccountTypes are the types of the Accounts an AP Bill line may debit, and
+// deductionAccountTypes those a Bill Deduction may credit (spec #436).
+var (
+	billLineAccountTypes  = []finance.AccountType{finance.AccountTypeExpense, finance.AccountTypeAsset, finance.AccountTypeLiability}
+	deductionAccountTypes = []finance.AccountType{finance.AccountTypeAsset, finance.AccountTypeLiability}
+)
 
 // VendorRef identifies a Vendor where an AP Bill names it.
 type VendorRef struct {
@@ -41,6 +45,7 @@ type APBillDraft struct {
 	DueDate          time.Time
 	Notes            string
 	Lines            []APBillLineInput
+	Deductions       []APBillDeductionInput
 }
 
 type APBillLineInput struct {
@@ -50,6 +55,21 @@ type APBillLineInput struct {
 	UnitPrice   decimal.Decimal
 	// TaxCodeID is nil for a line that bears neither PPN nor PPh 23.
 	TaxCodeID    *uuid.UUID
+	CostCenterID *uuid.UUID
+	// PPNAmount and PPh23Amount are what the User made of the line's taxes; nil, or what the
+	// server works out itself, leaves them to the Tax Code.
+	PPNAmount   *decimal.Decimal
+	PPh23Amount *decimal.Decimal
+	// PPNNotCreditable adds the line's PPN to what the line costs instead of to PPN Masukan.
+	PPNNotCreditable bool
+}
+
+// APBillDeductionInput is a Bill Deduction (GLOSSARY, label Baris pengurang): an amount taken off
+// what is owed to the Vendor, credited to the Account the User chose.
+type APBillDeductionInput struct {
+	Description  string
+	AccountID    uuid.UUID
+	Amount       decimal.Decimal
 	CostCenterID *uuid.UUID
 }
 
@@ -72,14 +92,16 @@ type APBill struct {
 	ExchangeRate     decimal.Decimal
 	Lines            []APBillLine
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, Total (Total tagihan)
-	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, and NetPayable (Utang ke Vendor) Total less
-	// TotalPPh23.
-	Subtotal   decimal.Decimal
-	TotalDPP   decimal.Decimal
-	TotalPPN   decimal.Decimal
-	Total      decimal.Decimal
-	TotalPPh23 decimal.Decimal
-	NetPayable decimal.Decimal
+	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, TotalDeductions Σ Deductions, and NetPayable
+	// (Utang ke Vendor) Total less TotalPPh23 and TotalDeductions.
+	Subtotal        decimal.Decimal
+	TotalDPP        decimal.Decimal
+	TotalPPN        decimal.Decimal
+	Total           decimal.Decimal
+	TotalPPh23      decimal.Decimal
+	Deductions      []APBillDeduction
+	TotalDeductions decimal.Decimal
+	NetPayable      decimal.Decimal
 	// BilledVendor is the Vendor as the bill names it: as it is now while the bill is a DRAFT, and
 	// as frozen once submitted.
 	BilledVendor BilledVendor
@@ -135,6 +157,21 @@ type APBillLine struct {
 	DPPAmount   decimal.Decimal
 	PPNAmount   decimal.Decimal
 	PPh23Amount decimal.Decimal
+	// PPNComputed and PPh23Computed are what the Tax Code gives the line, which PPNAmount and
+	// PPh23Amount differ from once the User changed them (PPNOverridden, PPh23Overridden).
+	PPNComputed     decimal.Decimal
+	PPh23Computed   decimal.Decimal
+	PPNOverridden   bool
+	PPh23Overridden bool
+	PPNCreditable   bool
+	CostCenter      *core.CostCenterRef
+}
+
+type APBillDeduction struct {
+	LineNo      int32
+	Description string
+	Account     finance.AccountRef
+	Amount      decimal.Decimal
 	CostCenter  *core.CostCenterRef
 }
 
@@ -169,13 +206,14 @@ func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDr
 			TotalPpn:         priced.totals.TotalPPN,
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
+			TotalDeductions:  priced.totalDeductions,
 			Now:              s.now(),
 			By:               by,
 		})
 		if err != nil {
 			return fmt.Errorf("insert ap bill: %w", err)
 		}
-		return insertAPBillLines(ctx, q, id, priced.lines)
+		return insertAPBillRows(ctx, q, id, priced)
 	})
 	if err != nil {
 		return APBill{}, fmt.Errorf("create ap bill: %w", err)
@@ -210,6 +248,7 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 			TotalPpn:         priced.totals.TotalPPN,
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
+			TotalDeductions:  priced.totalDeductions,
 			Now:              w.At,
 			By:               w.By,
 		})
@@ -220,31 +259,42 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 		if err := q.DeleteAPBillLines(ctx, id); err != nil {
 			return 0, fmt.Errorf("delete ap bill lines: %w", err)
 		}
-		return rows, insertAPBillLines(ctx, q, id, priced.lines)
+		if err := q.DeleteAPBillDeductions(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete ap bill deductions: %w", err)
+		}
+		return rows, insertAPBillRows(ctx, q, id, priced)
 	})
 	return s.apBillAfter(ctx, id, err)
 }
 
-func insertAPBillLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertAPBillLineParams) error {
-	for _, l := range lines {
+func insertAPBillRows(ctx context.Context, q *store.Queries, id uuid.UUID, bill pricedAPBill) error {
+	for _, l := range bill.lines {
 		l.ApBillID = id
 		if err := q.InsertAPBillLine(ctx, l); err != nil {
 			return fmt.Errorf("insert ap bill line %d: %w", l.LineNo, err)
 		}
 	}
+	for _, d := range bill.deductions {
+		d.ApBillID = id
+		if err := q.InsertAPBillDeduction(ctx, d); err != nil {
+			return fmt.Errorf("insert ap bill deduction %d: %w", d.LineNo, err)
+		}
+	}
 	return nil
 }
 
-// pricedAPBill is a draft as it is stored: its lines, and the totals its header carries.
-// totals.EstimatedPPh23 is what the bill withholds from its Vendor.
+// pricedAPBill is a draft as it is stored: its lines and deductions, and the totals its header
+// carries. totals.EstimatedPPh23 is what the bill withholds from its Vendor.
 type pricedAPBill struct {
-	lines  []store.InsertAPBillLineParams
-	totals finance.DocumentTotals
+	lines           []store.InsertAPBillLineParams
+	totals          finance.DocumentTotals
+	deductions      []store.InsertAPBillDeductionParams
+	totalDeductions decimal.Decimal
 }
 
 // priceAPBill trims draft, rejects what no draft may hold with every problem at once, and works
 // out each line as it is stored: its amount, DPP, PPN and the PPh 23 withheld from the Vendor, twice
-// the rate from one without NPWP. Whether the Accounts, Tax Codes and Cost Centers are still fit
+// the rate from one without NPWP, or the PPN and PPh 23 the User made of them. Whether the Accounts, Tax Codes and Cost Centers are still fit
 // for the bill waits for submit.
 func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency) (pricedAPBill, error) {
 	var fields []core.FieldError
@@ -254,8 +304,12 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	}
 	fields = core.AppendTooLong(fields, "vendor_bill_number", draft.VendorBillNumber, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
-	if len(draft.Lines) > core.MaxDocumentLines {
-		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+	for field, count := range map[string]int{"lines": len(draft.Lines), "deductions": len(draft.Deductions)} {
+		if count > core.MaxDocumentLines {
+			fields = append(fields, core.FieldError{Field: field, Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
+		}
+	}
+	if len(draft.Lines) > core.MaxDocumentLines || len(draft.Deductions) > core.MaxDocumentLines {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}
 	fields = append(fields, billDateViolations(*draft)...)
@@ -274,23 +328,22 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 		}
 	}
 
-	refs, err := s.lockBillLineRefs(ctx, tx, draft.Lines)
+	refs, err := s.lockBillRefs(ctx, tx, *draft)
 	if err != nil {
 		return pricedAPBill{}, err
 	}
 	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
 	for _, l := range draft.Lines {
-		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+		var taxCode *finance.TaxCodeRef
 		if l.TaxCodeID != nil {
-			if taxCode, found := refs.taxCodes[*l.TaxCodeID]; found {
-				rule := taxCode.ForPayee(hasNPWP)
-				line.Tax = &rule
+			if ref, found := refs.taxCodes[*l.TaxCodeID]; found {
+				taxCode = &ref
 			}
 		}
-		pricing = append(pricing, line)
+		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, taxCode, hasNPWP))
 	}
 	priced := finance.PriceLines(pricing, currency)
-	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines)), totals: priced.Totals}
+	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines))}
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		at := func(field string) string { return finance.LineField(i, field) }
@@ -316,6 +369,21 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
 			}
 		}
+		line := priced.Lines[i]
+		// What the Tax Code gives, unless the User made something else of it.
+		tax := pricing[i].Tax
+		ppn, ppnOverridden, message := overriddenTax(l.PPNAmount, line.PPN, tax != nil && tax.PPNRate.IsPositive(), "PPN", currency)
+		if message != "" && (l.TaxCodeID == nil || tax != nil) {
+			fields = append(fields, core.FieldError{Field: at("ppn_amount"), Message: message})
+		}
+		pph23, pph23Overridden, message := overriddenTax(l.PPh23Amount, line.PPh23, tax != nil && tax.PPh23Rate.IsPositive(), "PPh 23", currency)
+		if message == "" && pph23Overridden && pph23.GreaterThan(line.Amount) {
+			message = "tidak boleh melebihi Jumlah baris"
+		}
+		if message != "" && (l.TaxCodeID == nil || tax != nil) {
+			fields = append(fields, core.FieldError{Field: at("pph23_amount"), Message: message})
+		}
+		priced.Lines[i].PPN, priced.Lines[i].PPh23 = ppn, pph23
 		out.lines = append(out.lines, store.InsertAPBillLineParams{
 			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
 			Description:  l.Description,
@@ -328,12 +396,96 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 			PpnAmount:    priced.Lines[i].PPN,
 			Pph23Amount:  priced.Lines[i].PPh23,
 			CostCenterID: l.CostCenterID,
+
+			PpnOverridden:   ppnOverridden,
+			Pph23Overridden: pph23Overridden,
+			// A line without PPN has none to credit or not.
+			PpnCreditable: !l.PPNNotCreditable || tax == nil || !tax.PPNRate.IsPositive(),
 		})
 	}
+	out.totals = finance.TotalsOf(priced.Lines)
+	var violations []core.FieldError
+	out.deductions, out.totalDeductions, violations = priceDeductions(draft.Deductions, refs, currency)
+	fields = append(fields, violations...)
 	if len(fields) > 0 {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}
 	return out, nil
+}
+
+// overriddenTax is what a line holds of one of its taxes: typed when the User made it differ from
+// computed, computed otherwise. message says why typed cannot be that; bears is whether the line's
+// Tax Code gives the tax at all.
+func overriddenTax(
+	typed *decimal.Decimal, computed decimal.Decimal, bears bool, name string, currency finance.Currency,
+) (amount decimal.Decimal, overridden bool, message string) {
+	if typed == nil || typed.Equal(computed) {
+		return computed, false, ""
+	}
+	decimals := currency.TaxDecimals()
+	switch {
+	case !bears:
+		return computed, false, "Kode Pajak baris ini tidak mengenakan " + name
+	case typed.IsNegative():
+		return computed, false, "tidak boleh negatif"
+	case !typed.Equal(typed.Truncate(decimals)):
+		if decimals == 0 {
+			return computed, false, "harus rupiah penuh"
+		}
+		return computed, false, fmt.Sprintf("paling banyak %d desimal", decimals)
+	case core.IsAmountTooLarge(*typed):
+		return computed, false, "terlalu besar"
+	}
+	return *typed, true, ""
+}
+
+func deductionField(i int, field string) string {
+	return fmt.Sprintf("deductions.%d.%s", i, field)
+}
+
+// priceDeductions trims the Bill Deductions of a draft and answers them as stored, with their sum
+// and every field no draft may hold.
+func priceDeductions(
+	deductions []APBillDeductionInput, refs billRefs, currency finance.Currency,
+) (stored []store.InsertAPBillDeductionParams, total decimal.Decimal, fields []core.FieldError) {
+	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
+	stored = make([]store.InsertAPBillDeductionParams, 0, len(deductions))
+	for i, d := range deductions {
+		refuse := func(field, message string) {
+			fields = append(fields, core.FieldError{Field: deductionField(i, field), Message: message})
+		}
+		d.Description = strings.TrimSpace(d.Description)
+		if d.Description == "" {
+			refuse("description", "wajib diisi")
+		} else {
+			fields = core.AppendTooLong(fields, deductionField(i, "description"), d.Description, core.MaxLongText)
+		}
+		if _, found := refs.accounts[d.AccountID]; !found {
+			refuse("account_id", "harus Akun yang terdaftar")
+		}
+		switch {
+		case !d.Amount.IsPositive():
+			refuse("amount", "harus lebih dari 0")
+		case !d.Amount.Equal(d.Amount.Truncate(minorUnit)):
+			refuse("amount", fmt.Sprintf("paling banyak %d desimal", minorUnit))
+		case core.IsAmountTooLarge(d.Amount):
+			refuse("amount", "terlalu besar")
+		}
+		if d.CostCenterID != nil {
+			if _, found := refs.costCenters[*d.CostCenterID]; !found {
+				refuse("cost_center_id", "harus Pusat Biaya yang terdaftar")
+			}
+		}
+		total = total.Add(d.Amount)
+		stored = append(stored, store.InsertAPBillDeductionParams{
+			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  d.Description,
+			AccountID:    d.AccountID,
+			Amount:       d.Amount,
+			CostCenterID: d.CostCenterID,
+		})
+	}
+	return stored, total, fields
 }
 
 // notPKPMessage refuses a Tax Code with PPN on a line of a Vendor who is not PKP.
@@ -358,17 +510,23 @@ func billDateViolations(draft APBillDraft) []core.FieldError {
 	return fields
 }
 
-// billLineRefs is what the lines of a draft name, as they exist now, locked until tx ends. Ids of
-// nothing are absent.
-type billLineRefs struct {
+// billRefs is what the lines and deductions of a draft name, as they exist now, locked until tx
+// ends. Ids of nothing are absent.
+type billRefs struct {
 	accounts    map[uuid.UUID]finance.PostingAccountRef
 	taxCodes    map[uuid.UUID]finance.TaxCodeRef
 	costCenters map[uuid.UUID]core.CostCenterRef
 }
 
-func (s *service) lockBillLineRefs(ctx context.Context, tx pgx.Tx, lines []APBillLineInput) (billLineRefs, error) {
+func (s *service) lockBillRefs(ctx context.Context, tx pgx.Tx, draft APBillDraft) (billRefs, error) {
 	var accountIDs, taxCodeIDs, costCenterIDs []uuid.UUID
-	for _, l := range lines {
+	for _, d := range draft.Deductions {
+		accountIDs = append(accountIDs, d.AccountID)
+		if d.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *d.CostCenterID)
+		}
+	}
+	for _, l := range draft.Lines {
 		accountIDs = append(accountIDs, l.AccountID)
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
@@ -378,7 +536,7 @@ func (s *service) lockBillLineRefs(ctx context.Context, tx pgx.Tx, lines []APBil
 		}
 	}
 	var (
-		refs billLineRefs
+		refs billRefs
 		err  error
 	)
 	if refs.accounts, err = s.finance.LockPostingAccountRefs(ctx, tx, accountIDs); err != nil {
@@ -397,6 +555,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 	var (
 		row        store.GetAPBillRow
 		rows       []store.ListAPBillLinesRow
+		deducted   []store.ListAPBillDeductionsRow
 		duplicates []store.ListAPBillsOfVendorNumberRow
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "ap bill", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
@@ -411,6 +570,9 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 			return none, fmt.Errorf("read ap bill: %w", err)
 		}
 		if rows, err = billLines(ctx, q, id); err != nil {
+			return none, err
+		}
+		if deducted, err = billDeductions(ctx, q, id); err != nil {
 			return none, err
 		}
 		if row.Status == string(finance.DocumentDraft) {
@@ -434,17 +596,22 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 	if err != nil {
 		return APBill{}, err
 	}
+	deductions, err := s.toAPBillDeductions(ctx, deducted)
+	if err != nil {
+		return APBill{}, err
+	}
 	currency, err := finance.CurrencyOf(row.CurrencyCode)
 	if err != nil {
 		return APBill{}, err
 	}
+	workOutTaxes(lines, billed.NPWP != nil, currency)
 	withheld := row.TotalPph23
 	// A DRAFT withholds what the Vendor's NPWP says now, not what it said when the draft was saved.
 	if row.Status == string(finance.DocumentDraft) {
 		withheld = decimal.Zero
 		for i := range lines {
-			if lines[i].TaxCode != nil {
-				lines[i].PPh23Amount = lines[i].TaxCode.ForPayee(billed.NPWP != nil).EstimatePPh23(lines[i].Amount, currency)
+			if !lines[i].PPh23Overridden {
+				lines[i].PPh23Amount = lines[i].PPh23Computed
 			}
 			withheld = withheld.Add(lines[i].PPh23Amount)
 		}
@@ -468,7 +635,9 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		TotalPPN:         row.TotalPpn,
 		Total:            row.Total,
 		TotalPPh23:       withheld,
-		NetPayable:       row.Total.Sub(withheld),
+		Deductions:       deductions,
+		TotalDeductions:  row.TotalDeductions,
+		NetPayable:       row.Total.Sub(withheld).Sub(row.TotalDeductions),
 		BilledVendor:     billed,
 		Version:          row.Version,
 		Trail:            trail,
@@ -485,6 +654,65 @@ func billLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.Lis
 		return nil, fmt.Errorf("read ap bill lines: %w", err)
 	}
 	return rows, nil
+}
+
+// pricingLine is a bill line as it is priced, taxed for a Vendor with or without NPWP.
+func pricingLine(quantity, unitPrice decimal.Decimal, taxCode *finance.TaxCodeRef, hasNPWP bool) finance.PricingLine {
+	line := finance.PricingLine{Quantity: quantity, UnitPrice: unitPrice}
+	if taxCode != nil {
+		rule := taxCode.ForPayee(hasNPWP)
+		line.Tax = &rule
+	}
+	return line
+}
+
+// workOutTaxes sets on each line what its Tax Code gives it, for a Vendor with or without NPWP.
+func workOutTaxes(lines []APBillLine, hasNPWP bool, currency finance.Currency) {
+	pricing := make([]finance.PricingLine, 0, len(lines))
+	for _, l := range lines {
+		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, l.TaxCode, hasNPWP))
+	}
+	for i, priced := range finance.PriceLines(pricing, currency).Lines {
+		lines[i].PPNComputed, lines[i].PPh23Computed = priced.PPN, priced.PPh23
+	}
+}
+
+func billDeductions(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.ListAPBillDeductionsRow, error) {
+	rows, err := q.ListAPBillDeductions(ctx, id)
+	if err != nil {
+		return nil, fmt.Errorf("read ap bill deductions: %w", err)
+	}
+	return rows, nil
+}
+
+func (s *service) toAPBillDeductions(ctx context.Context, rows []store.ListAPBillDeductionsRow) ([]APBillDeduction, error) {
+	var accountIDs, costCenterIDs []uuid.UUID
+	for _, row := range rows {
+		accountIDs = append(accountIDs, row.AccountID)
+		if row.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *row.CostCenterID)
+		}
+	}
+	accounts, err := s.finance.PostingAccountRefs(ctx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve accounts: %w", err)
+	}
+	costCenters, err := s.core.CostCenterRefs(ctx, costCenterIDs)
+	if err != nil {
+		return nil, fmt.Errorf("resolve cost centers: %w", err)
+	}
+	deductions := make([]APBillDeduction, 0, len(rows))
+	for _, row := range rows {
+		d := APBillDeduction{
+			LineNo: row.LineNo, Description: row.Description, Account: accounts[row.AccountID].AccountRef, Amount: row.Amount,
+		}
+		if row.CostCenterID != nil {
+			ref := costCenters[*row.CostCenterID]
+			d.CostCenter = &ref
+		}
+		deductions = append(deductions, d)
+	}
+	return deductions, nil
 }
 
 // billedVendorOf is the Vendor the bill is worked out from: as frozen on it, or as it is now while
@@ -566,6 +794,10 @@ func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLine
 			DPPAmount:   row.DppAmount,
 			PPNAmount:   row.PpnAmount,
 			PPh23Amount: row.Pph23Amount,
+
+			PPNOverridden:   row.PpnOverridden,
+			PPh23Overridden: row.Pph23Overridden,
+			PPNCreditable:   row.PpnCreditable,
 		}
 		if row.TaxCodeID != nil {
 			ref := taxCodes[*row.TaxCodeID]
@@ -603,13 +835,15 @@ type BillableVendor struct {
 }
 
 // APBillFormOptions is what an AP Bill form may choose: the Base Currency, the active Vendors, the
-// Accounts a line may debit, and the active Tax Codes and Cost Centers, each ordered by code.
+// Accounts a line may debit and a deduction may credit, and the active Tax Codes and Cost Centers,
+// each ordered by code.
 type APBillFormOptions struct {
-	Currency    finance.Currency
-	Vendors     []BillableVendor
-	Accounts    []finance.AccountRef
-	TaxCodes    []finance.TaxCodeRef
-	CostCenters []core.CostCenterRef
+	Currency          finance.Currency
+	Vendors           []BillableVendor
+	Accounts          []finance.AccountRef
+	DeductionAccounts []finance.AccountRef
+	TaxCodes          []finance.TaxCodeRef
+	CostCenters       []core.CostCenterRef
 }
 
 func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, error) {
@@ -628,7 +862,11 @@ func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, err
 	if err != nil {
 		return APBillFormOptions{}, err
 	}
-	accounts, err := s.billLineAccounts(ctx)
+	accounts, err := s.billAccounts(ctx, billLineAccountTypes)
+	if err != nil {
+		return APBillFormOptions{}, err
+	}
+	deductionAccounts, err := s.billAccounts(ctx, deductionAccountTypes)
 	if err != nil {
 		return APBillFormOptions{}, err
 	}
@@ -640,7 +878,10 @@ func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, err
 	if err != nil {
 		return APBillFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
-	return APBillFormOptions{Currency: currency, Vendors: vendors, Accounts: accounts, TaxCodes: taxCodes, CostCenters: costCenters}, nil
+	return APBillFormOptions{
+		Currency: currency, Vendors: vendors, Accounts: accounts, DeductionAccounts: deductionAccounts,
+		TaxCodes: taxCodes, CostCenters: costCenters,
+	}, nil
 }
 
 func (s *service) billableVendors(ctx context.Context) ([]BillableVendor, error) {
@@ -666,14 +907,13 @@ func (s *service) billableVendors(ctx context.Context) ([]BillableVendor, error)
 	return vendors, nil
 }
 
-// billLineAccounts are the active Akun Detail a line may debit: the Accounts of an expense, asset
-// or liability that nothing else claims.
-func (s *service) billLineAccounts(ctx context.Context) ([]finance.AccountRef, error) {
+// billAccounts are the active Akun Detail of types that nothing else claims.
+func (s *service) billAccounts(ctx context.Context, types []finance.AccountType) ([]finance.AccountRef, error) {
 	var accounts []finance.AccountRef
-	for _, accountType := range billLineAccountTypes {
+	for _, accountType := range types {
 		refs, err := s.finance.ActiveLeafAccounts(ctx, accountType)
 		if err != nil {
-			return nil, fmt.Errorf("list accounts a bill line may debit: %w", err)
+			return nil, fmt.Errorf("list accounts a bill may post: %w", err)
 		}
 		accounts = append(accounts, refs...)
 	}
@@ -692,7 +932,7 @@ func (s *service) billLineAccounts(ctx context.Context) ([]finance.AccountRef, e
 	return accounts, nil
 }
 
-// refusedHolding says why a bill line may not debit an Account set aside as holding says, or ""
+// refusedHolding says why a bill may not post an Account set aside as holding says, or ""
 // when it may.
 func refusedHolding(holding finance.AccountHolding) string {
 	if holding.CashAccountCode != "" {

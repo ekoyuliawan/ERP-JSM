@@ -3,21 +3,26 @@ SELECT nextval('prc_ap_bill_draft_seq')::bigint;
 
 -- name: InsertAPBill :one
 INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
-                          currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23,
+                          currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ('AP_BILL', @draft_code, @vendor_id, @vendor_bill_number, @bill_date, @posting_date, @due_date, sqlc.narg(notes),
         @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
-        sqlc.arg(total)::numeric, sqlc.arg(total_pph23)::numeric,
+        sqlc.arg(total)::numeric, sqlc.arg(total_pph23)::numeric, sqlc.arg(total_deductions)::numeric,
         @now, @by, @now, @by)
 RETURNING id;
 
 -- name: InsertAPBillLine :exec
 INSERT INTO prc_ap_bill_lines (ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id,
-                               dpp_amount, ppn_amount, pph23_amount, cost_center_id)
+                               dpp_amount, ppn_amount, pph23_amount, cost_center_id,
+                               ppn_overridden, pph23_overridden, ppn_creditable)
 VALUES (@ap_bill_id, @line_no, @description, @account_id, sqlc.arg(quantity)::numeric, sqlc.arg(unit_price)::numeric,
         sqlc.arg(amount)::numeric, sqlc.narg(tax_code_id), sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric,
-        sqlc.arg(pph23_amount)::numeric, sqlc.narg(cost_center_id));
+        sqlc.arg(pph23_amount)::numeric, sqlc.narg(cost_center_id), @ppn_overridden, @pph23_overridden, @ppn_creditable);
+
+-- name: InsertAPBillDeduction :exec
+INSERT INTO prc_ap_bill_deductions (ap_bill_id, line_no, description, account_id, amount, cost_center_id)
+VALUES (@ap_bill_id, @line_no, @description, @account_id, sqlc.arg(amount)::numeric, sqlc.narg(cost_center_id));
 
 -- name: GetAPBill :one
 -- The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
@@ -27,7 +32,7 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.notes, b.currency_code, b.exchange_rate,
        b.vendor_name, b.vendor_type, b.vendor_npwp, b.vendor_nitku, b.vendor_is_pkp,
        b.term_id, b.term_net_days, b.term_discount_percent, b.term_discount_days,
-       b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.version,
+       b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.total_deductions, b.version,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
@@ -37,8 +42,14 @@ WHERE b.id = @id AND b.kind = 'AP_BILL';
 
 -- name: ListAPBillLines :many
 SELECT ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id, dpp_amount, ppn_amount,
-       pph23_amount, cost_center_id
+       pph23_amount, cost_center_id, ppn_overridden, pph23_overridden, ppn_creditable
 FROM prc_ap_bill_lines
+WHERE ap_bill_id = @ap_bill_id
+ORDER BY line_no;
+
+-- name: ListAPBillDeductions :many
+SELECT ap_bill_id, line_no, description, account_id, amount, cost_center_id
+FROM prc_ap_bill_deductions
 WHERE ap_bill_id = @ap_bill_id
 ORDER BY line_no;
 
@@ -76,6 +87,7 @@ UPDATE prc_ap_bills SET
     total_ppn          = sqlc.arg(total_ppn)::numeric,
     total              = sqlc.arg(total)::numeric,
     total_pph23        = sqlc.arg(total_pph23)::numeric,
+    total_deductions   = sqlc.arg(total_deductions)::numeric,
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
@@ -86,6 +98,12 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 DELETE FROM prc_ap_bill_lines l
 USING prc_ap_bills b
 WHERE l.ap_bill_id = b.id AND b.id = @ap_bill_id AND b.status = 'DRAFT';
+
+-- name: DeleteAPBillDeductions :exec
+-- Deductions, like lines, may only be deleted while their bill is a DRAFT (ADR 0003).
+DELETE FROM prc_ap_bill_deductions d
+USING prc_ap_bills b
+WHERE d.ap_bill_id = b.id AND b.id = @ap_bill_id AND b.status = 'DRAFT';
 
 -- name: DeleteAPBill :execrows
 -- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
@@ -119,7 +137,7 @@ WHERE b.kind = 'AP_BILL'
   AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date);
 
 -- name: SetAPBillLinePPh23 :exec
--- The submit works out PPh 23 again from the Vendor it freezes.
+-- The submit works out PPh 23 again from the Vendor it freezes, on the lines the User left to it.
 UPDATE prc_ap_bill_lines SET pph23_amount = sqlc.arg(pph23_amount)::numeric
 WHERE ap_bill_id = @ap_bill_id AND line_no = @line_no;
 

@@ -41,6 +41,7 @@ export type UpdateVendorRequest = components['schemas']['UpdateVendorRequest'];
 export type VendorFormOptions = components['schemas']['VendorFormOptions'];
 export type APBill = components['schemas']['APBill'];
 export type APBillLine = components['schemas']['APBillLine'];
+export type APBillDeduction = components['schemas']['APBillDeduction'];
 export type APBillInput = components['schemas']['APBillInput'];
 export type APBillSummary = components['schemas']['APBillSummary'];
 export type APBillPage = components['schemas']['APBillPage'];

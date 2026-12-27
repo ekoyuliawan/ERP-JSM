@@ -8,6 +8,11 @@ export interface LineChecks {
   zeroPrice?: number[];
   untaxed?: number[];
   uncentred?: number[];
+  /** Lines whose PPN, or PPh 23, the User made differ from what their Kode Pajak gives. */
+  ppnChanged?: number[];
+  pph23Changed?: number[];
+  /** Lines that withhold PPh 23 from a person, who is commonly withheld PPh 21. */
+  pph23Individual?: number[];
   /** A Transfer fee without its Pusat Biaya; the fee is a field, not a numbered line. */
   uncentredFee?: boolean;
 }

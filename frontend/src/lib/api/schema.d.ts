@@ -3668,6 +3668,25 @@ export interface components {
       tax_code_id?: string;
       /** Format: uuid */
       cost_center_id?: string;
+      /** @description PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah. */
+      ppn_amount?: components['schemas']['Decimal4'];
+      /** @description PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nilai baris, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah. */
+      pph23_amount?: components['schemas']['Decimal4'];
+      /** @description PPN yang tidak dapat dikreditkan menjadi bagian biaya barisnya. Bawaan true. */
+      ppn_creditable?: boolean;
+    };
+    /** @description Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2), PPh 21, atau retensi. */
+    APBillDeductionInput: {
+      description: string;
+      /**
+       * Format: uuid
+       * @description Akun Detail aktif bertipe Aset atau Liabilitas
+       */
+      account_id: string;
+      /** @description Lebih dari 0, paling banyak sebanyak desimal mata uang */
+      amount: components['schemas']['Decimal4'];
+      /** Format: uuid */
+      cost_center_id?: string;
     };
     /** @description Header dan seluruh baris Tagihan Vendor. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`. */
     APBillInput: {
@@ -3692,6 +3711,8 @@ export interface components {
       due_date: string;
       notes?: string;
       lines: components['schemas']['APBillLineInput'][];
+      /** @description Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0 */
+      deductions?: components['schemas']['APBillDeductionInput'][];
     };
     UpdateAPBillRequest: components['schemas']['APBillInput'] & {
       /** @description `version` dari Tagihan Vendor yang sedang diubah */
@@ -3710,6 +3731,20 @@ export interface components {
       ppn_amount: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong dari Vendor atas baris ini */
       pph23_amount: components['schemas']['Decimal4'];
+      /** @description PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah */
+      ppn_computed: components['schemas']['Decimal4'];
+      pph23_computed: components['schemas']['Decimal4'];
+      /** @description ppn_amount diubah pengguna */
+      ppn_overridden: boolean;
+      pph23_overridden: boolean;
+      ppn_creditable: boolean;
+      cost_center?: components['schemas']['CostCenterRef'];
+    };
+    APBillDeduction: {
+      line_no: number;
+      description: string;
+      account: components['schemas']['AccountRef'];
+      amount: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];
     };
     VendorRef: {
@@ -3755,6 +3790,8 @@ export interface components {
       vendors: components['schemas']['BillableVendor'][];
       /** @description Akun Detail aktif yang boleh didebit baris tagihan (Beban, Aset, atau Liabilitas, bukan akun kontrol, Akun Rekening Kas/Bank, PPN Masukan, atau Utang PPh 23), urut kode */
       accounts: components['schemas']['AccountRef'][];
+      /** @description Akun yang boleh dikredit baris pengurang (accounts yang bertipe Aset atau Liabilitas), urut kode */
+      deduction_accounts: components['schemas']['AccountRef'][];
       /** @description Kode Pajak aktif, urut kode */
       tax_codes: components['schemas']['InvoiceTaxCode'][];
       /** @description Pusat Biaya aktif, urut kode */
@@ -3816,7 +3853,10 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong dari Vendor */
       total_pph23: components['schemas']['Decimal4'];
-      /** @description Utang ke Vendor = Total tagihan - PPh 23 */
+      deductions: components['schemas']['APBillDeduction'][];
+      /** @description Σ Baris pengurang */
+      total_deductions: components['schemas']['Decimal4'];
+      /** @description Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang */
       net_payable: components['schemas']['Decimal4'];
       billed_vendor: components['schemas']['BilledVendor'];
       /** @description Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
