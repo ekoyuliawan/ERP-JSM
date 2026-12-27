@@ -217,7 +217,7 @@ func journalEntryLineOf(row store.ListJournalEntryLinesRow, costCenters map[uuid
 		ExchangeRate: row.ExchangeRate,
 		AmountTx:     row.AmountTx,
 		AmountBase:   row.AmountBase,
-		Memo:         textOf(row.Memo),
+		Memo:         db.TextOf(row.Memo),
 	}
 	if row.CostCenterID != nil {
 		ref := costCenters[*row.CostCenterID]

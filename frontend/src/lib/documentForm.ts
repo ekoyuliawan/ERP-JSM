@@ -55,6 +55,66 @@ export function amountLinesControl<Values extends AmountLinedValues>(
   return control as unknown as Control<AmountLinedValues>;
 }
 
+/** A line that sells or buys a quantity at a price: what every such document's line holds. */
+export interface PricedLineValues {
+  description: string;
+  quantity: string;
+  unit_price: string;
+  tax_code_id: string;
+  cost_center_id: string;
+}
+
+/** The form of a document whose lines are priced lines. */
+export interface PricedLinedValues extends FieldValues {
+  lines: PricedLineValues[];
+}
+
+/** The control of such a form, seen as only those fields, as amountLinesControl does. */
+export function pricedLinesControl<Values extends PricedLinedValues>(
+  control: Control<Values>,
+): Control<PricedLinedValues> {
+  return control as unknown as Control<PricedLinedValues>;
+}
+
+/** Quantities and unit prices are Decimal4. */
+const maxLineDecimals = 4;
+
+/** What a priced line's own messages say of its fields. */
+export interface PricedLineMessages {
+  descriptionRequired: string;
+  quantityRequired: string;
+  quantityInvalid: string;
+  quantityPositive: string;
+  priceRequired: string;
+  priceInvalid: string;
+  tooManyDecimals: (max: number) => string;
+}
+
+/** The draft rules of those fields, for a document's line schema to spread into its own. */
+export function pricedLineRules(text: PricedLineMessages) {
+  const decimalText = (messagesFor: { required: string; invalid: string }, positive: boolean) =>
+    z.string().superRefine((value, ctx) => {
+      const parsed = parseAmount(value);
+      if (parsed === null) {
+        ctx.addIssue({
+          code: 'custom',
+          message: value.trim() === '' ? messagesFor.required : messagesFor.invalid,
+        });
+      } else if (positive && !isPositive(parsed)) {
+        ctx.addIssue({ code: 'custom', message: text.quantityPositive });
+      } else if (decimalPlaces(parsed) > maxLineDecimals) {
+        ctx.addIssue({ code: 'custom', message: text.tooManyDecimals(maxLineDecimals) });
+      }
+    });
+  return {
+    description: documentText('long', text.descriptionRequired),
+    quantity: decimalText({ required: text.quantityRequired, invalid: text.quantityInvalid }, true),
+    unit_price: decimalText({ required: text.priceRequired, invalid: text.priceInvalid }, false),
+    tax_code_id: z.string(),
+    cost_center_id: z.string(),
+  };
+}
+
 /** The header of a document that moves money, whatever else it holds. */
 export interface MoneyHeaderValues extends FieldValues {
   document_date: string;

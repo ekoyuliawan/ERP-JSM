@@ -380,7 +380,7 @@ func (m cashMovements) checkDraft(ctx context.Context, tx pgx.Tx, draft CashMove
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
 		lines[i], refs[i] = l, lineRefs{AccountID: l.AccountID, CostCenterID: l.CostCenterID}
-		at := func(field string) string { return lineField(i, field) }
+		at := func(field string) string { return LineField(i, field) }
 		if l.AccountID == uuid.Nil {
 			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "wajib diisi"})
 		}
@@ -456,14 +456,14 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 	}
 	document := CashMovement{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
-		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Counterparty: textOf(row.Counterparty),
-		Reference: textOf(row.Reference), Notes: textOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
+		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Counterparty: db.TextOf(row.Counterparty),
+		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
 		Lines: make([]CashMovementLine, 0, len(rows)), NetTotal: row.NetTotal, Version: row.Version, Trail: trail,
 	}
 	for _, l := range rows {
 		line := CashMovementLine{
 			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName}, AccountType: AccountType(l.AccountType),
-			Side: JournalSide(l.Side), Amount: l.Amount, Description: textOf(l.Description),
+			Side: JournalSide(l.Side), Amount: l.Amount, Description: db.TextOf(l.Description),
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]
@@ -536,7 +536,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
 				AllowOverdraft: row.AllowOverdraft, IsActive: row.IsActive,
 			}),
-			DocumentDate: row.DocumentDate, Counterparty: textOf(row.Counterparty), Reference: textOf(row.Reference),
+			DocumentDate: row.DocumentDate, Counterparty: db.TextOf(row.Counterparty), Reference: db.TextOf(row.Reference),
 			Currency: currency, NetTotal: row.NetTotal,
 		})
 	}
@@ -595,6 +595,7 @@ func (s *service) cashAccountOwners(ctx context.Context, tx pgx.Tx, ids []uuid.U
 	return owners, nil
 }
 
-func lineField(i int, field string) string {
+// LineField names field of a document's line at index i, e.g. "lines.2.account_id".
+func LineField(i int, field string) string {
 	return fmt.Sprintf("lines.%d.%s", i, field)
 }

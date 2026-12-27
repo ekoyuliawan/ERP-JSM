@@ -52,5 +52,20 @@ SET name = @name, vendor_type = @vendor_type, npwp = sqlc.narg(npwp), nitku = sq
 WHERE id = @id AND version = @version;
 
 -- name: PaymentTermReferenced :one
--- Whether a Vendor refers to the term: finance then keeps its numbers as they are.
-SELECT EXISTS (SELECT 1 FROM prc_vendors WHERE payment_term_id = @id);
+-- Whether a Vendor holds the term, or an AP Bill submitted under it does: finance then keeps its
+-- numbers as they are.
+SELECT (EXISTS (SELECT 1 FROM prc_vendors v WHERE v.payment_term_id = @id)
+        OR EXISTS (SELECT 1 FROM prc_ap_bills b WHERE b.term_id = @id::uuid))::boolean;
+
+-- name: ListAllVendorRefs :many
+-- Every Vendor, active or not: an old bill may name one no longer active.
+SELECT id, code, name
+FROM prc_vendors
+ORDER BY lower(code);
+
+-- name: ListBillableVendors :many
+-- The active Vendors an AP Bill form may choose, with what a draft of one is worked out from.
+SELECT id, code, name, vendor_type, npwp, nitku, is_pkp, payment_term_id
+FROM prc_vendors
+WHERE is_active
+ORDER BY lower(code);

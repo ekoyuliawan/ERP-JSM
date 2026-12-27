@@ -1,0 +1,60 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import type { APBillSummary } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { amountText } from '../test/amount';
+import { admin, signedInAs } from '../test/auth';
+import { apBill } from '../test/documents';
+import { mitra } from '../test/fixtures';
+import { renderApp } from '../test/renderApp';
+import { chooseOption } from '../test/select';
+import { http, server } from '../test/server';
+
+const text = messages.apBills;
+
+const summary = (): APBillSummary => {
+  const bill = apBill.draft();
+  return {
+    id: bill.id,
+    draft_code: bill.draft_code,
+    status: bill.status,
+    vendor: bill.vendor,
+    vendor_bill_number: bill.vendor_bill_number,
+    bill_date: bill.bill_date,
+    posting_date: bill.posting_date,
+    due_date: bill.due_date,
+    currency: bill.currency,
+    total: bill.total,
+  };
+};
+
+describe('Daftar Tagihan Vendor', () => {
+  it('menampilkan nomor tagihan Vendor dan memfilter menurut Vendor', async () => {
+    const vendors: (string | null)[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/ap-bills', ({ request, response }) => {
+        vendors.push(new URL(request.url).searchParams.get('vendor_id'));
+        return response(200).json({ items: [summary()], total: 1 });
+      }),
+      http.get('/api/v1/ap-bills/filter-options', () => HttpResponse.json({ vendors: [mitra] })),
+    );
+    const user = userEvent.setup();
+    renderApp('/purchasing/bills');
+
+    const row = (await screen.findByText('DRAFT-0001')).closest('tr');
+    if (row === null) {
+      throw new Error('no row of the bill');
+    }
+    expect(within(row).getByText('INV/2026/031')).toBeInTheDocument();
+    expect(within(row).getByText('12 Mar 2026')).toBeInTheDocument();
+    expect(within(row).getByText(amountText('11.100.000,00'))).toBeInTheDocument();
+
+    await chooseOption(user, document.body, text.vendorLabel, 'MT-01 — PT Mitra Teknik');
+
+    await expect.poll(() => vendors.at(-1)).toBe(mitra.id);
+  });
+});

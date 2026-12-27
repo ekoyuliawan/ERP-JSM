@@ -116,6 +116,15 @@ func TotalsOf(lines []PricedLine) DocumentTotals {
 	return t
 }
 
+// ForPayee is the rule as it withholds PPh 23 from a payee: one without NPWP is withheld twice the
+// rate (spec #436). Only AP Bills ask; a Customer withholds what it decides.
+func (r TaxRule) ForPayee(hasNPWP bool) TaxRule {
+	if !hasNPWP {
+		r.PPh23Rate = r.PPh23Rate.Mul(decimal.NewFromInt(2))
+	}
+	return r
+}
+
 // apply works out the DPP Nilai Lain and PPN of a line worth amount. The fraction multiplies
 // before it divides, so DPP 11/12 is exact before its one rounding (ADR 0011).
 func (r TaxRule) apply(amount decimal.Decimal, decimals int32) (dpp, ppn decimal.Decimal) {

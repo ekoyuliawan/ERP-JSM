@@ -34,6 +34,7 @@ export const queryKeys = {
       ['customers', 'credit', customerId, date] as const,
   },
   vendors: entityKeys('vendors'),
+  apBills: entityKeys('ap-bills'),
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
   fiscalYears: entityKeys('fiscal-years'),
@@ -76,6 +77,7 @@ export type Entity = keyof typeof queryKeys;
 
 const {
   accountMappings,
+  apBills,
   bankReconciliations,
   cashAccounts,
   cashDisbursements,
@@ -112,6 +114,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     cashDisbursements.formOptions,
     cashReceipts.formOptions,
     cashTransfers.formOptions,
+    apBills.formOptions,
     items.formOptions,
     cashAccounts.formOptions,
     generalLedger.filterOptions,
@@ -126,13 +129,15 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     cashReceipts.formOptions,
     cashTransfers.formOptions,
     salesInvoices.formOptions,
+    apBills.formOptions,
     generalLedger.filterOptions,
   ],
-  taxCodes: [items.formOptions, salesInvoices.formOptions],
+  taxCodes: [items.formOptions, salesInvoices.formOptions, apBills.formOptions],
   // A Cash Account takes an Account off the Account Mappings' candidates, and is offered for a
   // Bank Reconciliation, as a choice of Kas Keluar or Kas Masuk, and as a filter of each's list.
   cashAccounts: [
     accountMappings.all,
+    apBills.formOptions,
     bankReconciliations.formOptions,
     cashDisbursements.formOptions,
     cashDisbursements.filterOptions,
@@ -146,7 +151,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     customerRefunds.filterOptions,
   ],
   // A mapped Account is no longer offered to a Cash Account.
-  accountMappings: [cashAccounts.formOptions],
+  accountMappings: [cashAccounts.formOptions, apBills.formOptions],
   customers: [
     salesInvoices.formOptions,
     salesInvoices.filterOptions,
@@ -168,7 +173,9 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     salesInvoices.formOptions,
     vendors.formOptions,
     vendors.all,
+    apBills.formOptions,
   ],
+  vendors: [apBills.formOptions, apBills.filterOptions],
   items: [salesInvoices.formOptions],
   // A Role counts the Users who hold it, and the User changed may be the one signed in.
   users: [roles.all, me.all],

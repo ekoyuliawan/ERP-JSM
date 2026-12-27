@@ -14,12 +14,12 @@ import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
-  LineCode,
   LineCostCenter,
   LineName,
   LineNote,
   SheetFoot,
   SheetLines,
+  LineTax,
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
@@ -31,6 +31,7 @@ import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
+import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
@@ -199,15 +200,6 @@ function Countdown({ due }: { due: string }) {
   return days === 0 ? text.dueToday : text.dueIn(days);
 }
 
-/** "Net 30", or with its discount for paying early "2/10 n/30". */
-function termText({ net_days, discount_percent, discount_days }: PaymentTerm): string {
-  return discount_percent === undefined || discount_days === undefined
-    ? text.paymentTermNet(net_days)
-    : text.paymentTermDiscount(formatQuantity(discount_percent), discount_days, net_days);
-}
-
-type PaymentTerm = NonNullable<SalesInvoice['payment_term']>;
-
 /** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */
 function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
   const billed = invoice.billed_customer;
@@ -215,7 +207,10 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
     { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
     {
       label: messages.customers.paymentTermLabel,
-      value: invoice.payment_term === undefined ? undefined : termText(invoice.payment_term),
+      value:
+        invoice.payment_term === undefined
+          ? undefined
+          : paymentTermName(invoice.payment_term, text),
     },
     { label: text.customerReferenceLabel, value: invoice.customer_reference },
     ...closingFacts(text, salesInvoices.label, invoice),
@@ -330,18 +325,7 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
     {
       title: text.taxCodeLabel,
       key: 'tax-code',
-      render: (_, line) => (
-        <>
-          <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
-          {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
-          <LineNote figure>
-            <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-          </LineNote>
-          <LineNote figure>
-            <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-          </LineNote>
-        </>
-      ),
+      render: (_, line) => <LineTax line={line} text={text} minorUnit={minorUnit} />,
     },
     {
       title: text.costCenterLabel,

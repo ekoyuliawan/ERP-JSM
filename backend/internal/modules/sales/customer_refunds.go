@@ -248,7 +248,7 @@ func (s *service) CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRef
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 		Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 		CashAccount: cashAccount, DocumentDate: row.DocumentDate, Amount: row.Amount,
-		Reference: textOf(row.Reference), Notes: textOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
+		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
 		CreditSources: sources, Version: row.Version, Trail: trail,
 	}, nil
 }

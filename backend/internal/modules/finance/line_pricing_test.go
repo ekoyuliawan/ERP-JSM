@@ -47,6 +47,8 @@ type vectorLine struct {
 	UnitPrice decimal.Decimal `json:"unit_price"`
 	// Rule names an entry of rules, or is nil for a line with no Tax Code.
 	Rule *string `json:"rule"`
+	// WithoutNPWP is a line withheld from a payee without NPWP.
+	WithoutNPWP bool `json:"without_npwp"`
 }
 
 func readTaxVectors(t *testing.T) taxVectors {
@@ -70,7 +72,9 @@ func (v taxVectors) pricing(t *testing.T, l vectorLine) finance.PricingLine {
 		if !ok {
 			t.Fatalf("tax vectors name rule %q, which they do not define", *l.Rule)
 		}
-		line.Tax = &finance.TaxRule{DPPNumerator: rule.DPPNumerator, DPPDenominator: rule.DPPDenominator, PPNRate: rule.PPNRate, PPh23Rate: rule.PPh23Rate}
+		tax := finance.TaxRule{DPPNumerator: rule.DPPNumerator, DPPDenominator: rule.DPPDenominator, PPNRate: rule.PPNRate, PPh23Rate: rule.PPh23Rate}
+		tax = tax.ForPayee(!l.WithoutNPWP)
+		line.Tax = &tax
 	}
 	return line
 }

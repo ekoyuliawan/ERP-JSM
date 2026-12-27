@@ -13,6 +13,14 @@ import (
 // uniqueViolation is the SQLSTATE of a broken unique constraint or index.
 const uniqueViolation = "23505"
 
+// TextOf is the text of a nullable column, "" for NULL.
+func TextOf(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 // ReadSnapshot runs fn in one read-only REPEATABLE READ transaction, so a page and its total,
 // or a report and its parts, always describe the same data.
 func ReadSnapshot(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error) error {

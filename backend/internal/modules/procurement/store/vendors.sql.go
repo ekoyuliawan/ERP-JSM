@@ -132,6 +132,87 @@ func (q *Queries) InsertVendor(ctx context.Context, arg InsertVendorParams) (uui
 	return id, err
 }
 
+const listAllVendorRefs = `-- name: ListAllVendorRefs :many
+SELECT id, code, name
+FROM prc_vendors
+ORDER BY lower(code)
+`
+
+type ListAllVendorRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+// Every Vendor, active or not: an old bill may name one no longer active.
+func (q *Queries) ListAllVendorRefs(ctx context.Context) ([]ListAllVendorRefsRow, error) {
+	rows, err := q.db.Query(ctx, listAllVendorRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAllVendorRefsRow
+	for rows.Next() {
+		var i ListAllVendorRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listBillableVendors = `-- name: ListBillableVendors :many
+SELECT id, code, name, vendor_type, npwp, nitku, is_pkp, payment_term_id
+FROM prc_vendors
+WHERE is_active
+ORDER BY lower(code)
+`
+
+type ListBillableVendorsRow struct {
+	ID            uuid.UUID
+	Code          string
+	Name          string
+	VendorType    string
+	Npwp          *string
+	Nitku         *string
+	IsPkp         bool
+	PaymentTermID uuid.UUID
+}
+
+// The active Vendors an AP Bill form may choose, with what a draft of one is worked out from.
+func (q *Queries) ListBillableVendors(ctx context.Context) ([]ListBillableVendorsRow, error) {
+	rows, err := q.db.Query(ctx, listBillableVendors)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListBillableVendorsRow
+	for rows.Next() {
+		var i ListBillableVendorsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.VendorType,
+			&i.Npwp,
+			&i.Nitku,
+			&i.IsPkp,
+			&i.PaymentTermID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listVendors = `-- name: ListVendors :many
 SELECT v.id, v.code, v.name, v.vendor_type, v.npwp, v.nitku, v.is_pkp, v.address, v.payment_term_id,
        v.bank_name, v.bank_account_number, v.bank_account_holder, v.is_active, v.version,
@@ -235,15 +316,17 @@ func (q *Queries) LockVendor(ctx context.Context, id uuid.UUID) (LockVendorRow, 
 }
 
 const paymentTermReferenced = `-- name: PaymentTermReferenced :one
-SELECT EXISTS (SELECT 1 FROM prc_vendors WHERE payment_term_id = $1)
+SELECT (EXISTS (SELECT 1 FROM prc_vendors v WHERE v.payment_term_id = $1)
+        OR EXISTS (SELECT 1 FROM prc_ap_bills b WHERE b.term_id = $1::uuid))::boolean
 `
 
-// Whether a Vendor refers to the term: finance then keeps its numbers as they are.
+// Whether a Vendor holds the term, or an AP Bill submitted under it does: finance then keeps its
+// numbers as they are.
 func (q *Queries) PaymentTermReferenced(ctx context.Context, id uuid.UUID) (bool, error) {
 	row := q.db.QueryRow(ctx, paymentTermReferenced, id)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const updateVendor = `-- name: UpdateVendor :execrows

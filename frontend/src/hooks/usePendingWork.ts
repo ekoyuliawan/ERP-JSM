@@ -33,7 +33,7 @@ interface Work {
   queryFn: () => Promise<number>;
 }
 
-// The documents of Penjualan first, then Kas & Bank and the Jurnal Umum, as the menu has them. A
+// The documents of Penjualan first, then Pembelian, Kas & Bank and the Jurnal Umum, as the menu has them. A
 // new kind of document does not compile until it has a place here.
 const menuPlace: Record<SourceDocumentType, number> = {
   SALES_INVOICE: 1,
@@ -41,10 +41,11 @@ const menuPlace: Record<SourceDocumentType, number> = {
   CREDIT_NOTE: 3,
   CUSTOMER_REFUND: 4,
   OPENING_RECEIVABLE: 5,
-  CASH_RECEIPT: 6,
-  CASH_DISBURSEMENT: 7,
-  CASH_TRANSFER: 8,
-  MANUAL_JOURNAL: 9,
+  AP_BILL: 6,
+  CASH_RECEIPT: 7,
+  CASH_DISBURSEMENT: 8,
+  CASH_TRANSFER: 9,
+  MANUAL_JOURNAL: 10,
 };
 
 const waitingDocuments = Object.values(sourceDocuments).sort(

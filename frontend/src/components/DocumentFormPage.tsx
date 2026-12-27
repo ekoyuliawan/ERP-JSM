@@ -139,7 +139,8 @@ export interface DocumentFormDeclaration<
   fetchOptions: () => Promise<Options>;
   create: (body: Input) => Promise<Document>;
   update: (change: DocumentUpdate<Input>) => Promise<Document>;
-  resolver: (currency: Currency) => Resolver<Values>;
+  /** `options` for a rule that reads what the form offers, such as which Vendor is PKP. */
+  resolver: (currency: Currency, options: Options) => Resolver<Values>;
   /** The values a new document starts from on `day` (with `options`, for one opened from another document), or a Draf's own. */
   defaults: (current: Document | undefined, day: string, options: Options) => DefaultValues<Values>;
   /**
@@ -362,7 +363,7 @@ function DocumentForm<
   const canSubmit = me.data !== undefined && can(me.data, documentPermission(document, 'submit'));
   const currency = current?.currency ?? options.currency;
   const form = useForm<Values>({
-    resolver: declaration.resolver(currency),
+    resolver: declaration.resolver(currency, options),
     mode: 'onTouched',
     shouldFocusError: false,
     defaultValues: declaration.defaults(current, today(), options),

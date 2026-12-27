@@ -221,7 +221,7 @@ func validateOpeningDraft(ctx context.Context, q *store.Queries, draft *OpeningR
 	for i := range draft.Lines {
 		l := &draft.Lines[i]
 		l.InvoiceNumber = strings.TrimSpace(l.InvoiceNumber)
-		at := func(field string) string { return lineField(i, field) }
+		at := func(field string) string { return finance.LineField(i, field) }
 		switch active, found := customers[l.CustomerID]; {
 		case !found:
 			fields = append(fields, core.FieldError{Field: at("customer_id"), Message: "harus Pelanggan yang terdaftar"})
@@ -368,7 +368,7 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 		Number:       row.Number,
 		Status:       finance.DocumentStatus(row.Status),
 		DocumentDate: row.DocumentDate,
-		Notes:        textOf(row.Notes),
+		Notes:        db.TextOf(row.Notes),
 		Currency:     currency,
 		ExchangeRate: row.ExchangeRate,
 		Lines:        lines,

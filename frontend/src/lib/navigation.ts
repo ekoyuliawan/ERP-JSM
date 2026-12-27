@@ -6,8 +6,7 @@ import type { Me, Permission } from './api/client';
 import { messages } from './messages';
 import { can, canAny, receivablesAgingPermissions } from './permissions';
 import {
-  type Destination,
-  type SourceDocumentAdapter,
+  apBills,
   cashDisbursements,
   cashReceipts,
   cashTransfers,
@@ -18,6 +17,8 @@ import {
   manualJournals,
   openingReceivables,
   salesInvoices,
+  type Destination,
+  type SourceDocumentAdapter,
 } from './sourceDocuments';
 
 export interface NavPage {
@@ -86,7 +87,10 @@ export const navModules: readonly NavModule[] = [
   },
   {
     label: nav.purchasing,
-    pages: [page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read')],
+    pages: [
+      documentPage(apBills, nav.apBills, messages.apBills.create),
+      page('master', nav.vendors, linkOptions({ to: '/purchasing/vendors' }), 'vendor.read'),
+    ],
   },
   {
     label: nav.cashAndBank,

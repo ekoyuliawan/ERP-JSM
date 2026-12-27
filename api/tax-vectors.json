@@ -1,5 +1,5 @@
 {
-  "about": "Worked examples of line pricing and document totals in IDR (ADR 0011, ADR 0022), read by the finance Go tests and the frontend tax preview tests. Every amount is a canonical decimal string as the API writes it; each line is rounded half-up once per step (the line's amount to minor_unit; DPP, PPN, and pph23 to whole rupiah), and totals sum the rounded lines. pph23 is the estimate of the PPh 23 a Customer may withhold: the line's amount (never its DPP, never PPN) × the rule's pph23_rate, rounded once per line.",
+  "about": "Worked examples of line pricing and document totals in IDR (ADR 0011, ADR 0022), read by the finance Go tests and the frontend tax preview tests. Every amount is a canonical decimal string as the API writes it; each line is rounded half-up once per step (the line's amount to minor_unit; DPP, PPN, and pph23 to whole rupiah), and totals sum the rounded lines. pph23 is the estimate of the PPh 23 a Customer may withhold: the line's amount (never its DPP, never PPN) × the rule's pph23_rate, rounded once per line. A line with without_npwp is withheld from a payee without NPWP, at twice the pph23_rate, still rounded once.",
   "currency_code": "IDR",
   "minor_unit": 2,
   "rules": {
@@ -19,7 +19,10 @@
     { "name": "jumlah tepat di ,005 dibulatkan ke atas, tanpa Kode Pajak", "quantity": "3", "unit_price": "33333.335", "rule": null, "amount": "100000.01", "dpp": "0", "ppn": "0", "pph23": "0" },
     { "name": "kuantitas pecahan", "quantity": "2.5", "unit_price": "1000.5", "rule": null, "amount": "2501.25", "dpp": "0", "ppn": "0", "pph23": "0" },
     { "name": "PPh 23 tanpa PPN tepat di ,50 dibulatkan ke atas", "quantity": "1", "unit_price": "25", "rule": "PPH23_ONLY", "amount": "25", "dpp": "25", "ppn": "0", "pph23": "1" },
-    { "name": "PPh 23 atas jumlah baris yang sudah dibulatkan", "quantity": "3", "unit_price": "33333.335", "rule": "PPH23_ONLY", "amount": "100000.01", "dpp": "100000", "ppn": "0", "pph23": "2000" }
+    { "name": "PPh 23 atas jumlah baris yang sudah dibulatkan", "quantity": "3", "unit_price": "33333.335", "rule": "PPH23_ONLY", "amount": "100000.01", "dpp": "100000", "ppn": "0", "pph23": "2000" },
+    { "name": "Vendor tanpa NPWP dipotong PPh 23 dua kali tarif", "quantity": "1", "unit_price": "1000000", "rule": "PPH23_ONLY", "without_npwp": true, "amount": "1000000", "dpp": "1000000", "ppn": "0", "pph23": "40000" },
+    { "name": "tanpa NPWP tarifnya yang digandakan, lalu dibulatkan sekali: 37 × 4% = 1,48 menjadi 1, bukan 2 × 1", "quantity": "1", "unit_price": "37", "rule": "PPH23_ONLY", "without_npwp": true, "amount": "37", "dpp": "37", "ppn": "0", "pph23": "1" },
+    { "name": "tanpa NPWP pada Kode Pajak tanpa PPh 23 tetap tidak dipotong", "quantity": "1", "unit_price": "1000", "rule": "PPN10_FULL", "without_npwp": true, "amount": "1000", "dpp": "1000", "ppn": "100", "pph23": "0" }
   ],
   "documents": [
     {

@@ -532,9 +532,9 @@ func (s *service) toCashAccounts(ctx context.Context, rows []store.GetCashAccoun
 				AllowOverdraft: row.AllowOverdraft, IsActive: row.IsActive,
 			}),
 			BankDetails: BankDetails{
-				BankName:      textOf(row.BankName),
-				AccountNumber: textOf(row.AccountNumber),
-				AccountHolder: textOf(row.AccountHolder),
+				BankName:      db.TextOf(row.BankName),
+				AccountNumber: db.TextOf(row.AccountNumber),
+				AccountHolder: db.TextOf(row.AccountHolder),
 			},
 			Balance:   balances[row.AccountID],
 			Version:   row.Version,

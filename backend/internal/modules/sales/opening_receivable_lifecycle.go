@@ -14,6 +14,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // JournalSourceOpeningReceivable is the kind an Opening Receivable registers with the finance
@@ -139,13 +140,13 @@ func checkOpeningReceivable(ctx context.Context, q *store.Queries, id uuid.UUID,
 	var violations []finance.PostingViolation
 	for i, l := range lines {
 		if !active[l.CustomerID] {
-			violations = append(violations, finance.PostingViolation{Field: lineField(i, "customer_id"), Message: fmt.Sprintf("Pelanggan %s nonaktif", l.CustomerCode)})
+			violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "customer_id"), Message: fmt.Sprintf("Pelanggan %s nonaktif", l.CustomerCode)})
 		}
 		for _, h := range held {
 			if h.CustomerID == l.CustomerID && h.InvoiceNumber == l.InvoiceNumber {
 				violations = append(violations, finance.PostingViolation{
-					Field:   lineField(i, "invoice_number"),
-					Message: fmt.Sprintf("Pelanggan %s sudah memiliki faktur lama %s di Saldo Awal Piutang %s", l.CustomerCode, l.InvoiceNumber, textOf(h.Number)),
+					Field:   finance.LineField(i, "invoice_number"),
+					Message: fmt.Sprintf("Pelanggan %s sudah memiliki faktur lama %s di Saldo Awal Piutang %s", l.CustomerCode, l.InvoiceNumber, db.TextOf(h.Number)),
 				})
 				break
 			}

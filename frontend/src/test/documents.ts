@@ -1,5 +1,6 @@
 import type {
   AccountRef,
+  APBill,
   CashDisbursement,
   CashReceipt,
   CashTransfer,
@@ -27,6 +28,10 @@ import {
   cash,
   idr,
   jasa,
+  mitra,
+  payables,
+  ppnIn,
+  pph23Payable,
   kasKecilRef,
   openingEquity,
   ppn12,
@@ -362,6 +367,85 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
       ...(isZero(invoice.total_ppn)
         ? []
         : [{ account: ppnOut, side: 'CREDIT' as const, amount: invoice.total_ppn }]),
+    ],
+  }),
+});
+
+/**
+ * A month of maintenance by PT Mitra Teknik, taxed PPN 12% on DPP Nilai Lain 11/12 with PPh 23 2%
+ * withheld (spec #436). Posting writes the Journal Entry the server would: Beban and PPN Masukan
+ * debited, Utang PPh 23 and Utang Usaha credited.
+ */
+export const apBill = documentFixtures<APBill>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000b001',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    vendor: mitra,
+    vendor_bill_number: 'INV/2026/031',
+    bill_date: '2026-03-10',
+    posting_date: '2026-03-12',
+    due_date: '2026-04-09',
+    currency: idr,
+    exchange_rate: '1',
+    lines: [
+      {
+        line_no: 1,
+        description: 'Jasa pemeliharaan',
+        account: salaries,
+        quantity: '1',
+        unit_price: '10000000',
+        amount: '10000000',
+        tax_code: ppn12,
+        dpp_amount: '9166667',
+        ppn_amount: '1100000',
+        pph23_amount: '200000',
+        cost_center: bpo,
+      },
+    ],
+    subtotal: '10000000',
+    total_dpp: '9166667',
+    total_ppn: '1100000',
+    total: '11100000',
+    total_pph23: '200000',
+    net_payable: '10900000',
+    billed_vendor: {
+      name: 'PT Mitra Teknik',
+      vendor_type: 'COMPANY',
+      npwp: '0098765432101000',
+      is_pkp: true,
+      payment_term: { net_days: 30 },
+    },
+    duplicates: [],
+    version: 3,
+    trail: draftTrail('2026-03-10'),
+  },
+  sourceType: 'AP_BILL',
+  number: 'TV/2026/03/0001',
+  submittedAt: '2026-03-12T02:00:00Z',
+  postedAt: '2026-03-13T02:00:00Z',
+  voidedAt: '2026-04-02T02:00:00Z',
+  voidDate: '2026-04-02',
+  voidReason: 'Salah input',
+  entryOf: (bill) => ({
+    entry_date: bill.posting_date,
+    description: `Tagihan Vendor ${bill.number ?? ''} - ${bill.billed_vendor.name}`,
+    lines: [
+      ...bill.lines.map((line) => ({
+        account: line.account,
+        side: 'DEBIT' as const,
+        amount: line.amount,
+        ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
+        memo: line.description,
+      })),
+      { account: ppnIn, side: 'DEBIT' as const, amount: bill.total_ppn },
+      { account: pph23Payable, side: 'CREDIT' as const, amount: bill.total_pph23 },
+      {
+        account: payables,
+        side: 'CREDIT' as const,
+        amount: bill.net_payable,
+        memo: bill.vendor_bill_number,
+      },
     ],
   }),
 });

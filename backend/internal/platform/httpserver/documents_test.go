@@ -17,6 +17,7 @@ type documentClient string
 const (
 	manualJournals documentClient = "/api/v1/manual-journals"
 	salesInvoices  documentClient = "/api/v1/sales-invoices"
+	apBills        documentClient = "/api/v1/ap-bills"
 )
 
 func (d documentClient) create(t *testing.T, baseURL string, cookie *http.Cookie, body map[string]any) response {
@@ -172,6 +173,12 @@ var documentKinds = []documentKind{
 		name: "Faktur Penjualan", client: salesInvoices, fromField: "invoice_date_from", toField: "invoice_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return w.invoiceBody("2026-03-15", "2026-04-14", invoiceLine(w.jasa, "1", "1000", nil))
+		},
+	},
+	{
+		name: "Tagihan Vendor", client: apBills, fromField: "posting_date_from", toField: "posting_date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			return apBillBody(w.pkpVendor(t), "INV-1", "2026-03-15", "2026-03-15", apLine(w.salaries, "Jasa", "1", "1000", nil))
 		},
 	},
 	{

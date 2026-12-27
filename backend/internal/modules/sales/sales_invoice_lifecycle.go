@@ -15,6 +15,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // BilledCustomer is the Customer as a Sales Invoice bills it, frozen when the invoice is
@@ -199,7 +200,7 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
 		Describe: func(number string) string {
-			return fmt.Sprintf("Faktur Penjualan %s - %s", number, textOf(header.BilledName))
+			return fmt.Sprintf("Faktur Penjualan %s - %s", number, db.TextOf(header.BilledName))
 		},
 	}, nil
 }
@@ -242,18 +243,18 @@ func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, l
 	var violations []finance.PostingViolation
 	for i, l := range lines {
 		if item := items[l.ItemID]; !item.IsActive {
-			violations = append(violations, finance.PostingViolation{Field: lineField(i, "item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
+			violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
 		}
 		if l.TaxCodeID != nil {
 			if taxCode := taxCodes[*l.TaxCodeID]; !taxCode.IsActive {
-				violations = append(violations, finance.PostingViolation{Field: lineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
+				violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
 			}
 		}
 		if unposted := unpostedCostCenter(l); unposted != nil {
 			// Uncoded like the invoice's other violations, so the problem's code stays the Posting
 			// Engine's (#80).
 			if costCenter := costCenters[*unposted]; !costCenter.IsActive {
-				violations = append(violations, finance.PostingViolation{Field: lineField(i, "cost_center_id"), Message: fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code)})
+				violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "cost_center_id"), Message: fmt.Sprintf("Pusat Biaya %s nonaktif", costCenter.Code)})
 			}
 		}
 	}
@@ -283,11 +284,6 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 	return l.CostCenterID
 }
 
-// lineField names field of the invoice line at index i, e.g. "lines.2.revenue_account_id".
-func lineField(i int, field string) string {
-	return fmt.Sprintf("lines.%d.%s", i, field)
-}
-
 // invoiceJournal is the Journal Entry the invoice posts (spec #54): Debit Piutang Usaha by the
 // Total, Kredit each line's Revenue Account by its amount when above zero, and Kredit PPN
 // Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
@@ -297,7 +293,7 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 	j := finance.JournalRequest{
 		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: []finance.JournalRequestLine{{
-			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.Total, Memo: textOf(header.CustomerReference),
+			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.Total, Memo: db.TextOf(header.CustomerReference),
 		}},
 	}
 	for i, l := range lines {
@@ -306,7 +302,7 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			AccountID: l.RevenueAccountID, Side: finance.JournalSideCredit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
-			Fields: finance.JournalLineFields{Account: lineField(i, "revenue_account_id"), CostCenter: lineField(i, "cost_center_id")},
+			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}
 	if totals.TotalPPN.IsPositive() {

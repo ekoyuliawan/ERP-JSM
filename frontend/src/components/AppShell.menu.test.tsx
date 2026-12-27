@@ -71,7 +71,11 @@ describe('menu atas', () => {
     ]);
     expect(within(sales).getByRole('list', { name: nav.documents })).toBeInTheDocument();
     expect(within(sales).getByRole('list', { name: nav.masters })).toBeInTheDocument();
-    expect(links(await openModule(user, nav.purchasing))).toEqual([nav.vendors]);
+    expect(links(await openModule(user, nav.purchasing))).toEqual([
+      nav.apBills,
+      messages.apBills.create,
+      nav.vendors,
+    ]);
     // Termin pembayaran is finance's: a Customer and a Vendor both name one.
     expect(links(await openModule(user, nav.finance))).toContain(nav.paymentTerms);
   });

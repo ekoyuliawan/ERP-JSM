@@ -497,37 +497,40 @@ func (e JournalSide) Valid() bool {
 
 // Defines values for PendingDocumentDocumentType.
 const (
-	PendingDocumentDocumentTypeCUSTOMERREFUND                       PendingDocumentDocumentType = "CUSTOMER_REFUND"
-	PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
-	PendingDocumentDocumentTypePendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
-	PendingDocumentDocumentTypePendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
-	PendingDocumentDocumentTypePendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
-	PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
-	PendingDocumentDocumentTypePendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
-	PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
-	PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
+	PendingDocumentTypeAPBill            PendingDocumentDocumentType = "AP_BILL"
+	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
+	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
+	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
+	PendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
+	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
+	PendingDocumentTypeCustomerRefund    PendingDocumentDocumentType = "CUSTOMER_REFUND"
+	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
+	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
+	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
 func (e PendingDocumentDocumentType) Valid() bool {
 	switch e {
-	case PendingDocumentDocumentTypeCUSTOMERREFUND:
+	case PendingDocumentTypeAPBill:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement:
+	case PendingDocumentTypeCashDisbursement:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashReceipt:
+	case PendingDocumentTypeCashReceipt:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCashTransfer:
+	case PendingDocumentTypeCashTransfer:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCreditNote:
+	case PendingDocumentTypeCreditNote:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment:
+	case PendingDocumentTypeCustomerPayment:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeManualJournal:
+	case PendingDocumentTypeCustomerRefund:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable:
+	case PendingDocumentTypeManualJournal:
 		return true
-	case PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice:
+	case PendingDocumentTypeOpeningReceivable:
+		return true
+	case PendingDocumentTypeSalesInvoice:
 		return true
 	default:
 		return false
@@ -536,6 +539,11 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
+	PermissionAPBillCreate             Permission = "ap_bill.create"
+	PermissionAPBillPost               Permission = "ap_bill.post"
+	PermissionAPBillRead               Permission = "ap_bill.read"
+	PermissionAPBillSubmit             Permission = "ap_bill.submit"
+	PermissionAPBillVoid               Permission = "ap_bill.void"
 	PermissionAccountCreate            Permission = "account.create"
 	PermissionAccountMappingRead       Permission = "account_mapping.read"
 	PermissionAccountMappingUpdate     Permission = "account_mapping.update"
@@ -632,6 +640,16 @@ const (
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
+	case PermissionAPBillCreate:
+		return true
+	case PermissionAPBillPost:
+		return true
+	case PermissionAPBillRead:
+		return true
+	case PermissionAPBillSubmit:
+		return true
+	case PermissionAPBillVoid:
+		return true
 	case PermissionAccountCreate:
 		return true
 	case PermissionAccountMappingRead:
@@ -1053,6 +1071,203 @@ func (e WithholdingCertificateStatus) Valid() bool {
 	}
 }
 
+// APBill defines model for APBill.
+type APBill struct {
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
+	BilledVendor BilledVendor `json:"billed_vendor"`
+	Currency     Currency     `json:"currency"`
+
+	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
+	DraftCode string             `json:"draft_code"`
+	DueDate   openapi_types.Date `json:"due_date"`
+
+	// Duplicates Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
+	Duplicates []APBillRef `json:"duplicates"`
+
+	// ExchangeRate Kurs atau rasio pajak (NUMERIC(20,6)) sebagai string desimal, tidak pernah `number` (coding-standards.md §2a).
+	//
+	//
+	// Example: 0.916667
+	ExchangeRate Decimal6           `json:"exchange_rate"`
+	Id           openapi_types.UUID `json:"id"`
+	Lines        []APBillLine       `json:"lines"`
+
+	// NetPayable Utang ke Vendor = Total tagihan - PPh 23
+	NetPayable Decimal4 `json:"net_payable"`
+	Notes      *string  `json:"notes,omitempty"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number      *string            `json:"number,omitempty"`
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Subtotal Σ Jumlah baris
+	Subtotal Decimal4 `json:"subtotal"`
+
+	// Total Total tagihan = Subtotal + Total PPN
+	Total Decimal4 `json:"total"`
+
+	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDpp Decimal4 `json:"total_dpp"`
+
+	// TotalPph23 PPh 23 yang dipotong dari Vendor
+	TotalPph23 Decimal4 `json:"total_pph23"`
+
+	// TotalPpn Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalPpn Decimal4 `json:"total_ppn"`
+
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	Trail            DocumentTrail `json:"trail"`
+	Vendor           VendorRef     `json:"vendor"`
+	VendorBillNumber string        `json:"vendor_bill_number"`
+	Version          int           `json:"version"`
+}
+
+// APBillFilterOptions defines model for APBillFilterOptions.
+type APBillFilterOptions struct {
+	// Vendors Semua Vendor, aktif atau tidak, urut kode
+	Vendors []VendorRef `json:"vendors"`
+}
+
+// APBillFormOptions defines model for APBillFormOptions.
+type APBillFormOptions struct {
+	// Accounts Akun Detail aktif yang boleh didebit baris tagihan (Beban, Aset, atau Liabilitas, bukan akun kontrol, Akun Rekening Kas/Bank, PPN Masukan, atau Utang PPh 23), urut kode
+	Accounts []AccountRef `json:"accounts"`
+
+	// CostCenters Pusat Biaya aktif, urut kode
+	CostCenters []CostCenterRef `json:"cost_centers"`
+	Currency    Currency        `json:"currency"`
+
+	// TaxCodes Kode Pajak aktif, urut kode
+	TaxCodes []InvoiceTaxCode `json:"tax_codes"`
+
+	// Vendors Vendor aktif, urut kode
+	Vendors []BillableVendor `json:"vendors"`
+}
+
+// APBillInput Header dan seluruh baris Tagihan Vendor. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`.
+type APBillInput struct {
+	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// DueDate Tidak boleh lebih awal dari bill_date
+	DueDate openapi_types.Date `json:"due_date"`
+	Lines   []APBillLineInput  `json:"lines"`
+	Notes   *string            `json:"notes,omitempty"`
+
+	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// VendorBillNumber Nomor tagihan dari Vendor
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorId         openapi_types.UUID `json:"vendor_id"`
+}
+
+// APBillLine defines model for APBillLine.
+type APBillLine struct {
+	Account AccountRef `json:"account"`
+
+	// Amount Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
+	Amount      Decimal4       `json:"amount"`
+	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
+	Description string         `json:"description"`
+
+	// DppAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	DppAmount Decimal4 `json:"dpp_amount"`
+	LineNo    int      `json:"line_no"`
+
+	// Pph23Amount PPh 23 yang dipotong dari Vendor atas baris ini
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// Quantity Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Quantity Decimal4    `json:"quantity"`
+	TaxCode  *TaxCodeRef `json:"tax_code,omitempty"`
+
+	// UnitPrice Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	UnitPrice Decimal4 `json:"unit_price"`
+}
+
+// APBillLineInput defines model for APBillLineInput.
+type APBillLineInput struct {
+	// AccountId Akun Detail aktif bertipe Beban, Aset, atau Liabilitas
+	AccountId    openapi_types.UUID  `json:"account_id"`
+	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
+	Description  string              `json:"description"`
+
+	// Quantity Lebih dari 0
+	Quantity Decimal4 `json:"quantity"`
+
+	// TaxCodeId Kosong untuk baris tanpa PPN dan PPh 23
+	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
+
+	// UnitPrice 0 atau lebih
+	UnitPrice Decimal4 `json:"unit_price"`
+}
+
+// APBillPage defines model for APBillPage.
+type APBillPage struct {
+	Items []APBillSummary `json:"items"`
+
+	// Total Jumlah seluruh Tagihan Vendor yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+}
+
+// APBillRef Tagihan Vendor lain, misal yang memakai nomor tagihan yang sama
+type APBillRef struct {
+	DraftCode string             `json:"draft_code"`
+	Id        openapi_types.UUID `json:"id"`
+	Number    *string            `json:"number,omitempty"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+}
+
+// APBillSummary defines model for APBillSummary.
+type APBillSummary struct {
+	BillDate  openapi_types.Date `json:"bill_date"`
+	Currency  Currency           `json:"currency"`
+	DraftCode string             `json:"draft_code"`
+	DueDate   openapi_types.Date `json:"due_date"`
+	Id        openapi_types.UUID `json:"id"`
+
+	// Number Nomor resmi; baru ada setelah POSTED
+	Number      *string            `json:"number,omitempty"`
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status DocumentStatus `json:"status"`
+
+	// Total Total tagihan (nilai baris + PPN)
+	Total            Decimal4  `json:"total"`
+	Vendor           VendorRef `json:"vendor"`
+	VendorBillNumber string    `json:"vendor_bill_number"`
+}
+
 // Account defines model for Account.
 type Account struct {
 	// AccountType Tipe Akun; menentukan saldo normal. Akun anak selalu bertipe sama dengan induknya.
@@ -1338,12 +1553,46 @@ type BankReconciliationSummary struct {
 	Version int                      `json:"version"`
 }
 
+// BillableVendor defines model for BillableVendor.
+type BillableVendor struct {
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+
+	// IsPkp Vendor bukan PKP tidak dapat dikenai PPN
+	IsPkp bool    `json:"is_pkp"`
+	Name  string  `json:"name"`
+	Nitku *string `json:"nitku,omitempty"`
+
+	// Npwp Tanpa NPWP, PPh 23 dipotong dua kali tarif
+	Npwp *string `json:"npwp,omitempty"`
+
+	// PaymentTerm Jatuh tempo awal = tanggal tagihan + Net hari
+	PaymentTerm PaymentTermRef `json:"payment_term"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
+}
+
 // BilledCustomer Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur.
 type BilledCustomer struct {
 	BillingAddress string  `json:"billing_address"`
 	Name           string  `json:"name"`
 	Nitku          *string `json:"nitku,omitempty"`
 	Npwp           *string `json:"npwp,omitempty"`
+}
+
+// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
+type BilledVendor struct {
+	IsPkp bool    `json:"is_pkp"`
+	Name  string  `json:"name"`
+	Nitku *string `json:"nitku,omitempty"`
+	Npwp  *string `json:"npwp,omitempty"`
+
+	// PaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan.
+	PaymentTerm InvoicePaymentTerm `json:"payment_term"`
+
+	// VendorType Jenis Vendor.
+	VendorType VendorType `json:"vendor_type"`
 }
 
 // CancelWithholdingCertificateReceiptInput defines model for CancelWithholdingCertificateReceiptInput.
@@ -2865,7 +3114,7 @@ type InvoiceItem struct {
 // InvoiceKind Jenis faktur terbuka yang dilunasi sebuah alokasi
 type InvoiceKind string
 
-// InvoicePaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon.
+// InvoicePaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan.
 type InvoicePaymentTerm struct {
 	DiscountDays *int `json:"discount_days,omitempty"`
 
@@ -3668,7 +3917,7 @@ type SalesInvoice struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
-	// PaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon.
+	// PaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan.
 	PaymentTerm *InvoicePaymentTerm `json:"payment_term,omitempty"`
 
 	// Settlement Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
@@ -4076,6 +4325,27 @@ type UnreceivedWithholdingCertificates struct {
 	Currency Currency                              `json:"currency"`
 	Rows     []UnreceivedWithholdingCertificateRow `json:"rows"`
 	Totals   UnreceivedWithholdingCertificateAging `json:"totals"`
+}
+
+// UpdateAPBillRequest defines model for UpdateAPBillRequest.
+type UpdateAPBillRequest struct {
+	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// DueDate Tidak boleh lebih awal dari bill_date
+	DueDate openapi_types.Date `json:"due_date"`
+	Lines   []APBillLineInput  `json:"lines"`
+	Notes   *string            `json:"notes,omitempty"`
+
+	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// VendorBillNumber Nomor tagihan dari Vendor
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorId         openapi_types.UUID `json:"vendor_id"`
+
+	// Version `version` dari Tagihan Vendor yang sedang diubah
+	Version int `json:"version"`
 }
 
 // UpdateAccountMappingRequest defines model for UpdateAccountMappingRequest.
@@ -4640,6 +4910,13 @@ type VendorPage struct {
 	Total int `json:"total"`
 }
 
+// VendorRef defines model for VendorRef.
+type VendorRef struct {
+	Code string             `json:"code"`
+	Id   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
 // VendorType Jenis Vendor.
 type VendorType string
 
@@ -4715,6 +4992,9 @@ type WithholdingPreviousNumber struct {
 	Number       string             `json:"number"`
 	ReceivedDate openapi_types.Date `json:"received_date"`
 }
+
+// APBillId defines model for APBillId.
+type APBillId = openapi_types.UUID
 
 // BankReconciliationId defines model for BankReconciliationId.
 type BankReconciliationId = openapi_types.UUID
@@ -4795,6 +5075,39 @@ type VersionConflict = Problem
 type ListAccountsParams struct {
 	// Unmapped `true` hanya menyisakan Akun Detail tanpa Pos Laporan beserta Akun Header di atasnya, sehingga bentuk pohonnya tetap terbaca.
 	Unmapped *bool `form:"unmapped,omitempty" json:"unmapped,omitempty"`
+}
+
+// ListAPBillsParams defines parameters for ListAPBills.
+type ListAPBillsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// VendorId Hanya Tagihan Vendor Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Status Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *openapi_types.Date `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *openapi_types.Date `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+}
+
+// DeleteAPBillParams defines parameters for DeleteAPBill.
+type DeleteAPBillParams struct {
+	// Version `version` dari Tagihan Vendor yang sedang dihapus
+	Version int `form:"version" json:"version"`
 }
 
 // ListBankReconciliationsParams defines parameters for ListBankReconciliations.
@@ -5360,6 +5673,24 @@ type CreateAccountJSONRequestBody = CreateAccountRequest
 // UpdateAccountJSONRequestBody defines body for UpdateAccount for application/json ContentType.
 type UpdateAccountJSONRequestBody = UpdateAccountRequest
 
+// CreateAPBillJSONRequestBody defines body for CreateAPBill for application/json ContentType.
+type CreateAPBillJSONRequestBody = APBillInput
+
+// UpdateAPBillJSONRequestBody defines body for UpdateAPBill for application/json ContentType.
+type UpdateAPBillJSONRequestBody = UpdateAPBillRequest
+
+// PostAPBillJSONRequestBody defines body for PostAPBill for application/json ContentType.
+type PostAPBillJSONRequestBody = DocumentTransitionRequest
+
+// ReturnAPBillToDraftJSONRequestBody defines body for ReturnAPBillToDraft for application/json ContentType.
+type ReturnAPBillToDraftJSONRequestBody = DocumentTransitionRequest
+
+// SubmitAPBillJSONRequestBody defines body for SubmitAPBill for application/json ContentType.
+type SubmitAPBillJSONRequestBody = DocumentTransitionRequest
+
+// VoidAPBillJSONRequestBody defines body for VoidAPBill for application/json ContentType.
+type VoidAPBillJSONRequestBody = DocumentVoidRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -5638,6 +5969,39 @@ type ServerInterface interface {
 	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
 	// (PUT /api/v1/accounts/{accountId})
 	UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID)
+	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+	// (GET /api/v1/ap-bills)
+	ListAPBills(w http.ResponseWriter, r *http.Request, params ListAPBillsParams)
+	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/ap-bills)
+	CreateAPBill(w http.ResponseWriter, r *http.Request)
+	// GetAPBillFilterOptions Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
+	// (GET /api/v1/ap-bills/filter-options)
+	GetAPBillFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
+	// (GET /api/v1/ap-bills/form-options)
+	GetAPBillFormOptions(w http.ResponseWriter, r *http.Request)
+	// DeleteAPBill Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/ap-bills/{apBillId})
+	DeleteAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId, params DeleteAPBillParams)
+	// GetAPBill Detail satu Tagihan Vendor beserta barisnya dan totalnya
+	// (GET /api/v1/ap-bills/{apBillId})
+	GetAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/ap-bills/{apBillId})
+	UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// PostAPBill Memposting Tagihan Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/ap-bills/{apBillId}/post)
+	PostAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// ReturnAPBillToDraft Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/ap-bills/{apBillId}/return-to-draft)
+	ReturnAPBillToDraft(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/ap-bills/{apBillId}/submit)
+	SubmitAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/ap-bills/{apBillId}/void)
+	VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request)
@@ -6186,6 +6550,72 @@ func (_ Unimplemented) CreateAccount(w http.ResponseWriter, r *http.Request) {
 // UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
 // (PUT /api/v1/accounts/{accountId})
 func (_ Unimplemented) UpdateAccount(w http.ResponseWriter, r *http.Request, accountId openapi_types.UUID) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+// (GET /api/v1/ap-bills)
+func (_ Unimplemented) ListAPBills(w http.ResponseWriter, r *http.Request, params ListAPBillsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
+// (POST /api/v1/ap-bills)
+func (_ Unimplemented) CreateAPBill(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAPBillFilterOptions Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
+// (GET /api/v1/ap-bills/filter-options)
+func (_ Unimplemented) GetAPBillFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
+// (GET /api/v1/ap-bills/form-options)
+func (_ Unimplemented) GetAPBillFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteAPBill Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
+// (DELETE /api/v1/ap-bills/{apBillId})
+func (_ Unimplemented) DeleteAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId, params DeleteAPBillParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetAPBill Detail satu Tagihan Vendor beserta barisnya dan totalnya
+// (GET /api/v1/ap-bills/{apBillId})
+func (_ Unimplemented) GetAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
+// (PUT /api/v1/ap-bills/{apBillId})
+func (_ Unimplemented) UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PostAPBill Memposting Tagihan Vendor SUBMITTED ke buku besar
+// (POST /api/v1/ap-bills/{apBillId}/post)
+func (_ Unimplemented) PostAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReturnAPBillToDraft Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
+// (POST /api/v1/ap-bills/{apBillId}/return-to-draft)
+func (_ Unimplemented) ReturnAPBillToDraft(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
+// (POST /api/v1/ap-bills/{apBillId}/submit)
+func (_ Unimplemented) SubmitAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
+// (POST /api/v1/ap-bills/{apBillId}/void)
+func (_ Unimplemented) VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -7334,6 +7764,370 @@ func (siw *ServerInterfaceWrapper) UpdateAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAccount(w, r, accountId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAPBills operation middleware
+func (siw *ServerInterfaceWrapper) ListAPBills(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAPBillsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAPBills(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAPBill operation middleware
+func (siw *ServerInterfaceWrapper) CreateAPBill(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAPBill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAPBillFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetAPBillFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPBillFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAPBillFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetAPBillFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPBillFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAPBill operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteAPBillParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAPBill(w, r, apBillId, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAPBill operation middleware
+func (siw *ServerInterfaceWrapper) GetAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateAPBill operation middleware
+func (siw *ServerInterfaceWrapper) UpdateAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostAPBill operation middleware
+func (siw *ServerInterfaceWrapper) PostAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReturnAPBillToDraft operation middleware
+func (siw *ServerInterfaceWrapper) ReturnAPBillToDraft(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReturnAPBillToDraft(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitAPBill operation middleware
+func (siw *ServerInterfaceWrapper) SubmitAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VoidAPBill operation middleware
+func (siw *ServerInterfaceWrapper) VoidAPBill(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VoidAPBill(w, r, apBillId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13133,6 +13927,39 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft", wrapper.ReturnSalesInvoiceToDraft)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills", wrapper.ListAPBills)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills", wrapper.CreateAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/form-options", wrapper.GetAPBillFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/filter-options", wrapper.GetAPBillFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/ap-bills/{apBillId}", wrapper.DeleteAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/{apBillId}", wrapper.GetAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/ap-bills/{apBillId}", wrapper.UpdateAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/submit", wrapper.SubmitAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/post", wrapper.PostAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/void", wrapper.VoidAPBill)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/return-to-draft", wrapper.ReturnAPBillToDraft)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/opening-receivables", wrapper.ListOpeningReceivables)
 	})
 	r.Group(func(r chi.Router) {
@@ -13903,6 +14730,1078 @@ func (response UpdateAccount422ApplicationProblemPlusJSONResponse) VisitUpdateAc
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAPBillsRequestObject struct {
+	Params ListAPBillsParams
+}
+
+type ListAPBillsResponseObject interface {
+	VisitListAPBillsResponse(w http.ResponseWriter) error
+}
+
+type ListAPBills200JSONResponse APBillPage
+
+func (response ListAPBills200JSONResponse) VisitListAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAPBills400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListAPBills400ApplicationProblemPlusJSONResponse) VisitListAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAPBills401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAPBills401ApplicationProblemPlusJSONResponse) VisitListAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAPBills403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAPBills403ApplicationProblemPlusJSONResponse) VisitListAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAPBills422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListAPBills422ApplicationProblemPlusJSONResponse) VisitListAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAPBillRequestObject struct {
+	Body *CreateAPBillJSONRequestBody
+}
+
+type CreateAPBillResponseObject interface {
+	VisitCreateAPBillResponse(w http.ResponseWriter) error
+}
+
+type CreateAPBill201JSONResponse APBill
+
+func (response CreateAPBill201JSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAPBill400ApplicationProblemPlusJSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAPBill401ApplicationProblemPlusJSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAPBill403ApplicationProblemPlusJSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateAPBill422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateAPBill422ApplicationProblemPlusJSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFilterOptionsRequestObject struct {
+}
+
+type GetAPBillFilterOptionsResponseObject interface {
+	VisitGetAPBillFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetAPBillFilterOptions200JSONResponse APBillFilterOptions
+
+func (response GetAPBillFilterOptions200JSONResponse) VisitGetAPBillFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBillFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetAPBillFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBillFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetAPBillFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFormOptionsRequestObject struct {
+}
+
+type GetAPBillFormOptionsResponseObject interface {
+	VisitGetAPBillFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetAPBillFormOptions200JSONResponse APBillFormOptions
+
+func (response GetAPBillFormOptions200JSONResponse) VisitGetAPBillFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBillFormOptions401ApplicationProblemPlusJSONResponse) VisitGetAPBillFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBillFormOptions403ApplicationProblemPlusJSONResponse) VisitGetAPBillFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Params   DeleteAPBillParams
+}
+
+type DeleteAPBillResponseObject interface {
+	VisitDeleteAPBillResponse(w http.ResponseWriter) error
+}
+
+type DeleteAPBill204Response struct {
+}
+
+func (response DeleteAPBill204Response) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill400ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill401ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill403ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill404ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill409ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAPBill422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteAPBill422ApplicationProblemPlusJSONResponse) VisitDeleteAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+}
+
+type GetAPBillResponseObject interface {
+	VisitGetAPBillResponse(w http.ResponseWriter) error
+}
+
+type GetAPBill200JSONResponse APBill
+
+func (response GetAPBill200JSONResponse) VisitGetAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBill400ApplicationProblemPlusJSONResponse) VisitGetAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBill401ApplicationProblemPlusJSONResponse) VisitGetAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBill403ApplicationProblemPlusJSONResponse) VisitGetAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetAPBill404ApplicationProblemPlusJSONResponse) VisitGetAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *UpdateAPBillJSONRequestBody
+}
+
+type UpdateAPBillResponseObject interface {
+	VisitUpdateAPBillResponse(w http.ResponseWriter) error
+}
+
+type UpdateAPBill200JSONResponse APBill
+
+func (response UpdateAPBill200JSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill400ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill401ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill403ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill404ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill409ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateAPBill422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response UpdateAPBill422ApplicationProblemPlusJSONResponse) VisitUpdateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *PostAPBillJSONRequestBody
+}
+
+type PostAPBillResponseObject interface {
+	VisitPostAPBillResponse(w http.ResponseWriter) error
+}
+
+type PostAPBill200JSONResponse APBill
+
+func (response PostAPBill200JSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill400ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill401ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill403ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill404ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill409ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostAPBill422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PostAPBill422ApplicationProblemPlusJSONResponse) VisitPostAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraftRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *ReturnAPBillToDraftJSONRequestBody
+}
+
+type ReturnAPBillToDraftResponseObject interface {
+	VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error
+}
+
+type ReturnAPBillToDraft200JSONResponse APBill
+
+func (response ReturnAPBillToDraft200JSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft400ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft401ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft403ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft404ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft409ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnAPBillToDraft422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnAPBillToDraft422ApplicationProblemPlusJSONResponse) VisitReturnAPBillToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *SubmitAPBillJSONRequestBody
+}
+
+type SubmitAPBillResponseObject interface {
+	VisitSubmitAPBillResponse(w http.ResponseWriter) error
+}
+
+type SubmitAPBill200JSONResponse APBill
+
+func (response SubmitAPBill200JSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill400ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill401ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill403ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill404ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill409ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitAPBill422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response SubmitAPBill422ApplicationProblemPlusJSONResponse) VisitSubmitAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBillRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *VoidAPBillJSONRequestBody
+}
+
+type VoidAPBillResponseObject interface {
+	VisitVoidAPBillResponse(w http.ResponseWriter) error
+}
+
+type VoidAPBill200JSONResponse APBill
+
+func (response VoidAPBill200JSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill400ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill401ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill403ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill404ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill409ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VoidAPBill422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response VoidAPBill422ApplicationProblemPlusJSONResponse) VisitVoidAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -30053,6 +31952,39 @@ type StrictServerInterface interface {
 	// UpdateAccount Mengubah Akun (termasuk menonaktifkan), dengan optimistic locking
 	// (PUT /api/v1/accounts/{accountId})
 	UpdateAccount(ctx context.Context, request UpdateAccountRequestObject) (UpdateAccountResponseObject, error)
+	// ListAPBills Daftar Tagihan Vendor berhalaman, tanggal pembukuan terbaru lebih dulu
+	// (GET /api/v1/ap-bills)
+	ListAPBills(ctx context.Context, request ListAPBillsRequestObject) (ListAPBillsResponseObject, error)
+	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
+	// (POST /api/v1/ap-bills)
+	CreateAPBill(ctx context.Context, request CreateAPBillRequestObject) (CreateAPBillResponseObject, error)
+	// GetAPBillFilterOptions Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
+	// (GET /api/v1/ap-bills/filter-options)
+	GetAPBillFilterOptions(ctx context.Context, request GetAPBillFilterOptionsRequestObject) (GetAPBillFilterOptionsResponseObject, error)
+	// GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
+	// (GET /api/v1/ap-bills/form-options)
+	GetAPBillFormOptions(ctx context.Context, request GetAPBillFormOptionsRequestObject) (GetAPBillFormOptionsResponseObject, error)
+	// DeleteAPBill Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
+	// (DELETE /api/v1/ap-bills/{apBillId})
+	DeleteAPBill(ctx context.Context, request DeleteAPBillRequestObject) (DeleteAPBillResponseObject, error)
+	// GetAPBill Detail satu Tagihan Vendor beserta barisnya dan totalnya
+	// (GET /api/v1/ap-bills/{apBillId})
+	GetAPBill(ctx context.Context, request GetAPBillRequestObject) (GetAPBillResponseObject, error)
+	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
+	// (PUT /api/v1/ap-bills/{apBillId})
+	UpdateAPBill(ctx context.Context, request UpdateAPBillRequestObject) (UpdateAPBillResponseObject, error)
+	// PostAPBill Memposting Tagihan Vendor SUBMITTED ke buku besar
+	// (POST /api/v1/ap-bills/{apBillId}/post)
+	PostAPBill(ctx context.Context, request PostAPBillRequestObject) (PostAPBillResponseObject, error)
+	// ReturnAPBillToDraft Mengembalikan Tagihan Vendor SUBMITTED ke DRAFT
+	// (POST /api/v1/ap-bills/{apBillId}/return-to-draft)
+	ReturnAPBillToDraft(ctx context.Context, request ReturnAPBillToDraftRequestObject) (ReturnAPBillToDraftResponseObject, error)
+	// SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
+	// (POST /api/v1/ap-bills/{apBillId}/submit)
+	SubmitAPBill(ctx context.Context, request SubmitAPBillRequestObject) (SubmitAPBillResponseObject, error)
+	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
+	// (POST /api/v1/ap-bills/{apBillId}/void)
+	VoidAPBill(ctx context.Context, request VoidAPBillRequestObject) (VoidAPBillResponseObject, error)
 	// Login Login dengan email dan password, menerbitkan cookie Session
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -30753,6 +32685,329 @@ func (sh *strictHandler) UpdateAccount(w http.ResponseWriter, r *http.Request, a
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAccountResponseObject); ok {
 		if err := validResponse.VisitUpdateAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAPBills operation middleware
+func (sh *strictHandler) ListAPBills(w http.ResponseWriter, r *http.Request, params ListAPBillsParams) {
+	var request ListAPBillsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListAPBills(ctx, request.(ListAPBillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAPBills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAPBillsResponseObject); ok {
+		if err := validResponse.VisitListAPBillsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateAPBill operation middleware
+func (sh *strictHandler) CreateAPBill(w http.ResponseWriter, r *http.Request) {
+	var request CreateAPBillRequestObject
+
+	var body CreateAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateAPBill(ctx, request.(CreateAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateAPBillResponseObject); ok {
+		if err := validResponse.VisitCreateAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAPBillFilterOptions operation middleware
+func (sh *strictHandler) GetAPBillFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetAPBillFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAPBillFilterOptions(ctx, request.(GetAPBillFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAPBillFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAPBillFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetAPBillFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAPBillFormOptions operation middleware
+func (sh *strictHandler) GetAPBillFormOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetAPBillFormOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAPBillFormOptions(ctx, request.(GetAPBillFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAPBillFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAPBillFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetAPBillFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAPBill operation middleware
+func (sh *strictHandler) DeleteAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId, params DeleteAPBillParams) {
+	var request DeleteAPBillRequestObject
+
+	request.ApBillId = apBillId
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteAPBill(ctx, request.(DeleteAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAPBillResponseObject); ok {
+		if err := validResponse.VisitDeleteAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAPBill operation middleware
+func (sh *strictHandler) GetAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request GetAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetAPBill(ctx, request.(GetAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAPBillResponseObject); ok {
+		if err := validResponse.VisitGetAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateAPBill operation middleware
+func (sh *strictHandler) UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request UpdateAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	var body UpdateAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UpdateAPBill(ctx, request.(UpdateAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateAPBillResponseObject); ok {
+		if err := validResponse.VisitUpdateAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostAPBill operation middleware
+func (sh *strictHandler) PostAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request PostAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	var body PostAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostAPBill(ctx, request.(PostAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostAPBillResponseObject); ok {
+		if err := validResponse.VisitPostAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReturnAPBillToDraft operation middleware
+func (sh *strictHandler) ReturnAPBillToDraft(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request ReturnAPBillToDraftRequestObject
+
+	request.ApBillId = apBillId
+
+	var body ReturnAPBillToDraftJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReturnAPBillToDraft(ctx, request.(ReturnAPBillToDraftRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReturnAPBillToDraft")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReturnAPBillToDraftResponseObject); ok {
+		if err := validResponse.VisitReturnAPBillToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitAPBill operation middleware
+func (sh *strictHandler) SubmitAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request SubmitAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	var body SubmitAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SubmitAPBill(ctx, request.(SubmitAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitAPBillResponseObject); ok {
+		if err := validResponse.VisitSubmitAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VoidAPBill operation middleware
+func (sh *strictHandler) VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request VoidAPBillRequestObject
+
+	request.ApBillId = apBillId
+
+	var body VoidAPBillJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.VoidAPBill(ctx, request.(VoidAPBillRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VoidAPBill")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VoidAPBillResponseObject); ok {
+		if err := validResponse.VisitVoidAPBillResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

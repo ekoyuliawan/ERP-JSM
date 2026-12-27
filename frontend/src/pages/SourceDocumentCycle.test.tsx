@@ -15,6 +15,7 @@ import {
   manualJournals,
   openingReceivables,
   salesInvoices,
+  apBills,
 } from '../lib/sourceDocuments';
 import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
@@ -28,6 +29,7 @@ import {
   creditNote,
   customerPayment,
   customerRefund,
+  apBill,
   manualJournal,
   openingReceivable,
   salesInvoice,
@@ -129,6 +131,12 @@ const cases: Case[] = [
     page: '/sales/customer-refunds',
     api: '/api/v1/customer-refunds',
     fixtures: customerRefund,
+  },
+  {
+    document: apBills,
+    page: '/purchasing/bills',
+    api: '/api/v1/ap-bills',
+    fixtures: apBill,
   },
 ];
 

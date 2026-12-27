@@ -6,6 +6,7 @@ import type {
   CustomerRef,
   PaymentTermRef,
   TaxCodeRef,
+  VendorRef,
 } from '../lib/api/client';
 
 /** The Base Currency of every test Instance. */
@@ -21,6 +22,12 @@ export const cash = account('1101', 'Kas');
 export const bankBca = account('1102', 'Bank BCA');
 /** The control Account mapped to AR_TRADE. */
 export const receivables = account('1201', 'Piutang Usaha');
+/** The control Account mapped to AP_TRADE. */
+export const payables = account('2001', 'Utang Usaha');
+/** The Account mapped to PPN_IN. */
+export const ppnIn = account('1401', 'PPN Masukan');
+/** The Account mapped to PPH23_PAYABLE. */
+export const pph23Payable = account('2110', 'Utang PPh 23');
 /** The Account mapped to PPN_OUT. */
 export const ppnOut = account('2101', 'PPN Keluaran');
 /** The Account mapped to RETAINED_EARNINGS. */
@@ -49,6 +56,12 @@ export const budi: CustomerRef = {
   id: '0190f1d2-0000-7000-8000-0000000c0002',
   code: 'BUDI',
   name: 'CV Budi',
+};
+
+export const mitra: VendorRef = {
+  id: '0190f1d2-0000-7000-8000-0000000c0101',
+  code: 'MT-01',
+  name: 'PT Mitra Teknik',
 };
 
 export const net14: PaymentTermRef = {

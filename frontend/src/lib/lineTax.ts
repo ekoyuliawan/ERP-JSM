@@ -38,6 +38,18 @@ export function taxRuleOf(taxCode: InvoiceTaxCode): TaxRule {
 }
 
 /**
+ * The rule as it withholds from one payee, as the server's TaxRule.ForPayee: a payee without NPWP
+ * is withheld PPh 23 at twice the rate.
+ */
+export function forPayee(rule: TaxRule, hasNpwp: boolean): TaxRule {
+  if (hasNpwp) {
+    return rule;
+  }
+  const rate = scaledOf(rule.pph23Rate);
+  return { ...rule, pph23Rate: decimalOfUnits(rate.units * 2n, rate.scale) };
+}
+
+/**
  * How many decimals DPP Nilai Lain, PPN and PPh 23 hold, as the server's Currency.TaxDecimals: none
  * in rupiah, which Faktur Pajak and Bukti Potong round to whole rupiah, and the minor unit in any
  * other currency (ADR 0022).

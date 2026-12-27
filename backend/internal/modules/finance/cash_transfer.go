@@ -163,7 +163,7 @@ func savedTransferFlows(amount decimal.Decimal, fee decimal.NullDecimal, bearer 
 	if fee.Valid {
 		feeAmount = &fee.Decimal
 	}
-	return cashTransferFlows(amount, feeAmount, CashTransferFeeBearer(textOf(bearer)))
+	return cashTransferFlows(amount, feeAmount, CashTransferFeeBearer(db.TextOf(bearer)))
 }
 
 type cashTransfers struct{ s *service }
@@ -413,13 +413,13 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 	document := CashTransfer{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 		SourceCashAccount: source, DestinationCashAccount: destination, DocumentDate: row.DocumentDate, Amount: row.Amount,
-		Reference: textOf(row.Reference), Notes: textOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
+		Reference: db.TextOf(row.Reference), Notes: db.TextOf(row.Notes), Currency: currency, ExchangeRate: row.ExchangeRate,
 		Version: row.Version, Trail: trail,
 	}
 	if row.FeeAccountID != nil {
 		fee := CashTransferFee{
-			Account: AccountRef{ID: *row.FeeAccountID, Code: textOf(row.FeeAccountCode), Name: textOf(row.FeeAccountName)},
-			Bearer:  CashTransferFeeBearer(textOf(row.FeeBearer)),
+			Account: AccountRef{ID: *row.FeeAccountID, Code: db.TextOf(row.FeeAccountCode), Name: db.TextOf(row.FeeAccountName)},
+			Bearer:  CashTransferFeeBearer(db.TextOf(row.FeeBearer)),
 		}
 		if row.FeeAmount.Valid {
 			fee.Amount = row.FeeAmount.Decimal
@@ -491,7 +491,7 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		items = append(items, CashTransferSummary{
 			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 			SourceCashAccount: refs[row.SourceCashAccountID], DestinationCashAccount: refs[row.DestinationCashAccountID],
-			DocumentDate: row.DocumentDate, Reference: textOf(row.Reference), Currency: currency, Amount: row.Amount,
+			DocumentDate: row.DocumentDate, Reference: db.TextOf(row.Reference), Currency: currency, Amount: row.Amount,
 		})
 	}
 	return CashTransferPage{Items: items, Total: total}, nil

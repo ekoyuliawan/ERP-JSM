@@ -101,7 +101,14 @@ export const permissionGroups = [
   },
   {
     module: nav.purchasing,
-    rows: [row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update'])],
+    rows: [
+      row(
+        nav.apBills,
+        ['ap_bill.read', 'ap_bill.create', 'ap_bill.submit', 'ap_bill.post', 'ap_bill.void'],
+        sourceDocument,
+      ),
+      row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update']),
+    ],
   },
   {
     module: nav.cashAndBank,

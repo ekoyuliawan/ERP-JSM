@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import {
+  apBill,
   cashDisbursement,
   cashReceipt,
   cashTransfer,
@@ -19,7 +20,7 @@ import { budi, idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { server } from '../test/server';
 
-// Where each of the nine document forms puts the focus as it opens: on its first required header
+// Where each of the ten document forms puts the focus as it opens: on its first required header
 // field that is empty, or on its first one when all are filled in.
 const options = {
   currency: idr,
@@ -31,6 +32,7 @@ const options = {
   cash_accounts: [],
   fee_accounts: [],
   invoices: [],
+  vendors: [],
 };
 
 const cases = [
@@ -106,6 +108,14 @@ const cases = [
     fixtures: openingReceivable,
     onNew: messages.openingReceivables.dateLabel,
     onDraft: messages.openingReceivables.dateLabel,
+  },
+  {
+    name: 'Tagihan Vendor',
+    page: '/purchasing/bills',
+    api: 'ap-bills',
+    fixtures: apBill,
+    onNew: messages.apBills.vendorLabel,
+    onDraft: messages.apBills.vendorLabel,
   },
 ];
 

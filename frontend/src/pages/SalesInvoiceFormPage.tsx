@@ -5,13 +5,7 @@ import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import {
-  DateField,
-  LineText,
-  NumberInput,
-  ReadField,
-  RefSelect,
-} from '../components/DocumentFormFields';
+import { DateField, ReadField, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -22,8 +16,8 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
-import type { LineColumn } from '../components/LineGrid';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
+import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
@@ -41,7 +35,7 @@ import { formatDate, today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity } from '../lib/money';
+import { formatAmount } from '../lib/money';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -172,9 +166,12 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
 function InvoiceAside({ form, options, saved }: PartProps) {
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
+  const customer = catalog.customers.get(customerId);
   return (
     <PaymentTermPanel
-      customer={catalog.customers.get(customerId)}
+      term={customer?.payment_term}
+      text={text}
+      note={customer?.billing_address}
       missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
     />
   );
@@ -214,89 +211,12 @@ function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
   );
 }
 
-function DescriptionCell({ form, idPrefix, index }: LineCellProps) {
-  return (
-    <LineText
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'description')}
-      label={text.descriptionLabel}
-      line={index + 1}
-      required
-      width="100%"
-    />
-  );
-}
-
-function QuantityCell({ form, idPrefix, index }: LineCellProps) {
-  return (
-    <NumberInput
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'quantity')}
-      label={text.quantityLabel}
-      line={index + 1}
-      required
-      width="100%"
-      format={formatQuantity}
-    />
-  );
-}
-
 /** The unit the chosen Item sells in; saving copies it onto the line. */
 function UnitCell({ form, options, saved, index }: LineCellProps) {
   const catalog = useCatalog(options, saved);
   const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
   const unit = useLastFound(itemId, catalog.items.get(itemId)?.unit);
   return <ReadValue aria-label={inLine(text.unitLabel, index + 1)}>{unit ?? ''}</ReadValue>;
-}
-
-function PriceCell({ form, currency, idPrefix, index }: LineCellProps) {
-  return (
-    <NumberInput
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'unit_price')}
-      label={text.unitPriceLabel}
-      line={index + 1}
-      required
-      width="100%"
-      format={(price) => formatAmount(price, currency.minor_unit)}
-    />
-  );
-}
-
-function TaxCodeCell({ form, options, idPrefix, index }: LineCellProps) {
-  return (
-    <RefSelect
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'tax_code_id')}
-      label={text.taxCodeLabel}
-      line={index + 1}
-      placeholder={text.noTax}
-      width="100%"
-      shows="code"
-      offered={options.tax_codes}
-      clearable
-    />
-  );
-}
-
-function CostCenterCell({ form, options, idPrefix, index }: LineCellProps) {
-  return (
-    <RefSelect
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'cost_center_id')}
-      label={text.costCenterLabel}
-      line={index + 1}
-      width="100%"
-      shows="code"
-      offered={options.cost_centers}
-      clearable
-    />
-  );
 }
 
 /** Jumlah of one line, recomputed as the User types. */
@@ -311,52 +231,19 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
   );
 }
 
-const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'item', title: text.itemLabel, required: true, holds: 'name', Cell: ItemCell },
-  { key: 'description', title: text.descriptionLabel, required: true, Cell: DescriptionCell },
-  {
-    key: 'quantity',
-    title: text.quantityLabel,
-    required: true,
-    align: 'end',
-    width: 'var(--ant-quantity-column-width)',
-    Cell: QuantityCell,
-  },
-  {
-    key: 'unit',
-    title: text.unitLabel,
-    muted: true,
-    width: 'var(--ant-unit-column-width)',
-    Cell: UnitCell,
-  },
-  {
-    key: 'price',
-    title: text.unitPriceLabel,
-    required: true,
-    align: 'end',
-    width: 'var(--ant-amount-column-width)',
-    Cell: PriceCell,
-  },
-  {
-    key: 'tax-code',
-    title: text.taxCodeLabel,
-    width: 'var(--ant-code-column-width)',
-    Cell: TaxCodeCell,
-  },
-  {
-    key: 'cost-center',
-    title: text.costCenterLabel,
-    width: 'var(--ant-code-column-width)',
-    Cell: CostCenterCell,
-  },
-  {
-    key: 'amount',
-    title: text.amountLabel,
-    align: 'end',
-    width: 'var(--ant-amount-column-width)',
-    Cell: AmountCell,
-  },
-];
+const lineColumns = pricedLineColumns<SalesInvoiceValues, LineCellProps>(text, {
+  first: { key: 'item', title: text.itemLabel, required: true, holds: 'name', Cell: ItemCell },
+  afterQuantity: [
+    {
+      key: 'unit',
+      title: text.unitLabel,
+      muted: true,
+      width: 'var(--ant-unit-column-width)',
+      Cell: UnitCell,
+    },
+  ],
+  Amount: AmountCell,
+});
 
 /** The lines of the form as the server will work them out, recomputed as the User types. */
 function usePreview(control: Control<SalesInvoiceValues>, catalog: Catalog, currency: Currency) {

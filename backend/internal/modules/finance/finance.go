@@ -174,6 +174,10 @@ type Service interface {
 	// LockPostingAccountRefs is PostingAccountRefs inside the caller's tx, keeping each Account
 	// as it is (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockPostingAccountRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]PostingAccountRef, error)
+	// AccountHoldings says what each of the Accounts is set aside for, for the Accounts that are.
+	AccountHoldings(ctx context.Context, ids []uuid.UUID) (map[uuid.UUID]AccountHolding, error)
+	// LockAccountHoldings is AccountHoldings in tx, holding the mappings until it ends.
+	LockAccountHoldings(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]AccountHolding, error)
 	// ActiveLeafAccounts lists the active Akun Detail of accountType, ordered by code, e.g. the
 	// Revenue Accounts an Item may sell to.
 	ActiveLeafAccounts(ctx context.Context, accountType AccountType) ([]AccountRef, error)
