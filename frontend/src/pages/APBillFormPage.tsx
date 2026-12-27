@@ -120,6 +120,13 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
       setValue('due_date', next.changes.due_date, change);
     }
   };
+  // Nomor and Tanggal Faktur Pajak are filled in together, so each is checked again when the
+  // other changes.
+  const recheckTaxInvoice = () => {
+    if (form.formState.isSubmitted) {
+      void trigger(['tax_invoice_number', 'tax_invoice_date']);
+    }
+  };
   const [vendorId, number] = useWatch({ control, name: ['vendor_id', 'vendor_bill_number'] });
   const duplicates =
     vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
@@ -184,6 +191,26 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
           label={text.dueDateLabel}
           id="ap-bill-due-date"
           required
+        />
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_number"
+          label={text.taxInvoiceNumberLabel}
+          extra={text.taxInvoiceFormHelp}
+          revalidates={['tax_invoice_date']}
+        />
+      </Col>
+      <Col span={6}>
+        <DateField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_date"
+          label={text.taxInvoiceDateLabel}
+          id="ap-bill-tax-invoice-date"
+          onChanged={recheckTaxInvoice}
         />
       </Col>
       <Col span={24}>

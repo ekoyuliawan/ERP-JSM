@@ -45,6 +45,7 @@ func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillReque
 	draft := apBillDraftOf(gen.APBillInput{
 		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
 		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions,
+		TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate,
 	})
 	updated, err := s.procurement.UpdateAPBill(ctx, user.ID, request.ApBillId, draft, body.Version)
 	if err != nil {
@@ -99,6 +100,31 @@ func (s *Server) VoidAPBill(ctx context.Context, request gen.VoidAPBillRequestOb
 	return gen.VoidAPBill200JSONResponse(toAPBill(voided)), nil
 }
 
+func (s *Server) RecordAPBillTaxInvoice(ctx context.Context, request gen.RecordAPBillTaxInvoiceRequestObject) (gen.RecordAPBillTaxInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	recorded, err := s.procurement.RecordAPBillTaxInvoice(ctx, user.ID, request.ApBillId, finance.TaxInvoiceInput{
+		Number: request.Body.Number, Date: request.Body.Date.Time,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return gen.RecordAPBillTaxInvoice200JSONResponse(toAPBill(recorded)), nil
+}
+
+func taxInvoiceInputOf(number *string, date *openapi_types.Date) finance.TaxInvoiceInput {
+	in := finance.TaxInvoiceInput{Number: valueOr(number)}
+	if date != nil {
+		in.Date = date.Time
+	}
+	return in
+}
+
 func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequestObject) (gen.ListAPBillsResponseObject, error) {
 	window, err := pageOf(request.Params.Page, request.Params.PageSize)
 	if err != nil {
@@ -112,6 +138,8 @@ func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequest
 		PostingDateTo:   dateOf(params.PostingDateTo),
 		DueDateFrom:     dateOf(params.DueDateFrom),
 		DueDateTo:       dateOf(params.DueDateTo),
+
+		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}, window)
 	if err != nil {
 		return nil, err
@@ -129,6 +157,9 @@ func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequest
 			DueDate:          openapi_types.Date{Time: b.DueDate},
 			Currency:         toCurrency(b.Currency),
 			Total:            b.Total,
+
+			TaxInvoiceNumber:   b.TaxInvoiceNumber,
+			AwaitingTaxInvoice: b.AwaitingTaxInvoice,
 		}
 	})
 	return gen.ListAPBills200JSONResponse{Items: items, Total: int(page.Total)}, nil
@@ -178,6 +209,7 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 		PostingDate:      body.PostingDate.Time,
 		DueDate:          body.DueDate.Time,
 		Notes:            valueOr(body.Notes),
+		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate),
 		Lines: mapSlice(body.Lines, func(l gen.APBillLineInput) procurement.APBillLineInput {
 			return procurement.APBillLineInput{
 				Description:  l.Description,
@@ -242,6 +274,7 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		Notes:            optionalString(b.Notes),
 		Currency:         toCurrency(b.Currency),
 		ExchangeRate:     b.ExchangeRate,
+		TaxInvoice:       toTaxInvoice(b.TaxInvoice),
 		Lines:            lines,
 		Subtotal:         b.Subtotal,
 		TotalDpp:         b.TotalDPP,

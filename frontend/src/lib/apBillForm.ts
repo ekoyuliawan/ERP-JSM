@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { APBill, APBillFormOptions, APBillInput, Currency } from './api/client';
-import { addDays, isBefore, isDate, requiredDate } from './dates';
+import { addDays, isBefore, isDate, optionalDate, requiredDate } from './dates';
 import {
   documentFields,
   documentLines,
@@ -24,6 +24,7 @@ import {
   scaledOf,
   sumAmounts,
 } from './money';
+import { taxInvoiceNumberPattern } from './taxInvoiceForm';
 
 const text = messages.apBills;
 
@@ -53,6 +54,9 @@ export interface APBillValues {
   posting_date: string;
   due_date: string;
   notes: string;
+  /** The Vendor's Faktur Pajak: both or neither. */
+  tax_invoice_number: string;
+  tax_invoice_date: string;
   lines: APBillLineValues[];
   deductions: APBillDeductionValues[];
 }
@@ -119,6 +123,8 @@ export function apBillSchema(
       posting_date: requiredDate(text.postingDateRequired),
       due_date: requiredDate(text.dueDateRequired),
       notes: documentText('long'),
+      tax_invoice_number: z.string().trim(),
+      tax_invoice_date: optionalDate(),
       lines: documentLines(
         z.object({
           account_id: z.string().min(1, { error: text.accountRequired }),
@@ -144,6 +150,21 @@ export function apBillSchema(
       }
       if (isBefore(values.due_date, values.bill_date)) {
         ctx.addIssue({ code: 'custom', path: ['due_date'], message: text.dueBeforeBill });
+      }
+      const refuseTaxInvoice = (field: 'number' | 'date', message: string) => {
+        ctx.addIssue({ code: 'custom', path: [`tax_invoice_${field}`], message });
+      };
+      if (values.tax_invoice_number === '') {
+        if (values.tax_invoice_date !== '') {
+          refuseTaxInvoice('number', text.taxInvoiceNumberRequired);
+        }
+      } else {
+        if (!taxInvoiceNumberPattern.test(values.tax_invoice_number)) {
+          refuseTaxInvoice('number', text.taxInvoiceNumberInvalid);
+        }
+        if (values.tax_invoice_date === '') {
+          refuseTaxInvoice('date', text.taxInvoiceDateRequired);
+        }
       }
       values.lines.forEach((line, index) => {
         // A tax the line's value has left behind shows as worked out, so it is not checked.
@@ -193,6 +214,8 @@ const headerFields = [
   'bill_date',
   'posting_date',
   'due_date',
+  'tax_invoice_number',
+  'tax_invoice_date',
   'notes',
 ] as const;
 const lineFields = [
@@ -254,6 +277,8 @@ export function newAPBillValues(today: string): APBillValues {
     posting_date: today,
     due_date: '',
     notes: '',
+    tax_invoice_number: '',
+    tax_invoice_date: '',
     lines: [emptyLine()],
     deductions: [],
   };
@@ -267,6 +292,8 @@ export function apBillValues(bill: APBill): APBillValues {
     posting_date: bill.posting_date,
     due_date: bill.due_date,
     notes: bill.notes ?? '',
+    tax_invoice_number: bill.tax_invoice?.number ?? '',
+    tax_invoice_date: bill.tax_invoice?.date ?? '',
     lines: bill.lines.map((line) => ({
       account_id: line.account.id,
       description: line.description,
@@ -314,6 +341,8 @@ export function apBillInput(values: APBillValues): APBillInput {
     posting_date: values.posting_date,
     due_date: values.due_date,
     ...(values.notes === '' ? {} : { notes: values.notes }),
+    ...(values.tax_invoice_number === '' ? {} : { tax_invoice_number: values.tax_invoice_number }),
+    ...(values.tax_invoice_date === '' ? {} : { tax_invoice_date: values.tax_invoice_date }),
     lines: values.lines.map((line) => ({
       account_id: line.account_id,
       description: line.description,

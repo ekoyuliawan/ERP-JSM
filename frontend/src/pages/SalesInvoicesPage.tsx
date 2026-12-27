@@ -1,12 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography } from 'antd';
 
 import {
   type DocumentFiltersProps,
   type DocumentListDeclaration,
   DocumentListPage,
 } from '../components/DocumentListPage';
-import { FilterToggle } from '../components/FilterToggle';
+import { taxInvoiceColumn, taxInvoiceFilter } from '../components/TaxInvoiceList';
 import { amountColumn, refColumn } from '../components/listColumns';
 import { RefFilterSelect } from '../components/RefFilterSelect';
 import { fetchSalesInvoices, useSalesInvoiceFilterOptions } from '../hooks/useSalesInvoices';
@@ -37,20 +36,6 @@ function CustomerFilter(props: DocumentFiltersProps<SalesInvoiceSearch>) {
   );
 }
 
-function TaxInvoiceFilter({ search, onSearch }: DocumentFiltersProps<SalesInvoiceSearch>) {
-  return (
-    <FilterToggle
-      label={text.taxInvoiceMissingLabel}
-      checked={search.tax_invoice_recorded === 'missing'}
-      onChange={(checked) => {
-        onSearch(
-          filterChange<SalesInvoiceSearch>('tax_invoice_recorded', checked ? 'missing' : ''),
-        );
-      }}
-    />
-  );
-}
-
 const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoiceSearch> = {
   document: salesInvoices,
   text,
@@ -68,16 +53,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       key: 'due-date',
       render: (_, invoice) => formatDate(invoice.due_date),
     },
-    {
-      title: text.taxInvoiceColumn,
-      key: 'tax-invoice',
-      render: (_, invoice) =>
-        invoice.awaiting_tax_invoice ? (
-          <Typography.Text type="secondary">{text.taxInvoiceMissing}</Typography.Text>
-        ) : (
-          (invoice.tax_invoice_number ?? '')
-        ),
-    },
+    taxInvoiceColumn(text),
   ],
   amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total)],
   dateRanges: [
@@ -95,7 +71,9 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     },
   ],
   Filters: CustomerFilter,
-  LastFilters: TaxInvoiceFilter,
+  LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text, (value) =>
+    filterChange<SalesInvoiceSearch>('tax_invoice_recorded', value),
+  ),
 };
 
 export function SalesInvoicesPage() {

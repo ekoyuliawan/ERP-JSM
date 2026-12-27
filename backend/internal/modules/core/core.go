@@ -349,3 +349,8 @@ func (e *ValidationError) Error() string {
 	}
 	return "input tidak valid: " + strings.Join(parts, "; ")
 }
+
+// InvalidField is the ValidationError of one field.
+func InvalidField(field, message string) error {
+	return &ValidationError{Fields: []FieldError{{Field: field, Message: message}}}
+}

@@ -1,47 +1,94 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, theme } from 'antd';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
-import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { SalesInvoice } from '../lib/api/client';
+import type { APBill, Permission } from '../lib/api/client';
+import { formatDate, formatDateTime } from '../lib/dates';
 import { can } from '../lib/permissions';
-import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
-import { type TaxInvoiceValues, taxInvoiceFields, taxInvoiceSchema } from '../lib/taxInvoiceForm';
+import {
+  type TaxInvoiceChange,
+  type TaxInvoiceValues,
+  taxInvoiceFields,
+  taxInvoiceSchema,
+} from '../lib/taxInvoiceForm';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
+import type { MoreAction } from './MoreActions';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
 
-const text = messages.salesInvoices;
 const dateId = 'tax-invoice-date';
 
+/** The words of Catat Faktur Pajak on one kind of document. */
+interface TaxInvoiceText {
+  recordTaxInvoice: string;
+  taxInvoiceHelp: string;
+  taxInvoiceNumberLabel: string;
+  taxInvoiceDateLabel: string;
+  taxInvoiceRecordedLabel: string;
+  taxInvoiceRecordedBy: (at: string, name: string) => string;
+  taxInvoiceColumn: string;
+  taxInvoiceMissing: string;
+  saveTaxInvoice: string;
+  cancelTaxInvoice: string;
+  taxInvoiceConflict: string;
+  taxInvoiceFailed: string;
+}
+
+type TaxInvoice = APBill['tax_invoice'];
+
+interface TaxInvoiceDocument {
+  id: string;
+  status: APBill['status'];
+  tax_invoice?: TaxInvoice;
+}
+
+interface TaxInvoiceRecording {
+  permission: Permission;
+  text: TaxInvoiceText;
+  record: {
+    mutateAsync: (change: TaxInvoiceChange) => Promise<unknown>;
+    isPending: boolean;
+    error: Error | null;
+    reset: () => void;
+  };
+  /** Whether the document is waiting for one, so that recording it is the next step. */
+  awaits?: boolean;
+}
+
 /**
- * Catat Faktur Pajak: what a posted Faktur Penjualan offers its tax staff, and the dialog that
- * copies the Faktur Pajak's number and date from Coretax onto it.
+ * Catat Faktur Pajak: what a posted Faktur Penjualan or Tagihan Vendor offers its tax staff, and
+ * the dialog that copies the Faktur Pajak's number and date onto it. The record a document waits
+ * for is a button of its own, the tax staff's next step; any other is rare, under Aksi lain.
  */
-export function useTaxInvoiceAction(invoice: SalesInvoice) {
+export function useTaxInvoiceAction(
+  document: TaxInvoiceDocument,
+  { permission, text, record, awaits = true }: TaxInvoiceRecording,
+): { more: MoreAction[]; button: ReactNode; dialog: ReactNode } {
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const record = useRecordTaxInvoice();
-  const offered =
-    me.data !== undefined && can(me.data, 'faktur_pajak.update') && invoice.status === 'POSTED';
+  const offered = me.data !== undefined && can(me.data, permission) && document.status === 'POSTED';
+  const next = awaits && document.tax_invoice === undefined;
+  const ask = () => {
+    record.reset();
+    setOpen(true);
+  };
   return {
-    offered,
-    ask: () => {
-      record.reset();
-      setOpen(true);
-    },
+    more:
+      offered && !next ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: ask }] : [],
+    button: offered && next && <TaxInvoiceButton label={text.recordTaxInvoice} onClick={ask} />,
     // An open dialog outlives the Permission: a save refused for lack of it says so there.
-    dialog: invoice.status === 'POSTED' && open && (
+    dialog: document.status === 'POSTED' && open && (
       <TaxInvoiceDialog
-        invoice={invoice}
-        onSave={(values) => record.mutateAsync({ id: invoice.id, ...values })}
+        recorded={document.tax_invoice}
+        text={text}
+        onSave={(values) => record.mutateAsync({ id: document.id, ...values })}
         pending={record.isPending}
         error={record.error}
         onClose={() => {
@@ -52,34 +99,64 @@ export function useTaxInvoiceAction(invoice: SalesInvoice) {
   };
 }
 
+/** Who recorded the Faktur Pajak and when, as a fact of the document's sheet. */
+export function taxInvoiceRecordedFact(text: TaxInvoiceText, taxInvoice: TaxInvoice) {
+  return {
+    label: text.taxInvoiceRecordedLabel,
+    value:
+      taxInvoice === undefined
+        ? undefined
+        : text.taxInvoiceRecordedBy(
+            formatDateTime(taxInvoice.recorded_at),
+            taxInvoice.recorded_by.name,
+          ),
+  };
+}
+
+/** The Faktur Pajak as a fact of a sheet: its number and date, or that it is still missing. */
+export function taxInvoiceFact(text: TaxInvoiceText, taxInvoice: TaxInvoice) {
+  return {
+    label: text.taxInvoiceColumn,
+    value:
+      taxInvoice === undefined
+        ? text.taxInvoiceMissing
+        : `${taxInvoice.number}, ${formatDate(taxInvoice.date)}`,
+  };
+}
+
 /** Catat Faktur Pajak as a button of its own. The first record takes it away. */
-export function TaxInvoiceButton({ onClick }: { onClick: () => void }) {
+function TaxInvoiceButton({ label, onClick }: { label: string; onClick: () => void }) {
   const keepFocus = useKeepFocusInPage();
   return (
     // Around the button: AntD's ref does not run a ref's cleanup.
     <span ref={keepFocus} style={{ display: 'contents' }}>
-      <Button onClick={onClick}>{text.recordTaxInvoice}</Button>
+      <Button onClick={onClick}>{label}</Button>
     </span>
   );
 }
 
 interface TaxInvoiceDialogProps {
-  invoice: SalesInvoice;
+  recorded: TaxInvoice;
+  text: TaxInvoiceText;
   onSave: (values: TaxInvoiceValues) => Promise<unknown>;
   pending: boolean;
   error: Error | null;
   onClose: () => void;
 }
 
-function TaxInvoiceDialog({ invoice, onSave, pending, error, onClose }: TaxInvoiceDialogProps) {
+function TaxInvoiceDialog({
+  recorded,
+  text,
+  onSave,
+  pending,
+  error,
+  onClose,
+}: TaxInvoiceDialogProps) {
   const { token } = theme.useToken();
   const { control, handleSubmit, setError, formState } = useForm<TaxInvoiceValues>({
     resolver: zodResolver(taxInvoiceSchema),
     mode: 'onTouched',
-    defaultValues: {
-      number: invoice.tax_invoice?.number ?? '',
-      date: invoice.tax_invoice?.date ?? '',
-    },
+    defaultValues: { number: recorded?.number ?? '', date: recorded?.date ?? '' },
   });
   const unsaved = useUnsavedChanges(formState.isDirty);
 

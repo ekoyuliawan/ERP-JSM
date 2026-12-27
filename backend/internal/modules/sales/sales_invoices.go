@@ -77,7 +77,7 @@ type SalesInvoice struct {
 	// BilledCustomer and PaymentTerm are nil while the invoice is a DRAFT.
 	BilledCustomer *BilledCustomer
 	PaymentTerm    *InvoiceTerm
-	TaxInvoice     *TaxInvoice
+	TaxInvoice     *finance.TaxInvoice
 	// Settlement is what is left of the invoice and who settled the rest; nil until it is POSTED.
 	Settlement *Settlement
 	Version    int32
@@ -410,7 +410,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	for i := range lines {
 		lines[i].Cancelled = cancelled[lines[i].LineNo]
 	}
-	taxInvoice, err := s.taxInvoiceOf(ctx, row)
+	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
 	if err != nil {
 		return SalesInvoice{}, err
 	}

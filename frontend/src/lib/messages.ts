@@ -26,6 +26,22 @@ const paymentTermNet = (days: number) => `Net ${String(days)}`;
 const paymentTermDiscount = (percent: string, days: number, net: number) =>
   `${percent}/${String(days)} n/${String(net)}`;
 
+/** What Catat Faktur Pajak says on a Faktur Penjualan and on a Tagihan Vendor alike. */
+const taxInvoiceText = {
+  recordTaxInvoice: 'Catat Faktur Pajak',
+  taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
+  taxInvoiceDateLabel: 'Tanggal Faktur Pajak',
+  taxInvoiceRecordedLabel: 'Faktur Pajak dicatat',
+  taxInvoiceRecordedBy: (at: string, name: string) => `${at} oleh ${name}`,
+  taxInvoiceNumberRequired: 'Nomor Faktur Pajak wajib diisi',
+  taxInvoiceNumberInvalid: 'Nomor Faktur Pajak harus 17 angka tanpa pemisah',
+  taxInvoiceDateRequired: 'Tanggal Faktur Pajak wajib diisi',
+  taxInvoiceColumn: 'Faktur Pajak',
+  saveTaxInvoice: 'Simpan',
+  cancelTaxInvoice: 'Batal',
+  taxInvoiceFailed: 'Faktur Pajak gagal dicatat. Coba lagi beberapa saat lagi.',
+};
+
 export const messages = {
   appName,
   auth: {
@@ -488,6 +504,7 @@ export const messages = {
     checkboxLabel: (row: string, action: string) => `${row}: ${action}`,
     selectedCount: (count: number) => `${String(count)} izin dipilih`,
     taxInvoiceNumber: 'Nomor Faktur Pajak',
+    vendorTaxInvoiceNumber: 'Nomor Faktur Pajak Vendor',
     statements: 'Laba Rugi & Neraca',
     ledgers: 'Buku Besar & Neraca Saldo',
     documentNote: 'Buat: juga mengubah dan menghapus Draf',
@@ -1427,6 +1444,13 @@ export const messages = {
     noPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan ini.',
     voidPaidTitle: 'Tagihan ini belum bisa dibatalkan',
     voidPaidHelp: 'Sudah ada Pembayaran Vendor yang melunasinya. Void pembayarannya lebih dulu.',
+    ...taxInvoiceText,
+    taxInvoiceHelp:
+      'Salin nomor dan tanggal dari Faktur Pajak Vendor. Mencatat ini tidak menjurnal dan tidak mengubah status tagihan; mencatat lagi mengganti yang sebelumnya.',
+    taxInvoiceFormHelp: 'Boleh dikosongkan dan dicatat sesudah tagihan diposting.',
+    taxInvoiceMissing: 'Belum diterima',
+    taxInvoiceMissingLabel: 'Faktur Pajak belum diterima',
+    taxInvoiceConflict: 'Tagihan Vendor berubah. Muat ulang halaman ini.',
   },
   vendorPayments: {
     title: 'Pembayaran Vendor',
@@ -1649,23 +1673,12 @@ export const messages = {
     billedCustomerLabel: 'Ditagihkan kepada',
     billedNpwpLabel: 'NPWP',
     billedNitkuLabel: 'NITKU',
-    recordTaxInvoice: 'Catat Faktur Pajak',
+    ...taxInvoiceText,
     cancelledLabel: cancelledValueLabel,
     taxInvoiceHelp:
       'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
-    taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
-    taxInvoiceDateLabel: 'Tanggal Faktur Pajak',
-    taxInvoiceRecordedLabel: 'Faktur Pajak dicatat',
-    taxInvoiceRecordedBy: (at: string, name: string) => `${at} oleh ${name}`,
-    taxInvoiceNumberRequired: 'Nomor Faktur Pajak wajib diisi',
-    taxInvoiceNumberInvalid: 'Nomor Faktur Pajak harus 17 angka tanpa pemisah',
-    taxInvoiceDateRequired: 'Tanggal Faktur Pajak wajib diisi',
-    taxInvoiceColumn: 'Faktur Pajak',
     taxInvoiceMissingLabel: 'Faktur Pajak belum dicatat',
-    saveTaxInvoice: 'Simpan',
-    cancelTaxInvoice: 'Batal',
     taxInvoiceConflict: 'Faktur Penjualan berubah. Muat ulang halaman ini.',
-    taxInvoiceFailed: 'Faktur Pajak gagal dicatat. Coba lagi beberapa saat lagi.',
     optionsFailed:
       'Pilihan Pelanggan, Barang & Jasa, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
   },

@@ -28,6 +28,7 @@ const summary = (): APBillSummary => {
     due_date: bill.due_date,
     currency: bill.currency,
     total: bill.total,
+    awaiting_tax_invoice: false,
   };
 };
 
@@ -56,5 +57,46 @@ describe('Daftar Tagihan Vendor', () => {
     await chooseOption(user, document.body, text.vendorLabel, 'MT-01 — PT Mitra Teknik');
 
     await expect.poll(() => vendors.at(-1)).toBe(mitra.id);
+  });
+
+  it('menampilkan Faktur Pajak tiap tagihan dan menyaring yang belum diterima', async () => {
+    const recorded: (string | null)[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/ap-bills', ({ request, response }) => {
+        recorded.push(new URL(request.url).searchParams.get('tax_invoice_recorded'));
+        return response(200).json({
+          items: [
+            { ...summary(), tax_invoice_number: '04002600000012345' },
+            {
+              ...summary(),
+              id: '0190f1d2-0000-7000-8000-00000000b002',
+              draft_code: 'DRAFT-0002',
+              status: 'POSTED',
+              awaiting_tax_invoice: true,
+            },
+          ],
+          total: 2,
+        });
+      }),
+      http.get('/api/v1/ap-bills/filter-options', () => HttpResponse.json({ vendors: [mitra] })),
+    );
+    const user = userEvent.setup();
+    renderApp('/purchasing/bills');
+
+    const rowOf = async (code: string) => {
+      const row = (await screen.findByText(code)).closest('tr');
+      if (row === null) {
+        throw new Error('no row of the bill');
+      }
+      return within(row);
+    };
+    expect((await rowOf('DRAFT-0001')).getByText('04002600000012345')).toBeInTheDocument();
+    expect((await rowOf('DRAFT-0002')).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }));
+
+    await expect.poll(() => recorded.at(-1)).toBe('false');
+    expect(window.location.search).toContain('tax_invoice_recorded=missing');
   });
 });

@@ -138,7 +138,7 @@ func toInvoiceTaxCode(t finance.TaxCodeRef) gen.InvoiceTaxCode {
 	}
 }
 
-func toTaxInvoice(t *sales.TaxInvoice) *gen.TaxInvoice {
+func toTaxInvoice(t *finance.TaxInvoice) *gen.TaxInvoice {
 	if t == nil {
 		return nil
 	}
@@ -278,7 +278,7 @@ func (s *Server) RecordSalesInvoiceTaxInvoice(ctx context.Context, request gen.R
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	recorded, err := s.sales.RecordTaxInvoice(ctx, user.ID, request.SalesInvoiceId, sales.TaxInvoiceInput{
+	recorded, err := s.sales.RecordTaxInvoice(ctx, user.ID, request.SalesInvoiceId, finance.TaxInvoiceInput{
 		Number: request.Body.Number, Date: request.Body.Date.Time,
 	})
 	if err != nil {

@@ -140,6 +140,12 @@ describe('Table of Permissions', () => {
     expect(box(invoices, 'read')).toBeChecked();
     await user.click(box(invoices, 'read'));
     expect(box(text.taxInvoiceNumber, 'update')).not.toBeChecked();
+
+    // A Vendor's is kept on its Tagihan Vendor.
+    await user.click(box(text.vendorTaxInvoiceNumber, 'update'));
+    expect(box(messages.nav.apBills, 'read')).toBeChecked();
+    await user.click(box(messages.nav.apBills, 'read'));
+    expect(box(text.vendorTaxInvoiceNumber, 'update')).not.toBeChecked();
   });
 
   it('is filled in with the keyboard', async () => {

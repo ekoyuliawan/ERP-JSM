@@ -4,11 +4,15 @@ SELECT nextval('prc_ap_bill_draft_seq')::bigint;
 -- name: InsertAPBill :one
 INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
                           currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
+                          tax_invoice_number, tax_invoice_date, tax_invoice_recorded_at, tax_invoice_recorded_by_user_id,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ('AP_BILL', @draft_code, @vendor_id, @vendor_bill_number, @bill_date, @posting_date, @due_date, sqlc.narg(notes),
         @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
         sqlc.arg(total)::numeric, sqlc.arg(total_pph23)::numeric, sqlc.arg(total_deductions)::numeric,
+        sqlc.narg(tax_invoice_number)::text, sqlc.narg(tax_invoice_date)::date,
+        CASE WHEN sqlc.narg(tax_invoice_number)::text IS NULL THEN NULL ELSE @now::timestamptz END,
+        CASE WHEN sqlc.narg(tax_invoice_number)::text IS NULL THEN NULL ELSE @by::uuid END,
         @now, @by, @now, @by)
 RETURNING id;
 
@@ -33,6 +37,7 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.vendor_name, b.vendor_type, b.vendor_npwp, b.vendor_nitku, b.vendor_is_pkp,
        b.term_id, b.term_net_days, b.term_discount_percent, b.term_discount_days,
        b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.total_deductions, b.version,
+       b.tax_invoice_number, b.tax_invoice_date, b.tax_invoice_recorded_at, b.tax_invoice_recorded_by_user_id,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
@@ -88,6 +93,19 @@ UPDATE prc_ap_bills SET
     total              = sqlc.arg(total)::numeric,
     total_pph23        = sqlc.arg(total_pph23)::numeric,
     total_deductions   = sqlc.arg(total_deductions)::numeric,
+    -- Saving the same Faktur Pajak again keeps who recorded it and when.
+    tax_invoice_number = sqlc.narg(tax_invoice_number)::text,
+    tax_invoice_date   = sqlc.narg(tax_invoice_date)::date,
+    tax_invoice_recorded_at = CASE
+        WHEN sqlc.narg(tax_invoice_number)::text IS NULL THEN NULL
+        WHEN tax_invoice_number = sqlc.narg(tax_invoice_number)::text AND tax_invoice_date = sqlc.narg(tax_invoice_date)::date
+            THEN tax_invoice_recorded_at
+        ELSE @now::timestamptz END,
+    tax_invoice_recorded_by_user_id = CASE
+        WHEN sqlc.narg(tax_invoice_number)::text IS NULL THEN NULL
+        WHEN tax_invoice_number = sqlc.narg(tax_invoice_number)::text AND tax_invoice_date = sqlc.narg(tax_invoice_date)::date
+            THEN tax_invoice_recorded_by_user_id
+        ELSE @by::uuid END,
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
@@ -112,7 +130,9 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListAPBills :many
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
-       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total
+       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total, b.tax_invoice_number,
+       -- The same rule as tax_invoice_recorded = false below.
+       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.kind = 'AP_BILL'
@@ -122,6 +142,10 @@ WHERE b.kind = 'AP_BILL'
   AND (sqlc.narg(posting_date_to)::date IS NULL OR b.posting_date <= sqlc.narg(posting_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date)
+  AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
+       OR (sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NULL
+           AND b.status = 'POSTED' AND b.total_ppn > 0))
 ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
@@ -134,7 +158,11 @@ WHERE b.kind = 'AP_BILL'
   AND (sqlc.narg(posting_date_from)::date IS NULL OR b.posting_date >= sqlc.narg(posting_date_from)::date)
   AND (sqlc.narg(posting_date_to)::date IS NULL OR b.posting_date <= sqlc.narg(posting_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR b.due_date >= sqlc.narg(due_date_from)::date)
-  AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date);
+  AND (sqlc.narg(due_date_to)::date IS NULL OR b.due_date <= sqlc.narg(due_date_to)::date)
+  AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
+       OR (sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NULL
+           AND b.status = 'POSTED' AND b.total_ppn > 0));
 
 -- name: SetAPBillLinePPh23 :exec
 -- The submit works out PPh 23 again from the Vendor it freezes, on the lines the User left to it.
@@ -219,3 +247,12 @@ WHERE id = @id AND version = @version AND status = 'POSTED';
 SELECT count(*)
 FROM prc_ap_bills
 WHERE kind = 'AP_BILL' AND status = 'SUBMITTED' AND posting_date BETWEEN @from_date AND @to_date;
+
+-- name: RecordAPBillTaxInvoice :execrows
+-- Outside the version and updated_at: a Faktur Pajak is a tax note on the bill, not a change of it.
+UPDATE prc_ap_bills SET
+    tax_invoice_number              = sqlc.arg(number)::text,
+    tax_invoice_date                = sqlc.arg(date)::date,
+    tax_invoice_recorded_at         = sqlc.arg(now)::timestamptz,
+    tax_invoice_recorded_by_user_id = sqlc.arg(by)::uuid
+WHERE id = @id AND status = 'POSTED';
