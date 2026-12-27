@@ -44,7 +44,7 @@ func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillReque
 	body := request.Body
 	draft := apBillDraftOf(gen.APBillInput{
 		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
-		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines,
+		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions,
 	})
 	updated, err := s.procurement.UpdateAPBill(ctx, user.ID, request.ApBillId, draft, body.Version)
 	if err != nil {
@@ -147,9 +147,10 @@ func (s *Server) GetAPBillFormOptions(ctx context.Context, _ gen.GetAPBillFormOp
 				IsPkp: v.IsPKP, PaymentTerm: toPaymentTermRef(v.PaymentTerm),
 			}
 		}),
-		Accounts:    mapSlice(options.Accounts, toAccountRef),
-		TaxCodes:    mapSlice(options.TaxCodes, toInvoiceTaxCode),
-		CostCenters: mapSlice(options.CostCenters, toCostCenterRef),
+		Accounts:          mapSlice(options.Accounts, toAccountRef),
+		DeductionAccounts: mapSlice(options.DeductionAccounts, toAccountRef),
+		TaxCodes:          mapSlice(options.TaxCodes, toInvoiceTaxCode),
+		CostCenters:       mapSlice(options.CostCenters, toCostCenterRef),
 	}, nil
 }
 
@@ -166,6 +167,10 @@ func toVendorRef(v procurement.VendorRef) gen.VendorRef {
 }
 
 func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
+	var deductions []gen.APBillDeductionInput
+	if body.Deductions != nil {
+		deductions = *body.Deductions
+	}
 	return procurement.APBillDraft{
 		VendorID:         body.VendorId,
 		VendorBillNumber: body.VendorBillNumber,
@@ -181,6 +186,15 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 				UnitPrice:    l.UnitPrice,
 				TaxCodeID:    l.TaxCodeId,
 				CostCenterID: l.CostCenterId,
+
+				PPNAmount:        l.PpnAmount,
+				PPh23Amount:      l.Pph23Amount,
+				PPNNotCreditable: l.PpnCreditable != nil && !*l.PpnCreditable,
+			}
+		}),
+		Deductions: mapSlice(deductions, func(d gen.APBillDeductionInput) procurement.APBillDeductionInput {
+			return procurement.APBillDeductionInput{
+				Description: d.Description, AccountID: d.AccountId, Amount: d.Amount, CostCenterID: d.CostCenterId,
 			}
 		}),
 	}
@@ -198,6 +212,12 @@ func toAPBill(b procurement.APBill) gen.APBill {
 			DppAmount:   l.DPPAmount,
 			PpnAmount:   l.PPNAmount,
 			Pph23Amount: l.PPh23Amount,
+
+			PpnComputed:     l.PPNComputed,
+			Pph23Computed:   l.PPh23Computed,
+			PpnOverridden:   l.PPNOverridden,
+			Pph23Overridden: l.PPh23Overridden,
+			PpnCreditable:   l.PPNCreditable,
 		}
 		if l.TaxCode != nil {
 			ref := toTaxCodeRef(*l.TaxCode)
@@ -228,8 +248,19 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		TotalPpn:         b.TotalPPN,
 		Total:            b.Total,
 		TotalPph23:       b.TotalPPh23,
-		NetPayable:       b.NetPayable,
-		BilledVendor:     toBilledVendor(b.BilledVendor),
+		Deductions: mapSlice(b.Deductions, func(d procurement.APBillDeduction) gen.APBillDeduction {
+			deduction := gen.APBillDeduction{
+				LineNo: int(d.LineNo), Description: d.Description, Account: toAccountRef(d.Account), Amount: d.Amount,
+			}
+			if d.CostCenter != nil {
+				ref := toCostCenterRef(*d.CostCenter)
+				deduction.CostCenter = &ref
+			}
+			return deduction
+		}),
+		TotalDeductions: b.TotalDeductions,
+		NetPayable:      b.NetPayable,
+		BilledVendor:    toBilledVendor(b.BilledVendor),
 		Duplicates: mapSlice(b.Duplicates, func(d procurement.APBillRef) gen.APBillRef {
 			return gen.APBillRef{Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status)}
 		}),

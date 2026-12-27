@@ -2,6 +2,7 @@ package httpserver_test
 
 import (
 	"encoding/json"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -23,8 +24,14 @@ type apBill struct {
 	TotalPPN         string       `json:"total_ppn"`
 	Total            string       `json:"total"`
 	TotalPPh23       string       `json:"total_pph23"`
-	NetPayable       string       `json:"net_payable"`
-	BilledVendor     struct {
+	Deductions       []struct {
+		Description string `json:"description"`
+		Account     ref    `json:"account"`
+		Amount      string `json:"amount"`
+	} `json:"deductions"`
+	TotalDeductions string `json:"total_deductions"`
+	NetPayable      string `json:"net_payable"`
+	BilledVendor    struct {
 		Name        string  `json:"name"`
 		NPWP        *string `json:"npwp"`
 		IsPKP       bool    `json:"is_pkp"`
@@ -46,6 +53,12 @@ type apBillLine struct {
 	DPPAmount   string `json:"dpp_amount"`
 	PPNAmount   string `json:"ppn_amount"`
 	PPh23Amount string `json:"pph23_amount"`
+
+	PPNComputed     string `json:"ppn_computed"`
+	PPh23Computed   string `json:"pph23_computed"`
+	PPNOverridden   bool   `json:"ppn_overridden"`
+	PPh23Overridden bool   `json:"pph23_overridden"`
+	PPNCreditable   bool   `json:"ppn_creditable"`
 }
 
 func apLine(a account, description, quantity, unitPrice string, tax *taxCode) map[string]any {
@@ -448,6 +461,224 @@ func TestAnAPBillListFiltersByVendorStatusAndDates(t *testing.T) {
 	} {
 		if got := numbers(query); !slices.Equal(got, want) {
 			t.Errorf("list%s = %q, want %q", query, got, want)
+		}
+	}
+}
+
+// with is line with the fields of changes laid over it.
+func with(line map[string]any, changes map[string]any) map[string]any {
+	out := maps.Clone(line)
+	maps.Copy(out, changes)
+	return out
+}
+
+// rentLine is a line of Beban Sewa, which requires a Pusat Biaya.
+func (w world) rentLine(description, unitPrice string) map[string]any {
+	return with(apLine(w.rent, description, "1", unitPrice, nil), map[string]any{"cost_center_id": w.bpo.ID})
+}
+
+func apDeduction(a account, description, amount string) map[string]any {
+	return map[string]any{"account_id": a.ID, "description": description, "amount": amount}
+}
+
+func withDeductions(body map[string]any, deductions ...map[string]any) map[string]any {
+	body["deductions"] = deductions
+	return body
+}
+
+// pph4Payable adds 2120 Utang PPh 4 ayat (2), a liability an AP Bill Deduction may credit.
+func (w world) pph4Payable(t *testing.T) account {
+	t.Helper()
+	return createAccount(t, w.srv.URL, w.admin, map[string]any{
+		"code": "2120", "name": "Utang PPh 4 ayat (2)", "account_type": "LIABILITY", "is_postable": true, "report_line": "TAXES_PAYABLE",
+	})
+}
+
+func (w world) postedEntryLines(t *testing.T, bill apBill) string {
+	t.Helper()
+	posted := decodeInto[apBill](t, apBills.mustSubmitAndPost(t, w.srv.URL, w.admin, bill.ID, bill.Version))
+	return entryLineSummary(posted.Trail.JournalEntry.Lines)
+}
+
+func TestAnAPBillJournalsPPNThatCannotBeCreditedWithItsLine(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	draft := w.createAPBill(t, apBillBody(v, "INV-1", "2026-03-10", "2026-03-10",
+		with(apLine(w.salaries, "Jamuan", "1", "1000000", &w.ppn), map[string]any{"ppn_creditable": false, "cost_center_id": w.bpo.ID}),
+		with(apLine(w.rent, "Sewa", "1", "2000000", &w.ppn), map[string]any{"cost_center_id": w.bpo.ID})))
+
+	if draft.Lines[0].PPNCreditable || !draft.Lines[1].PPNCreditable {
+		t.Errorf("creditable = %v, %v, want false and true by default", draft.Lines[0].PPNCreditable, draft.Lines[1].PPNCreditable)
+	}
+	if draft.TotalPPN != "330000" || draft.Total != "3330000" || draft.NetPayable != "3270000" {
+		t.Errorf("PPN %s, total %s, payable %s, want 330000, 3330000 and 3270000", draft.TotalPPN, draft.Total, draft.NetPayable)
+	}
+	want := "6101 DEBIT IDR@1 1110000=1110000 " + w.bpo.Code + " Jamuan; " +
+		"6201 DEBIT IDR@1 2000000=2000000 " + w.bpo.Code + " Sewa; " +
+		"1401 DEBIT IDR@1 220000=220000 - -; " +
+		"2110 CREDIT IDR@1 60000=60000 - -; " +
+		"2001 CREDIT IDR@1 3270000=3270000 - INV-1; "
+	if got := w.postedEntryLines(t, draft); got != want {
+		t.Errorf("journal lines =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestAnAPBillKeepsThePPNAndPPh23TheUserChanged(t *testing.T) {
+	w := newWorld(t)
+	v := createVendor(t, w.srv.URL, w.admin, map[string]any{
+		"code": "PT-1", "name": "PT Satu", "vendor_type": "COMPANY", "npwp": sinarNPWP, "is_pkp": true,
+	})
+	draft := w.createAPBill(t, apBillBody(v, "INV-1", "2026-03-10", "2026-03-10",
+		with(apLine(w.salaries, "Jasa", "1", "10000000", &w.ppn), map[string]any{"ppn_amount": "1100001", "pph23_amount": "0"}),
+		// Typing what the server works out is no change.
+		with(apLine(w.salaries, "Jasa", "1", "1000000", &w.ppn), map[string]any{"ppn_amount": "110000", "pph23_amount": "20000"})))
+
+	check := func(stage string, bill apBill) {
+		t.Helper()
+		first, second := bill.Lines[0], bill.Lines[1]
+		if first.PPNAmount != "1100001" || first.PPNComputed != "1100000" || !first.PPNOverridden ||
+			first.PPh23Amount != "0" || first.PPh23Computed != "200000" || !first.PPh23Overridden {
+			t.Errorf("%s: first line = %+v, want the changed PPN and PPh 23 beside what is worked out", stage, first)
+		}
+		if second.PPNOverridden || second.PPh23Overridden {
+			t.Errorf("%s: second line = %+v, want nothing marked as changed", stage, second)
+		}
+		if bill.TotalPPN != "1210001" || bill.TotalPPh23 != "20000" || bill.NetPayable != "12190001" {
+			t.Errorf("%s: PPN %s, PPh 23 %s, payable %s, want 1210001, 20000 and 12190001",
+				stage, bill.TotalPPN, bill.TotalPPh23, bill.NetPayable)
+		}
+	}
+	check("draft", w.getAPBill(t, draft.ID))
+	submitted := decodeInto[apBill](t, apBills.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
+	check("submitted", submitted)
+	posted := decodeInto[apBill](t, apBills.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version))
+	check("posted", posted)
+	want := "6101 DEBIT IDR@1 10000000=10000000 - Jasa; " +
+		"6101 DEBIT IDR@1 1000000=1000000 - Jasa; " +
+		"1401 DEBIT IDR@1 1210001=1210001 - -; " +
+		"2110 CREDIT IDR@1 20000=20000 - -; " +
+		"2001 CREDIT IDR@1 12190001=12190001 - INV-1; "
+	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != want {
+		t.Errorf("journal lines =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestAnAPBillRefusesAChangedTaxOutOfBounds(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	noPPh := createTaxCode(t, w.srv.URL, w.admin, map[string]any{
+		"code": "PPN10", "name": "PPN 10%", "dpp_numerator": 1, "dpp_denominator": 1, "ppn_rate": "0.1", "pph23_rate": "0",
+	})
+	line := apLine(w.salaries, "Jasa", "1", "1000", &w.ppn)
+
+	res := apBills.create(t, w.srv.URL, w.admin, apBillBody(v, "INV-1", "2026-03-10", "2026-03-10",
+		with(line, map[string]any{"ppn_amount": "-1", "pph23_amount": "1001"}),
+		with(line, map[string]any{"ppn_amount": "1.5", "pph23_amount": "-1"}),
+		with(apLine(w.salaries, "Jasa", "1", "1000", &noPPh), map[string]any{"pph23_amount": "5"}),
+		with(apLine(w.salaries, "Jasa", "1", "1000", nil), map[string]any{"ppn_amount": "5"})))
+
+	want := []string{
+		"lines.0.ppn_amount", "lines.0.pph23_amount", "lines.1.ppn_amount", "lines.1.pph23_amount",
+		"lines.2.pph23_amount", "lines.3.ppn_amount",
+	}
+	slices.Sort(want)
+	if got := res.invalidFields(t); !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v", got, want)
+	}
+}
+
+func TestAnAPBillDeductionReducesWhatIsOwedToTheVendor(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	pph4 := w.pph4Payable(t)
+	retention := createAccount(t, w.srv.URL, w.admin, map[string]any{
+		"code": "1310", "name": "Uang Retensi", "account_type": "ASSET", "is_postable": true, "report_line": "OTHER_CURRENT_ASSETS",
+	})
+	draft := w.createAPBill(t, withDeductions(
+		apBillBody(v, "INV-1", "2026-03-10", "2026-03-10", w.rentLine("Sewa gedung", "10000000")),
+		with(apDeduction(pph4, "PPh 4 ayat (2)", "1000000"), map[string]any{"cost_center_id": w.bpo.ID}),
+		apDeduction(retention, "Retensi", "500000.50")))
+
+	if draft.TotalDeductions != "1500000.5" || draft.NetPayable != "8499999.5" || draft.Total != "10000000" {
+		t.Errorf("deductions %s, payable %s, total %s, want 1500000.5, 8499999.5 and 10000000",
+			draft.TotalDeductions, draft.NetPayable, draft.Total)
+	}
+	if len(draft.Deductions) != 2 || draft.Deductions[0].Account.Code != "2120" || draft.Deductions[0].Amount != "1000000" {
+		t.Errorf("deductions = %+v, want the two in order", draft.Deductions)
+	}
+	want := "6201 DEBIT IDR@1 10000000=10000000 " + w.bpo.Code + " Sewa gedung; " +
+		"2120 CREDIT IDR@1 1000000=1000000 " + w.bpo.Code + " PPh 4 ayat (2); " +
+		"1310 CREDIT IDR@1 500000.5=500000.5 - Retensi; " +
+		"2001 CREDIT IDR@1 8499999.5=8499999.5 - INV-1; "
+	if got := w.postedEntryLines(t, draft); got != want {
+		t.Errorf("journal lines =\n%s\nwant\n%s", got, want)
+	}
+}
+
+func TestAnAPBillRefusesANegativeNetPayableAndPostsNoPayableForZero(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	pph4 := w.pph4Payable(t)
+	body := func(number, deducted string) map[string]any {
+		return withDeductions(apBillBody(v, number, "2026-03-10", "2026-03-10", w.rentLine("Sewa", "1000")),
+			apDeduction(pph4, "Retensi", deducted))
+	}
+	over := w.createAPBill(t, body("INV-1", "1001"))
+	wantRefusal(t, apBills.transition(t, w.srv.URL, w.admin, "submit", over.ID, over.Version),
+		"total: Utang ke Vendor tidak boleh kurang dari 0")
+
+	exact := w.createAPBill(t, body("INV-2", "1000"))
+	want := "6201 DEBIT IDR@1 1000=1000 " + w.bpo.Code + " Sewa; 2120 CREDIT IDR@1 1000=1000 - Retensi; "
+	if got := w.postedEntryLines(t, exact); got != want {
+		t.Errorf("journal lines =\n%s\nwant\n%s", got, want)
+	}
+	if got := w.accountBalance(t, w.payables); got != "0" {
+		t.Errorf("Utang Usaha = %s, want 0", got)
+	}
+}
+
+func TestAnAPBillDeductionRefusesAnAccountItMayNotCredit(t *testing.T) {
+	w := newWorld(t)
+	v := w.pkpVendor(t)
+	const filledBy = ", yang diisi otomatis oleh dokumennya"
+	line := w.rentLine("Sewa", "1000")
+	for _, tc := range []struct {
+		name    string
+		account account
+		want    string
+	}{
+		{"an expense Account", w.salaries, "Akun 6101 harus Akun Aset atau Liabilitas"},
+		{"Utang PPh 23", w.pph23Payable, "Akun 2110 dipetakan ke Utang PPh 23" + filledBy},
+		{"Utang Usaha", w.payables, "Akun 2001 dipetakan ke Utang Usaha" + filledBy},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			draft := w.createAPBill(t, withDeductions(apBillBody(v, "INV "+tc.name, "2026-03-10", "2026-03-10", line),
+				apDeduction(tc.account, "Potongan", "100")))
+
+			res := apBills.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
+
+			wantRefusal(t, res, "deductions.0.account_id: "+tc.want)
+		})
+	}
+
+	unknown := "0198c5a8-0000-7000-8000-000000000000"
+	res := apBills.create(t, w.srv.URL, w.admin, withDeductions(apBillBody(v, "INV-2", "2026-03-10", "2026-03-10", line),
+		map[string]any{"account_id": unknown, "description": " ", "amount": "0", "cost_center_id": unknown},
+		apDeduction(w.payables, "Retensi", "1.001")))
+	want := []string{
+		"deductions.0.account_id", "deductions.0.amount", "deductions.0.cost_center_id", "deductions.0.description",
+		"deductions.1.amount",
+	}
+	if got := res.invalidFields(t); !slices.Equal(got, want) {
+		t.Errorf("invalid fields = %v, want %v", got, want)
+	}
+
+	options := decodeInto[struct {
+		DeductionAccounts []ref `json:"deduction_accounts"`
+	}](t, call(t, http.MethodGet, w.srv.URL+"/api/v1/ap-bills/form-options", nil, w.admin))
+	for _, a := range options.DeductionAccounts {
+		if a.Code == "6101" || a.Code == "6201" || a.Code == "2110" {
+			t.Errorf("deduction accounts offer %s", a.Code)
 		}
 	}
 }

@@ -134,6 +134,10 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
+	deductions, err := billDeductions(ctx, q, id)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
 	currency, err := finance.CurrencyOf(header.CurrencyCode)
 	if err != nil {
 		return finance.DocumentCheck{}, err
@@ -164,7 +168,12 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
-	net := header.Total.Sub(withheld)
+	refusedDeducted, err := c.refusedDeductions(ctx, tx, deductions)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+	refused = append(refused, refusedDeducted...)
+	net := header.Total.Sub(withheld).Sub(header.TotalDeductions)
 	incomplete := false
 	switch {
 	case len(lines) == 0:
@@ -178,7 +187,7 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 		incomplete = true
 	}
 	return finance.DocumentCheck{
-		Journal:           billJournal(header, lines, withheld, net),
+		Journal:           billJournal(header, lines, deductions, withheld, net),
 		Violations:        append(violations, refused...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Vendor.
@@ -188,8 +197,9 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	}, nil
 }
 
-// freeze works out the PPh 23 of each line from the Vendor as it is now and freezes that Vendor and
-// its Payment Term on the DRAFT being submitted. It answers what the bill withholds.
+// freeze works out the PPh 23 of each line the User left to it from the Vendor as it is now and
+// freezes that Vendor and its Payment Term on the DRAFT being submitted. It answers what the bill
+// withholds.
 func (c billChecker) freeze(
 	ctx context.Context, tx pgx.Tx, id uuid.UUID, header store.GetAPBillRow, vendor store.LockVendorToBillRow,
 	lines []store.ListAPBillLinesRow, taxCodes map[uuid.UUID]finance.TaxCodeRef, currency finance.Currency,
@@ -205,6 +215,10 @@ func (c billChecker) freeze(
 	}
 	withheld := decimal.Zero
 	for _, l := range lines {
+		if l.Pph23Overridden {
+			withheld = withheld.Add(l.Pph23Amount)
+			continue
+		}
 		amount := decimal.Zero
 		if l.TaxCodeID != nil {
 			amount = taxCodes[*l.TaxCodeID].ForPayee(vendor.Npwp != nil).EstimatePPh23(l.Amount, currency)
@@ -324,9 +338,52 @@ func (c billChecker) refusedLines(
 	return violations, nil
 }
 
-// postsAmount says whether the line has an amount, and so a line in the bill's journal.
+// refusedDeductions names what a deduction may no longer hold: an Account that is not an asset or
+// liability one or that something else claims. Every deduction has an amount, so the Posting Engine
+// checks the Account and Cost Center of each.
+func (c billChecker) refusedDeductions(
+	ctx context.Context, tx pgx.Tx, deductions []store.ListAPBillDeductionsRow,
+) ([]finance.PostingViolation, error) {
+	accountIDs := make([]uuid.UUID, 0, len(deductions))
+	for _, d := range deductions {
+		accountIDs = append(accountIDs, d.AccountID)
+	}
+	accounts, err := c.finance.LockPostingAccountRefs(ctx, tx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock accounts: %w", err)
+	}
+	holdings, err := c.finance.LockAccountHoldings(ctx, tx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock what the accounts are set aside for: %w", err)
+	}
+	var violations []finance.PostingViolation
+	for i, d := range deductions {
+		account := accounts[d.AccountID]
+		refuse := func(message string) {
+			violations = append(violations, finance.PostingViolation{Field: deductionField(i, "account_id"), Message: message})
+		}
+		if !slices.Contains(deductionAccountTypes, account.Type) {
+			refuse("Akun " + account.Code + " harus Akun Aset atau Liabilitas")
+		}
+		if reason := refusedHolding(holdings[d.AccountID]); reason != "" {
+			refuse("Akun " + account.Code + " " + reason)
+		}
+	}
+	return violations, nil
+}
+
+// lineDebit is what the line's Account is debited by: its amount, with the PPN that cannot be
+// credited.
+func lineDebit(l store.ListAPBillLinesRow) decimal.Decimal {
+	if l.PpnCreditable {
+		return l.Amount
+	}
+	return l.Amount.Add(l.PpnAmount)
+}
+
+// postsAmount says whether the line has a debit, and so a line in the bill's journal.
 func postsAmount(l store.ListAPBillLinesRow) bool {
-	return l.Amount.IsPositive()
+	return lineDebit(l).IsPositive()
 }
 
 // unpostedCostCenter is the Cost Center of a line of no amount; nil for any other line.
@@ -338,19 +395,27 @@ func unpostedCostCenter(l store.ListAPBillLinesRow) *uuid.UUID {
 }
 
 // billJournal is the Journal Entry the bill posts on its posting date (spec #436): Debit each
-// line's Account by its amount, Debit PPN Masukan by the total PPN, Kredit Utang PPh 23 by what is
-// withheld, and Kredit Utang Usaha by what is owed to the Vendor. A line of nothing is left out, and
-// an Account Mapping is asked for only where its line has an amount.
-func billJournal(header store.GetAPBillRow, lines []store.ListAPBillLinesRow, withheld, net decimal.Decimal) finance.JournalRequest {
+// line's Account by its amount and the PPN it cannot credit, Debit PPN Masukan by the PPN it can,
+// Kredit Utang PPh 23 by what is withheld, Kredit the Account of each deduction, and Kredit Utang
+// Usaha by what is owed to the Vendor. A line of nothing is left out, and an Account Mapping is
+// asked for only where its line has an amount.
+func billJournal(
+	header store.GetAPBillRow, lines []store.ListAPBillLinesRow, deductions []store.ListAPBillDeductionsRow,
+	withheld, net decimal.Decimal,
+) finance.JournalRequest {
 	j := finance.JournalRequest{
 		Date: header.PostingDate, DateField: "posting_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 	}
+	credited := decimal.Zero
 	for i, l := range lines {
+		if l.PpnCreditable {
+			credited = credited.Add(l.PpnAmount)
+		}
 		if !postsAmount(l) {
 			continue
 		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: l.AccountID, Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: l.AccountID, Side: finance.JournalSideDebit, AmountTx: lineDebit(l), CostCenterID: l.CostCenterID, Memo: l.Description,
 			Fields: finance.JournalLineFields{Account: finance.LineField(i, "account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}
@@ -359,8 +424,14 @@ func billJournal(header store.GetAPBillRow, lines []store.ListAPBillLinesRow, wi
 			j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: code, Side: side, AmountTx: amount, Memo: memo})
 		}
 	}
-	mapped(finance.AccountMappingPPNIn, finance.JournalSideDebit, header.TotalPpn, "")
+	mapped(finance.AccountMappingPPNIn, finance.JournalSideDebit, credited, "")
 	mapped(finance.AccountMappingPPh23Payable, finance.JournalSideCredit, withheld, "")
+	for i, d := range deductions {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{
+			AccountID: d.AccountID, Side: finance.JournalSideCredit, AmountTx: d.Amount, CostCenterID: d.CostCenterID, Memo: d.Description,
+			Fields: finance.JournalLineFields{Account: deductionField(i, "account_id"), CostCenter: deductionField(i, "cost_center_id")},
+		})
+	}
 	mapped(finance.AccountMappingAPTrade, finance.JournalSideCredit, net, header.VendorBillNumber)
 	return j
 }

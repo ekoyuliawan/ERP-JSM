@@ -87,6 +87,18 @@ func (q *Queries) DeleteAPBill(ctx context.Context, arg DeleteAPBillParams) (int
 	return result.RowsAffected(), nil
 }
 
+const deleteAPBillDeductions = `-- name: DeleteAPBillDeductions :exec
+DELETE FROM prc_ap_bill_deductions d
+USING prc_ap_bills b
+WHERE d.ap_bill_id = b.id AND b.id = $1 AND b.status = 'DRAFT'
+`
+
+// Deductions, like lines, may only be deleted while their bill is a DRAFT (ADR 0003).
+func (q *Queries) DeleteAPBillDeductions(ctx context.Context, apBillID uuid.UUID) error {
+	_, err := q.db.Exec(ctx, deleteAPBillDeductions, apBillID)
+	return err
+}
+
 const deleteAPBillLines = `-- name: DeleteAPBillLines :exec
 DELETE FROM prc_ap_bill_lines l
 USING prc_ap_bills b
@@ -154,7 +166,7 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.notes, b.currency_code, b.exchange_rate,
        b.vendor_name, b.vendor_type, b.vendor_npwp, b.vendor_nitku, b.vendor_is_pkp,
        b.term_id, b.term_net_days, b.term_discount_percent, b.term_discount_days,
-       b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.version,
+       b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.total_deductions, b.version,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
@@ -198,6 +210,7 @@ type GetAPBillRow struct {
 	TotalPpn               decimal.Decimal
 	Total                  decimal.Decimal
 	TotalPph23             decimal.Decimal
+	TotalDeductions        decimal.Decimal
 	Version                int32
 	CreatedAt              time.Time
 	CreatedByUserID        uuid.UUID
@@ -254,6 +267,7 @@ func (q *Queries) GetAPBill(ctx context.Context, id uuid.UUID) (GetAPBillRow, er
 		&i.TotalPpn,
 		&i.Total,
 		&i.TotalPph23,
+		&i.TotalDeductions,
 		&i.Version,
 		&i.CreatedAt,
 		&i.CreatedByUserID,
@@ -275,13 +289,13 @@ func (q *Queries) GetAPBill(ctx context.Context, id uuid.UUID) (GetAPBillRow, er
 
 const insertAPBill = `-- name: InsertAPBill :one
 INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
-                          currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23,
+                          currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ('AP_BILL', $1, $2, $3, $4, $5, $6, $7,
         $8, $9::numeric,
         $10::numeric, $11::numeric, $12::numeric,
-        $13::numeric, $14::numeric,
-        $15, $16, $15, $16)
+        $13::numeric, $14::numeric, $15::numeric,
+        $16, $17, $16, $17)
 RETURNING id
 `
 
@@ -300,6 +314,7 @@ type InsertAPBillParams struct {
 	TotalPpn         decimal.Decimal
 	Total            decimal.Decimal
 	TotalPph23       decimal.Decimal
+	TotalDeductions  decimal.Decimal
 	Now              time.Time
 	By               uuid.UUID
 }
@@ -320,6 +335,7 @@ func (q *Queries) InsertAPBill(ctx context.Context, arg InsertAPBillParams) (uui
 		arg.TotalPpn,
 		arg.Total,
 		arg.TotalPph23,
+		arg.TotalDeductions,
 		arg.Now,
 		arg.By,
 	)
@@ -328,27 +344,57 @@ func (q *Queries) InsertAPBill(ctx context.Context, arg InsertAPBillParams) (uui
 	return id, err
 }
 
-const insertAPBillLine = `-- name: InsertAPBillLine :exec
-INSERT INTO prc_ap_bill_lines (ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id,
-                               dpp_amount, ppn_amount, pph23_amount, cost_center_id)
-VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric,
-        $7::numeric, $8, $9::numeric, $10::numeric,
-        $11::numeric, $12)
+const insertAPBillDeduction = `-- name: InsertAPBillDeduction :exec
+INSERT INTO prc_ap_bill_deductions (ap_bill_id, line_no, description, account_id, amount, cost_center_id)
+VALUES ($1, $2, $3, $4, $5::numeric, $6)
 `
 
-type InsertAPBillLineParams struct {
+type InsertAPBillDeductionParams struct {
 	ApBillID     uuid.UUID
 	LineNo       int32
 	Description  string
 	AccountID    uuid.UUID
-	Quantity     decimal.Decimal
-	UnitPrice    decimal.Decimal
 	Amount       decimal.Decimal
-	TaxCodeID    *uuid.UUID
-	DppAmount    decimal.Decimal
-	PpnAmount    decimal.Decimal
-	Pph23Amount  decimal.Decimal
 	CostCenterID *uuid.UUID
+}
+
+func (q *Queries) InsertAPBillDeduction(ctx context.Context, arg InsertAPBillDeductionParams) error {
+	_, err := q.db.Exec(ctx, insertAPBillDeduction,
+		arg.ApBillID,
+		arg.LineNo,
+		arg.Description,
+		arg.AccountID,
+		arg.Amount,
+		arg.CostCenterID,
+	)
+	return err
+}
+
+const insertAPBillLine = `-- name: InsertAPBillLine :exec
+INSERT INTO prc_ap_bill_lines (ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id,
+                               dpp_amount, ppn_amount, pph23_amount, cost_center_id,
+                               ppn_overridden, pph23_overridden, ppn_creditable)
+VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric,
+        $7::numeric, $8, $9::numeric, $10::numeric,
+        $11::numeric, $12, $13, $14, $15)
+`
+
+type InsertAPBillLineParams struct {
+	ApBillID        uuid.UUID
+	LineNo          int32
+	Description     string
+	AccountID       uuid.UUID
+	Quantity        decimal.Decimal
+	UnitPrice       decimal.Decimal
+	Amount          decimal.Decimal
+	TaxCodeID       *uuid.UUID
+	DppAmount       decimal.Decimal
+	PpnAmount       decimal.Decimal
+	Pph23Amount     decimal.Decimal
+	CostCenterID    *uuid.UUID
+	PpnOverridden   bool
+	Pph23Overridden bool
+	PpnCreditable   bool
 }
 
 func (q *Queries) InsertAPBillLine(ctx context.Context, arg InsertAPBillLineParams) error {
@@ -365,31 +411,80 @@ func (q *Queries) InsertAPBillLine(ctx context.Context, arg InsertAPBillLinePara
 		arg.PpnAmount,
 		arg.Pph23Amount,
 		arg.CostCenterID,
+		arg.PpnOverridden,
+		arg.Pph23Overridden,
+		arg.PpnCreditable,
 	)
 	return err
 }
 
+const listAPBillDeductions = `-- name: ListAPBillDeductions :many
+SELECT ap_bill_id, line_no, description, account_id, amount, cost_center_id
+FROM prc_ap_bill_deductions
+WHERE ap_bill_id = $1
+ORDER BY line_no
+`
+
+type ListAPBillDeductionsRow struct {
+	ApBillID     uuid.UUID
+	LineNo       int32
+	Description  string
+	AccountID    uuid.UUID
+	Amount       decimal.Decimal
+	CostCenterID *uuid.UUID
+}
+
+func (q *Queries) ListAPBillDeductions(ctx context.Context, apBillID uuid.UUID) ([]ListAPBillDeductionsRow, error) {
+	rows, err := q.db.Query(ctx, listAPBillDeductions, apBillID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListAPBillDeductionsRow
+	for rows.Next() {
+		var i ListAPBillDeductionsRow
+		if err := rows.Scan(
+			&i.ApBillID,
+			&i.LineNo,
+			&i.Description,
+			&i.AccountID,
+			&i.Amount,
+			&i.CostCenterID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listAPBillLines = `-- name: ListAPBillLines :many
 SELECT ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id, dpp_amount, ppn_amount,
-       pph23_amount, cost_center_id
+       pph23_amount, cost_center_id, ppn_overridden, pph23_overridden, ppn_creditable
 FROM prc_ap_bill_lines
 WHERE ap_bill_id = $1
 ORDER BY line_no
 `
 
 type ListAPBillLinesRow struct {
-	ApBillID     uuid.UUID
-	LineNo       int32
-	Description  string
-	AccountID    uuid.UUID
-	Quantity     decimal.Decimal
-	UnitPrice    decimal.Decimal
-	Amount       decimal.Decimal
-	TaxCodeID    *uuid.UUID
-	DppAmount    decimal.Decimal
-	PpnAmount    decimal.Decimal
-	Pph23Amount  decimal.Decimal
-	CostCenterID *uuid.UUID
+	ApBillID        uuid.UUID
+	LineNo          int32
+	Description     string
+	AccountID       uuid.UUID
+	Quantity        decimal.Decimal
+	UnitPrice       decimal.Decimal
+	Amount          decimal.Decimal
+	TaxCodeID       *uuid.UUID
+	DppAmount       decimal.Decimal
+	PpnAmount       decimal.Decimal
+	Pph23Amount     decimal.Decimal
+	CostCenterID    *uuid.UUID
+	PpnOverridden   bool
+	Pph23Overridden bool
+	PpnCreditable   bool
 }
 
 func (q *Queries) ListAPBillLines(ctx context.Context, apBillID uuid.UUID) ([]ListAPBillLinesRow, error) {
@@ -414,6 +509,9 @@ func (q *Queries) ListAPBillLines(ctx context.Context, apBillID uuid.UUID) ([]Li
 			&i.PpnAmount,
 			&i.Pph23Amount,
 			&i.CostCenterID,
+			&i.PpnOverridden,
+			&i.Pph23Overridden,
+			&i.PpnCreditable,
 		); err != nil {
 			return nil, err
 		}
@@ -712,7 +810,7 @@ type SetAPBillLinePPh23Params struct {
 	LineNo      int32
 }
 
-// The submit works out PPh 23 again from the Vendor it freezes.
+// The submit works out PPh 23 again from the Vendor it freezes, on the lines the User left to it.
 func (q *Queries) SetAPBillLinePPh23(ctx context.Context, arg SetAPBillLinePPh23Params) error {
 	_, err := q.db.Exec(ctx, setAPBillLinePPh23, arg.Pph23Amount, arg.ApBillID, arg.LineNo)
 	return err
@@ -762,10 +860,11 @@ UPDATE prc_ap_bills SET
     total_ppn          = $9::numeric,
     total              = $10::numeric,
     total_pph23        = $11::numeric,
-    updated_at         = $12,
-    updated_by_user_id = $13,
+    total_deductions   = $12::numeric,
+    updated_at         = $13,
+    updated_by_user_id = $14,
     version            = version + 1
-WHERE id = $14 AND version = $15 AND status = 'DRAFT'
+WHERE id = $15 AND version = $16 AND status = 'DRAFT'
 `
 
 type UpdateAPBillParams struct {
@@ -780,6 +879,7 @@ type UpdateAPBillParams struct {
 	TotalPpn         decimal.Decimal
 	Total            decimal.Decimal
 	TotalPph23       decimal.Decimal
+	TotalDeductions  decimal.Decimal
 	Now              time.Time
 	By               uuid.UUID
 	ID               uuid.UUID
@@ -799,6 +899,7 @@ func (q *Queries) UpdateAPBill(ctx context.Context, arg UpdateAPBillParams) (int
 		arg.TotalPpn,
 		arg.Total,
 		arg.TotalPph23,
+		arg.TotalDeductions,
 		arg.Now,
 		arg.By,
 		arg.ID,

@@ -1076,8 +1076,9 @@ type APBill struct {
 	BillDate openapi_types.Date `json:"bill_date"`
 
 	// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
-	BilledVendor BilledVendor `json:"billed_vendor"`
-	Currency     Currency     `json:"currency"`
+	BilledVendor BilledVendor      `json:"billed_vendor"`
+	Currency     Currency          `json:"currency"`
+	Deductions   []APBillDeduction `json:"deductions"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string             `json:"draft_code"`
@@ -1094,7 +1095,7 @@ type APBill struct {
 	Id           openapi_types.UUID `json:"id"`
 	Lines        []APBillLine       `json:"lines"`
 
-	// NetPayable Utang ke Vendor = Total tagihan - PPh 23
+	// NetPayable Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang
 	NetPayable Decimal4 `json:"net_payable"`
 	Notes      *string  `json:"notes,omitempty"`
 
@@ -1110,6 +1111,9 @@ type APBill struct {
 
 	// Total Total tagihan = Subtotal + Total PPN
 	Total Decimal4 `json:"total"`
+
+	// TotalDeductions Σ Baris pengurang
+	TotalDeductions Decimal4 `json:"total_deductions"`
 
 	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -1133,6 +1137,31 @@ type APBill struct {
 	Version          int           `json:"version"`
 }
 
+// APBillDeduction defines model for APBillDeduction.
+type APBillDeduction struct {
+	Account AccountRef `json:"account"`
+
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount      Decimal4       `json:"amount"`
+	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
+	Description string         `json:"description"`
+	LineNo      int            `json:"line_no"`
+}
+
+// APBillDeductionInput Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2), PPh 21, atau retensi.
+type APBillDeductionInput struct {
+	// AccountId Akun Detail aktif bertipe Aset atau Liabilitas
+	AccountId openapi_types.UUID `json:"account_id"`
+
+	// Amount Lebih dari 0, paling banyak sebanyak desimal mata uang
+	Amount       Decimal4            `json:"amount"`
+	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
+	Description  string              `json:"description"`
+}
+
 // APBillFilterOptions defines model for APBillFilterOptions.
 type APBillFilterOptions struct {
 	// Vendors Semua Vendor, aktif atau tidak, urut kode
@@ -1148,6 +1177,9 @@ type APBillFormOptions struct {
 	CostCenters []CostCenterRef `json:"cost_centers"`
 	Currency    Currency        `json:"currency"`
 
+	// DeductionAccounts Akun yang boleh dikredit baris pengurang (accounts yang bertipe Aset atau Liabilitas), urut kode
+	DeductionAccounts []AccountRef `json:"deduction_accounts"`
+
 	// TaxCodes Kode Pajak aktif, urut kode
 	TaxCodes []InvoiceTaxCode `json:"tax_codes"`
 
@@ -1159,6 +1191,9 @@ type APBillFormOptions struct {
 type APBillInput struct {
 	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
 	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Deductions Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0
+	Deductions *[]APBillDeductionInput `json:"deductions,omitempty"`
 
 	// DueDate Tidak boleh lebih awal dari bill_date
 	DueDate openapi_types.Date `json:"due_date"`
@@ -1192,11 +1227,25 @@ type APBillLine struct {
 	// Pph23Amount PPh 23 yang dipotong dari Vendor atas baris ini
 	Pph23Amount Decimal4 `json:"pph23_amount"`
 
+	// Pph23Computed Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Computed   Decimal4 `json:"pph23_computed"`
+	Pph23Overridden bool     `json:"pph23_overridden"`
+
 	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
 	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// PpnComputed PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
+	PpnComputed   Decimal4 `json:"ppn_computed"`
+	PpnCreditable bool     `json:"ppn_creditable"`
+
+	// PpnOverridden ppn_amount diubah pengguna
+	PpnOverridden bool `json:"ppn_overridden"`
 
 	// Quantity Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -1218,6 +1267,15 @@ type APBillLineInput struct {
 	AccountId    openapi_types.UUID  `json:"account_id"`
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
 	Description  string              `json:"description"`
+
+	// Pph23Amount PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nilai baris, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
+	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
+
+	// PpnAmount PPN yang diubah pengguna mengikuti Faktur Pajak; kosong berarti dihitung dari Kode Pajak. 0 atau lebih, rupiah penuh, hanya pada Kode Pajak bertarif PPN. Sama dengan hitungan berarti tidak diubah.
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
+
+	// PpnCreditable PPN yang tidak dapat dikreditkan menjadi bagian biaya barisnya. Bawaan true.
+	PpnCreditable *bool `json:"ppn_creditable,omitempty"`
 
 	// Quantity Lebih dari 0
 	Quantity Decimal4 `json:"quantity"`
@@ -4331,6 +4389,9 @@ type UnreceivedWithholdingCertificates struct {
 type UpdateAPBillRequest struct {
 	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
 	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Deductions Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0
+	Deductions *[]APBillDeductionInput `json:"deductions,omitempty"`
 
 	// DueDate Tidak boleh lebih awal dari bill_date
 	DueDate openapi_types.Date `json:"due_date"`
