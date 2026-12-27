@@ -309,11 +309,23 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 // Void never pass each other. It refuses too while another Credit Note's Koreksi PPh 23 would be too large without
 // this one (creditNotesBlockingVoid). The invoice is locked first, as posting a Credit Note or payment over it and
 // voiding its payments lock it, before the Bukti Potong: none of them moves what is read here until tx ends.
-func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.DocumentVoid) (finance.VoidCheck, error) {
+func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read credit note: %w", err)
+	}
+	users, err := q.ListCreditUserNumbersOfCreditNote(ctx, &id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
+	}
+	creditViolations := creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)
+	// The Customer is locked before the invoice, as posting a payment does.
+	if len(users) == 0 && header.CreditAmount.Valid {
+		source := voidedSource{customerID: header.CustomerID, code: header.CustomerCode, date: header.DocumentDate, added: header.CreditAmount.Decimal}
+		if creditViolations, err = creditVoidViolations(ctx, q, source, void.Date); err != nil {
+			return finance.VoidCheck{}, err
+		}
 	}
 	if _, err := q.LockSalesInvoicesToSettle(ctx, []uuid.UUID{header.SalesInvoiceID}); err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("lock sales invoice: %w", err)
@@ -329,11 +341,7 @@ func (c creditNoteChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUI
 	if len(numbers) > 0 {
 		violations = append(violations, blockingCorrectionViolation(numbers, "menjadi terlalu besar tanpa Nota Kredit ini"))
 	}
-	users, err := q.ListCreditUserNumbersOfCreditNote(ctx, &id)
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the documents that drew the credit of credit note %s: %w", id, err)
-	}
-	violations = append(violations, creditUsedByOthersViolation("Kredit Pelanggan Nota Kredit ini", users)...)
+	violations = append(violations, creditViolations...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
 		return c.finance.RestoreWithholdingCertificates(ctx, tx, id)
 	}}, nil

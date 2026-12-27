@@ -395,11 +395,13 @@ type LockOpeningCustomersExclusiveRow struct {
 	IsActive bool
 }
 
-// The same Customers, locked so that two Opening Receivables posting an old invoice number of one
-// Customer wait for each other: the second sees the first's rows (GLOSSARY: Opening Receivable).
+// The same Customers, locked so that two documents whose checks read what the other writes wait for
+// each other, the second seeing the first's rows: two Opening Receivables posting an old invoice
+// number of one Customer (GLOSSARY: Opening Receivable), and two documents taking one Customer's
+// credit, a payment or refund posting or a source of credit being voided (GLOSSARY: Customer Credit).
 // In id order, so two posts never wait on each other in a cycle. FOR NO KEY UPDATE conflicts with
 // itself and with FOR SHARE, but not with the FOR KEY SHARE that inserting a document naming the
-// Customer takes, so a Go-Live post never holds up Sales Invoices.
+// Customer takes, so saving a draft is never held up.
 func (q *Queries) LockOpeningCustomersExclusive(ctx context.Context, ids []uuid.UUID) ([]LockOpeningCustomersExclusiveRow, error) {
 	rows, err := q.db.Query(ctx, lockOpeningCustomersExclusive, ids)
 	if err != nil {

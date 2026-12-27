@@ -358,6 +358,25 @@ FROM (
 ) sources
 ORDER BY document_date, posted_at, id;
 
+-- name: ListCustomerCreditTakes :many
+-- What each payment, refund and Credit Note of a Customer, POSTED or VOIDED, takes of the Customer's
+-- credit, net: negative when it adds some. The opposite sign of ListAgingCredits, one row per document
+-- rather than a sum on a date, so the days a voided document still stands can be read off. One
+-- statement, so POSTED and VOIDED are of one snapshot.
+SELECT 'CUSTOMER_PAYMENT'::text AS kind, p.number::text AS number, p.document_date, p.void_date,
+       (COALESCE((SELECT sum(a.cash + a.credit_used) FROM sls_customer_payment_allocations a
+                  WHERE a.customer_payment_id = p.id), 0) - p.cash_received)::numeric AS amount
+FROM sls_customer_payments p
+WHERE p.customer_id = @customer_id AND p.status IN ('POSTED', 'VOIDED')
+UNION ALL
+SELECT 'CUSTOMER_REFUND'::text, r.number::text, r.document_date, r.void_date, r.amount
+FROM sls_customer_refunds r
+WHERE r.customer_id = @customer_id AND r.status IN ('POSTED', 'VOIDED')
+UNION ALL
+SELECT 'CREDIT_NOTE'::text, n.number::text, n.document_date, n.void_date, (-COALESCE(n.credit_amount, 0))::numeric
+FROM sls_credit_notes n
+WHERE n.customer_id = @customer_id AND n.status IN ('POSTED', 'VOIDED');
+
 -- name: ListCreditUses :many
 -- What was drawn of the credit of the given source payments and Credit Notes, by which POSTED payment or
 -- POSTED refund.

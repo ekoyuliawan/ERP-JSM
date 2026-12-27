@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -162,11 +163,12 @@ func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocati
 	return finance.PostingViolation{}, false
 }
 
-// lockedCreditSources is the sources of a Customer's credit as they stand once those with credit left
-// are locked until tx ends, so no other payment draws them and none is voided meanwhile. It locks
-// nothing for a payment that draws no credit. Only the sources dated no later than date are drawable.
-// The sources are read before the lock to pick what to lock and again after it, since the first read
-// may be stale.
+// lockedCreditSources is the sources of a Customer's credit a payment or refund dated date may draw,
+// each locked until tx ends, so no other document draws it and none is voided meanwhile. It locks
+// nothing for a payment that draws no credit. The sources are read before the lock to pick what to
+// lock and again after it, since the first read may be stale. A source that only shows credit left on
+// the second read, because a Void of its user committed in between, is not locked and so not drawable:
+// the document is refused and may be tried again.
 func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.UUID, date time.Time, used decimal.Decimal) ([]CreditSource, error) {
 	if !used.IsPositive() {
 		return nil, nil
@@ -176,12 +178,15 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 		return nil, err
 	}
 	var paymentIDs, creditNoteIDs []uuid.UUID
+	locked := map[uuid.UUID]bool{}
 	for _, source := range candidates {
-		switch {
-		case !source.Available.IsPositive():
-		case source.isCreditNote():
+		if !source.Available.IsPositive() {
+			continue
+		}
+		locked[source.DocumentID] = true
+		if source.isCreditNote() {
 			creditNoteIDs = append(creditNoteIDs, source.DocumentID)
-		default:
+		} else {
 			paymentIDs = append(paymentIDs, source.DocumentID)
 		}
 	}
@@ -192,7 +197,88 @@ func lockedCreditSources(ctx context.Context, q *store.Queries, customerID uuid.
 	if err := q.LockPostedCreditNotes(ctx, creditNoteIDs); err != nil {
 		return nil, fmt.Errorf("lock credit sources: %w", err)
 	}
-	return creditSources(ctx, q, customerID, &date)
+	sources, err := creditSources(ctx, q, customerID, &date)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(sources, func(s CreditSource) bool { return !locked[s.DocumentID] }), nil
+}
+
+// lockCreditCustomer locks the Customer of a document that draws or pays back credit until tx ends and
+// says whether it is active. taking is set at Posting, so that no other document takes the Customer's
+// credit meanwhile: the date rule (creditTake) is of the Customer's credit as a whole, and two
+// documents drawing on different sources would otherwise not see each other.
+func lockCreditCustomer(ctx context.Context, q *store.Queries, customerID uuid.UUID, taking bool) (bool, error) {
+	ids := []uuid.UUID{customerID}
+	if taking {
+		customers, err := q.LockOpeningCustomersExclusive(ctx, ids)
+		if err != nil {
+			return false, fmt.Errorf("lock customer: %w", err)
+		}
+		return len(customers) > 0 && customers[0].IsActive, nil
+	}
+	customers, err := q.LockOpeningCustomersShared(ctx, ids)
+	if err != nil {
+		return false, fmt.Errorf("lock customer: %w", err)
+	}
+	return len(customers) > 0 && customers[0].IsActive, nil
+}
+
+// creditTake is amount taken of the credit of the Customer code by a document, against what every
+// document POSTED or VOIDED takes or adds, for finance.BackdatedViolation: a voided one still stands in
+// the ledger until its void date, so the Customer's credit may not go below zero on any date from the
+// document's on (#462). Read it after the Customer is locked and after the credit sources are read for
+// the last time, or a user being voided could still read as POSTED and go unnamed.
+func creditTake(ctx context.Context, q *store.Queries, customerID uuid.UUID, code string, amount decimal.Decimal) (finance.PendingReduction, error) {
+	rows, err := q.ListCustomerCreditTakes(ctx, customerID)
+	if err != nil {
+		return finance.PendingReduction{}, fmt.Errorf("read what took the customer's credit: %w", err)
+	}
+	take := finance.PendingReduction{Owing: "Kredit Pelanggan " + code, Amount: amount}
+	for _, r := range rows {
+		reduction := paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount)
+		switch finance.JournalSourceType(r.Kind) {
+		case JournalSourceCustomerRefund:
+			reduction.Kind = "Pengembalian Dana Pelanggan"
+		case JournalSourceCreditNote:
+			reduction.Kind = "Nota Kredit"
+		}
+		take.Reductions = append(take.Reductions, reduction)
+	}
+	return take, nil
+}
+
+// voidedSource is a source of credit being voided: its Customer, its date, and added, what it put into
+// the Customer's credit, net.
+type voidedSource struct {
+	customerID uuid.UUID
+	code       string
+	date       time.Time
+	added      decimal.Decimal
+}
+
+// creditVoidViolations refuses the Void of source dated voidDate when taking what it added away from
+// that date on would leave the Customer's credit below zero on some day, because a document that drew
+// it was only voided later. It locks the Customer, so no other document takes the credit meanwhile.
+// Nothing is checked for a source that adds nothing, nor before its own date, which the reversal refuses.
+func creditVoidViolations(ctx context.Context, q *store.Queries, source voidedSource, voidDate time.Time) ([]finance.PostingViolation, error) {
+	if !source.added.IsPositive() || voidDate.Before(source.date) {
+		return nil, nil
+	}
+	if _, err := lockCreditCustomer(ctx, q, source.customerID, true); err != nil {
+		return nil, err
+	}
+	// The source stays among the reductions as what it added, so taking it again takes it away.
+	take, err := creditTake(ctx, q, source.customerID, source.code, source.added)
+	if err != nil {
+		return nil, err
+	}
+	violation, found := finance.BackdatedViolation("tanggal void", voidDate, []finance.PendingReduction{take})
+	if !found {
+		return nil, nil
+	}
+	violation.Code, violation.Field = finance.PostingCustomerCreditUsed, "void_date"
+	return []finance.PostingViolation{violation}, nil
 }
 
 // creditUser is the document that draws Customer Credit: a payment or a refund, never both.
