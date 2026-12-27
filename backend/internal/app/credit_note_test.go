@@ -148,7 +148,7 @@ func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t 
 	const recorded, replacement = "04002600000012345", "04002600000067890"
 	record := func(number string) func() error {
 		return func() error {
-			_, err := in.Sales.RecordTaxInvoice(ctx, in.By(), invoice.ID, sales.TaxInvoiceInput{Number: number, Date: date(time.March, 12)})
+			_, err := in.Sales.RecordTaxInvoice(ctx, in.By(), invoice.ID, finance.TaxInvoiceInput{Number: number, Date: date(time.March, 12)})
 			return err
 		}
 	}

@@ -86,6 +86,7 @@ export const apBills: Schemas['APBillSummary'][] = [
     posting_date: '2026-03-12',
     due_date: '2026-04-09',
     total: '11100000',
+    awaiting_tax_invoice: false,
   },
 ];
 

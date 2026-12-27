@@ -107,6 +107,7 @@ export const permissionGroups = [
         ['ap_bill.read', 'ap_bill.create', 'ap_bill.submit', 'ap_bill.post', 'ap_bill.void'],
         sourceDocument,
       ),
+      row(text.vendorTaxInvoiceNumber, ['vendor_tax_invoice.update'], { nested: true }),
       row(
         nav.vendorPayments,
         [
@@ -232,10 +233,16 @@ export type EveryPermissionPlaced<All extends string = Permission> = [
 
 export const everyPermissionPlaced: EveryPermissionPlaced = true;
 
-/** The read a Role needs beside `permission`; a Faktur Pajak number is kept on its Sales Invoice. */
+/** Where a Faktur Pajak number is kept: the document whose read its Permission needs. */
+const keptOn: Partial<Record<string, string>> = {
+  faktur_pajak: 'sales_invoice',
+  vendor_tax_invoice: 'ap_bill',
+};
+
+/** The read a Role needs beside `permission`. */
 function neededBy(permission: Permission): Permission {
   const [resource = ''] = permission.split('.');
-  return `${resource === 'faktur_pajak' ? 'sales_invoice' : resource}.read` as Permission;
+  return `${keptOn[resource] ?? resource}.read` as Permission;
 }
 
 /**

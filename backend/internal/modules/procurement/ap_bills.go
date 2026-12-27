@@ -44,8 +44,10 @@ type APBillDraft struct {
 	PostingDate      time.Time
 	DueDate          time.Time
 	Notes            string
-	Lines            []APBillLineInput
-	Deductions       []APBillDeductionInput
+	// TaxInvoice is the Vendor's Faktur Pajak; the zero value when the bill holds none yet.
+	TaxInvoice finance.TaxInvoiceInput
+	Lines      []APBillLineInput
+	Deductions []APBillDeductionInput
 }
 
 type APBillLineInput struct {
@@ -90,7 +92,9 @@ type APBill struct {
 	Notes            string
 	Currency         finance.Currency
 	ExchangeRate     decimal.Decimal
-	Lines            []APBillLine
+	// TaxInvoice is the Vendor's Faktur Pajak; nil until it is recorded.
+	TaxInvoice *finance.TaxInvoice
+	Lines      []APBillLine
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, Total (Total tagihan)
 	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, TotalDeductions Σ Deductions, and NetPayable
 	// (Utang ke Vendor) Total less TotalPPh23 and TotalDeductions.
@@ -210,9 +214,14 @@ func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDr
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
 			TotalDeductions:  priced.totalDeductions,
+			TaxInvoiceNumber: core.OptionalText(draft.TaxInvoice.Number),
+			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              s.now(),
 			By:               by,
 		})
+		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
+			return invalidField("tax_invoice_number", taxInvoiceTaken)
+		}
 		if err != nil {
 			return fmt.Errorf("insert ap bill: %w", err)
 		}
@@ -252,9 +261,14 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
 			TotalDeductions:  priced.totalDeductions,
+			TaxInvoiceNumber: core.OptionalText(draft.TaxInvoice.Number),
+			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              w.At,
 			By:               w.By,
 		})
+		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
+			return 0, invalidField("tax_invoice_number", taxInvoiceTaken)
+		}
 		if err != nil || rows != 1 {
 			// The lifecycle reads any row count but one as a version conflict.
 			return rows, err
@@ -410,6 +424,7 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	var violations []core.FieldError
 	out.deductions, out.totalDeductions, violations = priceDeductions(draft.Deductions, refs, currency)
 	fields = append(fields, violations...)
+	fields = append(fields, draftTaxInvoiceViolations(draft, out.totals.TotalPPN, len(fields) == 0)...)
 	if len(fields) > 0 {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}
@@ -615,6 +630,10 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 	if err != nil {
 		return APBill{}, err
 	}
+	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
+	if err != nil {
+		return APBill{}, err
+	}
 	workOutTaxes(lines, billed.NPWP != nil, currency)
 	withheld := row.TotalPph23
 	// A DRAFT withholds what the Vendor's NPWP says now, not what it said when the draft was saved.
@@ -640,6 +659,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		Notes:            db.TextOf(row.Notes),
 		Currency:         currency,
 		ExchangeRate:     row.ExchangeRate,
+		TaxInvoice:       taxInvoice,
 		Lines:            lines,
 		Subtotal:         row.Subtotal,
 		TotalDPP:         row.TotalDpp,
@@ -967,6 +987,9 @@ type APBillFilter struct {
 	PostingDateTo   *time.Time
 	DueDateFrom     *time.Time
 	DueDateTo       *time.Time
+	// TaxInvoiceRecorded keeps the bills whose Faktur Pajak is recorded (true) or still due from
+	// the Vendor (false): POSTED with PPN and none recorded.
+	TaxInvoiceRecorded *bool
 }
 
 // APBillSummary is one row of the AP Bill list.
@@ -982,6 +1005,9 @@ type APBillSummary struct {
 	DueDate          time.Time
 	Currency         finance.Currency
 	Total            decimal.Decimal
+	TaxInvoiceNumber *string
+	// AwaitingTaxInvoice marks the rows the filter TaxInvoiceRecorded = false keeps.
+	AwaitingTaxInvoice bool
 }
 
 // APBillPage is one page of AP Bills; Total counts every match of the filter, not just this page.
@@ -998,11 +1024,12 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 		return APBillPage{}, err
 	}
 	params := store.CountAPBillsParams{
-		VendorID:        filter.VendorID,
-		PostingDateFrom: filter.PostingDateFrom,
-		PostingDateTo:   filter.PostingDateTo,
-		DueDateFrom:     filter.DueDateFrom,
-		DueDateTo:       filter.DueDateTo,
+		VendorID:           filter.VendorID,
+		PostingDateFrom:    filter.PostingDateFrom,
+		PostingDateTo:      filter.PostingDateTo,
+		DueDateFrom:        filter.DueDateFrom,
+		DueDateTo:          filter.DueDateTo,
+		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -1017,14 +1044,15 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListAPBills(ctx, store.ListAPBillsParams{
-			VendorID:        params.VendorID,
-			Status:          params.Status,
-			PostingDateFrom: params.PostingDateFrom,
-			PostingDateTo:   params.PostingDateTo,
-			DueDateFrom:     params.DueDateFrom,
-			DueDateTo:       params.DueDateTo,
-			PageOffset:      page.Offset(),
-			PageSize:        int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			VendorID:           params.VendorID,
+			Status:             params.Status,
+			PostingDateFrom:    params.PostingDateFrom,
+			PostingDateTo:      params.PostingDateTo,
+			DueDateFrom:        params.DueDateFrom,
+			DueDateTo:          params.DueDateTo,
+			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+			PageOffset:         page.Offset(),
+			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list ap bills: %w", err)
@@ -1055,6 +1083,9 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 			DueDate:          row.DueDate,
 			Currency:         currency,
 			Total:            row.Total,
+
+			TaxInvoiceNumber:   row.TaxInvoiceNumber,
+			AwaitingTaxInvoice: row.AwaitingTaxInvoice,
 		})
 	}
 	return APBillPage{Items: items, Total: total}, nil

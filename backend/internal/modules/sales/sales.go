@@ -71,7 +71,7 @@ type Service interface {
 	// holds. It journals nothing and leaves the invoice's Document Status, version and trail as they
 	// are; the User and time are kept on the Faktur Pajak. ErrSalesInvoiceNotFound if none; otherwise a
 	// *core.ValidationError names every field refused, and "status" when the invoice is not POSTED.
-	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in TaxInvoiceInput) (SalesInvoice, error)
+	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (SalesInvoice, error)
 	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer, dropping the frozen Customer.
 	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)

@@ -7,7 +7,6 @@ import {
   type SalesInvoiceFormOptions,
   type SalesInvoiceInput,
   type SalesInvoicePage,
-  type TaxInvoiceInput,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
@@ -15,22 +14,16 @@ import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
 import type { SalesInvoiceSearch } from '../lib/salesInvoiceSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
+import { type TaxInvoiceChange, taxInvoiceListQuery } from '../lib/taxInvoiceForm';
 import { useDocumentChange } from './useSourceDocument';
 
 const keys = queryKeys.salesInvoices;
 
 /** One page of the list, for the document list module. */
 export async function fetchSalesInvoices(search: SalesInvoiceSearch): Promise<SalesInvoicePage> {
-  // The URL keeps the Faktur Pajak filter as text; the endpoint takes it as a boolean.
-  const { tax_invoice_recorded: taxInvoiceRecorded, ...query } = documentListQuery(search);
   return unwrap(
     await api.GET('/api/v1/sales-invoices', {
-      params: {
-        query: {
-          ...query,
-          ...(taxInvoiceRecorded === 'missing' ? { tax_invoice_recorded: false } : {}),
-        },
-      },
+      params: { query: taxInvoiceListQuery(documentListQuery(search)) },
     }),
     'daftar Faktur Penjualan',
   );
@@ -60,10 +53,6 @@ export function useSalesInvoiceFilterOptions() {
     queryFn: fetchFilterOptions,
     retry: false,
   });
-}
-
-export interface TaxInvoiceChange extends TaxInvoiceInput {
-  id: string;
 }
 
 export function useRecordTaxInvoice() {

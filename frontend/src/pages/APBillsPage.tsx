@@ -7,6 +7,7 @@ import {
 } from '../components/DocumentListPage';
 import { amountColumn, refColumn, textColumn } from '../components/listColumns';
 import { RefFilterSelect } from '../components/RefFilterSelect';
+import { taxInvoiceColumn, taxInvoiceFilter } from '../components/TaxInvoiceList';
 import { fetchAPBills, useAPBillFilterOptions } from '../hooks/useAPBills';
 import { type APBillSearch, billDueDateRange, postingDateRange } from '../lib/apBillSearch';
 import type { APBillSummary } from '../lib/api/client';
@@ -52,6 +53,7 @@ const apBillList: DocumentListDeclaration<APBillSummary, APBillSearch> = {
       key: 'due-date',
       render: (_, bill) => formatDate(bill.due_date),
     },
+    taxInvoiceColumn<APBillSummary>(text),
   ],
   amounts: [amountColumn('total', text.totalLabel, (bill) => bill.total)],
   dateRanges: [
@@ -69,6 +71,7 @@ const apBillList: DocumentListDeclaration<APBillSummary, APBillSearch> = {
     },
   ],
   Filters: VendorFilter,
+  LastFilters: taxInvoiceFilter<APBillSearch>(text),
 };
 
 export function APBillsPage() {

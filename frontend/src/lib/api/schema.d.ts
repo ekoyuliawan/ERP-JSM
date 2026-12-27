@@ -283,7 +283,7 @@ export interface paths {
     get: operations['getRole'];
     /**
      * Mengubah nama dan izin Role, dengan optimistic locking
-     * @description Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya (`faktur_pajak.update` membutuhkan `sales_invoice.read`), dan izin atas User dan Role hanya milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku pada permintaan berikutnya dari setiap User yang memakai Role itu.
+     * @description Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya (`faktur_pajak.update` membutuhkan `sales_invoice.read`, `vendor_tax_invoice.update` membutuhkan `ap_bill.read`), dan izin atas User dan Role hanya milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku pada permintaan berikutnya dari setiap User yang memakai Role itu.
      */
     put: operations['updateRole'];
     post?: never;
@@ -1037,6 +1037,26 @@ export interface paths {
      * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan `DOCUMENT_SETTLED` (lihat PostingRejected).
      */
     post: operations['voidAPBill'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/ap-bills/{apBillId}/tax-invoice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Tagihan Vendor POSTED
+     * @description Hanya Tagihan Vendor POSTED ber-PPN yang menerima Faktur Pajak; status lain ditolak 422 pada `status`, tagihan tanpa PPN pada `number` (tagihan VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah dan unik di antara dokumen Pembelian yang tidak VOIDED. Mencatat lagi mengganti nomor dan tanggal sebelumnya. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi tagihan; pelaku dan waktunya tersimpan pada `tax_invoice`.
+     */
+    put: operations['recordAPBillTaxInvoice'];
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3133,6 +3153,7 @@ export interface components {
       | 'cash_transfer.post'
       | 'cash_transfer.void'
       | 'faktur_pajak.update'
+      | 'vendor_tax_invoice.update'
       | 'role.create'
       | 'role.read'
       | 'role.update'
@@ -4032,6 +4053,13 @@ export interface components {
        */
       due_date: string;
       notes?: string;
+      /** @description Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak */
+      tax_invoice_number?: string;
+      /**
+       * Format: date
+       * @description Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+       */
+      tax_invoice_date?: string;
       lines: components['schemas']['APBillLineInput'][];
       /** @description Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0 */
       deductions?: components['schemas']['APBillDeductionInput'][];
@@ -4135,6 +4163,10 @@ export interface components {
       /** Format: date */
       due_date: string;
       currency: components['schemas']['Currency'];
+      /** @description Nomor Faktur Pajak dari Vendor; tidak ada selama belum dicatat */
+      tax_invoice_number?: string;
+      /** @description Tagihan POSTED ber-PPN yang Faktur Pajaknya belum diterima, sama dengan yang dimuat filter `tax_invoice_recorded=false` */
+      awaiting_tax_invoice: boolean;
       /** @description Total tagihan (nilai baris + PPN) */
       total: components['schemas']['Decimal4'];
     };
@@ -4375,6 +4407,7 @@ export interface components {
       /** @description Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang */
       net_payable: components['schemas']['Decimal4'];
       billed_vendor: components['schemas']['BilledVendor'];
+      tax_invoice?: components['schemas']['TaxInvoice'];
       /** @description Sisa dan pembayaran; hanya pada tagihan POSTED */
       settlement?: components['schemas']['APBillSettlement'];
       /** @description Tagihan Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT */
@@ -4561,7 +4594,7 @@ export interface components {
        */
       date: string;
     };
-    /** @description Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan. Catatan pajak, bukan transaksi: tidak ada pada Document Trail dan tidak menaikkan `version` faktur. Tidak ada selama belum dicatat. */
+    /** @description Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat. */
     TaxInvoice: {
       number: string;
       /** Format: date */
@@ -8471,6 +8504,8 @@ export interface operations {
         due_date_from?: string;
         /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
         due_date_to?: string;
+        /** @description `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
       };
       header?: never;
       path?: never;
@@ -8746,6 +8781,37 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  recordAPBillTaxInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaxInvoiceInput'];
+      };
+    };
+    responses: {
+      /** @description Tagihan Vendor beserta Faktur Pajak yang kini tercatat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['APBill'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   returnAPBillToDraft: {

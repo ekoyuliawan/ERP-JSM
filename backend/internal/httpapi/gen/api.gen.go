@@ -566,7 +566,6 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
-	FakturPajakUpdate                  Permission = "faktur_pajak.update"
 	PermissionAPBillCreate             Permission = "ap_bill.create"
 	PermissionAPBillPost               Permission = "ap_bill.post"
 	PermissionAPBillRead               Permission = "ap_bill.read"
@@ -649,9 +648,9 @@ const (
 	PermissionPaymentTermCreate        Permission = "payment_term.create"
 	PermissionPaymentTermRead          Permission = "payment_term.read"
 	PermissionPaymentTermUpdate        Permission = "payment_term.update"
-	PermissionRoleCreate               Permission = "cash_receipt.void"
-	PermissionRoleRead                 Permission = "cash_transfer.create"
-	PermissionRoleUpdate               Permission = "cash_transfer.read"
+	PermissionRoleCreate               Permission = "cash_transfer.create"
+	PermissionRoleRead                 Permission = "cash_transfer.read"
+	PermissionRoleUpdate               Permission = "cash_transfer.submit"
 	PermissionSalesInvoiceCreate       Permission = "sales_invoice.create"
 	PermissionSalesInvoicePost         Permission = "sales_invoice.post"
 	PermissionSalesInvoiceRead         Permission = "sales_invoice.read"
@@ -660,11 +659,12 @@ const (
 	PermissionTaxCodeCreate            Permission = "tax_code.create"
 	PermissionTaxCodeRead              Permission = "tax_code.read"
 	PermissionTaxCodeUpdate            Permission = "tax_code.update"
-	PermissionUserCreate               Permission = "cash_transfer.submit"
-	PermissionUserRead                 Permission = "cash_transfer.post"
-	PermissionUserUpdate               Permission = "cash_transfer.void"
+	PermissionUserCreate               Permission = "cash_transfer.post"
+	PermissionUserRead                 Permission = "cash_transfer.void"
+	PermissionUserUpdate               Permission = "faktur_pajak.update"
 	PermissionVendorCreate             Permission = "vendor.create"
 	PermissionVendorRead               Permission = "vendor.read"
+	PermissionVendorTaxInvoiceUpdate   Permission = "cash_receipt.void"
 	PermissionVendorUpdate             Permission = "vendor.update"
 	RoleCreate                         Permission = "role.create"
 	RoleRead                           Permission = "role.read"
@@ -672,13 +672,12 @@ const (
 	UserCreate                         Permission = "user.create"
 	UserRead                           Permission = "user.read"
 	UserUpdate                         Permission = "user.update"
+	VendorTaxInvoiceUpdate             Permission = "vendor_tax_invoice.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
-	case FakturPajakUpdate:
-		return true
 	case PermissionAPBillCreate:
 		return true
 	case PermissionAPBillPost:
@@ -875,6 +874,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorRead:
 		return true
+	case PermissionVendorTaxInvoiceUpdate:
+		return true
 	case PermissionVendorUpdate:
 		return true
 	case RoleCreate:
@@ -888,6 +889,8 @@ func (e Permission) Valid() bool {
 	case UserRead:
 		return true
 	case UserUpdate:
+		return true
+	case VendorTaxInvoiceUpdate:
 		return true
 	default:
 		return false
@@ -1169,6 +1172,9 @@ type APBill struct {
 	// Subtotal Σ Jumlah baris
 	Subtotal Decimal4 `json:"subtotal"`
 
+	// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
+	TaxInvoice *TaxInvoice `json:"tax_invoice,omitempty"`
+
 	// Total Total tagihan = Subtotal + Total PPN
 	Total Decimal4 `json:"total"`
 
@@ -1262,6 +1268,12 @@ type APBillInput struct {
 
 	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
 	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
 	// VendorBillNumber Nomor tagihan dari Vendor
 	VendorBillNumber string             `json:"vendor_bill_number"`
@@ -1389,11 +1401,13 @@ type APBillSettlement struct {
 
 // APBillSummary defines model for APBillSummary.
 type APBillSummary struct {
-	BillDate  openapi_types.Date `json:"bill_date"`
-	Currency  Currency           `json:"currency"`
-	DraftCode string             `json:"draft_code"`
-	DueDate   openapi_types.Date `json:"due_date"`
-	Id        openapi_types.UUID `json:"id"`
+	// AwaitingTaxInvoice Tagihan POSTED ber-PPN yang Faktur Pajaknya belum diterima, sama dengan yang dimuat filter `tax_invoice_recorded=false`
+	AwaitingTaxInvoice bool               `json:"awaiting_tax_invoice"`
+	BillDate           openapi_types.Date `json:"bill_date"`
+	Currency           Currency           `json:"currency"`
+	DraftCode          string             `json:"draft_code"`
+	DueDate            openapi_types.Date `json:"due_date"`
+	Id                 openapi_types.UUID `json:"id"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number      *string            `json:"number,omitempty"`
@@ -1401,6 +1415,9 @@ type APBillSummary struct {
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor; tidak ada selama belum dicatat
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
 	// Total Total tagihan (nilai baris + PPN)
 	Total            Decimal4  `json:"total"`
@@ -4234,7 +4251,7 @@ type SalesInvoice struct {
 	// Subtotal Σ Jumlah baris
 	Subtotal Decimal4 `json:"subtotal"`
 
-	// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan. Catatan pajak, bukan transaksi: tidak ada pada Document Trail dan tidak menaikkan `version` faktur. Tidak ada selama belum dicatat.
+	// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
 	TaxInvoice *TaxInvoice `json:"tax_invoice,omitempty"`
 
 	// Total Subtotal + Total PPN
@@ -4479,7 +4496,7 @@ type TaxCodeRef struct {
 	Name     string `json:"name"`
 }
 
-// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan. Catatan pajak, bukan transaksi: tidak ada pada Document Trail dan tidak menaikkan `version` faktur. Tidak ada selama belum dicatat.
+// TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
 type TaxInvoice struct {
 	Date       openapi_types.Date `json:"date"`
 	Number     string             `json:"number"`
@@ -4647,6 +4664,12 @@ type UpdateAPBillRequest struct {
 
 	// PostingDate Tanggal pembukuan; tidak lebih awal dari bill_date
 	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, hanya pada tagihan ber-PPN, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
+	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
 	// VendorBillNumber Nomor tagihan dari Vendor
 	VendorBillNumber string             `json:"vendor_bill_number"`
@@ -5618,6 +5641,9 @@ type ListAPBillsParams struct {
 
 	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
 	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
 }
 
 // DeleteAPBillParams defines parameters for DeleteAPBill.
@@ -6266,6 +6292,9 @@ type ReturnAPBillToDraftJSONRequestBody = DocumentTransitionRequest
 // SubmitAPBillJSONRequestBody defines body for SubmitAPBill for application/json ContentType.
 type SubmitAPBillJSONRequestBody = DocumentTransitionRequest
 
+// RecordAPBillTaxInvoiceJSONRequestBody defines body for RecordAPBillTaxInvoice for application/json ContentType.
+type RecordAPBillTaxInvoiceJSONRequestBody = TaxInvoiceInput
+
 // VoidAPBillJSONRequestBody defines body for VoidAPBill for application/json ContentType.
 type VoidAPBillJSONRequestBody = DocumentVoidRequest
 
@@ -6613,6 +6642,9 @@ type ServerInterface interface {
 	// SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
 	// (POST /api/v1/ap-bills/{apBillId}/submit)
 	SubmitAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// RecordAPBillTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Tagihan Vendor POSTED
+	// (PUT /api/v1/ap-bills/{apBillId}/tax-invoice)
+	RecordAPBillTaxInvoice(w http.ResponseWriter, r *http.Request, apBillId APBillId)
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
@@ -7290,6 +7322,12 @@ func (_ Unimplemented) ReturnAPBillToDraft(w http.ResponseWriter, r *http.Reques
 // SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
 // (POST /api/v1/ap-bills/{apBillId}/submit)
 func (_ Unimplemented) SubmitAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordAPBillTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Tagihan Vendor POSTED
+// (PUT /api/v1/ap-bills/{apBillId}/tax-invoice)
+func (_ Unimplemented) RecordAPBillTaxInvoice(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -8698,6 +8736,19 @@ func (siw *ServerInterfaceWrapper) ListAPBills(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAPBills(w, r, params)
 	}))
@@ -8914,6 +8965,32 @@ func (siw *ServerInterfaceWrapper) SubmitAPBill(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SubmitAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordAPBillTaxInvoice operation middleware
+func (siw *ServerInterfaceWrapper) RecordAPBillTaxInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordAPBillTaxInvoice(w, r, apBillId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15477,6 +15554,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/void", wrapper.VoidAPBill)
 	})
 	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/ap-bills/{apBillId}/tax-invoice", wrapper.RecordAPBillTaxInvoice)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/return-to-draft", wrapper.ReturnAPBillToDraft)
 	})
 	r.Group(func(r chi.Router) {
@@ -17269,6 +17349,109 @@ func (response SubmitAPBill422ApplicationProblemPlusJSONResponse) VisitSubmitAPB
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoiceRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+	Body     *RecordAPBillTaxInvoiceJSONRequestBody
+}
+
+type RecordAPBillTaxInvoiceResponseObject interface {
+	VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error
+}
+
+type RecordAPBillTaxInvoice200JSONResponse APBill
+
+func (response RecordAPBillTaxInvoice200JSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoice400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAPBillTaxInvoice400ApplicationProblemPlusJSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoice401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAPBillTaxInvoice401ApplicationProblemPlusJSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoice403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAPBillTaxInvoice403ApplicationProblemPlusJSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAPBillTaxInvoice404ApplicationProblemPlusJSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordAPBillTaxInvoice422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordAPBillTaxInvoice422ApplicationProblemPlusJSONResponse) VisitRecordAPBillTaxInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -35745,6 +35928,9 @@ type StrictServerInterface interface {
 	// SubmitAPBill Mengajukan Tagihan Vendor DRAFT untuk diperiksa
 	// (POST /api/v1/ap-bills/{apBillId}/submit)
 	SubmitAPBill(ctx context.Context, request SubmitAPBillRequestObject) (SubmitAPBillResponseObject, error)
+	// RecordAPBillTaxInvoice Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Vendor pada Tagihan Vendor POSTED
+	// (PUT /api/v1/ap-bills/{apBillId}/tax-invoice)
+	RecordAPBillTaxInvoice(ctx context.Context, request RecordAPBillTaxInvoiceRequestObject) (RecordAPBillTaxInvoiceResponseObject, error)
 	// VoidAPBill Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/ap-bills/{apBillId}/void)
 	VoidAPBill(ctx context.Context, request VoidAPBillRequestObject) (VoidAPBillResponseObject, error)
@@ -36804,6 +36990,39 @@ func (sh *strictHandler) SubmitAPBill(w http.ResponseWriter, r *http.Request, ap
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SubmitAPBillResponseObject); ok {
 		if err := validResponse.VisitSubmitAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordAPBillTaxInvoice operation middleware
+func (sh *strictHandler) RecordAPBillTaxInvoice(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request RecordAPBillTaxInvoiceRequestObject
+
+	request.ApBillId = apBillId
+
+	var body RecordAPBillTaxInvoiceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordAPBillTaxInvoice(ctx, request.(RecordAPBillTaxInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordAPBillTaxInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordAPBillTaxInvoiceResponseObject); ok {
+		if err := validResponse.VisitRecordAPBillTaxInvoiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

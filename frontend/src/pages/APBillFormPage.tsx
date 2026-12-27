@@ -186,6 +186,24 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
           required
         />
       </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_number"
+          label={text.taxInvoiceNumberLabel}
+          extra={text.taxInvoiceFormHelp}
+        />
+      </Col>
+      <Col span={6}>
+        <DateField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_date"
+          label={text.taxInvoiceDateLabel}
+          id="ap-bill-tax-invoice-date"
+        />
+      </Col>
       <Col span={24}>
         <TextField
           control={control}

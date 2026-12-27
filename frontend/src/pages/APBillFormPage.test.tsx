@@ -455,4 +455,60 @@ describe('Form Tagihan Vendor', () => {
     expect(screen.getByText(shared.lineRemoved(1))).toBeInTheDocument();
     expect(removeSecond()).not.toBeInTheDocument();
   });
+
+  it('mengirim Faktur Pajak yang diisi, dan meminta keduanya bila satu diisi', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await user.type(screen.getByLabelText(text.billNumberLabel), 'INV/1');
+    await fillLine(user, '1000000', ppn12);
+    await user.type(screen.getByLabelText(text.taxInvoiceNumberLabel), '040026000000');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.taxInvoiceNumberInvalid)).toBeInTheDocument();
+    expect(screen.getByText(text.taxInvoiceDateRequired)).toBeInTheDocument();
+    expect(bodies).toEqual([]);
+
+    await user.type(screen.getByLabelText(text.taxInvoiceNumberLabel), '12345');
+    await typeDate(user, dateInput(text.taxInvoiceDateLabel), '11/3/2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await expect.poll(() => bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      tax_invoice_number: '04002600000012345',
+      tax_invoice_date: '2026-03-11',
+    });
+  });
+
+  it('membuka Draf dengan Faktur Pajaknya', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveBill(
+        apBill.draft({
+          tax_invoice: {
+            number: '04002600000012345',
+            date: '2026-03-11',
+            recorded_at: '2026-03-11T03:00:00Z',
+            recorded_by: { id: admin.id, email: admin.email, name: admin.name },
+          },
+        }),
+      ),
+    );
+    renderApp(`/purchasing/bills/${apBill.draft().id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(screen.getByLabelText(text.taxInvoiceNumberLabel)).toHaveValue('04002600000012345');
+    expect(dateInput(text.taxInvoiceDateLabel)).toHaveValue('11 Mar 2026');
+  });
 });

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import { taxInvoiceSearchParam } from './taxInvoiceForm';
 
 export const salesInvoiceSearchSchema = documentSearchSchema({
   customer_id: z
@@ -13,7 +14,7 @@ export const salesInvoiceSearchSchema = documentSearchSchema({
   due_date_to: dateBound,
   // `missing` keeps the posted invoices whose Faktur Pajak is not recorded yet. Not `false`: the
   // router would read that text back as a boolean.
-  tax_invoice_recorded: z.enum(['', 'missing']).default('').catch(''),
+  tax_invoice_recorded: taxInvoiceSearchParam,
 });
 
 export type SalesInvoiceSearch = z.infer<typeof salesInvoiceSearchSchema>;

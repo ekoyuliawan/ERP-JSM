@@ -20,7 +20,13 @@ import {
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import {
+  taxInvoiceFact,
+  taxInvoiceRecordedFact,
+  useTaxInvoiceAction,
+} from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
+import { useRecordAPBillTaxInvoice } from '../hooks/useAPBills';
 import type { APBill, APBillDeduction, APBillLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
@@ -76,10 +82,26 @@ const ppnChanged = (line: APBillLine) => compareAmounts(line.ppn_amount, line.pp
 const pph23Changed = (line: APBillLine) =>
   compareAmounts(line.pph23_amount, line.pph23_computed) !== 0;
 
+/** Only a bill with PPN has a Faktur Pajak. */
+const bearsPpn = (bill: APBill) => isPositive(bill.total_ppn);
+
 function useBillActions(bill: APBill): DocumentActions {
+  const record = useRecordAPBillTaxInvoice();
+  const taxInvoice = useTaxInvoiceAction(bill, {
+    permission: 'vendor_tax_invoice.update',
+    text,
+    record,
+    takes: bearsPpn(bill),
+  });
   return {
-    more: [],
-    buttons: <CreateVendorPaymentButton bill={bill} />,
+    more: taxInvoice.more,
+    buttons: (
+      <>
+        {taxInvoice.button}
+        <CreateVendorPaymentButton bill={bill} />
+      </>
+    ),
+    dialogs: taxInvoice.dialog,
     voidBlock: paidVoidBlock(bill),
   };
 }
@@ -187,6 +209,9 @@ function BillSheet({ bill }: { bill: APBill }) {
       value: paymentTermName(vendor.payment_term, text),
     },
     ...closingFacts(text, apBills.label, bill),
+    ...(bill.tax_invoice !== undefined || (bill.status === 'POSTED' && bearsPpn(bill))
+      ? [taxInvoiceFact(text, bill.tax_invoice), taxInvoiceRecordedFact(text, bill.tax_invoice)]
+      : []),
   ];
   return (
     <>

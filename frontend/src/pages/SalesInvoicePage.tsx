@@ -24,12 +24,13 @@ import {
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
-import { TaxInvoiceButton, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
+import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { hasLeftToCancel } from '../lib/creditNoteForm';
-import { daysBetween, formatDate, formatDateTime, today } from '../lib/dates';
+import { daysBetween, formatDate, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
+import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
 import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
@@ -86,22 +87,23 @@ export function SalesInvoicePage() {
 }
 
 function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
-  const taxInvoice = useTaxInvoiceAction(invoice);
+  const record = useRecordTaxInvoice();
+  const taxInvoice = useTaxInvoiceAction(invoice, {
+    permission: 'faktur_pajak.update',
+    text,
+    record,
+  });
   const creditNote = useCreditNoteAction(invoice);
   const copy = useCopyInvoiceAction(invoice);
-  // Recording it is the tax staff's own next step; replacing it is rare.
-  const unrecorded = invoice.tax_invoice === undefined;
   return {
     more: [
-      ...(taxInvoice.offered && !unrecorded
-        ? [{ key: 'tax-invoice', label: text.recordTaxInvoice, onSelect: taxInvoice.ask }]
-        : []),
+      ...taxInvoice.more,
       ...(creditNote === undefined ? [] : [creditNote]),
       ...(copy === undefined ? [] : [copy]),
     ],
     buttons: (
       <>
-        {taxInvoice.offered && unrecorded && <TaxInvoiceButton onClick={taxInvoice.ask} />}
+        {taxInvoice.button}
         {isPrintable(invoice) && (
           <PrintLink
             to="/print/sales/invoices/$salesInvoiceId"
@@ -214,16 +216,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
     },
     { label: text.customerReferenceLabel, value: invoice.customer_reference },
     ...closingFacts(text, salesInvoices.label, invoice),
-    {
-      label: text.taxInvoiceRecordedLabel,
-      value:
-        invoice.tax_invoice === undefined
-          ? undefined
-          : text.taxInvoiceRecordedBy(
-              formatDateTime(invoice.tax_invoice.recorded_at),
-              invoice.tax_invoice.recorded_by.name,
-            ),
-    },
+    taxInvoiceRecordedFact(text, invoice.tax_invoice),
   ];
   return (
     <>

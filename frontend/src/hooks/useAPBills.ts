@@ -13,11 +13,16 @@ import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
+import { apBills } from '../lib/sourceDocuments';
+import { type TaxInvoiceChange, taxInvoiceListQuery } from '../lib/taxInvoiceForm';
+import { useDocumentChange } from './useSourceDocument';
 
 /** One page of the list, for the document list module. */
 export async function fetchAPBills(search: APBillSearch): Promise<APBillPage> {
   return unwrap(
-    await api.GET('/api/v1/ap-bills', { params: { query: documentListQuery(search) } }),
+    await api.GET('/api/v1/ap-bills', {
+      params: { query: taxInvoiceListQuery(documentListQuery(search)) },
+    }),
     'daftar Tagihan Vendor',
   );
 }
@@ -32,6 +37,18 @@ export function useAPBillFilterOptions() {
     queryFn: fetchFilterOptions,
     retry: false,
   });
+}
+
+export function useRecordAPBillTaxInvoice() {
+  return useDocumentChange(apBills, async ({ id, ...body }: TaxInvoiceChange) =>
+    unwrap(
+      await api.PUT('/api/v1/ap-bills/{apBillId}/tax-invoice', {
+        params: { path: { apBillId: id } },
+        body,
+      }),
+      'catat Faktur Pajak',
+    ),
+  );
 }
 
 /** The form endpoints of Tagihan Vendor, for the document form module. */
