@@ -1,9 +1,9 @@
 import { Link } from '@tanstack/react-router';
 import { Typography } from 'antd';
 
-import { useReceivablesAging } from '../hooks/useReports';
+import { usePayablesAging, useReceivablesAging } from '../hooks/useReports';
 import { ageGroups, creditDeduction } from '../lib/aging';
-import type { ReceivablesAging } from '../lib/api/client';
+import type { AgingAmounts, Currency } from '../lib/api/client';
 import { formatDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount, isPositive, sumAmounts, wholePercentOf } from '../lib/money';
@@ -13,32 +13,83 @@ import { HomeSection } from './HomeSection';
 import { LoadedData } from './LoadedContent';
 
 const text = messages.home;
-const aged = messages.receivablesAging;
-// The report opens as of today, the date these figures are of.
-const report = '/sales/receivables-aging';
 
-/** Umur Piutang as of today: what is owed by age, the late groups under their own heading. */
-export function AgingSummary() {
+/** What the report of a side holds on a date: what is owed by age, a credit to deduct, and the rest. */
+interface Aged {
+  asOf: string;
+  currency: Currency;
+  buckets: AgingAmounts;
+  credit?: string;
+  balance: string;
+}
+
+/** Where a summary leads, and what it calls itself and its rows. */
+interface Summary {
+  report: '/sales/receivables-aging' | '/purchasing/payables-aging';
+  title: string;
+  empty: string;
+  creditLabel?: string;
+}
+
+/** Umur Piutang as of today. */
+export function ReceivablesSummary() {
+  // The report opens as of today, the date these figures are of.
   const query = useReceivablesAging({ as_of: today() });
+  const summary: Summary = {
+    report: '/sales/receivables-aging',
+    title: text.aging,
+    empty: text.noReceivables,
+    creditLabel: messages.receivablesAging.creditLabel,
+  };
   return (
-    <HomeSection title={text.aging} more={<Link to={report}>{text.openAging}</Link>}>
+    <HomeSection title={summary.title} more={<Link to={summary.report}>{text.openAging}</Link>}>
       <LoadedData message={text.agingLoadFailed} query={query}>
-        {(report) => <Figures report={report} />}
+        {({ as_of, currency, totals }) => (
+          <Figures summary={summary} aged={{ asOf: as_of, currency, ...totals }} />
+        )}
       </LoadedData>
     </HomeSection>
   );
 }
 
-function Figures({ report: { as_of, currency, totals } }: { report: ReceivablesAging }) {
-  const { buckets, credit, balance } = totals;
-  const [current, ...late] = ageGroups.map(({ key, title }) => ({
+/** Umur Utang as of today. */
+export function PayablesSummary() {
+  const query = usePayablesAging({ as_of: today() });
+  const summary: Summary = {
+    report: '/purchasing/payables-aging',
+    title: text.payables,
+    empty: text.noPayables,
+  };
+  return (
+    <HomeSection title={summary.title} more={<Link to={summary.report}>{text.openAging}</Link>}>
+      <LoadedData message={text.payablesLoadFailed} query={query}>
+        {({ as_of, currency, totals }) => (
+          <Figures
+            summary={summary}
+            aged={{ asOf: as_of, currency, buckets: totals, balance: totals.total }}
+          />
+        )}
+      </LoadedData>
+    </HomeSection>
+  );
+}
+
+/** What is owed by age, the late groups under their own heading. */
+function Figures({
+  summary: { report, title, empty, creditLabel },
+  aged: { asOf, currency, buckets, credit, balance },
+}: {
+  summary: Summary;
+  aged: Aged;
+}) {
+  const [current, ...late] = ageGroups.map(({ key, title: label }) => ({
     key,
-    label: title,
+    label,
     value: buckets[key],
   }));
   const deduction = creditDeduction(credit);
   if (!isPositive(buckets.total) && deduction === null) {
-    return <Typography.Paragraph type="secondary">{text.noReceivables}</Typography.Paragraph>;
+    return <Typography.Paragraph type="secondary">{empty}</Typography.Paragraph>;
   }
   const figure = (value: string) => (
     <td className={styles.number}>
@@ -67,12 +118,12 @@ function Figures({ report: { as_of, currency, totals } }: { report: ReceivablesA
   return (
     <>
       <p className={styles.total}>
-        <span className={styles.totalLabel}>{text.agingAsOf(formatDate(as_of))}</span>
+        <span className={styles.totalLabel}>{text.agingAsOf(formatDate(asOf))}</span>
         <Link to={report} className={styles.figure}>
           <Amount shown={formatStatementAmount(balance, currency.minor_unit)} />
         </Link>
       </p>
-      <table className={styles.ages} aria-label={text.aging}>
+      <table className={styles.ages} aria-label={title}>
         <tbody>{current !== undefined && row({ ...current, bar: true })}</tbody>
         <tbody className={styles.late}>
           <tr>
@@ -86,7 +137,7 @@ function Figures({ report: { as_of, currency, totals } }: { report: ReceivablesA
         </tbody>
         {deduction !== null && (
           <tbody className={styles.credit}>
-            {row({ label: aged.creditLabel, value: deduction, bar: false })}
+            {row({ label: creditLabel ?? '', value: deduction, bar: false })}
           </tbody>
         )}
       </table>

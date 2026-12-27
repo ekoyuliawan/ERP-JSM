@@ -156,19 +156,19 @@ export const balanceSheetSearchDefaults: BalanceSheetSearch = { as_of: '', compa
 
 export type BalanceSheetQuery = operations['getBalanceSheet']['parameters']['query'];
 
-export const receivablesAgingSearchSchema = z.object({ as_of: dateBound });
+/** Umur Piutang and Umur Utang are asked for by the date their ages are counted to. */
+export const agingSearchSchema = z.object({ as_of: dateBound });
 
-export type ReceivablesAgingSearch = z.infer<typeof receivablesAgingSearchSchema>;
+export type AgingSearch = z.infer<typeof agingSearchSchema>;
 
-export const receivablesAgingSearchDefaults: ReceivablesAgingSearch = { as_of: '' };
+export const agingSearchDefaults: AgingSearch = { as_of: '' };
 
 export type ReceivablesAgingQuery = operations['getReceivablesAging']['parameters']['query'];
 
-/** Umur Piutang's date is the one in the URL, or else today in the User's own calendar. */
-export function receivablesAgingQuery(
-  search: ReceivablesAgingSearch,
-  today: Date,
-): ReceivablesAgingQuery {
+export type PayablesAgingQuery = operations['getPayablesAging']['parameters']['query'];
+
+/** An aging report's date is the one in the URL, or else today in the User's own calendar. */
+export function agingQuery(search: AgingSearch, today: Date): ReceivablesAgingQuery {
   return { as_of: asOfOrToday(search.as_of, today) };
 }
 

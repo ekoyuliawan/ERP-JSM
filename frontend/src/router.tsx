@@ -67,8 +67,8 @@ import { loginSearchSchema } from './lib/redirect';
 import {
   balanceSheetSearchDefaults,
   balanceSheetSearchSchema,
-  receivablesAgingSearchDefaults,
-  receivablesAgingSearchSchema,
+  agingSearchDefaults,
+  agingSearchSchema,
   generalLedgerSearchDefaults,
   generalLedgerSearchSchema,
   profitAndLossSearchDefaults,
@@ -79,6 +79,8 @@ import {
 import { AccountMappingsPage } from './pages/AccountMappingsPage';
 import { BalanceSheetPage } from './pages/BalanceSheetPage';
 import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
+import { PayablesAgingPage } from './pages/PayablesAgingPage';
+import { PayablesAgingPrintPage } from './pages/PayablesAgingPrintPage';
 import { ReceivablesAgingPage } from './pages/ReceivablesAgingPage';
 import { ReceivablesAgingPrintPage } from './pages/ReceivablesAgingPrintPage';
 import { BankReconciliationPage } from './pages/BankReconciliationPage';
@@ -695,9 +697,17 @@ const balanceSheetRoute = createRoute({
 const receivablesAgingRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/receivables-aging',
-  validateSearch: receivablesAgingSearchSchema,
-  search: { middlewares: [stripSearchParams(receivablesAgingSearchDefaults)] },
+  validateSearch: agingSearchSchema,
+  search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
   component: ReceivablesAgingPage,
+});
+
+const payablesAgingRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/payables-aging',
+  validateSearch: agingSearchSchema,
+  search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
+  component: PayablesAgingPage,
 });
 
 const profitAndLossRoute = createRoute({
@@ -751,9 +761,17 @@ const balanceSheetPrintRoute = createRoute({
 const receivablesAgingPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/receivables-aging',
-  validateSearch: receivablesAgingSearchSchema,
-  search: { middlewares: [stripSearchParams(receivablesAgingSearchDefaults)] },
+  validateSearch: agingSearchSchema,
+  search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
   component: ReceivablesAgingPrintPage,
+});
+
+const payablesAgingPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/purchasing/payables-aging',
+  validateSearch: agingSearchSchema,
+  search: { middlewares: [stripSearchParams(agingSearchDefaults)] },
+  component: PayablesAgingPrintPage,
 });
 
 const unreceivedWithholdingCertificatesPrintRoute = createRoute({
@@ -813,6 +831,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     receivablesAgingPrintRoute,
+    payablesAgingPrintRoute,
     unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
@@ -901,6 +920,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossRoute,
     balanceSheetRoute,
     receivablesAgingRoute,
+    payablesAgingRoute,
   ]),
 ]);
 

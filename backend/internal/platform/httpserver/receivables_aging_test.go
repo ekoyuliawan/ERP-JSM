@@ -266,34 +266,44 @@ func TestReceivablesAgingExportsToExcelWithOneRowPerOpenInvoiceAndALabelledCredi
 	}
 }
 
-func TestReceivablesAgingIsOpenToThoseWhoReadFinancialReportsOrCustomerPaymentsAndNoOneElse(t *testing.T) {
-	w := newWorld(t)
-	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"financial_report.read"}})
-	grantUser(t, w.Pool, "kasir@jsm.co.id", map[string][]string{"Pembaca Penerimaan": {"customer_payment.read"}})
-	grantUser(t, w.Pool, "auditor@jsm.co.id", map[string][]string{"Pembaca Jurnal": {"journal_entry.read"}})
+// reportAccess is a User of one Permission and the status a report answers them; a who without a cookie
+// sends no session.
+type reportAccess struct {
+	who    string
+	cookie *http.Cookie
+	status int
+}
 
-	for _, tc := range []struct {
-		who    string
-		cookie *http.Cookie
-		status int
-	}{
-		{"financial_report.read", loginAs(t, w.srv.URL, "akuntan@jsm.co.id"), http.StatusOK},
-		{"customer_payment.read", loginAs(t, w.srv.URL, "kasir@jsm.co.id"), http.StatusOK},
-		{"journal_entry.read alone", loginAs(t, w.srv.URL, "auditor@jsm.co.id"), http.StatusForbidden},
-		{"no session", nil, http.StatusUnauthorized},
-	} {
-		for _, path := range []string{"receivables-aging?as_of=2026-06-30", "receivables-aging/export?as_of=2026-06-30"} {
+// requireReportAccess fails for each of paths of the reports that answers a case otherwise than it says.
+func requireReportAccess(t *testing.T, baseURL string, paths []string, cases []reportAccess) {
+	t.Helper()
+	for _, tc := range cases {
+		for _, path := range paths {
 			var res response
 			if tc.cookie == nil {
-				res = call(t, http.MethodGet, w.srv.URL+"/api/v1/reports/"+path, nil)
+				res = call(t, http.MethodGet, baseURL+"/api/v1/reports/"+path, nil)
 			} else {
-				res = getReport(t, w.srv.URL, tc.cookie, path)
+				res = getReport(t, baseURL, tc.cookie, path)
 			}
 			if res.status != tc.status {
 				t.Errorf("%s with %s: status %d body %s, want %d", path, tc.who, res.status, res.body, tc.status)
 			}
 		}
 	}
+}
+
+func TestReceivablesAgingIsOpenToThoseWhoReadFinancialReportsOrCustomerPaymentsAndNoOneElse(t *testing.T) {
+	w := newWorld(t)
+	grantUser(t, w.Pool, "akuntan@jsm.co.id", map[string][]string{"Pembaca Laporan": {"financial_report.read"}})
+	grantUser(t, w.Pool, "kasir@jsm.co.id", map[string][]string{"Pembaca Penerimaan": {"customer_payment.read"}})
+	grantUser(t, w.Pool, "auditor@jsm.co.id", map[string][]string{"Pembaca Jurnal": {"journal_entry.read"}})
+
+	requireReportAccess(t, w.srv.URL, []string{"receivables-aging?as_of=2026-06-30", "receivables-aging/export?as_of=2026-06-30"}, []reportAccess{
+		{"financial_report.read", loginAs(t, w.srv.URL, "akuntan@jsm.co.id"), http.StatusOK},
+		{"customer_payment.read", loginAs(t, w.srv.URL, "kasir@jsm.co.id"), http.StatusOK},
+		{"journal_entry.read alone", loginAs(t, w.srv.URL, "auditor@jsm.co.id"), http.StatusForbidden},
+		{"no session", nil, http.StatusUnauthorized},
+	})
 }
 
 func TestReceivablesAgingNeedsAnAsOfDate(t *testing.T) {

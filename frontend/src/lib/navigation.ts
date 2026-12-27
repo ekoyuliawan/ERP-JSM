@@ -4,7 +4,7 @@ import { linkOptions } from '@tanstack/react-router';
 
 import type { Me, Permission } from './api/client';
 import { messages } from './messages';
-import { can, canAny, receivablesAgingPermissions } from './permissions';
+import { can, canAny, payablesAgingPermissions, receivablesAgingPermissions } from './permissions';
 import {
   apBills,
   vendorDeposits,
@@ -188,6 +188,12 @@ export const navModules: readonly NavModule[] = [
         nav.receivablesAging,
         linkOptions({ to: '/sales/receivables-aging' }),
         ...receivablesAgingPermissions,
+      ),
+      page(
+        'document',
+        nav.payablesAging,
+        linkOptions({ to: '/purchasing/payables-aging' }),
+        ...payablesAgingPermissions,
       ),
     ],
   },

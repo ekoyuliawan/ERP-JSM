@@ -165,6 +165,18 @@ const vendorBillText = {
   taxInvoiceMissingLabel: 'Faktur Pajak belum diterima',
 };
 
+/** The columns Umur Piutang and Umur Utang share. */
+const agingColumns = {
+  dueDateLabel: 'Jatuh tempo',
+  daysOverdueLabel: 'Hari lewat',
+  current: 'Belum jatuh tempo',
+  days1To30: '1–30 hari',
+  days31To60: '31–60 hari',
+  days61To90: '61–90 hari',
+  over90: '> 90 hari',
+  amountLabel: 'Jumlah',
+};
+
 export const messages = {
   appName,
   auth: {
@@ -472,6 +484,7 @@ export const messages = {
     profitAndLoss: 'Laporan Laba Rugi',
     balanceSheet: 'Neraca',
     receivablesAging: 'Umur Piutang',
+    payablesAging: 'Umur Utang',
     chartOfAccounts: 'Bagan Akun',
     costCenters: 'Pusat Biaya',
     taxCodes: 'Kode Pajak',
@@ -553,18 +566,20 @@ export const messages = {
     title: 'Umur Piutang',
     customerOrInvoiceLabel: 'Pelanggan / Faktur',
     invoiceDateLabel: 'Tanggal faktur',
-    dueDateLabel: 'Jatuh tempo',
-    daysOverdueLabel: 'Hari lewat',
-    current: 'Belum jatuh tempo',
-    days1To30: '1–30 hari',
-    days31To60: '31–60 hari',
-    days61To90: '61–90 hari',
-    over90: '> 90 hari',
-    amountLabel: 'Jumlah',
+    ...agingColumns,
     creditLabel: 'Kredit Pelanggan',
     customerTotal: (code: string) => `Total ${code}`,
     empty: 'Tidak ada piutang maupun Kredit Pelanggan pada tanggal ini.',
     note: 'Jumlah tiap Pelanggan sudah dikurangi Kredit Pelanggan; total semua Pelanggan sama dengan saldo Akun Piutang Usaha di Buku Besar pada tanggal ini.',
+  },
+  payablesAging: {
+    title: 'Umur Utang',
+    vendorOrBillLabel: 'Vendor / Tagihan',
+    billDateLabel: 'Tanggal tagihan',
+    ...agingColumns,
+    vendorTotal: (code: string) => `Total ${code}`,
+    empty: 'Tidak ada utang pada tanggal ini.',
+    note: 'Total semua Vendor sama dengan saldo Akun Utang Usaha di Buku Besar pada tanggal ini.',
   },
   forbidden: {
     title: '403',
@@ -2241,6 +2256,9 @@ export const messages = {
     overdue: 'Lewat jatuh tempo',
     noReceivables: 'Tidak ada piutang terbuka.',
     agingLoadFailed: 'Umur Piutang gagal dimuat. Coba lagi beberapa saat lagi.',
+    payables: 'Umur Utang',
+    noPayables: 'Tidak ada utang terbuka.',
+    payablesLoadFailed: 'Umur Utang gagal dimuat. Coba lagi beberapa saat lagi.',
     pages: 'Halaman yang bisa Anda buka',
   },
   health: {

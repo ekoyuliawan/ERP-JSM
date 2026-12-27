@@ -1632,12 +1632,42 @@ type AgingAmounts struct {
 	Total Decimal4 `json:"total"`
 }
 
-// AgingBucket Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+// AgingBill Satu tagihan terbuka dengan sisanya pada tanggal laporan
+type AgingBill struct {
+	BillDate openapi_types.Date `json:"bill_date"`
+
+	// Bucket Kelompok umur sebuah faktur atau tagihan terbuka menurut hari lewat jatuh tempo
+	Bucket AgingBucket `json:"bucket"`
+
+	// DaysOverdue Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo
+	DaysOverdue int                `json:"days_overdue"`
+	DueDate     openapi_types.Date `json:"due_date"`
+
+	// Id Id Tagihan Vendor atau Uang Muka Vendor, atau id baris Saldo Awal Utang
+	Id openapi_types.UUID `json:"id"`
+
+	// Kind Jenis tagihan terbuka yang dilunasi sebuah alokasi
+	Kind BillKind `json:"kind"`
+
+	// Number Nomor resmi Tagihan Vendor atau Uang Muka Vendor, atau nomor Saldo Awal Utang tagihan lama
+	Number string `json:"number"`
+
+	// Outstanding Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Outstanding Decimal4 `json:"outstanding"`
+
+	// VendorBillNumber Nomor tagihan dari Vendor
+	VendorBillNumber string `json:"vendor_bill_number"`
+}
+
+// AgingBucket Kelompok umur sebuah faktur atau tagihan terbuka menurut hari lewat jatuh tempo
 type AgingBucket string
 
 // AgingInvoice Satu faktur terbuka dengan sisanya pada tanggal laporan
 type AgingInvoice struct {
-	// Bucket Kelompok umur sebuah faktur terbuka menurut hari lewat jatuh tempo
+	// Bucket Kelompok umur sebuah faktur atau tagihan terbuka menurut hari lewat jatuh tempo
 	Bucket AgingBucket `json:"bucket"`
 
 	// DaysOverdue Hari dari jatuh tempo sampai tanggal laporan; 0 selama belum lewat jatuh tempo
@@ -4014,6 +4044,23 @@ type OpeningReceivableSummary struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
+}
+
+// PayablesAging defines model for PayablesAging.
+type PayablesAging struct {
+	AsOf     openapi_types.Date `json:"as_of"`
+	Currency Currency           `json:"currency"`
+	Totals   AgingAmounts       `json:"totals"`
+
+	// Vendors Vendor yang masih berutang tagihan, menurut kode
+	Vendors []PayablesAgingVendor `json:"vendors"`
+}
+
+// PayablesAgingVendor defines model for PayablesAgingVendor.
+type PayablesAgingVendor struct {
+	Bills   []AgingBill  `json:"bills"`
+	Buckets AgingAmounts `json:"buckets"`
+	Vendor  VendorRef    `json:"vendor"`
 }
 
 // PaymentBillRef Tagihan yang dilunasi sebuah alokasi, sebagaimana tagihan itu menyebut dirinya
@@ -6475,6 +6522,18 @@ type ExportGeneralLedgerParams struct {
 	CostCenterId *openapi_types.UUID `form:"cost_center_id,omitempty" json:"cost_center_id,omitempty"`
 }
 
+// GetPayablesAgingParams defines parameters for GetPayablesAging.
+type GetPayablesAgingParams struct {
+	// AsOf Tanggal sisa dan umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
+// ExportPayablesAgingParams defines parameters for ExportPayablesAging.
+type ExportPayablesAgingParams struct {
+	// AsOf Tanggal sisa dan umur dihitung
+	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
+}
+
 // GetProfitAndLossParams defines parameters for GetProfitAndLoss.
 type GetProfitAndLossParams struct {
 	// DateFrom Tanggal awal laporan (inklusif)
@@ -7592,6 +7651,12 @@ type ServerInterface interface {
 	// GetGeneralLedgerOptions Pilihan filter Buku Besar dan laporan keuangan (Akun leaf dan Pusat Biaya)
 	// (GET /api/v1/reports/general-ledger/options)
 	GetGeneralLedgerOptions(w http.ResponseWriter, r *http.Request)
+	// GetPayablesAging Umur Utang per tanggal, per Vendor dan per tagihan terbuka
+	// (GET /api/v1/reports/payables-aging)
+	GetPayablesAging(w http.ResponseWriter, r *http.Request, params GetPayablesAgingParams)
+	// ExportPayablesAging Umur Utang sebagai file Excel
+	// (GET /api/v1/reports/payables-aging/export)
+	ExportPayablesAging(w http.ResponseWriter, r *http.Request, params ExportPayablesAgingParams)
 	// GetProfitAndLoss Laporan Laba Rugi berdasarkan fungsi untuk rentang tanggal
 	// (GET /api/v1/reports/profit-and-loss)
 	GetProfitAndLoss(w http.ResponseWriter, r *http.Request, params GetProfitAndLossParams)
@@ -8752,6 +8817,18 @@ func (_ Unimplemented) ExportGeneralLedger(w http.ResponseWriter, r *http.Reques
 // GetGeneralLedgerOptions Pilihan filter Buku Besar dan laporan keuangan (Akun leaf dan Pusat Biaya)
 // (GET /api/v1/reports/general-ledger/options)
 func (_ Unimplemented) GetGeneralLedgerOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetPayablesAging Umur Utang per tanggal, per Vendor dan per tagihan terbuka
+// (GET /api/v1/reports/payables-aging)
+func (_ Unimplemented) GetPayablesAging(w http.ResponseWriter, r *http.Request, params GetPayablesAgingParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportPayablesAging Umur Utang sebagai file Excel
+// (GET /api/v1/reports/payables-aging/export)
+func (_ Unimplemented) ExportPayablesAging(w http.ResponseWriter, r *http.Request, params ExportPayablesAgingParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14094,6 +14171,72 @@ func (siw *ServerInterfaceWrapper) GetGeneralLedgerOptions(w http.ResponseWriter
 	handler.ServeHTTP(w, r)
 }
 
+// GetPayablesAging operation middleware
+func (siw *ServerInterfaceWrapper) GetPayablesAging(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetPayablesAgingParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPayablesAging(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportPayablesAging operation middleware
+func (siw *ServerInterfaceWrapper) ExportPayablesAging(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportPayablesAgingParams
+
+	// ------------- Required query parameter "as_of" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "as_of", r.URL.Query(), &params.AsOf, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "as_of"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "as_of", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportPayablesAging(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetProfitAndLoss operation middleware
 func (siw *ServerInterfaceWrapper) GetProfitAndLoss(w http.ResponseWriter, r *http.Request) {
 
@@ -17307,6 +17450,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/receivables-aging/export", wrapper.ExportReceivablesAging)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/payables-aging", wrapper.GetPayablesAging)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/payables-aging/export", wrapper.ExportPayablesAging)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/profit-and-loss", wrapper.GetProfitAndLoss)
@@ -32265,6 +32414,190 @@ func (response GetGeneralLedgerOptions403ApplicationProblemPlusJSONResponse) Vis
 	return err
 }
 
+type GetPayablesAgingRequestObject struct {
+	Params GetPayablesAgingParams
+}
+
+type GetPayablesAgingResponseObject interface {
+	VisitGetPayablesAgingResponse(w http.ResponseWriter) error
+}
+
+type GetPayablesAging200JSONResponse PayablesAging
+
+func (response GetPayablesAging200JSONResponse) VisitGetPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayablesAging400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayablesAging400ApplicationProblemPlusJSONResponse) VisitGetPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayablesAging401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayablesAging401ApplicationProblemPlusJSONResponse) VisitGetPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayablesAging403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayablesAging403ApplicationProblemPlusJSONResponse) VisitGetPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPayablesAging422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetPayablesAging422ApplicationProblemPlusJSONResponse) VisitGetPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayablesAgingRequestObject struct {
+	Params ExportPayablesAgingParams
+}
+
+type ExportPayablesAgingResponseObject interface {
+	VisitExportPayablesAgingResponse(w http.ResponseWriter) error
+}
+
+type ExportPayablesAging200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportPayablesAging200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportPayablesAgingResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportPayablesAging400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayablesAging400ApplicationProblemPlusJSONResponse) VisitExportPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayablesAging401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayablesAging401ApplicationProblemPlusJSONResponse) VisitExportPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayablesAging403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayablesAging403ApplicationProblemPlusJSONResponse) VisitExportPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportPayablesAging422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportPayablesAging422ApplicationProblemPlusJSONResponse) VisitExportPayablesAgingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProfitAndLossRequestObject struct {
 	Params GetProfitAndLossParams
 }
@@ -39305,6 +39638,12 @@ type StrictServerInterface interface {
 	// GetGeneralLedgerOptions Pilihan filter Buku Besar dan laporan keuangan (Akun leaf dan Pusat Biaya)
 	// (GET /api/v1/reports/general-ledger/options)
 	GetGeneralLedgerOptions(ctx context.Context, request GetGeneralLedgerOptionsRequestObject) (GetGeneralLedgerOptionsResponseObject, error)
+	// GetPayablesAging Umur Utang per tanggal, per Vendor dan per tagihan terbuka
+	// (GET /api/v1/reports/payables-aging)
+	GetPayablesAging(ctx context.Context, request GetPayablesAgingRequestObject) (GetPayablesAgingResponseObject, error)
+	// ExportPayablesAging Umur Utang sebagai file Excel
+	// (GET /api/v1/reports/payables-aging/export)
+	ExportPayablesAging(ctx context.Context, request ExportPayablesAgingRequestObject) (ExportPayablesAgingResponseObject, error)
 	// GetProfitAndLoss Laporan Laba Rugi berdasarkan fungsi untuk rentang tanggal
 	// (GET /api/v1/reports/profit-and-loss)
 	GetProfitAndLoss(ctx context.Context, request GetProfitAndLossRequestObject) (GetProfitAndLossResponseObject, error)
@@ -44163,6 +44502,58 @@ func (sh *strictHandler) GetGeneralLedgerOptions(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetGeneralLedgerOptionsResponseObject); ok {
 		if err := validResponse.VisitGetGeneralLedgerOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPayablesAging operation middleware
+func (sh *strictHandler) GetPayablesAging(w http.ResponseWriter, r *http.Request, params GetPayablesAgingParams) {
+	var request GetPayablesAgingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPayablesAging(ctx, request.(GetPayablesAgingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPayablesAging")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPayablesAgingResponseObject); ok {
+		if err := validResponse.VisitGetPayablesAgingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportPayablesAging operation middleware
+func (sh *strictHandler) ExportPayablesAging(w http.ResponseWriter, r *http.Request, params ExportPayablesAgingParams) {
+	var request ExportPayablesAgingRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportPayablesAging(ctx, request.(ExportPayablesAgingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportPayablesAging")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportPayablesAgingResponseObject); ok {
+		if err := validResponse.VisitExportPayablesAgingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

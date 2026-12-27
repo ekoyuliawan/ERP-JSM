@@ -131,6 +131,7 @@ export type BalanceSheetRow = components['schemas']['BalanceSheetRow'];
 export type ReceivablesAging = components['schemas']['ReceivablesAging'];
 export type AgingAmounts = components['schemas']['AgingAmounts'];
 export type AgingInvoice = components['schemas']['AgingInvoice'];
+export type PayablesAging = components['schemas']['PayablesAging'];
 export type ProfitAndLossRow = components['schemas']['ProfitAndLossRow'];
 export type ReportAccount = components['schemas']['ReportAccount'];
 export type GeneralLedgerOptions = components['schemas']['GeneralLedgerOptions'];

@@ -1,4 +1,4 @@
-// The five reports: figures of 13 digits and names with no space to turn at are what an Akun or
+// The six reports: figures of 13 digits and names with no space to turn at are what an Akun or
 // a Pelanggan can hold.
 import { type Schemas, account, idr, longName, me, unbroken } from '../fixtures.ts';
 import { costCenter, journal } from './documents.ts';
@@ -133,6 +133,42 @@ export const agingWithOldInvoice: Schemas['ReceivablesAging'] = {
   })),
 };
 
+export const payablesAging: Schemas['PayablesAging'] = {
+  currency: idr,
+  as_of: '2026-04-15',
+  vendors: Array.from({ length: 12 }, (_, index) => ({
+    vendor: {
+      id: `0190f1d2-0000-7000-8000-00000e${String(100000 + index)}`,
+      code: `PMS-${String(index + 1)}`,
+      name: index === 0 ? unbroken : longName,
+    },
+    bills: (['CURRENT', 'DAYS_1_30', 'OVER_90'] as const).map((bucket, at) => ({
+      kind: 'AP_BILL',
+      id: `0190f1d2-0000-7000-8000-00000f${String(100000 + index * 10 + at)}`,
+      number: `TV/2026/03/${String(1000 + index * 10 + at)}`,
+      vendor_bill_number: `INV-${String(index * 10 + at)}`,
+      bill_date: '2026-03-10',
+      due_date: '2026-04-09',
+      days_overdue: 6,
+      outstanding: big,
+      bucket,
+    })),
+    buckets,
+  })),
+  totals: buckets,
+};
+
+/** The number a Vendor gave is typed by hand, so it can be as long as a name. */
+export const payablesWithLongNumber: Schemas['PayablesAging'] = {
+  ...payablesAging,
+  vendors: payablesAging.vendors.map((each) => ({
+    ...each,
+    bills: each.bills.map((bill, index) =>
+      index === 0 ? { ...bill, vendor_bill_number: unbroken } : bill,
+    ),
+  })),
+};
+
 export const answers = {
   '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
   '/api/v1/reports/general-ledger/options': {
@@ -144,6 +180,7 @@ export const answers = {
   '/api/v1/reports/trial-balance': trialBalance,
   '/api/v1/reports/general-ledger': generalLedger,
   '/api/v1/reports/receivables-aging': receivablesAging,
+  '/api/v1/reports/payables-aging': payablesAging,
 };
 
 const text = messages.reports;
@@ -186,6 +223,14 @@ export const reports = [
     path: '/sales/receivables-aging',
     title: messages.receivablesAging.title,
     column: messages.receivablesAging.customerOrInvoiceLabel,
+    last: text.totalLabel,
+    print: true,
+  },
+  {
+    name: 'Umur Utang',
+    path: '/purchasing/payables-aging',
+    title: messages.payablesAging.title,
+    column: messages.payablesAging.vendorOrBillLabel,
     last: text.totalLabel,
     print: true,
   },

@@ -153,6 +153,60 @@ function serveAging(
   );
 }
 
+function servePayables(totals = agingAmounts('0', ['0', '0', '0', '0'], '0')) {
+  return http.get('/api/v1/reports/payables-aging', ({ request, response }) =>
+    response(200).json({
+      as_of: new URL(request.url).searchParams.get('as_of') ?? '',
+      currency: idr,
+      vendors: [],
+      totals,
+    }),
+  );
+}
+
+describe('Beranda: Umur Utang', () => {
+  it('menyebut utang per kelompok umur dan membuka laporannya', async () => {
+    server.use(
+      signedInAs(holding('vendor_payment.read')),
+      servePayables(agingAmounts('1000000', ['500000', '250000', '0', '125000.5'], '1875000.5')),
+      noDocuments,
+    );
+
+    renderApp('/');
+
+    const aging = await section(text.payables);
+    const link = await within(aging).findByRole('link', { name: '1.875.000,50' });
+    expect(link).toHaveAttribute('href', '/purchasing/payables-aging');
+    const aged = messages.payablesAging;
+    expect(
+      within(aging)
+        .getAllByRole('row')
+        .map((row) => row.textContent),
+    ).toEqual([
+      `${aged.current}1.000.000,00`,
+      `${text.overdue}875.000,50`,
+      `${aged.days1To30}500.000,00`,
+      `${aged.days31To60}250.000,00`,
+      `${aged.days61To90}0,00`,
+      `${aged.over90}125.000,50`,
+    ]);
+    for (const amount of within(aging).getAllByRole('link')) {
+      expect(amount).toHaveAttribute('href', '/purchasing/payables-aging');
+    }
+    expect(screen.queryByRole('region', { name: text.aging })).not.toBeInTheDocument();
+  });
+
+  it('terbuka bagi pembaca laporan keuangan di samping Umur Piutang, dan menyebut bila tidak ada utang', async () => {
+    server.use(signedInAs(holding('financial_report.read')), serveAging(), servePayables());
+
+    renderApp('/');
+
+    const payables = await section(text.payables);
+    expect(await within(payables).findByText(text.noPayables)).toBeInTheDocument();
+    expect(await section(text.aging)).toBeInTheDocument();
+  });
+});
+
 describe('Beranda: Umur Piutang', () => {
   it('menyebut piutang per kelompok umur, yang lewat jatuh tempo di bawah judulnya sendiri', async () => {
     server.use(
@@ -162,6 +216,7 @@ describe('Beranda: Umur Piutang', () => {
         '75000',
         '1800000.5',
       ),
+      servePayables(),
     );
 
     renderApp('/');
@@ -311,6 +366,7 @@ describe('Beranda menurut izin', () => {
     expect(await within(await section(text.todo)).findByText(text.nothingToDo)).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: text.cash })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: text.aging })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: text.payables })).not.toBeInTheDocument();
     expect(sent).toEqual(['/api/v1/cash-receipts']);
   });
 
@@ -362,6 +418,7 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     server.use(
       signedInAs(holding('cash_account.read', 'financial_report.read')),
       serveCash([cashAccount({ code: '01', name: 'BCA Operasional', balance: '1000' })]),
+      servePayables(),
       anyRequest.get('*/api/v1/reports/receivables-aging', () => {
         if (failing) {
           return serverError();
@@ -441,6 +498,7 @@ describe('Beranda setelah Posting dan Void', () => {
         }),
       ),
       serveAging(),
+      servePayables(),
       serveCertificates(0),
       anyRequest.get('*/api/v1/cash-receipts', () =>
         HttpResponse.json({ items: [], total: status === 'SUBMITTED' ? 1 : 0, currency: idr }),

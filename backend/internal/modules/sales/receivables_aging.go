@@ -17,64 +17,6 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// AgingBucket is how long an open invoice is past its due date on the report's date.
-type AgingBucket string
-
-const (
-	AgingCurrent    AgingBucket = "CURRENT"
-	AgingDays1To30  AgingBucket = "DAYS_1_30"
-	AgingDays31To60 AgingBucket = "DAYS_31_60"
-	AgingDays61To90 AgingBucket = "DAYS_61_90"
-	AgingOver90     AgingBucket = "OVER_90"
-)
-
-// agingBucketOf is the group an invoice falls in when it is daysOverdue days past due; an invoice due
-// that day or later is not yet overdue.
-func agingBucketOf(daysOverdue int) AgingBucket {
-	switch {
-	case daysOverdue <= 0:
-		return AgingCurrent
-	case daysOverdue <= 30:
-		return AgingDays1To30
-	case daysOverdue <= 60:
-		return AgingDays31To60
-	case daysOverdue <= 90:
-		return AgingDays61To90
-	default:
-		return AgingOver90
-	}
-}
-
-// AgingAmounts is what is owed, by age group.
-type AgingAmounts struct {
-	Current, Days1To30, Days31To60, Days61To90, Over90, Total decimal.Decimal
-}
-
-func (a *AgingAmounts) add(bucket AgingBucket, amount decimal.Decimal) {
-	switch bucket {
-	case AgingCurrent:
-		a.Current = a.Current.Add(amount)
-	case AgingDays1To30:
-		a.Days1To30 = a.Days1To30.Add(amount)
-	case AgingDays31To60:
-		a.Days31To60 = a.Days31To60.Add(amount)
-	case AgingDays61To90:
-		a.Days61To90 = a.Days61To90.Add(amount)
-	case AgingOver90:
-		a.Over90 = a.Over90.Add(amount)
-	}
-	a.Total = a.Total.Add(amount)
-}
-
-func (a *AgingAmounts) addAll(other AgingAmounts) {
-	a.Current = a.Current.Add(other.Current)
-	a.Days1To30 = a.Days1To30.Add(other.Days1To30)
-	a.Days31To60 = a.Days31To60.Add(other.Days31To60)
-	a.Days61To90 = a.Days61To90.Add(other.Days61To90)
-	a.Over90 = a.Over90.Add(other.Over90)
-	a.Total = a.Total.Add(other.Total)
-}
-
 // AgingInvoice is one open invoice (Faktur Penjualan or old invoice of a Saldo Awal Piutang) with what
 // it still owed on the report's date.
 type AgingInvoice struct {
@@ -86,7 +28,7 @@ type AgingInvoice struct {
 	// DaysOverdue is the days from the due date to the report's date, 0 while it is not yet overdue.
 	DaysOverdue int
 	Outstanding decimal.Decimal
-	Bucket      AgingBucket
+	Bucket      finance.AgingBucket
 }
 
 // AgingCustomer is what a Customer owed on the report's date: its open invoices, oldest due date first,
@@ -94,7 +36,7 @@ type AgingInvoice struct {
 type AgingCustomer struct {
 	Customer CustomerRef
 	Invoices []AgingInvoice
-	Buckets  AgingAmounts
+	Buckets  finance.AgingAmounts
 	Credit   decimal.Decimal
 	// Balance is Buckets.Total less Credit: the Customer's share of the balance of AR_TRADE.
 	Balance decimal.Decimal
@@ -102,7 +44,7 @@ type AgingCustomer struct {
 
 // AgingTotals is the figures of every Customer together.
 type AgingTotals struct {
-	Buckets AgingAmounts
+	Buckets finance.AgingAmounts
 	Credit  decimal.Decimal
 	// Balance equals the balance of the AR_TRADE Account in the General Ledger on the report's date.
 	Balance decimal.Decimal
@@ -114,13 +56,6 @@ type ReceivablesAging struct {
 	AsOf      time.Time
 	Customers []AgingCustomer
 	Totals    AgingTotals
-}
-
-const hoursPerDay = 24
-
-// daysBetween counts the calendar days from from to to, both dates at midnight UTC.
-func daysBetween(from, to time.Time) int {
-	return int(to.Sub(from).Hours() / hoursPerDay)
 }
 
 func (s *service) ReceivablesAging(ctx context.Context, asOf time.Time) (ReceivablesAging, error) {
@@ -182,13 +117,12 @@ func agingOf(currency finance.Currency, asOf time.Time, invoices []store.ListAgi
 	}
 	for _, r := range invoices {
 		c := &report.Customers[index[r.CustomerID]]
-		days := max(daysBetween(r.DueDate, asOf), 0)
-		bucket := agingBucketOf(days)
+		days, bucket := finance.Age(r.DueDate, asOf)
 		c.Invoices = append(c.Invoices, AgingInvoice{
 			Kind: InvoiceKind(r.Kind), ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, DueDate: r.DueDate,
 			DaysOverdue: days, Outstanding: r.Outstanding, Bucket: bucket,
 		})
-		c.Buckets.add(bucket, r.Outstanding)
+		c.Buckets.Add(bucket, r.Outstanding)
 	}
 	for _, r := range credits {
 		report.Customers[index[r.CustomerID]].Credit = r.Credit
@@ -196,7 +130,7 @@ func agingOf(currency finance.Currency, asOf time.Time, invoices []store.ListAgi
 	for i := range report.Customers {
 		c := &report.Customers[i]
 		c.Balance = c.Buckets.Total.Sub(c.Credit)
-		report.Totals.Buckets.addAll(c.Buckets)
+		report.Totals.Buckets.AddAll(c.Buckets)
 		report.Totals.Credit = report.Totals.Credit.Add(c.Credit)
 		report.Totals.Balance = report.Totals.Balance.Add(c.Balance)
 	}
