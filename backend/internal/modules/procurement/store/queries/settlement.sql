@@ -1,5 +1,5 @@
 -- The open bills (Tagihan terbuka) of the Vendors and what payments settled of them, in one place: the
--- Tagihan Vendor and Uang Muka Vendor (one table) and the rows of Saldo Awal Utang. Utang ke Vendor of a Tagihan is total - total_pph23 - total_deductions, of an old
+-- Tagihan Vendor and Uang Muka Vendor (one table) and the rows of Saldo Awal Utang. Utang ke Vendor of a Tagihan is its net_payable, of an old
 -- bill its Sisa tagihan, and only POSTED payments settle either.
 
 -- name: LockOpenBills :many
@@ -8,7 +8,7 @@
 -- with the FOR UPDATE a void takes and with itself, but not with the FOR KEY SHARE that saving another
 -- draft naming the bill takes.
 SELECT id, COALESCE(number, draft_code)::text AS number, status, vendor_id, posting_date,
-       (total - total_pph23 - total_deductions)::numeric AS net_payable
+       net_payable
 FROM prc_ap_bills
 WHERE id = ANY(@ids::uuid[])
 ORDER BY id
@@ -45,8 +45,8 @@ WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id
 SELECT * FROM (
     SELECT b.kind, b.id, b.number::text AS number, b.vendor_bill_number,
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
-           (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
-           (b.total - b.total_pph23 - b.total_deductions
+           b.net_payable::numeric AS total,
+           (b.net_payable
             - COALESCE((SELECT sum(a.cash + a.discount)
                         FROM prc_vendor_payment_allocations a
                         JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
@@ -78,7 +78,7 @@ WHERE v.is_active OR EXISTS (
     SELECT 1
     FROM prc_ap_bills b
     WHERE b.vendor_id = v.id AND b.status = 'POSTED'
-      AND b.total - b.total_pph23 - b.total_deductions
+      AND b.net_payable
           > COALESCE((SELECT sum(a.cash + a.discount)
                       FROM prc_vendor_payment_allocations a
                       JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id

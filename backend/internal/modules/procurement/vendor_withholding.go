@@ -102,7 +102,7 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 			out.Items = append(out.Items, VendorWithholding{
 				APBillID: r.ID, Kind: BillKind(r.Kind), BillNumber: db.TextOf(r.Number),
 				Vendor: VendorRef{ID: r.VendorID, Code: r.VendorCode, Name: db.TextOf(r.VendorName)}, NPWP: r.VendorNpwp,
-				PostingDate: r.PostingDate, Base: r.Base, PPh23: r.TotalPph23,
+				PostingDate: r.PostingDate, Base: r.Base, PPh23: r.NetPph23,
 				CertificateNumber: r.WithholdingCertificateNumber, CertificateDate: r.WithholdingCertificateDate,
 			})
 		}
@@ -136,7 +136,7 @@ func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, kin
 		for _, l := range locked {
 			vendors[l.VendorID] = true
 			switch {
-			case finance.DocumentStatus(l.Status) != finance.DocumentPosted || !l.TotalPph23.IsPositive():
+			case finance.DocumentStatus(l.Status) != finance.DocumentPosted || !l.NetPph23.IsPositive():
 				return "semua harus Tagihan Vendor atau Uang Muka Vendor Diposting yang memotong PPh 23"
 			case l.WithholdingCertificateNumber != nil:
 				return "semua harus tagihan yang Bukti Potongnya belum dibuat"

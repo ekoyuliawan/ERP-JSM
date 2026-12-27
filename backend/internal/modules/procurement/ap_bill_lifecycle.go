@@ -152,6 +152,11 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
+	// The deposits are locked right after the Vendor, the order every user of them shares.
+	deposits, refusedDeposits, err := c.checkDeposits(ctx, q, header, currency)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
 	taxCodes, err := c.lockTaxCodes(ctx, tx, lines)
 	if err != nil {
 		return finance.DocumentCheck{}, err
@@ -182,8 +187,15 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
-	refused = append(refused, refusedDeducted...)
-	net := header.Total.Sub(withheld).Sub(header.TotalDeductions)
+	refused = append(append(refused, refusedDeducted...), refusedDeposits...)
+	// What the deposits already booked comes off the bill's own taxes, never below zero.
+	if deposits.ppn.GreaterThan(header.TotalPpn) {
+		refused = append(refused, finance.PostingViolation{Field: "total_ppn", Message: "PPN tagihan sesudah dipotong uang muka tidak boleh negatif"})
+	}
+	if deposits.pph23.GreaterThan(withheld) {
+		refused = append(refused, finance.PostingViolation{Field: "total_pph23", Message: "PPh 23 tagihan sesudah dipotong uang muka tidak boleh negatif"})
+	}
+	net := header.Total.Sub(withheld).Sub(header.TotalDeductions).Sub(deposits.total).Sub(deposits.ppn).Add(deposits.pph23)
 	incomplete := false
 	switch {
 	case c.doc.deposit && !header.Subtotal.IsPositive():
@@ -199,10 +211,23 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Utang ke Vendor tidak boleh kurang dari 0"})
 		incomplete = true
 	}
+	// A submit keeps the shares as they are now; a post works them out again under the locks and keeps
+	// them with the journal it writes. A rejected submit rolls them back with tx.
+	var afterPost func(context.Context, pgx.Tx, finance.PostedDocument) error
+	if stage == finance.CheckSubmit {
+		if err := deposits.write(ctx, q, id); err != nil {
+			return finance.DocumentCheck{}, err
+		}
+	} else {
+		afterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+			return deposits.write(ctx, c.q.WithTx(tx), id)
+		}
+	}
 	return finance.DocumentCheck{
-		Journal:           billJournal(c.doc, header, lines, deductions, withheld, net),
+		Journal:           billJournal(c.doc, header, lines, deductions, deposits, withheld, net),
 		Violations:        append(violations, refused...),
 		JournalIncomplete: incomplete,
+		AfterPost:         afterPost,
 		// Read on post only, where the submit froze the Vendor.
 		Describe: func(number string) string {
 			return fmt.Sprintf("%s %s - %s", c.doc.label, number, name)
@@ -444,12 +469,14 @@ func unpostedCostCenter(l store.ListAPBillLinesRow) *uuid.UUID {
 // billJournal is the Journal Entry the bill posts on its posting date (spec #436): Debit each
 // line's Account (Uang Muka Pembelian for a Uang Muka Vendor) by its amount and the PPN it cannot
 // credit, Debit PPN Masukan by the PPN it can,
-// Kredit Utang PPh 23 by what is withheld, Kredit the Account of each deduction, and Kredit Utang
+// Kredit Utang PPh 23 by what is withheld, Kredit the Account of each deduction, Kredit Uang Muka
+// Pembelian by each deposit deducted (with its PPN when that was not credited), Kredit PPN Masukan and
+// Debit Utang PPh 23 by what those deposits already booked, and Kredit Utang
 // Usaha by what is owed to the Vendor. A line of nothing is left out, and an Account Mapping is
 // asked for only where its line has an amount.
 func billJournal(
 	doc apDocument, header store.GetAPBillRow, lines []store.ListAPBillLinesRow, deductions []store.ListAPBillDeductionsRow,
-	withheld, net decimal.Decimal,
+	deposits deductedDeposits, withheld, net decimal.Decimal,
 ) finance.JournalRequest {
 	j := finance.JournalRequest{
 		Date: header.PostingDate, DateField: "posting_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
@@ -484,6 +511,15 @@ func billJournal(
 			Fields: finance.JournalLineFields{Account: deductionField(i, "account_id"), CostCenter: deductionField(i, "cost_center_id")},
 		})
 	}
+	depositPPN := decimal.Zero
+	for _, d := range deposits.lines {
+		mapped(finance.AccountMappingPurchaseDeposit, finance.JournalSideCredit, d.credit(), d.Number)
+		if d.ppnCreditable {
+			depositPPN = depositPPN.Add(d.PpnAmount)
+		}
+	}
+	mapped(finance.AccountMappingPPNIn, finance.JournalSideCredit, depositPPN, "")
+	mapped(finance.AccountMappingPPh23Payable, finance.JournalSideDebit, deposits.pph23, "")
 	mapped(finance.AccountMappingAPTrade, finance.JournalSideCredit, net, header.VendorBillNumber)
 	return j
 }

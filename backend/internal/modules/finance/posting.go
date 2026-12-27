@@ -47,6 +47,9 @@ const (
 	// PostingDocumentSettled: a Void would take away an invoice that a POSTED Customer Payment
 	// settled.
 	PostingDocumentSettled PostingCode = "DOCUMENT_SETTLED"
+	// PostingVendorDepositUsed: a Void would take away a Vendor Deposit, or a payment of one, that a
+	// POSTED AP Bill deducts.
+	PostingVendorDepositUsed PostingCode = "VENDOR_DEPOSIT_USED"
 	// PostingWithholdingCertificateReceived: a Void would take away a Customer Payment whose
 	// Withholding Certificate the Customer's Bukti Potong was already recorded on.
 	PostingWithholdingCertificateReceived PostingCode = "WITHHOLDING_CERTIFICATE_RECEIVED"

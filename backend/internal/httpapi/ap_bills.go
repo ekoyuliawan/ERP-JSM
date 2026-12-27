@@ -45,7 +45,7 @@ func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillReque
 	body := request.Body
 	draft := apBillDraftOf(gen.APBillInput{
 		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
-		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions,
+		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions, Deposits: body.Deposits,
 		TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate,
 	})
 	updated, err := s.procurement.APBills().Update(ctx, user.ID, request.ApBillId, draft, body.Version)
@@ -220,6 +220,10 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 	if body.Deductions != nil {
 		deductions = *body.Deductions
 	}
+	var deposits []gen.APBillDepositInput
+	if body.Deposits != nil {
+		deposits = *body.Deposits
+	}
 	return procurement.APBillDraft{
 		VendorID:         body.VendorId,
 		VendorBillNumber: body.VendorBillNumber,
@@ -241,6 +245,9 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 				PPh23Amount:      l.Pph23Amount,
 				PPNNotCreditable: l.PpnCreditable != nil && !*l.PpnCreditable,
 			}
+		}),
+		Deposits: mapSlice(deposits, func(d gen.APBillDepositInput) procurement.APBillDepositInput {
+			return procurement.APBillDepositInput{VendorDepositID: d.VendorDepositId, Amount: d.Amount}
 		}),
 		Deductions: mapSlice(deductions, func(d gen.APBillDeductionInput) procurement.APBillDeductionInput {
 			return procurement.APBillDeductionInput{
@@ -310,12 +317,21 @@ func toAPBill(b procurement.APBill) gen.APBill {
 			return deduction
 		}),
 		TotalDeductions: b.TotalDeductions,
-		NetPayable:      b.NetPayable,
-		BilledVendor:    toBilledVendor(b.BilledVendor),
-		Duplicates:      mapSlice(b.Duplicates, toAPBillRef),
-		Settlement:      toAPBillSettlement(b.Settlement),
-		Version:         int(b.Version),
-		Trail:           toDocumentTrail(b.Trail),
+		Deposits: mapSlice(b.Deposits, func(d procurement.APBillDeposit) gen.APBillDeposit {
+			return gen.APBillDeposit{
+				VendorDepositId: d.VendorDepositID, Number: d.Number, VendorBillNumber: d.VendorBillNumber,
+				Amount: d.Amount, PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
+			}
+		}),
+		TotalDeposit:      b.TotalDeposit,
+		TotalDepositPpn:   b.TotalDepositPPN,
+		TotalDepositPph23: b.TotalDepositPPh23,
+		NetPayable:        b.NetPayable,
+		BilledVendor:      toBilledVendor(b.BilledVendor),
+		Duplicates:        mapSlice(b.Duplicates, toAPBillRef),
+		Settlement:        toAPBillSettlement(b.Settlement),
+		Version:           int(b.Version),
+		Trail:             toDocumentTrail(b.Trail),
 	}
 }
 
@@ -329,4 +345,23 @@ func toBilledVendor(v procurement.BilledVendor) gen.BilledVendor {
 	return gen.BilledVendor{
 		Name: v.Name, VendorType: gen.VendorType(v.Type), Npwp: v.NPWP, Nitku: v.NITKU, IsPkp: v.IsPKP, PaymentTerm: term,
 	}
+}
+
+func (s *Server) ListOpenVendorDeposits(ctx context.Context, request gen.ListOpenVendorDepositsRequestObject) (gen.ListOpenVendorDepositsResponseObject, error) {
+	deposits, err := s.procurement.OpenVendorDeposits(ctx, request.Params.VendorId)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(deposits, func(d procurement.OpenVendorDeposit) gen.OpenVendorDeposit {
+		out := gen.OpenVendorDeposit{
+			Id: d.ID, Number: d.Number, VendorBillNumber: d.VendorBillNumber, Description: d.Description,
+			PostingDate: openapi_types.Date{Time: d.PostingDate}, Amount: d.Amount, PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
+			Remaining: d.Remaining, RemainingPpn: d.RemainingPPN, RemainingPph23: d.RemainingPPh23,
+		}
+		if d.PaidOn != nil {
+			out.PaidOn = &openapi_types.Date{Time: *d.PaidOn}
+		}
+		return out
+	})
+	return gen.ListOpenVendorDeposits200JSONResponse{Items: items}, nil
 }

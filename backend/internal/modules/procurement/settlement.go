@@ -224,8 +224,8 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 }
 
 // checkAPBillVoid refuses to void a Tagihan Vendor or Uang Muka Vendor a POSTED payment settled, one whose Bukti Potong Vendor is
-// recorded, or on a date before the Void of a
-// payment that settled it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
+// recorded, a Uang Muka Vendor a POSTED bill deducts, or on a date before the Void of a
+// payment that settled it or of a bill that deducted it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
 // for.
 func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, doc apDocument, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, &id)
@@ -254,6 +254,13 @@ func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, doc apDoc
 			Code: finance.PostingWithholdingCertificateIssued, Field: "withholding_certificate",
 			Message: "Bukti Potong Vendor " + *certificate + " sudah dicatat; batalkan pencatatannya di Bukti Potong Vendor lebih dulu",
 		})
+	}
+	if doc.deposit {
+		deposits, deductions, err := lockedDeposits(ctx, q.WithTx(tx), []uuid.UUID{id}, uuid.Nil)
+		if err != nil {
+			return finance.VoidCheck{}, err
+		}
+		violations = append(violations, depositUsedViolations(deposits, deductions, voidDate)...)
 	}
 	return finance.VoidCheck{Violations: violations}, nil
 }

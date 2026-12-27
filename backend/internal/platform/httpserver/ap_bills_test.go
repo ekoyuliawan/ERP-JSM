@@ -30,9 +30,13 @@ type apBill struct {
 		Account     ref    `json:"account"`
 		Amount      string `json:"amount"`
 	} `json:"deductions"`
-	TotalDeductions string `json:"total_deductions"`
-	NetPayable      string `json:"net_payable"`
-	BilledVendor    struct {
+	TotalDeductions   string          `json:"total_deductions"`
+	Deposits          []apBillDeposit `json:"deposits"`
+	TotalDeposit      string          `json:"total_deposit"`
+	TotalDepositPPN   string          `json:"total_deposit_ppn"`
+	TotalDepositPPh23 string          `json:"total_deposit_pph23"`
+	NetPayable        string          `json:"net_payable"`
+	BilledVendor      struct {
 		Name        string  `json:"name"`
 		NPWP        *string `json:"npwp"`
 		IsPKP       bool    `json:"is_pkp"`

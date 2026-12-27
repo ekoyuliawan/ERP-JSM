@@ -34,6 +34,8 @@ type Service interface {
 	// APBills are the Tagihan Vendor, and VendorDeposits the Uang Muka Vendor.
 	APBills() BillDocuments
 	VendorDeposits() BillDocuments
+	// OpenVendorDeposits lists the Uang Muka Vendor of a Vendor with something left to deduct.
+	OpenVendorDeposits(ctx context.Context, vendorID uuid.UUID) ([]OpenVendorDeposit, error)
 
 	// VendorWithholdings lists the PPh 23 withheld by POSTED AP Bills and Vendor Deposits, one page at a time, with the
 	// totals of every match.

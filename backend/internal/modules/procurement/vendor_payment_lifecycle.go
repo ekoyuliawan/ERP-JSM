@@ -73,6 +73,9 @@ func VendorPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
 			Check: checker.check,
+			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
+				return checkDepositPaymentVoid(ctx, q.WithTx(tx), id, void.Date)
+			},
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitVendorPayment(ctx, store.SubmitVendorPaymentParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
