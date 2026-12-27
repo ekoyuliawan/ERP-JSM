@@ -55,7 +55,8 @@ type VendorPaymentFee struct {
 // VendorAllocationInput is the part of a payment that settles one open bill.
 type VendorAllocationInput struct {
 	BillKind BillKind
-	// BillID is the Tagihan Vendor, or the row of the Saldo Awal Utang, as BillKind says.
+	// BillID is the Tagihan Vendor or Uang Muka Vendor, or the row of the Saldo Awal Utang, as
+	// BillKind says.
 	BillID uuid.UUID
 	Cash   decimal.Decimal
 	// Discount (Potongan) settles besides the cash: an early payment discount or a small difference.
@@ -73,8 +74,8 @@ type VendorBankAccount struct {
 type PaymentBillRef struct {
 	Kind BillKind
 	ID   uuid.UUID
-	// DocumentID is the document that has a page of its own: the Tagihan Vendor itself, or the Saldo
-	// Awal Utang of the row.
+	// DocumentID is the document that has a page of its own: the Tagihan Vendor or Uang Muka Vendor
+	// itself, or the Saldo Awal Utang of the row.
 	DocumentID uuid.UUID
 	// Number is the official number of that document, or its DRAFT code while it has none.
 	Number           string
@@ -292,8 +293,8 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 	for i, a := range draft.Allocations {
 		at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 		switch {
-		case a.BillKind != BillKindAPBill && a.BillKind != BillKindOpening:
-			fields = append(fields, core.FieldError{Field: at("bill_kind"), Message: "harus AP_BILL atau OPENING_PAYABLE"})
+		case a.BillKind != BillKindAPBill && a.BillKind != BillKindVendorDeposit && a.BillKind != BillKindOpening:
+			fields = append(fields, core.FieldError{Field: at("bill_kind"), Message: "harus AP_BILL, VENDOR_DEPOSIT, atau OPENING_PAYABLE"})
 		case !exists[a.BillKind][a.BillID]:
 			fields = append(fields, core.FieldError{Field: at("bill_id"), Message: "harus tagihan yang terdaftar"})
 		case seen[a.BillID]:
@@ -323,17 +324,19 @@ func existingBills(ctx context.Context, q *store.Queries, allocations []VendorAl
 	for _, a := range allocations {
 		ids[a.BillKind] = append(ids[a.BillKind], a.BillID)
 	}
-	bills, err := q.ExistingAPBillIDs(ctx, ids[BillKindAPBill])
-	if err != nil {
-		return nil, fmt.Errorf("find bills: %w", err)
+	exists := map[BillKind]map[uuid.UUID]bool{BillKindAPBill: {}, BillKindVendorDeposit: {}, BillKindOpening: {}}
+	for _, kind := range []BillKind{BillKindAPBill, BillKindVendorDeposit} {
+		bills, err := q.ExistingAPBillIDs(ctx, store.ExistingAPBillIDsParams{Ids: ids[kind], Kind: string(kind)})
+		if err != nil {
+			return nil, fmt.Errorf("find bills: %w", err)
+		}
+		for _, id := range bills {
+			exists[kind][id] = true
+		}
 	}
 	rows, err := q.ExistingOpeningLineIDs(ctx, ids[BillKindOpening])
 	if err != nil {
 		return nil, fmt.Errorf("find old bills: %w", err)
-	}
-	exists := map[BillKind]map[uuid.UUID]bool{BillKindAPBill: {}, BillKindOpening: {}}
-	for _, id := range bills {
-		exists[BillKindAPBill][id] = true
 	}
 	for _, id := range rows {
 		exists[BillKindOpening][id] = true
@@ -421,9 +424,9 @@ func (s *service) VendorPayment(ctx context.Context, id uuid.UUID) (VendorPaymen
 	allocations := make([]VendorPaymentAllocation, 0, len(rows))
 	total, totalDiscount := decimal.Zero, decimal.Zero
 	for _, a := range rows {
-		kind := BillKindAPBill
-		if a.OpeningPayableLineID != nil {
-			kind = BillKindOpening
+		kind := BillKindOpening
+		if a.BillKind != nil {
+			kind = BillKind(*a.BillKind)
 		}
 		allocations = append(allocations, VendorPaymentAllocation{
 			LineNo: a.LineNo,

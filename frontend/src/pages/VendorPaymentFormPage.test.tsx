@@ -12,7 +12,7 @@ import { messages } from '../lib/messages';
 import { cycleText, vendorPayments } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
-import { apBill, vendorPayment } from '../test/documents';
+import { apBill, vendorDeposit, vendorPayment } from '../test/documents';
 import { bankCharges, bcaRef, bpo, idr, mitra } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
 import { renderApp } from '../test/renderApp';
@@ -469,5 +469,48 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
 
     expect(await screen.findByText(text.sourcePaid('TV/2026/03/0001'))).toBeInTheDocument();
     expect(screen.queryByLabelText(shared.inLine(text.billLabel, 1))).not.toBeInTheDocument();
+  });
+});
+
+describe('Pembayaran Vendor dibuka dari Uang Muka Vendor', () => {
+  it('mengisi Vendor dan uang muka itu dengan sisanya, dan menautkan kembali', async () => {
+    const posted = vendorDeposit.posted({
+      settlement: { outstanding: '10900000', status: 'UNPAID', payments: [] },
+    });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills(
+        [],
+        [
+          {
+            ...newer,
+            kind: 'VENDOR_DEPOSIT',
+            id: posted.id,
+            number: 'UMV/2026/03/0001',
+            outstanding: '10900000',
+            discount: '0',
+          },
+        ],
+      ),
+      http.get('/api/v1/vendor-deposits/{vendorDepositId}', ({ response }) =>
+        response(200).json(posted),
+      ),
+    );
+
+    renderApp(`/purchasing/payments/new?vendor_deposit_id=${posted.id}`);
+
+    const source = text.depositSource;
+    const alert = (
+      await screen.findByText(source.sourceFilled('UMV/2026/03/0001', '10.900.000,00'))
+    ).closest<HTMLElement>('[role="alert"]');
+    if (alert === null) {
+      throw new Error('the notice is not an alert');
+    }
+    expect(within(alert).getByRole('link', { name: source.openSource })).toHaveAttribute(
+      'href',
+      `/purchasing/deposits/${posted.id}`,
+    );
+    expect(cashOf(1)).toHaveValue('10.900.000,00');
   });
 });

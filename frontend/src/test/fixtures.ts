@@ -24,6 +24,8 @@ export const bankBca = account('1102', 'Bank BCA');
 export const receivables = account('1201', 'Piutang Usaha');
 /** The control Account mapped to AP_TRADE. */
 export const payables = account('2001', 'Utang Usaha');
+/** The Account mapped to PURCHASE_DEPOSIT. */
+export const purchaseDeposit = account('1402', 'Uang Muka Pembelian');
 /** The Account mapped to PPN_IN. */
 export const ppnIn = account('1401', 'PPN Masukan');
 /** The Account mapped to PPH23_PAYABLE. */

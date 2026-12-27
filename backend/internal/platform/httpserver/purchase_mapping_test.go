@@ -10,6 +10,9 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
+// unmappedDeposit leaves PURCHASE_DEPOSIT unmapped.
+var unmappedDeposit = apptest.Unmapped(finance.AccountMappingPurchaseDeposit)
+
 // unmappedPurchases leaves AP_TRADE, PPN_IN and PPH23_PAYABLE to be mapped by the test.
 var unmappedPurchases = apptest.Unmapped(finance.AccountMappingAPTrade, finance.AccountMappingPPNIn, finance.AccountMappingPPh23Payable)
 

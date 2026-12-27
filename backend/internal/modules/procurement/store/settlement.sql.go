@@ -15,12 +15,17 @@ import (
 )
 
 const existingAPBillIDs = `-- name: ExistingAPBillIDs :many
-SELECT id FROM prc_ap_bills WHERE id = ANY($1::uuid[])
+SELECT id FROM prc_ap_bills WHERE id = ANY($1::uuid[]) AND kind = $2
 `
 
-// Which of the ids are Tagihan Vendor, whatever their status.
-func (q *Queries) ExistingAPBillIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
-	rows, err := q.db.Query(ctx, existingAPBillIDs, ids)
+type ExistingAPBillIDsParams struct {
+	Ids  []uuid.UUID
+	Kind string
+}
+
+// Which of the ids are documents of the kind, whatever their status.
+func (q *Queries) ExistingAPBillIDs(ctx context.Context, arg ExistingAPBillIDsParams) ([]uuid.UUID, error) {
+	rows, err := q.db.Query(ctx, existingAPBillIDs, arg.Ids, arg.Kind)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +116,7 @@ func (q *Queries) ListAPBillPayments(ctx context.Context, apBillID *uuid.UUID) (
 
 const listOpenBills = `-- name: ListOpenBills :many
 SELECT kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, term_discount_percent, term_discount_days, total, outstanding FROM (
-    SELECT 'AP_BILL'::text AS kind, b.id, b.number::text AS number, b.vendor_bill_number,
+    SELECT b.kind, b.id, b.number::text AS number, b.vendor_bill_number,
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
            (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
            (b.total - b.total_pph23 - b.total_deductions
@@ -425,10 +430,9 @@ type LockOpenBillsRow struct {
 }
 
 // The open bills (Tagihan terbuka) of the Vendors and what payments settled of them, in one place: the
-// Tagihan Vendor and the rows of Saldo Awal Utang, which Vendor Deposits (prc_ap_bills of their own
-// kind) will join. Utang ke Vendor of a Tagihan is total - total_pph23 - total_deductions, of an old
+// Tagihan Vendor and Uang Muka Vendor (one table) and the rows of Saldo Awal Utang. Utang ke Vendor of a Tagihan is total - total_pph23 - total_deductions, of an old
 // bill its Sisa tagihan, and only POSTED payments settle either.
-// The Tagihan Vendor a payment names, in id order (a lock order every payment shares), held until its
+// The Tagihan Vendor and Uang Muka Vendor a payment names, in id order (a lock order every payment shares), held until its
 // tx ends so that none is voided or settled by another payment meanwhile. FOR NO KEY UPDATE conflicts
 // with the FOR UPDATE a void takes and with itself, but not with the FOR KEY SHARE that saving another
 // draft naming the bill takes.

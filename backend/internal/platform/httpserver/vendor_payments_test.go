@@ -32,6 +32,7 @@ type vendorPayment struct {
 		LineNo int `json:"line_no"`
 		Bill   struct {
 			ID               string `json:"id"`
+			Kind             string `json:"kind"`
 			Number           string `json:"number"`
 			VendorBillNumber string `json:"vendor_bill_number"`
 		} `json:"bill"`

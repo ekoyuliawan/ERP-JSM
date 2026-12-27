@@ -28,6 +28,7 @@ import {
   refund,
   transfer,
   vendor,
+  vendorDeposit,
   vendorPayment,
 } from './fixtures/documents.ts';
 import * as masterData from './fixtures/masters.ts';
@@ -70,6 +71,8 @@ const everything: Schemas['Me'] = {
     'credit_note.submit',
     'ap_bill.create',
     'ap_bill.submit',
+    'vendor_deposit.create',
+    'vendor_deposit.submit',
     'vendor_payment.create',
     'vendor_payment.submit',
     'sales_invoice.submit',
@@ -119,6 +122,19 @@ const formAnswers = {
   },
   '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
   '/api/v1/credit-notes/invoice-lines': cancellable(note),
+  '/api/v1/vendor-deposits/form-options': {
+    currency: idr,
+    vendors: [
+      {
+        ...vendor,
+        vendor_type: 'COMPANY',
+        npwp: '0098765432101000',
+        is_pkp: true,
+        payment_term: { id: '0190f1d2-0000-7000-8000-0000000d0030', name: 'Net 30', net_days: 30 },
+      },
+    ],
+    tax_codes: formOptions.tax_codes,
+  },
   '/api/v1/ap-bills/form-options': {
     currency: idr,
     vendors: [
@@ -194,6 +210,12 @@ const documents = [
   },
   { at: '/sales/credit-notes', api: 'credit-notes', param: 'creditNoteId', document: note },
   { at: '/purchasing/bills', api: 'ap-bills', param: 'apBillId', document: apBill },
+  {
+    at: '/purchasing/deposits',
+    api: 'vendor-deposits',
+    param: 'vendorDepositId',
+    document: vendorDeposit,
+  },
   {
     at: '/purchasing/opening-payables',
     api: 'opening-payables',

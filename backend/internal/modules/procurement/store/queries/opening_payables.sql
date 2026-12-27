@@ -106,11 +106,11 @@ WHERE o.status = 'POSTED' AND o.id <> @id
 ORDER BY o.number, l.line_no;
 
 -- name: ListAPBillsHoldingNumbers :many
--- Tagihan Vendor on their way to the ledger or in it holding one of the bill numbers for one of the
+-- Tagihan Vendor and Uang Muka Vendor on their way to the ledger or in it holding one of the bill numbers for one of the
 -- Vendors, whatever its case. The caller pairs Vendor and number.
-SELECT vendor_id, lower(vendor_bill_number)::text AS number_key, COALESCE(number, draft_code)::text AS label
+SELECT vendor_id, kind, lower(vendor_bill_number)::text AS number_key, COALESCE(number, draft_code)::text AS label
 FROM prc_ap_bills
-WHERE status IN ('SUBMITTED', 'POSTED') AND kind = 'AP_BILL'
+WHERE status IN ('SUBMITTED', 'POSTED')
   AND vendor_id = ANY(@vendor_ids::uuid[])
   AND lower(vendor_bill_number) IN (SELECT lower(n) FROM unnest(@numbers::text[]) AS n)
 ORDER BY created_at, id;

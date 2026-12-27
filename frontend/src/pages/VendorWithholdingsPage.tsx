@@ -32,6 +32,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { sourceDocuments } from '../lib/sourceDocuments';
 import {
   type VendorWithholdingSearch,
   isVendorWithholdingFiltered,
@@ -78,12 +79,8 @@ function columns(minorUnit: number): TableColumnsType<VendorWithholding> {
     {
       title: text.billLabel,
       key: 'bill',
-      render: (_, { ap_bill_id, bill_number }) => (
-        <Link
-          to="/purchasing/bills/$apBillId"
-          params={{ apBillId: ap_bill_id }}
-          className={wholeClass}
-        >
+      render: (_, { ap_bill_id, kind, bill_number }) => (
+        <Link {...sourceDocuments[kind].routes.detail(ap_bill_id)} className={wholeClass}>
           {bill_number}
         </Link>
       ),

@@ -7,6 +7,7 @@ import { messages } from './messages';
 import { can, canAny, receivablesAgingPermissions } from './permissions';
 import {
   apBills,
+  vendorDeposits,
   cashDisbursements,
   cashReceipts,
   cashTransfers,
@@ -91,6 +92,7 @@ export const navModules: readonly NavModule[] = [
     label: nav.purchasing,
     pages: [
       documentPage(apBills, nav.apBills, messages.apBills.create),
+      documentPage(vendorDeposits, nav.vendorDeposits, messages.vendorDeposits.create),
       documentPage(vendorPayments, nav.vendorPayments, messages.vendorPayments.create),
       page(
         'document',

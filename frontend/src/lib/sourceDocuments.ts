@@ -118,12 +118,35 @@ export const apBills = adapter('/api/v1/ap-bills', {
   },
 });
 
+export const vendorDeposits = adapter('/api/v1/vendor-deposits', {
+  type: 'VENDOR_DEPOSIT',
+  label: 'Uang Muka Vendor',
+  entity: 'vendorDeposits',
+  permissions: 'vendor_deposit',
+  routes: {
+    list: linkOptions({ to: '/purchasing/deposits' }),
+    create: linkOptions({ to: '/purchasing/deposits/new' }),
+    detail: (id) =>
+      linkOptions({ to: '/purchasing/deposits/$vendorDepositId', params: { vendorDepositId: id } }),
+    edit: (id) =>
+      linkOptions({
+        to: '/purchasing/deposits/$vendorDepositId/edit',
+        params: { vendorDepositId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/purchasing/deposits',
+        search: { page: 1, status: 'SUBMITTED', posting_date_from: from, posting_date_to: to },
+      }),
+  },
+});
+
 export const vendorPayments = adapter('/api/v1/vendor-payments', {
   type: 'VENDOR_PAYMENT',
   label: 'Pembayaran Vendor',
   entity: 'vendorPayments',
   permissions: 'vendor_payment',
-  settles: ['apBills', 'openingPayables'],
+  settles: ['apBills', 'vendorDeposits', 'openingPayables'],
   routes: {
     list: linkOptions({ to: '/purchasing/payments' }),
     create: linkOptions({ to: '/purchasing/payments/new' }),
@@ -356,6 +379,7 @@ export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocument
   CREDIT_NOTE: creditNotes,
   CUSTOMER_REFUND: customerRefunds,
   AP_BILL: apBills,
+  VENDOR_DEPOSIT: vendorDeposits,
   VENDOR_PAYMENT: vendorPayments,
   OPENING_PAYABLE: openingPayables,
 };

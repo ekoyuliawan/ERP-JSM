@@ -16,6 +16,7 @@ import (
 type vendorWithholdingPage struct {
 	Items []struct {
 		APBillID          string  `json:"ap_bill_id"`
+		Kind              string  `json:"kind"`
 		BillNumber        string  `json:"bill_number"`
 		Vendor            ref     `json:"vendor"`
 		NPWP              *string `json:"npwp"`
@@ -197,7 +198,7 @@ func TestAVendorWithholdingCertificateRefusesAPBillsThatCannotTakeIt(t *testing.
 	draft := w.createAPBill(t, apBillBody(w.pkp, "INV-4", "2026-03-10", "2026-03-10", apLine(w.salaries, "Jasa", "1", "1000", &w.service)))
 	wantNoContent(t, recordVendorWithholding(t, w.srv.URL, w.admin, "BP-001", "2026-03-31", recorded.ID))
 
-	const notWithheld = "ap_bill_ids: semua harus Tagihan Vendor Diposting yang memotong PPh 23"
+	const notWithheld = "ap_bill_ids: semua harus Tagihan Vendor atau Uang Muka Vendor Diposting yang memotong PPh 23"
 	for _, tc := range []struct {
 		name string
 		ids  []string

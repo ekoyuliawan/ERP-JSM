@@ -1,10 +1,9 @@
 -- The open bills (Tagihan terbuka) of the Vendors and what payments settled of them, in one place: the
--- Tagihan Vendor and the rows of Saldo Awal Utang, which Vendor Deposits (prc_ap_bills of their own
--- kind) will join. Utang ke Vendor of a Tagihan is total - total_pph23 - total_deductions, of an old
+-- Tagihan Vendor and Uang Muka Vendor (one table) and the rows of Saldo Awal Utang. Utang ke Vendor of a Tagihan is total - total_pph23 - total_deductions, of an old
 -- bill its Sisa tagihan, and only POSTED payments settle either.
 
 -- name: LockOpenBills :many
--- The Tagihan Vendor a payment names, in id order (a lock order every payment shares), held until its
+-- The Tagihan Vendor and Uang Muka Vendor a payment names, in id order (a lock order every payment shares), held until its
 -- tx ends so that none is voided or settled by another payment meanwhile. FOR NO KEY UPDATE conflicts
 -- with the FOR UPDATE a void takes and with itself, but not with the FOR KEY SHARE that saving another
 -- draft naming the bill takes.
@@ -44,7 +43,7 @@ WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id
 -- due date first. A Tagihan carries the early payment discount it froze off its Payment Term; an old
 -- bill has none. An old bill's number is that of its Saldo Awal Utang.
 SELECT * FROM (
-    SELECT 'AP_BILL'::text AS kind, b.id, b.number::text AS number, b.vendor_bill_number,
+    SELECT b.kind, b.id, b.number::text AS number, b.vendor_bill_number,
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
            (b.total - b.total_pph23 - b.total_deductions)::numeric AS total,
            (b.total - b.total_pph23 - b.total_deductions
@@ -97,8 +96,8 @@ WHERE v.is_active OR EXISTS (
 ORDER BY lower(v.code), v.id;
 
 -- name: ExistingAPBillIDs :many
--- Which of the ids are Tagihan Vendor, whatever their status.
-SELECT id FROM prc_ap_bills WHERE id = ANY(@ids::uuid[]);
+-- Which of the ids are documents of the kind, whatever their status.
+SELECT id FROM prc_ap_bills WHERE id = ANY(@ids::uuid[]) AND kind = @kind;
 
 -- name: ExistingOpeningLineIDs :many
 -- Which of the ids are rows of a posted Saldo Awal Utang, voided since or not: a Draf's rows are

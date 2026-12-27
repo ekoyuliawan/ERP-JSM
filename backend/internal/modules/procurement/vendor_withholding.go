@@ -18,10 +18,11 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// VendorWithholding is the PPh 23 one POSTED AP Bill withholds from its Vendor, and the Bukti
+// VendorWithholding is the PPh 23 one POSTED AP Bill or Vendor Deposit withholds from its Vendor, and the Bukti
 // Potong the company made for it in Coretax, if it has (GLOSSARY: Vendor Withholding Certificate).
 type VendorWithholding struct {
 	APBillID   uuid.UUID
+	Kind       BillKind
 	BillNumber string
 	// Vendor and NPWP are as frozen on the bill; NPWP is nil for a Vendor without one.
 	Vendor      VendorRef
@@ -39,6 +40,8 @@ type VendorWithholding struct {
 // range is of the posting date and inclusive; Recorded tells those with a Bukti Potong from those
 // without.
 type VendorWithholdingFilter struct {
+	// Kinds are the kinds of document the reader may see (BillKindAPBill, BillKindVendorDeposit).
+	Kinds           []BillKind
 	VendorID        *uuid.UUID
 	Recorded        *bool
 	PostingDateFrom *time.Time
@@ -76,7 +79,7 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 			return err
 		}
 		rows, err := q.ListVendorWithholdings(ctx, store.ListVendorWithholdingsParams{
-			VendorID: filter.VendorID, Recorded: filter.Recorded,
+			Kinds: kindNames(filter.Kinds), VendorID: filter.VendorID, Recorded: filter.Recorded,
 			PostingDateFrom: filter.PostingDateFrom, PostingDateTo: filter.PostingDateTo,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size to int32.
@@ -85,7 +88,7 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 			return fmt.Errorf("list vendor withholdings: %w", err)
 		}
 		totals, err := q.TotalVendorWithholdings(ctx, store.TotalVendorWithholdingsParams{
-			VendorID: filter.VendorID, Recorded: filter.Recorded,
+			Kinds: kindNames(filter.Kinds), VendorID: filter.VendorID, Recorded: filter.Recorded,
 			PostingDateFrom: filter.PostingDateFrom, PostingDateTo: filter.PostingDateTo,
 		})
 		if err != nil {
@@ -97,7 +100,7 @@ func (s *service) VendorWithholdings(ctx context.Context, filter VendorWithholdi
 		}
 		for _, r := range rows {
 			out.Items = append(out.Items, VendorWithholding{
-				APBillID: r.ID, BillNumber: db.TextOf(r.Number),
+				APBillID: r.ID, Kind: BillKind(r.Kind), BillNumber: db.TextOf(r.Number),
 				Vendor: VendorRef{ID: r.VendorID, Code: r.VendorCode, Name: db.TextOf(r.VendorName)}, NPWP: r.VendorNpwp,
 				PostingDate: r.PostingDate, Base: r.Base, PPh23: r.TotalPph23,
 				CertificateNumber: r.WithholdingCertificateNumber, CertificateDate: r.WithholdingCertificateDate,
@@ -115,7 +118,7 @@ func (s *service) AllVendorWithholdings(ctx context.Context, filter VendorWithho
 	return s.VendorWithholdings(ctx, filter, core.Page{Number: 1, Size: math.MaxInt32})
 }
 
-func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error {
+func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, kinds []BillKind, billIDs []uuid.UUID, certificate VendorWithholdingCertificate) error {
 	certificate.Number = strings.TrimSpace(certificate.Number)
 	var fields []core.FieldError
 	if certificate.Number == "" {
@@ -128,13 +131,13 @@ func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, bil
 	if len(fields) > 0 {
 		return &core.ValidationError{Fields: fields}
 	}
-	return s.changeVendorWithholding(ctx, billIDs, func(locked []store.LockAPBillsForWithholdingRow) string {
+	return s.changeVendorWithholding(ctx, kinds, billIDs, func(locked []store.LockAPBillsForWithholdingRow) string {
 		vendors := map[uuid.UUID]bool{}
 		for _, l := range locked {
 			vendors[l.VendorID] = true
 			switch {
 			case finance.DocumentStatus(l.Status) != finance.DocumentPosted || !l.TotalPph23.IsPositive():
-				return "semua harus Tagihan Vendor Diposting yang memotong PPh 23"
+				return "semua harus Tagihan Vendor atau Uang Muka Vendor Diposting yang memotong PPh 23"
 			case l.WithholdingCertificateNumber != nil:
 				return "semua harus tagihan yang Bukti Potongnya belum dibuat"
 			}
@@ -145,13 +148,13 @@ func (s *service) RecordVendorWithholding(ctx context.Context, by uuid.UUID, bil
 		return ""
 	}, func(q *store.Queries, ids []uuid.UUID) (int64, error) {
 		return q.RecordAPBillWithholdingCertificates(ctx, store.RecordAPBillWithholdingCertificatesParams{
-			Number: certificate.Number, Date: certificate.Date, Now: s.now(), By: by, Ids: ids,
+			Number: certificate.Number, Date: certificate.Date, Now: s.now(), By: by, Ids: ids, Kinds: kindNames(kinds),
 		})
 	})
 }
 
-func (s *service) CancelVendorWithholding(ctx context.Context, billIDs []uuid.UUID) error {
-	return s.changeVendorWithholding(ctx, billIDs, func(locked []store.LockAPBillsForWithholdingRow) string {
+func (s *service) CancelVendorWithholding(ctx context.Context, kinds []BillKind, billIDs []uuid.UUID) error {
+	return s.changeVendorWithholding(ctx, kinds, billIDs, func(locked []store.LockAPBillsForWithholdingRow) string {
 		for _, l := range locked {
 			if l.WithholdingCertificateNumber == nil {
 				return "semua harus tagihan yang Bukti Potongnya sudah dibuat"
@@ -159,14 +162,16 @@ func (s *service) CancelVendorWithholding(ctx context.Context, billIDs []uuid.UU
 		}
 		return ""
 	}, func(q *store.Queries, ids []uuid.UUID) (int64, error) {
-		return q.CancelAPBillWithholdingCertificates(ctx, ids)
+		return q.CancelAPBillWithholdingCertificates(ctx, store.CancelAPBillWithholdingCertificatesParams{
+			Ids: ids, Kinds: kindNames(kinds),
+		})
 	})
 }
 
 // changeVendorWithholding locks the bills, refuses all of them unless refuse answers "", and runs
 // change on them.
 func (s *service) changeVendorWithholding(
-	ctx context.Context, billIDs []uuid.UUID,
+	ctx context.Context, kinds []BillKind, billIDs []uuid.UUID,
 	refuse func([]store.LockAPBillsForWithholdingRow) string,
 	change func(q *store.Queries, ids []uuid.UUID) (int64, error),
 ) error {
@@ -179,7 +184,7 @@ func (s *service) changeVendorWithholding(
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		locked, err := q.LockAPBillsForWithholding(ctx, ids)
+		locked, err := q.LockAPBillsForWithholding(ctx, store.LockAPBillsForWithholdingParams{Ids: ids, Kinds: kindNames(kinds)})
 		if err != nil {
 			return fmt.Errorf("lock ap bills: %w", err)
 		}
@@ -202,4 +207,12 @@ func (s *service) changeVendorWithholding(
 		return fmt.Errorf("change vendor withholding certificates: %w", err)
 	}
 	return nil
+}
+
+func kindNames(kinds []BillKind) []string {
+	names := make([]string, 0, len(kinds))
+	for _, k := range kinds {
+		names = append(names, string(k))
+	}
+	return names
 }

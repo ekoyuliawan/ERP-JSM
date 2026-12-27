@@ -168,6 +168,8 @@ type World struct {
 	PPh23Payable finance.Account
 	// PurchaseDiscount is 4301 Potongan Pembelian, mapped to PURCHASE_DISCOUNT unless Unmapped.
 	PurchaseDiscount finance.Account
+	// PurchaseDeposit is 1402 Uang Muka Pembelian, mapped to PURCHASE_DEPOSIT unless Unmapped.
+	PurchaseDeposit finance.Account
 	// RetainedEarnings is 3201 Laba Ditahan, mapped to RETAINED_EARNINGS unless Unmapped.
 	RetainedEarnings finance.Account
 	// Revenue is 4101 Pendapatan Jasa.
@@ -207,6 +209,7 @@ func New(t *testing.T, opts ...Option) World {
 		InputVAT:         in.Leaf(t, "1401", "PPN Masukan", finance.AccountTypeAsset, "OTHER_CURRENT_ASSETS"),
 		PPh23Payable:     in.Leaf(t, "2110", "Utang PPh 23", finance.AccountTypeLiability, "TAXES_PAYABLE"),
 		PurchaseDiscount: in.Leaf(t, "4301", "Potongan Pembelian", finance.AccountTypeRevenue, "REVENUE"),
+		PurchaseDeposit:  in.Leaf(t, "1402", "Uang Muka Pembelian", finance.AccountTypeAsset, "OTHER_CURRENT_ASSETS"),
 		RetainedEarnings: in.Leaf(t, "3201", "Laba Ditahan", finance.AccountTypeEquity, "RETAINED_EARNINGS"),
 		Revenue:          in.Leaf(t, "4101", "Pendapatan Jasa", finance.AccountTypeRevenue, "REVENUE"),
 		Salaries:         in.Leaf(t, "6101", "Beban Gaji", finance.AccountTypeExpense, "GENERAL_AND_ADMINISTRATIVE_EXPENSES"),
@@ -225,6 +228,7 @@ func New(t *testing.T, opts ...Option) World {
 		finance.AccountMappingPPh23Prepaid: w.PPh23Prepaid, finance.AccountMappingSalesDiscount: w.SalesDiscount,
 		finance.AccountMappingAPTrade: w.Payables, finance.AccountMappingPPNIn: w.InputVAT,
 		finance.AccountMappingPPh23Payable: w.PPh23Payable, finance.AccountMappingPurchaseDiscount: w.PurchaseDiscount,
+		finance.AccountMappingPurchaseDeposit: w.PurchaseDeposit,
 	} {
 		if !slices.Contains(o.unmapped, code) {
 			in.Map(t, code, a)

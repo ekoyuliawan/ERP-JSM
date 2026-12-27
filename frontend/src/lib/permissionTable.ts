@@ -110,6 +110,17 @@ export const permissionGroups = [
       row(text.vendorTaxInvoiceNumber, ['vendor_tax_invoice.update'], { nested: true }),
       row(text.vendorWithholding, ['vendor_withholding_certificate.update'], { nested: true }),
       row(
+        nav.vendorDeposits,
+        [
+          'vendor_deposit.read',
+          'vendor_deposit.create',
+          'vendor_deposit.submit',
+          'vendor_deposit.post',
+          'vendor_deposit.void',
+        ],
+        sourceDocument,
+      ),
+      row(
         nav.vendorPayments,
         [
           'vendor_payment.read',

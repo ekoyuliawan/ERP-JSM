@@ -209,7 +209,12 @@ describe('Form Tagihan Vendor', () => {
   it('menaruh penolakan server pada barisnya dan memperingatkan nomor tagihan yang sudah ada', async () => {
     const draft = apBill.draft({
       duplicates: [
-        { id: '0190f1d2-0000-7000-8000-00000000b009', draft_code: 'DRAFT-0009', status: 'DRAFT' },
+        {
+          id: '0190f1d2-0000-7000-8000-00000000b009',
+          draft_code: 'DRAFT-0009',
+          status: 'DRAFT',
+          kind: 'AP_BILL',
+        },
       ],
     });
     const rejected: { field: string; code: ErrorCode; message: string } = {

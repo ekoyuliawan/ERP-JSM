@@ -138,7 +138,7 @@ func TestTwoVendorPaymentsPostedTogetherThatExceedAnAPBillSettleItOnlyOnce(t *te
 	if got, want := rejectedFields(t, refused), []string{"allocations.0.cash "}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
 	}
-	read, err := in.Procurement.APBill(ctx, bill.ID)
+	read, err := in.Procurement.APBills().Get(ctx, bill.ID)
 	if err != nil {
 		t.Fatalf("read the APBill: %v", err)
 	}

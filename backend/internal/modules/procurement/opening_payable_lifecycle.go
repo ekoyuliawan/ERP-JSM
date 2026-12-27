@@ -173,7 +173,7 @@ func billNumberHolders(
 	}
 	holders := map[billNumberKey]string{}
 	for _, b := range bills {
-		holders[billNumberKey{b.VendorID, b.NumberKey}] = "Tagihan Vendor " + b.Label
+		holders[billNumberKey{b.VendorID, b.NumberKey}] = apDocumentOf(b.Kind).label + " " + b.Label
 	}
 	for _, o := range opening {
 		holders[billNumberKey{o.VendorID, o.NumberKey}] = "Saldo Awal Utang " + db.TextOf(o.Number)

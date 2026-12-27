@@ -3,6 +3,7 @@ package httpapi
 import (
 	"context"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
@@ -18,7 +19,7 @@ func (s *Server) CreateAPBill(ctx context.Context, request gen.CreateAPBillReque
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.procurement.CreateAPBill(ctx, user.ID, apBillDraftOf(*request.Body))
+	created, err := s.procurement.APBills().Create(ctx, user.ID, apBillDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -26,7 +27,7 @@ func (s *Server) CreateAPBill(ctx context.Context, request gen.CreateAPBillReque
 }
 
 func (s *Server) GetAPBill(ctx context.Context, request gen.GetAPBillRequestObject) (gen.GetAPBillResponseObject, error) {
-	bill, err := s.procurement.APBill(ctx, request.ApBillId)
+	bill, err := s.procurement.APBills().Get(ctx, request.ApBillId)
 	if err != nil {
 		return nil, err
 	}
@@ -47,7 +48,7 @@ func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillReque
 		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions,
 		TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate,
 	})
-	updated, err := s.procurement.UpdateAPBill(ctx, user.ID, request.ApBillId, draft, body.Version)
+	updated, err := s.procurement.APBills().Update(ctx, user.ID, request.ApBillId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -59,62 +60,66 @@ func (s *Server) DeleteAPBill(ctx context.Context, request gen.DeleteAPBillReque
 	if err != nil {
 		return nil, err
 	}
-	if err := s.procurement.DeleteAPBill(ctx, user.ID, request.ApBillId, request.Params.Version); err != nil {
+	if err := s.procurement.APBills().Delete(ctx, user.ID, request.ApBillId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteAPBill204Response{}, nil
 }
 
 func (s *Server) SubmitAPBill(ctx context.Context, request gen.SubmitAPBillRequestObject) (gen.SubmitAPBillResponseObject, error) {
-	return transition(ctx, request.ApBillId, request.Body, s.procurement.SubmitAPBill, func(b procurement.APBill) gen.SubmitAPBillResponseObject {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.APBills().Submit, func(b procurement.APBill) gen.SubmitAPBillResponseObject {
 		return gen.SubmitAPBill200JSONResponse(toAPBill(b))
 	})
 }
 
 func (s *Server) ReturnAPBillToDraft(ctx context.Context, request gen.ReturnAPBillToDraftRequestObject) (gen.ReturnAPBillToDraftResponseObject, error) {
-	return transition(ctx, request.ApBillId, request.Body, s.procurement.ReturnAPBillToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.APBills().ReturnToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
 		return gen.ReturnAPBillToDraft200JSONResponse(toAPBill(b))
 	})
 }
 
 func (s *Server) PostAPBill(ctx context.Context, request gen.PostAPBillRequestObject) (gen.PostAPBillResponseObject, error) {
-	return transition(ctx, request.ApBillId, request.Body, s.procurement.PostAPBill, func(b procurement.APBill) gen.PostAPBillResponseObject {
+	return transition(ctx, request.ApBillId, request.Body, s.procurement.APBills().Post, func(b procurement.APBill) gen.PostAPBillResponseObject {
 		return gen.PostAPBill200JSONResponse(toAPBill(b))
 	})
 }
 
 func (s *Server) VoidAPBill(ctx context.Context, request gen.VoidAPBillRequestObject) (gen.VoidAPBillResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.procurement.VoidAPBill(ctx, user.ID, request.ApBillId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
-	})
+	voided, err := voidBill(ctx, s.procurement.APBills(), request.ApBillId, request.Body)
 	if err != nil {
 		return nil, err
 	}
 	return gen.VoidAPBill200JSONResponse(toAPBill(voided)), nil
 }
 
-func (s *Server) RecordAPBillTaxInvoice(ctx context.Context, request gen.RecordAPBillTaxInvoiceRequestObject) (gen.RecordAPBillTaxInvoiceResponseObject, error) {
+func voidBill(ctx context.Context, bills procurement.BillDocuments, id uuid.UUID, body *gen.DocumentVoidRequest) (procurement.APBill, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
-		return nil, err
+		return procurement.APBill{}, err
 	}
-	if request.Body == nil {
-		return nil, errMissingBody
+	if body == nil {
+		return procurement.APBill{}, errMissingBody
 	}
-	recorded, err := s.procurement.RecordAPBillTaxInvoice(ctx, user.ID, request.ApBillId, finance.TaxInvoiceInput{
-		Number: request.Body.Number, Date: request.Body.Date.Time,
-	})
+	return bills.Void(ctx, user.ID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
+}
+
+func (s *Server) RecordAPBillTaxInvoice(ctx context.Context, request gen.RecordAPBillTaxInvoiceRequestObject) (gen.RecordAPBillTaxInvoiceResponseObject, error) {
+	recorded, err := recordBillTaxInvoice(ctx, s.procurement.APBills(), request.ApBillId, request.Body)
 	if err != nil {
 		return nil, err
 	}
 	return gen.RecordAPBillTaxInvoice200JSONResponse(toAPBill(recorded)), nil
+}
+
+func recordBillTaxInvoice(ctx context.Context, bills procurement.BillDocuments, id uuid.UUID, body *gen.TaxInvoiceInput) (procurement.APBill, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return procurement.APBill{}, err
+	}
+	if body == nil {
+		return procurement.APBill{}, errMissingBody
+	}
+	return bills.RecordTaxInvoice(ctx, user.ID, id, finance.TaxInvoiceInput{Number: body.Number, Date: body.Date.Time})
 }
 
 func taxInvoiceInputOf(number *string, date *openapi_types.Date) finance.TaxInvoiceInput {
@@ -126,12 +131,19 @@ func taxInvoiceInputOf(number *string, date *openapi_types.Date) finance.TaxInvo
 }
 
 func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequestObject) (gen.ListAPBillsResponseObject, error) {
-	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	page, err := listBills(ctx, s.procurement.APBills(), request.Params)
 	if err != nil {
 		return nil, err
 	}
-	params := request.Params
-	page, err := s.procurement.APBills(ctx, procurement.APBillFilter{
+	return gen.ListAPBills200JSONResponse(page), nil
+}
+
+func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.ListAPBillsParams) (gen.APBillPage, error) {
+	window, err := pageOf(params.Page, params.PageSize)
+	if err != nil {
+		return gen.APBillPage{}, err
+	}
+	page, err := bills.List(ctx, procurement.APBillFilter{
 		VendorID:        params.VendorId,
 		Status:          documentStatusOf(params.Status),
 		PostingDateFrom: dateOf(params.PostingDateFrom),
@@ -142,7 +154,7 @@ func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequest
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}, window)
 	if err != nil {
-		return nil, err
+		return gen.APBillPage{}, err
 	}
 	items := mapSlice(page.Items, func(b procurement.APBillSummary) gen.APBillSummary {
 		return gen.APBillSummary{
@@ -162,22 +174,17 @@ func (s *Server) ListAPBills(ctx context.Context, request gen.ListAPBillsRequest
 			AwaitingTaxInvoice: b.AwaitingTaxInvoice,
 		}
 	})
-	return gen.ListAPBills200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.APBillPage{Items: items, Total: int(page.Total)}, nil
 }
 
 func (s *Server) GetAPBillFormOptions(ctx context.Context, _ gen.GetAPBillFormOptionsRequestObject) (gen.GetAPBillFormOptionsResponseObject, error) {
-	options, err := s.procurement.APBillFormOptions(ctx)
+	options, err := s.procurement.APBills().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	return gen.GetAPBillFormOptions200JSONResponse{
-		Currency: toCurrency(options.Currency),
-		Vendors: mapSlice(options.Vendors, func(v procurement.BillableVendor) gen.BillableVendor {
-			return gen.BillableVendor{
-				Id: v.ID, Code: v.Code, Name: v.Name, VendorType: gen.VendorType(v.Type), Npwp: v.NPWP, Nitku: v.NITKU,
-				IsPkp: v.IsPKP, PaymentTerm: toPaymentTermRef(v.PaymentTerm),
-			}
-		}),
+		Currency:          toCurrency(options.Currency),
+		Vendors:           mapSlice(options.Vendors, toBillableVendor),
 		Accounts:          mapSlice(options.Accounts, toAccountRef),
 		DeductionAccounts: mapSlice(options.DeductionAccounts, toAccountRef),
 		TaxCodes:          mapSlice(options.TaxCodes, toInvoiceTaxCode),
@@ -191,6 +198,17 @@ func (s *Server) GetAPBillFilterOptions(ctx context.Context, _ gen.GetAPBillFilt
 		return nil, err
 	}
 	return gen.GetAPBillFilterOptions200JSONResponse{Vendors: mapSlice(vendors, toVendorRef)}, nil
+}
+
+func toBillableVendor(v procurement.BillableVendor) gen.BillableVendor {
+	return gen.BillableVendor{
+		Id: v.ID, Code: v.Code, Name: v.Name, VendorType: gen.VendorType(v.Type), Npwp: v.NPWP, Nitku: v.NITKU,
+		IsPkp: v.IsPKP, PaymentTerm: toPaymentTermRef(v.PaymentTerm),
+	}
+}
+
+func toAPBillRef(d procurement.APBillRef) gen.APBillRef {
+	return gen.APBillRef{Id: d.ID, Kind: gen.BillKind(d.Kind), DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status)}
 }
 
 func toVendorRef(v procurement.VendorRef) gen.VendorRef {
@@ -294,12 +312,10 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		TotalDeductions: b.TotalDeductions,
 		NetPayable:      b.NetPayable,
 		BilledVendor:    toBilledVendor(b.BilledVendor),
-		Duplicates: mapSlice(b.Duplicates, func(d procurement.APBillRef) gen.APBillRef {
-			return gen.APBillRef{Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status)}
-		}),
-		Settlement: toAPBillSettlement(b.Settlement),
-		Version:    int(b.Version),
-		Trail:      toDocumentTrail(b.Trail),
+		Duplicates:      mapSlice(b.Duplicates, toAPBillRef),
+		Settlement:      toAPBillSettlement(b.Settlement),
+		Version:         int(b.Version),
+		Trail:           toDocumentTrail(b.Trail),
 	}
 }
 

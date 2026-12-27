@@ -118,7 +118,7 @@ func TestAnAPBillAndAnOpeningPayableClaimingOneBillNumberAtOnceTakeItOnlyOnce(t 
 				t.Fatalf("create opening payable: %v", err)
 			}
 			opening := openingPayableState(draft)
-			bill, err := in.Procurement.CreateAPBill(ctx, in.By(), in.apBillDraft(t, date(time.March, 10), "inv-sama"))
+			bill, err := in.Procurement.APBills().Create(ctx, in.By(), in.apBillDraft(t, date(time.March, 10), "inv-sama"))
 			if err != nil {
 				t.Fatalf("create ap bill: %v", err)
 			}

@@ -23,6 +23,7 @@ function withholding(
   fields: Partial<VendorWithholding> & Pick<VendorWithholding, 'ap_bill_id' | 'bill_number'>,
 ): VendorWithholding {
   return {
+    kind: 'AP_BILL',
     vendor: mitra,
     npwp: '0123456789012345',
     posting_date: '2026-03-10',

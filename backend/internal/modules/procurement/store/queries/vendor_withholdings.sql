@@ -1,13 +1,13 @@
 -- name: ListVendorWithholdings :many
--- The POSTED bills that withhold PPh 23, with what it was withheld from: the amounts of the lines
+-- The POSTED Tagihan Vendor and Uang Muka Vendor of the kinds asked that withhold PPh 23, with what it was withheld from: the amounts of the lines
 -- that withhold. The Vendor is the one frozen on the bill, so it is what the Bukti Potong names.
-SELECT b.id, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
+SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
        (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l
         WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)::numeric AS base,
        b.total_pph23, b.withholding_certificate_number, b.withholding_certificate_date
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
+WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(recorded)::boolean IS NULL
        OR sqlc.narg(recorded)::boolean = (b.withholding_certificate_number IS NOT NULL))
@@ -23,7 +23,7 @@ SELECT count(*) AS rows,
                      WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)), 0)::numeric AS base,
        coalesce(sum(b.total_pph23), 0)::numeric AS pph23
 FROM prc_ap_bills b
-WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
+WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(recorded)::boolean IS NULL
        OR sqlc.narg(recorded)::boolean = (b.withholding_certificate_number IS NOT NULL))
@@ -36,7 +36,7 @@ WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
 -- FOR NO KEY UPDATE, as LockOpenBills: saving a draft payment that names the bill is not held up.
 SELECT id, vendor_id, status, total_pph23, withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = ANY(@ids::uuid[]) AND kind = 'AP_BILL'
+WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[])
 ORDER BY id
 FOR NO KEY UPDATE;
 
@@ -47,7 +47,7 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = sqlc.arg(date)::date,
     withholding_certificate_recorded_at         = sqlc.arg(now)::timestamptz,
     withholding_certificate_recorded_by_user_id = sqlc.arg(by)::uuid
-WHERE id = ANY(@ids::uuid[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL;
+WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL;
 
 -- name: CancelAPBillWithholdingCertificates :execrows
 UPDATE prc_ap_bills SET
@@ -55,9 +55,9 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = NULL,
     withholding_certificate_recorded_at         = NULL,
     withholding_certificate_recorded_by_user_id = NULL
-WHERE id = ANY(@ids::uuid[]) AND withholding_certificate_number IS NOT NULL;
+WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[]) AND withholding_certificate_number IS NOT NULL;
 
 -- name: GetAPBillWithholdingNumber :one
 SELECT withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = @id;
+WHERE id = @id AND kind = @kind;

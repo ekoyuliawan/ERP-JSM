@@ -93,6 +93,9 @@ import { VendorsPage } from './pages/VendorsPage';
 import { APBillsPage } from './pages/APBillsPage';
 import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
 import { APBillPage } from './pages/APBillPage';
+import { VendorDepositsPage } from './pages/VendorDepositsPage';
+import { EditVendorDepositPage, NewVendorDepositPage } from './pages/VendorDepositFormPage';
+import { VendorDepositPage } from './pages/VendorDepositPage';
 import { VendorWithholdingsPage } from './pages/VendorWithholdingsPage';
 import { EditVendorPaymentPage, NewVendorPaymentPage } from './pages/VendorPaymentFormPage';
 import { VendorPaymentPage } from './pages/VendorPaymentPage';
@@ -307,6 +310,32 @@ const editAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/$apBillId/edit',
   component: EditAPBillPage,
+});
+
+const vendorDepositsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/deposits',
+  validateSearch: apBillSearchSchema,
+  search: { middlewares: [stripSearchParams(apBillSearchDefaults)] },
+  component: VendorDepositsPage,
+});
+
+const newVendorDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/deposits/new',
+  component: NewVendorDepositPage,
+});
+
+const vendorDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/deposits/$vendorDepositId',
+  component: VendorDepositPage,
+});
+
+const editVendorDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/deposits/$vendorDepositId/edit',
+  component: EditVendorDepositPage,
 });
 
 const vendorWithholdingsRoute = createRoute({
@@ -810,6 +839,10 @@ const routeTree = rootRoute.addChildren([
     newAPBillRoute,
     apBillRoute,
     editAPBillRoute,
+    vendorDepositsRoute,
+    newVendorDepositRoute,
+    vendorDepositRoute,
+    editVendorDepositRoute,
     vendorWithholdingsRoute,
     vendorPaymentsRoute,
     newVendorPaymentRoute,

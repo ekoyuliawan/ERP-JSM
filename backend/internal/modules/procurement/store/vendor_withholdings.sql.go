@@ -19,11 +19,16 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = NULL,
     withholding_certificate_recorded_at         = NULL,
     withholding_certificate_recorded_by_user_id = NULL
-WHERE id = ANY($1::uuid[]) AND withholding_certificate_number IS NOT NULL
+WHERE id = ANY($1::uuid[]) AND kind = ANY($2::text[]) AND withholding_certificate_number IS NOT NULL
 `
 
-func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, ids []uuid.UUID) (int64, error) {
-	result, err := q.db.Exec(ctx, cancelAPBillWithholdingCertificates, ids)
+type CancelAPBillWithholdingCertificatesParams struct {
+	Ids   []uuid.UUID
+	Kinds []string
+}
+
+func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, arg CancelAPBillWithholdingCertificatesParams) (int64, error) {
+	result, err := q.db.Exec(ctx, cancelAPBillWithholdingCertificates, arg.Ids, arg.Kinds)
 	if err != nil {
 		return 0, err
 	}
@@ -33,34 +38,40 @@ func (q *Queries) CancelAPBillWithholdingCertificates(ctx context.Context, ids [
 const getAPBillWithholdingNumber = `-- name: GetAPBillWithholdingNumber :one
 SELECT withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = $1
+WHERE id = $1 AND kind = $2
 `
 
-func (q *Queries) GetAPBillWithholdingNumber(ctx context.Context, id uuid.UUID) (*string, error) {
-	row := q.db.QueryRow(ctx, getAPBillWithholdingNumber, id)
+type GetAPBillWithholdingNumberParams struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+func (q *Queries) GetAPBillWithholdingNumber(ctx context.Context, arg GetAPBillWithholdingNumberParams) (*string, error) {
+	row := q.db.QueryRow(ctx, getAPBillWithholdingNumber, arg.ID, arg.Kind)
 	var withholding_certificate_number *string
 	err := row.Scan(&withholding_certificate_number)
 	return withholding_certificate_number, err
 }
 
 const listVendorWithholdings = `-- name: ListVendorWithholdings :many
-SELECT b.id, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
+SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
        (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l
         WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)::numeric AS base,
        b.total_pph23, b.withholding_certificate_number, b.withholding_certificate_date
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
-  AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
-  AND ($2::boolean IS NULL
-       OR $2::boolean = (b.withholding_certificate_number IS NOT NULL))
-  AND ($3::date IS NULL OR b.posting_date >= $3::date)
-  AND ($4::date IS NULL OR b.posting_date <= $4::date)
+WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
+  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+  AND ($3::boolean IS NULL
+       OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
+  AND ($4::date IS NULL OR b.posting_date >= $4::date)
+  AND ($5::date IS NULL OR b.posting_date <= $5::date)
 ORDER BY v.code, b.posting_date, b.number, b.id
-LIMIT $6::integer OFFSET $5::bigint
+LIMIT $7::integer OFFSET $6::bigint
 `
 
 type ListVendorWithholdingsParams struct {
+	Kinds           []string
 	VendorID        *uuid.UUID
 	Recorded        *bool
 	PostingDateFrom *time.Time
@@ -71,6 +82,7 @@ type ListVendorWithholdingsParams struct {
 
 type ListVendorWithholdingsRow struct {
 	ID                           uuid.UUID
+	Kind                         string
 	Number                       *string
 	VendorID                     uuid.UUID
 	VendorCode                   string
@@ -83,10 +95,11 @@ type ListVendorWithholdingsRow struct {
 	WithholdingCertificateDate   *time.Time
 }
 
-// The POSTED bills that withhold PPh 23, with what it was withheld from: the amounts of the lines
+// The POSTED Tagihan Vendor and Uang Muka Vendor of the kinds asked that withhold PPh 23, with what it was withheld from: the amounts of the lines
 // that withhold. The Vendor is the one frozen on the bill, so it is what the Bukti Potong names.
 func (q *Queries) ListVendorWithholdings(ctx context.Context, arg ListVendorWithholdingsParams) ([]ListVendorWithholdingsRow, error) {
 	rows, err := q.db.Query(ctx, listVendorWithholdings,
+		arg.Kinds,
 		arg.VendorID,
 		arg.Recorded,
 		arg.PostingDateFrom,
@@ -103,6 +116,7 @@ func (q *Queries) ListVendorWithholdings(ctx context.Context, arg ListVendorWith
 		var i ListVendorWithholdingsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.Number,
 			&i.VendorID,
 			&i.VendorCode,
@@ -127,10 +141,15 @@ func (q *Queries) ListVendorWithholdings(ctx context.Context, arg ListVendorWith
 const lockAPBillsForWithholding = `-- name: LockAPBillsForWithholding :many
 SELECT id, vendor_id, status, total_pph23, withholding_certificate_number
 FROM prc_ap_bills
-WHERE id = ANY($1::uuid[]) AND kind = 'AP_BILL'
+WHERE id = ANY($1::uuid[]) AND kind = ANY($2::text[])
 ORDER BY id
 FOR NO KEY UPDATE
 `
+
+type LockAPBillsForWithholdingParams struct {
+	Ids   []uuid.UUID
+	Kinds []string
+}
 
 type LockAPBillsForWithholdingRow struct {
 	ID                           uuid.UUID
@@ -143,8 +162,8 @@ type LockAPBillsForWithholdingRow struct {
 // Locked in id order, the order a Vendor Payment locks bills in, so the two cannot deadlock. A bill
 // locked here cannot be voided until the recording commits, and a void under way is waited for.
 // FOR NO KEY UPDATE, as LockOpenBills: saving a draft payment that names the bill is not held up.
-func (q *Queries) LockAPBillsForWithholding(ctx context.Context, ids []uuid.UUID) ([]LockAPBillsForWithholdingRow, error) {
-	rows, err := q.db.Query(ctx, lockAPBillsForWithholding, ids)
+func (q *Queries) LockAPBillsForWithholding(ctx context.Context, arg LockAPBillsForWithholdingParams) ([]LockAPBillsForWithholdingRow, error) {
+	rows, err := q.db.Query(ctx, lockAPBillsForWithholding, arg.Ids, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -175,7 +194,7 @@ UPDATE prc_ap_bills SET
     withholding_certificate_date                = $2::date,
     withholding_certificate_recorded_at         = $3::timestamptz,
     withholding_certificate_recorded_by_user_id = $4::uuid
-WHERE id = ANY($5::uuid[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL
+WHERE id = ANY($5::uuid[]) AND kind = ANY($6::text[]) AND status = 'POSTED' AND withholding_certificate_number IS NULL
 `
 
 type RecordAPBillWithholdingCertificatesParams struct {
@@ -184,6 +203,7 @@ type RecordAPBillWithholdingCertificatesParams struct {
 	Now    time.Time
 	By     uuid.UUID
 	Ids    []uuid.UUID
+	Kinds  []string
 }
 
 // Outside the version and updated_at: a Bukti Potong is a tax note on the bill, not a change of it.
@@ -194,6 +214,7 @@ func (q *Queries) RecordAPBillWithholdingCertificates(ctx context.Context, arg R
 		arg.Now,
 		arg.By,
 		arg.Ids,
+		arg.Kinds,
 	)
 	if err != nil {
 		return 0, err
@@ -207,15 +228,16 @@ SELECT count(*) AS rows,
                      WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)), 0)::numeric AS base,
        coalesce(sum(b.total_pph23), 0)::numeric AS pph23
 FROM prc_ap_bills b
-WHERE b.kind = 'AP_BILL' AND b.status = 'POSTED' AND b.total_pph23 > 0
-  AND ($1::uuid IS NULL OR b.vendor_id = $1::uuid)
-  AND ($2::boolean IS NULL
-       OR $2::boolean = (b.withholding_certificate_number IS NOT NULL))
-  AND ($3::date IS NULL OR b.posting_date >= $3::date)
-  AND ($4::date IS NULL OR b.posting_date <= $4::date)
+WHERE b.kind = ANY($1::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
+  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
+  AND ($3::boolean IS NULL
+       OR $3::boolean = (b.withholding_certificate_number IS NOT NULL))
+  AND ($4::date IS NULL OR b.posting_date >= $4::date)
+  AND ($5::date IS NULL OR b.posting_date <= $5::date)
 `
 
 type TotalVendorWithholdingsParams struct {
+	Kinds           []string
 	VendorID        *uuid.UUID
 	Recorded        *bool
 	PostingDateFrom *time.Time
@@ -231,6 +253,7 @@ type TotalVendorWithholdingsRow struct {
 // The same rows as ListVendorWithholdings, all of them.
 func (q *Queries) TotalVendorWithholdings(ctx context.Context, arg TotalVendorWithholdingsParams) (TotalVendorWithholdingsRow, error) {
 	row := q.db.QueryRow(ctx, totalVendorWithholdings,
+		arg.Kinds,
 		arg.VendorID,
 		arg.Recorded,
 		arg.PostingDateFrom,

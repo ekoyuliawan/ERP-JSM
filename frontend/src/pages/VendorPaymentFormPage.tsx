@@ -28,7 +28,6 @@ import { SourceNotice } from '../components/SourceNotice';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import { useOpenBills, vendorPaymentFormApi } from '../hooks/useVendorPayments';
 import type {
-  APBill,
   OpenBill,
   VendorPayment,
   VendorPaymentFormOptions,
@@ -44,7 +43,13 @@ import {
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
-import { apBills, documentPermission, vendorPayments } from '../lib/sourceDocuments';
+import {
+  apBills,
+  documentPermission,
+  type SourceDocumentAdapter,
+  vendorDeposits,
+  vendorPayments,
+} from '../lib/sourceDocuments';
 import {
   billLine,
   discountOf,
@@ -53,6 +58,8 @@ import {
   newVendorPaymentValues,
   totalCash,
   totalDiscount,
+  type PayableDocument,
+  type SourceText,
   type VendorPaymentValues,
   vendorPaymentFields,
   vendorPaymentFrom,
@@ -470,28 +477,36 @@ const vendorPaymentForm: DocumentFormDeclaration<
   Totals: DocumentSummary,
 };
 
-/** The form of a Pembayaran Vendor opened from a Tagihan Vendor, filled from that bill. */
-function NewVendorPaymentFrom({ billId }: { billId: string }) {
-  const source = useSourceDocument(apBills, billId);
+/** The form of a Pembayaran Vendor opened from a document of a Vendor's bill, filled from it. */
+function NewVendorPaymentFrom<Bill extends PayableDocument>({
+  document,
+  words,
+  billId,
+}: {
+  document: SourceDocumentAdapter<Bill>;
+  words: SourceText;
+  billId: string;
+}) {
+  const source = useSourceDocument(document, billId);
   // The day of the payment, the same for its date and for the bills asked for.
   const [day] = useState(today);
   const open = useOpenBills(source.data?.vendor.id ?? '', day);
   const filledFrom = (
-    { bill, bills }: { bill: APBill; bills: OpenBill[] },
+    { bill, bills }: { bill: Bill; bills: OpenBill[] },
     { vendors, currency }: VendorPaymentFormOptions,
-  ) => vendorPaymentFrom(bill, vendors, bills, day, currency.minor_unit);
+  ) => vendorPaymentFrom(bill, words, vendors, bills, day, currency.minor_unit);
   return (
     <FilledDocumentForm
       form={vendorPaymentForm}
-      openedFrom={{ to: apBills.routes.detail(billId), backLabel: text.backToSource }}
-      source={{ query: source, notFound: text.sourceNotFound, loadFailed: text.sourceLoadFailed }}
+      openedFrom={{ to: document.routes.detail(billId), backLabel: words.backToSource }}
+      source={{ query: source, notFound: words.sourceNotFound, loadFailed: words.sourceLoadFailed }}
       list={{ query: open, loadFailed: text.openBillsFailed }}
       fill={() => source.data && open.data && { bill: source.data, bills: open.data }}
       values={(from, options) => filledFrom(from, options).values}
       notice={(from, options) => (
         <SourceNotice
-          to={apBills.routes.detail(billId)}
-          linkLabel={text.openSource}
+          to={document.routes.detail(billId)}
+          linkLabel={words.openSource}
           {...filledFrom(from, options).notice}
         />
       )}
@@ -500,13 +515,26 @@ function NewVendorPaymentFrom({ billId }: { billId: string }) {
 }
 
 export function NewVendorPaymentPage() {
-  const { ap_bill_id } = newRoute.useSearch();
-  return ap_bill_id === undefined ? (
+  const { ap_bill_id, vendor_deposit_id } = newRoute.useSearch();
+  const opened =
+    ap_bill_id !== undefined ? (
+      <NewVendorPaymentFrom key={ap_bill_id} document={apBills} words={text} billId={ap_bill_id} />
+    ) : (
+      vendor_deposit_id !== undefined && (
+        <NewVendorPaymentFrom
+          key={vendor_deposit_id}
+          document={vendorDeposits}
+          words={text.depositSource}
+          billId={vendor_deposit_id}
+        />
+      )
+    );
+  return opened === false ? (
     <DocumentFormPage form={vendorPaymentForm} />
   ) : (
     // DocumentFormPage asks the same, but only after NewVendorPaymentFrom has read the bill.
     <RequirePermission permission={documentPermission(vendorPayments, 'create')}>
-      <NewVendorPaymentFrom key={ap_bill_id} billId={ap_bill_id} />
+      {opened}
     </RequirePermission>
   );
 }

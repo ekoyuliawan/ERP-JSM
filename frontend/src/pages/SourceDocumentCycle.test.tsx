@@ -17,6 +17,7 @@ import {
   openingReceivables,
   salesInvoices,
   apBills,
+  vendorDeposits,
   vendorPayments,
 } from '../lib/sourceDocuments';
 import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
@@ -32,6 +33,7 @@ import {
   customerPayment,
   customerRefund,
   apBill,
+  vendorDeposit,
   manualJournal,
   openingPayable,
   openingReceivable,
@@ -147,6 +149,12 @@ const cases: Case[] = [
     page: '/purchasing/bills',
     api: '/api/v1/ap-bills',
     fixtures: apBill,
+  },
+  {
+    document: vendorDeposits,
+    page: '/purchasing/deposits',
+    api: '/api/v1/vendor-deposits',
+    fixtures: vendorDeposit,
   },
   {
     document: vendorPayments,

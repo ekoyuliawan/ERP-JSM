@@ -144,9 +144,10 @@ type BillDiscount struct {
 	Deadline time.Time
 }
 
-// APBillRef names another AP Bill.
+// APBillRef names another Tagihan Vendor or Uang Muka Vendor.
 type APBillRef struct {
 	ID        uuid.UUID
+	Kind      BillKind
 	DraftCode string
 	Number    *string
 	Status    finance.DocumentStatus
@@ -182,7 +183,7 @@ type APBillDeduction struct {
 	CostCenter  *core.CostCenterRef
 }
 
-func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error) {
+func (s billDocuments) Create(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -194,11 +195,12 @@ func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDr
 		if err != nil {
 			return err
 		}
-		n, err := q.NextAPBillDraftNumber(ctx)
+		n, err := s.doc.nextDraftNumber(ctx, q)
 		if err != nil {
-			return fmt.Errorf("next draft code: %w", err)
+			return err
 		}
 		id, err = q.InsertAPBill(ctx, store.InsertAPBillParams{
+			Kind:             string(s.doc.source),
 			DraftCode:        finance.DraftCode(n),
 			VendorID:         draft.VendorID,
 			VendorBillNumber: draft.VendorBillNumber,
@@ -223,20 +225,20 @@ func (s *service) CreateAPBill(ctx context.Context, by uuid.UUID, draft APBillDr
 			return core.InvalidField("tax_invoice_number", taxInvoiceTaken)
 		}
 		if err != nil {
-			return fmt.Errorf("insert ap bill: %w", err)
+			return fmt.Errorf("insert %s: %w", s.doc.source, err)
 		}
 		return insertAPBillRows(ctx, q, id, priced)
 	})
 	if err != nil {
-		return APBill{}, fmt.Errorf("create ap bill: %w", err)
+		return APBill{}, fmt.Errorf("create %s: %w", s.doc.source, err)
 	}
-	return s.APBill(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error) {
+func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft APBillDraft, version int) (APBill, error) {
 	// The draft is priced once the bill is locked at its current version, so a stale edit is a
 	// version conflict before anything it holds is.
-	err := s.finance.UpdateDraft(ctx, by, apBillRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+	err := s.finance.UpdateDraft(ctx, by, s.doc.ref(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 		q := s.q.WithTx(tx)
 		currency, err := s.finance.DocumentCurrency(ctx, tx)
 		if err != nil {
@@ -248,6 +250,7 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 		}
 		rows, err := q.UpdateAPBill(ctx, store.UpdateAPBillParams{
 			ID:               id,
+			Kind:             string(s.doc.source),
 			Version:          w.Version,
 			VendorID:         draft.VendorID,
 			VendorBillNumber: draft.VendorBillNumber,
@@ -281,7 +284,7 @@ func (s *service) UpdateAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 		}
 		return rows, insertAPBillRows(ctx, q, id, priced)
 	})
-	return s.apBillAfter(ctx, id, err)
+	return s.after(ctx, id, err)
 }
 
 func insertAPBillRows(ctx context.Context, q *store.Queries, id uuid.UUID, bill pricedAPBill) error {
@@ -313,7 +316,16 @@ type pricedAPBill struct {
 // out each line as it is stored: its amount, DPP, PPN and the PPh 23 withheld from the Vendor, twice
 // the rate from one without NPWP, or the PPN and PPh 23 the User made of them. Whether the Accounts, Tax Codes and Cost Centers are still fit
 // for the bill waits for submit.
-func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency) (pricedAPBill, error) {
+func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency) (pricedAPBill, error) {
+	if s.doc.deposit {
+		if len(draft.Lines) != 1 {
+			return pricedAPBill{}, fmt.Errorf("a %s is one value, not %d lines", s.doc.source, len(draft.Lines))
+		}
+		// One value: its Account is the mapping's, and it has nothing to take off.
+		draft.Lines = []APBillLineInput{draft.Lines[0]}
+		draft.Lines[0].Quantity, draft.Lines[0].AccountID, draft.Lines[0].CostCenterID = decimal.NewFromInt(1), uuid.Nil, nil
+		draft.Deductions = nil
+	}
 	var fields []core.FieldError
 	draft.VendorBillNumber, draft.Notes = strings.TrimSpace(draft.VendorBillNumber), strings.TrimSpace(draft.Notes)
 	if draft.VendorBillNumber == "" {
@@ -363,16 +375,20 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines))}
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
-		at := func(field string) string { return finance.LineField(i, field) }
+		at := func(field string) string { return s.doc.lineField(i, field) }
 		if l.Description == "" {
 			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
 		} else {
 			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		}
-		if _, found := refs.accounts[l.AccountID]; !found {
-			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "harus Akun yang terdaftar"})
+		var accountID *uuid.UUID
+		if !s.doc.deposit {
+			accountID = &l.AccountID
+			if _, found := refs.accounts[l.AccountID]; !found {
+				fields = append(fields, core.FieldError{Field: at("account_id"), Message: "harus Akun yang terdaftar"})
+			}
 		}
-		fields = append(fields, priced.LineViolations(i)...)
+		fields = append(fields, s.doc.pricingViolations(i, priced.LineViolations(i))...)
 		if l.TaxCodeID != nil {
 			switch {
 			case pricing[i].Tax == nil:
@@ -396,6 +412,9 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 		pph23, pph23Overridden, message := overriddenTax(l.PPh23Amount, line.PPh23, tax != nil && tax.PPh23Rate.IsPositive(), "PPh 23", currency)
 		if message == "" && pph23Overridden && pph23.GreaterThan(line.Amount) {
 			message = "tidak boleh melebihi Jumlah baris"
+			if s.doc.deposit {
+				message = "tidak boleh melebihi Nominal"
+			}
 		}
 		if message != "" && (l.TaxCodeID == nil || tax != nil) {
 			fields = append(fields, core.FieldError{Field: at("pph23_amount"), Message: message})
@@ -404,7 +423,7 @@ func (s *service) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft
 		out.lines = append(out.lines, store.InsertAPBillLineParams{
 			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
 			Description:  l.Description,
-			AccountID:    l.AccountID,
+			AccountID:    accountID,
 			Quantity:     l.Quantity,
 			UnitPrice:    l.UnitPrice,
 			Amount:       priced.Lines[i].Amount,
@@ -569,7 +588,7 @@ func (s *service) lockBillRefs(ctx context.Context, tx pgx.Tx, draft APBillDraft
 	return refs, nil
 }
 
-func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
+func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 	var (
 		row        store.GetAPBillRow
 		rows       []store.ListAPBillLinesRow
@@ -577,13 +596,13 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		duplicates []store.ListAPBillsOfVendorNumberRow
 		settlement *Settlement
 	)
-	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "ap bill", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
+	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, s.doc.label, func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
 		q := s.q.WithTx(tx)
 		var err error
-		row, err = q.GetAPBill(ctx, id)
+		row, err = q.GetAPBill(ctx, store.GetAPBillParams{ID: id, Kind: string(s.doc.source)})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return none, ErrAPBillNotFound
+			return none, s.doc.notFound
 		}
 		if err != nil {
 			return none, fmt.Errorf("read ap bill: %w", err)
@@ -675,7 +694,7 @@ func (s *service) APBill(ctx context.Context, id uuid.UUID) (APBill, error) {
 		Trail:            trail,
 	}
 	for _, d := range duplicates {
-		bill.Duplicates = append(bill.Duplicates, APBillRef{ID: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: finance.DocumentStatus(d.Status)})
+		bill.Duplicates = append(bill.Duplicates, APBillRef{ID: d.ID, Kind: BillKind(d.Kind), DraftCode: d.DraftCode, Number: d.Number, Status: finance.DocumentStatus(d.Status)})
 	}
 	return bill, nil
 }
@@ -794,7 +813,9 @@ func billTermOf(term finance.PaymentTermRef, billDate time.Time) BillTerm {
 func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLinesRow) ([]APBillLine, error) {
 	var accountIDs, taxCodeIDs, costCenterIDs []uuid.UUID
 	for _, row := range rows {
-		accountIDs = append(accountIDs, row.AccountID)
+		if row.AccountID != nil {
+			accountIDs = append(accountIDs, *row.AccountID)
+		}
 		if row.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *row.TaxCodeID)
 		}
@@ -819,7 +840,6 @@ func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLine
 		l := APBillLine{
 			LineNo:      row.LineNo,
 			Description: row.Description,
-			Account:     accounts[row.AccountID].AccountRef,
 			Quantity:    row.Quantity,
 			UnitPrice:   row.UnitPrice,
 			Amount:      row.Amount,
@@ -830,6 +850,9 @@ func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLine
 			PPNOverridden:   row.PpnOverridden,
 			PPh23Overridden: row.Pph23Overridden,
 			PPNCreditable:   row.PpnCreditable,
+		}
+		if row.AccountID != nil {
+			l.Account = accounts[*row.AccountID].AccountRef
 		}
 		if row.TaxCodeID != nil {
 			ref := taxCodes[*row.TaxCodeID]
@@ -868,7 +891,7 @@ type BillableVendor struct {
 
 // APBillFormOptions is what an AP Bill form may choose: the Base Currency, the active Vendors, the
 // Accounts a line may debit and a deduction may credit, and the active Tax Codes and Cost Centers,
-// each ordered by code.
+// each ordered by code. A Uang Muka Vendor form chooses no Account and no Cost Center.
 type APBillFormOptions struct {
 	Currency          finance.Currency
 	Vendors           []BillableVendor
@@ -878,7 +901,7 @@ type APBillFormOptions struct {
 	CostCenters       []core.CostCenterRef
 }
 
-func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, error) {
+func (s billDocuments) FormOptions(ctx context.Context) (APBillFormOptions, error) {
 	// A short read-only tx of its own, so the currency is read the one way a saved bill reads it,
 	// without holding a connection while the other options are read.
 	var currency finance.Currency
@@ -894,26 +917,24 @@ func (s *service) APBillFormOptions(ctx context.Context) (APBillFormOptions, err
 	if err != nil {
 		return APBillFormOptions{}, err
 	}
-	accounts, err := s.billAccounts(ctx, billLineAccountTypes)
-	if err != nil {
-		return APBillFormOptions{}, err
-	}
-	deductionAccounts, err := s.billAccounts(ctx, deductionAccountTypes)
-	if err != nil {
-		return APBillFormOptions{}, err
-	}
 	taxCodes, err := s.finance.ActiveTaxCodes(ctx)
 	if err != nil {
 		return APBillFormOptions{}, fmt.Errorf("list active tax codes: %w", err)
 	}
-	costCenters, err := s.core.ActiveCostCenters(ctx)
-	if err != nil {
+	options := APBillFormOptions{Currency: currency, Vendors: vendors, TaxCodes: taxCodes}
+	if s.doc.deposit {
+		return options, nil
+	}
+	if options.Accounts, err = s.billAccounts(ctx, billLineAccountTypes); err != nil {
+		return APBillFormOptions{}, err
+	}
+	if options.DeductionAccounts, err = s.billAccounts(ctx, deductionAccountTypes); err != nil {
+		return APBillFormOptions{}, err
+	}
+	if options.CostCenters, err = s.core.ActiveCostCenters(ctx); err != nil {
 		return APBillFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
-	return APBillFormOptions{
-		Currency: currency, Vendors: vendors, Accounts: accounts, DeductionAccounts: deductionAccounts,
-		TaxCodes: taxCodes, CostCenters: costCenters,
-	}, nil
+	return options, nil
 }
 
 func (s *service) billableVendors(ctx context.Context) ([]BillableVendor, error) {
@@ -964,6 +985,12 @@ func (s *service) billAccounts(ctx context.Context, types []finance.AccountType)
 	return accounts, nil
 }
 
+// billFilledMappings are the mappings, besides the control accounts, whose Accounts a bill fills by
+// itself, so no line or deduction may name one.
+var billFilledMappings = []finance.AccountMappingCode{
+	finance.AccountMappingPPNIn, finance.AccountMappingPPh23Payable, finance.AccountMappingPurchaseDeposit,
+}
+
 // refusedHolding says why a bill may not post an Account set aside as holding says, or ""
 // when it may.
 func refusedHolding(holding finance.AccountHolding) string {
@@ -971,7 +998,7 @@ func refusedHolding(holding finance.AccountHolding) string {
 		return "milik Rekening Kas/Bank " + holding.CashAccountCode + ", yang hanya diisi oleh dokumen kas"
 	}
 	for _, m := range holding.Mappings {
-		if m.ControlAccount || m.Code == finance.AccountMappingPPNIn || m.Code == finance.AccountMappingPPh23Payable {
+		if m.ControlAccount || slices.Contains(billFilledMappings, m.Code) {
 			return "dipetakan ke " + m.Label + ", yang diisi otomatis oleh dokumennya"
 		}
 	}
@@ -1016,7 +1043,7 @@ type APBillPage struct {
 	Total int64
 }
 
-func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error) {
+func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error) {
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "posting_date_from", ToField: "posting_date_to", From: filter.PostingDateFrom, To: filter.PostingDateTo},
 		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
@@ -1024,6 +1051,7 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 		return APBillPage{}, err
 	}
 	params := store.CountAPBillsParams{
+		Kind:               string(s.doc.source),
 		VendorID:           filter.VendorID,
 		PostingDateFrom:    filter.PostingDateFrom,
 		PostingDateTo:      filter.PostingDateTo,
@@ -1044,6 +1072,7 @@ func (s *service) APBills(ctx context.Context, filter APBillFilter, page core.Pa
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListAPBills(ctx, store.ListAPBillsParams{
+			Kind:               params.Kind,
 			VendorID:           params.VendorID,
 			Status:             params.Status,
 			PostingDateFrom:    params.PostingDateFrom,

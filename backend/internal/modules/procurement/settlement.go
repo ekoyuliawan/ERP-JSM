@@ -15,9 +15,9 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// An open bill (Tagihan terbuka) is a POSTED Tagihan Vendor, or a row of a POSTED Saldo Awal Utang,
-// that payments have not fully settled. Everything that reads what a bill still owes is here, since
-// all of them are owed and paid the same way, and Vendor Deposits will join them (spec #436).
+// An open bill (Tagihan terbuka) is a POSTED Tagihan Vendor or Uang Muka Vendor, or a row of a POSTED
+// Saldo Awal Utang, that payments have not fully settled. Everything that reads what a bill still
+// owes is here, since all of them are owed and paid the same way (spec #436).
 
 // BillKind says which document an open bill is in.
 type BillKind string
@@ -25,6 +25,8 @@ type BillKind string
 const (
 	// BillKindAPBill is a Tagihan Vendor, named by its id.
 	BillKindAPBill BillKind = "AP_BILL"
+	// BillKindVendorDeposit is a Uang Muka Vendor, named by its id.
+	BillKindVendorDeposit BillKind = "VENDOR_DEPOSIT"
 	// BillKindOpening is one old bill of an Opening Payable, named by the id of its row.
 	BillKindOpening BillKind = "OPENING_PAYABLE"
 )
@@ -33,7 +35,8 @@ const (
 type OpenBill struct {
 	Kind BillKind
 	ID   uuid.UUID
-	// Number is the official number of the Tagihan Vendor, or of the Saldo Awal Utang of the row.
+	// Number is the official number of the Tagihan Vendor or Uang Muka Vendor, or of the Saldo Awal
+	// Utang of the row.
 	Number           string
 	VendorBillNumber string
 	BillDate         time.Time
@@ -88,10 +91,15 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	}
 	bills := make([]OpenBill, 0, len(rows))
 	for _, row := range rows {
+		// A Uang Muka Vendor takes no early payment discount, whatever term it froze (GLOSSARY).
+		percent := row.TermDiscountPercent
+		if BillKind(row.Kind) == BillKindVendorDeposit {
+			percent = decimal.NullDecimal{}
+		}
 		bills = append(bills, OpenBill{
 			Kind: BillKind(row.Kind), ID: row.ID, Number: row.Number, VendorBillNumber: row.VendorBillNumber, BillDate: row.BillDate,
 			PostingDate: row.PostingDate, DueDate: row.DueDate, Total: row.Total, Outstanding: row.Outstanding,
-			Discount: finance.EarlyPaymentDiscountOn(row.Outstanding, row.TermDiscountPercent, row.TermDiscountDays, row.BillDate, asOf, currency),
+			Discount: finance.EarlyPaymentDiscountOn(row.Outstanding, percent, row.TermDiscountDays, row.BillDate, asOf, currency),
 		})
 	}
 	return bills, nil
@@ -215,11 +223,11 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", numbers, voided, voidDate)}, nil
 }
 
-// checkAPBillVoid refuses to void a bill a POSTED payment settled, one whose Bukti Potong Vendor is
+// checkAPBillVoid refuses to void a Tagihan Vendor or Uang Muka Vendor a POSTED payment settled, one whose Bukti Potong Vendor is
 // recorded, or on a date before the Void of a
 // payment that settled it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
 // for.
-func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
+func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, doc apDocument, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, &id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the payments of ap bill %s: %w", id, err)
@@ -236,8 +244,8 @@ func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.U
 	for _, p := range later {
 		voided = append(voided, finance.VoidedPayment(p))
 	}
-	violations := vendorPaymentsSettling.VoidViolations("Tagihan Vendor", numbers, voided, voidDate)
-	certificate, err := q.WithTx(tx).GetAPBillWithholdingNumber(ctx, id)
+	violations := vendorPaymentsSettling.VoidViolations(doc.label, numbers, voided, voidDate)
+	certificate, err := q.WithTx(tx).GetAPBillWithholdingNumber(ctx, store.GetAPBillWithholdingNumberParams{ID: id, Kind: string(doc.source)})
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the Bukti Potong of ap bill %s: %w", id, err)
 	}

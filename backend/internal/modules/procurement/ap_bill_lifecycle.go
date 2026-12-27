@@ -24,89 +24,95 @@ const JournalSourceAPBill finance.JournalSourceType = "AP_BILL"
 
 const vendorBillNumberKey = "prc_ap_bills_vendor_bill_number_key"
 
-func apBillRef(id uuid.UUID, version int) finance.DocumentRef {
-	return finance.DocumentRef{Type: JournalSourceAPBill, ID: id, Version: version}
-}
-
-// apBillAfter is the bill id read again once the action that answered err committed, or err.
-func (s *service) apBillAfter(ctx context.Context, id uuid.UUID, err error) (APBill, error) {
+// after is the document id read again once the action that answered err committed, or err.
+func (s billDocuments) after(ctx context.Context, id uuid.UUID, err error) (APBill, error) {
 	if err != nil {
 		return APBill{}, err
 	}
-	return s.APBill(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) SubmitAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.apBillAfter(ctx, id, s.finance.SubmitDocument(ctx, by, apBillRef(id, version)))
+func (s billDocuments) Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
+	return s.after(ctx, id, s.finance.SubmitDocument(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) PostAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.apBillAfter(ctx, id, s.finance.PostDocument(ctx, by, apBillRef(id, version)))
+func (s billDocuments) Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
+	return s.after(ctx, id, s.finance.PostDocument(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) VoidAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error) {
-	return s.apBillAfter(ctx, id, s.finance.VoidDocument(ctx, by, apBillRef(id, version), void))
+func (s billDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error) {
+	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
 }
 
-func (s *service) ReturnAPBillToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.apBillAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, apBillRef(id, version)))
+func (s billDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
+	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) DeleteAPBill(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
-	return s.finance.DeleteDraft(ctx, by, apBillRef(id, version))
+func (s billDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+	return s.finance.DeleteDraft(ctx, by, s.doc.ref(id, version))
 }
 
 // APBillDocument is the AP Bill as a Source Document of the finance lifecycle (ADR 0015). It needs
 // only the pool and core, so the composition root hands it to finance.New, which gives it finance
 // to lock what a bill names.
 func APBillDocument(pool *pgxpool.Pool, coreService core.Service) finance.DocumentAdapter {
+	return billAdapter(pool, coreService, apBillDocument)
+}
+
+// VendorDepositDocument is the Vendor Deposit as a Source Document, run as the AP Bill is.
+func VendorDepositDocument(pool *pgxpool.Pool, coreService core.Service) finance.DocumentAdapter {
+	return billAdapter(pool, coreService, vendorDepositDocument)
+}
+
+func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) finance.DocumentAdapter {
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
-		checker := billChecker{q: q, core: coreService, finance: ledger}
+		checker := billChecker{q: q, core: coreService, finance: ledger, doc: doc}
+		kind := string(doc.source)
 		return finance.SourceDocument{
-			Type:  JournalSourceAPBill,
-			Label: "Tagihan Vendor",
+			Type:  doc.source,
+			Label: doc.label,
 			// Only the documents of payables post Utang Usaha, so it always equals what is owed to Vendors.
 			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingAPTrade},
-			Sequence:        core.DocumentTypeAPBill,
-			ErrNotFound:     ErrAPBillNotFound,
+			Sequence:        doc.sequence,
+			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
-				row, err := q.WithTx(tx).LockAPBill(ctx, id)
+				row, err := q.WithTx(tx).LockAPBill(ctx, store.LockAPBillParams{ID: id, Kind: kind})
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
 			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				rows, err := q.WithTx(tx).SubmitAPBill(ctx, store.SubmitAPBillParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+				rows, err := q.WithTx(tx).SubmitAPBill(ctx, store.SubmitAPBillParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
 				// Two bills with one number, submitted at once, both pass the check; the index lets one in.
 				if db.IsUniqueViolation(err, vendorBillNumberKey) {
 					return 0, &finance.PostingRejectedError{Violations: []finance.PostingViolation{{
-						Field: "vendor_bill_number", Message: "sudah dipakai Tagihan Vendor lain dari Vendor ini yang diajukan atau diposting",
+						Field: "vendor_bill_number", Message: "sudah dipakai Tagihan Vendor atau Uang Muka Vendor lain dari Vendor ini yang diajukan atau diposting",
 					}}}
 				}
 				return rows, err
 			},
 			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnAPBillToDraft(ctx, store.ReturnAPBillToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+				return q.WithTx(tx).ReturnAPBillToDraft(ctx, store.ReturnAPBillToDraftParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostAPBill(ctx, store.PostAPBillParams{
-					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version,
 				})
 			},
 			MarkVoided: func(ctx context.Context, tx pgx.Tx, w finance.VoidedWrite) (int64, error) {
 				return q.WithTx(tx).VoidAPBill(ctx, store.VoidAPBillParams{
 					VoidDate: w.VoidDate, VoidReason: w.Reason, ReversalJournalEntryID: w.ReversalID,
-					Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+					Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version,
 				})
 			},
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).DeleteAPBill(ctx, store.DeleteAPBillParams{ID: w.ID, Version: w.Version})
+				return q.WithTx(tx).DeleteAPBill(ctx, store.DeleteAPBillParams{ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
-				return checkAPBillVoid(ctx, tx, q, id, void.Date)
+				return checkAPBillVoid(ctx, tx, q, doc, id, void.Date)
 			},
 			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedAPBills(ctx, store.CountSubmittedAPBillsParams{FromDate: from, ToDate: to})
+				return q.WithTx(tx).CountSubmittedAPBills(ctx, store.CountSubmittedAPBillsParams{Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
 	}
@@ -117,6 +123,7 @@ type billChecker struct {
 	q       *store.Queries
 	core    core.Service
 	finance finance.Service
+	doc     apDocument
 }
 
 // check builds the journal of the bill id and names, inside tx, every violation the Posting Engine
@@ -125,9 +132,9 @@ type billChecker struct {
 // submit rolls all of it back with tx. Posting reads what was frozen.
 func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
-	header, err := q.GetAPBill(ctx, id)
+	header, err := q.GetAPBill(ctx, store.GetAPBillParams{ID: id, Kind: string(c.doc.source)})
 	if err != nil {
-		return finance.DocumentCheck{}, fmt.Errorf("read ap bill: %w", err)
+		return finance.DocumentCheck{}, fmt.Errorf("read %s: %w", c.doc.source, err)
 	}
 	vendor, err := q.LockVendorToBill(ctx, header.VendorID)
 	if err != nil {
@@ -179,6 +186,9 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	net := header.Total.Sub(withheld).Sub(header.TotalDeductions)
 	incomplete := false
 	switch {
+	case c.doc.deposit && !header.Subtotal.IsPositive():
+		violations = append(violations, finance.PostingViolation{Field: "amount", Message: "harus lebih dari 0"})
+		incomplete = true
 	case len(lines) == 0:
 		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "tagihan membutuhkan minimal satu baris"})
 		incomplete = true
@@ -190,12 +200,12 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 		incomplete = true
 	}
 	return finance.DocumentCheck{
-		Journal:           billJournal(header, lines, deductions, withheld, net),
+		Journal:           billJournal(c.doc, header, lines, deductions, withheld, net),
 		Violations:        append(violations, refused...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Vendor.
 		Describe: func(number string) string {
-			return fmt.Sprintf("Tagihan Vendor %s - %s", number, name)
+			return fmt.Sprintf("%s %s - %s", c.doc.label, number, name)
 		},
 	}, nil
 }
@@ -233,7 +243,7 @@ func (c billChecker) freeze(
 	}
 	params := store.FreezeBilledVendorParams{
 		VendorName: vendor.Name, VendorType: vendor.VendorType, VendorNpwp: vendor.Npwp, VendorNitku: vendor.Nitku,
-		VendorIsPkp: vendor.IsPkp, TermID: term.ID, TermNetDays: term.NetDays, TotalPph23: withheld, ID: header.ID,
+		VendorIsPkp: vendor.IsPkp, TermID: term.ID, TermNetDays: term.NetDays, TotalPph23: withheld, ID: header.ID, Kind: string(c.doc.source),
 	}
 	if term.Discount != nil {
 		params.TermDiscountPercent = decimal.NullDecimal{Decimal: term.Discount.Percent, Valid: true}
@@ -266,7 +276,7 @@ func (c billChecker) numberTaken(ctx context.Context, q *store.Queries, header s
 			if o.Number != nil {
 				label = *o.Number
 			}
-			return numberTakenBy(header, "Tagihan Vendor "+label), nil
+			return numberTakenBy(header, apDocumentOf(o.Kind).label+" "+label), nil
 		}
 	}
 	opening, err := q.ListOpeningPayablesOfVendorNumber(ctx, store.ListOpeningPayablesOfVendorNumberParams{
@@ -339,7 +349,9 @@ func (c billChecker) refusedLines(
 ) ([]finance.PostingViolation, error) {
 	var accountIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
-		accountIDs = append(accountIDs, l.AccountID)
+		if l.AccountID != nil {
+			accountIDs = append(accountIDs, *l.AccountID)
+		}
 		if unposted := unpostedCostCenter(l); unposted != nil {
 			costCenterIDs = append(costCenterIDs, *unposted)
 		}
@@ -354,15 +366,17 @@ func (c billChecker) refusedLines(
 	}
 	var violations []finance.PostingViolation
 	refuse := func(i int, field, message string) {
-		violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, field), Message: message})
+		violations = append(violations, finance.PostingViolation{Field: c.doc.lineField(i, field), Message: message})
 	}
 	for i, l := range lines {
-		account := accounts[l.AccountID]
-		for _, reason := range refusedAccount(account, holdings[l.AccountID], billLineAccountTypes, "Beban, Aset, atau Liabilitas") {
-			refuse(i, "account_id", reason)
-		}
-		if !postsAmount(l) && (!account.IsPostable || !account.IsActive) {
-			refuse(i, "account_id", "Akun "+account.Code+" harus Akun Detail yang aktif")
+		if l.AccountID != nil {
+			account := accounts[*l.AccountID]
+			for _, reason := range refusedAccount(account, holdings[*l.AccountID], billLineAccountTypes, "Beban, Aset, atau Liabilitas") {
+				refuse(i, "account_id", reason)
+			}
+			if !postsAmount(l) && (!account.IsPostable || !account.IsActive) {
+				refuse(i, "account_id", "Akun "+account.Code+" harus Akun Detail yang aktif")
+			}
 		}
 		if l.TaxCodeID != nil {
 			taxCode := taxCodes[*l.TaxCodeID]
@@ -428,12 +442,13 @@ func unpostedCostCenter(l store.ListAPBillLinesRow) *uuid.UUID {
 }
 
 // billJournal is the Journal Entry the bill posts on its posting date (spec #436): Debit each
-// line's Account by its amount and the PPN it cannot credit, Debit PPN Masukan by the PPN it can,
+// line's Account (Uang Muka Pembelian for a Uang Muka Vendor) by its amount and the PPN it cannot
+// credit, Debit PPN Masukan by the PPN it can,
 // Kredit Utang PPh 23 by what is withheld, Kredit the Account of each deduction, and Kredit Utang
 // Usaha by what is owed to the Vendor. A line of nothing is left out, and an Account Mapping is
 // asked for only where its line has an amount.
 func billJournal(
-	header store.GetAPBillRow, lines []store.ListAPBillLinesRow, deductions []store.ListAPBillDeductionsRow,
+	doc apDocument, header store.GetAPBillRow, lines []store.ListAPBillLinesRow, deductions []store.ListAPBillDeductionsRow,
 	withheld, net decimal.Decimal,
 ) finance.JournalRequest {
 	j := finance.JournalRequest{
@@ -447,10 +462,14 @@ func billJournal(
 		if !postsAmount(l) {
 			continue
 		}
-		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: l.AccountID, Side: finance.JournalSideDebit, AmountTx: lineDebit(l), CostCenterID: l.CostCenterID, Memo: l.Description,
-			Fields: finance.JournalLineFields{Account: finance.LineField(i, "account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
-		})
+		debit := finance.JournalRequestLine{Side: finance.JournalSideDebit, AmountTx: lineDebit(l), CostCenterID: l.CostCenterID, Memo: l.Description}
+		if l.AccountID == nil {
+			debit.Mapping = finance.AccountMappingPurchaseDeposit
+		} else {
+			debit.AccountID = *l.AccountID
+			debit.Fields = finance.JournalLineFields{Account: doc.lineField(i, "account_id"), CostCenter: doc.lineField(i, "cost_center_id")}
+		}
+		j.Lines = append(j.Lines, debit)
 	}
 	mapped := func(code finance.AccountMappingCode, side finance.JournalSide, amount decimal.Decimal, memo string) {
 		if amount.IsPositive() {
