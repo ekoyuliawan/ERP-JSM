@@ -74,6 +74,8 @@ describe('menu atas', () => {
     expect(links(await openModule(user, nav.purchasing))).toEqual([
       nav.apBills,
       messages.apBills.create,
+      nav.vendorDeposits,
+      messages.vendorDeposits.create,
       nav.vendorPayments,
       messages.vendorPayments.create,
       nav.vendorWithholdings,

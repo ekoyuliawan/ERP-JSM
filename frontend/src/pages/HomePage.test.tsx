@@ -64,6 +64,7 @@ const documentLists = [
   '/api/v1/customer-refunds',
   '/api/v1/opening-receivables',
   '/api/v1/ap-bills',
+  '/api/v1/vendor-deposits',
   '/api/v1/vendor-payments',
   '/api/v1/opening-payables',
   '/api/v1/cash-receipts',
