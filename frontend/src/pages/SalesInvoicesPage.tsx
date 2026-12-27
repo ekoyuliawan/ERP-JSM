@@ -11,6 +11,7 @@ import { RefFilterSelect } from '../components/RefFilterSelect';
 import { fetchSalesInvoices, useSalesInvoiceFilterOptions } from '../hooks/useSalesInvoices';
 import type { SalesInvoiceSummary } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
+import { filterChange } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { type SalesInvoiceSearch, dueDateRange, invoiceDateRange } from '../lib/salesInvoiceSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
@@ -52,7 +53,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       key: 'due-date',
       render: (_, invoice) => formatDate(invoice.due_date),
     },
-    taxInvoiceColumn<SalesInvoiceSummary>(text),
+    taxInvoiceColumn(text),
   ],
   amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total)],
   dateRanges: [
@@ -70,7 +71,9 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     },
   ],
   Filters: CustomerFilter,
-  LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text),
+  LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text, (value) =>
+    filterChange<SalesInvoiceSearch>('tax_invoice_recorded', value),
+  ),
 };
 
 export function SalesInvoicesPage() {
