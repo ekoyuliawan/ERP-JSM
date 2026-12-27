@@ -215,7 +215,8 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", numbers, voided, voidDate)}, nil
 }
 
-// checkAPBillVoid refuses to void a bill a POSTED payment settled, or on a date before the Void of a
+// checkAPBillVoid refuses to void a bill a POSTED payment settled, one whose Bukti Potong Vendor is
+// recorded, or on a date before the Void of a
 // payment that settled it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
 // for.
 func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
@@ -235,5 +236,16 @@ func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.U
 	for _, p := range later {
 		voided = append(voided, finance.VoidedPayment(p))
 	}
-	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Tagihan Vendor", numbers, voided, voidDate)}, nil
+	violations := vendorPaymentsSettling.VoidViolations("Tagihan Vendor", numbers, voided, voidDate)
+	certificate, err := q.WithTx(tx).GetAPBillWithholdingNumber(ctx, id)
+	if err != nil {
+		return finance.VoidCheck{}, fmt.Errorf("read the Bukti Potong of ap bill %s: %w", id, err)
+	}
+	if certificate != nil {
+		violations = append(violations, finance.PostingViolation{
+			Code: finance.PostingWithholdingCertificateIssued, Field: "withholding_certificate",
+			Message: "Bukti Potong Vendor " + *certificate + " sudah dicatat; batalkan pencatatannya di Bukti Potong Vendor lebih dulu",
+		})
+	}
+	return finance.VoidCheck{Violations: violations}, nil
 }

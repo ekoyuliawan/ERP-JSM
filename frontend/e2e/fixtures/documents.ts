@@ -90,6 +90,35 @@ export const apBills: Schemas['APBillSummary'][] = [
   },
 ];
 
+export const vendorWithholdings: Schemas['VendorWithholdingPage'] = {
+  items: [
+    {
+      ap_bill_id: listed.id,
+      bill_number: 'TV/2026/03/0001',
+      vendor,
+      npwp: '0123456789012345',
+      posting_date: '2026-03-12',
+      base: '10000000',
+      pph23: '200000',
+    },
+    {
+      ap_bill_id: '0190f1d2-0000-7000-8000-00000000f102',
+      bill_number: 'TV/2026/03/0002',
+      vendor,
+      npwp: '0123456789012345',
+      posting_date: '2026-03-20',
+      base: '5000000',
+      pph23: '100000',
+      certificate_number: '2600001234',
+      certificate_date: '2026-03-31',
+    },
+  ],
+  total: 2,
+  total_base: '15000000',
+  total_pph23: '300000',
+  currency: idr,
+};
+
 export const vendorPayments: Schemas['VendorPaymentSummary'][] = [
   {
     ...listed,

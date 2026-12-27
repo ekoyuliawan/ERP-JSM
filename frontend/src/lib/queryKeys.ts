@@ -35,6 +35,7 @@ export const queryKeys = {
   },
   vendors: entityKeys('vendors'),
   apBills: entityKeys('ap-bills'),
+  vendorWithholdings: entityKeys('vendor-withholding-certificates'),
   vendorPayments: {
     ...entityKeys('vendor-payments'),
     /** The open bills of a Vendor a payment form offers to settle, by Vendor and date. */
@@ -110,6 +111,7 @@ const {
   withholdingCertificates,
   roles,
   vendorPayments,
+  vendorWithholdings,
   vendors,
 } = queryKeys;
 
@@ -234,6 +236,8 @@ const ledgerReaders: readonly QueryKey[] = [
   customers.credits,
   // Posting a Penerimaan Pelanggan with PPh 23 makes Bukti Potong, and voiding one removes them.
   withholdingCertificates.all,
+  // A posted or voided Tagihan Vendor with PPh 23 enters or leaves Bukti Potong Vendor.
+  vendorWithholdings.all,
 ];
 
 async function invalidateAll(queryClient: QueryClient, keys: readonly QueryKey[]) {

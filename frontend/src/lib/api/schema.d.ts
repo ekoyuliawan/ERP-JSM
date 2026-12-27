@@ -283,7 +283,7 @@ export interface paths {
     get: operations['getRole'];
     /**
      * Mengubah nama dan izin Role, dengan optimistic locking
-     * @description Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya (`faktur_pajak.update` membutuhkan `sales_invoice.read`, `vendor_tax_invoice.update` membutuhkan `ap_bill.read`), dan izin atas User dan Role hanya milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku pada permintaan berikutnya dari setiap User yang memakai Role itu.
+     * @description Role `ADMINISTRATOR` tidak dapat diubah. Setiap izin membutuhkan `read` resource-nya (`faktur_pajak.update` membutuhkan `sales_invoice.read`, `vendor_tax_invoice.update` dan `vendor_withholding_certificate.update` membutuhkan `ap_bill.read`), dan izin atas User dan Role hanya milik `ADMINISTRATOR` (ADR 0020); pelanggarannya dijawab 422 pada `permissions`. Berlaku pada permintaan berikutnya dari setiap User yang memakai Role itu.
      */
     put: operations['updateRole'];
     post?: never;
@@ -1034,7 +1034,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Tagihan Vendor POSTED dengan Jurnal Pembalik
-     * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan `DOCUMENT_SETTLED` (lihat PostingRejected).
+     * @description Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan `DOCUMENT_SETTLED`, dan yang Bukti Potong Vendornya tercatat dengan `WITHHOLDING_CERTIFICATE_ISSUED` (lihat PostingRejected).
      */
     post: operations['voidAPBill'];
     delete?: never;
@@ -2027,6 +2027,86 @@ export interface paths {
      * @description Ditarik oleh pengajunya atau ditolak oleh pemeriksa, sehingga cukup salah satu dari `credit_note.submit` atau `credit_note.post`.
      */
     post: operations['returnCreditNoteToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-withholding-certificates': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
+     * @description Satu baris per Tagihan Vendor POSTED yang memotong PPh 23, urut kode Vendor, tanggal pembukuan, lalu nomor. `total_base` dan `total_pph23` adalah jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini.
+     */
+    get: operations['listVendorWithholdings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/vendor-withholding-certificates/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * PPh 23 yang dipotong dari Vendor sebagai file Excel
+     * @description Filter dan urutan sama seperti daftarnya, tanpa halaman.
+     */
+    get: operations['exportVendorWithholdings'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-withholding-certificates/record': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
+     * @description Semua tagihan harus POSTED, memotong PPh 23, milik satu Vendor, dan Bukti Potongnya belum tercatat, atau semuanya ditolak (422). Selama tercatat, Void tagihannya ditolak. Tidak menjurnal dan tidak mengubah `version` tagihan.
+     */
+    post: operations['recordVendorWithholdingCertificate'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/vendor-withholding-certificates/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Batalkan pencatatan Bukti Potong Vendor
+     * @description Semua tagihan harus sudah tercatat Bukti Potongnya, atau semuanya ditolak (422). Nomor, tanggal, dan pencatatnya dihapus. Tidak menjurnal.
+     */
+    post: operations['cancelVendorWithholdingCertificate'];
     delete?: never;
     options?: never;
     head?: never;
@@ -3154,6 +3234,7 @@ export interface components {
       | 'cash_transfer.void'
       | 'faktur_pajak.update'
       | 'vendor_tax_invoice.update'
+      | 'vendor_withholding_certificate.update'
       | 'role.create'
       | 'role.read'
       | 'role.update'
@@ -4174,6 +4255,42 @@ export interface components {
       items: components['schemas']['APBillSummary'][];
       /** @description Jumlah seluruh Tagihan Vendor yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
+    };
+    VendorWithholding: {
+      /** Format: uuid */
+      ap_bill_id: string;
+      /** @description Nomor resmi Tagihan Vendor */
+      bill_number: string;
+      /** @description Vendor seperti dibekukan pada tagihan */
+      vendor: components['schemas']['VendorRef'];
+      /** @description NPWP Vendor saat tagihan diajukan; tidak ada bila Vendor tanpa NPWP */
+      npwp?: string;
+      /** Format: date */
+      posting_date: string;
+      /** @description Dasar PPh 23, jumlah nilai baris yang dipotong */
+      base: components['schemas']['Decimal4'];
+      pph23: components['schemas']['Decimal4'];
+      /** @description Nomor Bukti Potong; tidak ada selama belum dibuat */
+      certificate_number?: string;
+      /** Format: date */
+      certificate_date?: string;
+    };
+    VendorWithholdingPage: {
+      items: components['schemas']['VendorWithholding'][];
+      /** @description Jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini */
+      total: number;
+      total_base: components['schemas']['Decimal4'];
+      total_pph23: components['schemas']['Decimal4'];
+      currency: components['schemas']['Currency'];
+    };
+    RecordVendorWithholdingInput: {
+      ap_bill_ids: string[];
+      number: string;
+      /** Format: date */
+      date: string;
+    };
+    CancelVendorWithholdingInput: {
+      ap_bill_ids: string[];
     };
     APBillFilterOptions: {
       /** @description Semua Vendor, aktif atau tidak, urut kode */
@@ -6333,6 +6450,7 @@ export interface components {
       | 'CASH_BALANCE_NEGATIVE'
       | 'DOCUMENT_SETTLED'
       | 'WITHHOLDING_CERTIFICATE_RECEIVED'
+      | 'WITHHOLDING_CERTIFICATE_ISSUED'
       | 'CUSTOMER_CREDIT_INSUFFICIENT'
       | 'CUSTOMER_CREDIT_USED'
       | 'CREDIT_NOTE_LINE_EXCEEDED'
@@ -6515,6 +6633,14 @@ export interface components {
     BankReconciliationId: string;
     ManualJournalId: string;
     FiscalPeriodId: string;
+    /** @description Hanya tagihan Vendor ini */
+    WithholdingVendorId: string;
+    /** @description true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum */
+    WithholdingRecorded: boolean;
+    /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+    WithholdingPostingDateFrom: string;
+    /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+    WithholdingPostingDateTo: string;
     /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
     Page: number;
     /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
@@ -10829,6 +10955,120 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
+    };
+  };
+  listVendorWithholdings: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya tagihan Vendor ini */
+        vendor_id?: components['parameters']['WithholdingVendorId'];
+        /** @description true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum */
+        recorded?: components['parameters']['WithholdingRecorded'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: components['parameters']['WithholdingPostingDateFrom'];
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: components['parameters']['WithholdingPostingDateTo'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman baris beserta jumlah dan total seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VendorWithholdingPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportVendorWithholdings: {
+    parameters: {
+      query?: {
+        /** @description Hanya tagihan Vendor ini */
+        vendor_id?: components['parameters']['WithholdingVendorId'];
+        /** @description true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum */
+        recorded?: components['parameters']['WithholdingRecorded'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: components['parameters']['WithholdingPostingDateFrom'];
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: components['parameters']['WithholdingPostingDateTo'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  recordVendorWithholdingCertificate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordVendorWithholdingInput'];
+      };
+    };
+    responses: {
+      /** @description Bukti Potong tercatat */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  cancelVendorWithholdingCertificate: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelVendorWithholdingInput'];
+      };
+    };
+    responses: {
+      /** @description Pencatatan dibatalkan */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listWithholdingCertificates: {

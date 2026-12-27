@@ -50,6 +50,9 @@ const (
 	// PostingWithholdingCertificateReceived: a Void would take away a Customer Payment whose
 	// Withholding Certificate the Customer's Bukti Potong was already recorded on.
 	PostingWithholdingCertificateReceived PostingCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
+	// PostingWithholdingCertificateIssued: a Void would take away an AP Bill whose Bukti Potong Vendor
+	// the company recorded.
+	PostingWithholdingCertificateIssued PostingCode = "WITHHOLDING_CERTIFICATE_ISSUED"
 	// PostingCustomerCreditInsufficient: a Customer Payment would use more Customer Credit than its
 	// Customer has available.
 	PostingCustomerCreditInsufficient PostingCode = "CUSTOMER_CREDIT_INSUFFICIENT"

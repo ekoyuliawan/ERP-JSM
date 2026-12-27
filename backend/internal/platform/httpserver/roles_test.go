@@ -175,6 +175,7 @@ func TestARoleNeedsAUniqueNameAndPermissionsItMayHold(t *testing.T) {
 		{"without the read it needs", map[string]any{"name": "A", "permissions": []string{"cash_receipt.submit"}}, []string{"permissions"}, "cash_receipt.read"},
 		{"faktur pajak without reading invoices", map[string]any{"name": "B", "permissions": []string{"faktur_pajak.update"}}, []string{"permissions"}, "sales_invoice.read"},
 		{"vendor tax invoice without reading bills", map[string]any{"name": "G", "permissions": []string{"vendor_tax_invoice.update"}}, []string{"permissions"}, "ap_bill.read"},
+		{"bukti potong vendor without reading bills", map[string]any{"name": "H", "permissions": []string{"vendor_withholding_certificate.update"}}, []string{"permissions"}, "ap_bill.read"},
 		{"over users", map[string]any{"name": "C", "permissions": []string{"user.read"}}, []string{"permissions"}, "Administrator"},
 		{"over roles", map[string]any{"name": "D", "permissions": []string{"role.read", "role.update"}}, []string{"permissions"}, "Administrator"},
 		{"outside the catalog", map[string]any{"name": "E", "permissions": []string{"gudang.read"}}, []string{"permissions"}, "tidak dikenal"},

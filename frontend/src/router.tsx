@@ -49,6 +49,10 @@ import {
 } from './lib/withholdingCertificateSearch';
 import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
 import {
+  vendorWithholdingSearchDefaults,
+  vendorWithholdingSearchSchema,
+} from './lib/vendorWithholdingSearch';
+import {
   newVendorPaymentSearchSchema,
   vendorPaymentSearchDefaults,
   vendorPaymentSearchSchema,
@@ -89,6 +93,7 @@ import { VendorsPage } from './pages/VendorsPage';
 import { APBillsPage } from './pages/APBillsPage';
 import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
 import { APBillPage } from './pages/APBillPage';
+import { VendorWithholdingsPage } from './pages/VendorWithholdingsPage';
 import { EditVendorPaymentPage, NewVendorPaymentPage } from './pages/VendorPaymentFormPage';
 import { VendorPaymentPage } from './pages/VendorPaymentPage';
 import { VendorPaymentPrintPage } from './pages/VendorPaymentPrintPage';
@@ -302,6 +307,14 @@ const editAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/$apBillId/edit',
   component: EditAPBillPage,
+});
+
+const vendorWithholdingsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/withholding-certificates',
+  validateSearch: vendorWithholdingSearchSchema,
+  search: { middlewares: [stripSearchParams(vendorWithholdingSearchDefaults)] },
+  component: VendorWithholdingsPage,
 });
 
 const vendorPaymentsRoute = createRoute({
@@ -797,6 +810,7 @@ const routeTree = rootRoute.addChildren([
     newAPBillRoute,
     apBillRoute,
     editAPBillRoute,
+    vendorWithholdingsRoute,
     vendorPaymentsRoute,
     newVendorPaymentRoute,
     vendorPaymentRoute,

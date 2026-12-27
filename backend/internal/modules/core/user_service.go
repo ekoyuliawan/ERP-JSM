@@ -48,7 +48,7 @@ func (s *service) Users(ctx context.Context, filter UserFilter, page Page) (User
 
 func (s *service) CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (UserWithTemporaryPassword, error) {
 	in.Name, in.Email = strings.TrimSpace(in.Name), strings.TrimSpace(in.Email)
-	roleIDs := distinctIDs(in.RoleIDs)
+	roleIDs := DistinctIDs(in.RoleIDs)
 	password, hash, err := newHashedTemporaryPassword(in.Email, in.Name)
 	if err != nil {
 		return UserWithTemporaryPassword{}, err
@@ -87,7 +87,7 @@ func (s *service) CreateUser(ctx context.Context, by uuid.UUID, in NewUser) (Use
 
 func (s *service) UpdateUser(ctx context.Context, by uuid.UUID, id uuid.UUID, change UserChange) (UserWithTemporaryPassword, error) {
 	change.Name, change.Email = strings.TrimSpace(change.Name), strings.TrimSpace(change.Email)
-	change.RoleIDs = distinctIDs(change.RoleIDs)
+	change.RoleIDs = DistinctIDs(change.RoleIDs)
 	// Whether this change reactivates is only known under the lock, and hashing there would
 	// hold it for long, so an active User to be gets a password ready either way.
 	var password, hash string
@@ -321,7 +321,8 @@ func checkVersion(sent int, current int32) error {
 	return nil
 }
 
-func distinctIDs(ids []uuid.UUID) []uuid.UUID {
+// DistinctIDs is ids without repeats, sorted: the order rows named together are locked in.
+func DistinctIDs(ids []uuid.UUID) []uuid.UUID {
 	distinct := slices.Clone(ids)
 	slices.SortFunc(distinct, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 	return slices.Compact(distinct)

@@ -108,6 +108,7 @@ export const permissionGroups = [
         sourceDocument,
       ),
       row(text.vendorTaxInvoiceNumber, ['vendor_tax_invoice.update'], { nested: true }),
+      row(text.vendorWithholding, ['vendor_withholding_certificate.update'], { nested: true }),
       row(
         nav.vendorPayments,
         [
@@ -233,10 +234,11 @@ export type EveryPermissionPlaced<All extends string = Permission> = [
 
 export const everyPermissionPlaced: EveryPermissionPlaced = true;
 
-/** Where a Faktur Pajak number is kept: the document whose read its Permission needs. */
+/** Where a tax number is kept: the document whose read its Permission needs. */
 const keptOn: Partial<Record<string, string>> = {
   faktur_pajak: 'sales_invoice',
   vendor_tax_invoice: 'ap_bill',
+  vendor_withholding_certificate: 'ap_bill',
 };
 
 /** The read a Role needs beside `permission`. */

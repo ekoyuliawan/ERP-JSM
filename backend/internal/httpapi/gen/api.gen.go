@@ -313,6 +313,7 @@ const (
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
 	ErrorCodeVersionConflict                 ErrorCode = "VERSION_CONFLICT"
 	ErrorCodeWithholdingCertificateCorrected ErrorCode = "WITHHOLDING_CERTIFICATE_CORRECTED"
+	ErrorCodeWithholdingCertificateIssued    ErrorCode = "WITHHOLDING_CERTIFICATE_ISSUED"
 	ErrorCodeWithholdingCertificateReceived  ErrorCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
 	ErrorCodeWithholdingCorrectionReceived   ErrorCode = "WITHHOLDING_CORRECTION_RECEIVED"
 )
@@ -383,6 +384,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeVersionConflict:
 		return true
 	case ErrorCodeWithholdingCertificateCorrected:
+		return true
+	case ErrorCodeWithholdingCertificateIssued:
 		return true
 	case ErrorCodeWithholdingCertificateReceived:
 		return true
@@ -566,113 +569,114 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
-	PermissionAPBillCreate             Permission = "ap_bill.create"
-	PermissionAPBillPost               Permission = "ap_bill.post"
-	PermissionAPBillRead               Permission = "ap_bill.read"
-	PermissionAPBillSubmit             Permission = "ap_bill.submit"
-	PermissionAPBillVoid               Permission = "ap_bill.void"
-	PermissionAccountCreate            Permission = "account.create"
-	PermissionAccountMappingRead       Permission = "account_mapping.read"
-	PermissionAccountMappingUpdate     Permission = "account_mapping.update"
-	PermissionAccountRead              Permission = "account.read"
-	PermissionAccountUpdate            Permission = "account.update"
-	PermissionBankReconciliationCreate Permission = "bank_reconciliation.create"
-	PermissionBankReconciliationPost   Permission = "bank_reconciliation.post"
-	PermissionBankReconciliationRead   Permission = "bank_reconciliation.read"
-	PermissionBankReconciliationVoid   Permission = "bank_reconciliation.void"
-	PermissionCashAccountCreate        Permission = "cash_account.create"
-	PermissionCashAccountRead          Permission = "cash_account.read"
-	PermissionCashAccountUpdate        Permission = "cash_account.update"
-	PermissionCashDisbursementCreate   Permission = "customer_refund.create"
-	PermissionCashDisbursementPost     Permission = "customer_refund.post"
-	PermissionCashDisbursementRead     Permission = "customer_refund.read"
-	PermissionCashDisbursementSubmit   Permission = "customer_refund.submit"
-	PermissionCashDisbursementVoid     Permission = "customer_refund.void"
-	PermissionCashReceiptCreate        Permission = "withholding_certificate.read"
-	PermissionCashReceiptPost          Permission = "cash_disbursement.read"
-	PermissionCashReceiptRead          Permission = "withholding_certificate.update"
-	PermissionCashReceiptSubmit        Permission = "cash_disbursement.create"
-	PermissionCashReceiptVoid          Permission = "cash_disbursement.submit"
-	PermissionCashTransferCreate       Permission = "cash_disbursement.post"
-	PermissionCashTransferPost         Permission = "cash_receipt.read"
-	PermissionCashTransferRead         Permission = "cash_disbursement.void"
-	PermissionCashTransferSubmit       Permission = "cash_receipt.create"
-	PermissionCashTransferVoid         Permission = "cash_receipt.submit"
-	PermissionCompanySettingsRead      Permission = "company_settings.read"
-	PermissionCompanySettingsUpdate    Permission = "company_settings.update"
-	PermissionCostCenterCreate         Permission = "cost_center.create"
-	PermissionCostCenterRead           Permission = "cost_center.read"
-	PermissionCostCenterUpdate         Permission = "cost_center.update"
-	PermissionCreditNoteCreate         Permission = "customer_payment.create"
-	PermissionCreditNotePost           Permission = "customer_payment.post"
-	PermissionCreditNoteRead           Permission = "customer_payment.read"
-	PermissionCreditNoteSubmit         Permission = "customer_payment.submit"
-	PermissionCreditNoteVoid           Permission = "customer_payment.void"
-	PermissionCustomerCreate           Permission = "customer.create"
-	PermissionCustomerPaymentCreate    Permission = "opening_payable.create"
-	PermissionCustomerPaymentPost      Permission = "opening_payable.post"
-	PermissionCustomerPaymentRead      Permission = "opening_payable.read"
-	PermissionCustomerPaymentSubmit    Permission = "opening_payable.submit"
-	PermissionCustomerPaymentVoid      Permission = "opening_payable.void"
-	PermissionCustomerRead             Permission = "customer.read"
-	PermissionCustomerRefundCreate     Permission = "credit_note.create"
-	PermissionCustomerRefundPost       Permission = "credit_note.post"
-	PermissionCustomerRefundRead       Permission = "credit_note.read"
-	PermissionCustomerRefundSubmit     Permission = "credit_note.submit"
-	PermissionCustomerRefundVoid       Permission = "credit_note.void"
-	PermissionCustomerUpdate           Permission = "customer.update"
-	PermissionFakturPajakUpdate        Permission = "cash_receipt.post"
-	PermissionFinancialReportRead      Permission = "financial_report.read"
-	PermissionFiscalPeriodCreate       Permission = "fiscal_period.create"
-	PermissionFiscalPeriodRead         Permission = "fiscal_period.read"
-	PermissionFiscalPeriodUpdate       Permission = "fiscal_period.update"
-	PermissionItemCreate               Permission = "item.create"
-	PermissionItemRead                 Permission = "item.read"
-	PermissionItemUpdate               Permission = "item.update"
-	PermissionJournalEntryRead         Permission = "journal_entry.read"
-	PermissionManualJournalCreate      Permission = "manual_journal.create"
-	PermissionManualJournalPost        Permission = "manual_journal.post"
-	PermissionManualJournalRead        Permission = "manual_journal.read"
-	PermissionManualJournalSubmit      Permission = "manual_journal.submit"
-	PermissionManualJournalVoid        Permission = "manual_journal.void"
-	PermissionOpeningPayableCreate     Permission = "opening_receivable.create"
-	PermissionOpeningPayablePost       Permission = "opening_receivable.post"
-	PermissionOpeningPayableRead       Permission = "opening_receivable.read"
-	PermissionOpeningPayableSubmit     Permission = "opening_receivable.submit"
-	PermissionOpeningPayableVoid       Permission = "opening_receivable.void"
-	PermissionOpeningReceivableCreate  Permission = "vendor_payment.create"
-	PermissionOpeningReceivablePost    Permission = "vendor_payment.post"
-	PermissionOpeningReceivableRead    Permission = "vendor_payment.read"
-	PermissionOpeningReceivableSubmit  Permission = "vendor_payment.submit"
-	PermissionOpeningReceivableVoid    Permission = "vendor_payment.void"
-	PermissionPaymentTermCreate        Permission = "payment_term.create"
-	PermissionPaymentTermRead          Permission = "payment_term.read"
-	PermissionPaymentTermUpdate        Permission = "payment_term.update"
-	PermissionRoleCreate               Permission = "cash_transfer.create"
-	PermissionRoleRead                 Permission = "cash_transfer.read"
-	PermissionRoleUpdate               Permission = "cash_transfer.submit"
-	PermissionSalesInvoiceCreate       Permission = "sales_invoice.create"
-	PermissionSalesInvoicePost         Permission = "sales_invoice.post"
-	PermissionSalesInvoiceRead         Permission = "sales_invoice.read"
-	PermissionSalesInvoiceSubmit       Permission = "sales_invoice.submit"
-	PermissionSalesInvoiceVoid         Permission = "sales_invoice.void"
-	PermissionTaxCodeCreate            Permission = "tax_code.create"
-	PermissionTaxCodeRead              Permission = "tax_code.read"
-	PermissionTaxCodeUpdate            Permission = "tax_code.update"
-	PermissionUserCreate               Permission = "cash_transfer.post"
-	PermissionUserRead                 Permission = "cash_transfer.void"
-	PermissionUserUpdate               Permission = "faktur_pajak.update"
-	PermissionVendorCreate             Permission = "vendor.create"
-	PermissionVendorRead               Permission = "vendor.read"
-	PermissionVendorTaxInvoiceUpdate   Permission = "cash_receipt.void"
-	PermissionVendorUpdate             Permission = "vendor.update"
-	RoleCreate                         Permission = "role.create"
-	RoleRead                           Permission = "role.read"
-	RoleUpdate                         Permission = "role.update"
-	UserCreate                         Permission = "user.create"
-	UserRead                           Permission = "user.read"
-	UserUpdate                         Permission = "user.update"
-	VendorTaxInvoiceUpdate             Permission = "vendor_tax_invoice.update"
+	PermissionAPBillCreate                       Permission = "ap_bill.create"
+	PermissionAPBillPost                         Permission = "ap_bill.post"
+	PermissionAPBillRead                         Permission = "ap_bill.read"
+	PermissionAPBillSubmit                       Permission = "ap_bill.submit"
+	PermissionAPBillVoid                         Permission = "ap_bill.void"
+	PermissionAccountCreate                      Permission = "account.create"
+	PermissionAccountMappingRead                 Permission = "account_mapping.read"
+	PermissionAccountMappingUpdate               Permission = "account_mapping.update"
+	PermissionAccountRead                        Permission = "account.read"
+	PermissionAccountUpdate                      Permission = "account.update"
+	PermissionBankReconciliationCreate           Permission = "bank_reconciliation.create"
+	PermissionBankReconciliationPost             Permission = "bank_reconciliation.post"
+	PermissionBankReconciliationRead             Permission = "bank_reconciliation.read"
+	PermissionBankReconciliationVoid             Permission = "bank_reconciliation.void"
+	PermissionCashAccountCreate                  Permission = "cash_account.create"
+	PermissionCashAccountRead                    Permission = "cash_account.read"
+	PermissionCashAccountUpdate                  Permission = "cash_account.update"
+	PermissionCashDisbursementCreate             Permission = "customer_refund.create"
+	PermissionCashDisbursementPost               Permission = "customer_refund.post"
+	PermissionCashDisbursementRead               Permission = "customer_refund.read"
+	PermissionCashDisbursementSubmit             Permission = "customer_refund.submit"
+	PermissionCashDisbursementVoid               Permission = "customer_refund.void"
+	PermissionCashReceiptCreate                  Permission = "withholding_certificate.read"
+	PermissionCashReceiptPost                    Permission = "cash_disbursement.read"
+	PermissionCashReceiptRead                    Permission = "withholding_certificate.update"
+	PermissionCashReceiptSubmit                  Permission = "cash_disbursement.create"
+	PermissionCashReceiptVoid                    Permission = "cash_disbursement.submit"
+	PermissionCashTransferCreate                 Permission = "cash_disbursement.post"
+	PermissionCashTransferPost                   Permission = "cash_receipt.read"
+	PermissionCashTransferRead                   Permission = "cash_disbursement.void"
+	PermissionCashTransferSubmit                 Permission = "cash_receipt.create"
+	PermissionCashTransferVoid                   Permission = "cash_receipt.submit"
+	PermissionCompanySettingsRead                Permission = "company_settings.read"
+	PermissionCompanySettingsUpdate              Permission = "company_settings.update"
+	PermissionCostCenterCreate                   Permission = "cost_center.create"
+	PermissionCostCenterRead                     Permission = "cost_center.read"
+	PermissionCostCenterUpdate                   Permission = "cost_center.update"
+	PermissionCreditNoteCreate                   Permission = "customer_payment.create"
+	PermissionCreditNotePost                     Permission = "customer_payment.post"
+	PermissionCreditNoteRead                     Permission = "customer_payment.read"
+	PermissionCreditNoteSubmit                   Permission = "customer_payment.submit"
+	PermissionCreditNoteVoid                     Permission = "customer_payment.void"
+	PermissionCustomerCreate                     Permission = "customer.create"
+	PermissionCustomerPaymentCreate              Permission = "opening_payable.create"
+	PermissionCustomerPaymentPost                Permission = "opening_payable.post"
+	PermissionCustomerPaymentRead                Permission = "opening_payable.read"
+	PermissionCustomerPaymentSubmit              Permission = "opening_payable.submit"
+	PermissionCustomerPaymentVoid                Permission = "opening_payable.void"
+	PermissionCustomerRead                       Permission = "customer.read"
+	PermissionCustomerRefundCreate               Permission = "credit_note.create"
+	PermissionCustomerRefundPost                 Permission = "credit_note.post"
+	PermissionCustomerRefundRead                 Permission = "credit_note.read"
+	PermissionCustomerRefundSubmit               Permission = "credit_note.submit"
+	PermissionCustomerRefundVoid                 Permission = "credit_note.void"
+	PermissionCustomerUpdate                     Permission = "customer.update"
+	PermissionFakturPajakUpdate                  Permission = "cash_receipt.post"
+	PermissionFinancialReportRead                Permission = "financial_report.read"
+	PermissionFiscalPeriodCreate                 Permission = "fiscal_period.create"
+	PermissionFiscalPeriodRead                   Permission = "fiscal_period.read"
+	PermissionFiscalPeriodUpdate                 Permission = "fiscal_period.update"
+	PermissionItemCreate                         Permission = "item.create"
+	PermissionItemRead                           Permission = "item.read"
+	PermissionItemUpdate                         Permission = "item.update"
+	PermissionJournalEntryRead                   Permission = "journal_entry.read"
+	PermissionManualJournalCreate                Permission = "manual_journal.create"
+	PermissionManualJournalPost                  Permission = "manual_journal.post"
+	PermissionManualJournalRead                  Permission = "manual_journal.read"
+	PermissionManualJournalSubmit                Permission = "manual_journal.submit"
+	PermissionManualJournalVoid                  Permission = "manual_journal.void"
+	PermissionOpeningPayableCreate               Permission = "opening_receivable.create"
+	PermissionOpeningPayablePost                 Permission = "opening_receivable.post"
+	PermissionOpeningPayableRead                 Permission = "opening_receivable.read"
+	PermissionOpeningPayableSubmit               Permission = "opening_receivable.submit"
+	PermissionOpeningPayableVoid                 Permission = "opening_receivable.void"
+	PermissionOpeningReceivableCreate            Permission = "vendor_payment.create"
+	PermissionOpeningReceivablePost              Permission = "vendor_payment.post"
+	PermissionOpeningReceivableRead              Permission = "vendor_payment.read"
+	PermissionOpeningReceivableSubmit            Permission = "vendor_payment.submit"
+	PermissionOpeningReceivableVoid              Permission = "vendor_payment.void"
+	PermissionPaymentTermCreate                  Permission = "payment_term.create"
+	PermissionPaymentTermRead                    Permission = "payment_term.read"
+	PermissionPaymentTermUpdate                  Permission = "payment_term.update"
+	PermissionRoleCreate                         Permission = "cash_transfer.read"
+	PermissionRoleRead                           Permission = "cash_transfer.submit"
+	PermissionRoleUpdate                         Permission = "cash_transfer.post"
+	PermissionSalesInvoiceCreate                 Permission = "sales_invoice.create"
+	PermissionSalesInvoicePost                   Permission = "sales_invoice.post"
+	PermissionSalesInvoiceRead                   Permission = "sales_invoice.read"
+	PermissionSalesInvoiceSubmit                 Permission = "sales_invoice.submit"
+	PermissionSalesInvoiceVoid                   Permission = "sales_invoice.void"
+	PermissionTaxCodeCreate                      Permission = "tax_code.create"
+	PermissionTaxCodeRead                        Permission = "tax_code.read"
+	PermissionTaxCodeUpdate                      Permission = "tax_code.update"
+	PermissionUserCreate                         Permission = "cash_transfer.void"
+	PermissionUserRead                           Permission = "faktur_pajak.update"
+	PermissionUserUpdate                         Permission = "vendor_tax_invoice.update"
+	PermissionVendorCreate                       Permission = "vendor.create"
+	PermissionVendorRead                         Permission = "vendor.read"
+	PermissionVendorTaxInvoiceUpdate             Permission = "cash_receipt.void"
+	PermissionVendorUpdate                       Permission = "vendor.update"
+	PermissionVendorWithholdingCertificateUpdate Permission = "cash_transfer.create"
+	RoleCreate                                   Permission = "role.create"
+	RoleRead                                     Permission = "role.read"
+	RoleUpdate                                   Permission = "role.update"
+	UserCreate                                   Permission = "user.create"
+	UserRead                                     Permission = "user.read"
+	UserUpdate                                   Permission = "user.update"
+	VendorWithholdingCertificateUpdate           Permission = "vendor_withholding_certificate.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -878,6 +882,8 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorUpdate:
 		return true
+	case PermissionVendorWithholdingCertificateUpdate:
+		return true
 	case RoleCreate:
 		return true
 	case RoleRead:
@@ -890,7 +896,7 @@ func (e Permission) Valid() bool {
 		return true
 	case UserUpdate:
 		return true
-	case VendorTaxInvoiceUpdate:
+	case VendorWithholdingCertificateUpdate:
 		return true
 	default:
 		return false
@@ -1753,6 +1759,11 @@ type BilledVendor struct {
 
 	// VendorType Jenis Vendor.
 	VendorType VendorType `json:"vendor_type"`
+}
+
+// CancelVendorWithholdingInput defines model for CancelVendorWithholdingInput.
+type CancelVendorWithholdingInput struct {
+	ApBillIds []openapi_types.UUID `json:"ap_bill_ids"`
 }
 
 // CancelWithholdingCertificateReceiptInput defines model for CancelWithholdingCertificateReceiptInput.
@@ -4109,6 +4120,13 @@ type ReceiveWithholdingCertificatesInput struct {
 	ReceivedDate openapi_types.Date `json:"received_date"`
 }
 
+// RecordVendorWithholdingInput defines model for RecordVendorWithholdingInput.
+type RecordVendorWithholdingInput struct {
+	ApBillIds []openapi_types.UUID `json:"ap_bill_ids"`
+	Date      openapi_types.Date   `json:"date"`
+	Number    string               `json:"number"`
+}
+
 // RefundCreditSource Bagian kredit sebuah sumber (lebih bayar Penerimaan Pelanggan atau kelebihan Nota Kredit) yang dipakai sebuah pengembalian dana
 type RefundCreditSource struct {
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -5453,6 +5471,55 @@ type VendorRef struct {
 // VendorType Jenis Vendor.
 type VendorType string
 
+// VendorWithholding defines model for VendorWithholding.
+type VendorWithholding struct {
+	ApBillId openapi_types.UUID `json:"ap_bill_id"`
+
+	// Base Dasar PPh 23, jumlah nilai baris yang dipotong
+	Base Decimal4 `json:"base"`
+
+	// BillNumber Nomor resmi Tagihan Vendor
+	BillNumber      string              `json:"bill_number"`
+	CertificateDate *openapi_types.Date `json:"certificate_date,omitempty"`
+
+	// CertificateNumber Nomor Bukti Potong; tidak ada selama belum dibuat
+	CertificateNumber *string `json:"certificate_number,omitempty"`
+
+	// Npwp NPWP Vendor saat tagihan diajukan; tidak ada bila Vendor tanpa NPWP
+	Npwp        *string            `json:"npwp,omitempty"`
+	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Pph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23 Decimal4 `json:"pph23"`
+
+	// Vendor Vendor seperti dibekukan pada tagihan
+	Vendor VendorRef `json:"vendor"`
+}
+
+// VendorWithholdingPage defines model for VendorWithholdingPage.
+type VendorWithholdingPage struct {
+	Currency Currency            `json:"currency"`
+	Items    []VendorWithholding `json:"items"`
+
+	// Total Jumlah seluruh baris yang cocok dengan filter, bukan hanya halaman ini
+	Total int `json:"total"`
+
+	// TotalBase Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalBase Decimal4 `json:"total_base"`
+
+	// TotalPph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalPph23 Decimal4 `json:"total_pph23"`
+}
+
 // WithholdingCertificate PPh 23 yang dipotong Pelanggan atas satu faktur dalam satu Penerimaan Pelanggan
 type WithholdingCertificate struct {
 	// Amount PPh 23 yang dipotong Pelanggan, bukan perkiraan sistem
@@ -5579,6 +5646,18 @@ type SalesInvoiceId = openapi_types.UUID
 
 // VendorPaymentId defines model for VendorPaymentId.
 type VendorPaymentId = openapi_types.UUID
+
+// WithholdingPostingDateFrom defines model for WithholdingPostingDateFrom.
+type WithholdingPostingDateFrom = openapi_types.Date
+
+// WithholdingPostingDateTo defines model for WithholdingPostingDateTo.
+type WithholdingPostingDateTo = openapi_types.Date
+
+// WithholdingRecorded defines model for WithholdingRecorded.
+type WithholdingRecorded = bool
+
+// WithholdingVendorId defines model for WithholdingVendorId.
+type WithholdingVendorId = openapi_types.UUID
 
 // AccountConflict Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type AccountConflict = Problem
@@ -6125,6 +6204,21 @@ type ExportUnreceivedWithholdingCertificatesParams struct {
 	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
 }
 
+// ExportVendorWithholdingsParams defines parameters for ExportVendorWithholdings.
+type ExportVendorWithholdingsParams struct {
+	// VendorId Hanya tagihan Vendor ini
+	VendorId *WithholdingVendorId `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Recorded true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum
+	Recorded *WithholdingRecorded `form:"recorded,omitempty" json:"recorded,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *WithholdingPostingDateFrom `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *WithholdingPostingDateTo `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+}
+
 // DeleteRoleParams defines parameters for DeleteRole.
 type DeleteRoleParams struct {
 	// Version `version` dari Role yang sedang dihapus
@@ -6230,6 +6324,27 @@ type ListOpenBillsParams struct {
 type DeleteVendorPaymentParams struct {
 	// Version `version` dari Pembayaran Vendor yang sedang dihapus
 	Version int `form:"version" json:"version"`
+}
+
+// ListVendorWithholdingsParams defines parameters for ListVendorWithholdings.
+type ListVendorWithholdingsParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// VendorId Hanya tagihan Vendor ini
+	VendorId *WithholdingVendorId `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Recorded true hanya yang Bukti Potongnya sudah dibuat, false hanya yang belum
+	Recorded *WithholdingRecorded `form:"recorded,omitempty" json:"recorded,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *WithholdingPostingDateFrom `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *WithholdingPostingDateTo `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
 }
 
 // ListVendorsParams defines parameters for ListVendors.
@@ -6579,6 +6694,12 @@ type SubmitVendorPaymentJSONRequestBody = DocumentTransitionRequest
 
 // VoidVendorPaymentJSONRequestBody defines body for VoidVendorPayment for application/json ContentType.
 type VoidVendorPaymentJSONRequestBody = DocumentVoidRequest
+
+// CancelVendorWithholdingCertificateJSONRequestBody defines body for CancelVendorWithholdingCertificate for application/json ContentType.
+type CancelVendorWithholdingCertificateJSONRequestBody = CancelVendorWithholdingInput
+
+// RecordVendorWithholdingCertificateJSONRequestBody defines body for RecordVendorWithholdingCertificate for application/json ContentType.
+type RecordVendorWithholdingCertificateJSONRequestBody = RecordVendorWithholdingInput
 
 // CreateVendorJSONRequestBody defines body for CreateVendor for application/json ContentType.
 type CreateVendorJSONRequestBody = CreateVendorRequest
@@ -7092,6 +7213,9 @@ type ServerInterface interface {
 	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
 	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
 	ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams)
+	// ExportVendorWithholdings PPh 23 yang dipotong dari Vendor sebagai file Excel
+	// (GET /api/v1/reports/vendor-withholding-certificates/export)
+	ExportVendorWithholdings(w http.ResponseWriter, r *http.Request, params ExportVendorWithholdingsParams)
 	// ListRoles Semua Role beserta jumlah User yang memakainya, diurutkan menurut nama
 	// (GET /api/v1/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request)
@@ -7200,6 +7324,15 @@ type ServerInterface interface {
 	// VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
 	VoidVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// ListVendorWithholdings PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
+	// (GET /api/v1/vendor-withholding-certificates)
+	ListVendorWithholdings(w http.ResponseWriter, r *http.Request, params ListVendorWithholdingsParams)
+	// CancelVendorWithholdingCertificate Batalkan pencatatan Bukti Potong Vendor
+	// (POST /api/v1/vendor-withholding-certificates/cancel)
+	CancelVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request)
+	// RecordVendorWithholdingCertificate Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
+	// (POST /api/v1/vendor-withholding-certificates/record)
+	RecordVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request)
 	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(w http.ResponseWriter, r *http.Request, params ListVendorsParams)
@@ -8225,6 +8358,12 @@ func (_ Unimplemented) ExportUnreceivedWithholdingCertificates(w http.ResponseWr
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportVendorWithholdings PPh 23 yang dipotong dari Vendor sebagai file Excel
+// (GET /api/v1/reports/vendor-withholding-certificates/export)
+func (_ Unimplemented) ExportVendorWithholdings(w http.ResponseWriter, r *http.Request, params ExportVendorWithholdingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListRoles Semua Role beserta jumlah User yang memakainya, diurutkan menurut nama
 // (GET /api/v1/roles)
 func (_ Unimplemented) ListRoles(w http.ResponseWriter, r *http.Request) {
@@ -8438,6 +8577,24 @@ func (_ Unimplemented) SubmitVendorPayment(w http.ResponseWriter, r *http.Reques
 // VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
 // (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
 func (_ Unimplemented) VoidVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListVendorWithholdings PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
+// (GET /api/v1/vendor-withholding-certificates)
+func (_ Unimplemented) ListVendorWithholdings(w http.ResponseWriter, r *http.Request, params ListVendorWithholdingsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelVendorWithholdingCertificate Batalkan pencatatan Bukti Potong Vendor
+// (POST /api/v1/vendor-withholding-certificates/cancel)
+func (_ Unimplemented) CancelVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordVendorWithholdingCertificate Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
+// (POST /api/v1/vendor-withholding-certificates/record)
+func (_ Unimplemented) RecordVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13755,6 +13912,78 @@ func (siw *ServerInterfaceWrapper) ExportUnreceivedWithholdingCertificates(w htt
 	handler.ServeHTTP(w, r)
 }
 
+// ExportVendorWithholdings operation middleware
+func (siw *ServerInterfaceWrapper) ExportVendorWithholdings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportVendorWithholdingsParams
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "recorded", r.URL.Query(), &params.Recorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportVendorWithholdings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -14914,6 +15143,132 @@ func (siw *ServerInterfaceWrapper) VoidVendorPayment(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListVendorWithholdings operation middleware
+func (siw *ServerInterfaceWrapper) ListVendorWithholdings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListVendorWithholdingsParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "recorded", r.URL.Query(), &params.Recorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListVendorWithholdings(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelVendorWithholdingCertificate operation middleware
+func (siw *ServerInterfaceWrapper) CancelVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelVendorWithholdingCertificate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordVendorWithholdingCertificate operation middleware
+func (siw *ServerInterfaceWrapper) RecordVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordVendorWithholdingCertificate(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVendors operation middleware
 func (siw *ServerInterfaceWrapper) ListVendors(w http.ResponseWriter, r *http.Request) {
 
@@ -15759,6 +16114,18 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/return-to-draft", wrapper.ReturnCreditNoteToDraft)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-withholding-certificates", wrapper.ListVendorWithholdings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/vendor-withholding-certificates/export", wrapper.ExportVendorWithholdings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-withholding-certificates/record", wrapper.RecordVendorWithholdingCertificate)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/vendor-withholding-certificates/cancel", wrapper.CancelVendorWithholdingCertificate)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/withholding-certificates", wrapper.ListWithholdingCertificates)
@@ -31572,6 +31939,104 @@ func (response ExportUnreceivedWithholdingCertificates422ApplicationProblemPlusJ
 	return err
 }
 
+type ExportVendorWithholdingsRequestObject struct {
+	Params ExportVendorWithholdingsParams
+}
+
+type ExportVendorWithholdingsResponseObject interface {
+	VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error
+}
+
+type ExportVendorWithholdings200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportVendorWithholdings200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportVendorWithholdings400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorWithholdings400ApplicationProblemPlusJSONResponse) VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorWithholdings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorWithholdings401ApplicationProblemPlusJSONResponse) VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorWithholdings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorWithholdings403ApplicationProblemPlusJSONResponse) VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorWithholdings422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorWithholdings422ApplicationProblemPlusJSONResponse) VisitExportVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListRolesRequestObject struct {
 }
 
@@ -35105,6 +35570,252 @@ func (response VoidVendorPayment422ApplicationProblemPlusJSONResponse) VisitVoid
 	return err
 }
 
+type ListVendorWithholdingsRequestObject struct {
+	Params ListVendorWithholdingsParams
+}
+
+type ListVendorWithholdingsResponseObject interface {
+	VisitListVendorWithholdingsResponse(w http.ResponseWriter) error
+}
+
+type ListVendorWithholdings200JSONResponse VendorWithholdingPage
+
+func (response ListVendorWithholdings200JSONResponse) VisitListVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorWithholdings400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorWithholdings400ApplicationProblemPlusJSONResponse) VisitListVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorWithholdings401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorWithholdings401ApplicationProblemPlusJSONResponse) VisitListVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorWithholdings403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorWithholdings403ApplicationProblemPlusJSONResponse) VisitListVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListVendorWithholdings422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListVendorWithholdings422ApplicationProblemPlusJSONResponse) VisitListVendorWithholdingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVendorWithholdingCertificateRequestObject struct {
+	Body *CancelVendorWithholdingCertificateJSONRequestBody
+}
+
+type CancelVendorWithholdingCertificateResponseObject interface {
+	VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error
+}
+
+type CancelVendorWithholdingCertificate204Response struct {
+}
+
+func (response CancelVendorWithholdingCertificate204Response) VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type CancelVendorWithholdingCertificate400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CancelVendorWithholdingCertificate400ApplicationProblemPlusJSONResponse) VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVendorWithholdingCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelVendorWithholdingCertificate401ApplicationProblemPlusJSONResponse) VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVendorWithholdingCertificate403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelVendorWithholdingCertificate403ApplicationProblemPlusJSONResponse) VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelVendorWithholdingCertificate422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelVendorWithholdingCertificate422ApplicationProblemPlusJSONResponse) VisitCancelVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorWithholdingCertificateRequestObject struct {
+	Body *RecordVendorWithholdingCertificateJSONRequestBody
+}
+
+type RecordVendorWithholdingCertificateResponseObject interface {
+	VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error
+}
+
+type RecordVendorWithholdingCertificate204Response struct {
+}
+
+func (response RecordVendorWithholdingCertificate204Response) VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type RecordVendorWithholdingCertificate400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorWithholdingCertificate400ApplicationProblemPlusJSONResponse) VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorWithholdingCertificate401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorWithholdingCertificate401ApplicationProblemPlusJSONResponse) VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorWithholdingCertificate403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorWithholdingCertificate403ApplicationProblemPlusJSONResponse) VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordVendorWithholdingCertificate422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordVendorWithholdingCertificate422ApplicationProblemPlusJSONResponse) VisitRecordVendorWithholdingCertificateResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListVendorsRequestObject struct {
 	Params ListVendorsParams
 }
@@ -36378,6 +37089,9 @@ type StrictServerInterface interface {
 	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
 	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
 	ExportUnreceivedWithholdingCertificates(ctx context.Context, request ExportUnreceivedWithholdingCertificatesRequestObject) (ExportUnreceivedWithholdingCertificatesResponseObject, error)
+	// ExportVendorWithholdings PPh 23 yang dipotong dari Vendor sebagai file Excel
+	// (GET /api/v1/reports/vendor-withholding-certificates/export)
+	ExportVendorWithholdings(ctx context.Context, request ExportVendorWithholdingsRequestObject) (ExportVendorWithholdingsResponseObject, error)
 	// ListRoles Semua Role beserta jumlah User yang memakainya, diurutkan menurut nama
 	// (GET /api/v1/roles)
 	ListRoles(ctx context.Context, request ListRolesRequestObject) (ListRolesResponseObject, error)
@@ -36486,6 +37200,15 @@ type StrictServerInterface interface {
 	// VoidVendorPayment Mem-void Pembayaran Vendor POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/vendor-payments/{vendorPaymentId}/void)
 	VoidVendorPayment(ctx context.Context, request VoidVendorPaymentRequestObject) (VoidVendorPaymentResponseObject, error)
+	// ListVendorWithholdings PPh 23 yang dipotong dari Vendor, per Tagihan Vendor, berhalaman
+	// (GET /api/v1/vendor-withholding-certificates)
+	ListVendorWithholdings(ctx context.Context, request ListVendorWithholdingsRequestObject) (ListVendorWithholdingsResponseObject, error)
+	// CancelVendorWithholdingCertificate Batalkan pencatatan Bukti Potong Vendor
+	// (POST /api/v1/vendor-withholding-certificates/cancel)
+	CancelVendorWithholdingCertificate(ctx context.Context, request CancelVendorWithholdingCertificateRequestObject) (CancelVendorWithholdingCertificateResponseObject, error)
+	// RecordVendorWithholdingCertificate Mencatat satu nomor dan tanggal Bukti Potong Vendor untuk beberapa Tagihan Vendor sekaligus
+	// (POST /api/v1/vendor-withholding-certificates/record)
+	RecordVendorWithholdingCertificate(ctx context.Context, request RecordVendorWithholdingCertificateRequestObject) (RecordVendorWithholdingCertificateResponseObject, error)
 	// ListVendors Daftar Vendor berhalaman, diurutkan menurut kode
 	// (GET /api/v1/vendors)
 	ListVendors(ctx context.Context, request ListVendorsRequestObject) (ListVendorsResponseObject, error)
@@ -41353,6 +42076,32 @@ func (sh *strictHandler) ExportUnreceivedWithholdingCertificates(w http.Response
 	}
 }
 
+// ExportVendorWithholdings operation middleware
+func (sh *strictHandler) ExportVendorWithholdings(w http.ResponseWriter, r *http.Request, params ExportVendorWithholdingsParams) {
+	var request ExportVendorWithholdingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportVendorWithholdings(ctx, request.(ExportVendorWithholdingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportVendorWithholdings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportVendorWithholdingsResponseObject); ok {
+		if err := validResponse.VisitExportVendorWithholdingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListRoles operation middleware
 func (sh *strictHandler) ListRoles(w http.ResponseWriter, r *http.Request) {
 	var request ListRolesRequestObject
@@ -42405,6 +43154,94 @@ func (sh *strictHandler) VoidVendorPayment(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidVendorPaymentResponseObject); ok {
 		if err := validResponse.VisitVoidVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListVendorWithholdings operation middleware
+func (sh *strictHandler) ListVendorWithholdings(w http.ResponseWriter, r *http.Request, params ListVendorWithholdingsParams) {
+	var request ListVendorWithholdingsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListVendorWithholdings(ctx, request.(ListVendorWithholdingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListVendorWithholdings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListVendorWithholdingsResponseObject); ok {
+		if err := validResponse.VisitListVendorWithholdingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelVendorWithholdingCertificate operation middleware
+func (sh *strictHandler) CancelVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
+	var request CancelVendorWithholdingCertificateRequestObject
+
+	var body CancelVendorWithholdingCertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelVendorWithholdingCertificate(ctx, request.(CancelVendorWithholdingCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelVendorWithholdingCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelVendorWithholdingCertificateResponseObject); ok {
+		if err := validResponse.VisitCancelVendorWithholdingCertificateResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordVendorWithholdingCertificate operation middleware
+func (sh *strictHandler) RecordVendorWithholdingCertificate(w http.ResponseWriter, r *http.Request) {
+	var request RecordVendorWithholdingCertificateRequestObject
+
+	var body RecordVendorWithholdingCertificateJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordVendorWithholdingCertificate(ctx, request.(RecordVendorWithholdingCertificateRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordVendorWithholdingCertificate")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordVendorWithholdingCertificateResponseObject); ok {
+		if err := validResponse.VisitRecordVendorWithholdingCertificateResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

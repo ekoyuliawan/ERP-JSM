@@ -14,6 +14,7 @@ import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   const text = messages.bankReconciliations;
   const certificateText = messages.withholdingCertificates;
+  const vendorText = messages.vendorWithholdings;
   const instead = reconciliationAnswers;
   const openPage = async (page: Page, path: string, width: number) => {
     await page.setViewportSize({ width, height: 800 });
@@ -28,6 +29,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       text.paymentColumn,
     ],
     ['Bukti Potong', '/sales/withholding-certificates', certificateText.receivedDateLabel],
+    ['Bukti Potong Vendor', '/purchasing/withholding-certificates', vendorText.dateLabel],
   ] as const;
 
   test('Bukti Potong terpilih tetap terbaca saat ditunjuk', async ({ page }) => {

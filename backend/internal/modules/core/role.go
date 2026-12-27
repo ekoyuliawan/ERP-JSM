@@ -16,13 +16,13 @@ func administratorOnly(p Permission) bool {
 
 // neededBy is the Permission a Role must also hold to hold p: the read of its resource, without
 // which there is no screen to act on. A Faktur Pajak number is kept on its Sales Invoice, and a
-// Vendor's on its AP Bill.
+// Vendor's on its AP Bill, as is a Bukti Potong Vendor.
 func neededBy(p Permission) Permission {
 	resource, _, _ := strings.Cut(string(p), ".")
 	switch resource {
 	case "faktur_pajak":
 		resource = "sales_invoice"
-	case "vendor_tax_invoice":
+	case "vendor_tax_invoice", "vendor_withholding_certificate":
 		resource = "ap_bill"
 	}
 	return Permission(resource + ".read")

@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
@@ -17,9 +16,7 @@ import {
   receiveSchema,
 } from '../lib/withholdingCertificateForm';
 import { DateField } from './DocumentFormFields';
-import { FormDialog } from './FormDialog';
-import { requiredMark } from './RequiredMark';
-import { SaveErrors } from './SaveErrors';
+import { RecordDialog } from './RecordDialog';
 import { TextField } from './TextField';
 
 const text = messages.withholdingCertificates;
@@ -45,7 +42,6 @@ export function ReceiveWithholdingCertificatesDialog({
   onClose,
   onReceived,
 }: ReceiveWithholdingCertificatesDialogProps) {
-  const { token } = theme.useToken();
   const receiveFirst = useReceiveWithholdingCertificates();
   const receiveCorrection = useReceiveWithholdingCorrections();
   const receive = correction ? receiveCorrection : receiveFirst;
@@ -66,51 +62,36 @@ export function ReceiveWithholdingCertificatesDialog({
     }
   });
 
-  const title = correction ? text.receiveCorrectionTitle : text.receiveTitle;
-  const intro = correction ? text.receiveCorrectionIntro : text.receiveIntro;
-
   return (
-    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
-      {(close) => (
-        <>
-          <p style={{ color: token.colorTextSecondary }}>{intro(certificateIds.length)}</p>
-          <SaveErrors
-            error={receive.error}
-            fields={receiveFields}
-            conflictMessage={text.conflict}
-            failedMessage={correction ? text.receiveCorrectionFailed : text.receiveFailed}
-          />
-          <Form
-            layout="vertical"
-            requiredMark={requiredMark}
-            aria-label={title}
-            onFinish={() => void onSubmit()}
-            noValidate
-          >
-            <TextField
-              control={control}
-              name="number"
-              idPrefix={idPrefix}
-              label={text.numberFieldLabel}
-              required
-            />
-            <DateField
-              control={control}
-              idPrefix={idPrefix}
-              name="received_date"
-              label={text.receivedDateFieldLabel}
-              required
-              id={`${idPrefix}-received-date`}
-            />
-            <Flex justify="end" gap={token.marginSM}>
-              <Button onClick={close}>{text.cancel}</Button>
-              <Button type="primary" htmlType="submit" loading={receive.isPending}>
-                {text.submit}
-              </Button>
-            </Flex>
-          </Form>
-        </>
-      )}
-    </FormDialog>
+    <RecordDialog
+      title={correction ? text.receiveCorrectionTitle : text.receiveTitle}
+      intro={(correction ? text.receiveCorrectionIntro : text.receiveIntro)(certificateIds.length)}
+      unsaved={unsaved}
+      onClose={onClose}
+      onSubmit={() => void onSubmit()}
+      pending={receive.isPending}
+      error={receive.error}
+      fields={receiveFields}
+      conflictMessage={text.conflict}
+      failedMessage={correction ? text.receiveCorrectionFailed : text.receiveFailed}
+      submitLabel={text.submit}
+      cancelLabel={text.cancel}
+    >
+      <TextField
+        control={control}
+        name="number"
+        idPrefix={idPrefix}
+        label={text.numberFieldLabel}
+        required
+      />
+      <DateField
+        control={control}
+        idPrefix={idPrefix}
+        name="received_date"
+        label={text.receivedDateFieldLabel}
+        required
+        id={`${idPrefix}-received-date`}
+      />
+    </RecordDialog>
   );
 }

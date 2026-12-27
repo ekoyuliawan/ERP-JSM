@@ -10,6 +10,7 @@ import type {
   ReceivablesAgingQuery,
   TrialBalanceQuery,
 } from '../lib/reportSearch';
+import type { VendorWithholdingFilterQuery } from '../lib/vendorWithholdingSearch';
 import type { UnreceivedWithholdingCertificatesQuery } from '../lib/withholdingCertificateSearch';
 
 /** An exported report, named as the server names it. */
@@ -61,6 +62,18 @@ export async function exportReceivablesAging(query: ReceivablesAgingQuery): Prom
       parseAs: 'blob',
     }),
     'Umur-Piutang.xlsx',
+  );
+}
+
+export async function exportVendorWithholdings(
+  query: VendorWithholdingFilterQuery,
+): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/vendor-withholding-certificates/export', {
+      params: { query },
+      parseAs: 'blob',
+    }),
+    'Bukti-Potong-Vendor.xlsx',
   );
 }
 
