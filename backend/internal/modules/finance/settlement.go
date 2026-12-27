@@ -102,8 +102,8 @@ func PostedTotal(reductions []Reduction) decimal.Decimal {
 	return total
 }
 
-// NewReduction is what a document being submitted or posted takes off one bill or invoice.
-type NewReduction struct {
+// PendingReduction is what a document being submitted or posted takes off one bill or invoice.
+type PendingReduction struct {
 	// Owing names the bill or invoice, as "tagihan TV/2026/03/0001".
 	Owing string
 	// Owed is what it owed before any Reduction, and Reductions are those of every other document,
@@ -117,13 +117,13 @@ type NewReduction struct {
 // leave its bill or invoice owing less than nothing on some day from date on: a voided document still
 // stands in the ledger until its void date (#460). It names every such bill or invoice and one date,
 // the earliest that fits all of takes, or reports false when none would.
-func BackdatedViolation(dateName string, date time.Time, takes []NewReduction) (PostingViolation, bool) {
+func BackdatedViolation(dateName string, date time.Time, takes []PendingReduction) (PostingViolation, bool) {
 	var (
 		earliest time.Time
 		refused  []string
 	)
 	for _, take := range takes {
-		freeFrom, voided := take.belowZeroFrom(date)
+		freeFrom, voided := take.earliestFit(date)
 		if len(voided) == 0 {
 			continue
 		}
@@ -147,10 +147,10 @@ func BackdatedViolation(dateName string, date time.Time, takes []NewReduction) (
 	}, true
 }
 
-// belowZeroFrom says which voided documents leave the bill or invoice owing less than nothing on some
+// earliestFit says which voided documents leave the bill or invoice owing less than nothing on some
 // day from date on once t is taken, in the order of their void dates, and the first day from which no
 // day is. Both are empty when none is.
-func (t NewReduction) belowZeroFrom(date time.Time) (time.Time, []Reduction) {
+func (t PendingReduction) earliestFit(date time.Time) (time.Time, []Reduction) {
 	// A document that takes nothing off lowers no day.
 	if !t.Amount.IsPositive() {
 		return time.Time{}, nil
@@ -182,7 +182,8 @@ func (t NewReduction) belowZeroFrom(date time.Time) (time.Time, []Reduction) {
 		}
 		freeFrom = days[i+1]
 		for j, r := range t.Reductions {
-			if r.VoidDate != nil && r.standsOn(day) {
+			// One that took nothing off is not in the way.
+			if r.VoidDate != nil && r.Amount.IsPositive() && r.standsOn(day) {
 				standing[j] = true
 			}
 		}

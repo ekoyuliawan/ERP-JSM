@@ -176,13 +176,9 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 			owed: r.Total, outstanding: r.Total.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
 		}
 	}
-	old, err := q.ReductionsOfOldInvoices(ctx, store.ReductionsOfOldInvoicesParams{Ids: locked.oldIDs, ExcludedPaymentID: paymentID})
+	reductions, err = oldInvoiceReductions(ctx, q, paymentID, locked.oldIDs)
 	if err != nil {
-		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
-	}
-	reductions = map[uuid.UUID][]finance.Reduction{}
-	for _, r := range old {
-		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount))
+		return nil, err
 	}
 	for _, r := range locked.old {
 		openingNumber := ""
@@ -211,6 +207,19 @@ func salesInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uui
 			reduction.Kind = "Nota Kredit"
 		}
 		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], reduction)
+	}
+	return reductions, nil
+}
+
+// oldInvoiceReductions is what the payments other than paymentID take off each of the old invoices ids.
+func oldInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]finance.Reduction, error) {
+	rows, err := q.ReductionsOfOldInvoices(ctx, store.ReductionsOfOldInvoicesParams{Ids: ids, ExcludedPaymentID: paymentID})
+	if err != nil {
+		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
+	}
+	reductions := map[uuid.UUID][]finance.Reduction{}
+	for _, r := range rows {
+		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount))
 	}
 	return reductions, nil
 }
@@ -267,7 +276,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
 	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
-	var takes []finance.NewReduction
+	var takes []finance.PendingReduction
 	for i, a := range allocations {
 		totalSettled, totalCash, totalPPh23, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalPPh23.Add(a.Pph23Withheld), totalDiscount.Add(a.Discount)
 		invoiceID := uuid.Nil
@@ -279,9 +288,11 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		invoice := states[invoiceID]
 		if violation, found := allocationViolation(i, a, invoice, header); found {
 			violations = append(violations, violation)
-			continue
 		}
-		takes = append(takes, finance.NewReduction{Owing: "faktur " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
+		// A line refused only for its date still counts towards the date named.
+		if invoice.posted && invoice.customerID == header.CustomerID && a.Settled.LessThanOrEqual(invoice.outstanding) {
+			takes = append(takes, finance.PendingReduction{Owing: "faktur " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
+		}
 	}
 	if violation, found := finance.BackdatedViolation("tanggal penerimaan", header.DocumentDate, takes); found {
 		violations = append(violations, violation)

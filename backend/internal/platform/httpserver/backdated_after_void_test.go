@@ -6,6 +6,7 @@ package httpserver_test
 import (
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/shopspring/decimal"
@@ -132,6 +133,21 @@ func TestAVendorPaymentOverManyAPBillsNamesOneDateThatFitsThemAll(t *testing.T) 
 	wantOnlyRefusals(t, res, "document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan "+valueOf(one.Number)+
 		" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 2026-04-20, dan membuat sisa tagihan "+valueOf(two.Number)+
 		" minus, karena Pembayaran Vendor "+valueOf(second.Number)+" baru dibatalkan 2026-04-25; pakai tanggal 2026-04-25 atau sesudahnya")
+}
+
+func TestTheDateNamedAlsoFitsALineWhoseAPBillWasNotYetBooked(t *testing.T) {
+	p := newPaying(t)
+	one := p.bill(t, p.v, "INV-1", "2026-03-10", "2026-04-09", "1000000")
+	two := p.bill(t, p.v, "INV-2", "2026-04-05", "2026-05-05", "500000")
+	p.voidedPayment(t, one, "2026-03-15", "1000000", "2026-04-20")
+	p.voidedPayment(t, two, "2026-04-10", "500000", "2026-04-25")
+
+	got := refusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01",
+		vendorAllocation(one.ID, "1000000"), vendorAllocation(two.ID, "500000"))))
+
+	if !slices.ContainsFunc(got, func(r string) bool { return strings.HasSuffix(r, "; pakai tanggal 2026-04-25 atau sesudahnya") }) {
+		t.Errorf("refusals = %q, want the date that fits both bills, 2026-04-25", got)
+	}
 }
 
 func TestACustomerPaymentDatedBeforeTheVoidOfAnotherThatSettledTheInvoiceIsRefused(t *testing.T) {

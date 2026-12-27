@@ -167,7 +167,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		reduction = decimal.Min(net, owed)
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
-		} else if violation, found := finance.BackdatedViolation("tanggal Nota Kredit", header.DocumentDate, []finance.NewReduction{{
+		} else if violation, found := finance.BackdatedViolation("tanggal Nota Kredit", header.DocumentDate, []finance.PendingReduction{{
 			Owing: "faktur " + db.TextOf(header.InvoiceNumber), Owed: invoices[0].Total, Amount: reduction, Reductions: taken,
 		}}); found {
 			violations = append(violations, violation)

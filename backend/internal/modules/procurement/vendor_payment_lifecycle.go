@@ -147,15 +147,17 @@ func (c vendorPaymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID
 		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
 	}
 	totalSettled, totalCash, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero
-	var takes []finance.NewReduction
+	var takes []finance.PendingReduction
 	for i, a := range allocations {
 		totalSettled, totalCash, totalDiscount = totalSettled.Add(a.Settled), totalCash.Add(a.Cash), totalDiscount.Add(a.Discount)
 		bill := bills[a.ApBillID]
 		if violation, found := billViolation(i, a, bill, header); found {
 			violations = append(violations, violation)
-			continue
 		}
-		takes = append(takes, finance.NewReduction{Owing: "tagihan " + bill.number, Owed: bill.netPayable, Amount: a.Settled, Reductions: bill.reductions})
+		// A line refused only for its date still counts towards the date named.
+		if bill.posted && bill.vendorID == header.VendorID && a.Settled.LessThanOrEqual(bill.outstanding) {
+			takes = append(takes, finance.PendingReduction{Owing: "tagihan " + bill.number, Owed: bill.netPayable, Amount: a.Settled, Reductions: bill.reductions})
+		}
 	}
 	if violation, found := finance.BackdatedViolation("tanggal pembayaran", header.DocumentDate, takes); found {
 		violations = append(violations, violation)
