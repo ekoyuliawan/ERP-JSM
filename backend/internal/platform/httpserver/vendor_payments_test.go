@@ -254,7 +254,7 @@ func TestAVendorPaymentDraftNamesEveryProblemAtOnce(t *testing.T) {
 		vendorAllocation(bill.ID, "0"), vendorAllocation(bill.ID, "-1"), vendorAllocation(p.v.ID, "1.005"))))
 
 	want := []string{
-		"allocations.0.cash: harus lebih dari 0",
+		"allocations.0.cash: harus lebih dari 0 bila tanpa Potongan",
 		"allocations.1.ap_bill_id: tagihan ini sudah ada di dokumen ini",
 		"allocations.1.cash: tidak boleh negatif",
 		"allocations.2.ap_bill_id: harus tagihan yang terdaftar",

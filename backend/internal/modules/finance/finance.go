@@ -101,6 +101,9 @@ type Service interface {
 	// it is not an expense Account, or it is a Cash Account's. Its being active and a leaf is left to the
 	// Posting Engine.
 	FeeAccountViolations(ctx context.Context, tx pgx.Tx, accountID uuid.UUID) ([]PostingViolation, error)
+	// TransferFeeErrors is what a transfer fee must satisfy to be saved at all, read in tx: an Account
+	// and a positive amount that exist together, and references that exist.
+	TransferFeeErrors(ctx context.Context, tx pgx.Tx, fee TransferFee, currency Currency) ([]core.FieldError, error)
 	// ActiveCashAccounts lists the Cash Accounts a new cash document may still choose, by code.
 	ActiveCashAccounts(ctx context.Context) ([]CashAccountRef, error)
 	// AllCashAccounts lists every Cash Account, inactive ones too, by code: what a list of cash

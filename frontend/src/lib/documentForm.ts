@@ -4,7 +4,7 @@ import { z } from 'zod';
 import type { Currency, JournalSide } from './api/client';
 import { documentLimits } from './documentLimits';
 import { messages } from './messages';
-import { decimalPlaces, isPositive, parseAmount, compareAmounts } from './money';
+import { decimalPlaces, isPositive, parseAmount } from './money';
 
 const text = messages.documentForm;
 
@@ -161,14 +161,11 @@ export interface AmountText {
   amountDecimals: (decimals: number, currency: string) => string;
 }
 
-/**
- * An amount typed in id-ID form, held to the currency's decimals. A negative one is refused only
- * where `negative` says why.
- */
+/** An amount typed in id-ID form, held to the currency's decimals. It has no sign to type. */
 export function typedAmount(
   { code, minor_unit }: Currency,
   amountText: Pick<AmountText, 'amountDecimals'>,
-  messagesFor: { required: string; invalid: string; negative?: string },
+  messagesFor: { required: string; invalid: string },
 ) {
   return z.string().superRefine((value, ctx) => {
     const parsed = parseAmount(value);
@@ -179,8 +176,6 @@ export function typedAmount(
       });
     } else if (decimalPlaces(parsed) > minor_unit) {
       ctx.addIssue({ code: 'custom', message: amountText.amountDecimals(minor_unit, code) });
-    } else if (messagesFor.negative !== undefined && compareAmounts(parsed, '0') < 0) {
-      ctx.addIssue({ code: 'custom', message: messagesFor.negative });
     }
   });
 }

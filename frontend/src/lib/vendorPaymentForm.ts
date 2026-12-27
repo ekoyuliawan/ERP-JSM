@@ -70,20 +70,20 @@ export function vendorPaymentSchema(currency: Currency) {
       cash: typedAmount(currency, text, {
         required: text.cashRequired,
         invalid: text.cashInvalid,
-        negative: text.cashPositive,
       }),
       discount: z.union([
         z.literal(''),
         typedAmount(currency, text, {
           required: text.discountInvalid,
           invalid: text.discountInvalid,
-          negative: text.discountNegative,
         }),
       ]),
     })
     .superRefine((value, ctx) => {
       const cash = parseAmount(value.cash);
-      if (cash !== null && !isPositive(cash) && discountOf(value) === '0') {
+      // A Potongan that cannot be read is told at its own field, not as a Tunai too small.
+      const discount = value.discount.trim() === '' ? '0' : parseAmount(value.discount);
+      if (cash !== null && discount !== null && !isPositive(cash) && !isPositive(discount)) {
         ctx.addIssue({ code: 'custom', path: ['cash'], message: text.cashPositive });
       }
     });

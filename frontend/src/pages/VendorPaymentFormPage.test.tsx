@@ -304,6 +304,28 @@ describe('Form Pembayaran Vendor', () => {
     expect(sent).toEqual([]);
   });
 
+  it('meminta Tunai lebih dari 0 hanya bila tagihan itu tanpa Potongan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenBills([], [older]));
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '0');
+    await user.type(discountOf(1), 'abc');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.discountInvalid)).toBeInTheDocument();
+    // The one told on leaving Tunai, before the Potongan was typed, goes.
+    await waitFor(() => {
+      expect(screen.queryByText(text.cashPositive)).not.toBeInTheDocument();
+    });
+
+    await user.clear(discountOf(1));
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text.cashPositive)).toBeInTheDocument();
+  });
+
   it('menyimpan tagihan yang dilunasi Potongan saja', async () => {
     const sent: VendorPaymentInput[] = [];
     server.use(

@@ -1491,7 +1491,6 @@ export const messages = {
     feeAmountPositive: 'Nominal biaya harus lebih dari 0',
     feeNeedsCash: 'Biaya transfer mensyaratkan Total Tunai lebih dari 0',
     discountInvalid: 'Tulis Potongan seperti 20.000,00',
-    discountNegative: 'Potongan tidak boleh negatif',
     loadOpenBills: 'Muat tagihan terbuka',
     loadOpenBillsHelp:
       'Mengisi baris dengan semua tagihan terbuka Vendor pada tanggal pembayaran beserta sisanya, yang jatuh tempo terlama lebih dulu.',
@@ -1510,7 +1509,7 @@ export const messages = {
     billRequired: 'Pilih tagihan yang dibayar',
     cashRequired: 'Tunai wajib diisi',
     cashInvalid: 'Tulis Tunai seperti 1.500.000,50',
-    cashPositive: 'Tunai harus lebih dari 0',
+    cashPositive: 'Tunai harus lebih dari 0 bila tanpa Potongan',
     amountDecimals: (decimals: number, currency: string) =>
       `Paling banyak ${String(decimals)} desimal untuk ${currency}`,
     saveFailed: 'Pembayaran Vendor gagal disimpan. Coba lagi beberapa saat lagi.',

@@ -298,7 +298,7 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 		cash := finance.AmountFieldErrors(at("cash"), a.Cash, currency)
 		discount := finance.AmountFieldErrors(at("discount"), a.Discount, currency)
 		if len(cash) == 0 && len(discount) == 0 && a.Cash.IsZero() && a.Discount.IsZero() {
-			cash = []core.FieldError{{Field: at("cash"), Message: "harus lebih dari 0"}}
+			cash = []core.FieldError{{Field: at("cash"), Message: "harus lebih dari 0 bila tanpa Potongan"}}
 		}
 		fields = append(append(fields, cash...), discount...)
 	}
@@ -312,48 +312,21 @@ func (s *service) validateVendorPaymentDraft(ctx context.Context, tx pgx.Tx, dra
 	return nil
 }
 
-// checkFee is what the Biaya transfer of a draft must satisfy to be saved at all: an Account and a
-// positive amount that exist together, and Tunai to go with it.
+// checkFee is what the Biaya transfer of a draft must satisfy to be saved at all: what any
+// transfer fee must, and Tunai to go with it.
 func (s *service) checkFee(ctx context.Context, tx pgx.Tx, draft *VendorPaymentDraft, currency finance.Currency) ([]core.FieldError, error) {
 	fee := draft.Fee
 	if fee.isEmpty() {
 		return nil, nil
 	}
-	var fields []core.FieldError
-	refuse := func(field, message string) {
-		fields = append(fields, core.FieldError{Field: field, Message: message})
+	fields, err := s.finance.TransferFeeErrors(ctx, tx, finance.TransferFee{
+		AccountID: fee.AccountID, Amount: fee.Amount, CostCenterID: fee.CostCenterID,
+	}, currency)
+	if err != nil {
+		return nil, err
 	}
-	if fee.AccountID == uuid.Nil {
-		refuse("fee_account_id", "wajib diisi")
-	} else {
-		accounts, err := s.finance.LockPostingAccountRefs(ctx, tx, []uuid.UUID{fee.AccountID})
-		if err != nil {
-			return nil, fmt.Errorf("find the fee account: %w", err)
-		}
-		if _, found := accounts[fee.AccountID]; !found {
-			refuse("fee_account_id", "Akun tidak ditemukan")
-		}
-	}
-	if fee.CostCenterID != nil {
-		centers, err := s.core.LockCostCenterRefs(ctx, tx, []uuid.UUID{*fee.CostCenterID})
-		if err != nil {
-			return nil, fmt.Errorf("find the fee cost center: %w", err)
-		}
-		if _, found := centers[*fee.CostCenterID]; !found {
-			refuse("fee_cost_center_id", "Pusat Biaya tidak ditemukan")
-		}
-	}
-	switch {
-	case fee.Amount == nil:
-		refuse("fee_amount", "wajib diisi")
-	case fee.Amount.IsZero():
-		refuse("fee_amount", "harus lebih dari 0")
-	default:
-		amount := finance.AmountFieldErrors("fee_amount", *fee.Amount, currency)
-		fields = append(fields, amount...)
-		if len(amount) == 0 && !slices.ContainsFunc(draft.Allocations, func(a VendorAllocationInput) bool { return a.Cash.IsPositive() }) {
-			refuse("fee_amount", "Biaya transfer mensyaratkan Total Tunai lebih dari 0")
-		}
+	if !core.HasFieldError(fields, "fee_amount") && !slices.ContainsFunc(draft.Allocations, func(a VendorAllocationInput) bool { return a.Cash.IsPositive() }) {
+		fields = append(fields, core.FieldError{Field: "fee_amount", Message: "Biaya transfer mensyaratkan Total Tunai lebih dari 0"})
 	}
 	return fields, nil
 }
