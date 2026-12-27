@@ -3,7 +3,6 @@ package procurement
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -116,10 +115,14 @@ func lockOpenBills(ctx context.Context, q *store.Queries, paymentID uuid.UUID, i
 	return bills, nil
 }
 
+var vendorPaymentsSettling = finance.SettlingPayments{
+	Field: "vendor_payment", Kind: "Pembayaran Vendor",
+	Settled: "sudah dibayar", UndoFirst: "void pembayarannya lebih dulu",
+}
+
 // checkAPBillVoid refuses to void a bill a POSTED payment settled, or on a date before the Void of a
-// payment that settled it: the bill's reversal would reach the ledger first and leave, on the days
-// between, the payment's debit with no bill for it to settle. The lifecycle holds the bill FOR
-// UPDATE, which a payment posting waits for.
+// payment that settled it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
+// for.
 func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, id)
 	if err != nil {
@@ -129,27 +132,13 @@ func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.U
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of ap bill %s: %w", id, err)
 	}
-	var violations []finance.PostingViolation
-	if len(payments) > 0 {
-		numbers := make([]string, 0, len(payments))
-		for _, p := range payments {
-			numbers = append(numbers, p.Number)
-		}
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingDocumentSettled, Field: "vendor_payment",
-			Message: "Tagihan Vendor sudah dibayar Pembayaran Vendor " + strings.Join(numbers, ", ") + "; void pembayarannya lebih dulu",
-		})
+	numbers := make([]string, 0, len(payments))
+	for _, p := range payments {
+		numbers = append(numbers, p.Number)
 	}
-	if len(later) > 0 {
-		voided := make([]string, 0, len(later))
-		for _, p := range later {
-			voided = append(voided, p.Number+" dibatalkan "+p.VoidDate.Format(time.DateOnly))
-		}
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingDocumentSettled, Field: "void_date",
-			Message: fmt.Sprintf("tanggal void Tagihan Vendor %s lebih awal daripada void Pembayaran Vendor yang melunasinya (%s); pakai tanggal yang sama atau sesudahnya",
-				voidDate.Format(time.DateOnly), strings.Join(voided, ", ")),
-		})
+	voided := make([]finance.VoidedPayment, 0, len(later))
+	for _, p := range later {
+		voided = append(voided, finance.VoidedPayment(p))
 	}
-	return finance.VoidCheck{Violations: violations}, nil
+	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Tagihan Vendor", numbers, voided, voidDate)}, nil
 }

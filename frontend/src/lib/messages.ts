@@ -1420,6 +1420,8 @@ export const messages = {
       'Pilihan Vendor, Akun, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
     outstandingLabel: 'Sisa tagihan',
     noPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan ini.',
+    voidPaidTitle: 'Tagihan ini belum bisa dibatalkan',
+    voidPaidHelp: 'Sudah ada Pembayaran Vendor yang melunasinya. Void pembayarannya lebih dulu.',
   },
   vendorPayments: {
     title: 'Pembayaran Vendor',

@@ -22,25 +22,3 @@ func AmountFieldErrors(field string, amount decimal.Decimal, currency Currency) 
 	}
 	return nil
 }
-
-// SettlementStatus is how far payments have settled a posted document that is owed. It is worked
-// out from what is left of it, never stored as a Document Status.
-type SettlementStatus string
-
-const (
-	SettlementUnpaid  SettlementStatus = "UNPAID"
-	SettlementPartial SettlementStatus = "PARTIAL"
-	SettlementPaid    SettlementStatus = "PAID"
-)
-
-// SettlementStatusOf is the status of a document of which outstanding is left, settled saying
-// whether anything has taken any of it off.
-func SettlementStatusOf(outstanding decimal.Decimal, settled bool) SettlementStatus {
-	switch {
-	case !outstanding.IsPositive():
-		return SettlementPaid
-	case settled:
-		return SettlementPartial
-	}
-	return SettlementUnpaid
-}

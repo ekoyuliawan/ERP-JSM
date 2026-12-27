@@ -20,6 +20,7 @@ import {
 } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { APBill, APBillDeduction, APBillLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
@@ -76,7 +77,28 @@ const pph23Changed = (line: APBillLine) =>
   compareAmounts(line.pph23_amount, line.pph23_computed) !== 0;
 
 function useBillActions(bill: APBill): DocumentActions {
-  return { more: [], buttons: <CreateVendorPaymentButton bill={bill} /> };
+  return {
+    more: [],
+    buttons: <CreateVendorPaymentButton bill={bill} />,
+    voidBlock: paidVoidBlock(bill),
+  };
+}
+
+/** A paid bill is not voided: its payments are voided first. */
+function paidVoidBlock(bill: APBill): VoidBlock | undefined {
+  const payments = bill.settlement?.payments ?? [];
+  if (payments.length === 0) {
+    return undefined;
+  }
+  return {
+    title: text.voidPaidTitle,
+    help: [text.voidPaidHelp],
+    documents: payments.map((payment) => ({
+      id: payment.vendor_payment_id,
+      number: payment.number,
+      link: vendorPayments.routes.detail(payment.vendor_payment_id),
+    })),
+  };
 }
 
 /** The Pembayaran Vendor that settled a posted bill, beside its sheet. */

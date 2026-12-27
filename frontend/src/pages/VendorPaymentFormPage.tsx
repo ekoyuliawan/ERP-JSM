@@ -146,7 +146,7 @@ function useLineBill({ form, index }: LineCellProps) {
   const date = useWatch({ control, name: 'document_date' });
   const line = useWatch({ control, name: lineAt(index) });
   const open = useOpenBills(vendorId, date);
-  return { line, open, bill: open.data?.find(({ id }: OpenBill) => id === line.bill_id) };
+  return { line, open, bill: open.data?.find(({ id }: OpenBill) => id === line.ap_bill_id) };
 }
 
 /** The bill of a line: chosen among those still open, then shown by its number. */
@@ -162,13 +162,13 @@ function BillCell(props: LineCellProps) {
     useWatch({
       control,
       name: 'lines',
-      compute: (lines: VendorPaymentValues['lines']) => lines.map(({ bill_id }) => bill_id),
+      compute: (lines: VendorPaymentValues['lines']) => lines.map(({ ap_bill_id }) => ap_bill_id),
     }),
   );
   return (
-    <FormField control={control} name={linePath(index, 'bill_id')} idPrefix={idPrefix} required>
+    <FormField control={control} name={linePath(index, 'ap_bill_id')} idPrefix={idPrefix} required>
       {(field, describedBy) =>
-        line.bill_id === '' ? (
+        line.ap_bill_id === '' ? (
           <SelectInput
             ref={field.ref}
             aria-label={label}
@@ -192,7 +192,7 @@ function BillCell(props: LineCellProps) {
               const chosen = open.data?.find((bill) => bill.id === id);
               if (chosen !== undefined) {
                 const made = billLine(chosen, currency.minor_unit);
-                field.onChange(made.bill_id);
+                field.onChange(made.ap_bill_id);
                 setValue(linePath(index, 'number'), made.number);
                 setValue(linePath(index, 'due_date'), made.due_date);
                 setValue(linePath(index, 'cash'), made.cash);

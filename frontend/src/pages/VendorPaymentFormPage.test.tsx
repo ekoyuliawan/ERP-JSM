@@ -174,6 +174,33 @@ describe('Form Pembayaran Vendor', () => {
     ]);
   });
 
+  it('menampilkan penolakan atas tagihan yang dipilih pada isian tagihan barisnya', async () => {
+    const message = 'tagihan ini sudah ada di dokumen ini';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills(),
+      http.post('/api/v1/vendor-payments', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED' as const,
+          errors: [
+            { field: 'allocations.0.ap_bill_id', code: 'VALIDATION_FAILED' as const, message },
+          ],
+        }),
+      ),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(billOf(1)).toHaveAccessibleDescription(new RegExp(message));
+  });
+
   it('menampilkan Draf tersimpan dengan baris dan Total Tunai', async () => {
     server.use(
       signedInAs(admin),

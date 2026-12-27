@@ -15,7 +15,7 @@ const text = messages.vendorPayments;
  */
 export interface VendorPaymentLineValues {
   /** "" on a line whose bill is not yet chosen. */
-  bill_id: string;
+  ap_bill_id: string;
   number: string;
   due_date: string;
   cash: string;
@@ -33,7 +33,7 @@ export interface VendorPaymentValues {
 /** The draft rules the server also checks; whether a bill still owes the Tunai is left to Ajukan. */
 export function vendorPaymentSchema({ code, minor_unit }: Currency) {
   const line = z.object({
-    bill_id: z.string().min(1, { error: text.billRequired }),
+    ap_bill_id: z.string().min(1, { error: text.billRequired }),
     number: z.string(),
     due_date: z.string(),
     cash: z.string().superRefine((value, ctx) => {
@@ -67,7 +67,7 @@ const headerFields = [
   'reference',
   'notes',
 ] as const;
-const lineFields = ['bill_id', 'cash'] as const;
+const lineFields = ['ap_bill_id', 'cash'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function vendorPaymentFields(lineCount: number) {
@@ -75,7 +75,7 @@ export function vendorPaymentFields(lineCount: number) {
 }
 
 export function emptyVendorLine(): VendorPaymentLineValues {
-  return { bill_id: '', number: '', due_date: '', cash: '' };
+  return { ap_bill_id: '', number: '', due_date: '', cash: '' };
 }
 
 export function newVendorPaymentValues(today: string): VendorPaymentValues {
@@ -92,7 +92,7 @@ export function newVendorPaymentValues(today: string): VendorPaymentValues {
 /** The line of a bill, paying all that is left of it. */
 export function billLine(bill: OpenBill, minorUnit: number): VendorPaymentLineValues {
   return {
-    bill_id: bill.id,
+    ap_bill_id: bill.id,
     number: bill.number,
     due_date: bill.due_date,
     cash: formatAmount(bill.outstanding, minorUnit),
@@ -164,7 +164,7 @@ export function vendorPaymentValues(document: VendorPayment): VendorPaymentValue
     reference: document.reference ?? '',
     notes: document.notes ?? '',
     lines: document.allocations.map(({ bill, cash }) => ({
-      bill_id: bill.id,
+      ap_bill_id: bill.id,
       number: bill.number,
       due_date: bill.due_date,
       cash: formatAmount(cash, minorUnit),
@@ -181,7 +181,7 @@ export function vendorPaymentInput(values: VendorPaymentValues): VendorPaymentIn
     ...(values.reference === '' ? {} : { reference: values.reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
     allocations: values.lines.map((line) => ({
-      ap_bill_id: line.bill_id,
+      ap_bill_id: line.ap_bill_id,
       cash: parseAmount(line.cash) ?? line.cash,
     })),
   };

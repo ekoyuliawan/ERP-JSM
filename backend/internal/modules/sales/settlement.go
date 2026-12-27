@@ -59,31 +59,9 @@ func settlementOf(value decimal.Decimal, payments []SettlementPayment, creditNot
 	return Settlement{Outstanding: outstanding, Status: status, Payments: payments}
 }
 
-// settledInvoiceViolation is the refusal of a Void of an invoice that POSTED Customer Payments
-// settled, naming them, or none when numbers is empty.
-func settledInvoiceViolation(what string, numbers []string) []finance.PostingViolation {
-	if len(numbers) == 0 {
-		return nil
-	}
-	return []finance.PostingViolation{{
-		Code: finance.PostingDocumentSettled, Field: "customer_payment",
-		Message: what + " sudah dilunasi Penerimaan Pelanggan " + strings.Join(numbers, ", ") + "; void penerimaannya lebih dulu",
-	}}
-}
-
-// voidedBeforePaymentVoidViolation is the refusal of a Void of an invoice dated before the Void of a
-// Customer Payment that settled it, naming those payments, or none when payments is empty. The
-// invoice's reversal would reach the ledger first and leave, on the days between, the payment's credit
-// with no invoice for it to settle, so AR_TRADE would differ from what the Customers owe on those days.
-func voidedBeforePaymentVoidViolation(what string, payments []string, voidDate time.Time) []finance.PostingViolation {
-	if len(payments) == 0 {
-		return nil
-	}
-	return []finance.PostingViolation{{
-		Code: finance.PostingDocumentSettled, Field: "void_date",
-		Message: fmt.Sprintf("tanggal void %s %s lebih awal daripada void Penerimaan Pelanggan yang melunasinya (%s); pakai tanggal yang sama atau sesudahnya",
-			what, voidDate.Format(time.DateOnly), strings.Join(payments, ", ")),
-	}}
+var customerPaymentsSettling = finance.SettlingPayments{
+	Field: "customer_payment", Kind: "Penerimaan Pelanggan",
+	Settled: "sudah dilunasi", UndoFirst: "void penerimaannya lebih dulu",
 }
 
 // checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled or a POSTED
@@ -98,16 +76,15 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of sales invoice %s: %w", id, err)
 	}
-	voided := make([]string, 0, len(later))
+	voided := make([]finance.VoidedPayment, 0, len(later))
 	for _, r := range later {
-		voided = append(voided, voidedPayment(r.Number, r.VoidDate))
+		voided = append(voided, finance.VoidedPayment(r))
 	}
 	creditNotes, err := q.WithTx(tx).ListPostedCreditNoteNumbersOfSalesInvoice(ctx, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the credit notes of sales invoice %s: %w", id, err)
 	}
-	violations := settledInvoiceViolation("Faktur Penjualan", numbers)
-	violations = append(violations, voidedBeforePaymentVoidViolation("Faktur Penjualan", voided, voidDate)...)
+	violations := customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, voided, voidDate)
 	if len(creditNotes) > 0 {
 		violations = append(violations, finance.PostingViolation{
 			Code: finance.PostingDocumentSettled, Field: "credit_note",
@@ -115,11 +92,6 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 		})
 	}
 	return finance.VoidCheck{Violations: violations}, nil
-}
-
-// voidedPayment is a payment number with the date it was voided, as the refusal names it.
-func voidedPayment(number string, voidDate time.Time) string {
-	return number + " dibatalkan " + voidDate.Format(time.DateOnly)
 }
 
 // checkOpeningReceivableVoid refuses to void an Opening Receivable of which a POSTED Customer
@@ -133,12 +105,11 @@ func checkOpeningReceivableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of opening receivable %s: %w", id, err)
 	}
-	voided := make([]string, 0, len(later))
+	voided := make([]finance.VoidedPayment, 0, len(later))
 	for _, r := range later {
-		voided = append(voided, voidedPayment(r.Number, r.VoidDate))
+		voided = append(voided, finance.VoidedPayment(r))
 	}
-	violations := settledInvoiceViolation("Saldo Awal Piutang", numbers)
-	violations = append(violations, voidedBeforePaymentVoidViolation("Saldo Awal Piutang", voided, voidDate)...)
+	violations := customerPaymentsSettling.VoidViolations("Saldo Awal Piutang", numbers, voided, voidDate)
 	return finance.VoidCheck{Violations: violations}, nil
 }
 

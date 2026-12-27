@@ -2273,7 +2273,8 @@ paths:
       description: >
         Jurnal Pembalik bertanggal void menukar sisi setiap baris Entri Jurnal tagihan, lalu tagihan
         menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari
-        tanggal pembukuan; alasan wajib.
+        tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan
+        `DOCUMENT_SETTLED` (lihat PostingRejected).
       x-required-permission: ap_bill.void
       parameters:
         - $ref: "#/components/parameters/APBillId"
@@ -12436,7 +12437,10 @@ components:
         Penerimaan Pelanggan POSTED yang melunasinya; pesannya menyebut nomor penerimaannya. Void
         yang bertanggal lebih awal daripada tanggal void Penerimaan Pelanggan yang melunasinya ditolak
         dengan `DOCUMENT_SETTLED` juga (field `void_date`), karena pada hari di antara kedua tanggal itu
-        kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya. Void
+        kredit penerimaan masih ada tanpa fakturnya; pesannya menyebut nomor dan tanggal void penerimaannya.
+        Void Tagihan Vendor ditolak dengan cara yang sama terhadap Pembayaran Vendor (field
+        `vendor_payment` bila masih ada yang POSTED, `void_date` bila tanggalnya lebih awal daripada void
+        pembayarannya). Void
         Penerimaan Pelanggan ditolak dengan `WITHHOLDING_CERTIFICATE_RECEIVED` (field
         `withholding_certificates`) bila ada Bukti Potong atasnya yang sudah diterima; pesannya menyebut
         nomor Bukti Potongnya, dengan `WITHHOLDING_CERTIFICATE_CORRECTED` (field yang sama) bila Nota

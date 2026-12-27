@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { APBill } from '../lib/api/client';
@@ -7,6 +8,7 @@ import { apBills, cycleText } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
 import { admin, signedInAs, without } from '../test/auth';
 import { apBill } from '../test/documents';
+import { chooseAction } from '../test/cycle';
 import { account } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -123,6 +125,32 @@ describe('Detail Tagihan Vendor', () => {
     expect(aside().getByText(amountText('4.000.000,00'))).toBeInTheDocument();
     const pay = head().getByRole('link', { name: messages.vendorPayments.createFromBill });
     expect(pay).toHaveAttribute('href', `/purchasing/payments/new?ap_bill_id=${apBill.draft().id}`);
+  });
+
+  it('menjelaskan bahwa tagihan yang sudah dibayar belum bisa dibatalkan, tanpa isian Void', async () => {
+    const user = userEvent.setup();
+    const paymentId = '0190f1d2-0000-7000-8000-00000000b101';
+    const payment = { vendor_payment_id: paymentId, number: 'PV/BCA/2026/03/0001' };
+    open(
+      apBill.posted({
+        settlement: {
+          outstanding: '6900000',
+          status: 'PARTIAL',
+          payments: [{ ...payment, document_date: '2026-03-20', settled: '4000000' }],
+        },
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('TV/2026/03/0001') });
+
+    await chooseAction(user, cycle.void);
+
+    const dialog = within(await screen.findByRole('dialog', { name: text.voidPaidTitle }));
+    expect(dialog.getByText(text.voidPaidHelp)).toBeInTheDocument();
+    expect(dialog.getByRole('link', { name: payment.number })).toHaveAttribute(
+      'href',
+      `/purchasing/payments/${paymentId}`,
+    );
+    expect(dialog.queryByLabelText(messages.voidForm.reasonLabel)).not.toBeInTheDocument();
   });
 
   it.each([
