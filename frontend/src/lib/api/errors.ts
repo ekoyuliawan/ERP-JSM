@@ -53,10 +53,10 @@ export class AccountMappedError extends Error {
   }
 }
 
-/** The AR_TRADE mapping cannot move: its Account already has Journal Entry lines (ADR 0013). */
+/** A control account's mapping cannot move: its Account already has Journal Entry lines (ADR 0013). */
 export class AccountMappingLockedError extends Error {
   constructor() {
-    super('Pemetaan Piutang Usaha terkunci');
+    super('Pemetaan akun kontrol terkunci');
     this.name = 'AccountMappingLockedError';
   }
 }

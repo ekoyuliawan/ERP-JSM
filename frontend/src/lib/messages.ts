@@ -507,10 +507,10 @@ export const messages = {
     saveFailed: 'Pemetaan Akun gagal disimpan. Coba lagi beberapa saat lagi.',
     conflict: 'Pemetaan Akun sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
     locked: 'Terkunci',
-    lockedHint:
-      'Akun ini sudah memiliki transaksi piutang, sehingga Piutang Usaha tidak dapat dipindah ke Akun lain.',
-    lockedError:
-      'Pemetaan Piutang Usaha terkunci karena Akunnya sudah memiliki transaksi. Muat ulang halaman untuk melihat keadaan terbaru.',
+    lockedHint: (mapping: string) =>
+      `Akun ini sudah memiliki transaksi, sehingga ${mapping} tidak dapat dipindah ke Akun lain.`,
+    lockedError: (mapping: string) =>
+      `Pemetaan ${mapping} terkunci karena Akunnya sudah memiliki transaksi. Muat ulang halaman untuk melihat keadaan terbaru.`,
     codes: {
       RETAINED_EARNINGS: {
         label: 'Laba Ditahan',
@@ -535,6 +535,18 @@ export const messages = {
       SALES_DISCOUNT: {
         label: 'Diskon Penjualan',
         hint: 'Akun Detail aktif bertipe Pendapatan atau Beban tanpa kewajiban Pusat Biaya; Pos Laporannya menentukan apakah diskon tampil sebagai pengurang pendapatan atau beban. Penerimaan Pelanggan mendebit Akun ini sebesar Diskon pelunasan, tanpa koreksi PPN Keluaran.',
+      },
+      AP_TRADE: {
+        label: 'Utang Usaha',
+        hint: 'Akun Detail aktif bertipe Liabilitas tanpa kewajiban Pusat Biaya dan belum memiliki transaksi. Tagihan Vendor mengkredit Akun ini; Jurnal Umum dan Kas Keluar tidak dapat memakainya.',
+      },
+      PPN_IN: {
+        label: 'PPN Masukan',
+        hint: 'Akun Detail aktif bertipe Aset tanpa kewajiban Pusat Biaya. Tagihan Vendor mendebit PPN yang dapat dikreditkan ke Akun ini.',
+      },
+      PPH23_PAYABLE: {
+        label: 'Utang PPh 23',
+        hint: 'Akun Detail aktif bertipe Liabilitas tanpa kewajiban Pusat Biaya. Tagihan Vendor mengkredit Akun ini sebesar PPh 23 yang dipotong dari Vendor.',
       },
     },
   },

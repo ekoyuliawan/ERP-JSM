@@ -11,7 +11,7 @@ import (
 // worldLeafCodes are the active Akun Detail of apptest.World in code order, the one list that a
 // form or report offering every postable Account is held against. A new World Account is added
 // here and nowhere else; a test that retires or adds an Account of its own says so beside its want.
-var worldLeafCodes = []string{"1101", "1201", "1301", "2101", "3201", "3901", "4101", "4201", "6101", "6201"}
+var worldLeafCodes = []string{"1101", "1201", "1301", "1401", "2001", "2101", "2110", "3201", "3901", "4101", "4201", "6101", "6201"}
 
 // served is an apptest Instance behind a test server, with its administrator's session cookie.
 type served struct {
@@ -42,6 +42,7 @@ type world struct {
 	// cash 1101, receivables 1201 (AR_TRADE), outputVAT 2101 (PPN_OUT), retained 3201
 	// (RETAINED_EARNINGS), 3901 openingEquity (OPENING_BALANCE_EQUITY), revenue 4101, salaries 6101 and rent 6201, which requires a Cost Center.
 	cash, receivables, outputVAT, openingEquity, retained, revenue, salaries, rent account
+	payables, inputVAT, pph23Payable                                               account
 	// bpo is Cost Center BPO.
 	bpo costCenter
 	// year is Fiscal Year 2026.
@@ -65,6 +66,9 @@ func newWorld(t *testing.T, opts ...apptest.Option) world {
 		cash:          accounts[fixture.Cash.ID.String()],
 		receivables:   accounts[fixture.Receivables.ID.String()],
 		outputVAT:     accounts[fixture.OutputVAT.ID.String()],
+		payables:      accounts[fixture.Payables.ID.String()],
+		inputVAT:      accounts[fixture.InputVAT.ID.String()],
+		pph23Payable:  accounts[fixture.PPh23Payable.ID.String()],
 		openingEquity: accounts[fixture.OpeningEquity.ID.String()],
 		retained:      accounts[fixture.RetainedEarnings.ID.String()],
 		revenue:       accounts[fixture.Revenue.ID.String()],

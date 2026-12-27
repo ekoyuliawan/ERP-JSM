@@ -18,6 +18,7 @@ import { answer, expectNoQuestion, leave, unsavedQuestion } from '../test/unsave
 const text = messages.accountMappings;
 
 const reserved = account('3202', 'Laba Ditahan Dicadangkan');
+const payables = account('2001', 'Utang Usaha');
 
 const unmapped: AccountMapping = {
   code: 'RETAINED_EARNINGS',
@@ -269,11 +270,55 @@ describe('Pemetaan Akun', () => {
     const form = screen.getByRole('form', { name: text.codes.AR_TRADE.label });
     expect(within(form).getByText('1201 · Piutang Usaha')).toBeInTheDocument();
     expect(within(form).getByText(text.locked)).toBeInTheDocument();
-    expect(within(form).getByText(text.lockedHint)).toBeInTheDocument();
+    expect(within(form).getByText(text.lockedHint('Piutang Usaha'))).toBeInTheDocument();
     expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('menjelaskan bila Piutang Usaha terkunci saat hendak dipindah', async () => {
+  it('menyebut Utang Usaha pada pemetaannya yang terkunci', async () => {
+    await openMappingsAs(admin, {
+      code: 'AP_TRADE',
+      account: payables,
+      candidates: [payables],
+      version: 2,
+      locked: true,
+    });
+
+    const form = screen.getByRole('form', { name: 'Utang Usaha' });
+    expect(within(form).getByText(text.lockedHint('Utang Usaha'))).toBeInTheDocument();
+    expect(within(form).queryByRole('combobox')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['AP_TRADE', 'Utang Usaha', payables],
+    ['PPN_IN', 'PPN Masukan', account('1401', 'PPN Masukan')],
+    ['PPH23_PAYABLE', 'Utang PPh 23', account('2110', 'Utang PPh 23')],
+  ] as const)('menunjuk %s sebagai %s', async (code, label, target) => {
+    const sent: unknown[] = [];
+    const mapping: AccountMapping = { ...unmapped, code, candidates: [target] };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/account-mappings', ({ response }) =>
+        response(200).json({ items: [mapping] }),
+      ),
+      http.put('/api/v1/account-mappings/{code}', async ({ params, request, response }) => {
+        sent.push([params.code, await request.json()]);
+        return response(200).json({ ...mapping, account: target, version: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/account-mappings');
+    const form = await screen.findByRole('form', { name: label });
+
+    expect(within(form).getByText(text.codes[code].hint, { exact: false })).toBeInTheDocument();
+    await user.click(within(form).getByRole('combobox', { name: label }));
+    await user.click(await screen.findByTitle(`${target.code} · ${target.name}`));
+    await user.click(within(form).getByRole('button', { name: `Simpan ${label}` }));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent).toEqual([[code, { account_id: target.id, version: 0 }]]);
+  });
+
+  it('menjelaskan bila Utang Usaha terkunci saat hendak dipindah', async () => {
     server.use(
       http.put('/api/v1/account-mappings/{code}', ({ response }) =>
         response(409).json({
@@ -284,16 +329,21 @@ describe('Pemetaan Akun', () => {
         }),
       ),
     );
-    const { user } = await openMappingsAs(admin, mapped);
+    const other = account('2002', 'Utang Usaha Lain');
+    const { user } = await openMappingsAs(admin, {
+      code: 'AP_TRADE',
+      account: payables,
+      candidates: [payables, other],
+      version: 1,
+      locked: false,
+    });
 
-    const form = screen.getByRole('form', { name: text.codes.RETAINED_EARNINGS.label });
-    await user.click(
-      within(form).getByRole('combobox', { name: text.codes.RETAINED_EARNINGS.label }),
-    );
-    await user.click(await screen.findByTitle('3202 · Laba Ditahan Dicadangkan'));
+    const form = screen.getByRole('form', { name: 'Utang Usaha' });
+    await user.click(within(form).getByRole('combobox', { name: 'Utang Usaha' }));
+    await user.click(await screen.findByTitle('2002 · Utang Usaha Lain'));
     await user.click(within(form).getByRole('button', { name: saveButtons }));
 
-    await expectFocusedMessage(text.lockedError);
+    await expectFocusedMessage(text.lockedError('Utang Usaha'));
   });
 
   it('muncul di menu Keuangan hanya bagi yang punya izin', async () => {

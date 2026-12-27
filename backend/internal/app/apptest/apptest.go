@@ -160,6 +160,12 @@ type World struct {
 	PPh23Prepaid finance.Account
 	// SalesDiscount is 4201 Diskon Penjualan, mapped to SALES_DISCOUNT unless Unmapped.
 	SalesDiscount finance.Account
+	// Payables is 2001 Utang Usaha, mapped to AP_TRADE unless Unmapped.
+	Payables finance.Account
+	// InputVAT is 1401 PPN Masukan, mapped to PPN_IN unless Unmapped.
+	InputVAT finance.Account
+	// PPh23Payable is 2110 Utang PPh 23, mapped to PPH23_PAYABLE unless Unmapped.
+	PPh23Payable finance.Account
 	// RetainedEarnings is 3201 Laba Ditahan, mapped to RETAINED_EARNINGS unless Unmapped.
 	RetainedEarnings finance.Account
 	// Revenue is 4101 Pendapatan Jasa.
@@ -195,6 +201,9 @@ func New(t *testing.T, opts ...Option) World {
 		OpeningEquity:    in.Leaf(t, "3901", "Ekuitas Saldo Awal Go-Live", finance.AccountTypeEquity, "OTHER_EQUITY"),
 		PPh23Prepaid:     in.Leaf(t, "1301", "PPh 23 Dibayar Dimuka", finance.AccountTypeAsset, "OTHER_CURRENT_ASSETS"),
 		SalesDiscount:    in.Leaf(t, "4201", "Diskon Penjualan", finance.AccountTypeRevenue, "REVENUE"),
+		Payables:         in.Leaf(t, "2001", "Utang Usaha", finance.AccountTypeLiability, "TRADE_PAYABLES"),
+		InputVAT:         in.Leaf(t, "1401", "PPN Masukan", finance.AccountTypeAsset, "OTHER_CURRENT_ASSETS"),
+		PPh23Payable:     in.Leaf(t, "2110", "Utang PPh 23", finance.AccountTypeLiability, "TAXES_PAYABLE"),
 		RetainedEarnings: in.Leaf(t, "3201", "Laba Ditahan", finance.AccountTypeEquity, "RETAINED_EARNINGS"),
 		Revenue:          in.Leaf(t, "4101", "Pendapatan Jasa", finance.AccountTypeRevenue, "REVENUE"),
 		Salaries:         in.Leaf(t, "6101", "Beban Gaji", finance.AccountTypeExpense, "GENERAL_AND_ADMINISTRATIVE_EXPENSES"),
@@ -211,6 +220,8 @@ func New(t *testing.T, opts ...Option) World {
 		finance.AccountMappingARTrade: w.Receivables, finance.AccountMappingPPNOut: w.OutputVAT,
 		finance.AccountMappingRetainedEarnings: w.RetainedEarnings, finance.AccountMappingOpeningBalanceEquity: w.OpeningEquity,
 		finance.AccountMappingPPh23Prepaid: w.PPh23Prepaid, finance.AccountMappingSalesDiscount: w.SalesDiscount,
+		finance.AccountMappingAPTrade: w.Payables, finance.AccountMappingPPNIn: w.InputVAT,
+		finance.AccountMappingPPh23Payable: w.PPh23Payable,
 	} {
 		if !slices.Contains(o.unmapped, code) {
 			in.Map(t, code, a)
