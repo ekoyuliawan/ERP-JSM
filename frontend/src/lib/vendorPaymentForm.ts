@@ -2,11 +2,15 @@ import { z } from 'zod';
 
 import type { APBill, Currency, OpenBill, VendorPayment, VendorPaymentInput } from './api/client';
 import { formatDate, requiredDate } from './dates';
-import { documentFields, documentLines, documentText, positiveAmount } from './documentForm';
+import {
+  documentFields,
+  documentLines,
+  documentText,
+  positiveAmount,
+  typedAmount,
+} from './documentForm';
 import { messages } from './messages';
 import {
-  compareAmounts,
-  decimalPlaces,
   formatAmount,
   isPositive,
   optionalAmount,
@@ -45,26 +49,6 @@ export interface VendorPaymentValues {
   lines: VendorPaymentLineValues[];
 }
 
-/** An amount typed in id-ID form, not negative and held to the currency's decimals. */
-function typedAmount(
-  { code, minor_unit }: Currency,
-  messagesFor: Record<'required' | 'invalid' | 'negative', string>,
-) {
-  return z.string().superRefine((value, ctx) => {
-    const parsed = parseAmount(value);
-    if (parsed === null) {
-      ctx.addIssue({
-        code: 'custom',
-        message: value.trim() === '' ? messagesFor.required : messagesFor.invalid,
-      });
-    } else if (decimalPlaces(parsed) > minor_unit) {
-      ctx.addIssue({ code: 'custom', message: text.amountDecimals(minor_unit, code) });
-    } else if (compareAmounts(parsed, '0') < 0) {
-      ctx.addIssue({ code: 'custom', message: messagesFor.negative });
-    }
-  });
-}
-
 /** Whether any of the Biaya transfer is named, which makes its Akun and Nominal required. */
 export function hasFee(
   values: Pick<VendorPaymentValues, 'fee_account_id' | 'fee_amount' | 'fee_cost_center_id'>,
@@ -83,14 +67,14 @@ export function vendorPaymentSchema(currency: Currency) {
       ap_bill_id: z.string().min(1, { error: text.billRequired }),
       number: z.string(),
       due_date: z.string(),
-      cash: typedAmount(currency, {
+      cash: typedAmount(currency, text, {
         required: text.cashRequired,
         invalid: text.cashInvalid,
         negative: text.cashPositive,
       }),
       discount: z.union([
         z.literal(''),
-        typedAmount(currency, {
+        typedAmount(currency, text, {
           required: text.discountInvalid,
           invalid: text.discountInvalid,
           negative: text.discountNegative,

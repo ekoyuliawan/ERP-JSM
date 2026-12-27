@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Flex, Typography, theme } from 'antd';
+import { Col, Flex, theme } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
-import { Amount } from '../components/Amount';
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -22,6 +21,7 @@ import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { ReadValue } from '../components/ReadValue';
+import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
@@ -365,18 +365,12 @@ function RemainingCell(props: LineCellProps) {
     leftAfterDeductions(invoice.outstanding, line),
     parseAmount(line.cash) ?? '0',
   );
-  const shown = formatAmount(remaining, props.currency.minor_unit);
   return (
-    <ReadValue
-      aria-label={messages.documentForm.inLine(text.remainingAfterLabel, props.index + 1)}
-      title={shown}
-    >
-      {compareAmounts(remaining, '0') < 0 ? (
-        <Typography.Text type="danger">{shown}</Typography.Text>
-      ) : (
-        <Amount shown={shown} />
-      )}
-    </ReadValue>
+    <RemainingFigure
+      label={messages.documentForm.inLine(text.remainingAfterLabel, props.index + 1)}
+      remaining={remaining}
+      currency={props.currency}
+    />
   );
 }
 
