@@ -431,6 +431,10 @@ export const apBill: Schemas['APBill'] = {
   total_pph23: '200000',
   deductions: [],
   total_deductions: '0',
+  deposits: [],
+  total_deposit: '0',
+  total_deposit_ppn: '0',
+  total_deposit_pph23: '0',
   net_payable: '10900000',
   billed_vendor: {
     name: vendor.name,

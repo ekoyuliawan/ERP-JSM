@@ -119,6 +119,8 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   Note?: FunctionComponent<DocumentLineProps<Document, Options, Values>>;
   /** A second grid under the lines, on rows of its own that stay closed while there are none. */
   more?: MoreRows<Document, Options, Values>;
+  /** A part of its own under the grids, e.g. the Uang Muka Vendor a Tagihan Vendor deducts. */
+  Section?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** Stands beside the fields above the lines, e.g. the Termin pembayaran of the Customer. */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
@@ -164,7 +166,7 @@ export interface DocumentFormDeclaration<
    * Fields the form has an input for, in the order on screen: a failed save focuses the first
    * of them with an error. Server errors on any other field are shown above the form.
    */
-  fields: (lineCount: number, moreCount: number) => readonly Path<Values>[];
+  fields: (lineCount: number, moreCount: number, values: Values) => readonly Path<Values>[];
   /** `known` is what the parts of the form are drawn from, for a value worked out rather than typed. */
   toInput: (values: Values, known: { options: Options; saved: Document | undefined }) => Input;
   /** A line as the Tambah baris button adds it. */
@@ -413,7 +415,10 @@ function DocumentForm<
       ? declaration.text.newTitle
       : declaration.text.editTitle(current.draft_code);
   usePageSubject(title);
-  const fields = declaration.fields(lines.fields.length, moreRows.fields.length);
+  // Read when asked for: a part of the form may hold rows of its own, as `Section` does.
+  const fieldsNow = () =>
+    declaration.fields(lines.fields.length, moreRows.fields.length, form.getValues());
+  const fields = fieldsNow();
   // The lines removed from a grid, the last one put back first. `after` is what the form held
   // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
   const [removed, setRemoved] = useState<
@@ -508,13 +513,13 @@ function DocumentForm<
           state: { saveOutcome: andSubmit ? 'submitted' : 'saved' },
         });
       } catch (error) {
-        placeServerErrors(error, fields, form.setError);
+        placeServerErrors(error, fieldsNow(), form.setError);
         setRefused(error instanceof ServerValidationError);
       }
     };
     return form.handleSubmit(saveDraft, (errors) => {
       setRefused(true);
-      const focused = focusFirstError(errors, fields, form.setFocus);
+      const focused = focusFirstError(errors, fieldsNow(), form.setFocus);
       const wholeRows = wholeLinesError(errors) ?? wholeLinesError(errors, framed.more?.name);
       if (!focused && wholeRows !== undefined) {
         setRefusedLines((count) => count + 1);
@@ -541,7 +546,7 @@ function DocumentForm<
 
   // The columns of the line grid, on a form that has one.
   const gridColumns = emptyLine === undefined ? undefined : framed.columns;
-  const { Total, Aside, Note } = framed;
+  const { Total, Aside, Note, Section } = framed;
   const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
@@ -800,6 +805,7 @@ function DocumentForm<
                       {more.addLabel}
                     </Button>
                   </div>
+                  {Section !== undefined && <Section {...parts} />}
                   {Totals !== undefined && (
                     <div className={styles.underLines}>
                       <div />

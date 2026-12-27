@@ -60,6 +60,14 @@ export function decimalOfUnits(units: bigint, places: number): string {
   return fraction === '' ? whole : `${whole}.${fraction}`;
 }
 
+/** total × part / whole rounded half-up to `places` decimals, as the server shares a tax. */
+export function shareOfAmount(total: string, part: string, whole: string, places: number): string {
+  return decimalOfUnits(
+    divideHalfUp(toUnits(total) * toUnits(part) * 10n ** BigInt(places), toUnits(whole) * one),
+    places,
+  );
+}
+
 export function sumAmounts(amounts: readonly string[]): string {
   return fromUnits(amounts.reduce((total, amount) => total + toUnits(amount), 0n));
 }

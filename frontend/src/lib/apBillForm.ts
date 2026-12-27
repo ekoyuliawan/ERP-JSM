@@ -41,9 +41,16 @@ export interface APBillDeductionValues {
   amount: string;
 }
 
+/** A Uang Muka Vendor the bill deducts, as the form holds it. */
+export interface APBillDepositValues {
+  vendor_deposit_id: string;
+  amount: string;
+}
+
 export interface APBillValues extends BillHeaderValues {
   lines: APBillLineValues[];
   deductions: APBillDeductionValues[];
+  deposits: APBillDepositValues[];
 }
 
 /** Σ Nominal of the deductions typed so far. */
@@ -81,6 +88,9 @@ export function apBillSchema(
           amount: positiveAmount(currency, text),
         }),
       ),
+      deposits: z.array(
+        z.object({ vendor_deposit_id: z.string(), amount: positiveAmount(currency, text) }),
+      ),
     })
     .superRefine((values, ctx) => {
       refineBillHeader(values, ctx);
@@ -112,14 +122,20 @@ const lineFields = [
 const deductionFields = ['account_id', 'description', 'cost_center_id', 'amount'] as const;
 
 /**
- * Every field the form shows a server error on, for a form with `lineCount` lines and
- * `deductionCount` deductions.
+ * Every field the form shows a server error on, for a form with `lineCount` lines,
+ * `deductionCount` deductions and `depositCount` deposits.
  */
-export function apBillFields(lineCount: number, deductionCount: number) {
+export function apBillFields(lineCount: number, deductionCount: number, depositCount: number) {
   const deductions = Array.from({ length: deductionCount }, (_, i) =>
     deductionFields.map((field) => deductionPath(i, field)),
   ).flat();
-  return [...documentFields(billHeaderFields, lineFields, lineCount), ...deductions];
+  const deposits = Array.from({ length: depositCount }, (_, i) => depositAmountPath(i));
+  return [...documentFields(billHeaderFields, lineFields, lineCount), ...deductions, ...deposits];
+}
+
+export function depositAmountPath(index: number): `deposits.${number}.amount` {
+  // String(index) of an integer index is what the template type stands for.
+  return `deposits.${String(index)}.amount` as `deposits.${number}.amount`;
 }
 
 export function deductionPath<Field extends keyof APBillDeductionValues>(
@@ -150,7 +166,7 @@ export function emptyLine(): APBillLineValues {
 }
 
 export function newAPBillValues(today: string): APBillValues {
-  return { ...newBillHeaderValues(today), lines: [emptyLine()], deductions: [] };
+  return { ...newBillHeaderValues(today), lines: [emptyLine()], deductions: [], deposits: [] };
 }
 
 export function apBillValues(bill: APBill): APBillValues {
@@ -181,6 +197,10 @@ export function apBillValues(bill: APBill): APBillValues {
       cost_center_id: deduction.cost_center?.id ?? '',
       amount: formatAmount(deduction.amount, bill.currency.minor_unit),
     })),
+    deposits: bill.deposits.map((deposit) => ({
+      vendor_deposit_id: deposit.vendor_deposit_id,
+      amount: formatAmount(deposit.amount, bill.currency.minor_unit),
+    })),
   };
 }
 
@@ -208,6 +228,14 @@ export function apBillInput(values: APBillValues): APBillInput {
             ...(deduction.cost_center_id === ''
               ? {}
               : { cost_center_id: deduction.cost_center_id }),
+          })),
+        }),
+    ...(values.deposits.length === 0
+      ? {}
+      : {
+          deposits: values.deposits.map((deposit) => ({
+            vendor_deposit_id: deposit.vendor_deposit_id,
+            amount: parseAmount(deposit.amount) ?? deposit.amount,
           })),
         }),
   };

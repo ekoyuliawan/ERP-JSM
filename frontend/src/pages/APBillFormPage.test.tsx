@@ -1,8 +1,14 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { APBill, APBillFormOptions, APBillInput, ErrorCode } from '../lib/api/client';
+import type {
+  APBill,
+  APBillFormOptions,
+  APBillInput,
+  ErrorCode,
+  OpenVendorDeposit,
+} from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { cycleText, apBills } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
@@ -52,7 +58,10 @@ const serveOptions = http.get('/api/v1/ap-bills/form-options', ({ response }) =>
 );
 
 function serveBill(current: APBill) {
-  return http.get('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(current));
+  // The path also matches the open deposits, which another handler answers.
+  return http.get('/api/v1/ap-bills/{apBillId}', ({ params, response }) =>
+    params.apBillId === 'open-deposits' ? undefined : response(200).json(current),
+  );
 }
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -104,6 +113,13 @@ async function openNew() {
   await screen.findByRole('button', { name: shared.save });
   return user;
 }
+
+// A bill asks for the Uang Muka of its Vendor; most here have none.
+beforeEach(() => {
+  server.use(
+    http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items: [] })),
+  );
+});
 
 describe('Form Tagihan Vendor', () => {
   it('mengisi tanggal pembukuan dan jatuh tempo dari tanggal tagihan dan Termin, lalu menyimpan nilai persis', async () => {
@@ -571,5 +587,107 @@ describe('Form Tagihan Vendor', () => {
 
     expect(screen.getByLabelText(text.taxInvoiceNumberLabel)).toHaveValue('04002600000012345');
     expect(dateInput(text.taxInvoiceDateLabel)).toHaveValue('11 Mar 2026');
+  });
+});
+
+const deposit: OpenVendorDeposit = {
+  id: '0190f1d2-0000-7000-8000-00000000b401',
+  number: 'UMV/2026/03/0001',
+  vendor_bill_number: 'DP/2026/007',
+  description: 'Uang muka jasa pemeliharaan',
+  posting_date: '2026-03-01',
+  amount: '30000000',
+  ppn_amount: '3300000',
+  pph23_amount: '600000',
+  remaining: '30000000',
+  remaining_ppn: '3300000',
+  remaining_pph23: '600000',
+  paid_on: '2026-03-05',
+};
+const unpaid: OpenVendorDeposit = {
+  id: '0190f1d2-0000-7000-8000-00000000b402',
+  number: 'UMV/2026/03/0002',
+  vendor_bill_number: 'DP/2026/008',
+  description: 'Uang muka bahan',
+  posting_date: '2026-03-02',
+  amount: '5000000',
+  ppn_amount: '0',
+  pph23_amount: '0',
+  remaining: '5000000',
+  remaining_ppn: '0',
+  remaining_pph23: '0',
+};
+
+const serveDeposits = (items: OpenVendorDeposit[]) =>
+  http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items }));
+
+const deductBox = (number: string) =>
+  screen.getByRole('checkbox', { name: text.deductDeposit(number) });
+const deductedAmount = () =>
+  screen.getByRole('textbox', { name: text.depositAmountOf(deposit.number) });
+
+describe('Potong uang muka di Form Tagihan Vendor', () => {
+  it('memilih uang muka Vendor, mengubah nilainya, meringkasnya, dan mengirimnya', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveDeposits([deposit, unpaid]),
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await chooseVendor(user, mitra);
+    await fillLine(user, '100000000', ppn12);
+    await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV/2026/031');
+
+    // The Vendor's deposits show with what is left, and a warning while none is deducted.
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(screen.getByText(text.depositsUndeducted)).toBeInTheDocument();
+    expect(deductBox(unpaid.number)).toBeDisabled();
+    expect(screen.getByText(text.depositUnpaid)).toBeInTheDocument();
+
+    await user.click(deductBox(deposit.number));
+    expect(deductedAmount()).toHaveValue('30.000.000,00');
+    expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+    // 111.000.000 − 2.000.000 − 30.000.000 − 3.300.000 + 600.000
+    expect(figure(text.netPayableLabel)).toContain('76.300.000,00');
+
+    await retype(user, deductedAmount(), '10000000');
+    expect(figure(text.totalDepositLabel)).toContain('10.000.000,00');
+    expect(figure(text.totalDepositPpnLabel)).toContain('1.100.000,00');
+    // The bill's 2.000.000 less the 200.000 the deposit already withheld.
+    expect(figure(text.totalPph23Label)).toContain('1.800.000,00');
+    expect(figure(text.netPayableLabel)).toContain('98.100.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.deposits).toEqual([{ vendor_deposit_id: deposit.id, amount: '10000000' }]);
+  });
+
+  it('melepas uang muka yang dipilih saat Vendor diganti, dan tidak menawarkan yang belum lunas pada tanggal pembukuan', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]));
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '3/3/2026');
+    await chooseVendor(user, mitra);
+    await screen.findByRole('group', { name: text.depositsTitle });
+    // Booked on 3 March, before the deposit was paid.
+    expect(deductBox(deposit.number)).toBeDisabled();
+    expect(screen.getByText(text.depositPaidAfter('5 Mar 2026'))).toBeInTheDocument();
+    expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+
+    await typeDate(user, dateInput(text.postingDateLabel), '10/3/2026');
+    await user.click(deductBox(deposit.number));
+    expect(deductedAmount()).toHaveValue('30.000.000,00');
+    await chooseVendor(user, person);
+    await chooseVendor(user, mitra);
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(deductBox(deposit.number)).not.toBeChecked();
   });
 });

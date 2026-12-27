@@ -208,6 +208,16 @@ func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
 		Version:      int(b.Version),
 		Trail:        toDocumentTrail(b.Trail),
 	}
+	if balance := b.Balance; balance != nil {
+		deposit.Balance = &gen.VendorDepositBalance{
+			Remaining: balance.Remaining,
+			Uses: mapSlice(balance.Uses, func(u procurement.DepositUse) gen.VendorDepositUse {
+				return gen.VendorDepositUse{
+					ApBillId: u.APBillID, Number: u.Number, PostingDate: openapi_types.Date{Time: u.PostingDate}, Amount: u.Amount,
+				}
+			}),
+		}
+	}
 	if line.TaxCode != nil {
 		ref := toTaxCodeRef(*line.TaxCode)
 		deposit.TaxCode = &ref

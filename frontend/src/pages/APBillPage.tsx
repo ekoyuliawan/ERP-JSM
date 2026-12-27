@@ -1,7 +1,8 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
+import { UndeductedDeposits } from '../components/UndeductedDeposits';
 import {
   billFigures,
   BillRelated,
@@ -18,11 +19,11 @@ import { LineAccount, LineCostCenter, SheetFoot, SheetLines } from '../component
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { useRecordAPBillTaxInvoice } from '../hooks/useAPBills';
-import type { APBill, APBillDeduction, APBillLine } from '../lib/api/client';
+import type { APBill, APBillDeduction, APBillDeposit, APBillLine } from '../lib/api/client';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity, isPositive } from '../lib/money';
-import { apBills } from '../lib/sourceDocuments';
+import { formatAmount, formatQuantity, isPositive, subtractAmounts } from '../lib/money';
+import { apBills, vendorDeposits } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
 const shared = messages.documentForm;
@@ -55,7 +56,12 @@ export function APBillPage() {
         standing: (bill) =>
           bill.settlement !== undefined && <SettlementStanding status={bill.settlement.status} />,
         sheet: (bill) => <BillSheet bill={bill} />,
-        related: (bill) => <BillRelated bill={bill} text={text} />,
+        related: (bill) => (
+          <>
+            <UndeductedDeposits bill={bill} />
+            <BillRelated bill={bill} text={text} />
+          </>
+        ),
         useActions: useAPBillActions,
       }}
     />
@@ -103,6 +109,18 @@ function BillSheet({ bill }: { bill: APBill }) {
           />
         </>
       )}
+      {bill.deposits.length > 0 && (
+        <>
+          <RowsTitle>{text.depositsTitle}</RowsTitle>
+          <SheetLines<APBillDeposit>
+            rowKey="vendor_deposit_id"
+            label={text.depositsTitle}
+            anchored={false}
+            columns={depositColumns(bill.currency.minor_unit)}
+            dataSource={bill.deposits}
+          />
+        </>
+      )}
       <SheetFoot>
         <SheetNotes label={text.notesLabel} notes={bill.notes} />
         <DocumentTotals
@@ -112,18 +130,69 @@ function BillSheet({ bill }: { bill: APBill }) {
             { id: 'ap-bill-total-dpp', label: text.totalDppLabel, amount: bill.total_dpp },
             { id: 'ap-bill-total-ppn', label: text.totalPpnLabel, amount: bill.total_ppn },
             { id: 'ap-bill-total', label: text.totalLabel, amount: bill.total, final: true },
-            { id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: bill.total_pph23 },
+            {
+              id: 'ap-bill-total-pph23',
+              label: text.totalPph23Label,
+              // Net of what the deposits already withheld, so every row under the Total comes off it.
+              amount: subtractAmounts(bill.total_pph23, bill.total_deposit_pph23),
+            },
             ...bill.deductions.map((deduction) => ({
               id: `ap-bill-deduction-${String(deduction.line_no)}`,
               label: deduction.description,
               amount: deduction.amount,
             })),
+            ...(bill.deposits.length === 0
+              ? []
+              : [
+                  {
+                    id: 'ap-bill-total-deposit',
+                    label: text.totalDepositLabel,
+                    amount: bill.total_deposit,
+                  },
+                  {
+                    id: 'ap-bill-total-deposit-ppn',
+                    label: text.totalDepositPpnLabel,
+                    amount: bill.total_deposit_ppn,
+                  },
+                ]),
             { id: 'ap-bill-net', label: text.netPayableLabel, amount: bill.net_payable },
           ]}
         />
       </SheetFoot>
     </>
   );
+}
+
+function depositColumns(minorUnit: number): TableColumnsType<APBillDeposit> {
+  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  return [
+    {
+      title: text.depositNumberLabel,
+      key: 'number',
+      render: (_, deposit) => (
+        <Link {...vendorDeposits.routes.detail(deposit.vendor_deposit_id)}>{deposit.number}</Link>
+      ),
+    },
+    {
+      title: text.depositAmountLabel,
+      key: 'amount',
+      align: 'right',
+      render: (_, deposit) => money(deposit.amount),
+    },
+    {
+      title: text.depositPpnLabel,
+      key: 'ppn',
+      align: 'right',
+      render: (_, deposit) => money(deposit.ppn_amount),
+    },
+    {
+      title: text.depositPph23Label,
+      key: 'pph23',
+      align: 'right',
+      fixed: 'end',
+      render: (_, deposit) => money(deposit.pph23_amount),
+    },
+  ];
 }
 
 function deductionColumns(minorUnit: number): TableColumnsType<APBillDeduction> {

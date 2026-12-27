@@ -159,6 +159,7 @@ const formAnswers = {
     cost_centers: [costCenter],
   },
   '/api/v1/vendor-payments/open-bills': { items: [] },
+  '/api/v1/ap-bills/open-deposits': { items: [] },
   '/api/v1/cash-receipts/form-options': cashForm,
   '/api/v1/cash-disbursements/form-options': cashForm,
   '/api/v1/cash-transfers/form-options': {

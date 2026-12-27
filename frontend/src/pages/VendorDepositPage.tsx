@@ -1,3 +1,4 @@
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
@@ -10,15 +11,17 @@ import {
   useBillActions,
 } from '../components/BillDetailParts';
 import { DocumentTotals } from '../components/DocumentTotals';
+import { RelatedDocuments } from '../components/RelatedDocuments';
 import { SettlementStanding } from '../components/Settlement';
 import { SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { useRecordVendorDepositTaxInvoice } from '../hooks/useVendorDeposits';
 import type { VendorDeposit } from '../lib/api/client';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
-import { vendorDeposits } from '../lib/sourceDocuments';
+import { apBills, vendorDeposits } from '../lib/sourceDocuments';
 
 const text = messages.vendorDeposits;
 const shared = messages.documentForm;
@@ -36,13 +39,18 @@ export function VendorDepositPage() {
           of: (deposit) => shared.refLabel(deposit.vendor.code, deposit.vendor.name),
         },
         date: (deposit) => deposit.posting_date,
-        figures: (deposit) => billFigures(deposit, text),
+        figures: (deposit) => billFigures(deposit, text, remainingFigure(deposit)),
         standing: (deposit) =>
           deposit.settlement !== undefined && (
             <SettlementStanding status={deposit.settlement.status} />
           ),
         sheet: (deposit) => <DepositSheet deposit={deposit} />,
-        related: (deposit) => <BillRelated bill={deposit} text={text} />,
+        related: (deposit) => (
+          <>
+            <BillRelated bill={deposit} text={text} />
+            <Uses deposit={deposit} />
+          </>
+        ),
         useActions: useDepositActions,
       }}
     />
@@ -59,7 +67,56 @@ function useDepositActions(deposit: VendorDeposit): DocumentActions {
     record,
     bearsPpn: bearsPpn(deposit),
     pay: { vendor_deposit_id: deposit.id },
+    blocked: usedVoidBlock(deposit),
   });
+}
+
+/** Sisa uang muka, which a Uang Muka has once posted. */
+function remainingFigure({ balance, currency }: VendorDeposit) {
+  return balance === undefined
+    ? undefined
+    : {
+        label: text.depositRemainingLabel,
+        value: <Amount shown={formatAmount(balance.remaining, currency.minor_unit)} />,
+      };
+}
+
+/** A deducted Uang Muka is not voided: the bills that deduct it are voided first. */
+function usedVoidBlock(deposit: VendorDeposit) {
+  const uses = deposit.balance?.uses ?? [];
+  return uses.length === 0
+    ? undefined
+    : {
+        title: text.voidUsedTitle,
+        help: [text.voidUsedHelp],
+        documents: uses.map((use) => ({
+          id: use.ap_bill_id,
+          number: use.number,
+          link: apBills.routes.detail(use.ap_bill_id),
+        })),
+      };
+}
+
+/** The Tagihan Vendor that deducted the Uang Muka, beside its sheet. */
+function Uses({ deposit }: { deposit: VendorDeposit }) {
+  const { balance, currency } = deposit;
+  if (balance === undefined) {
+    return null;
+  }
+  return (
+    <RelatedDocuments
+      title={text.usesTitle}
+      empty={text.noUses}
+      entries={balance.uses.map((use) => ({
+        id: use.ap_bill_id,
+        icon: ReceiptIcon,
+        link: apBills.routes.detail(use.ap_bill_id),
+        number: use.number,
+        detail: formatDate(use.posting_date),
+        value: formatAmount(use.amount, currency.minor_unit),
+      }))}
+    />
+  );
 }
 
 /** The Uang Muka as a document: who it is from, its own dates and number, its value and totals. */

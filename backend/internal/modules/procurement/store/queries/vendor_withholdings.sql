@@ -1,13 +1,19 @@
 -- name: ListVendorWithholdings :many
--- The POSTED Tagihan Vendor and Uang Muka Vendor of the kinds asked that withhold PPh 23, with what it was withheld from: the amounts of the lines
--- that withhold. The Vendor is the one frozen on the bill, so it is what the Bukti Potong names.
+-- The POSTED Tagihan Vendor and Uang Muka Vendor of the kinds asked that withhold PPh 23, net of what their
+-- deducted Uang Muka already withheld, with what it was withheld from: the amounts of the lines that withhold
+-- less the value of those Uang Muka that withheld. The Vendor is the one frozen on the bill, so it is what the Bukti Potong names.
 SELECT b.id, b.kind, b.number, b.vendor_id, v.code AS vendor_code, b.vendor_name, b.vendor_npwp, b.posting_date,
-       (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l
-        WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)::numeric AS base,
-       b.total_pph23, b.withholding_certificate_number, b.withholding_certificate_date
+       greatest(
+           (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
+           - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
+              JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
+              WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
+           0)::numeric AS base,
+       (b.total_pph23 - b.total_deposit_pph23)::numeric AS net_pph23,
+       b.withholding_certificate_number, b.withholding_certificate_date
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
-WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
+WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(recorded)::boolean IS NULL
        OR sqlc.narg(recorded)::boolean = (b.withholding_certificate_number IS NOT NULL))
@@ -19,11 +25,15 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- name: TotalVendorWithholdings :one
 -- The same rows as ListVendorWithholdings, all of them.
 SELECT count(*) AS rows,
-       coalesce(sum((SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l
-                     WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)), 0)::numeric AS base,
-       coalesce(sum(b.total_pph23), 0)::numeric AS pph23
+       coalesce(sum(greatest(
+           (SELECT coalesce(sum(l.amount), 0) FROM prc_ap_bill_lines l WHERE l.ap_bill_id = b.id AND l.pph23_amount > 0)
+           - (SELECT coalesce(sum(u.amount), 0) FROM prc_ap_bill_deposits u
+              JOIN prc_ap_bills d ON d.id = u.vendor_deposit_id
+              WHERE u.ap_bill_id = b.id AND d.total_pph23 > 0),
+           0)), 0)::numeric AS base,
+       coalesce(sum(b.total_pph23 - b.total_deposit_pph23), 0)::numeric AS pph23
 FROM prc_ap_bills b
-WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
+WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 - b.total_deposit_pph23 > 0
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(recorded)::boolean IS NULL
        OR sqlc.narg(recorded)::boolean = (b.withholding_certificate_number IS NOT NULL))
@@ -34,7 +44,7 @@ WHERE b.kind = ANY(@kinds::text[]) AND b.status = 'POSTED' AND b.total_pph23 > 0
 -- Locked in id order, the order a Vendor Payment locks bills in, so the two cannot deadlock. A bill
 -- locked here cannot be voided until the recording commits, and a void under way is waited for.
 -- FOR NO KEY UPDATE, as LockOpenBills: saving a draft payment that names the bill is not held up.
-SELECT id, vendor_id, status, total_pph23, withholding_certificate_number
+SELECT id, vendor_id, status, (total_pph23 - total_deposit_pph23)::numeric AS net_pph23, withholding_certificate_number
 FROM prc_ap_bills
 WHERE id = ANY(@ids::uuid[]) AND kind = ANY(@kinds::text[])
 ORDER BY id

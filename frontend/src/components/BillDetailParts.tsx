@@ -10,7 +10,7 @@ import { paymentTermName } from '../lib/paymentTermName';
 import { sourceDocuments, vendorPayments } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
-import type { KeyFigures } from './DocumentSheet';
+import type { KeyFigure, KeyFigures } from './DocumentSheet';
 import { RelatedDocuments } from './RelatedDocuments';
 import { PaidShare } from './Settlement';
 import { closingFacts, type SheetFact, SheetHead } from './SheetHead';
@@ -57,12 +57,15 @@ export function useBillActions(
     record,
     bearsPpn,
     pay,
+    blocked,
   }: {
     text: BillText;
     record: Recording;
     bearsPpn: boolean;
     /** What the form of a Pembayaran Vendor opened from this bill is told. */
     pay: Parameters<typeof CreateVendorPaymentButton>[0]['from'];
+    /** Why it cannot be voided, said ahead of its payments. */
+    blocked?: VoidBlock | undefined;
   },
 ): DocumentActions {
   const taxInvoice = useTaxInvoiceAction(bill, {
@@ -80,7 +83,7 @@ export function useBillActions(
       </>
     ),
     dialogs: taxInvoice.dialog,
-    voidBlock: paidVoidBlock(bill, text),
+    voidBlock: blocked ?? paidVoidBlock(bill, text),
   };
 }
 
@@ -162,7 +165,7 @@ export function BillRelated({ bill, text }: { bill: Bill; text: BillText }) {
  * What is still owed on a posted bill, or what it owes to the Vendor otherwise; when it falls due,
  * and the number on the Vendor's own invoice.
  */
-export function billFigures(bill: Bill, text: BillText): KeyFigures {
+export function billFigures(bill: Bill, text: BillText, last?: KeyFigure): KeyFigures {
   const minorUnit = bill.currency.minor_unit;
   const { settlement } = bill;
   return [
@@ -186,7 +189,8 @@ export function billFigures(bill: Bill, text: BillText): KeyFigures {
           ),
         },
     { label: text.dueDateLabel, value: formatDate(bill.due_date) },
-    { label: text.billNumberLabel, value: bill.vendor_bill_number },
+    // The number is at the head of the sheet too, so a figure of its own takes its place.
+    last ?? { label: text.billNumberLabel, value: bill.vendor_bill_number },
   ];
 }
 

@@ -1,4 +1,5 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { VendorDeposit } from '../lib/api/client';
@@ -6,6 +7,7 @@ import { messages } from '../lib/messages';
 import { cycleText, vendorDeposits } from '../lib/sourceDocuments';
 import { amountText } from '../test/amount';
 import { admin, signedInAs } from '../test/auth';
+import { chooseAction } from '../test/cycle';
 import { vendorDeposit } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -122,5 +124,44 @@ describe('Detail Uang Muka Vendor', () => {
     expect(
       screen.queryByRole('link', { name: messages.vendorPayments.createFromBill }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Sisa uang muka di Detail Uang Muka Vendor', () => {
+  const bill = '0190f1d2-0000-7000-8000-00000000b001';
+  const used = () =>
+    vendorDeposit.posted({
+      balance: {
+        remaining: '4000000',
+        uses: [
+          {
+            ap_bill_id: bill,
+            number: 'TV/2026/03/0001',
+            posting_date: '2026-03-20',
+            amount: '6000000',
+          },
+        ],
+      },
+    });
+
+  it('menampilkan sisanya dan tagihan yang memotongnya', async () => {
+    open(used());
+    await screen.findByRole('heading', { name: cycle.detailTitle('UMV/2026/03/0001') });
+
+    expect(figure(text.depositRemainingLabel)).toHaveTextContent('4.000.000,00');
+    const link = screen.getByRole('link', { name: 'TV/2026/03/0001' });
+    expect(link).toHaveAttribute('href', `/purchasing/bills/${bill}`);
+    expect(screen.getByText(amountText('6.000.000,00'))).toBeInTheDocument();
+  });
+
+  it('tidak membatalkan uang muka yang sudah dipotong tagihan, dan menunjuk tagihannya', async () => {
+    open(used());
+    await screen.findByRole('heading', { name: cycle.detailTitle('UMV/2026/03/0001') });
+
+    await chooseAction(userEvent.setup(), cycle.void);
+
+    const dialog = await screen.findByRole('dialog');
+    expect(dialog).toHaveTextContent(text.voidUsedTitle);
+    expect(within(dialog).getByRole('link', { name: 'TV/2026/03/0001' })).toBeInTheDocument();
   });
 });

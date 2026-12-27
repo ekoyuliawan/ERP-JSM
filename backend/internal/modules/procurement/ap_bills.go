@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -48,6 +49,8 @@ type APBillDraft struct {
 	TaxInvoice finance.TaxInvoiceInput
 	Lines      []APBillLineInput
 	Deductions []APBillDeductionInput
+	// Deposits are the Uang Muka Vendor the bill deducts; a Uang Muka Vendor takes none.
+	Deposits []APBillDepositInput
 }
 
 type APBillLineInput struct {
@@ -96,8 +99,9 @@ type APBill struct {
 	TaxInvoice *finance.TaxInvoice
 	Lines      []APBillLine
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, Total (Total tagihan)
-	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, TotalDeductions Σ Deductions, and NetPayable
-	// (Utang ke Vendor) Total less TotalPPh23 and TotalDeductions.
+	// Subtotal + TotalPPN, TotalPPh23 Σ PPh23Amount, TotalDeductions Σ Deductions, TotalDeposit,
+	// TotalDepositPPN and TotalDepositPPh23 the sums of Deposits, and NetPayable (Utang ke Vendor)
+	// netPayable of them.
 	Subtotal        decimal.Decimal
 	TotalDPP        decimal.Decimal
 	TotalPPN        decimal.Decimal
@@ -105,7 +109,14 @@ type APBill struct {
 	TotalPPh23      decimal.Decimal
 	Deductions      []APBillDeduction
 	TotalDeductions decimal.Decimal
-	NetPayable      decimal.Decimal
+	Deposits        []APBillDeposit
+	TotalDeposit    decimal.Decimal
+
+	TotalDepositPPN   decimal.Decimal
+	TotalDepositPPh23 decimal.Decimal
+	NetPayable        decimal.Decimal
+	// Balance is what is left of a POSTED Uang Muka Vendor; nil for any other document.
+	Balance *DepositBalance
 	// BilledVendor is the Vendor as the bill names it: as it is now while the bill is a DRAFT, and
 	// as frozen once submitted.
 	BilledVendor BilledVendor
@@ -216,10 +227,14 @@ func (s billDocuments) Create(ctx context.Context, by uuid.UUID, draft APBillDra
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
 			TotalDeductions:  priced.totalDeductions,
+			TotalDeposit:     priced.deposits.total,
 			TaxInvoiceNumber: core.OptionalText(draft.TaxInvoice.Number),
 			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              s.now(),
-			By:               by,
+
+			TotalDepositPpn:   priced.deposits.ppn,
+			TotalDepositPph23: priced.deposits.pph23,
+			By:                by,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
 			return core.InvalidField("tax_invoice_number", taxInvoiceTaken)
@@ -264,10 +279,14 @@ func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 			Total:            priced.totals.Total,
 			TotalPph23:       priced.totals.EstimatedPPh23,
 			TotalDeductions:  priced.totalDeductions,
+			TotalDeposit:     priced.deposits.total,
 			TaxInvoiceNumber: core.OptionalText(draft.TaxInvoice.Number),
 			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              w.At,
-			By:               w.By,
+
+			TotalDepositPpn:   priced.deposits.ppn,
+			TotalDepositPph23: priced.deposits.pph23,
+			By:                w.By,
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
 			return 0, core.InvalidField("tax_invoice_number", taxInvoiceTaken)
@@ -281,6 +300,9 @@ func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 		}
 		if err := q.DeleteAPBillDeductions(ctx, id); err != nil {
 			return 0, fmt.Errorf("delete ap bill deductions: %w", err)
+		}
+		if err := q.DeleteAPBillDeposits(ctx, id); err != nil {
+			return 0, fmt.Errorf("delete ap bill deposits: %w", err)
 		}
 		return rows, insertAPBillRows(ctx, q, id, priced)
 	})
@@ -300,6 +322,12 @@ func insertAPBillRows(ctx context.Context, q *store.Queries, id uuid.UUID, bill 
 			return fmt.Errorf("insert ap bill deduction %d: %w", d.LineNo, err)
 		}
 	}
+	for _, d := range bill.deposits.rows {
+		d.ApBillID = id
+		if err := q.InsertAPBillDeposit(ctx, d); err != nil {
+			return fmt.Errorf("insert ap bill deposit %d: %w", d.LineNo, err)
+		}
+	}
 	return nil
 }
 
@@ -310,6 +338,7 @@ type pricedAPBill struct {
 	totals          finance.DocumentTotals
 	deductions      []store.InsertAPBillDeductionParams
 	totalDeductions decimal.Decimal
+	deposits        pricedDeposits
 }
 
 // priceAPBill trims draft, rejects what no draft may hold with every problem at once, and works
@@ -324,7 +353,7 @@ func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBill
 		// One value: its Account is the mapping's, and it has nothing to take off.
 		draft.Lines = []APBillLineInput{draft.Lines[0]}
 		draft.Lines[0].Quantity, draft.Lines[0].AccountID, draft.Lines[0].CostCenterID = decimal.NewFromInt(1), uuid.Nil, nil
-		draft.Deductions = nil
+		draft.Deductions, draft.Deposits = nil, nil
 	}
 	var fields []core.FieldError
 	draft.VendorBillNumber, draft.Notes = strings.TrimSpace(draft.VendorBillNumber), strings.TrimSpace(draft.Notes)
@@ -333,12 +362,13 @@ func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBill
 	}
 	fields = core.AppendTooLong(fields, "vendor_bill_number", draft.VendorBillNumber, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
-	for field, count := range map[string]int{"lines": len(draft.Lines), "deductions": len(draft.Deductions)} {
+	counts := map[string]int{"lines": len(draft.Lines), "deductions": len(draft.Deductions), "deposits": len(draft.Deposits)}
+	for field, count := range counts {
 		if count > core.MaxDocumentLines {
 			fields = append(fields, core.FieldError{Field: field, Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 		}
 	}
-	if len(draft.Lines) > core.MaxDocumentLines || len(draft.Deductions) > core.MaxDocumentLines {
+	if slices.Max(slices.Collect(maps.Values(counts))) > core.MaxDocumentLines {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}
 	fields = append(fields, billDateViolations(*draft)...)
@@ -442,6 +472,11 @@ func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBill
 	out.totals = finance.TotalsOf(priced.Lines)
 	var violations []core.FieldError
 	out.deductions, out.totalDeductions, violations = priceDeductions(draft.Deductions, refs, currency)
+	fields = append(fields, violations...)
+	out.deposits, violations, err = priceDeposits(ctx, s.q.WithTx(tx), draft.VendorID, draft.Deposits, currency)
+	if err != nil {
+		return pricedAPBill{}, err
+	}
 	fields = append(fields, violations...)
 	fields = append(fields, draftTaxInvoiceViolations(draft)...)
 	if len(fields) > 0 {
@@ -595,6 +630,8 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		deducted   []store.ListAPBillDeductionsRow
 		duplicates []store.ListAPBillsOfVendorNumberRow
 		settlement *Settlement
+		deposits   []store.ListAPBillDepositsRow
+		balance    *DepositBalance
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, s.doc.label, func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
@@ -621,12 +658,22 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 				return none, fmt.Errorf("read the bills with the same number: %w", err)
 			}
 		}
+		if deposits, err = q.ListAPBillDeposits(ctx, id); err != nil {
+			return none, fmt.Errorf("read the deposits of ap bill: %w", err)
+		}
 		if row.Status == string(finance.DocumentPosted) {
-			settled, err := settlementOfBill(ctx, q, id, row.Total.Sub(row.TotalPph23).Sub(row.TotalDeductions))
+			settled, err := settlementOfBill(ctx, q, id, netPayable(row, row.TotalPph23))
 			if err != nil {
 				return none, err
 			}
 			settlement = &settled
+			if s.doc.deposit {
+				left, err := depositBalanceOf(ctx, q, id, row.Subtotal)
+				if err != nil {
+					return none, err
+				}
+				balance = &left
+			}
 		}
 		return apBillTrailRecord(row), nil
 	})
@@ -687,16 +734,39 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		TotalPPh23:       withheld,
 		Deductions:       deductions,
 		TotalDeductions:  row.TotalDeductions,
-		NetPayable:       row.Total.Sub(withheld).Sub(row.TotalDeductions),
+		Deposits:         toAPBillDeposits(deposits),
+		TotalDeposit:     row.TotalDeposit,
+		NetPayable:       netPayable(row, withheld),
+		Balance:          balance,
 		BilledVendor:     billed,
-		Settlement:       settlement,
-		Version:          row.Version,
-		Trail:            trail,
+
+		TotalDepositPPN:   row.TotalDepositPpn,
+		TotalDepositPPh23: row.TotalDepositPph23,
+		Settlement:        settlement,
+		Version:           row.Version,
+		Trail:             trail,
 	}
 	for _, d := range duplicates {
 		bill.Duplicates = append(bill.Duplicates, APBillRef{ID: d.ID, Kind: BillKind(d.Kind), DraftCode: d.DraftCode, Number: d.Number, Status: finance.DocumentStatus(d.Status)})
 	}
 	return bill, nil
+}
+
+// netPayable is the Utang ke Vendor of the bill row as it withholds withheld: the generated column
+// net_payable, for the PPh 23 a DRAFT works out from the Vendor as it is now.
+func netPayable(row store.GetAPBillRow, withheld decimal.Decimal) decimal.Decimal {
+	return row.Total.Sub(withheld).Sub(row.TotalDeductions).Sub(row.TotalDeposit).Sub(row.TotalDepositPpn).Add(row.TotalDepositPph23)
+}
+
+func toAPBillDeposits(rows []store.ListAPBillDepositsRow) []APBillDeposit {
+	deposits := make([]APBillDeposit, 0, len(rows))
+	for _, r := range rows {
+		deposits = append(deposits, APBillDeposit{
+			LineNo: r.LineNo, VendorDepositID: r.VendorDepositID, Number: r.Number, VendorBillNumber: r.VendorBillNumber,
+			Amount: r.Amount, PPNAmount: r.PpnAmount, PPh23Amount: r.Pph23Amount,
+		})
+	}
+	return deposits
 }
 
 func billLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.ListAPBillLinesRow, error) {

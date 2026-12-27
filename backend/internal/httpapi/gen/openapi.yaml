@@ -2119,6 +2119,35 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/ap-bills/open-deposits:
+    get:
+      operationId: listOpenVendorDeposits
+      summary: Uang Muka Vendor seorang Vendor yang masih bersisa
+      description: >
+        Uang Muka Vendor POSTED milik Vendor itu yang Sisa uang mukanya lebih dari 0, menurut tanggal
+        pembukuan. Sisa uang muka adalah Nominal dikurangi yang dipotong Tagihan Vendor POSTED.
+        Yang dapat dipotong hanya yang sudah lunas paling lambat tanggal pembukuan tagihan (`paid_on`).
+      x-required-permission: ap_bill.read
+      parameters:
+        - name: vendor_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Uang muka Vendor itu yang masih bersisa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenVendorDepositPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/ap-bills/{apBillId}:
     get:
       operationId: getAPBill
@@ -2283,7 +2312,7 @@ paths:
         menjadi VOIDED. Tanggal void harus berada di Periode Fiskal yang terbuka dan tidak lebih awal dari
         tanggal pembukuan; alasan wajib. Tagihan yang dibayar Pembayaran Vendor POSTED ditolak dengan
         `DOCUMENT_SETTLED`, dan yang Bukti Potong Vendornya tercatat dengan
-        `WITHHOLDING_CERTIFICATE_ISSUED` (lihat PostingRejected).
+        `WITHHOLDING_CERTIFICATE_ISSUED` (lihat PostingRejected). Uang muka yang dipotongnya kembali bersisa.
       x-required-permission: ap_bill.void
       parameters:
         - $ref: "#/components/parameters/APBillId"
@@ -2671,7 +2700,8 @@ paths:
       summary: Mem-void Uang Muka Vendor POSTED dengan Jurnal Pembalik
       description: >
         Sama seperti Tagihan Vendor: ditolak `DOCUMENT_SETTLED` selama dibayar Pembayaran Vendor POSTED,
-        dan `WITHHOLDING_CERTIFICATE_ISSUED` selama Bukti Potongnya tercatat.
+        `WITHHOLDING_CERTIFICATE_ISSUED` selama Bukti Potongnya tercatat, dan `VENDOR_DEPOSIT_USED`
+        selama dipotong Tagihan Vendor POSTED.
       x-required-permission: vendor_deposit.void
       parameters:
         - $ref: "#/components/parameters/VendorDepositId"
@@ -4105,7 +4135,9 @@ paths:
         Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void, lalu dokumen
         menjadi VOIDED dengan nomornya tetap dan tagihan yang dilunasinya mendapat sisanya kembali.
         Void ditolak bila barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`),
-        selain aturan tanggal void seperti dokumen lain.
+        atau uang muka yang dilunasinya dipotong Tagihan Vendor POSTED (`VENDOR_DEPOSIT_USED`; juga
+        bila tanggal void lebih awal daripada void tagihan yang memotongnya), selain aturan tanggal void
+        seperti dokumen lain.
       x-required-permission: vendor_payment.void
       parameters:
         - $ref: "#/components/parameters/VendorPaymentId"
@@ -9117,6 +9149,126 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/APBillDeductionInput"
+        deposits:
+          description: >-
+            Uang Muka Vendor yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai
+            field `deposits.<indeks>.<field>`, indeks mulai 0
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillDepositInput"
+    APBillDepositInput:
+      type: object
+      required: [vendor_deposit_id, amount]
+      properties:
+        vendor_deposit_id:
+          description: Uang Muka Vendor POSTED milik Vendor tagihan ini
+          type: string
+          format: uuid
+        amount:
+          description: Nilai dipotong sebelum PPN; lebih dari 0 dan paling banyak Sisa uang muka
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    APBillDeposit:
+      description: Satu Uang Muka Vendor yang dipotong tagihan, beserta PPN dan PPh 23 sebandingnya
+      type: object
+      additionalProperties: false
+      required: [vendor_deposit_id, number, vendor_bill_number, amount, ppn_amount, pph23_amount]
+      properties:
+        vendor_deposit_id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor Uang Muka Vendor
+          type: string
+        vendor_bill_number:
+          type: string
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          $ref: "#/components/schemas/Decimal4"
+    OpenVendorDeposit:
+      description: Uang Muka Vendor POSTED yang masih bersisa
+      type: object
+      additionalProperties: false
+      required:
+        [id, number, vendor_bill_number, description, posting_date, amount, ppn_amount, pph23_amount,
+         remaining, remaining_ppn, remaining_pph23]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        vendor_bill_number:
+          type: string
+        description:
+          type: string
+        posting_date:
+          type: string
+          format: date
+        amount:
+          description: Nominal
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          $ref: "#/components/schemas/Decimal4"
+        remaining:
+          description: Sisa uang muka, sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        remaining_ppn:
+          description: PPN yang belum dipotong; dipakai pemotongan terakhir
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        remaining_pph23:
+          $ref: "#/components/schemas/Decimal4"
+        paid_on:
+          description: Tanggal uang muka menjadi lunas; kosong bila belum lunas
+          type: string
+          format: date
+    OpenVendorDepositPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenVendorDeposit"
+    VendorDepositBalance:
+      description: Sisa uang muka dan Tagihan Vendor POSTED yang memotongnya
+      type: object
+      additionalProperties: false
+      required: [remaining, uses]
+      properties:
+        remaining:
+          description: Nominal dikurangi yang dipotong Tagihan Vendor POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        uses:
+          description: Menurut tanggal pembukuan
+          type: array
+          items:
+            $ref: "#/components/schemas/VendorDepositUse"
+    VendorDepositUse:
+      type: object
+      additionalProperties: false
+      required: [ap_bill_id, number, posting_date, amount]
+      properties:
+        ap_bill_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        posting_date:
+          type: string
+          format: date
+        amount:
+          $ref: "#/components/schemas/Decimal4"
     UpdateAPBillRequest:
       allOf:
         - $ref: "#/components/schemas/APBillInput"
@@ -9304,6 +9456,10 @@ components:
           description: Sisa dan pembayaran; hanya pada tagihan POSTED
           allOf:
             - $ref: "#/components/schemas/APBillSettlement"
+        balance:
+          description: Sisa uang muka; hanya pada yang POSTED
+          allOf:
+            - $ref: "#/components/schemas/VendorDepositBalance"
         duplicates:
           description: Tagihan Vendor dan Uang Muka Vendor lain (tidak VOIDED) dari Vendor yang sama dengan nomor yang sama; hanya pada DRAFT
           type: array
@@ -10025,6 +10181,10 @@ components:
         - total_pph23
         - deductions
         - total_deductions
+        - deposits
+        - total_deposit
+        - total_deposit_ppn
+        - total_deposit_pph23
         - net_payable
         - billed_vendor
         - duplicates
@@ -10089,8 +10249,22 @@ components:
           description: Σ Baris pengurang
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        deposits:
+          type: array
+          items:
+            $ref: "#/components/schemas/APBillDeposit"
+        total_deposit:
+          description: Σ uang muka dipotong, sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_deposit_ppn:
+          $ref: "#/components/schemas/Decimal4"
+        total_deposit_pph23:
+          $ref: "#/components/schemas/Decimal4"
         net_payable:
-          description: Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang
+          description: >-
+            Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang - (uang muka dipotong + PPN-nya
+            - PPh 23-nya)
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         billed_vendor:
@@ -13680,6 +13854,7 @@ components:
         - DOCUMENT_RECONCILED
         - CASH_BALANCE_NEGATIVE
         - DOCUMENT_SETTLED
+        - VENDOR_DEPOSIT_USED
         - WITHHOLDING_CERTIFICATE_RECEIVED
         - WITHHOLDING_CERTIFICATE_ISSUED
         - CUSTOMER_CREDIT_INSUFFICIENT
@@ -13716,6 +13891,7 @@ components:
         - ErrorCodeDocumentReconciled
         - ErrorCodeCashBalanceNegative
         - ErrorCodeDocumentSettled
+        - ErrorCodeVendorDepositUsed
         - ErrorCodeWithholdingCertificateReceived
         - ErrorCodeWithholdingCertificateIssued
         - ErrorCodeCustomerCreditInsufficient

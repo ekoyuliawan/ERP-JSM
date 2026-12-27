@@ -34,7 +34,12 @@ export const queryKeys = {
       ['customers', 'credit', customerId, date] as const,
   },
   vendors: entityKeys('vendors'),
-  apBills: entityKeys('ap-bills'),
+  apBills: {
+    ...entityKeys('ap-bills'),
+    /** The Uang Muka Vendor a bill can still deduct, which a posted bill or payment changes. */
+    openDeposits: ['ap-bills', 'open-deposits'] as const,
+    openDepositsOf: (vendorId: string) => ['ap-bills', 'open-deposits', vendorId] as const,
+  },
   vendorDeposits: entityKeys('vendor-deposits'),
   vendorWithholdings: entityKeys('vendor-withholding-certificates'),
   vendorPayments: {
@@ -236,6 +241,8 @@ const ledgerReaders: readonly QueryKey[] = [
   bankReconciliations.all,
   // A posted or voided invoice or payment changes which invoices are open to settle.
   customerPayments.openInvoices,
+  // ...and which Uang Muka Vendor a Tagihan Vendor can still deduct.
+  apBills.openDeposits,
   // ...and which bills are open to pay, and which Vendors are still owed.
   vendorPayments.openBills,
   vendorPayments.formOptions,

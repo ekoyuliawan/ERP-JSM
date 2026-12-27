@@ -317,6 +317,7 @@ const (
 	ErrorCodeReceivableSubledgerMismatch     ErrorCode = "RECEIVABLE_SUBLEDGER_MISMATCH"
 	ErrorCodeUnauthenticated                 ErrorCode = "UNAUTHENTICATED"
 	ErrorCodeValidationFailed                ErrorCode = "VALIDATION_FAILED"
+	ErrorCodeVendorDepositUsed               ErrorCode = "VENDOR_DEPOSIT_USED"
 	ErrorCodeVersionConflict                 ErrorCode = "VERSION_CONFLICT"
 	ErrorCodeWithholdingCertificateCorrected ErrorCode = "WITHHOLDING_CERTIFICATE_CORRECTED"
 	ErrorCodeWithholdingCertificateIssued    ErrorCode = "WITHHOLDING_CERTIFICATE_ISSUED"
@@ -386,6 +387,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeUnauthenticated:
 		return true
 	case ErrorCodeValidationFailed:
+		return true
+	case ErrorCodeVendorDepositUsed:
 		return true
 	case ErrorCodeVersionConflict:
 		return true
@@ -1169,6 +1172,7 @@ type APBill struct {
 	BilledVendor BilledVendor      `json:"billed_vendor"`
 	Currency     Currency          `json:"currency"`
 	Deductions   []APBillDeduction `json:"deductions"`
+	Deposits     []APBillDeposit   `json:"deposits"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string             `json:"draft_code"`
@@ -1185,7 +1189,7 @@ type APBill struct {
 	Id           openapi_types.UUID `json:"id"`
 	Lines        []APBillLine       `json:"lines"`
 
-	// NetPayable Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang
+	// NetPayable Utang ke Vendor = Total tagihan - PPh 23 - baris pengurang - (uang muka dipotong + PPN-nya - PPh 23-nya)
 	NetPayable Decimal4 `json:"net_payable"`
 	Notes      *string  `json:"notes,omitempty"`
 
@@ -1210,6 +1214,21 @@ type APBill struct {
 
 	// TotalDeductions Σ Baris pengurang
 	TotalDeductions Decimal4 `json:"total_deductions"`
+
+	// TotalDeposit Σ uang muka dipotong, sebelum PPN
+	TotalDeposit Decimal4 `json:"total_deposit"`
+
+	// TotalDepositPph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDepositPph23 Decimal4 `json:"total_deposit_pph23"`
+
+	// TotalDepositPpn Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDepositPpn Decimal4 `json:"total_deposit_ppn"`
 
 	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -1258,6 +1277,41 @@ type APBillDeductionInput struct {
 	Description  string              `json:"description"`
 }
 
+// APBillDeposit Satu Uang Muka Vendor yang dipotong tagihan, beserta PPN dan PPh 23 sebandingnya
+type APBillDeposit struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount Decimal4 `json:"amount"`
+
+	// Number Nomor Uang Muka Vendor
+	Number string `json:"number"`
+
+	// Pph23Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount        Decimal4           `json:"ppn_amount"`
+	VendorBillNumber string             `json:"vendor_bill_number"`
+	VendorDepositId  openapi_types.UUID `json:"vendor_deposit_id"`
+}
+
+// APBillDepositInput defines model for APBillDepositInput.
+type APBillDepositInput struct {
+	// Amount Nilai dipotong sebelum PPN; lebih dari 0 dan paling banyak Sisa uang muka
+	Amount Decimal4 `json:"amount"`
+
+	// VendorDepositId Uang Muka Vendor POSTED milik Vendor tagihan ini
+	VendorDepositId openapi_types.UUID `json:"vendor_deposit_id"`
+}
+
 // APBillFilterOptions defines model for APBillFilterOptions.
 type APBillFilterOptions struct {
 	// Vendors Semua Vendor, aktif atau tidak, urut kode
@@ -1290,6 +1344,9 @@ type APBillInput struct {
 
 	// Deductions Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0
 	Deductions *[]APBillDeductionInput `json:"deductions,omitempty"`
+
+	// Deposits Uang Muka Vendor yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0
+	Deposits *[]APBillDepositInput `json:"deposits,omitempty"`
 
 	// DueDate Tidak boleh lebih awal dari bill_date
 	DueDate openapi_types.Date `json:"due_date"`
@@ -3682,6 +3739,49 @@ type OpenInvoicePage struct {
 	Items []OpenInvoice `json:"items"`
 }
 
+// OpenVendorDeposit Uang Muka Vendor POSTED yang masih bersisa
+type OpenVendorDeposit struct {
+	// Amount Nominal
+	Amount      Decimal4           `json:"amount"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	Number      string             `json:"number"`
+
+	// PaidOn Tanggal uang muka menjadi lunas; kosong bila belum lunas
+	PaidOn      *openapi_types.Date `json:"paid_on,omitempty"`
+	PostingDate openapi_types.Date  `json:"posting_date"`
+
+	// Pph23Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// Remaining Sisa uang muka, sebelum PPN
+	Remaining Decimal4 `json:"remaining"`
+
+	// RemainingPph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	RemainingPph23 Decimal4 `json:"remaining_pph23"`
+
+	// RemainingPpn PPN yang belum dipotong; dipakai pemotongan terakhir
+	RemainingPpn     Decimal4 `json:"remaining_ppn"`
+	VendorBillNumber string   `json:"vendor_bill_number"`
+}
+
+// OpenVendorDepositPage defines model for OpenVendorDepositPage.
+type OpenVendorDepositPage struct {
+	Items []OpenVendorDeposit `json:"items"`
+}
+
 // OpeningPayable defines model for OpeningPayable.
 type OpeningPayable struct {
 	Currency     Currency           `json:"currency"`
@@ -4702,6 +4802,9 @@ type UpdateAPBillRequest struct {
 	// Deductions Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0
 	Deductions *[]APBillDeductionInput `json:"deductions,omitempty"`
 
+	// Deposits Uang Muka Vendor yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0
+	Deposits *[]APBillDepositInput `json:"deposits,omitempty"`
+
 	// DueDate Tidak boleh lebih awal dari bill_date
 	DueDate openapi_types.Date `json:"due_date"`
 	Lines   []APBillLineInput  `json:"lines"`
@@ -5333,8 +5436,11 @@ type VendorBankAccount struct {
 // VendorDeposit defines model for VendorDeposit.
 type VendorDeposit struct {
 	// Amount Nominal uang muka sebelum PPN
-	Amount   Decimal4           `json:"amount"`
-	BillDate openapi_types.Date `json:"bill_date"`
+	Amount Decimal4 `json:"amount"`
+
+	// Balance Sisa uang muka; hanya pada yang POSTED
+	Balance  *VendorDepositBalance `json:"balance,omitempty"`
+	BillDate openapi_types.Date    `json:"bill_date"`
 
 	// BilledVendor Vendor yang dipakai menghitung Tagihan Vendor: data Vendor saat ini selama DRAFT, dan yang dibekukan sejak diajukan.
 	BilledVendor BilledVendor `json:"billed_vendor"`
@@ -5412,6 +5518,15 @@ type VendorDeposit struct {
 	Version          int           `json:"version"`
 }
 
+// VendorDepositBalance Sisa uang muka dan Tagihan Vendor POSTED yang memotongnya
+type VendorDepositBalance struct {
+	// Remaining Nominal dikurangi yang dipotong Tagihan Vendor POSTED
+	Remaining Decimal4 `json:"remaining"`
+
+	// Uses Menurut tanggal pembukuan
+	Uses []VendorDepositUse `json:"uses"`
+}
+
 // VendorDepositFormOptions defines model for VendorDepositFormOptions.
 type VendorDepositFormOptions struct {
 	Currency Currency `json:"currency"`
@@ -5462,6 +5577,18 @@ type VendorDepositInput struct {
 	// VendorBillNumber Nomor tagihan dari Vendor
 	VendorBillNumber string             `json:"vendor_bill_number"`
 	VendorId         openapi_types.UUID `json:"vendor_id"`
+}
+
+// VendorDepositUse defines model for VendorDepositUse.
+type VendorDepositUse struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount      Decimal4           `json:"amount"`
+	ApBillId    openapi_types.UUID `json:"ap_bill_id"`
+	Number      string             `json:"number"`
+	PostingDate openapi_types.Date `json:"posting_date"`
 }
 
 // VendorFields Data Vendor yang diisi User, sama saat membuat dan mengubah.
@@ -5934,6 +6061,11 @@ type ListAPBillsParams struct {
 
 	// TaxInvoiceRecorded `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+}
+
+// ListOpenVendorDepositsParams defines parameters for ListOpenVendorDeposits.
+type ListOpenVendorDepositsParams struct {
+	VendorId openapi_types.UUID `form:"vendor_id" json:"vendor_id"`
 }
 
 // DeleteAPBillParams defines parameters for DeleteAPBill.
@@ -7013,6 +7145,9 @@ type ServerInterface interface {
 	// GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
 	// (GET /api/v1/ap-bills/form-options)
 	GetAPBillFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListOpenVendorDeposits Uang Muka Vendor seorang Vendor yang masih bersisa
+	// (GET /api/v1/ap-bills/open-deposits)
+	ListOpenVendorDeposits(w http.ResponseWriter, r *http.Request, params ListOpenVendorDepositsParams)
 	// DeleteAPBill Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
 	// (DELETE /api/v1/ap-bills/{apBillId})
 	DeleteAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId, params DeleteAPBillParams)
@@ -7723,6 +7858,12 @@ func (_ Unimplemented) GetAPBillFilterOptions(w http.ResponseWriter, r *http.Req
 // GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
 // (GET /api/v1/ap-bills/form-options)
 func (_ Unimplemented) GetAPBillFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpenVendorDeposits Uang Muka Vendor seorang Vendor yang masih bersisa
+// (GET /api/v1/ap-bills/open-deposits)
+func (_ Unimplemented) ListOpenVendorDeposits(w http.ResponseWriter, r *http.Request, params ListOpenVendorDepositsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9326,6 +9467,39 @@ func (siw *ServerInterfaceWrapper) GetAPBillFormOptions(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAPBillFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListOpenVendorDeposits operation middleware
+func (siw *ServerInterfaceWrapper) ListOpenVendorDeposits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpenVendorDepositsParams
+
+	// ------------- Required query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpenVendorDeposits(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16670,6 +16844,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/ap-bills/filter-options", wrapper.GetAPBillFilterOptions)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/open-deposits", wrapper.ListOpenVendorDeposits)
+	})
+	r.Group(func(r chi.Router) {
 		r.Delete(options.BaseURL+"/api/v1/ap-bills/{apBillId}", wrapper.DeleteAPBill)
 	})
 	r.Group(func(r chi.Router) {
@@ -17853,6 +18030,76 @@ type GetAPBillFormOptions403ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response GetAPBillFormOptions403ApplicationProblemPlusJSONResponse) VisitGetAPBillFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenVendorDepositsRequestObject struct {
+	Params ListOpenVendorDepositsParams
+}
+
+type ListOpenVendorDepositsResponseObject interface {
+	VisitListOpenVendorDepositsResponse(w http.ResponseWriter) error
+}
+
+type ListOpenVendorDeposits200JSONResponse OpenVendorDepositPage
+
+func (response ListOpenVendorDeposits200JSONResponse) VisitListOpenVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenVendorDeposits400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenVendorDeposits400ApplicationProblemPlusJSONResponse) VisitListOpenVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenVendorDeposits401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenVendorDeposits401ApplicationProblemPlusJSONResponse) VisitListOpenVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenVendorDeposits403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenVendorDeposits403ApplicationProblemPlusJSONResponse) VisitListOpenVendorDepositsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
@@ -38611,6 +38858,9 @@ type StrictServerInterface interface {
 	// GetAPBillFormOptions Pilihan untuk form Tagihan Vendor (mata uang, Vendor, Akun, Kode Pajak, Pusat Biaya)
 	// (GET /api/v1/ap-bills/form-options)
 	GetAPBillFormOptions(ctx context.Context, request GetAPBillFormOptionsRequestObject) (GetAPBillFormOptionsResponseObject, error)
+	// ListOpenVendorDeposits Uang Muka Vendor seorang Vendor yang masih bersisa
+	// (GET /api/v1/ap-bills/open-deposits)
+	ListOpenVendorDeposits(ctx context.Context, request ListOpenVendorDepositsRequestObject) (ListOpenVendorDepositsResponseObject, error)
 	// DeleteAPBill Menghapus Tagihan Vendor DRAFT beserta barisnya, dengan optimistic locking
 	// (DELETE /api/v1/ap-bills/{apBillId})
 	DeleteAPBill(ctx context.Context, request DeleteAPBillRequestObject) (DeleteAPBillResponseObject, error)
@@ -39554,6 +39804,32 @@ func (sh *strictHandler) GetAPBillFormOptions(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAPBillFormOptionsResponseObject); ok {
 		if err := validResponse.VisitGetAPBillFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOpenVendorDeposits operation middleware
+func (sh *strictHandler) ListOpenVendorDeposits(w http.ResponseWriter, r *http.Request, params ListOpenVendorDepositsParams) {
+	var request ListOpenVendorDepositsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpenVendorDeposits(ctx, request.(ListOpenVendorDepositsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpenVendorDeposits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpenVendorDepositsResponseObject); ok {
+		if err := validResponse.VisitListOpenVendorDepositsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -8,6 +8,7 @@ import {
   type APBillFormOptions,
   type APBillInput,
   type APBillPage,
+  type OpenVendorDeposit,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
@@ -69,3 +70,23 @@ export const apBillFormApi = {
     );
   },
 };
+
+async function fetchOpenDeposits(vendorId: string): Promise<OpenVendorDeposit[]> {
+  const page = unwrap(
+    await api.GET('/api/v1/ap-bills/open-deposits', {
+      params: { query: { vendor_id: vendorId } },
+    }),
+    'uang muka Vendor',
+  );
+  return page.items;
+}
+
+/** The Uang Muka Vendor with something left of a Vendor; nothing is asked until one is chosen. */
+export function useOpenDeposits(vendorId: string) {
+  return useQuery({
+    queryKey: queryKeys.apBills.openDepositsOf(vendorId),
+    queryFn: () => fetchOpenDeposits(vendorId),
+    enabled: vendorId !== '',
+    retry: false,
+  });
+}

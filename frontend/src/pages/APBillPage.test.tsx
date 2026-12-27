@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { APBill } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -20,10 +20,20 @@ const cycle = cycleText(apBills);
 function open(bill: APBill, me = admin) {
   server.use(
     signedInAs(me),
-    http.get('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(bill)),
+    // The path also matches the open deposits, which the handlers before this one answer.
+    http.get('/api/v1/ap-bills/{apBillId}', ({ params, response }) =>
+      params.apBillId === 'open-deposits' ? undefined : response(200).json(bill),
+    ),
   );
   renderApp(`/purchasing/bills/${bill.id}`);
 }
+
+// A bill asks for the Uang Muka of its Vendor; most here have none.
+beforeEach(() => {
+  server.use(
+    http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items: [] })),
+  );
+});
 
 describe('Detail Tagihan Vendor', () => {
   it('memimpin dengan Utang ke Vendor dan menampilkan Vendor, baris, dan totalnya', async () => {
@@ -173,5 +183,66 @@ describe('Detail Tagihan Vendor', () => {
     expect(
       screen.queryByRole('link', { name: messages.vendorPayments.createFromBill }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('Potong uang muka di Detail Tagihan Vendor', () => {
+  const deposit = {
+    id: '0190f1d2-0000-7000-8000-00000000b401',
+    number: 'UMV/2026/03/0001',
+    vendor_bill_number: 'DP/2026/007',
+    description: 'Uang muka jasa pemeliharaan',
+    posting_date: '2026-03-01',
+    amount: '30000000',
+    ppn_amount: '3300000',
+    pph23_amount: '600000',
+    remaining: '30000000',
+    remaining_ppn: '3300000',
+    remaining_pph23: '600000',
+    paid_on: '2026-03-05',
+  };
+  const serveDeposits = (items: (typeof deposit)[]) =>
+    http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items }));
+
+  it('menampilkan uang muka yang dipotong beserta pajaknya', async () => {
+    server.use(serveDeposits([]));
+    open(
+      apBill.draft({
+        deposits: [
+          {
+            vendor_deposit_id: deposit.id,
+            number: deposit.number,
+            vendor_bill_number: deposit.vendor_bill_number,
+            amount: '5000000',
+            ppn_amount: '550000',
+            pph23_amount: '100000',
+          },
+        ],
+        total_deposit: '5000000',
+        total_deposit_ppn: '550000',
+        total_deposit_pph23: '100000',
+        net_payable: '5450000',
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.getByRole('link', { name: deposit.number })).toHaveAttribute(
+      'href',
+      `/purchasing/deposits/${deposit.id}`,
+    );
+    for (const [label, amount] of [
+      [text.totalDepositLabel, '5.000.000,00'],
+      [text.totalDepositPpnLabel, '550.000,00'],
+      [text.totalPph23Label, '100.000,00'],
+    ] as const) {
+      expect(screen.getByRole('status', { name: label })).toHaveTextContent(amount);
+    }
+  });
+
+  it('memperingatkan sebelum Ajukan bila Vendor masih punya uang muka yang belum dipotong', async () => {
+    server.use(serveDeposits([deposit]));
+    open(apBill.draft());
+
+    expect(await screen.findByText(text.depositsUndeducted)).toBeInTheDocument();
   });
 });
