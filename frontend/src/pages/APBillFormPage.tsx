@@ -66,6 +66,12 @@ function taxedLine(form: UseFormReturn<APBillValues>, index: number): TaxedForm 
     setBasis: (value) => {
       form.setValue(linePath(index, 'tax_basis'), value);
     },
+    recheck: (field) => {
+      const name = linePath(index, field);
+      if (form.getFieldState(name).invalid) {
+        void form.trigger(name);
+      }
+    },
   };
 }
 
@@ -166,6 +172,7 @@ function LineTaxes({ form, options, saved, currency, idPrefix, index }: LineCell
       onType={(field) => {
         holdTax(taxedLine(form, index), field);
       }}
+      onRecheck={taxedLine(form, index).recheck}
     />
   );
 }

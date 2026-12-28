@@ -745,4 +745,22 @@ describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
       expect(field(text.ppnLabel)).not.toHaveAttribute('aria-invalid', 'true');
     });
   });
+
+  it('menghilangkan pesan atas PPN yang salah ketik begitu Harga satuan berubah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '10000000', ppn12);
+    await retype(user, field(text.ppnLabel), '1,234');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await retype(user, field(text.unitPriceLabel), '20000000');
+
+    expect(field(text.ppnLabel)).toHaveValue('2.200.000,00');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
 });

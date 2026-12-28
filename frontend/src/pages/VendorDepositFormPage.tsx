@@ -62,6 +62,11 @@ function taxedDeposit(form: UseFormReturn<VendorDepositValues>): TaxedForm {
     setBasis: (value) => {
       form.setValue('tax_basis', value);
     },
+    recheck: (field) => {
+      if (form.getFieldState(field).invalid) {
+        void form.trigger(field);
+      }
+    },
   };
 }
 
@@ -107,6 +112,7 @@ function DepositTaxes({ form, options, saved, currency, idPrefix }: PartProps) {
       onType={(field) => {
         holdTax(taxedDeposit(form), field);
       }}
+      onRecheck={taxedDeposit(form).recheck}
     />
   );
 }

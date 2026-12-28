@@ -11,16 +11,18 @@ const text = messages.documentForm;
 /**
  * Puts on a field a value the form worked out rather than one the User typed. A message already on
  * the field, such as "wajib diisi", is checked again against the value, as is every field filled
- * after a save was tried; a field not yet complained about is not complained about now.
+ * after a save was tried; a field not yet complained about is not complained about now. A value it
+ * already holds changes nothing, so what the server said of it stays.
  */
 export function fillValue<Values extends FieldValues, Name extends Path<Values>>(
-  { setValue, getFieldState, formState }: UseFormReturn<Values>,
+  { getValues, setValue, getFieldState, formState }: UseFormReturn<Values>,
   name: Name,
   value: PathValue<Values, Name>,
 ): void {
   setValue(name, value, {
     shouldDirty: true,
-    shouldValidate: formState.isSubmitted || getFieldState(name).invalid,
+    shouldValidate:
+      getValues(name) !== value && (formState.isSubmitted || getFieldState(name).invalid),
   });
 }
 

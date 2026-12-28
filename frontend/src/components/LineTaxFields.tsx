@@ -6,9 +6,11 @@ import {
   type TaxedLine,
   type TaxFormValues,
   heldTax,
+  lineValue,
   taxPath,
   typedTax,
 } from '../lib/billForm';
+import { useRecheckTaxes } from '../hooks/useRecheckTaxes';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, parseAmount } from '../lib/money';
 import { FormField } from './FormField';
@@ -127,6 +129,7 @@ interface LineTaxFieldsProps {
   minorUnit: number;
   onRestore: (field: TaxName) => void;
   onType: (field: TaxName) => void;
+  onRecheck: (field: TaxName) => void;
 }
 
 /** The taxes of a priced value, as the User may make them follow Faktur Pajak and Coretax. */
@@ -141,8 +144,10 @@ export function LineTaxFields({
   minorUnit,
   onRestore,
   onType,
+  onRecheck,
 }: LineTaxFieldsProps) {
   const { token } = theme.useToken();
+  useRecheckTaxes(lineValue(values), onRecheck);
   const line = index === undefined ? undefined : index + 1;
   const held = {
     ppn: heldTax(values, 'ppn_amount'),

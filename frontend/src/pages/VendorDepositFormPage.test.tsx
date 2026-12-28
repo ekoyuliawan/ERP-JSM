@@ -219,4 +219,24 @@ describe('Form Uang Muka Vendor: pesan atas isian yang diisi form', () => {
       expect(field(text.pph23Label)).not.toHaveAttribute('aria-invalid', 'true');
     });
   });
+
+  it('menghilangkan pesan atas PPh 23 yang salah ketik begitu Nominal berubah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await fill(user, mitra, '10000000');
+    await user.clear(field(text.pph23Label));
+    await user.type(field(text.pph23Label), '1,234');
+    await user.tab();
+    await waitFor(() => {
+      expect(field(text.pph23Label)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await user.clear(field(text.amountLabel));
+    await user.type(field(text.amountLabel), '20000000');
+
+    expect(field(text.pph23Label)).toHaveValue('400.000,00');
+    await waitFor(() => {
+      expect(field(text.pph23Label)).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
 });
