@@ -7,7 +7,6 @@ import { usePageSubject } from '../hooks/usePageSubject';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type { Me } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { documentFailure } from '../lib/queryState';
 import {
@@ -81,20 +80,6 @@ function LoadedDocument<Document extends CycleDocument>({
     return <Alert type="warning" showIcon title={text.notPrintable} />;
   }
   return children(query.data, me.data.company);
-}
-
-/** The kop of a printed document: the company's name, NPWP and address. */
-export function CompanyLetterhead({ company }: { company: Me['company'] }) {
-  const { token } = theme.useToken();
-  return (
-    <header style={{ marginBottom: token.marginLG }}>
-      <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
-        {company.legal_name}
-      </div>
-      <div>{messages.reports.printNpwp(company.npwp)}</div>
-      <div style={{ whiteSpace: 'pre-line' }}>{company.address}</div>
-    </header>
-  );
 }
 
 /** The labelled facts at the head of a printed voucher: number, date, who, and the like. */

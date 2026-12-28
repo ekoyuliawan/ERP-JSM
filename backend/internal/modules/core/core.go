@@ -62,6 +62,13 @@ type Service interface {
 	// UpdateCompanySettings applies change on behalf of the User by, provided change.Version
 	// is still the current version; otherwise it fails with ErrCompanySettingsVersionConflict.
 	UpdateCompanySettings(ctx context.Context, by uuid.UUID, change CompanySettingsChange) (CompanySettings, error)
+	// CompanyLogo is the logo printed on documents; NotFound while there is none.
+	CompanyLogo(ctx context.Context) (CompanyLogo, error)
+	// SaveCompanyLogo puts content in the place of the logo, on behalf of the User by. It must be
+	// a PNG or a JPEG of at most MaxLogoBytes and MaxLogoSide, read from content itself.
+	SaveCompanyLogo(ctx context.Context, by uuid.UUID, content []byte) error
+	// RemoveCompanyLogo leaves the Instance without a logo, also when it has none.
+	RemoveCompanyLogo(ctx context.Context) error
 	// LockFiscalYearStart returns the first month of every Fiscal Year and fixes it for good
 	// (ADR 0008). finance calls it in the transaction that creates a Fiscal Year, so the
 	// month cannot change under that year nor after it.
@@ -135,6 +142,13 @@ type CompanySettingsChange struct {
 	Address   string
 	// PaymentInstructions is printed on every Sales Invoice; empty means none.
 	PaymentInstructions string
+	// SignatoryName, SignatoryTitle and SigningCity close a printed Sales Invoice and Credit
+	// Note, Phone and Email head every printed document; empty means none.
+	SignatoryName  string
+	SignatoryTitle string
+	SigningCity    string
+	Phone          string
+	Email          string
 	// FiscalYearStartMonth may only differ from the current month until it is locked.
 	FiscalYearStartMonth time.Month
 	Version              int
@@ -261,11 +275,18 @@ type UserRef struct {
 }
 
 type CompanySettings struct {
-	LegalName            string
-	NPWP                 string
-	NITKU                *string
-	Address              string
-	PaymentInstructions  *string
+	LegalName           string
+	NPWP                string
+	NITKU               *string
+	Address             string
+	PaymentInstructions *string
+	SignatoryName       *string
+	SignatoryTitle      *string
+	SigningCity         *string
+	Phone               *string
+	Email               *string
+	// LogoVersion changes with every logo saved; nil while there is none.
+	LogoVersion          *uuid.UUID
 	BaseCurrencyCode     string
 	FiscalYearStartMonth time.Month
 	// FiscalYearStartMonthLocked is set once the first Fiscal Period exists (ADR 0008).

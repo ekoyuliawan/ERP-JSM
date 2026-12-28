@@ -7,12 +7,7 @@ import { formatAmount } from '../lib/money';
 import { terbilangRupiah } from '../lib/terbilang';
 import type { CashMovement, Counterparty } from './CashMovementDetail';
 import { PrintedName, PrintedPage } from './PrintedPage';
-import {
-  CompanyLetterhead,
-  SignatureRow,
-  VoidedStamp,
-  VoucherHeading,
-} from './PrintedSourceDocument';
+import { SignatureRow, VoidedStamp, VoucherHeading } from './PrintedSourceDocument';
 
 /** The words of a printed voucher; each document's print messages hold them under these names. */
 export interface CashMovementVoucherText {
@@ -109,8 +104,7 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
     ...(movement.notes === undefined ? [] : [{ label: text.notesLabel, value: movement.notes }]),
   ];
   return (
-    <PrintedPage orientation="portrait">
-      <CompanyLetterhead company={company} />
+    <PrintedPage orientation="portrait" company={company}>
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {movement.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />

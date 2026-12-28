@@ -92,10 +92,13 @@ ORDER BY rp.permission_code;
 
 -- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
+       cs.signatory_name, cs.signatory_title, cs.signing_city, cs.phone, cs.email,
+       l.version AS logo_version,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_company_settings cs
-LEFT JOIN core_users u ON u.id = cs.updated_by_user_id;
+LEFT JOIN core_users u ON u.id = cs.updated_by_user_id
+LEFT JOIN core_company_logo l ON true;
 
 -- name: LockCompanySettings :one
 SELECT version, fiscal_year_start_month, fiscal_year_start_month_locked
@@ -110,11 +113,32 @@ UPDATE core_company_settings SET
     nitku              = @nitku,
     address            = @address,
     payment_instructions = @payment_instructions,
+    signatory_name     = @signatory_name,
+    signatory_title    = @signatory_title,
+    signing_city       = @signing_city,
+    phone              = @phone,
+    email              = @email,
     fiscal_year_start_month = @fiscal_year_start_month,
     version            = version + 1,
     updated_at         = @updated_at,
     updated_by_user_id = @updated_by_user_id
 WHERE version = @version;
+
+-- name: GetCompanyLogo :one
+SELECT content_type, content FROM core_company_logo;
+
+-- name: SaveCompanyLogo :exec
+INSERT INTO core_company_logo (content_type, content, updated_at, updated_by_user_id)
+VALUES (@content_type, @content, @updated_at, @updated_by_user_id)
+ON CONFLICT (singleton) DO UPDATE SET
+    content_type       = excluded.content_type,
+    content            = excluded.content,
+    version            = excluded.version,
+    updated_at         = excluded.updated_at,
+    updated_by_user_id = excluded.updated_by_user_id;
+
+-- name: DeleteCompanyLogo :exec
+DELETE FROM core_company_logo;
 
 -- name: ListUserRefs :many
 SELECT id, email, name

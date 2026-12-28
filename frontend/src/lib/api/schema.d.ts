@@ -107,6 +107,31 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/company-settings/logo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Logo perusahaan untuk kop cetakan
+     * @description Untuk setiap User yang sudah masuk. Alamat gambarnya memuat `logo_version` dari `Me.company` (`?v=`), sehingga logo baru tidak tertahan cache.
+     */
+    get: operations['getCompanyLogo'];
+    /**
+     * Memasang atau mengganti logo perusahaan
+     * @description Isi berkas langsung. PNG atau JPEG, paling besar 1 MB, sisi terpanjang paling besar 4.000 piksel; jenisnya dibaca dari isi berkas, bukan dari `Content-Type`. Penolakan menjawab 422 pada isian `logo`. Tidak mengubah `version` Company Settings.
+     */
+    put: operations['saveCompanyLogo'];
+    post?: never;
+    /** Menghapus logo perusahaan */
+    delete: operations['deleteCompanyLogo'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/accounts': {
     parameters: {
       query?: never;
@@ -6460,6 +6485,16 @@ export interface components {
       address: string;
       /** @description Instruksi pembayaran untuk Faktur Penjualan; tidak ada bila belum diisi */
       payment_instructions?: string;
+      /** @description Nama penanda tangan cetakan; tidak ada bila belum diisi */
+      signatory_name?: string;
+      /** @description Jabatan penanda tangan; tidak ada bila belum diisi */
+      signatory_title?: string;
+      /** @description Kota penandatanganan; tidak ada bila belum diisi */
+      signing_city?: string;
+      /** @description Telepon di kop cetakan; tidak ada bila belum diisi */
+      phone?: string;
+      /** @description Email di kop cetakan; tidak ada bila belum diisi */
+      email?: string;
       /** @description Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi */
       base_currency_code: string;
       /** @description Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember) */
@@ -6482,6 +6517,16 @@ export interface components {
       address: string;
       /** @description Instruksi pembayaran yang dicetak pada Faktur Penjualan, multi-baris, paling banyak 1.000 karakter; kosong atau tidak dikirim berarti tidak ada */
       payment_instructions?: string;
+      /** @description Nama penanda tangan pada Faktur Penjualan dan Nota Kredit cetak, paling banyak 100 karakter; kosong atau tidak dikirim berarti tidak ada. Sama untuk empat isian di bawah */
+      signatory_name?: string;
+      /** @description Jabatan penanda tangan */
+      signatory_title?: string;
+      /** @description Kota penandatanganan, ditulis di depan tanggal dokumen */
+      signing_city?: string;
+      /** @description Telepon di kop cetakan */
+      phone?: string;
+      /** @description Email di kop cetakan, berupa alamat email */
+      email?: string;
       /** @description Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci */
       fiscal_year_start_month: number;
       /** @description `version` dari Company Settings yang sedang diubah */
@@ -6517,6 +6562,13 @@ export interface components {
       address: string;
       /** @description Instruksi pembayaran untuk Faktur Penjualan cetak; tidak ada bila belum diisi */
       payment_instructions?: string;
+      /** @description Penanda logo saat ini untuk alamat `GET /api/v1/company-settings/logo?v=`; tidak ada bila belum ada logo */
+      logo_version?: string;
+      signatory_name?: string;
+      signatory_title?: string;
+      signing_city?: string;
+      phone?: string;
+      email?: string;
     };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
@@ -7307,6 +7359,75 @@ export interface operations {
         };
       };
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCompanyLogo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Berkas logo seperti yang diunggah, dengan jenis yang dibaca dari isinya */
+      200: {
+        headers: {
+          'X-Content-Type-Options': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'image/png': string;
+          'image/jpeg': string;
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  saveCompanyLogo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/octet-stream': unknown;
+      };
+    };
+    responses: {
+      /** @description Logo tersimpan */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCompanyLogo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Instance tanpa logo, juga bila sebelumnya memang belum ada */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
     };
   };
   listAccounts: {

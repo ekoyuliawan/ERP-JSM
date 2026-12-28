@@ -1,9 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Table, type TableColumnsType, theme } from 'antd';
 
+import { CompanySignature, hasSignatory } from '../components/CompanySignature';
 import { PrintedName, PrintedPage } from '../components/PrintedPage';
 import {
-  CompanyLetterhead,
   PrintedSourceDocument,
   PrintedTotals,
   SignatureRow,
@@ -75,8 +75,7 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
     { label: text.totalLabel, amount: note.total },
   ];
   return (
-    <PrintedPage orientation="portrait">
-      <CompanyLetterhead company={company} />
+    <PrintedPage orientation="portrait" company={company}>
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {note.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />
@@ -97,7 +96,11 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
           {text.inWords(terbilangRupiah(note.total))}
         </p>
       )}
-      <SignatureRow signers={signers} />
+      {hasSignatory(company) ? (
+        <CompanySignature company={company} date={note.document_date} />
+      ) : (
+        <SignatureRow signers={signers} />
+      )}
     </PrintedPage>
   );
 }
