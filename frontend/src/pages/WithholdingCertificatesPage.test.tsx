@@ -754,6 +754,39 @@ describe('Bukti Potong', () => {
     });
   });
 
+  it('mempertahankan pilihan dialog yang terbuka saat muat ulang mengeluarkan barisnya', async () => {
+    const { user, served } = await openAs(admin, [first, second]);
+    let refused = false;
+    server.use(
+      http.get('/api/v1/withholding-certificates', ({ request, response }) => {
+        served.lists.push(new URL(request.url).searchParams);
+        const items = refused ? [second] : [first, second];
+        return response(200).json({
+          items,
+          total: items.length,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+      http.post('/api/v1/withholding-certificates/receive', ({ response }) => {
+        refused = true;
+        return response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'certificate_ids', message: 'Bukti Potong sudah berubah' }],
+        });
+      }),
+    );
+    await screen.findByText(text.total(2));
+
+    await send(user, writes[0]);
+
+    await screen.findByText(text.total(1));
+    const dialog = within(screen.getByRole('dialog', { name: text.receiveTitle }));
+    expect(dialog.getByText(text.receiveIntro(1))).toBeInTheDocument();
+  });
+
   it.each(writes)(
     'mundur satu halaman saat $kind mengosongkan halaman terakhir dari saringan status',
     async (write) => {

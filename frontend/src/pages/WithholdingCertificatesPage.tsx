@@ -138,7 +138,8 @@ function WithholdingCertificates() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const [selected, setSelected] = useState<string[]>([]);
-  const [receiving, setReceiving] = useState<'receipt' | 'correction' | null>(null);
+  // The dialog keeps what was chosen when it opened: a reload after a refusal does not shrink it.
+  const [receiving, setReceiving] = useState<{ correction: boolean; ids: string[] } | null>(null);
   const rangeValid = isWithholdingRangeValid(search);
   const query = useWithholdingCertificates(search, rangeValid);
   const options = useWithholdingCertificateFilterOptions();
@@ -221,7 +222,7 @@ function WithholdingCertificates() {
         disabled={none || !allWaiting}
         onClick={() => {
           forgetCancelled();
-          setReceiving('correction');
+          setReceiving({ correction: true, ids: chosenIds });
         }}
       >
         {text.receiveCorrection}
@@ -231,7 +232,7 @@ function WithholdingCertificates() {
         disabled={none || anyWaiting}
         onClick={() => {
           forgetCancelled();
-          setReceiving('receipt');
+          setReceiving({ correction: false, ids: chosenIds });
         }}
       >
         {text.receive}
@@ -360,8 +361,8 @@ function WithholdingCertificates() {
       </Page>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog
-          certificateIds={chosenIds}
-          correction={receiving === 'correction'}
+          certificateIds={receiving.ids}
+          correction={receiving.correction}
           onClose={() => {
             setReceiving(null);
           }}
