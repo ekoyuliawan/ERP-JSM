@@ -102,6 +102,12 @@ type me struct {
 		NPWP                string  `json:"npwp"`
 		Address             string  `json:"address"`
 		PaymentInstructions *string `json:"payment_instructions"`
+		LogoVersion         *string `json:"logo_version"`
+		SignatoryName       *string `json:"signatory_name"`
+		SignatoryTitle      *string `json:"signatory_title"`
+		SigningCity         *string `json:"signing_city"`
+		Phone               *string `json:"phone"`
+		Email               *string `json:"email"`
 	} `json:"company"`
 }
 

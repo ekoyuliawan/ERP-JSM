@@ -160,6 +160,69 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/company-settings/logo:
+    get:
+      operationId: getCompanyLogo
+      summary: Logo perusahaan untuk kop cetakan
+      description: >
+        Untuk setiap User yang sudah masuk. Alamat gambarnya memuat `logo_version` dari `Me.company`
+        (`?v=`), sehingga logo baru tidak tertahan cache.
+      x-authenticated: true
+      responses:
+        "200":
+          description: Berkas logo seperti yang diunggah, dengan jenis yang dibaca dari isinya
+          headers:
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: saveCompanyLogo
+      summary: Memasang atau mengganti logo perusahaan
+      description: >
+        Isi berkas langsung. PNG atau JPEG, paling besar 1 MB, sisi terpanjang paling besar 4.000
+        piksel; jenisnya dibaca dari isi berkas, bukan dari `Content-Type`. Penolakan menjawab 422
+        pada isian `logo`. Tidak mengubah `version` Company Settings.
+      x-required-permission: company_settings.update
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            # Tanpa tipe, supaya frontend dapat mengirim File apa adanya.
+            schema: {}
+      responses:
+        "204":
+          description: Logo tersimpan
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCompanyLogo
+      summary: Menghapus logo perusahaan
+      x-required-permission: company_settings.update
+      responses:
+        "204":
+          description: Instance tanpa logo, juga bila sebelumnya memang belum ada
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/accounts:
     get:
       operationId: listAccounts
@@ -13148,6 +13211,21 @@ components:
         payment_instructions:
           description: Instruksi pembayaran untuk Faktur Penjualan; tidak ada bila belum diisi
           type: string
+        signatory_name:
+          description: Nama penanda tangan cetakan; tidak ada bila belum diisi
+          type: string
+        signatory_title:
+          description: Jabatan penanda tangan; tidak ada bila belum diisi
+          type: string
+        signing_city:
+          description: Kota penandatanganan; tidak ada bila belum diisi
+          type: string
+        phone:
+          description: Telepon di kop cetakan; tidak ada bila belum diisi
+          type: string
+        email:
+          description: Email di kop cetakan; tidak ada bila belum diisi
+          type: string
         base_currency_code:
           description: Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
           type: string
@@ -13188,6 +13266,23 @@ components:
           description: >
             Instruksi pembayaran yang dicetak pada Faktur Penjualan, multi-baris, paling banyak
             1.000 karakter; kosong atau tidak dikirim berarti tidak ada
+          type: string
+        signatory_name:
+          description: >
+            Nama penanda tangan pada Faktur Penjualan dan Nota Kredit cetak, paling banyak 100
+            karakter; kosong atau tidak dikirim berarti tidak ada. Sama untuk empat isian di bawah
+          type: string
+        signatory_title:
+          description: Jabatan penanda tangan
+          type: string
+        signing_city:
+          description: Kota penandatanganan, ditulis di depan tanggal dokumen
+          type: string
+        phone:
+          description: Telepon di kop cetakan
+          type: string
+        email:
+          description: Email di kop cetakan, berupa alamat email
           type: string
         fiscal_year_start_month:
           description: Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
@@ -13275,6 +13370,21 @@ components:
           type: string
         payment_instructions:
           description: Instruksi pembayaran untuk Faktur Penjualan cetak; tidak ada bila belum diisi
+          type: string
+        logo_version:
+          description: >
+            Penanda logo saat ini untuk alamat `GET /api/v1/company-settings/logo?v=`; tidak ada
+            bila belum ada logo
+          type: string
+        signatory_name:
+          type: string
+        signatory_title:
+          type: string
+        signing_city:
+          type: string
+        phone:
+          type: string
+        email:
           type: string
     HealthStatus:
       type: string

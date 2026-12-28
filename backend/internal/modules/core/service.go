@@ -391,19 +391,20 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 	change = normalizeCompanySettingsChange(change)
 	fields := companyIdentityErrors(change.LegalName, change.NPWP, change.NITKU)
 	fields = AppendTooLong(fields, "payment_instructions", change.PaymentInstructions, maxPaymentInstructions)
+	fields = AppendTooLong(fields, "signatory_name", change.SignatoryName, MaxShortText)
+	fields = AppendTooLong(fields, "signatory_title", change.SignatoryTitle, MaxShortText)
+	fields = AppendTooLong(fields, "signing_city", change.SigningCity, MaxShortText)
+	fields = AppendTooLong(fields, "phone", change.Phone, MaxShortText)
+	fields = AppendTooLong(fields, "email", change.Email, MaxShortText)
+	if change.Email != "" && !isPlainEmail(change.Email) {
+		fields = append(fields, FieldError{Field: "email", Message: "harus alamat email yang valid"})
+	}
 	if change.FiscalYearStartMonth < time.January || change.FiscalYearStartMonth > time.December {
 		fields = append(fields, FieldError{Field: "fiscal_year_start_month", Message: "harus antara 1 dan 12"})
 	}
 	fields = append(fields, VersionViolations(change.Version)...)
 	if len(fields) > 0 {
 		return CompanySettings{}, &ValidationError{Fields: fields}
-	}
-	var nitku, instructions *string
-	if change.NITKU != "" {
-		nitku = &change.NITKU
-	}
-	if change.PaymentInstructions != "" {
-		instructions = &change.PaymentInstructions
 	}
 	var settings CompanySettings
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
@@ -424,9 +425,14 @@ func (s *service) UpdateCompanySettings(ctx context.Context, by uuid.UUID, chang
 		updated, err := q.UpdateCompanySettings(ctx, store.UpdateCompanySettingsParams{
 			LegalName:            change.LegalName,
 			Npwp:                 change.NPWP,
-			Nitku:                nitku,
+			Nitku:                optionalText(change.NITKU),
 			Address:              change.Address,
-			PaymentInstructions:  instructions,
+			PaymentInstructions:  optionalText(change.PaymentInstructions),
+			SignatoryName:        optionalText(change.SignatoryName),
+			SignatoryTitle:       optionalText(change.SignatoryTitle),
+			SigningCity:          optionalText(change.SigningCity),
+			Phone:                optionalText(change.Phone),
+			Email:                optionalText(change.Email),
 			FiscalYearStartMonth: int16(change.FiscalYearStartMonth), //nolint:gosec // checked to be 1-12 above
 			UpdatedAt:            s.now(),
 			UpdatedByUserID:      &by,
@@ -469,7 +475,20 @@ func normalizeCompanySettingsChange(change CompanySettingsChange) CompanySetting
 	change.NITKU = strings.TrimSpace(change.NITKU)
 	change.Address = strings.TrimSpace(change.Address)
 	change.PaymentInstructions = strings.TrimSpace(change.PaymentInstructions)
+	change.SignatoryName = strings.TrimSpace(change.SignatoryName)
+	change.SignatoryTitle = strings.TrimSpace(change.SignatoryTitle)
+	change.SigningCity = strings.TrimSpace(change.SigningCity)
+	change.Phone = strings.TrimSpace(change.Phone)
+	change.Email = strings.TrimSpace(change.Email)
 	return change
+}
+
+// optionalText is what a column holding NULL for "none" takes.
+func optionalText(value string) *string {
+	if value == "" {
+		return nil
+	}
+	return &value
 }
 
 // companyIdentityErrors holds the rules Provisioning and later changes share, so the two
@@ -499,6 +518,12 @@ func readCompanySettings(ctx context.Context, q *store.Queries) (CompanySettings
 		NITKU:                      row.Nitku,
 		Address:                    row.Address,
 		PaymentInstructions:        row.PaymentInstructions,
+		SignatoryName:              row.SignatoryName,
+		SignatoryTitle:             row.SignatoryTitle,
+		SigningCity:                row.SigningCity,
+		Phone:                      row.Phone,
+		Email:                      row.Email,
+		LogoVersion:                row.LogoVersion,
 		BaseCurrencyCode:           row.BaseCurrencyCode,
 		FiscalYearStartMonth:       time.Month(row.FiscalYearStartMonth),
 		FiscalYearStartMonthLocked: row.FiscalYearStartMonthLocked,

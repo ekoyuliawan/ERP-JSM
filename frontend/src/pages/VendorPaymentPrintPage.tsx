@@ -3,7 +3,6 @@ import { Table, theme, type TableColumnsType } from 'antd';
 
 import { PrintedPage } from '../components/PrintedPage';
 import {
-  CompanyLetterhead,
   PrintedSourceDocument,
   PrintedTotals,
   SignatureRow,
@@ -115,8 +114,7 @@ function Proof({ payment, company }: { payment: VendorPayment; company: Me['comp
   // The label spans every column ahead of the amounts.
   const amounts = discounted ? 2 : 1;
   return (
-    <PrintedPage orientation="portrait">
-      <CompanyLetterhead company={company} />
+    <PrintedPage orientation="portrait" company={company}>
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {payment.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />

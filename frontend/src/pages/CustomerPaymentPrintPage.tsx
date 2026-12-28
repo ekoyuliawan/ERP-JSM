@@ -3,7 +3,6 @@ import { Table, theme, type TableColumnsType } from 'antd';
 
 import { PrintedPage } from '../components/PrintedPage';
 import {
-  CompanyLetterhead,
   PrintedSourceDocument,
   PrintedTotals,
   SignatureRow,
@@ -79,8 +78,7 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
   ];
   return (
     // Two deduction columns or more crowd A4 upright; all three run Dilunasi off the paper.
-    <PrintedPage orientation={deductions > 1 ? 'landscape' : 'portrait'}>
-      <CompanyLetterhead company={company} />
+    <PrintedPage orientation={deductions > 1 ? 'landscape' : 'portrait'} company={company}>
       <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
       {payment.status === 'VOIDED' && <VoidedStamp>{text.voided}</VoidedStamp>}
       <VoucherHeading items={heading} />

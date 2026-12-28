@@ -2,9 +2,9 @@ import { getRouteApi } from '@tanstack/react-router';
 import { Flex, Table, type TableColumnsType, theme } from 'antd';
 import type { ReactNode } from 'react';
 
+import { CompanySignature } from '../components/CompanySignature';
 import { PrintedName, PrintedPage } from '../components/PrintedPage';
 import {
-  CompanyLetterhead,
   PrintedSourceDocument,
   PrintedTotals,
   VoidedStamp,
@@ -129,8 +129,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
     { label: text.totalLabel, amount: invoice.total },
   ];
   return (
-    <PrintedPage orientation="portrait">
-      <CompanyLetterhead company={company} />
+    <PrintedPage orientation="portrait" company={company}>
       <Flex justify="space-between" align="start" gap={token.marginLG}>
         <div style={{ flexShrink: 0 }}>
           <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{text.title}</h1>
@@ -188,13 +187,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
           <div style={{ whiteSpace: 'pre-line' }}>{company.payment_instructions}</div>
         </PrintedSection>
       )}
-      <Flex justify="end">
-        <PrintedSection id="printed-invoice-regards" title={text.regards}>
-          {/* Room for the signature and stamp. */}
-          <div style={{ height: 80 }} />
-          <div style={{ fontWeight: token.fontWeightStrong }}>{company.legal_name}</div>
-        </PrintedSection>
-      </Flex>
+      <CompanySignature company={company} date={invoice.invoice_date} />
     </PrintedPage>
   );
 }
