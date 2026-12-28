@@ -452,14 +452,14 @@ func TestAFiscalPeriodCannotCloseWhileASalesInvoiceDatedInItIsSubmitted(t *testi
 	ctx := context.Background()
 	b := newBooks(t)
 	invoiceDate := time.Date(2026, time.January, 20, 0, 0, 0, 0, time.UTC)
-	draft, err := b.Sales.CreateSalesInvoice(ctx, b.By(), sales.SalesInvoiceDraft{
+	draft, err := b.Sales.SalesInvoices().Create(ctx, b.By(), sales.SalesInvoiceDraft{
 		CustomerID: b.Customer.ID, InvoiceDate: invoiceDate, DueDate: invoiceDate.AddDate(0, 0, 30),
 		Lines: []sales.SalesInvoiceLineInput{{ItemID: b.Item.ID, Description: "Konsultasi", Quantity: amount("2"), UnitPrice: amount("500000")}},
 	})
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
-	if _, err := b.Sales.SubmitSalesInvoice(ctx, b.By(), draft.ID, int(draft.Version)); err != nil {
+	if _, err := b.Sales.SalesInvoices().Submit(ctx, b.By(), draft.ID, int(draft.Version)); err != nil {
 		t.Fatalf("submit sales invoice: %v", err)
 	}
 

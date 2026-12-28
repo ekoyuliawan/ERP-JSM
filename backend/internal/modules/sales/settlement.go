@@ -101,16 +101,17 @@ var customerPaymentsSettling = finance.SettlingPayments{
 	Settled: "sudah dilunasi", UndoFirst: "void penerimaannya lebih dulu",
 }
 
-// checkSalesInvoiceVoid refuses to void a Sales Invoice a POSTED Customer Payment settled or a POSTED
+// checkSalesInvoiceVoid refuses to void a Faktur Penjualan or Uang Muka Pelanggan, named label, that a
+// POSTED Customer Payment settled or a POSTED
 // Credit Note cancelled part of, or on a date before the Void of a payment that settled it or of a
 // Credit Note over it, one that took nothing off it included. The lifecycle holds the invoice FOR
 // UPDATE, which a payment or Credit Note posting waits for.
-func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
+func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, label string, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
 	reductions, err := invoiceReductions(ctx, q.WithTx(tx), uuid.Nil, id)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("sales invoice %s: %w", id, err)
 	}
-	violations := customerPaymentsSettling.VoidViolations("Faktur Penjualan", reductions[id], voidDate)
+	violations := customerPaymentsSettling.VoidViolations(label, reductions[id], voidDate)
 	var creditNotes []string
 	for _, r := range reductions[id] {
 		if r.Kind == creditNoteKind && r.VoidDate == nil {

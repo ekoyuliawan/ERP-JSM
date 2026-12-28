@@ -371,7 +371,7 @@ func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNo
 	j := finance.JournalRequest{Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
 	for i, l := range lines {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: l.RevenueAccountID, Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
 			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}

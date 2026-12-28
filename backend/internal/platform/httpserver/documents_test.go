@@ -176,6 +176,12 @@ var documentKinds = []documentKind{
 		},
 	},
 	{
+		name: "Uang Muka Pelanggan", client: customerDeposits, fromField: "invoice_date_from", toField: "invoice_date_to",
+		draft: func(t *testing.T, w world) map[string]any {
+			return w.customerDepositBody("2026-03-15", "1000", nil)
+		},
+	},
+	{
 		name: "Tagihan Vendor", client: apBills, fromField: "posting_date_from", toField: "posting_date_to",
 		draft: func(t *testing.T, w world) map[string]any {
 			return apBillBody(w.pkpVendor(t), "INV-1", "2026-03-15", "2026-03-15", apLine(w.salaries, "Jasa", "1", "1000", nil))

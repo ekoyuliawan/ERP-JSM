@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,11 @@ type HeldMapping struct {
 	Label string
 	// ControlAccount marks a mapping only its own documents may post to (ADR 0013).
 	ControlAccount bool
+}
+
+// mappedTo says the Account Mapping code points at the Account.
+func (h AccountHolding) mappedTo(code AccountMappingCode) bool {
+	return slices.ContainsFunc(h.Mappings, func(m HeldMapping) bool { return m.Code == code })
 }
 
 type accountMappingRow struct {

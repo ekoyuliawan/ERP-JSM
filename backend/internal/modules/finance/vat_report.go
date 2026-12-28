@@ -26,6 +26,8 @@ const (
 	VATCreditNote    VATDocumentKind = "CREDIT_NOTE"
 	VATAPBill        VATDocumentKind = "AP_BILL"
 	VATVendorDeposit VATDocumentKind = "VENDOR_DEPOSIT"
+	// VATCustomerDeposit is a Uang Muka Pelanggan, PPN Keluaran.
+	VATCustomerDeposit VATDocumentKind = "CUSTOMER_DEPOSIT"
 )
 
 // input says the PPN of the kind is PPN Masukan.
@@ -50,6 +52,9 @@ type VATDocument struct {
 	TaxInvoiceNumber string
 	TaxInvoiceDate   *time.Time
 	VoidDate         *time.Time
+	// ReceivedDate is the date the first money for a Uang Muka Pelanggan came in, nil while none has;
+	// no other kind has one.
+	ReceivedDate *time.Time
 	// Counted is what counts: PPN Keluaran, or the PPN Masukan that can be credited. A Nota
 	// Kredit's is positive. Net of the Uang Muka Vendor a bill deducted, so it may be negative.
 	Counted VATAmounts
@@ -116,6 +121,9 @@ type VATReport struct {
 	Output      VATSection
 	CreditNotes VATSection
 	Input       VATSection
+	// OutputNotReceived are the Uang Muka Pelanggan booked in the month with neither a Faktur Pajak nor
+	// money for them, shown but not summed.
+	OutputNotReceived VATSection
 	// InputWithoutTaxInvoice and InputNotCreditable are shown but not summed.
 	InputWithoutTaxInvoice VATSection
 	InputNotCreditable     VATSection
@@ -143,13 +151,19 @@ func monthsBetween(from, to time.Time) int {
 }
 
 // claimMonth is the Masa Pajak d counts in, false when it counts in none yet: a PPN Masukan needs its
-// Faktur Pajak, and takes the later of its Masa Pajak and that of the booking. A negative one takes
+// Faktur Pajak, and takes the later of its Masa Pajak and that of the booking. A Uang Muka Pelanggan is
+// owed on its Faktur Pajak or, without one, on the first money received for it. A negative one takes
 // back what was claimed for a Uang Muka Vendor, in the month of the booking, with no Faktur Pajak.
 func (d VATDocument) claimMonth() (time.Time, bool) {
 	booked := monthOf(d.Date)
 	switch {
 	case d.Kind == VATCreditNote, d.Kind.input() && d.Counted.PPN.IsNegative():
 		return booked, true
+	case d.Kind == VATCustomerDeposit && d.TaxInvoiceDate == nil:
+		if d.ReceivedDate == nil {
+			return booked, false
+		}
+		return monthOf(*d.ReceivedDate), true
 	case d.TaxInvoiceDate == nil:
 		return booked, !d.Kind.input()
 	case !d.Kind.input():
@@ -183,7 +197,7 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 				if d.VoidDate.After(report.Masa.To) {
 					report.VoidedLater = append(report.VoidedLater, VATRow{VATDocument: d, Amounts: d.Counted, LateCredit: late})
 				}
-			case d.Kind == VATSalesInvoice:
+			case d.Kind == VATSalesInvoice, d.Kind == VATCustomerDeposit:
 				report.Output.add(d, d.Counted, late)
 			case d.Kind == VATCreditNote:
 				report.CreditNotes.add(d, d.Counted, late)
@@ -195,7 +209,11 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 			continue
 		}
 		if !ok && !d.Counted.PPN.IsZero() {
-			report.InputWithoutTaxInvoice.add(d, d.Counted, false)
+			if d.Kind == VATCustomerDeposit {
+				report.OutputNotReceived.add(d, d.Counted, false)
+			} else {
+				report.InputWithoutTaxInvoice.add(d, d.Counted, false)
+			}
 		}
 		if !d.NotCreditable.PPN.IsZero() {
 			report.InputNotCreditable.add(d, d.NotCreditable, false)

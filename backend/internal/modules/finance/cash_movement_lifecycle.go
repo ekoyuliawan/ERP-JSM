@@ -97,7 +97,7 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 	for i, l := range lines {
 		ids[i] = l.AccountID
 	}
-	owners, err := s.cashAccountOwners(ctx, tx, ids)
+	holdings, err := s.LockAccountHoldings(ctx, tx, ids)
 	if err != nil {
 		return DocumentCheck{}, err
 	}
@@ -109,10 +109,16 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 	for i, l := range lines {
 		side := JournalSide(l.Side)
 		sides[i] = sideAmount{Side: side, Amount: l.Amount}
-		if owner, owned := owners[l.AccountID]; owned {
+		switch held := holdings[l.AccountID]; {
+		case held.CashAccountCode != "":
 			violations = append(violations, PostingViolation{
 				Field:   LineField(i, "account_id"),
-				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.AccountCode, owner),
+				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.AccountCode, held.CashAccountCode),
+			})
+		case held.mappedTo(AccountMappingSalesDeposit):
+			violations = append(violations, PostingViolation{
+				Field:   LineField(i, "account_id"),
+				Message: fmt.Sprintf("Akun %s dipetakan ke Uang Muka Penjualan; uang muka ditagih lewat Uang Muka Pelanggan dan diterima lewat Penerimaan Pelanggan", l.AccountCode),
 			})
 		}
 		request.Lines = append(request.Lines, JournalRequestLine{

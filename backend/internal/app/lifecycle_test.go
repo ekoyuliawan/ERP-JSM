@@ -130,7 +130,7 @@ func (doc sourceDocument) read(t *testing.T, in instance, id uuid.UUID) document
 	return state
 }
 
-var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer, customerPayment, creditNote, customerRefund, apBill, vendorPayment, openingPayable, vendorDeposit}
+var sourceDocuments = []sourceDocument{manualJournal, salesInvoice, openingReceivable, cashDisbursement, cashReceipt, cashTransfer, customerPayment, creditNote, customerRefund, apBill, vendorPayment, openingPayable, vendorDeposit, customerDeposit}
 
 var salesInvoice = sourceDocument{
 	name:         "Faktur Penjualan",
@@ -142,7 +142,7 @@ var salesInvoice = sourceDocument{
 		t.Helper()
 		draft := in.invoiceDraft(date, decimal.NewFromInt(1))
 		draft.Lines[0].CostCenterID = &in.CostCenter.ID
-		invoice, err := in.Sales.CreateSalesInvoice(context.Background(), in.By(), draft)
+		invoice, err := in.Sales.SalesInvoices().Create(context.Background(), in.By(), draft)
 		if err != nil {
 			t.Fatalf("create sales invoice: %v", err)
 		}
@@ -150,19 +150,19 @@ var salesInvoice = sourceDocument{
 	},
 	dateField: "invoice_date",
 	find: func(in instance, id uuid.UUID) (documentState, error) {
-		invoice, err := in.Sales.SalesInvoice(context.Background(), id)
+		invoice, err := in.Sales.SalesInvoices().Get(context.Background(), id)
 		return salesInvoiceState(invoice), err
 	},
 	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
-		invoice, err := in.Sales.SalesInvoice(context.Background(), id)
+		invoice, err := in.Sales.SalesInvoices().Get(context.Background(), id)
 		return invoice.Trail, err
 	},
 	edit: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
+		_, err := in.Sales.SalesInvoices().Update(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(2)), version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Sales.UpdateSalesInvoice(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
+		_, err := in.Sales.SalesInvoices().Update(context.Background(), in.By(), id, in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -182,6 +182,56 @@ var salesInvoice = sourceDocument{
 		in.setActive(t, in.Revenue, false)
 		in.retireCostCenter(t)
 	},
+}
+
+var customerDeposit = sourceDocument{
+	name:         "Uang Muka Pelanggan",
+	kind:         sales.JournalSourceCustomerDeposit,
+	numberPrefix: "UMP",
+	notFound:     sales.ErrCustomerDepositNotFound,
+	table:        "sls_sales_invoices",
+	newDraft: func(t *testing.T, in instance, date time.Time) documentState {
+		t.Helper()
+		deposit, err := in.Sales.CustomerDeposits().Create(context.Background(), in.By(), in.depositDraft(date, decimal.NewFromInt(1000)))
+		if err != nil {
+			t.Fatalf("create customer deposit: %v", err)
+		}
+		return salesInvoiceState(deposit)
+	},
+	dateField: "invoice_date",
+	find: func(in instance, id uuid.UUID) (documentState, error) {
+		deposit, err := in.Sales.CustomerDeposits().Get(context.Background(), id)
+		return salesInvoiceState(deposit), err
+	},
+	trail: func(in instance, id uuid.UUID) (finance.DocumentTrail, error) {
+		deposit, err := in.Sales.CustomerDeposits().Get(context.Background(), id)
+		return deposit.Trail, err
+	},
+	edit: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Sales.CustomerDeposits().Update(context.Background(), in.By(), id, in.depositDraft(date(time.March, 15), decimal.NewFromInt(2000)), version)
+		return err
+	},
+	editInvalid: func(in instance, id uuid.UUID, version int) error {
+		_, err := in.Sales.CustomerDeposits().Update(context.Background(), in.By(), id, in.depositDraft(date(time.March, 15), decimal.NewFromInt(-1)), version)
+		return err
+	},
+	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
+		t.Helper()
+		customer := in.setCustomerActive(t, in.Customer, false)
+		return []string{"customer_id "}, func(t *testing.T) { in.setCustomerActive(t, customer, true) }
+	},
+	retire: func(t *testing.T, in instance) {
+		t.Helper()
+		in.setCustomerActive(t, in.Customer, false)
+	},
+}
+
+// depositDraft is a Uang Muka Pelanggan of amount dated date, without PPN: one line with no Item.
+func (in instance) depositDraft(date time.Time, amount decimal.Decimal) sales.SalesInvoiceDraft {
+	return sales.SalesInvoiceDraft{
+		CustomerID: in.Customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
+		Lines: []sales.SalesInvoiceLineInput{{Description: "Uang muka jasa", Quantity: decimal.NewFromInt(1), UnitPrice: amount}},
+	}
 }
 
 // invoiceDraft is a Sales Invoice dated date for quantity hours of the Item at 1.000, without PPN.

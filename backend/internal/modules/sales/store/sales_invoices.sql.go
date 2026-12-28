@@ -30,21 +30,22 @@ func (q *Queries) CopyRevenueAccountsToInvoiceLines(ctx context.Context, salesIn
 const countSalesInvoices = `-- name: CountSalesInvoices :one
 SELECT count(*)
 FROM sls_sales_invoices i
-WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
-  AND ($2::text IS NULL OR i.status = $2::text)
-  AND ($3::date IS NULL OR i.invoice_date >= $3::date)
-  AND ($4::date IS NULL OR i.invoice_date <= $4::date)
-  AND ($5::date IS NULL OR i.due_date >= $5::date)
-  AND ($6::date IS NULL OR i.due_date <= $6::date)
+WHERE i.kind = $1
+  AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
+  AND ($3::text IS NULL OR i.status = $3::text)
+  AND ($4::date IS NULL OR i.invoice_date >= $4::date)
+  AND ($5::date IS NULL OR i.invoice_date <= $5::date)
+  AND ($6::date IS NULL OR i.due_date >= $6::date)
+  AND ($7::date IS NULL OR i.due_date <= $7::date)
   -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
   -- that still wait for theirs.
-  AND ($7::boolean IS NULL
-       OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
+  AND ($8::boolean IS NULL
+       OR ($8::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $8::boolean AND i.tax_invoice_number IS NULL
            AND i.status = 'POSTED' AND i.total_ppn > 0))
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
-  AND ($8::text IS NULL
-       OR (i.status = 'POSTED' AND $8::text = (
+  AND ($9::text IS NULL
+       OR (i.status = 'POSTED' AND $9::text = (
            SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
@@ -53,6 +54,7 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
 `
 
 type CountSalesInvoicesParams struct {
+	Kind               string
 	CustomerID         *uuid.UUID
 	Status             *string
 	InvoiceDateFrom    *time.Time
@@ -65,6 +67,7 @@ type CountSalesInvoicesParams struct {
 
 func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoicesParams) (int64, error) {
 	row := q.db.QueryRow(ctx, countSalesInvoices,
+		arg.Kind,
 		arg.CustomerID,
 		arg.Status,
 		arg.InvoiceDateFrom,
@@ -82,17 +85,18 @@ func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoices
 const countSubmittedSalesInvoices = `-- name: CountSubmittedSalesInvoices :one
 SELECT count(*)
 FROM sls_sales_invoices
-WHERE status = 'SUBMITTED' AND invoice_date BETWEEN $1 AND $2
+WHERE kind = $1 AND status = 'SUBMITTED' AND invoice_date BETWEEN $2 AND $3
 `
 
 type CountSubmittedSalesInvoicesParams struct {
+	Kind     string
 	FromDate time.Time
 	ToDate   time.Time
 }
 
 // A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
 func (q *Queries) CountSubmittedSalesInvoices(ctx context.Context, arg CountSubmittedSalesInvoicesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSubmittedSalesInvoices, arg.FromDate, arg.ToDate)
+	row := q.db.QueryRow(ctx, countSubmittedSalesInvoices, arg.Kind, arg.FromDate, arg.ToDate)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -100,17 +104,18 @@ func (q *Queries) CountSubmittedSalesInvoices(ctx context.Context, arg CountSubm
 
 const deleteSalesInvoice = `-- name: DeleteSalesInvoice :execrows
 DELETE FROM sls_sales_invoices
-WHERE id = $1 AND version = $2 AND status = 'DRAFT'
+WHERE id = $1 AND kind = $2 AND version = $3 AND status = 'DRAFT'
 `
 
 type DeleteSalesInvoiceParams struct {
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
 // Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
 func (q *Queries) DeleteSalesInvoice(ctx context.Context, arg DeleteSalesInvoiceParams) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteSalesInvoice, arg.ID, arg.Version)
+	result, err := q.db.Exec(ctx, deleteSalesInvoice, arg.ID, arg.Kind, arg.Version)
 	if err != nil {
 		return 0, err
 	}
@@ -140,7 +145,7 @@ UPDATE sls_sales_invoices SET
     term_discount_percent  = $7::numeric,
     term_discount_days     = $8::integer,
     due_date               = invoice_date + $6::integer
-WHERE id = $9 AND status = 'DRAFT'
+WHERE id = $9 AND kind = $10 AND status = 'DRAFT'
 `
 
 type FreezeBilledCustomerParams struct {
@@ -153,6 +158,7 @@ type FreezeBilledCustomerParams struct {
 	TermDiscountPercent decimal.NullDecimal
 	TermDiscountDays    pgtype.Int4
 	ID                  uuid.UUID
+	Kind                string
 }
 
 // The Customer and its Payment Term are frozen on a DRAFT being submitted as they are now
@@ -169,6 +175,7 @@ func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCust
 		arg.TermDiscountPercent,
 		arg.TermDiscountDays,
 		arg.ID,
+		arg.Kind,
 	)
 	return err
 }
@@ -187,8 +194,13 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
-WHERE i.id = $1
+WHERE i.id = $1 AND i.kind = $2
 `
+
+type GetSalesInvoiceParams struct {
+	ID   uuid.UUID
+	Kind string
+}
 
 type GetSalesInvoiceRow struct {
 	ID                         uuid.UUID
@@ -237,8 +249,8 @@ type GetSalesInvoiceRow struct {
 	TaxInvoiceRecordedByUserID *uuid.UUID
 }
 
-func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesInvoiceRow, error) {
-	row := q.db.QueryRow(ctx, getSalesInvoice, id)
+func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams) (GetSalesInvoiceRow, error) {
+	row := q.db.QueryRow(ctx, getSalesInvoice, arg.ID, arg.Kind)
 	var i GetSalesInvoiceRow
 	err := row.Scan(
 		&i.ID,
@@ -290,18 +302,19 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, id uuid.UUID) (GetSalesIn
 }
 
 const insertSalesInvoice = `-- name: InsertSalesInvoice :one
-INSERT INTO sls_sales_invoices (draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
+INSERT INTO sls_sales_invoices (kind, draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
                                 currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
                                 created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8::numeric,
-        $9::numeric, $10::numeric,
-        $11::numeric, $12::numeric,
-        $13, $14, $13, $14)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9::numeric,
+        $10::numeric, $11::numeric,
+        $12::numeric, $13::numeric,
+        $14, $15, $14, $15)
 RETURNING id
 `
 
 type InsertSalesInvoiceParams struct {
+	Kind              string
 	DraftCode         string
 	CustomerID        uuid.UUID
 	InvoiceDate       time.Time
@@ -320,6 +333,7 @@ type InsertSalesInvoiceParams struct {
 
 func (q *Queries) InsertSalesInvoice(ctx context.Context, arg InsertSalesInvoiceParams) (uuid.UUID, error) {
 	row := q.db.QueryRow(ctx, insertSalesInvoice,
+		arg.Kind,
 		arg.DraftCode,
 		arg.CustomerID,
 		arg.InvoiceDate,
@@ -352,7 +366,7 @@ VALUES ($1, $2, $3, $4, $5::numeric, $6,
 type InsertSalesInvoiceLineParams struct {
 	SalesInvoiceID   uuid.UUID
 	LineNo           int32
-	ItemID           uuid.UUID
+	ItemID           *uuid.UUID
 	Description      string
 	Quantity         decimal.Decimal
 	Unit             string
@@ -361,7 +375,7 @@ type InsertSalesInvoiceLineParams struct {
 	TaxCodeID        *uuid.UUID
 	DppAmount        decimal.Decimal
 	PpnAmount        decimal.Decimal
-	RevenueAccountID uuid.UUID
+	RevenueAccountID *uuid.UUID
 	CostCenterID     *uuid.UUID
 }
 
@@ -439,7 +453,7 @@ ORDER BY line_no
 type ListSalesInvoiceLinesRow struct {
 	SalesInvoiceID   uuid.UUID
 	LineNo           int32
-	ItemID           uuid.UUID
+	ItemID           *uuid.UUID
 	Description      string
 	Quantity         decimal.Decimal
 	Unit             string
@@ -448,7 +462,7 @@ type ListSalesInvoiceLinesRow struct {
 	TaxCodeID        *uuid.UUID
 	DppAmount        decimal.Decimal
 	PpnAmount        decimal.Decimal
-	RevenueAccountID uuid.UUID
+	RevenueAccountID *uuid.UUID
 	CostCenterID     *uuid.UUID
 }
 
@@ -499,31 +513,33 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
                WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
-WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
-  AND ($2::text IS NULL OR i.status = $2::text)
-  AND ($3::date IS NULL OR i.invoice_date >= $3::date)
-  AND ($4::date IS NULL OR i.invoice_date <= $4::date)
-  AND ($5::date IS NULL OR i.due_date >= $5::date)
-  AND ($6::date IS NULL OR i.due_date <= $6::date)
+WHERE i.kind = $1
+  AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
+  AND ($3::text IS NULL OR i.status = $3::text)
+  AND ($4::date IS NULL OR i.invoice_date >= $4::date)
+  AND ($5::date IS NULL OR i.invoice_date <= $5::date)
+  AND ($6::date IS NULL OR i.due_date >= $6::date)
+  AND ($7::date IS NULL OR i.due_date <= $7::date)
   -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
   -- that still wait for theirs.
-  AND ($7::boolean IS NULL
-       OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
+  AND ($8::boolean IS NULL
+       OR ($8::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $8::boolean AND i.tax_invoice_number IS NULL
            AND i.status = 'POSTED' AND i.total_ppn > 0))
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
-  AND ($8::text IS NULL
-       OR (i.status = 'POSTED' AND $8::text = (
+  AND ($9::text IS NULL
+       OR (i.status = 'POSTED' AND $9::text = (
            SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
            FROM sls_invoice_reductions r
            WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
 ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $10::integer OFFSET $9::bigint
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListSalesInvoicesParams struct {
+	Kind               string
 	CustomerID         *uuid.UUID
 	Status             *string
 	InvoiceDateFrom    *time.Time
@@ -556,6 +572,7 @@ type ListSalesInvoicesRow struct {
 
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listSalesInvoices,
+		arg.Kind,
 		arg.CustomerID,
 		arg.Status,
 		arg.InvoiceDateFrom,
@@ -604,9 +621,14 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
 SELECT status, version, journal_entry_id, tax_invoice_number
 FROM sls_sales_invoices
-WHERE id = $1
+WHERE id = $1 AND kind = $2
 FOR UPDATE
 `
+
+type LockSalesInvoiceParams struct {
+	ID   uuid.UUID
+	Kind string
+}
 
 type LockSalesInvoiceRow struct {
 	Status           string
@@ -615,8 +637,8 @@ type LockSalesInvoiceRow struct {
 	TaxInvoiceNumber *string
 }
 
-func (q *Queries) LockSalesInvoice(ctx context.Context, id uuid.UUID) (LockSalesInvoiceRow, error) {
-	row := q.db.QueryRow(ctx, lockSalesInvoice, id)
+func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoiceParams) (LockSalesInvoiceRow, error) {
+	row := q.db.QueryRow(ctx, lockSalesInvoice, arg.ID, arg.Kind)
 	var i LockSalesInvoiceRow
 	err := row.Scan(
 		&i.Status,
@@ -627,10 +649,24 @@ func (q *Queries) LockSalesInvoice(ctx context.Context, id uuid.UUID) (LockSales
 	return i, err
 }
 
+const nextCustomerDepositDraftNumber = `-- name: NextCustomerDepositDraftNumber :one
+SELECT nextval('sls_customer_deposit_draft_seq')::bigint
+`
+
+func (q *Queries) NextCustomerDepositDraftNumber(ctx context.Context) (int64, error) {
+	row := q.db.QueryRow(ctx, nextCustomerDepositDraftNumber)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const nextSalesInvoiceDraftNumber = `-- name: NextSalesInvoiceDraftNumber :one
+
 SELECT nextval('sls_sales_invoice_draft_seq')::bigint
 `
 
+// A Faktur Penjualan and a Uang Muka Pelanggan share these tables, told apart by kind (ADR 0023): every
+// query on a header names the kind, and lines are reached only through a header read that way.
 func (q *Queries) NextSalesInvoiceDraftNumber(ctx context.Context) (int64, error) {
 	row := q.db.QueryRow(ctx, nextSalesInvoiceDraftNumber)
 	var column_1 int64
@@ -648,7 +684,7 @@ UPDATE sls_sales_invoices SET
     updated_at         = $3::timestamptz,
     updated_by_user_id = $4::uuid,
     version            = version + 1
-WHERE id = $5 AND version = $6 AND status = 'SUBMITTED'
+WHERE id = $5 AND kind = $6 AND version = $7 AND status = 'SUBMITTED'
 `
 
 type PostSalesInvoiceParams struct {
@@ -657,6 +693,7 @@ type PostSalesInvoiceParams struct {
 	Now            time.Time
 	By             uuid.UUID
 	ID             uuid.UUID
+	Kind           string
 	Version        int32
 }
 
@@ -668,6 +705,7 @@ func (q *Queries) PostSalesInvoice(ctx context.Context, arg PostSalesInvoicePara
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -682,7 +720,7 @@ UPDATE sls_sales_invoices SET
     tax_invoice_date                = $2::date,
     tax_invoice_recorded_at         = $3::timestamptz,
     tax_invoice_recorded_by_user_id = $4::uuid
-WHERE id = $5 AND status = 'POSTED'
+WHERE id = $5 AND kind = $6 AND status = 'POSTED'
 `
 
 type RecordTaxInvoiceParams struct {
@@ -691,6 +729,7 @@ type RecordTaxInvoiceParams struct {
 	Now    time.Time
 	By     uuid.UUID
 	ID     uuid.UUID
+	Kind   string
 }
 
 // The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
@@ -701,6 +740,7 @@ func (q *Queries) RecordTaxInvoice(ctx context.Context, arg RecordTaxInvoicePara
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 	)
 	if err != nil {
 		return 0, err
@@ -724,13 +764,14 @@ UPDATE sls_sales_invoices SET
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnSalesInvoiceToDraftParams struct {
 	Now     time.Time
 	By      uuid.UUID
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
@@ -740,12 +781,30 @@ func (q *Queries) ReturnSalesInvoiceToDraft(ctx context.Context, arg ReturnSales
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setCustomerDepositAccount = `-- name: SetCustomerDepositAccount :exec
+UPDATE sls_sales_invoices SET deposit_account_id = $1::uuid
+WHERE id = $2 AND kind = 'CUSTOMER_DEPOSIT'
+`
+
+type SetCustomerDepositAccountParams struct {
+	DepositAccountID uuid.UUID
+	ID               uuid.UUID
+}
+
+// The Account a Uang Muka Pelanggan credited when posted, which a deduction of it debits even after
+// SALES_DEPOSIT is remapped.
+func (q *Queries) SetCustomerDepositAccount(ctx context.Context, arg SetCustomerDepositAccountParams) error {
+	_, err := q.db.Exec(ctx, setCustomerDepositAccount, arg.DepositAccountID, arg.ID)
+	return err
 }
 
 const submitSalesInvoice = `-- name: SubmitSalesInvoice :execrows
@@ -756,13 +815,14 @@ UPDATE sls_sales_invoices SET
     updated_at           = $1::timestamptz,
     updated_by_user_id   = $2::uuid,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'DRAFT'
+WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'DRAFT'
 `
 
 type SubmitSalesInvoiceParams struct {
 	Now     time.Time
 	By      uuid.UUID
 	ID      uuid.UUID
+	Kind    string
 	Version int32
 }
 
@@ -771,6 +831,7 @@ func (q *Queries) SubmitSalesInvoice(ctx context.Context, arg SubmitSalesInvoice
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -793,7 +854,7 @@ UPDATE sls_sales_invoices SET
     updated_at         = $10,
     updated_by_user_id = $11,
     version            = version + 1
-WHERE id = $12 AND version = $13 AND status = 'DRAFT'
+WHERE id = $12 AND kind = $13 AND version = $14 AND status = 'DRAFT'
 `
 
 type UpdateSalesInvoiceParams struct {
@@ -809,6 +870,7 @@ type UpdateSalesInvoiceParams struct {
 	Now               time.Time
 	By                uuid.UUID
 	ID                uuid.UUID
+	Kind              string
 	Version           int32
 }
 
@@ -826,6 +888,7 @@ func (q *Queries) UpdateSalesInvoice(ctx context.Context, arg UpdateSalesInvoice
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {
@@ -845,7 +908,7 @@ UPDATE sls_sales_invoices SET
     updated_at                = $4::timestamptz,
     updated_by_user_id        = $5::uuid,
     version                   = version + 1
-WHERE id = $6 AND version = $7 AND status = 'POSTED'
+WHERE id = $6 AND kind = $7 AND version = $8 AND status = 'POSTED'
 `
 
 type VoidSalesInvoiceParams struct {
@@ -855,6 +918,7 @@ type VoidSalesInvoiceParams struct {
 	Now                    time.Time
 	By                     uuid.UUID
 	ID                     uuid.UUID
+	Kind                   string
 	Version                int32
 }
 
@@ -867,6 +931,7 @@ func (q *Queries) VoidSalesInvoice(ctx context.Context, arg VoidSalesInvoicePara
 		arg.Now,
 		arg.By,
 		arg.ID,
+		arg.Kind,
 		arg.Version,
 	)
 	if err != nil {

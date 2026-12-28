@@ -261,7 +261,7 @@ func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhil
 				free.UnitPrice = decimal.Zero
 				free.CostCenterID = &in.CostCenter.ID
 				draft.Lines = append(draft.Lines, free)
-				invoice, err := in.Sales.CreateSalesInvoice(ctx, in.By(), draft)
+				invoice, err := in.Sales.SalesInvoices().Create(ctx, in.By(), draft)
 				if err != nil {
 					t.Fatalf("create sales invoice: %v", err)
 				}

@@ -48,6 +48,9 @@ const (
 	// AccountMappingPurchaseDeposit is Uang Muka Pembelian, the Account a Uang Muka Vendor debits with
 	// what it pays ahead.
 	AccountMappingPurchaseDeposit AccountMappingCode = "PURCHASE_DEPOSIT"
+	// AccountMappingSalesDeposit is Uang Muka Penjualan, the Account a Uang Muka Pelanggan credits with
+	// what is billed ahead.
+	AccountMappingSalesDeposit AccountMappingCode = "SALES_DEPOSIT"
 )
 
 // mappableAccount is what an event code demands of the Account mapped to it: an active
@@ -124,6 +127,10 @@ var accountMappingCodes = []struct {
 	{AccountMappingPurchaseDeposit, "Uang Muka Pembelian", mappableAccount{
 		accountTypes: []AccountType{AccountTypeAsset}, costCenterFree: true,
 		requirement: "harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
+	}},
+	{AccountMappingSalesDeposit, "Uang Muka Penjualan", mappableAccount{
+		accountTypes: []AccountType{AccountTypeLiability}, costCenterFree: true,
+		requirement: "harus Akun Detail aktif bertipe Liabilitas yang tidak mewajibkan Pusat Biaya",
 	}},
 }
 

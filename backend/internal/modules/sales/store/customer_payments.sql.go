@@ -131,23 +131,28 @@ func (q *Queries) ExistingOldInvoiceIDs(ctx context.Context, ids []uuid.UUID) ([
 }
 
 const existingSalesInvoiceIDs = `-- name: ExistingSalesInvoiceIDs :many
-SELECT id FROM sls_sales_invoices WHERE id = ANY($1::uuid[])
+SELECT id, kind FROM sls_sales_invoices WHERE id = ANY($1::uuid[])
 `
 
-// Which of the ids are Sales Invoices, whatever their status.
-func (q *Queries) ExistingSalesInvoiceIDs(ctx context.Context, ids []uuid.UUID) ([]uuid.UUID, error) {
+type ExistingSalesInvoiceIDsRow struct {
+	ID   uuid.UUID
+	Kind string
+}
+
+// Which of the ids are Sales Invoices or Uang Muka Pelanggan, each with its kind, whatever its status.
+func (q *Queries) ExistingSalesInvoiceIDs(ctx context.Context, ids []uuid.UUID) ([]ExistingSalesInvoiceIDsRow, error) {
 	rows, err := q.db.Query(ctx, existingSalesInvoiceIDs, ids)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []uuid.UUID
+	var items []ExistingSalesInvoiceIDsRow
 	for rows.Next() {
-		var id uuid.UUID
-		if err := rows.Scan(&id); err != nil {
+		var i ExistingSalesInvoiceIDsRow
+		if err := rows.Scan(&i.ID, &i.Kind); err != nil {
 			return nil, err
 		}
-		items = append(items, id)
+		items = append(items, i)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -572,7 +577,8 @@ SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.di
        (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled,
        COALESCE(i.number, l.invoice_number, '')::text AS invoice_number,
        COALESCE(i.invoice_date, l.invoice_date)::date AS invoice_date,
-       COALESCE(i.due_date, l.due_date)::date AS due_date
+       COALESCE(i.due_date, l.due_date)::date AS due_date,
+       COALESCE(i.kind, 'OPENING_RECEIVABLE')::text AS invoice_kind
 FROM sls_customer_payment_allocations a
 LEFT JOIN sls_sales_invoices i ON i.id = a.sales_invoice_id
 LEFT JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
@@ -592,6 +598,7 @@ type ListCustomerPaymentAllocationsRow struct {
 	InvoiceNumber           string
 	InvoiceDate             time.Time
 	DueDate                 time.Time
+	InvoiceKind             string
 }
 
 // Each allocation with the invoice it settles, whichever kind, as the invoice names itself: a Sales
@@ -617,6 +624,7 @@ func (q *Queries) ListCustomerPaymentAllocations(ctx context.Context, customerPa
 			&i.InvoiceNumber,
 			&i.InvoiceDate,
 			&i.DueDate,
+			&i.InvoiceKind,
 		); err != nil {
 			return nil, err
 		}
@@ -712,7 +720,7 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 
 const listOpenInvoices = `-- name: ListOpenInvoices :many
 SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, withheld, term_discount_percent, term_discount_days FROM (
-    SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
+    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
            (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
@@ -1000,7 +1008,7 @@ func (q *Queries) LockPostedPayments(ctx context.Context, ids []uuid.UUID) error
 }
 
 const lockSalesInvoicesToSettle = `-- name: LockSalesInvoicesToSettle :many
-SELECT id, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
+SELECT id, kind, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -1009,6 +1017,7 @@ FOR NO KEY UPDATE
 
 type LockSalesInvoicesToSettleRow struct {
 	ID               uuid.UUID
+	Kind             string
 	Number           *string
 	Status           string
 	CustomerID       uuid.UUID
@@ -1033,6 +1042,7 @@ func (q *Queries) LockSalesInvoicesToSettle(ctx context.Context, ids []uuid.UUID
 		var i LockSalesInvoicesToSettleRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.Number,
 			&i.Status,
 			&i.CustomerID,

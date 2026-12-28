@@ -31,92 +31,101 @@ type BilledCustomer struct {
 // the source of every Journal Entry it posts.
 const JournalSourceSalesInvoice finance.JournalSourceType = "SALES_INVOICE"
 
-func invoiceRef(id uuid.UUID, version int) finance.DocumentRef {
-	return finance.DocumentRef{Type: JournalSourceSalesInvoice, ID: id, Version: version}
-}
-
-// invoiceAfter is the invoice id read again once the action that answered err committed, or err.
-func (s *service) invoiceAfter(ctx context.Context, id uuid.UUID, err error) (SalesInvoice, error) {
+// after is the document id read again once the action that answered err committed, or err.
+func (s invoiceDocuments) after(ctx context.Context, id uuid.UUID, err error) (SalesInvoice, error) {
 	if err != nil {
 		return SalesInvoice{}, err
 	}
-	return s.SalesInvoice(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.invoiceAfter(ctx, id, s.finance.SubmitDocument(ctx, by, invoiceRef(id, version)))
+func (s invoiceDocuments) Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
+	return s.after(ctx, id, s.finance.SubmitDocument(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.invoiceAfter(ctx, id, s.finance.PostDocument(ctx, by, invoiceRef(id, version)))
+func (s invoiceDocuments) Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
+	return s.after(ctx, id, s.finance.PostDocument(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error) {
-	return s.invoiceAfter(ctx, id, s.finance.VoidDocument(ctx, by, invoiceRef(id, version), void))
+func (s invoiceDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error) {
+	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
 }
 
-func (s *service) ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.invoiceAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, invoiceRef(id, version)))
+func (s invoiceDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
+	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version)))
 }
 
-func (s *service) DeleteSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
-	return s.finance.DeleteDraft(ctx, by, invoiceRef(id, version))
+func (s invoiceDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
+	return s.finance.DeleteDraft(ctx, by, s.doc.ref(id, version))
 }
 
 // SalesInvoiceDocument is the Sales Invoice as a Source Document of the finance lifecycle (ADR
 // 0015). It needs only the pool and core, so the composition root hands it to finance.New, which
 // gives it finance to lock the Tax Codes an invoice names.
 func SalesInvoiceDocument(pool *pgxpool.Pool, coreService core.Service) finance.DocumentAdapter {
+	return invoiceAdapter(pool, coreService, salesInvoiceDocument)
+}
+
+// CustomerDepositDocument is the Uang Muka Pelanggan as a Source Document, run as the Sales Invoice is.
+func CustomerDepositDocument(pool *pgxpool.Pool, coreService core.Service) finance.DocumentAdapter {
+	return invoiceAdapter(pool, coreService, customerDepositDocument)
+}
+
+func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument) finance.DocumentAdapter {
+	kind := doc.kind()
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
-		checker := invoiceChecker{q: q, core: coreService, finance: ledger}
+		checker := invoiceChecker{q: q, core: coreService, finance: ledger, doc: doc}
 		return finance.SourceDocument{
-			Type:  JournalSourceSalesInvoice,
-			Label: "Faktur Penjualan",
-			// The invoice alone posts receivables, so AR_TRADE always equals what Customers owe.
+			Type:  doc.source,
+			Label: doc.label,
+			// Receivables are posted by these documents and their payments alone, so AR_TRADE always equals
+			// what Customers owe.
 			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
-			Sequence:        core.DocumentTypeSalesInvoice,
-			ErrNotFound:     ErrSalesInvoiceNotFound,
+			Sequence:        doc.sequence,
+			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
-				row, err := q.WithTx(tx).LockSalesInvoice(ctx, id)
+				row, err := q.WithTx(tx).LockSalesInvoice(ctx, store.LockSalesInvoiceParams{ID: id, Kind: kind})
 				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
 			},
 			Check: checker.check,
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
-				return checkSalesInvoiceVoid(ctx, tx, q, id, void.Date)
+				return checkSalesInvoiceVoid(ctx, tx, q, doc.label, id, void.Date)
 			},
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+				return q.WithTx(tx).SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnSalesInvoiceToDraft(ctx, store.ReturnSalesInvoiceToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+				return q.WithTx(tx).ReturnSalesInvoiceToDraft(ctx, store.ReturnSalesInvoiceToDraftParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostSalesInvoice(ctx, store.PostSalesInvoiceParams{
-					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version,
 				})
 			},
 			MarkVoided: func(ctx context.Context, tx pgx.Tx, w finance.VoidedWrite) (int64, error) {
 				return q.WithTx(tx).VoidSalesInvoice(ctx, store.VoidSalesInvoiceParams{
 					VoidDate: w.VoidDate, VoidReason: w.Reason, ReversalJournalEntryID: w.ReversalID,
-					Now: w.At, By: w.By, ID: w.ID, Version: w.Version,
+					Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version,
 				})
 			},
 			Delete: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).DeleteSalesInvoice(ctx, store.DeleteSalesInvoiceParams{ID: w.ID, Version: w.Version})
+				return q.WithTx(tx).DeleteSalesInvoice(ctx, store.DeleteSalesInvoiceParams{ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			CountSubmitted: func(ctx context.Context, tx pgx.Tx, from, to time.Time) (int64, error) {
-				return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{FromDate: from, ToDate: to})
+				return q.WithTx(tx).CountSubmittedSalesInvoices(ctx, store.CountSubmittedSalesInvoicesParams{Kind: kind, FromDate: from, ToDate: to})
 			},
 		}
 	}
 }
 
-// invoiceChecker runs the Sales Invoice's own check for the lifecycle, with only what it needs.
+// invoiceChecker runs the own check of a Faktur Penjualan or Uang Muka Pelanggan for the lifecycle,
+// with only what it needs.
 type invoiceChecker struct {
 	q       *store.Queries
 	core    core.Service
 	finance finance.Service
+	doc     arDocument
 }
 
 // check builds the journal of the invoice id and names, inside tx, every violation the Posting
@@ -127,7 +136,7 @@ type invoiceChecker struct {
 // rejected submit rolls all of it back with tx.
 func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
-	header, err := q.GetSalesInvoice(ctx, id)
+	header, err := q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: id, Kind: c.doc.kind()})
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice: %w", err)
 	}
@@ -160,10 +169,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		if lines, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("read sales invoice lines: %w", err)
 		}
+		// A Uang Muka Pelanggan takes no early payment discount, so it freezes a plain Net N.
+		if c.doc.deposit {
+			term.Discount = nil
+		}
 		if err := q.FreezeBilledCustomer(ctx, store.FreezeBilledCustomerParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
 			CustomerAddress: customer.BillingAddress, TermID: term.ID, TermNetDays: term.NetDays,
-			TermDiscountPercent: discountPercentOf(term), TermDiscountDays: discountDaysOf(term), ID: id,
+			TermDiscountPercent: discountPercentOf(term), TermDiscountDays: discountDaysOf(term), ID: id, Kind: c.doc.kind(),
 		}); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("freeze billed customer: %w", err)
 		}
@@ -181,28 +194,53 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	// A draft saved before the tax was rounded to whole rupiah still stores cents; only a save prices it again.
 	if holdsUnroundedTax(lines, currency) {
-		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "DPP dan PPN faktur ini belum dibulatkan ke rupiah penuh; simpan ulang dari Draf"})
+		violations = append(violations, finance.PostingViolation{Field: c.doc.lineField(0, "lines"), Message: "DPP dan PPN " + c.doc.noun + " ini belum dibulatkan ke rupiah penuh; simpan ulang dari Draf"})
 	}
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
 	incomplete := false
 	switch {
 	case len(lines) == 0:
-		violations = append(violations, finance.PostingViolation{Field: "lines", Message: "faktur membutuhkan minimal satu baris"})
+		violations = append(violations, finance.PostingViolation{Field: "lines", Message: c.doc.noun + " membutuhkan minimal satu baris"})
+		incomplete = true
+	case c.doc.deposit && !totals.Total.IsPositive():
+		violations = append(violations, finance.PostingViolation{Field: "amount", Message: "harus lebih dari 0"})
 		incomplete = true
 	case !totals.Total.IsPositive():
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
-	return finance.DocumentCheck{
-		Journal:           invoiceJournal(header, lines, totals),
+	check := finance.DocumentCheck{
+		Journal:           invoiceJournal(c.doc, header, lines, totals),
 		Violations:        append(violations, inactive...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
 		Describe: func(number string) string {
-			return fmt.Sprintf("Faktur Penjualan %s - %s", number, db.TextOf(header.BilledName))
+			return fmt.Sprintf("%s %s - %s", c.doc.label, number, db.TextOf(header.BilledName))
 		},
-	}, nil
+	}
+	if c.doc.deposit && stage == finance.CheckPost {
+		check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+			return c.keepDepositAccount(ctx, tx, id)
+		}
+	}
+	return check, nil
+}
+
+// keepDepositAccount records which Account the Uang Muka Pelanggan id credited, so a deduction of it
+// debits the same one after SALES_DEPOSIT is remapped. The posting holds the mapping still.
+func (c invoiceChecker) keepDepositAccount(ctx context.Context, tx pgx.Tx, id uuid.UUID) error {
+	account, found, err := c.finance.LockMappedAccount(ctx, tx, finance.AccountMappingSalesDeposit)
+	if err != nil {
+		return fmt.Errorf("read the account of the deposit: %w", err)
+	}
+	if !found {
+		return fmt.Errorf("posted customer deposit %s without a SALES_DEPOSIT mapping", id)
+	}
+	if err := c.q.WithTx(tx).SetCustomerDepositAccount(ctx, store.SetCustomerDepositAccountParams{ID: id, DepositAccountID: account}); err != nil {
+		return fmt.Errorf("keep the account of the deposit: %w", err)
+	}
+	return nil
 }
 
 // holdsUnroundedTax says whether a line's DPP Nilai Lain or PPN has more decimals than currency's TaxDecimals.
@@ -220,7 +258,9 @@ func holdsUnroundedTax(lines []store.ListSalesInvoiceLinesRow, currency finance.
 func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
 	var itemIDs, taxCodeIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
-		itemIDs = append(itemIDs, l.ItemID)
+		if l.ItemID != nil {
+			itemIDs = append(itemIDs, *l.ItemID)
+		}
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
 		}
@@ -242,12 +282,14 @@ func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, l
 	}
 	var violations []finance.PostingViolation
 	for i, l := range lines {
-		if item := items[l.ItemID]; !item.IsActive {
-			violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
+		if l.ItemID != nil {
+			if item := items[*l.ItemID]; !item.IsActive {
+				violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "item_id"), Message: fmt.Sprintf("Barang/Jasa %s nonaktif", item.Code)})
+			}
 		}
 		if l.TaxCodeID != nil {
 			if taxCode := taxCodes[*l.TaxCodeID]; !taxCode.IsActive {
-				violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
+				violations = append(violations, finance.PostingViolation{Field: c.doc.lineField(i, "tax_code_id"), Message: fmt.Sprintf("Kode Pajak %s nonaktif", taxCode.Code)})
 			}
 		}
 		if unposted := unpostedCostCenter(l); unposted != nil {
@@ -284,12 +326,12 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 	return l.CostCenterID
 }
 
-// invoiceJournal is the Journal Entry the invoice posts (spec #54): Debit Piutang Usaha by the
-// Total, Kredit each line's Revenue Account by its amount when above zero, and Kredit PPN
-// Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
+// invoiceJournal is the Journal Entry the document posts (spec #54): Debit Piutang Usaha by the
+// Total, Kredit each line's Revenue Account by its amount when above zero (of a Uang Muka Pelanggan,
+// Kredit Uang Muka Penjualan by its Nominal), and Kredit PPN Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
 // Account Mapping, which the Posting Engine resolves, or reports as missing on
 // account_mappings.<code>.
-func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals) finance.JournalRequest {
+func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals) finance.JournalRequest {
 	j := finance.JournalRequest{
 		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: []finance.JournalRequestLine{{
@@ -300,8 +342,14 @@ func invoiceJournal(header store.GetSalesInvoiceRow, lines []store.ListSalesInvo
 		if !postsAmount(l) {
 			continue
 		}
+		if doc.deposit {
+			j.Lines = append(j.Lines, finance.JournalRequestLine{
+				Mapping: finance.AccountMappingSalesDeposit, Side: finance.JournalSideCredit, AmountTx: l.Amount, Memo: l.Description,
+			})
+			continue
+		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: l.RevenueAccountID, Side: finance.JournalSideCredit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideCredit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
 			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}
