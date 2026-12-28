@@ -46,39 +46,42 @@ export function OfficialReceipt(props: OfficialReceiptProps) {
         {text.title}
       </h1>
       <VoucherHeading items={facts} />
-      <div
-        style={{
-          display: 'inline-block',
-          padding: `${String(token.paddingXS)}px ${String(token.padding)}px`,
-          border: `2px solid ${token.colorText}`,
-          fontSize: token.fontSizeHeading4,
-          fontWeight: token.fontWeightStrong,
-        }}
-      >
-        <span style={{ position: 'absolute', left: -10000 }}>{text.amountLabel} </span>
-        <span>{text.amount(currency.code, formatAmount(amount, currency.minor_unit))}</span>
-      </div>
-      {props.awaitingFunds && <p style={{ fontStyle: 'italic' }}>{text.awaitingFunds}</p>}
-      <Flex justify="end" align="end" gap={token.marginLG} style={{ breakInside: 'avoid' }}>
+      {/* The nominal and the signature over it are never parted by a page break. */}
+      <div style={{ breakInside: 'avoid' }}>
         <div
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            // A long signatory or company name must not squeeze the box the Meterai is stuck in.
-            flexShrink: 0,
-            width: '30mm',
-            height: '22mm',
-            border: `1px dashed ${token.colorText}`,
-            marginBottom: token.marginLG,
+            display: 'inline-block',
+            padding: `${String(token.paddingXS)}px ${String(token.padding)}px`,
+            border: `2px solid ${token.colorText}`,
+            fontSize: token.fontSizeHeading4,
+            fontWeight: token.fontWeightStrong,
           }}
         >
-          {text.stampDuty}
+          <span style={{ position: 'absolute', left: -10000 }}>{text.amountLabel} </span>
+          <span>{text.amount(currency.code, formatAmount(amount, currency.minor_unit))}</span>
         </div>
-        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-          <CompanySignature company={company} date={date} />
-        </div>
-      </Flex>
+        {props.awaitingFunds && <p style={{ fontStyle: 'italic' }}>{text.awaitingFunds}</p>}
+        <Flex justify="end" align="end" gap={token.marginLG}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              // A long signatory or company name must not squeeze the box the Meterai is stuck in.
+              flexShrink: 0,
+              width: '30mm',
+              height: '22mm',
+              border: `1px dashed ${token.colorText}`,
+              marginBottom: token.marginLG,
+            }}
+          >
+            {text.stampDuty}
+          </div>
+          <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+            <CompanySignature company={company} date={date} />
+          </div>
+        </Flex>
+      </div>
     </PrintedPage>
   );
 }

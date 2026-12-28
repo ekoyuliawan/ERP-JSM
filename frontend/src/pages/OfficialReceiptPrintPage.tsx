@@ -6,6 +6,7 @@ import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { CustomerPayment, Me, SalesInvoice } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
+import { hasInvoiceReceipt, hasPaymentReceipt } from '../lib/officialReceipt';
 import { customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.officialReceipt;
@@ -42,7 +43,7 @@ function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: 
   if (amount === undefined || settlement === undefined) {
     return <Refusal title={text.invoice.notPrintable} />;
   }
-  if (!isPositive(amount)) {
+  if (!hasInvoiceReceipt(invoice)) {
     return <Refusal title={text.invoice.nothingToReceipt} />;
   }
   const number = invoice.number ?? invoice.draft_code;
@@ -70,7 +71,7 @@ function PaymentReceipt({
   if (payment.status !== 'POSTED') {
     return <Refusal title={text.payment.notPrintable} />;
   }
-  if (!isPositive(payment.cash_received)) {
+  if (!hasPaymentReceipt(payment)) {
     return <Refusal title={text.payment.nothingToReceipt} />;
   }
   const { currency, allocations } = payment;

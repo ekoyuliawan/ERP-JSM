@@ -32,6 +32,7 @@ import { daysBetween, formatDate, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
+import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
@@ -111,7 +112,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             params={{ salesInvoiceId: invoice.id }}
           />
         )}
-        {hasReceipt(invoice) && (
+        {hasInvoiceReceipt(invoice) && (
           <PrintLink
             to="/print/sales/invoices/$salesInvoiceId/receipt"
             params={{ salesInvoiceId: invoice.id }}
@@ -125,11 +126,6 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     dialogs: taxInvoice.dialog,
     voidBlock: paidVoidBlock(invoice, creditNote),
   };
-}
-
-/** A Kuitansi is printed from a posted invoice its Nota Kredit have not cancelled whole. */
-function hasReceipt({ total_after_credit_notes: amount }: SalesInvoice): boolean {
-  return amount !== undefined && isPositive(amount);
 }
 
 function bearsPpn(invoice: SalesInvoice): boolean {

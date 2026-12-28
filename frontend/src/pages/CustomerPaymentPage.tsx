@@ -16,6 +16,7 @@ import {
 } from '../lib/customerPaymentColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { hasPaymentReceipt } from '../lib/officialReceipt';
 import { formatAmount, isPositive } from '../lib/money';
 import { customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
@@ -61,7 +62,7 @@ function usePaymentActions(payment: CustomerPayment): DocumentActions {
           to="/print/sales/customer-payments/$customerPaymentId"
           params={{ customerPaymentId: payment.id }}
         />
-        {payment.status === 'POSTED' && isPositive(payment.cash_received) && (
+        {hasPaymentReceipt(payment) && (
           <PrintLink
             to="/print/sales/customer-payments/$customerPaymentId/receipt"
             params={{ customerPaymentId: payment.id }}
