@@ -1,6 +1,6 @@
 # ADR 0021: Utang Usaha adalah Akun Kontrol, dan Uang Muka Vendor Berbagi Bentuk dengan Tagihan
 
-_Status: diputuskan 26 Desember 2026, belum diterapkan. Diputuskan menurut kebiasaan aplikasi ERP di Indonesia, karena belum ada orang Finance JSM yang dapat mengonfirmasi._
+_Status: diputuskan 26 Desember 2026 dan diterapkan (spec #436). Diputuskan menurut kebiasaan aplikasi ERP di Indonesia, karena belum ada orang Finance JSM yang dapat mengonfirmasi._
 
 Saldo Akun `AP_TRADE` harus selalu sama dengan utang yang tercatat per **Vendor**, dengan alasan dan aturan yang sama dengan `AR_TRADE` (ADR 0013): hanya dokumen utang (**AP Bill**, **Vendor Deposit**, **Vendor Payment**, **Opening Payable**) yang boleh menjurnalnya, pemetaan pertamanya ke Akun tanpa baris jurnal, dan pemetaannya terkunci sesudahnya. `PPN_IN`, `PPH23_PAYABLE`, `PURCHASE_DISCOUNT`, dan `PURCHASE_DEPOSIT` tetap terbuka, karena penyetoran pajak dibukukan lewat Kas Keluar atau Jurnal Umum.
 
