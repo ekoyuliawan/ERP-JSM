@@ -56,6 +56,7 @@ export const queryKeys = {
   users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
+  customerDeposits: entityKeys('customer-deposits'),
   invoiceHandovers: {
     ...entityKeys('invoice-handovers'),
     /** The form options with the invoices of one Pelanggan; '' is none. */
@@ -108,6 +109,7 @@ const {
   cashReceipts,
   cashTransfers,
   creditNotes,
+  customerDeposits,
   customerPayments,
   customerRefunds,
   customers,
@@ -169,6 +171,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   taxCodes: [
     items.formOptions,
     salesInvoices.formOptions,
+    customerDeposits.formOptions,
     apBills.formOptions,
     vendorDeposits.formOptions,
   ],
@@ -196,6 +199,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   customers: [
     salesInvoices.formOptions,
     salesInvoices.filterOptions,
+    customerDeposits.formOptions,
+    customerDeposits.filterOptions,
     invoiceHandovers.formOptions,
     invoiceHandovers.filterOptions,
     openingReceivables.formOptions,
@@ -214,6 +219,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     customers.formOptions,
     customers.all,
     salesInvoices.formOptions,
+    customerDeposits.formOptions,
     vendors.formOptions,
     vendors.all,
     apBills.formOptions,
@@ -254,6 +260,7 @@ const ledgerReaders: readonly QueryKey[] = [
   payablesAging.lists,
   // Each list of invoices or bills shows what is left of them.
   salesInvoices.lists,
+  customerDeposits.lists,
   // A posted Faktur Penjualan may be handed over, and a voided one reads Batal on its Tanda Terima.
   invoiceHandovers.all,
   apBills.lists,

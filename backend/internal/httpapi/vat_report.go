@@ -19,11 +19,12 @@ const vatPeriodLayout = "2006-01"
 // The words the screen and the print say too (lib/messages.ts).
 const (
 	vatNote = "Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. " +
-		"PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan."
+		"PPN Masukan tanpa Faktur Pajak, PPN yang tidak dapat dikreditkan, dan PPN uang muka yang belum " +
+		"diterima tidak dijumlahkan."
 	vatVoidedWarning = "Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan."
 	vatLedgerNote    = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
 		"Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, " +
-		"atau dokumen di-void di bulan lain."
+		"uang muka belum diterima atau diterima di bulan lain, atau dokumen di-void di bulan lain."
 )
 
 func (s *Server) vatReport(ctx context.Context, period string) (finance.VATReport, error) {
@@ -55,6 +56,7 @@ func (s *Server) GetVATReport(ctx context.Context, request gen.GetVATReportReque
 		Output:                 toVATSection(report.Output),
 		CreditNotes:            toVATSection(report.CreditNotes),
 		Input:                  toVATSection(report.Input),
+		OutputNotReceived:      toVATSection(report.OutputNotReceived),
 		InputWithoutTaxInvoice: toVATSection(report.InputWithoutTaxInvoice),
 		InputNotCreditable:     toVATSection(report.InputNotCreditable),
 		VoidedLater:            voided,
@@ -143,6 +145,7 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		{"PPN Keluaran", report.Output},
 		{"Nota Kredit", report.CreditNotes},
 		{"PPN Masukan", report.Input},
+		{"PPN uang muka belum diterima (tidak dijumlahkan)", report.OutputNotReceived},
 		{"PPN Masukan tanpa Faktur Pajak (tidak dijumlahkan)", report.InputWithoutTaxInvoice},
 		{"PPN tidak dapat dikreditkan (tidak dijumlahkan)", report.InputNotCreditable},
 	}

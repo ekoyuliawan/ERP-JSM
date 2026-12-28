@@ -221,7 +221,7 @@ SELECT * FROM (
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS pph23_withheld_left
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
-    WHERE i.status = 'POSTED'
+    WHERE i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
       AND EXISTS (SELECT 1 FROM sls_sales_invoice_lines il
                     WHERE il.sales_invoice_id = i.id
                       AND il.amount > COALESCE((SELECT sum(l.amount)

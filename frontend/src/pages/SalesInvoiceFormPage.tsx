@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import { DateField, ReadField, RefSelect } from '../components/DocumentFormFields';
+import { DateField, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -14,6 +14,7 @@ import {
 } from '../components/DocumentFormPage';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { DueDateField } from '../components/DueDateField';
 import { HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
@@ -31,7 +32,7 @@ import type {
   SalesInvoiceInput,
   Currency,
 } from '../lib/api/client';
-import { formatDate, today } from '../lib/dates';
+import { today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
@@ -129,17 +130,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
         />
       </Col>
       <Col span={6}>
-        <ReadField
-          id="sales-invoice-due-date"
-          label={text.dueDateLabel}
-          note={
-            due === undefined || customer === undefined
-              ? undefined
-              : text.dueFollowsTerm(customer.payment_term.name)
-          }
-        >
-          {due !== undefined && formatDate(due)}
-        </ReadField>
+        <DueDateField id="sales-invoice-due-date" due={due} customer={customer} text={text} />
       </Col>
       <Col span={12}>
         <TextField

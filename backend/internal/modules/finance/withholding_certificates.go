@@ -39,7 +39,7 @@ type WithholdingCertificate struct {
 	CustomerID            uuid.UUID
 	CustomerPaymentID     uuid.UUID
 	CustomerPaymentNumber string
-	// InvoiceKind is SALES_INVOICE or OPENING_RECEIVABLE, as the Customer Payment names it.
+	// InvoiceKind is SALES_INVOICE, CUSTOMER_DEPOSIT or OPENING_RECEIVABLE, as the Customer Payment names it.
 	InvoiceKind   string
 	InvoiceID     uuid.UUID
 	InvoiceNumber string

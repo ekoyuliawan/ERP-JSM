@@ -1870,6 +1870,385 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-deposits:
+    get:
+      operationId: listCustomerDeposits
+      summary: Daftar Uang Muka Pelanggan berhalaman, tanggal terbaru lebih dulu
+      x-required-permission: customer_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: customer_id
+          in: query
+          description: Hanya Uang Muka Pelanggan Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Uang Muka Pelanggan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: invoice_date_from
+          in: query
+          description: Tanggal paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: invoice_date_to
+          in: query
+          description: Tanggal paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Satu halaman Uang Muka Pelanggan beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoicePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createCustomerDeposit
+      summary: Membuat Uang Muka Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+      description: >
+        Kepala yang sama dengan Faktur Penjualan dan satu nilai, tanpa baris (ADR 0023). Mata uangnya
+        Base Currency dengan kurs 1. DPP Nilai Lain dan PPN dihitung server. Error memakai field
+        `description`, `amount`, dan `tax_code_id`.
+      x-required-permission: customer_deposit.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerDepositInput"
+      responses:
+        "201":
+          description: Uang Muka Pelanggan DRAFT yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-deposits/form-options:
+    get:
+      operationId: getCustomerDepositFormOptions
+      summary: Pilihan untuk form Uang Muka Pelanggan (mata uang, Pelanggan, Kode Pajak)
+      x-required-permission: customer_deposit.create
+      responses:
+        "200":
+          description: Pilihan yang dapat dipakai di Uang Muka Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDepositFormOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-deposits/filter-options:
+    get:
+      operationId: getCustomerDepositFilterOptions
+      summary: Pilihan filter daftar Uang Muka Pelanggan (semua Pelanggan, aktif atau tidak)
+      x-required-permission: customer_deposit.read
+      responses:
+        "200":
+          description: Pilihan filter daftar Uang Muka Pelanggan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/customer-deposits/{customerDepositId}:
+    get:
+      operationId: getCustomerDeposit
+      summary: Detail satu Uang Muka Pelanggan
+      x-required-permission: customer_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang diminta
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateCustomerDeposit
+      summary: Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
+      x-required-permission: customer_deposit.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateCustomerDepositRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan setelah diganti
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    delete:
+      operationId: deleteCustomerDeposit
+      summary: Menghapus Uang Muka Pelanggan DRAFT, dengan optimistic locking
+      x-required-permission: customer_deposit.create
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+        - name: version
+          in: query
+          required: true
+          description: "`version` dari Uang Muka Pelanggan yang sedang dihapus"
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Uang Muka Pelanggan sudah dihapus
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-deposits/{customerDepositId}/submit:
+    post:
+      operationId: submitCustomerDeposit
+      summary: Mengajukan Uang Muka Pelanggan DRAFT untuk diperiksa
+      description: >
+        Sama seperti Faktur Penjualan: Pelanggan dan Termin dibekukan, lalu diperiksa Pelanggan aktif, Kode
+        Pajak aktif, nominal > 0, pemetaan yang dibutuhkan (Piutang Usaha, Uang Muka Penjualan, dan PPN
+        Keluaran bila ber-PPN), dan seluruh aturan Posting Engine.
+      x-required-permission: customer_deposit.submit
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang sudah SUBMITTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-deposits/{customerDepositId}/return-to-draft:
+    post:
+      operationId: returnCustomerDepositToDraft
+      summary: Mengembalikan Uang Muka Pelanggan SUBMITTED ke DRAFT
+      x-required-permission: [customer_deposit.submit, customer_deposit.post]
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang kembali DRAFT
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-deposits/{customerDepositId}/post:
+    post:
+      operationId: postCustomerDeposit
+      summary: Memposting Uang Muka Pelanggan SUBMITTED ke buku besar
+      description: >
+        Uang muka mendapat nomor `UMP/{YYYY}/{MM}/{SEQ:4}` menurut tanggalnya, lalu Entri Jurnal: Debit
+        Piutang Usaha sebesar Total, Kredit Uang Muka Penjualan sebesar Nominal, dan Kredit PPN Keluaran
+        sebesar PPN.
+      x-required-permission: customer_deposit.post
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentTransitionRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang sudah POSTED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-deposits/{customerDepositId}/void:
+    post:
+      operationId: voidCustomerDeposit
+      summary: Mem-void Uang Muka Pelanggan POSTED dengan Jurnal Pembalik
+      description: >
+        Ditolak `DOCUMENT_SETTLED` selama diterima oleh Penerimaan Pelanggan POSTED. Selebihnya sama seperti
+        Faktur Penjualan.
+      x-required-permission: customer_deposit.void
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DocumentVoidRequest"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan yang sudah VOIDED
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-deposits/{customerDepositId}/tax-invoice:
+    put:
+      operationId: recordCustomerDepositTaxInvoice
+      summary: Mencatat atau mengganti Faktur Pajak pada Uang Muka Pelanggan POSTED
+      description: >
+        Sama seperti pada Faktur Penjualan, dan butuh `customer_deposit.read` juga. Nomornya unik di antara
+        Faktur Penjualan dan Uang Muka Pelanggan.
+      x-required-permission: faktur_pajak.update
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TaxInvoiceInput"
+      responses:
+        "200":
+          description: Uang Muka Pelanggan beserta Faktur Pajak yang kini tercatat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDeposit"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/sales-invoices:
     get:
       operationId: listSalesInvoices
@@ -7593,6 +7972,13 @@ components:
       schema:
         type: string
         format: uuid
+    CustomerDepositId:
+      name: customerDepositId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SalesInvoiceId:
       name: salesInvoiceId
       in: path
@@ -7999,6 +8385,11 @@ components:
         - sales_invoice.submit
         - sales_invoice.post
         - sales_invoice.void
+        - customer_deposit.create
+        - customer_deposit.read
+        - customer_deposit.submit
+        - customer_deposit.post
+        - customer_deposit.void
         - ap_bill.create
         - ap_bill.read
         - ap_bill.submit
@@ -8117,6 +8508,11 @@ components:
         - PermissionSalesInvoiceSubmit
         - PermissionSalesInvoicePost
         - PermissionSalesInvoiceVoid
+        - PermissionCustomerDepositCreate
+        - PermissionCustomerDepositRead
+        - PermissionCustomerDepositSubmit
+        - PermissionCustomerDepositPost
+        - PermissionCustomerDepositVoid
         - PermissionAPBillCreate
         - PermissionAPBillRead
         - PermissionAPBillSubmit
@@ -8299,9 +8695,11 @@ components:
         EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor.
         `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa
         kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor.
+        `SALES_DEPOSIT` (Uang Muka Penjualan) menerima Akun Detail aktif bertipe LIABILITY tanpa
+        kewajiban Pusat Biaya; ia dikredit oleh Uang Muka Pelanggan.
         Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
       type: string
-      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE, PURCHASE_DISCOUNT, PURCHASE_DEPOSIT]
+      enum: [RETAINED_EARNINGS, AR_TRADE, PPN_OUT, OPENING_BALANCE_EQUITY, PPH23_PREPAID, SALES_DISCOUNT, AP_TRADE, PPN_IN, PPH23_PAYABLE, PURCHASE_DISCOUNT, PURCHASE_DEPOSIT, SALES_DEPOSIT]
       x-enum-varnames:
         - AccountMappingCodeRetainedEarnings
         - AccountMappingCodeArTrade
@@ -8314,6 +8712,7 @@ components:
         - AccountMappingCodePpH23Payable
         - AccountMappingCodePurchaseDiscount
         - AccountMappingCodePurchaseDeposit
+        - AccountMappingCodeSalesDeposit
     AccountMapping:
       type: object
       additionalProperties: false
@@ -11010,6 +11409,132 @@ components:
           type: integer
         trail:
           $ref: "#/components/schemas/DocumentTrail"
+    CustomerDepositInput:
+      description: >
+        Kepala yang sama dengan Faktur Penjualan dan satu nilai (ADR 0023). Akunnya dari Pemetaan Akun
+        Uang Muka Penjualan.
+      type: object
+      required: [customer_id, invoice_date, due_date, description, amount]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        invoice_date:
+          description: Tanggal uang muka ditagih
+          type: string
+          format: date
+        due_date:
+          description: Tidak boleh lebih awal dari invoice_date
+          type: string
+          format: date
+        customer_reference:
+          type: string
+        notes:
+          type: string
+        description:
+          description: Keterangan
+          type: string
+        amount:
+          description: Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code_id:
+          description: Kosong untuk uang muka tanpa PPN
+          type: string
+          format: uuid
+    UpdateCustomerDepositRequest:
+      allOf:
+        - $ref: "#/components/schemas/CustomerDepositInput"
+        - type: object
+          required: [version]
+          properties:
+            version:
+              description: "`version` dari Uang Muka Pelanggan yang sedang diubah"
+              type: integer
+    CustomerDeposit:
+      type: object
+      additionalProperties: false
+      required:
+        [id, draft_code, status, customer, invoice_date, due_date, currency, exchange_rate, description, amount, dpp_amount, ppn_amount, total, version, trail]
+      properties:
+        id:
+          type: string
+          format: uuid
+        draft_code:
+          description: Kode sementara DRAFT-xxxx, diberikan saat dibuat
+          type: string
+        number:
+          description: Nomor resmi; baru ada setelah POSTED
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        customer_reference:
+          type: string
+        notes:
+          type: string
+        currency:
+          $ref: "#/components/schemas/Currency"
+        exchange_rate:
+          $ref: "#/components/schemas/Decimal6"
+        description:
+          type: string
+        amount:
+          description: Nominal uang muka sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        tax_code:
+          $ref: "#/components/schemas/TaxCodeRef"
+        dpp_amount:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        total:
+          description: Nominal + PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        estimated_pph23:
+          description: Perkiraan PPh 23 yang dipotong Pelanggan; tidak ada bila bukan Pemotong PPh 23
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        billed_customer:
+          $ref: "#/components/schemas/BilledCustomer"
+        payment_term:
+          $ref: "#/components/schemas/InvoicePaymentTerm"
+        tax_invoice:
+          $ref: "#/components/schemas/TaxInvoice"
+        settlement:
+          description: Sisa, status pelunasan, dan Penerimaan Pelanggan yang menerimanya; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Settlement"
+        version:
+          type: integer
+        trail:
+          $ref: "#/components/schemas/DocumentTrail"
+    CustomerDepositFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers, tax_codes]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          description: Pelanggan aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceCustomer"
+        tax_codes:
+          description: Kode Pajak aktif, urut kode
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceTaxCode"
     SalesInvoiceLineInput:
       type: object
       required: [item_id, description, quantity, unit_price]
@@ -11863,8 +12388,8 @@ components:
     InvoiceKind:
       description: Jenis faktur terbuka yang dilunasi sebuah alokasi
       type: string
-      enum: [SALES_INVOICE, OPENING_RECEIVABLE]
-      x-enum-varnames: [InvoiceKindSalesInvoice, InvoiceKindOpeningReceivable]
+      enum: [SALES_INVOICE, OPENING_RECEIVABLE, CUSTOMER_DEPOSIT]
+      x-enum-varnames: [InvoiceKindSalesInvoice, InvoiceKindOpeningReceivable, InvoiceKindCustomerDeposit]
     OpenInvoice:
       description: Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
       type: object
@@ -13607,7 +14132,7 @@ components:
       properties:
         document_type:
           type: string
-          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE, VENDOR_DEPOSIT]
+          enum: [MANUAL_JOURNAL, SALES_INVOICE, OPENING_RECEIVABLE, CASH_DISBURSEMENT, CASH_RECEIPT, CASH_TRANSFER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, AP_BILL, VENDOR_PAYMENT, OPENING_PAYABLE, VENDOR_DEPOSIT, CUSTOMER_DEPOSIT]
           x-enum-varnames:
             - PendingDocumentTypeManualJournal
             - PendingDocumentTypeSalesInvoice
@@ -14717,7 +15242,7 @@ components:
             $ref: "#/components/schemas/CashFlowRow"
     VATDocumentKind:
       type: string
-      enum: [SALES_INVOICE, CREDIT_NOTE, AP_BILL, VENDOR_DEPOSIT]
+      enum: [SALES_INVOICE, CREDIT_NOTE, AP_BILL, VENDOR_DEPOSIT, CUSTOMER_DEPOSIT]
     VATRow:
       type: object
       additionalProperties: false
@@ -14808,7 +15333,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [currency, period, date_from, date_to, output, credit_notes, input, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
+        [currency, period, date_from, date_to, output, credit_notes, input, output_not_received, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
       properties:
         currency:
           description: Base Currency, mata uang seluruh nominal laporan
@@ -14837,6 +15362,12 @@ components:
             - $ref: "#/components/schemas/VATSection"
         input_without_tax_invoice:
           description: PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        output_not_received:
+          description: >-
+            PPN Uang Muka Pelanggan yang belum punya Faktur Pajak dan uangnya belum diterima, tidak
+            dijumlahkan
           allOf:
             - $ref: "#/components/schemas/VATSection"
         input_not_creditable:

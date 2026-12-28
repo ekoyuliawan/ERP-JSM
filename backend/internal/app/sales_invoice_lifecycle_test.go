@@ -21,7 +21,7 @@ func TestARejectedSubmitNeitherFreezesTheCustomerNorCopiesTheRevenueAccounts(t *
 	t.Parallel()
 	ctx := context.Background()
 	in := newInstance(t)
-	draft, err := in.Sales.CreateSalesInvoice(ctx, in.By(), in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(1)))
+	draft, err := in.Sales.SalesInvoices().Create(ctx, in.By(), in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(1)))
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
@@ -39,7 +39,7 @@ func TestARejectedSubmitNeitherFreezesTheCustomerNorCopiesTheRevenueAccounts(t *
 	if fields := rejectedFields(t, err); len(fields) != 1 || fields[0] != "customer_id " {
 		t.Fatalf("submit rejected for %v, want the inactive Customer alone", fields)
 	}
-	rejected, err := in.Sales.SalesInvoice(ctx, draft.ID)
+	rejected, err := in.Sales.SalesInvoices().Get(ctx, draft.ID)
 	if err != nil {
 		t.Fatalf("read invoice: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestARejectedSubmitNeitherFreezesTheCustomerNorCopiesTheRevenueAccounts(t *
 	}
 
 	in.setCustomerActive(t, inactive, true)
-	submitted, err := in.Sales.SubmitSalesInvoice(ctx, in.By(), draft.ID, int(rejected.Version))
+	submitted, err := in.Sales.SalesInvoices().Submit(ctx, in.By(), draft.ID, int(rejected.Version))
 	if err != nil {
 		t.Fatalf("submit once the customer is active: %v", err)
 	}
@@ -78,7 +78,7 @@ func TestALineOfNoAmountNamingAnInactiveCostCenterIsRejectedOnSubmitAndPost(t *t
 	invoice.Lines = append(invoice.Lines, sales.SalesInvoiceLineInput{
 		ItemID: in.Item.ID, Description: "Konsultasi gratis", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.Zero, CostCenterID: &costCenter.ID,
 	})
-	draft, err := in.Sales.CreateSalesInvoice(ctx, in.By(), invoice)
+	draft, err := in.Sales.SalesInvoices().Create(ctx, in.By(), invoice)
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
@@ -96,7 +96,7 @@ func TestALineOfNoAmountNamingAnInactiveCostCenterIsRejectedOnSubmitAndPost(t *t
 	rejectedFor("submit", in.Finance.SubmitDocument(ctx, in.By(), ref(salesInvoice, draft.ID, int(draft.Version))))
 
 	setCostCenterActive(true)
-	submitted, err := in.Sales.SubmitSalesInvoice(ctx, in.By(), draft.ID, int(draft.Version))
+	submitted, err := in.Sales.SalesInvoices().Submit(ctx, in.By(), draft.ID, int(draft.Version))
 	if err != nil {
 		t.Fatalf("submit with the cost center active: %v", err)
 	}

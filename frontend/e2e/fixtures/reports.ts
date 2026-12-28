@@ -188,7 +188,13 @@ export const payablesWithLongNumber: Schemas['PayablesAging'] = {
   })),
 };
 
-const vatKinds = ['SALES_INVOICE', 'CREDIT_NOTE', 'AP_BILL', 'VENDOR_DEPOSIT'] as const;
+const vatKinds = [
+  'SALES_INVOICE',
+  'CREDIT_NOTE',
+  'AP_BILL',
+  'VENDOR_DEPOSIT',
+  'CUSTOMER_DEPOSIT',
+] as const;
 const vatSection = (kind: (typeof vatKinds)[number], count: number): Schemas['VATSection'] => ({
   rows: Array.from({ length: count }, (_, index) => ({
     kind,
@@ -219,6 +225,7 @@ export const vatReport: Schemas['VATReport'] = {
   date_from: '2026-04-01',
   date_to: '2026-04-30',
   output: vatSection('SALES_INVOICE', 12),
+  output_not_received: vatSection('CUSTOMER_DEPOSIT', 3),
   credit_notes: vatSection('CREDIT_NOTE', 3),
   input: vatSection('AP_BILL', 12),
   input_without_tax_invoice: vatSection('AP_BILL', 3),

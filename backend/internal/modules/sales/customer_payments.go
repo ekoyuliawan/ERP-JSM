@@ -25,9 +25,20 @@ type InvoiceKind string
 const (
 	// InvoiceKindSales is a Sales Invoice, named by its id.
 	InvoiceKindSales InvoiceKind = "SALES_INVOICE"
+	// InvoiceKindDeposit is a Uang Muka Pelanggan, named by its id and settled as a Sales Invoice is,
+	// without early payment discount.
+	InvoiceKindDeposit InvoiceKind = "CUSTOMER_DEPOSIT"
 	// InvoiceKindOld is one old invoice of an Opening Receivable, named by the id of its row.
 	InvoiceKindOld InvoiceKind = "OPENING_RECEIVABLE"
 )
+
+// noun is what a message calls one open item of the kind.
+func (k InvoiceKind) noun() string {
+	if k == InvoiceKindDeposit {
+		return customerDepositDocument.noun
+	}
+	return salesInvoiceDocument.noun
+}
 
 // CustomerPaymentDraft is what a User fills in for a draft Customer Payment, on create and on
 // every change. Allocations are numbered in the order given.
@@ -239,7 +250,7 @@ func insertAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allo
 			LineNo:            int32(i + 1), //nolint:gosec // a draft holds far fewer allocations than int32.
 			Cash:              a.Cash, Discount: a.Discount, Pph23Withheld: a.PPh23Withheld, CreditUsed: a.CreditUsed,
 		}
-		if a.InvoiceKind == InvoiceKindSales {
+		if a.InvoiceKind != InvoiceKindOld {
 			params.SalesInvoiceID = &a.InvoiceID
 		} else {
 			params.OpeningReceivableLineID = &a.InvoiceID
@@ -314,19 +325,19 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 	var salesIDs, oldIDs []uuid.UUID
 	for _, a := range allocations {
 		switch a.InvoiceKind {
-		case InvoiceKindSales:
+		case InvoiceKindSales, InvoiceKindDeposit:
 			salesIDs = append(salesIDs, a.InvoiceID)
 		case InvoiceKindOld:
 			oldIDs = append(oldIDs, a.InvoiceID)
 		}
 	}
-	exists := map[InvoiceKind]map[uuid.UUID]bool{InvoiceKindSales: {}, InvoiceKindOld: {}}
+	exists := map[InvoiceKind]map[uuid.UUID]bool{InvoiceKindSales: {}, InvoiceKindDeposit: {}, InvoiceKindOld: {}}
 	sales, err := q.ExistingSalesInvoiceIDs(ctx, salesIDs)
 	if err != nil {
 		return nil, fmt.Errorf("find sales invoices: %w", err)
 	}
-	for _, id := range sales {
-		exists[InvoiceKindSales][id] = true
+	for _, row := range sales {
+		exists[InvoiceKind(row.Kind)][row.ID] = true
 	}
 	old, err := q.ExistingOldInvoiceIDs(ctx, oldIDs)
 	if err != nil {
@@ -343,16 +354,19 @@ func allocationFieldErrors(ctx context.Context, q *store.Queries, allocations []
 	for i, a := range allocations {
 		at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
 		switch {
-		case a.InvoiceKind != InvoiceKindSales && a.InvoiceKind != InvoiceKindOld:
-			fields = append(fields, core.FieldError{Field: at("invoice_kind"), Message: "harus SALES_INVOICE atau OPENING_RECEIVABLE"})
+		case exists[a.InvoiceKind] == nil:
+			fields = append(fields, core.FieldError{Field: at("invoice_kind"), Message: "harus SALES_INVOICE, CUSTOMER_DEPOSIT, atau OPENING_RECEIVABLE"})
 		case !exists[a.InvoiceKind][a.InvoiceID]:
-			fields = append(fields, core.FieldError{Field: at("invoice_id"), Message: "harus faktur yang terdaftar"})
+			fields = append(fields, core.FieldError{Field: at("invoice_id"), Message: "harus " + a.InvoiceKind.noun() + " yang terdaftar"})
 		case seen[invoiceKey{a.InvoiceKind, a.InvoiceID}]:
-			fields = append(fields, core.FieldError{Field: at("invoice_id"), Message: "faktur ini sudah ada di dokumen ini"})
+			fields = append(fields, core.FieldError{Field: at("invoice_id"), Message: a.InvoiceKind.noun() + " ini sudah ada di dokumen ini"})
 		}
 		seen[invoiceKey{a.InvoiceKind, a.InvoiceID}] = true
 		fields = append(fields, finance.AmountFieldErrors(at("cash"), a.Cash, currency)...)
 		fields = append(fields, finance.AmountFieldErrors(at("discount"), a.Discount, currency)...)
+		if a.InvoiceKind == InvoiceKindDeposit && a.Discount.IsPositive() {
+			fields = append(fields, core.FieldError{Field: at("discount"), Message: "Uang Muka Pelanggan tidak dapat diberi diskon pelunasan"})
+		}
 		fields = append(fields, finance.AmountFieldErrors(at("pph23_withheld"), a.PPh23Withheld, currency)...)
 		fields = append(fields, finance.AmountFieldErrors(at("credit_used"), a.CreditUsed, currency)...)
 		if a.Cash.IsZero() && a.Discount.IsZero() && a.PPh23Withheld.IsZero() && a.CreditUsed.IsZero() {
@@ -399,11 +413,11 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 	allocations := make([]PaymentAllocation, 0, len(rows))
 	total, cash := decimal.Zero, decimal.Zero
 	for _, a := range rows {
-		invoice := InvoiceRef{Kind: InvoiceKindSales, Number: a.InvoiceNumber, InvoiceDate: a.InvoiceDate, DueDate: a.DueDate}
+		invoice := InvoiceRef{Kind: InvoiceKind(a.InvoiceKind), Number: a.InvoiceNumber, InvoiceDate: a.InvoiceDate, DueDate: a.DueDate}
 		if a.SalesInvoiceID != nil {
 			invoice.ID = *a.SalesInvoiceID
 		} else if a.OpeningReceivableLineID != nil {
-			invoice.Kind, invoice.ID = InvoiceKindOld, *a.OpeningReceivableLineID
+			invoice.ID = *a.OpeningReceivableLineID
 		}
 		allocations = append(allocations, PaymentAllocation{
 			LineNo: a.LineNo, Invoice: invoice, Cash: a.Cash, Discount: a.Discount, PPh23Withheld: a.Pph23Withheld,
@@ -580,7 +594,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		}
 		if customer.WithholdsPph23 {
 			estimate := r.EstimatedPph23
-			if r.Kind == string(InvoiceKindSales) {
+			if r.Kind != string(InvoiceKindOld) {
 				estimate = estimates[r.ID]
 			}
 			invoice.EstimatedPPh23 = decimal.Min(decimal.Max(estimate.Sub(r.Withheld), decimal.Zero), r.Outstanding)
@@ -593,7 +607,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 func salesInvoiceIDs(rows []store.ListOpenInvoicesRow) []uuid.UUID {
 	var ids []uuid.UUID
 	for _, r := range rows {
-		if r.Kind == string(InvoiceKindSales) {
+		if r.Kind != string(InvoiceKindOld) {
 			ids = append(ids, r.ID)
 		}
 	}

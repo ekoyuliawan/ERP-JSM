@@ -103,8 +103,8 @@ func TestAControlAccountMappingSharesItsAccountWithNoOtherMapping(t *testing.T) 
 	mappings := listAccountMappings(t, srv.URL, admin)
 	for code, want := range map[string]string{
 		"AP_TRADE":      "2001 2110 ",
-		"PPN_OUT":       "2101 2110 ",
-		"PPH23_PAYABLE": "2101 2110 ",
+		"PPN_OUT":       "2101 2110 2130 ",
+		"PPH23_PAYABLE": "2101 2110 2130 ",
 	} {
 		if got := refCodes(mappingOf(t, mappings, code).Candidates); got != want {
 			t.Errorf("%s candidates = %q, want %q", code, got, want)

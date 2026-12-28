@@ -250,7 +250,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 		// A line refused only for its date still counts towards the date named.
 		if invoice.posted && invoice.customerID == header.CustomerID && a.Settled.LessThanOrEqual(invoice.outstanding) {
-			takes = append(takes, finance.PendingReduction{Owing: "faktur " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
+			takes = append(takes, finance.PendingReduction{Owing: InvoiceKind(a.InvoiceKind).noun() + " " + a.InvoiceNumber, Owed: invoice.owed, Amount: a.Settled, Reductions: invoice.reductions})
 		}
 	}
 	// The cash received beyond what the allocations took is the overpayment (Lebih bayar), the Customer Credit.
@@ -275,7 +275,7 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if len(allocations) == 0 {
 		violations = append(violations, finance.PostingViolation{
 			Field:   "allocations",
-			Message: "Penerimaan Pelanggan harus melunasi minimal satu faktur; uang yang diterima sebelum ada tagihan adalah Uang Muka Penjualan, yang belum didukung",
+			Message: "Penerimaan Pelanggan harus melunasi minimal satu tagihan; untuk uang yang diterima sebelum ada faktur, buat dulu Uang Muka Pelanggan",
 		})
 	} else if incomplete {
 		violations = append(violations, finance.PostingViolation{
@@ -338,10 +338,11 @@ func withholdingCertificatesOf(header store.GetCustomerPaymentRow, allocations [
 			CustomerID: header.CustomerID, CustomerPaymentID: header.ID, CustomerPaymentNumber: number, LineNo: int(a.LineNo),
 			InvoiceNumber: a.InvoiceNumber, Amount: a.Pph23Withheld, WithheldDate: header.DocumentDate,
 		}
+		certificate.InvoiceKind = a.InvoiceKind
 		if a.SalesInvoiceID != nil {
-			certificate.InvoiceKind, certificate.InvoiceID = string(InvoiceKindSales), *a.SalesInvoiceID
+			certificate.InvoiceID = *a.SalesInvoiceID
 		} else if a.OpeningReceivableLineID != nil {
-			certificate.InvoiceKind, certificate.InvoiceID = string(InvoiceKindOld), *a.OpeningReceivableLineID
+			certificate.InvoiceID = *a.OpeningReceivableLineID
 		}
 		certificates = append(certificates, certificate)
 	}
@@ -352,14 +353,15 @@ func withholdingCertificatesOf(header store.GetCustomerPaymentRow, allocations [
 // invoice as it is now, or false when it may.
 func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoice openInvoice, header store.GetCustomerPaymentRow) (finance.PostingViolation, bool) {
 	at := func(field string) string { return fmt.Sprintf("allocations.%d.%s", i, field) }
+	noun := InvoiceKind(a.InvoiceKind).noun()
 	switch {
 	case !invoice.posted:
-		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", a.InvoiceNumber)}, true
+		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("%s %s belum diposting atau sudah dibatalkan", noun, a.InvoiceNumber)}, true
 	case invoice.customerID != header.CustomerID:
-		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("faktur %s milik Pelanggan lain", a.InvoiceNumber)}, true
+		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("%s %s milik Pelanggan lain", noun, a.InvoiceNumber)}, true
 	case invoice.bookedOn.After(header.DocumentDate):
 		received := header.DocumentDate.Format(time.DateOnly)
-		message := fmt.Sprintf("faktur %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.bookedOn.Format(time.DateOnly), received)
+		message := fmt.Sprintf("%s %s bertanggal %s, sesudah tanggal penerimaan %s", noun, a.InvoiceNumber, invoice.bookedOn.Format(time.DateOnly), received)
 		if invoice.openingNumber != "" {
 			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, invoice.bookedOn.Format(time.DateOnly), received)
 		}
@@ -367,7 +369,7 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 	case a.Settled.GreaterThan(invoice.outstanding):
 		return finance.PostingViolation{
 			Field:   at("cash"),
-			Message: fmt.Sprintf("Dilunasi %s melebihi sisa faktur %s, yaitu %s", a.Settled, a.InvoiceNumber, invoice.outstanding),
+			Message: fmt.Sprintf("Dilunasi %s melebihi sisa %s %s, yaitu %s", a.Settled, noun, a.InvoiceNumber, invoice.outstanding),
 		}, true
 	}
 	return finance.PostingViolation{}, false

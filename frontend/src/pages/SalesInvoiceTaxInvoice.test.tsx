@@ -202,7 +202,12 @@ describe('Catat Faktur Pajak', () => {
           title: 'Unprocessable Entity',
           status: 422,
           code: 'VALIDATION_FAILED',
-          errors: [{ field: 'number', message: 'sudah dicatat pada faktur penjualan lain' }],
+          errors: [
+            {
+              field: 'number',
+              message: 'sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain',
+            },
+          ],
         }),
       ),
     );
@@ -214,7 +219,9 @@ describe('Catat Faktur Pajak', () => {
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 
     expect(
-      await within(dialog).findByText('sudah dicatat pada faktur penjualan lain'),
+      await within(dialog).findByText(
+        'sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain',
+      ),
     ).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.recordTaxInvoice })).toBeInTheDocument();
   });

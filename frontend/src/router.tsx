@@ -132,6 +132,9 @@ import { ManualJournalPage } from './pages/ManualJournalPage';
 import { ManualJournalsPage } from './pages/ManualJournalsPage';
 import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
+import { EditCustomerDepositPage, NewCustomerDepositPage } from './pages/CustomerDepositFormPage';
+import { CustomerDepositPage } from './pages/CustomerDepositPage';
+import { CustomerDepositsPage } from './pages/CustomerDepositsPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
 import { NewInvoiceHandoverPage } from './pages/InvoiceHandoverFormPage';
 import { InvoiceHandoverPage } from './pages/InvoiceHandoverPage';
@@ -458,6 +461,32 @@ const editSalesInvoiceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/sales/invoices/$salesInvoiceId/edit',
   component: EditSalesInvoicePage,
+});
+
+const customerDepositsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/deposits',
+  validateSearch: salesInvoiceSearchSchema,
+  search: { middlewares: [stripSearchParams(salesInvoiceSearchDefaults)] },
+  component: CustomerDepositsPage,
+});
+
+const newCustomerDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/deposits/new',
+  component: NewCustomerDepositPage,
+});
+
+const customerDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/deposits/$customerDepositId',
+  component: CustomerDepositPage,
+});
+
+const editCustomerDepositRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/deposits/$customerDepositId/edit',
+  component: EditCustomerDepositPage,
 });
 
 const openingReceivablesRoute = createRoute({
@@ -973,6 +1002,10 @@ const routeTree = rootRoute.addChildren([
     newSalesInvoiceRoute,
     salesInvoiceRoute,
     editSalesInvoiceRoute,
+    customerDepositsRoute,
+    newCustomerDepositRoute,
+    customerDepositRoute,
+    editCustomerDepositRoute,
     invoiceHandoversRoute,
     newInvoiceHandoverRoute,
     invoiceHandoverRoute,

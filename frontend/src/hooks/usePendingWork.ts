@@ -8,12 +8,14 @@ import { can } from '../lib/permissions';
 import { queryKeys } from '../lib/queryKeys';
 import {
   type Destination,
+  customerDeposits,
   documentPermission,
   salesInvoices,
   sourceDocuments,
   type SourceDocumentType,
 } from '../lib/sourceDocuments';
 import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
+import { countCustomerDepositsWithoutTaxInvoice } from './useCustomerDeposits';
 import { countSalesInvoicesWithoutTaxInvoice } from './useSalesInvoices';
 import { countUnreceivedWithholdingCertificates } from './useWithholdingCertificates';
 
@@ -38,23 +40,38 @@ interface Work {
 // new kind of document does not compile until it has a place here.
 const menuPlace: Record<SourceDocumentType, number> = {
   SALES_INVOICE: 1,
-  CUSTOMER_PAYMENT: 2,
-  CREDIT_NOTE: 3,
-  CUSTOMER_REFUND: 4,
-  OPENING_RECEIVABLE: 5,
-  AP_BILL: 6,
-  VENDOR_DEPOSIT: 7,
-  VENDOR_PAYMENT: 8,
-  OPENING_PAYABLE: 9,
-  CASH_RECEIPT: 10,
-  CASH_DISBURSEMENT: 11,
-  CASH_TRANSFER: 12,
-  MANUAL_JOURNAL: 13,
+  CUSTOMER_DEPOSIT: 2,
+  CUSTOMER_PAYMENT: 3,
+  CREDIT_NOTE: 4,
+  CUSTOMER_REFUND: 5,
+  OPENING_RECEIVABLE: 6,
+  AP_BILL: 7,
+  VENDOR_DEPOSIT: 8,
+  VENDOR_PAYMENT: 9,
+  OPENING_PAYABLE: 10,
+  CASH_RECEIPT: 11,
+  CASH_DISBURSEMENT: 12,
+  CASH_TRANSFER: 13,
+  MANUAL_JOURNAL: 14,
 };
 
 const waitingDocuments = Object.values(sourceDocuments).sort(
   (a, b) => menuPlace[a.type] - menuPlace[b.type],
 );
+
+/** The bills to a Customer that wait for their Faktur Pajak, and how many of each do. */
+const awaitingTaxInvoice = [
+  {
+    document: salesInvoices,
+    name: text.missingTaxInvoice,
+    count: countSalesInvoicesWithoutTaxInvoice,
+  },
+  {
+    document: customerDeposits,
+    name: text.missingDepositTaxInvoice,
+    count: countCustomerDepositsWithoutTaxInvoice,
+  },
+];
 
 /** The kinds of work me may read. Their keys sit under each entity's, so a change reloads them. */
 function workFor(me: Me): Work[] {
@@ -68,19 +85,21 @@ function workFor(me: Me): Work[] {
       queryKey: queryKeys[document.entity].list('waiting'),
       queryFn: () => document.api.countSubmitted(),
     }));
-  if (can(me, 'sales_invoice.read')) {
-    work.push({
-      group: 'tax',
-      name: text.missingTaxInvoice,
-      title: text.missingTaxInvoice,
-      note: text.missingTaxInvoiceNote,
-      to: {
-        ...salesInvoices.routes.list,
-        search: { page: 1, status: 'all', tax_invoice_recorded: 'missing' },
-      },
-      queryKey: queryKeys.salesInvoices.list('without-tax-invoice'),
-      queryFn: countSalesInvoicesWithoutTaxInvoice,
-    });
+  for (const { document, name, count } of awaitingTaxInvoice) {
+    if (can(me, documentPermission(document, 'read'))) {
+      work.push({
+        group: 'tax',
+        name,
+        title: name,
+        note: text.missingTaxInvoiceNote,
+        to: {
+          ...document.routes.list,
+          search: { page: 1, status: 'all', tax_invoice_recorded: 'missing' },
+        },
+        queryKey: queryKeys[document.entity].list('without-tax-invoice'),
+        queryFn: count,
+      });
+    }
   }
   if (can(me, 'withholding_certificate.read')) {
     const asOf = today();

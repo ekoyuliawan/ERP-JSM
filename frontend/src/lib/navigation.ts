@@ -57,6 +57,7 @@ import {
   cashReceipts,
   cashTransfers,
   creditNotes,
+  customerDeposits,
   customerPayments,
   vendorPayments,
   customerRefunds,
@@ -125,6 +126,12 @@ export const navModules: readonly NavModule[] = [
     Icon: StorefrontIcon,
     pages: [
       documentPage(salesInvoices, FileTextIcon, nav.salesInvoices, messages.salesInvoices.create),
+      documentPage(
+        customerDeposits,
+        PiggyBankIcon,
+        nav.customerDeposits,
+        messages.customerDeposits.create,
+      ),
       {
         ...page(
           'document',

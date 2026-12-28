@@ -1,11 +1,17 @@
+-- A Faktur Penjualan and a Uang Muka Pelanggan share these tables, told apart by kind (ADR 0023): every
+-- query on a header names the kind, and lines are reached only through a header read that way.
+
 -- name: NextSalesInvoiceDraftNumber :one
 SELECT nextval('sls_sales_invoice_draft_seq')::bigint;
 
+-- name: NextCustomerDepositDraftNumber :one
+SELECT nextval('sls_customer_deposit_draft_seq')::bigint;
+
 -- name: InsertSalesInvoice :one
-INSERT INTO sls_sales_invoices (draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
+INSERT INTO sls_sales_invoices (kind, draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
                                 currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
                                 created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES (@draft_code, @customer_id, @invoice_date, @due_date, sqlc.narg(customer_reference), sqlc.narg(notes),
+VALUES (@kind, @draft_code, @customer_id, @invoice_date, @due_date, sqlc.narg(customer_reference), sqlc.narg(notes),
         @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric,
         sqlc.arg(total_ppn)::numeric, sqlc.arg(total)::numeric,
@@ -15,10 +21,10 @@ RETURNING id;
 -- name: InsertSalesInvoiceLine :exec
 INSERT INTO sls_sales_invoice_lines (sales_invoice_id, line_no, item_id, description, quantity, unit, unit_price,
                                      amount, tax_code_id, dpp_amount, ppn_amount, revenue_account_id, cost_center_id)
-VALUES (@sales_invoice_id, @line_no, @item_id, @description, sqlc.arg(quantity)::numeric, @unit,
+VALUES (@sales_invoice_id, @line_no, sqlc.narg(item_id), @description, sqlc.arg(quantity)::numeric, @unit,
         sqlc.arg(unit_price)::numeric, sqlc.arg(amount)::numeric, sqlc.narg(tax_code_id),
         sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric,
-        @revenue_account_id, sqlc.narg(cost_center_id));
+        sqlc.narg(revenue_account_id), sqlc.narg(cost_center_id));
 
 -- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name, c.withholds_pph23 AS customer_withholds_pph23,
@@ -34,7 +40,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
-WHERE i.id = @id;
+WHERE i.id = @id AND i.kind = @kind;
 
 -- name: ListSalesInvoiceLines :many
 -- The columns of InsertSalesInvoiceLine in its order, so a priced line is written as it is read.
@@ -58,7 +64,7 @@ WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id I
 -- name: LockSalesInvoice :one
 SELECT status, version, journal_entry_id, tax_invoice_number
 FROM sls_sales_invoices
-WHERE id = @id
+WHERE id = @id AND kind = @kind
 FOR UPDATE;
 
 -- name: UpdateSalesInvoice :execrows
@@ -75,7 +81,7 @@ UPDATE sls_sales_invoices SET
     updated_at         = @now,
     updated_by_user_id = @by,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: DeleteSalesInvoiceLines :exec
 -- Lines may only be deleted while their invoice is a DRAFT (ADR 0003).
@@ -86,7 +92,7 @@ WHERE l.sales_invoice_id = i.id AND i.id = @sales_invoice_id AND i.status = 'DRA
 -- name: DeleteSalesInvoice :execrows
 -- Only a DRAFT is deleted; its lines go with it (ON DELETE CASCADE).
 DELETE FROM sls_sales_invoices
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
@@ -100,7 +106,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
                WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
-WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
+WHERE i.kind = @kind
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
   AND (sqlc.narg(invoice_date_from)::date IS NULL OR i.invoice_date >= sqlc.narg(invoice_date_from)::date)
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
@@ -126,7 +133,8 @@ LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 -- name: CountSalesInvoices :one
 SELECT count(*)
 FROM sls_sales_invoices i
-WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
+WHERE i.kind = @kind
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
   AND (sqlc.narg(invoice_date_from)::date IS NULL OR i.invoice_date >= sqlc.narg(invoice_date_from)::date)
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
@@ -168,7 +176,7 @@ UPDATE sls_sales_invoices SET
     term_discount_percent  = sqlc.narg(term_discount_percent)::numeric,
     term_discount_days     = sqlc.narg(term_discount_days)::integer,
     due_date               = invoice_date + sqlc.arg(term_net_days)::integer
-WHERE id = @id AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND status = 'DRAFT';
 
 -- name: SubmitSalesInvoice :execrows
 UPDATE sls_sales_invoices SET
@@ -178,7 +186,7 @@ UPDATE sls_sales_invoices SET
     updated_at           = sqlc.arg(now)::timestamptz,
     updated_by_user_id   = sqlc.arg(by)::uuid,
     version              = version + 1
-WHERE id = @id AND version = @version AND status = 'DRAFT';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: ReturnSalesInvoiceToDraft :execrows
 -- The frozen Customer and Payment Term are dropped and taken again on the next submit.
@@ -197,7 +205,7 @@ UPDATE sls_sales_invoices SET
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
-WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'SUBMITTED';
 
 -- name: PostSalesInvoice :execrows
 -- The official number and Journal Entry are fixed for good once posted.
@@ -210,7 +218,7 @@ UPDATE sls_sales_invoices SET
     updated_at         = sqlc.arg(now)::timestamptz,
     updated_by_user_id = sqlc.arg(by)::uuid,
     version            = version + 1
-WHERE id = @id AND version = @version AND status = 'SUBMITTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'SUBMITTED';
 
 -- name: VoidSalesInvoice :execrows
 -- The invoice keeps its number and Journal Entry; the reversal undoes it in the ledger.
@@ -224,13 +232,13 @@ UPDATE sls_sales_invoices SET
     updated_at                = sqlc.arg(now)::timestamptz,
     updated_by_user_id        = sqlc.arg(by)::uuid,
     version                   = version + 1
-WHERE id = @id AND version = @version AND status = 'POSTED';
+WHERE id = @id AND kind = @kind AND version = @version AND status = 'POSTED';
 
 -- name: CountSubmittedSalesInvoices :one
 -- A SUBMITTED invoice waits to be posted on its date, which a CLOSED period would refuse.
 SELECT count(*)
 FROM sls_sales_invoices
-WHERE status = 'SUBMITTED' AND invoice_date BETWEEN @from_date AND @to_date;
+WHERE kind = @kind AND status = 'SUBMITTED' AND invoice_date BETWEEN @from_date AND @to_date;
 
 -- name: RecordTaxInvoice :execrows
 -- The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
@@ -239,4 +247,10 @@ UPDATE sls_sales_invoices SET
     tax_invoice_date                = sqlc.arg(date)::date,
     tax_invoice_recorded_at         = sqlc.arg(now)::timestamptz,
     tax_invoice_recorded_by_user_id = sqlc.arg(by)::uuid
-WHERE id = @id AND status = 'POSTED';
+WHERE id = @id AND kind = @kind AND status = 'POSTED';
+
+-- name: SetCustomerDepositAccount :exec
+-- The Account a Uang Muka Pelanggan credited when posted, which a deduction of it debits even after
+-- SALES_DEPOSIT is remapped.
+UPDATE sls_sales_invoices SET deposit_account_id = sqlc.arg(deposit_account_id)::uuid
+WHERE id = @id AND kind = 'CUSTOMER_DEPOSIT';

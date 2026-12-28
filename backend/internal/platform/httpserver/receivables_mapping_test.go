@@ -33,7 +33,7 @@ func TestReceivablesAndOutputVATMapOnlyToCostCenterFreeAkunDetailOfTheirType(t *
 	if got := refCodes(mappingOf(t, mappings, "AR_TRADE").Candidates); got != "1101 1201 1203 " {
 		t.Errorf("AR_TRADE candidates = %q, want active Aset leaves without a required Cost Center", got)
 	}
-	if got := refCodes(mappingOf(t, mappings, "PPN_OUT").Candidates); got != "2101 2102 2110 " {
+	if got := refCodes(mappingOf(t, mappings, "PPN_OUT").Candidates); got != "2101 2102 2110 2130 " {
 		t.Errorf("PPN_OUT candidates = %q, want every Liabilitas leaf but 2001 Utang Usaha, a control account", got)
 	}
 

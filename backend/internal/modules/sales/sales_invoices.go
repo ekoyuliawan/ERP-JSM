@@ -123,7 +123,7 @@ type SalesInvoiceLine struct {
 	Cancelled decimal.Decimal
 }
 
-func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error) {
+func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error) {
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -135,11 +135,12 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 		if err != nil {
 			return err
 		}
-		n, err := q.NextSalesInvoiceDraftNumber(ctx)
+		n, err := s.doc.nextDraftNumber(ctx, q)
 		if err != nil {
-			return fmt.Errorf("next draft code: %w", err)
+			return err
 		}
 		params := store.InsertSalesInvoiceParams{
+			Kind:              s.doc.kind(),
 			DraftCode:         finance.DraftCode(n),
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
@@ -162,15 +163,15 @@ func (s *service) CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft Sa
 		return insertInvoiceLines(ctx, q, id, priced.lines)
 	})
 	if err != nil {
-		return SalesInvoice{}, fmt.Errorf("create sales invoice: %w", err)
+		return SalesInvoice{}, fmt.Errorf("create %s: %w", s.doc.noun, err)
 	}
-	return s.SalesInvoice(ctx, id)
+	return s.Get(ctx, id)
 }
 
-func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error) {
+func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error) {
 	// The draft is priced once the invoice is locked at its current version, so a stale edit is a
 	// version conflict before anything it holds is.
-	err := s.finance.UpdateDraft(ctx, by, invoiceRef(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+	err := s.finance.UpdateDraft(ctx, by, s.doc.ref(id, version), func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 		q := s.q.WithTx(tx)
 		currency, err := s.finance.DocumentCurrency(ctx, tx)
 		if err != nil {
@@ -182,6 +183,7 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		}
 		params := store.UpdateSalesInvoiceParams{
 			ID:                id,
+			Kind:              s.doc.kind(),
 			Version:           w.Version,
 			CustomerID:        draft.CustomerID,
 			InvoiceDate:       draft.InvoiceDate,
@@ -205,7 +207,7 @@ func (s *service) UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.
 		}
 		return rows, insertInvoiceLines(ctx, q, id, priced.lines)
 	})
-	return s.invoiceAfter(ctx, id, err)
+	return s.after(ctx, id, err)
 }
 
 func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.InsertSalesInvoiceLineParams) error {
@@ -228,15 +230,15 @@ type pricedDraft struct {
 // out each line as it is stored: its unit and Revenue Account copied from the Item, and its
 // amount, DPP and PPN priced by finance in currency. Whether the Customer, Items, Tax Codes and
 // Cost Centers are still active waits for submit.
-func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *SalesInvoiceDraft, currency finance.Currency) (pricedDraft, error) {
+func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draft *SalesInvoiceDraft, currency finance.Currency) (pricedDraft, error) {
 	var fields []core.FieldError
 	draft.CustomerReference, draft.Notes = strings.TrimSpace(draft.CustomerReference), strings.TrimSpace(draft.Notes)
 	fields = core.AppendTooLong(fields, "customer_reference", draft.CustomerReference, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
-	if len(draft.Lines) > core.MaxDocumentLines {
+	if !s.doc.deposit && len(draft.Lines) > core.MaxDocumentLines {
 		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 	}
-	header, err := headerViolations(ctx, q, *draft)
+	header, err := headerViolations(ctx, q, s.doc, *draft)
 	fields = append(fields, header...)
 	if err != nil {
 		return pricedDraft{}, err
@@ -259,10 +261,11 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 	out := pricedDraft{lines: make([]store.InsertSalesInvoiceLineParams, 0, len(draft.Lines)), totals: priced.Totals}
 	for i, l := range draft.Lines {
 		l.Description = strings.TrimSpace(l.Description)
-		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
+		at := func(field string) string { return s.doc.lineField(i, field) }
 		item, isItem := refs.items[l.ItemID]
 		revenueAccountID, sold := refs.revenueOf[l.ItemID]
 		switch {
+		case s.doc.deposit:
 		case !isItem:
 			fields = append(fields, core.FieldError{Field: at("item_id"), Message: "harus Barang/Jasa yang terdaftar"})
 		case !sold:
@@ -273,7 +276,7 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 		} else {
 			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		}
-		fields = append(fields, priced.LineViolations(i)...)
+		fields = append(fields, s.doc.pricingViolations(i, priced.LineViolations(i))...)
 		if l.TaxCodeID != nil && pricing[i].Tax == nil {
 			fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
 		}
@@ -282,20 +285,22 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
 			}
 		}
-		out.lines = append(out.lines, store.InsertSalesInvoiceLineParams{
-			LineNo:           int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
-			ItemID:           l.ItemID,
-			Description:      l.Description,
-			Quantity:         l.Quantity,
-			Unit:             item.Unit,
-			UnitPrice:        l.UnitPrice,
-			Amount:           priced.Lines[i].Amount,
-			TaxCodeID:        l.TaxCodeID,
-			DppAmount:        priced.Lines[i].DPP,
-			PpnAmount:        priced.Lines[i].PPN,
-			RevenueAccountID: revenueAccountID,
-			CostCenterID:     l.CostCenterID,
-		})
+		params := store.InsertSalesInvoiceLineParams{
+			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  l.Description,
+			Quantity:     l.Quantity,
+			Unit:         item.Unit,
+			UnitPrice:    l.UnitPrice,
+			Amount:       priced.Lines[i].Amount,
+			TaxCodeID:    l.TaxCodeID,
+			DppAmount:    priced.Lines[i].DPP,
+			PpnAmount:    priced.Lines[i].PPN,
+			CostCenterID: l.CostCenterID,
+		}
+		if !s.doc.deposit {
+			params.ItemID, params.RevenueAccountID = &l.ItemID, &revenueAccountID
+		}
+		out.lines = append(out.lines, params)
 	}
 	if len(fields) > 0 {
 		return pricedDraft{}, &core.ValidationError{Fields: fields}
@@ -303,7 +308,7 @@ func (s *service) priceDraft(ctx context.Context, q *store.Queries, draft *Sales
 	return out, nil
 }
 
-func headerViolations(ctx context.Context, q *store.Queries, draft SalesInvoiceDraft) ([]core.FieldError, error) {
+func headerViolations(ctx context.Context, q *store.Queries, doc arDocument, draft SalesInvoiceDraft) ([]core.FieldError, error) {
 	var fields []core.FieldError
 	switch active, err := q.LockCustomerActivity(ctx, draft.CustomerID); {
 	case errors.Is(err, pgx.ErrNoRows):
@@ -320,7 +325,7 @@ func headerViolations(ctx context.Context, q *store.Queries, draft SalesInvoiceD
 	case draft.DueDate.IsZero():
 		fields = append(fields, core.FieldError{Field: "due_date", Message: "wajib diisi"})
 	case !draft.InvoiceDate.IsZero() && draft.DueDate.Before(draft.InvoiceDate):
-		fields = append(fields, core.FieldError{Field: "due_date", Message: "tidak boleh lebih awal dari tanggal faktur"})
+		fields = append(fields, core.FieldError{Field: "due_date", Message: "tidak boleh lebih awal dari tanggal " + doc.noun})
 	}
 	return fields, nil
 }
@@ -366,7 +371,7 @@ func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesI
 	return refs, nil
 }
 
-func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
+func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, error) {
 	var (
 		row      store.GetSalesInvoiceRow
 		rows     []store.ListSalesInvoiceLinesRow
@@ -374,11 +379,11 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		cuts     []store.ListSalesInvoiceCreditNotesRow
 		toCancel []store.ListInvoiceLinesToCancelRow
 	)
-	trail, err := s.readWithTrail(ctx, "sales invoice", func(q *store.Queries) (finance.DocumentTrailRecord, error) {
+	trail, err := s.readWithTrail(ctx, s.doc.noun, func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
-		row, err = q.GetSalesInvoice(ctx, id)
+		row, err = q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: id, Kind: s.doc.kind()})
 		if errors.Is(err, pgx.ErrNoRows) {
-			return finance.DocumentTrailRecord{}, ErrSalesInvoiceNotFound
+			return finance.DocumentTrailRecord{}, s.doc.notFound
 		}
 		if err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice: %w", err)
@@ -495,7 +500,8 @@ func invoiceEstimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency fi
 func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvoiceLinesRow) ([]SalesInvoiceLine, error) {
 	var ids lineRefIDs
 	for _, row := range rows {
-		ids.add(row.ItemID, row.RevenueAccountID, row.TaxCodeID, row.CostCenterID)
+		// A Uang Muka Pelanggan's line names no Item or Revenue Account: both stay the zero value.
+		ids.add(valueOfID(row.ItemID), valueOfID(row.RevenueAccountID), row.TaxCodeID, row.CostCenterID)
 	}
 	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
@@ -505,7 +511,7 @@ func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvo
 	for _, row := range rows {
 		l := SalesInvoiceLine{
 			LineNo:         row.LineNo,
-			Item:           refs.items[row.ItemID],
+			Item:           refs.items[valueOfID(row.ItemID)],
 			Description:    row.Description,
 			Quantity:       row.Quantity,
 			Unit:           row.Unit,
@@ -513,7 +519,7 @@ func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvo
 			Amount:         row.Amount,
 			DPPAmount:      row.DppAmount,
 			PPNAmount:      row.PpnAmount,
-			RevenueAccount: refs.accounts[row.RevenueAccountID].AccountRef,
+			RevenueAccount: refs.accounts[valueOfID(row.RevenueAccountID)].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
 		lines = append(lines, l)
@@ -551,7 +557,7 @@ type SalesInvoiceFormOptions struct {
 	CostCenters []core.CostCenterRef
 }
 
-func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceFormOptions, error) {
+func (s invoiceDocuments) FormOptions(ctx context.Context) (SalesInvoiceFormOptions, error) {
 	// A short read-only tx of its own, so the currency is read the one way a saved invoice
 	// reads it, without holding a connection while the other options are read.
 	var currency finance.Currency
@@ -567,17 +573,22 @@ func (s *service) SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceForm
 	if err != nil {
 		return SalesInvoiceFormOptions{}, fmt.Errorf("list active customers: %w", err)
 	}
-	items, err := s.invoiceItems(ctx)
-	if err != nil {
-		return SalesInvoiceFormOptions{}, err
+	var (
+		items       []InvoiceItem
+		costCenters []core.CostCenterRef
+	)
+	// A Uang Muka Pelanggan's one value names neither an Item nor a Cost Center.
+	if !s.doc.deposit {
+		if items, err = s.invoiceItems(ctx); err != nil {
+			return SalesInvoiceFormOptions{}, err
+		}
+		if costCenters, err = s.core.ActiveCostCenters(ctx); err != nil {
+			return SalesInvoiceFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
+		}
 	}
 	taxCodes, err := s.finance.ActiveTaxCodes(ctx)
 	if err != nil {
 		return SalesInvoiceFormOptions{}, fmt.Errorf("list active tax codes: %w", err)
-	}
-	costCenters, err := s.core.ActiveCostCenters(ctx)
-	if err != nil {
-		return SalesInvoiceFormOptions{}, fmt.Errorf("list active cost centers: %w", err)
 	}
 	termIDs := make([]uuid.UUID, 0, len(customers))
 	for _, row := range customers {
@@ -669,7 +680,7 @@ type SalesInvoicePage struct {
 	Total int64
 }
 
-func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error) {
+func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error) {
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "invoice_date_from", ToField: "invoice_date_to", From: filter.InvoiceDateFrom, To: filter.InvoiceDateTo},
 		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
@@ -680,6 +691,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 		return SalesInvoicePage{}, err
 	}
 	params := store.CountSalesInvoicesParams{
+		Kind:               s.doc.kind(),
 		CustomerID:         filter.CustomerID,
 		InvoiceDateFrom:    filter.InvoiceDateFrom,
 		InvoiceDateTo:      filter.InvoiceDateTo,
@@ -704,6 +716,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 		q := s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
+			Kind:               params.Kind,
 			CustomerID:         params.CustomerID,
 			Status:             params.Status,
 			InvoiceDateFrom:    params.InvoiceDateFrom,
@@ -716,7 +729,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
-			return fmt.Errorf("list sales invoices: %w", err)
+			return fmt.Errorf("list %s: %w", s.doc.noun, err)
 		}
 		if total, err = q.CountSalesInvoices(ctx, params); err != nil {
 			return fmt.Errorf("count sales invoices: %w", err)
@@ -794,4 +807,12 @@ func invoiceTrailRecord(row store.GetSalesInvoiceRow) finance.DocumentTrailRecor
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
 	}
+}
+
+// valueOfID is id, or uuid.Nil for none.
+func valueOfID(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.Nil
+	}
+	return *id
 }

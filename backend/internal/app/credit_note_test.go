@@ -128,7 +128,7 @@ func TestTwoCreditNotesPostedTogetherThatExceedAnInvoiceLineCancelItOnlyOnce(t *
 	if got, want := rejectedFields(t, refused), []string{"lines.0.amount CREDIT_NOTE_LINE_EXCEEDED"}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
 	}
-	reduced, err := in.Sales.SalesInvoice(context.Background(), invoice.ID)
+	reduced, err := in.Sales.SalesInvoices().Get(context.Background(), invoice.ID)
 	if err != nil {
 		t.Fatalf("read the invoice: %v", err)
 	}
@@ -148,7 +148,7 @@ func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t 
 	const recorded, replacement = "04002600000012345", "04002600000067890"
 	record := func(number string) func() error {
 		return func() error {
-			_, err := in.Sales.RecordTaxInvoice(ctx, in.By(), invoice.ID, finance.TaxInvoiceInput{Number: number, Date: date(time.March, 12)})
+			_, err := in.Sales.SalesInvoices().RecordTaxInvoice(ctx, in.By(), invoice.ID, finance.TaxInvoiceInput{Number: number, Date: date(time.March, 12)})
 			return err
 		}
 	}
@@ -174,7 +174,7 @@ func TestAFakturPajakNumberReplacedWhileACreditNotePostsIsRefusedOrComesFirst(t 
 	if r.action != nil {
 		t.Fatalf("the Posting answered %v, want it to go through: replacing a number never refuses it", r.action)
 	}
-	held, err := in.Sales.SalesInvoice(ctx, invoice.ID)
+	held, err := in.Sales.SalesInvoices().Get(ctx, invoice.ID)
 	if err != nil || held.TaxInvoice == nil {
 		t.Fatalf("read the invoice: %v %+v", err, held.TaxInvoice)
 	}

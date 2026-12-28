@@ -1,4 +1,5 @@
 import type {
+  CustomerDeposit,
   AccountRef,
   APBill,
   CashDisbursement,
@@ -44,6 +45,7 @@ import {
   rent,
   revenue,
   salaries,
+  salesDeposit,
   sinar,
   sumber,
 } from './fixtures';
@@ -372,6 +374,55 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
       ...(isZero(invoice.total_ppn)
         ? []
         : [{ account: ppnOut, side: 'CREDIT' as const, amount: invoice.total_ppn }]),
+    ],
+  }),
+});
+
+/**
+ * The advance asked of PT Sinar Jaya before the service of salesInvoice, taxed like it (spec #488).
+ * Posting debits Piutang Usaha and credits Uang Muka Penjualan and PPN Keluaran.
+ */
+export const customerDeposit = documentFixtures<CustomerDeposit>({
+  draft: {
+    id: '0190f1d2-0000-7000-8000-00000000f401',
+    draft_code: 'DRAFT-0001',
+    status: 'DRAFT',
+    customer: sinar,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    currency: idr,
+    exchange_rate: '1',
+    description: 'Uang muka jasa outsourcing',
+    amount: '12000000',
+    tax_code: ppn12,
+    dpp_amount: '11000000',
+    ppn_amount: '1320000',
+    total: '13320000',
+    version: 3,
+    trail: draftTrail('2026-03-10'),
+  },
+  onSubmit: {
+    billed_customer: {
+      name: 'PT Sinar Jaya',
+      npwp: '0012345678901000',
+      nitku: '0012345678901000000000',
+      billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+    },
+  },
+  sourceType: 'CUSTOMER_DEPOSIT',
+  number: 'UMP/2026/03/0001',
+  submittedAt: '2026-03-11T02:00:00Z',
+  postedAt: '2026-03-12T02:00:00Z',
+  voidedAt: '2026-04-02T02:00:00Z',
+  voidDate: '2026-04-02',
+  voidReason: 'Salah harga',
+  entryOf: (deposit) => ({
+    entry_date: deposit.invoice_date,
+    description: `Uang Muka Pelanggan ${deposit.number ?? ''} - ${deposit.billed_customer?.name ?? deposit.customer.name}`,
+    lines: [
+      { account: receivables, side: 'DEBIT', amount: deposit.total },
+      { account: salesDeposit, side: 'CREDIT', amount: deposit.amount, memo: deposit.description },
+      { account: ppnOut, side: 'CREDIT', amount: deposit.ppn_amount },
     ],
   }),
 });

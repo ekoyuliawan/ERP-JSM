@@ -32,6 +32,7 @@ import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useFollowingCash } from '../hooks/useFollowingCash';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
+  CustomerDeposit,
   CustomerPayment,
   CustomerPaymentFormOptions,
   CustomerPaymentInput,
@@ -39,15 +40,17 @@ import type {
   SalesInvoice,
 } from '../lib/api/client';
 import {
-  type CustomerPaymentValues,
   allocatedCash,
   cashDifference,
   chosenLine,
   creditUsedTotal,
+  type CustomerBill,
+  type CustomerBillText,
   customerPaymentFields,
   customerPaymentFrom,
   customerPaymentInput,
   customerPaymentSchema,
+  type CustomerPaymentValues,
   customerPaymentValues,
   discountOf,
   discountTotal,
@@ -70,7 +73,13 @@ import {
   parseAmount,
   subtractAmounts,
 } from '../lib/money';
-import { customerPayments, documentPermission, salesInvoices } from '../lib/sourceDocuments';
+import {
+  customerDeposits,
+  customerPayments,
+  documentPermission,
+  salesInvoices,
+  type SourceDocumentAdapter,
+} from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
@@ -532,46 +541,62 @@ const customerPaymentForm: DocumentFormDeclaration<
   Totals: DocumentSummary,
 };
 
+/** A document a Penerimaan Pelanggan can be opened from, and what the form says about it. */
+interface BillSource {
+  document: SourceDocumentAdapter<SalesInvoice> | SourceDocumentAdapter<CustomerDeposit>;
+  text: CustomerBillText;
+}
+
+const fromSalesInvoice: BillSource = { document: salesInvoices, text };
+const fromCustomerDeposit: BillSource = {
+  document: customerDeposits,
+  text: text.fromCustomerDeposit,
+};
+
 /**
- * The form of a Penerimaan Pelanggan opened from a Faktur Penjualan, filled from that invoice and
- * the Pelanggan's open invoices.
+ * The form of a Penerimaan Pelanggan opened from a bill, filled from that bill and the Pelanggan's
+ * open bills.
  */
-function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
-  const source = useSourceDocument(salesInvoices, invoiceId);
+function NewCustomerPaymentFrom({ source: from, billId }: { source: BillSource; billId: string }) {
+  const source = useSourceDocument<CustomerBill>(from.document, billId);
   // The day of the receipt, the same for its date and for the invoices asked for.
   const [day] = useState(today);
   const open = useOpenInvoices(source.data?.customer.id ?? '', day);
   const [follows, setFollows] = useState(true);
   const cashFollows = useMemo(
     () => ({
-      invoiceId: follows ? invoiceId : undefined,
+      invoiceId: follows ? billId : undefined,
       stop: () => {
         setFollows(false);
       },
     }),
-    [follows, invoiceId],
+    [follows, billId],
   );
   const filledFrom = (
-    { invoice, invoices }: { invoice: SalesInvoice; invoices: OpenInvoice[] },
+    { bill, invoices }: { bill: CustomerBill; invoices: OpenInvoice[] },
     { customers, currency }: CustomerPaymentFormOptions,
-  ) => customerPaymentFrom(invoice, customers, invoices, day, currency.minor_unit);
+  ) => customerPaymentFrom(bill, from.text, customers, invoices, day, currency.minor_unit);
   return (
     <CashFollows value={cashFollows}>
       <FilledDocumentForm
         form={customerPaymentForm}
         openedFrom={{
-          to: salesInvoices.routes.detail(invoiceId),
-          backLabel: text.backToSource,
+          to: from.document.routes.detail(billId),
+          backLabel: from.text.backToSource,
         }}
-        source={{ query: source, notFound: text.sourceNotFound, loadFailed: text.sourceLoadFailed }}
+        source={{
+          query: source,
+          notFound: from.text.sourceNotFound,
+          loadFailed: from.text.sourceLoadFailed,
+        }}
         list={{ query: open, loadFailed: text.openInvoicesFailed }}
-        fill={() => source.data && open.data && { invoice: source.data, invoices: open.data }}
-        values={(from, options) => filledFrom(from, options).values}
-        notice={(from, options) => (
+        fill={() => source.data && open.data && { bill: source.data, invoices: open.data }}
+        values={(filled, options) => filledFrom(filled, options).values}
+        notice={(filled, options) => (
           <SourceNotice
-            to={salesInvoices.routes.detail(invoiceId)}
-            linkLabel={text.openSource}
-            {...filledFrom(from, options).notice}
+            to={from.document.routes.detail(billId)}
+            linkLabel={from.text.openSource}
+            {...filledFrom(filled, options).notice}
           />
         )}
       />
@@ -580,13 +605,18 @@ function NewCustomerPaymentFrom({ invoiceId }: { invoiceId: string }) {
 }
 
 export function NewCustomerPaymentPage() {
-  const { sales_invoice_id } = newRoute.useSearch();
-  return sales_invoice_id === undefined ? (
+  const { sales_invoice_id, customer_deposit_id } = newRoute.useSearch();
+  const billId = sales_invoice_id ?? customer_deposit_id;
+  return billId === undefined ? (
     <DocumentFormPage form={customerPaymentForm} />
   ) : (
-    // DocumentFormPage asks the same, but only after NewCustomerPaymentFrom has read the invoice.
+    // DocumentFormPage asks the same, but only after NewCustomerPaymentFrom has read the bill.
     <RequirePermission permission={documentPermission(customerPayments, 'create')}>
-      <NewCustomerPaymentFrom key={sales_invoice_id} invoiceId={sales_invoice_id} />
+      <NewCustomerPaymentFrom
+        key={billId}
+        source={sales_invoice_id === undefined ? fromCustomerDeposit : fromSalesInvoice}
+        billId={billId}
+      />
     </RequirePermission>
   );
 }

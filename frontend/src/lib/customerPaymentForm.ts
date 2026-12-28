@@ -57,7 +57,7 @@ export interface CustomerPaymentValues {
 export function customerPaymentSchema(currency: Currency) {
   const line = z
     .object({
-      invoice_kind: z.enum(['SALES_INVOICE', 'OPENING_RECEIVABLE']),
+      invoice_kind: z.enum(['SALES_INVOICE', 'CUSTOMER_DEPOSIT', 'OPENING_RECEIVABLE']),
       invoice_id: z.string().min(1, { error: text.invoiceRequired }),
       number: z.string(),
       due_date: z.string(),
@@ -148,18 +148,28 @@ export function newCustomerPaymentValues(today: string): CustomerPaymentValues {
 }
 
 /** Whether an invoice has something left to receive: only a posted one carries a settlement. */
-export function stillOwed(invoice: SalesInvoice): boolean {
+export function stillOwed(invoice: Pick<SalesInvoice, 'settlement'>): boolean {
   return isPositive(invoice.settlement?.outstanding ?? '0');
 }
 
+/** A Faktur Penjualan or a Uang Muka Pelanggan, as far as receiving it goes. */
+export type CustomerBill = Pick<
+  SalesInvoice,
+  'id' | 'draft_code' | 'number' | 'status' | 'invoice_date' | 'settlement'
+> & { customer: { id: string } };
+
+/** What the form says about the bill it was opened from. */
+export type CustomerBillText = typeof text.fromCustomerDeposit;
+
 /**
- * What a new Penerimaan Pelanggan opened from the Faktur Penjualan `invoice` starts with: its
- * Pelanggan, while the form `offered` still has it, and the invoice's line as choosing it makes it,
- * while it is among the Pelanggan's `open` invoices of `today`. `notice` says what of the invoice
- * was filled in, or why it is not on it.
+ * What a new Penerimaan Pelanggan opened from `invoice`, a Faktur Penjualan or a Uang Muka
+ * Pelanggan, starts with: its Pelanggan, while the form `offered` still has it, and the bill's line
+ * as choosing it makes it, while it is among the Pelanggan's `open` invoices of `today`. `notice`
+ * says in the words of `source` what was filled in, or why it is not.
  */
 export function customerPaymentFrom(
-  invoice: SalesInvoice,
+  invoice: CustomerBill,
+  source: CustomerBillText,
   offered: readonly { id: string }[],
   open: readonly OpenInvoice[],
   today: string,
@@ -175,10 +185,10 @@ export function customerPaymentFrom(
     },
     notice:
       chosen === undefined
-        ? { filled: false, message: whyLeftOut(invoice, today) }
+        ? { filled: false, message: whyLeftOut(invoice, source, today) }
         : {
             filled: true,
-            message: text.sourceFilled(
+            message: source.sourceFilled(
               chosen.number,
               formatAmount(cashLeft(chosen, expectedDeductions(chosen)), minorUnit),
             ),
@@ -186,20 +196,20 @@ export function customerPaymentFrom(
   };
 }
 
-/** Why a Faktur Penjualan cannot go on a Penerimaan Pelanggan dated `today`. */
-function whyLeftOut(invoice: SalesInvoice, today: string): string {
+/** Why a bill cannot go on a Penerimaan Pelanggan dated `today`. */
+function whyLeftOut(invoice: CustomerBill, source: CustomerBillText, today: string): string {
   const number = invoice.number ?? invoice.draft_code;
   if (invoice.status === 'VOIDED') {
-    return text.sourceVoided(number);
+    return source.sourceVoided(number);
   }
   if (invoice.status !== 'POSTED') {
-    return text.sourceNotPosted(number);
+    return source.sourceNotPosted(number);
   }
   if (stillOwed(invoice) && invoice.invoice_date > today) {
-    return text.sourceDatedAhead(number, formatDate(invoice.invoice_date));
+    return source.sourceDatedAhead(number, formatDate(invoice.invoice_date));
   }
   // Also one paid off between the two reads, which still says it is owed.
-  return text.sourcePaid(number);
+  return source.sourcePaid(number);
 }
 
 export function customerPaymentValues(document: CustomerPayment): CustomerPaymentValues {

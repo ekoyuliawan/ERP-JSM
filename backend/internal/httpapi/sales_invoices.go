@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
@@ -20,7 +21,7 @@ func (s *Server) CreateSalesInvoice(ctx context.Context, request gen.CreateSales
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CreateSalesInvoice(ctx, user.ID, salesInvoiceDraftOf(*request.Body))
+	created, err := s.sales.SalesInvoices().Create(ctx, user.ID, salesInvoiceDraftOf(*request.Body))
 	if err != nil {
 		return nil, err
 	}
@@ -28,7 +29,7 @@ func (s *Server) CreateSalesInvoice(ctx context.Context, request gen.CreateSales
 }
 
 func (s *Server) GetSalesInvoice(ctx context.Context, request gen.GetSalesInvoiceRequestObject) (gen.GetSalesInvoiceResponseObject, error) {
-	invoice, err := s.sales.SalesInvoice(ctx, request.SalesInvoiceId)
+	invoice, err := s.sales.SalesInvoices().Get(ctx, request.SalesInvoiceId)
 	if err != nil {
 		return nil, err
 	}
@@ -48,7 +49,7 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate,
 		CustomerReference: body.CustomerReference, Notes: body.Notes, Lines: body.Lines,
 	})
-	updated, err := s.sales.UpdateSalesInvoice(ctx, user.ID, request.SalesInvoiceId, draft, body.Version)
+	updated, err := s.sales.SalesInvoices().Update(ctx, user.ID, request.SalesInvoiceId, draft, body.Version)
 	if err != nil {
 		return nil, err
 	}
@@ -132,6 +133,14 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 	}
 }
 
+// toInvoiceCustomer is a Customer as a document form previews it.
+func toInvoiceCustomer(c sales.InvoiceCustomer) gen.InvoiceCustomer {
+	return gen.InvoiceCustomer{
+		Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, BillingAddress: c.BillingAddress, PaymentTerm: toPaymentTermRef(c.PaymentTerm),
+		WithholdsPph23: c.WithholdsPPh23,
+	}
+}
+
 // toInvoiceTaxCode is a Tax Code as a document form previews it.
 func toInvoiceTaxCode(t finance.TaxCodeRef) gen.InvoiceTaxCode {
 	return gen.InvoiceTaxCode{
@@ -167,29 +176,23 @@ func (s *Server) DeleteSalesInvoice(ctx context.Context, request gen.DeleteSales
 	if err != nil {
 		return nil, err
 	}
-	if err := s.sales.DeleteSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Params.Version); err != nil {
+	if err := s.sales.SalesInvoices().Delete(ctx, user.ID, request.SalesInvoiceId, request.Params.Version); err != nil {
 		return nil, err
 	}
 	return gen.DeleteSalesInvoice204Response{}, nil
 }
 
 func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesInvoiceFormOptionsRequestObject) (gen.GetSalesInvoiceFormOptionsResponseObject, error) {
-	options, err := s.sales.SalesInvoiceFormOptions(ctx)
+	options, err := s.sales.SalesInvoices().FormOptions(ctx)
 	if err != nil {
 		return nil, err
 	}
 	body := gen.SalesInvoiceFormOptions{
 		Currency:    toCurrency(options.Currency),
-		Customers:   make([]gen.InvoiceCustomer, 0, len(options.Customers)),
 		Items:       make([]gen.InvoiceItem, 0, len(options.Items)),
 		CostCenters: make([]gen.CostCenterRef, 0, len(options.CostCenters)),
 	}
-	for _, c := range options.Customers {
-		body.Customers = append(body.Customers, gen.InvoiceCustomer{
-			Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, BillingAddress: c.BillingAddress, PaymentTerm: toPaymentTermRef(c.PaymentTerm),
-			WithholdsPph23: c.WithholdsPPh23,
-		})
-	}
+	body.Customers = mapSlice(options.Customers, toInvoiceCustomer)
 	for _, i := range options.Items {
 		body.Items = append(body.Items, gen.InvoiceItem{
 			Id: i.ID, Code: i.Code, Name: i.Name, Unit: i.Unit, DefaultTaxCodeId: i.DefaultTaxCodeID,
@@ -203,11 +206,19 @@ func (s *Server) GetSalesInvoiceFormOptions(ctx context.Context, _ gen.GetSalesI
 }
 
 func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInvoicesRequestObject) (gen.ListSalesInvoicesResponseObject, error) {
-	window, err := pageOf(request.Params.Page, request.Params.PageSize)
+	page, err := listInvoices(ctx, s.sales.SalesInvoices(), request.Params)
 	if err != nil {
 		return nil, err
 	}
-	params := request.Params
+	return gen.ListSalesInvoices200JSONResponse(page), nil
+}
+
+// listInvoices is one page of a kind of bill to a Customer; both kinds ask and answer alike.
+func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.ListSalesInvoicesParams) (gen.SalesInvoicePage, error) {
+	window, err := pageOf(params.Page, params.PageSize)
+	if err != nil {
+		return gen.SalesInvoicePage{}, err
+	}
 	filter := sales.SalesInvoiceFilter{
 		CustomerID:         params.CustomerId,
 		Status:             documentStatusOf(params.Status),
@@ -218,9 +229,9 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
 	}
-	page, err := s.sales.SalesInvoices(ctx, filter, window)
+	page, err := docs.List(ctx, filter, window)
 	if err != nil {
-		return nil, err
+		return gen.SalesInvoicePage{}, err
 	}
 	items := make([]gen.SalesInvoiceSummary, 0, len(page.Items))
 	for _, i := range page.Items {
@@ -241,7 +252,7 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 			SettlementStatus:   settlementStatus,
 		})
 	}
-	return gen.ListSalesInvoices200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.SalesInvoicePage{Items: items, Total: int(page.Total)}, nil
 }
 
 func (s *Server) GetSalesInvoiceFilterOptions(ctx context.Context, _ gen.GetSalesInvoiceFilterOptionsRequestObject) (gen.GetSalesInvoiceFilterOptionsResponseObject, error) {
@@ -271,53 +282,57 @@ func optionalUserRef(u *core.UserRef) *gen.UserRef {
 }
 
 func (s *Server) SubmitSalesInvoice(ctx context.Context, request gen.SubmitSalesInvoiceRequestObject) (gen.SubmitSalesInvoiceResponseObject, error) {
-	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SubmitSalesInvoice, func(i sales.SalesInvoice) gen.SubmitSalesInvoiceResponseObject {
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().Submit, func(i sales.SalesInvoice) gen.SubmitSalesInvoiceResponseObject {
 		return gen.SubmitSalesInvoice200JSONResponse(toSalesInvoice(i))
 	})
 }
 
 func (s *Server) RecordSalesInvoiceTaxInvoice(ctx context.Context, request gen.RecordSalesInvoiceTaxInvoiceRequestObject) (gen.RecordSalesInvoiceTaxInvoiceResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	recorded, err := s.sales.RecordTaxInvoice(ctx, user.ID, request.SalesInvoiceId, finance.TaxInvoiceInput{
-		Number: request.Body.Number, Date: request.Body.Date.Time,
-	})
+	recorded, err := recordInvoiceTaxInvoice(ctx, s.sales.SalesInvoices(), request.SalesInvoiceId, request.Body)
 	if err != nil {
 		return nil, err
 	}
 	return gen.RecordSalesInvoiceTaxInvoice200JSONResponse(toSalesInvoice(recorded)), nil
 }
 
+func recordInvoiceTaxInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID, body *gen.TaxInvoiceInput) (sales.SalesInvoice, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return sales.SalesInvoice{}, err
+	}
+	if body == nil {
+		return sales.SalesInvoice{}, errMissingBody
+	}
+	return docs.RecordTaxInvoice(ctx, user.ID, id, finance.TaxInvoiceInput{Number: body.Number, Date: body.Date.Time})
+}
+
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {
-	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.ReturnSalesInvoiceToDraft, func(i sales.SalesInvoice) gen.ReturnSalesInvoiceToDraftResponseObject {
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnSalesInvoiceToDraftResponseObject {
 		return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(i))
 	})
 }
 
 func (s *Server) PostSalesInvoice(ctx context.Context, request gen.PostSalesInvoiceRequestObject) (gen.PostSalesInvoiceResponseObject, error) {
-	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.PostSalesInvoice, func(i sales.SalesInvoice) gen.PostSalesInvoiceResponseObject {
+	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().Post, func(i sales.SalesInvoice) gen.PostSalesInvoiceResponseObject {
 		return gen.PostSalesInvoice200JSONResponse(toSalesInvoice(i))
 	})
 }
 
 func (s *Server) VoidSalesInvoice(ctx context.Context, request gen.VoidSalesInvoiceRequestObject) (gen.VoidSalesInvoiceResponseObject, error) {
-	user, err := currentUser(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if request.Body == nil {
-		return nil, errMissingBody
-	}
-	voided, err := s.sales.VoidSalesInvoice(ctx, user.ID, request.SalesInvoiceId, request.Body.Version, finance.DocumentVoid{
-		Date: request.Body.VoidDate.Time, Reason: request.Body.Reason,
-	})
+	voided, err := voidInvoice(ctx, s.sales.SalesInvoices(), request.SalesInvoiceId, (*gen.DocumentVoidRequest)(request.Body))
 	if err != nil {
 		return nil, err
 	}
 	return gen.VoidSalesInvoice200JSONResponse(toSalesInvoice(voided)), nil
+}
+
+func voidInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID, body *gen.DocumentVoidRequest) (sales.SalesInvoice, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return sales.SalesInvoice{}, err
+	}
+	if body == nil {
+		return sales.SalesInvoice{}, errMissingBody
+	}
+	return docs.Void(ctx, user.ID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
 }

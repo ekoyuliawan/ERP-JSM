@@ -1,0 +1,193 @@
+package httpapi
+
+import (
+	"context"
+
+	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
+)
+
+// A Uang Muka Pelanggan is a Faktur Penjualan of one value (ADR 0023), so these handlers share the ones
+// of sales_invoices.go and only map its one line to and from the single value of the wire.
+
+func (s *Server) ListCustomerDeposits(ctx context.Context, request gen.ListCustomerDepositsRequestObject) (gen.ListCustomerDepositsResponseObject, error) {
+	page, err := listInvoices(ctx, s.sales.CustomerDeposits(), gen.ListSalesInvoicesParams(request.Params))
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListCustomerDeposits200JSONResponse(page), nil
+}
+
+func (s *Server) CreateCustomerDeposit(ctx context.Context, request gen.CreateCustomerDepositRequestObject) (gen.CreateCustomerDepositResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	created, err := s.sales.CustomerDeposits().Create(ctx, user.ID, customerDepositDraftOf(*request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateCustomerDeposit201JSONResponse(toCustomerDeposit(created)), nil
+}
+
+func (s *Server) GetCustomerDeposit(ctx context.Context, request gen.GetCustomerDepositRequestObject) (gen.GetCustomerDepositResponseObject, error) {
+	deposit, err := s.sales.CustomerDeposits().Get(ctx, request.CustomerDepositId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerDeposit200JSONResponse(toCustomerDeposit(deposit)), nil
+}
+
+func (s *Server) UpdateCustomerDeposit(ctx context.Context, request gen.UpdateCustomerDepositRequestObject) (gen.UpdateCustomerDepositResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errMissingBody
+	}
+	body := request.Body
+	draft := customerDepositDraftOf(gen.CustomerDepositInput{
+		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate, CustomerReference: body.CustomerReference,
+		Notes: body.Notes, Description: body.Description, Amount: body.Amount, TaxCodeId: body.TaxCodeId,
+	})
+	updated, err := s.sales.CustomerDeposits().Update(ctx, user.ID, request.CustomerDepositId, draft, body.Version)
+	if err != nil {
+		return nil, err
+	}
+	return gen.UpdateCustomerDeposit200JSONResponse(toCustomerDeposit(updated)), nil
+}
+
+func (s *Server) DeleteCustomerDeposit(ctx context.Context, request gen.DeleteCustomerDepositRequestObject) (gen.DeleteCustomerDepositResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.sales.CustomerDeposits().Delete(ctx, user.ID, request.CustomerDepositId, request.Params.Version); err != nil {
+		return nil, err
+	}
+	return gen.DeleteCustomerDeposit204Response{}, nil
+}
+
+func (s *Server) SubmitCustomerDeposit(ctx context.Context, request gen.SubmitCustomerDepositRequestObject) (gen.SubmitCustomerDepositResponseObject, error) {
+	return transition(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().Submit, func(i sales.SalesInvoice) gen.SubmitCustomerDepositResponseObject {
+		return gen.SubmitCustomerDeposit200JSONResponse(toCustomerDeposit(i))
+	})
+}
+
+func (s *Server) ReturnCustomerDepositToDraft(ctx context.Context, request gen.ReturnCustomerDepositToDraftRequestObject) (gen.ReturnCustomerDepositToDraftResponseObject, error) {
+	return transition(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnCustomerDepositToDraftResponseObject {
+		return gen.ReturnCustomerDepositToDraft200JSONResponse(toCustomerDeposit(i))
+	})
+}
+
+func (s *Server) PostCustomerDeposit(ctx context.Context, request gen.PostCustomerDepositRequestObject) (gen.PostCustomerDepositResponseObject, error) {
+	return transition(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().Post, func(i sales.SalesInvoice) gen.PostCustomerDepositResponseObject {
+		return gen.PostCustomerDeposit200JSONResponse(toCustomerDeposit(i))
+	})
+}
+
+func (s *Server) VoidCustomerDeposit(ctx context.Context, request gen.VoidCustomerDepositRequestObject) (gen.VoidCustomerDepositResponseObject, error) {
+	voided, err := voidInvoice(ctx, s.sales.CustomerDeposits(), request.CustomerDepositId, request.Body)
+	if err != nil {
+		return nil, err
+	}
+	return gen.VoidCustomerDeposit200JSONResponse(toCustomerDeposit(voided)), nil
+}
+
+func (s *Server) RecordCustomerDepositTaxInvoice(ctx context.Context, request gen.RecordCustomerDepositTaxInvoiceRequestObject) (gen.RecordCustomerDepositTaxInvoiceResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	// The operation asks for the Permission of the Faktur Pajak; seeing the document asks for its own.
+	if !user.Can(core.Permission(gen.PermissionCustomerDepositRead)) {
+		return nil, errPermissionDenied
+	}
+	recorded, err := recordInvoiceTaxInvoice(ctx, s.sales.CustomerDeposits(), request.CustomerDepositId, request.Body)
+	if err != nil {
+		return nil, err
+	}
+	return gen.RecordCustomerDepositTaxInvoice200JSONResponse(toCustomerDeposit(recorded)), nil
+}
+
+func (s *Server) GetCustomerDepositFormOptions(ctx context.Context, _ gen.GetCustomerDepositFormOptionsRequestObject) (gen.GetCustomerDepositFormOptionsResponseObject, error) {
+	options, err := s.sales.CustomerDeposits().FormOptions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerDepositFormOptions200JSONResponse{
+		Currency:  toCurrency(options.Currency),
+		Customers: mapSlice(options.Customers, toInvoiceCustomer),
+		TaxCodes:  mapSlice(options.TaxCodes, toInvoiceTaxCode),
+	}, nil
+}
+
+func (s *Server) GetCustomerDepositFilterOptions(ctx context.Context, _ gen.GetCustomerDepositFilterOptionsRequestObject) (gen.GetCustomerDepositFilterOptionsResponseObject, error) {
+	customers, err := s.sales.AllCustomers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomerDepositFilterOptions200JSONResponse{Customers: toCustomerRefs(customers)}, nil
+}
+
+// customerDepositDraftOf is the one line a Uang Muka Pelanggan is kept as.
+func customerDepositDraftOf(body gen.CustomerDepositInput) sales.SalesInvoiceDraft {
+	return sales.SalesInvoiceDraft{
+		CustomerID:        body.CustomerId,
+		InvoiceDate:       body.InvoiceDate.Time,
+		DueDate:           body.DueDate.Time,
+		CustomerReference: valueOr(body.CustomerReference),
+		Notes:             valueOr(body.Notes),
+		Lines: []sales.SalesInvoiceLineInput{{
+			Description: body.Description,
+			Quantity:    decimal.NewFromInt(1),
+			UnitPrice:   body.Amount,
+			TaxCodeID:   body.TaxCodeId,
+		}},
+	}
+}
+
+func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
+	// Saving writes exactly one line (sales.arDocument).
+	line := i.Lines[0]
+	deposit := gen.CustomerDeposit{
+		Id:                i.ID,
+		DraftCode:         i.DraftCode,
+		Number:            i.Number,
+		Status:            gen.DocumentStatus(i.Status),
+		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
+		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
+		DueDate:           openapi_types.Date{Time: i.DueDate},
+		CustomerReference: optionalString(i.CustomerReference),
+		Notes:             optionalString(i.Notes),
+		Currency:          toCurrency(i.Currency),
+		ExchangeRate:      i.ExchangeRate,
+
+		Description: line.Description,
+		Amount:      line.Amount,
+		DppAmount:   line.DPPAmount,
+		PpnAmount:   line.PPNAmount,
+
+		Total:          i.Total,
+		EstimatedPph23: i.EstimatedPPh23,
+		Version:        int(i.Version),
+		BilledCustomer: toBilledCustomer(i.BilledCustomer),
+		PaymentTerm:    toInvoicePaymentTerm(i.PaymentTerm),
+		TaxInvoice:     toTaxInvoice(i.TaxInvoice),
+		Settlement:     toSettlement(i.Settlement),
+		Trail:          toDocumentTrail(i.Trail),
+	}
+	if line.TaxCode != nil {
+		ref := toTaxCodeRef(*line.TaxCode)
+		deposit.TaxCode = &ref
+	}
+	return deposit
+}

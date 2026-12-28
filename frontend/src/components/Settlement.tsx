@@ -39,14 +39,18 @@ export function SettlementStanding({ status }: { status: SettlementStatus }) {
 
 /**
  * The Penerimaan Pelanggan that settled a posted invoice and the Nota Kredit that cancelled part
- * of it, beside its sheet.
+ * of it, beside its sheet. A Uang Muka Pelanggan takes no Nota Kredit: `creditable={false}`.
  */
 export function SettlementRelated({
   settlement,
   minorUnit,
+  creditable = true,
+  noPayments = text.noPayments,
 }: {
   settlement: Settlement;
   minorUnit: number;
+  creditable?: boolean;
+  noPayments?: string;
 }) {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
@@ -54,7 +58,7 @@ export function SettlementRelated({
       <RelatedDocuments
         title={messages.customerPayments.title}
         Icon={HandCoinsIcon}
-        empty={text.noPayments}
+        empty={noPayments}
         entries={settlement.payments.map((payment) => ({
           id: payment.customer_payment_id,
           icon: WalletIcon,
@@ -64,22 +68,24 @@ export function SettlementRelated({
           value: money(payment.settled),
         }))}
       />
-      <RelatedDocuments
-        title={messages.creditNotes.title}
-        Icon={FileMinusIcon}
-        empty={text.noCreditNotes}
-        entries={settlement.credit_notes.map((note) => ({
-          id: note.credit_note_id,
-          icon: FileMinusIcon,
-          link: creditNotes.routes.detail(note.credit_note_id),
-          number: note.number,
-          detail: formatDate(note.document_date),
-          value: money(note.total),
-          ...(compareAmounts(note.reduction, note.total) !== 0 && {
-            note: text.reducedInvoice(money(note.reduction)),
-          }),
-        }))}
-      />
+      {creditable && (
+        <RelatedDocuments
+          title={messages.creditNotes.title}
+          Icon={FileMinusIcon}
+          empty={text.noCreditNotes}
+          entries={settlement.credit_notes.map((note) => ({
+            id: note.credit_note_id,
+            icon: FileMinusIcon,
+            link: creditNotes.routes.detail(note.credit_note_id),
+            number: note.number,
+            detail: formatDate(note.document_date),
+            value: money(note.total),
+            ...(compareAmounts(note.reduction, note.total) !== 0 && {
+              note: text.reducedInvoice(money(note.reduction)),
+            }),
+          }))}
+        />
+      )}
     </>
   );
 }

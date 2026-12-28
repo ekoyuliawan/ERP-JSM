@@ -45,6 +45,44 @@ const taxInvoiceText = {
   taxInvoiceFailed: 'Faktur Pajak gagal dicatat. Coba lagi beberapa saat lagi.',
 };
 
+/** What the bills of a Customer, a Faktur Penjualan and a Uang Muka Pelanggan, say alike. */
+const customerBillText = {
+  termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
+  termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+  customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
+  notesLabel: 'Catatan',
+  currencyLabel: 'Mata uang',
+  currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
+  dueIn: (days: number) => `${String(days)} hari lagi`,
+  dueToday: 'hari ini',
+  overdueBy: (days: number) => `lewat ${String(days)} hari`,
+  paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
+  paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
+  paymentTermNet,
+  paymentTermDiscount,
+  taxInvoiceMissing: 'Belum dicatat',
+};
+
+/** What a Penerimaan Pelanggan opened from a bill of the Pelanggan says about it. */
+function customerReceiptSource(label: string, itsNoun: string) {
+  return {
+    sourceFilled: (number: string, amount: string) =>
+      `Dibuka dari ${label} ${number}: yang harus diterima sesudah potongan ${amount}. Ketik Tunai diterima.`,
+    openSource: `Lihat ${label}`,
+    backToSource: `Kembali ke ${label}`,
+    sourceNotFound: `${label} yang akan diterima tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.`,
+    sourceLoadFailed: `${label} yang akan diterima gagal dimuat. Coba lagi beberapa saat lagi.`,
+    sourcePaid: (number: string) =>
+      `${label} ${number} sudah lunas, jadi tidak diisikan ke alokasi.`,
+    sourceVoided: (number: string) =>
+      `${label} ${number} sudah dibatalkan, jadi tidak diisikan ke alokasi.`,
+    sourceNotPosted: (number: string) =>
+      `${label} ${number} belum diposting, jadi tidak diisikan ke alokasi.`,
+    sourceDatedAhead: (number: string, date: string) =>
+      `${label} ${number} bertanggal ${date}, sesudah hari ini, jadi tidak diisikan ke alokasi. Ganti Tanggal penerimaan, lalu pilih ${itsNoun}.`,
+  };
+}
+
 /** What a Pembayaran Vendor opened from a document of the Vendor's bill says about it. */
 function vendorBillSource(label: string) {
   return {
@@ -476,6 +514,7 @@ export const messages = {
     paymentTerms: 'Termin pembayaran',
     items: 'Barang & Jasa',
     salesInvoices: 'Faktur Penjualan',
+    customerDeposits: 'Uang Muka Pelanggan',
     invoiceHandovers: 'Tanda Terima Faktur',
     openingReceivables: 'Saldo Awal Piutang',
     customerPayments: 'Penerimaan Pelanggan',
@@ -577,13 +616,14 @@ export const messages = {
   },
   vatReport: {
     title: 'Laporan PPN',
-    note: 'Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan.',
+    note: 'Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. PPN Masukan tanpa Faktur Pajak, PPN yang tidak dapat dikreditkan, dan PPN uang muka yang belum diterima tidak dijumlahkan.',
     periodLabel: 'Masa Pajak',
     summary: 'Ringkasan',
     printPeriod: (month: string) => `Masa Pajak ${month}`,
     output: 'PPN Keluaran',
     creditNotes: 'Nota Kredit',
     input: 'PPN Masukan',
+    outputNotReceived: 'PPN uang muka belum diterima',
     inputWithoutTaxInvoice: 'PPN Masukan tanpa Faktur Pajak',
     inputNotCreditable: 'PPN tidak dapat dikreditkan',
     voidedLater: 'Dibatalkan sesudah masa ini',
@@ -611,7 +651,7 @@ export const messages = {
     ledgerDifferenceColumn: 'Selisih',
     ledgerUnmapped: 'Belum ditunjuk di Pemetaan Akun',
     ledgerNote:
-      'Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, atau dokumen di-void di bulan lain.',
+      'Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, uang muka belum diterima atau diterima di bulan lain, atau dokumen di-void di bulan lain.',
   },
   receivablesAging: {
     title: 'Umur Piutang',
@@ -807,6 +847,10 @@ export const messages = {
       PURCHASE_DEPOSIT: {
         label: 'Uang Muka Pembelian',
         hint: 'Akun Detail aktif bertipe Aset tanpa kewajiban Pusat Biaya. Uang Muka Vendor mendebit Akun ini sebesar Nominal.',
+      },
+      SALES_DEPOSIT: {
+        label: 'Uang Muka Penjualan',
+        hint: 'Akun Detail aktif bertipe Liabilitas tanpa kewajiban Pusat Biaya. Uang Muka Pelanggan mengkredit Akun ini sebesar Nominal; Kas Masuk dan Kas Keluar tidak dapat memakainya.',
       },
     },
   },
@@ -1528,7 +1572,12 @@ export const messages = {
       `${currency === 'IDR' ? 'Rp' : currency} ${amount}`,
     invoicePurpose: (number: string, description: string, more: boolean) =>
       `${number}, ${description}${more ? ' dan lainnya' : ''}`,
-    paymentPurpose: (numbers: readonly string[]) => `Faktur ${numbers.join(', ')}`,
+    /** A Uang Muka Pelanggan is not named a Faktur on what the Customer is handed. */
+    paymentPurpose: (invoices: readonly string[], deposits: readonly string[]) =>
+      [
+        ...(invoices.length === 0 ? [] : [`Faktur ${invoices.join(', ')}`]),
+        ...(deposits.length === 0 ? [] : [`Uang Muka ${deposits.join(', ')}`]),
+      ].join(', '),
     withheld: (amount: string) => `PPh 23 dipotong ${amount}`,
     awaitingFunds: 'Kuitansi ini sah setelah dana diterima di rekening kami.',
     stampDuty: 'Meterai',
@@ -1873,6 +1922,67 @@ export const messages = {
     notFound: documentNotFound('Pembayaran Vendor'),
     loadFailed: 'Pembayaran Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
   },
+  customerDeposits: {
+    title: 'Uang Muka Pelanggan',
+    empty: 'Belum ada Uang Muka Pelanggan.',
+    emptyFiltered: 'Tidak ada Uang Muka Pelanggan yang cocok dengan filter.',
+    total: (total: number) => `${String(total)} Uang Muka Pelanggan`,
+    create: 'Buat Uang Muka Pelanggan',
+    newTitle: 'Uang Muka Pelanggan baru',
+    editTitle: (code: string) => `Ubah Uang Muka Pelanggan ${code}`,
+    outstandingLabel: 'Sisa tagihan',
+    noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk uang muka ini.',
+    voidPaidTitle: 'Uang muka ini belum bisa dibatalkan',
+    voidPaidHelp: 'Sudah ada Penerimaan Pelanggan yang menerimanya. Void penerimaannya lebih dulu.',
+    customerLabel: 'Pelanggan',
+    allCustomers: 'Semua',
+    invoiceDateLabel: 'Tanggal uang muka',
+    dueDateLabel: 'Jatuh tempo',
+    dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
+    termTitle: 'Termin pembayaran',
+    ...customerBillText,
+    termDue: (days: number) =>
+      days === 0
+        ? 'Jatuh tempo pada tanggal uang muka.'
+        : `Jatuh tempo ${String(days)} hari sesudah tanggal uang muka.`,
+    termDiscount: (percent: string, days: number) =>
+      `Diskon ${percent}% bila dibayar paling lambat ${String(days)} hari sesudah tanggal uang muka.`,
+    invoiceDateFromLabel: 'Tanggal uang muka dari',
+    invoiceDateToLabel: 'Tanggal uang muka sampai',
+    dueDateFromLabel: 'Jatuh tempo dari',
+    dueDateToLabel: 'Jatuh tempo sampai',
+    descriptionLabel: 'Keterangan',
+    amountLabel: 'Nominal',
+    taxCodeLabel: 'Kode Pajak',
+    noTax: 'Tanpa PPN',
+    dppLabel: 'DPP',
+    ppnLabel: 'PPN',
+    totalDppLabel: 'Total DPP',
+    totalPpnLabel: 'Total PPN',
+    totalLabel: 'Total',
+    previewHelp: 'Pratinjau; angka final dihitung server saat disimpan.',
+    estimatedPph23Label: 'Perkiraan PPh 23',
+    estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
+    customerRequired: 'Pilih Pelanggan',
+    invoiceDateRequired: 'Tanggal uang muka wajib diisi',
+    descriptionRequired: 'Keterangan wajib diisi',
+    amountRequired: 'Nominal wajib diisi',
+    amountInvalid: 'Tulis nominal seperti 1.500.000,50',
+    amountPositive: 'Nominal harus lebih dari 0',
+    amountDecimals: (decimals: number, currency: string) =>
+      `${currency} paling banyak ${String(decimals)} desimal`,
+    saveFailed: 'Uang Muka Pelanggan gagal disimpan. Coba lagi beberapa saat lagi.',
+    notDraft: 'Hanya Uang Muka Pelanggan berstatus Draf yang dapat diubah.',
+    billedCustomerLabel: 'Ditagihkan kepada',
+    billedNpwpLabel: 'NPWP',
+    billedNitkuLabel: 'NITKU',
+    ...taxInvoiceText,
+    taxInvoiceHelp:
+      'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status uang muka; mencatat lagi mengganti yang sebelumnya.',
+    taxInvoiceMissingLabel: 'Faktur Pajak belum dicatat',
+    taxInvoiceConflict: 'Uang Muka Pelanggan berubah. Muat ulang halaman ini.',
+    optionsFailed: 'Pilihan Pelanggan dan Kode Pajak gagal dimuat. Coba lagi beberapa saat lagi.',
+  },
   salesInvoices: {
     title: 'Faktur Penjualan',
     empty: 'Belum ada Faktur Penjualan.',
@@ -1914,26 +2024,13 @@ export const messages = {
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
     termTitle: 'Termin pembayaran',
-    termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
-    termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+    ...customerBillText,
     termDue: (days: number) =>
       days === 0
         ? 'Jatuh tempo pada tanggal faktur.'
         : `Jatuh tempo ${String(days)} hari sesudah tanggal faktur.`,
     termDiscount: (percent: string, days: number) =>
       `Diskon ${percent}% bila dibayar paling lambat ${String(days)} hari sesudah tanggal faktur.`,
-    customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
-    notesLabel: 'Catatan',
-    currencyLabel: 'Mata uang',
-    currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
-    dueIn: (days: number) => `${String(days)} hari lagi`,
-    dueToday: 'hari ini',
-    overdueBy: (days: number) => `lewat ${String(days)} hari`,
-    paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
-    paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
-    paymentTermNet,
-    paymentTermDiscount,
-    taxInvoiceMissing: 'Belum dicatat',
     invoiceDateFromLabel: 'Tanggal faktur dari',
     invoiceDateToLabel: 'Tanggal faktur sampai',
     dueDateFromLabel: 'Jatuh tempo dari',
@@ -2140,22 +2237,8 @@ export const messages = {
     total: (total: number) => `${String(total)} Penerimaan Pelanggan`,
     create: 'Buat Penerimaan Pelanggan',
     createFromInvoice: 'Buat Penerimaan',
-    sourceFilled: (number: string, amount: string) =>
-      `Dibuka dari Faktur Penjualan ${number}: yang harus diterima sesudah potongan ${amount}. Ketik Tunai diterima.`,
-    openSource: 'Lihat Faktur Penjualan',
-    backToSource: 'Kembali ke Faktur Penjualan',
-    sourceNotFound:
-      'Faktur Penjualan yang akan diterima tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
-    sourceLoadFailed:
-      'Faktur Penjualan yang akan diterima gagal dimuat. Coba lagi beberapa saat lagi.',
-    sourcePaid: (number: string) =>
-      `Faktur Penjualan ${number} sudah lunas, jadi tidak diisikan ke alokasi.`,
-    sourceVoided: (number: string) =>
-      `Faktur Penjualan ${number} sudah dibatalkan, jadi tidak diisikan ke alokasi.`,
-    sourceNotPosted: (number: string) =>
-      `Faktur Penjualan ${number} belum diposting, jadi tidak diisikan ke alokasi.`,
-    sourceDatedAhead: (number: string, date: string) =>
-      `Faktur Penjualan ${number} bertanggal ${date}, sesudah hari ini, jadi tidak diisikan ke alokasi. Ganti Tanggal penerimaan, lalu pilih fakturnya.`,
+    ...customerReceiptSource('Faktur Penjualan', 'fakturnya'),
+    fromCustomerDeposit: customerReceiptSource('Uang Muka Pelanggan', 'uang mukanya'),
     newTitle: 'Penerimaan Pelanggan baru',
     editTitle: (code: string) => `Ubah Penerimaan Pelanggan ${code}`,
     customerLabel: 'Pelanggan',
@@ -2171,7 +2254,11 @@ export const messages = {
     currencyLabel: 'Mata uang',
     currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
     invoiceLabel: 'Faktur',
-    invoiceKind: { SALES_INVOICE: 'Faktur Penjualan', OPENING_RECEIVABLE: 'Saldo Awal Piutang' },
+    invoiceKind: {
+      SALES_INVOICE: 'Faktur Penjualan',
+      CUSTOMER_DEPOSIT: 'Uang Muka Pelanggan',
+      OPENING_RECEIVABLE: 'Saldo Awal Piutang',
+    },
     invoiceDateLabel: 'Tanggal faktur',
     dueDateLabel: 'Jatuh tempo',
     outstandingLabel: 'Sisa faktur',
@@ -2471,6 +2558,7 @@ export const messages = {
     nothingToDo: 'Tidak ada pekerjaan yang menunggu.',
     waitingPost: (document: string) => `${document} menunggu Posting`,
     missingTaxInvoice: 'Faktur Penjualan tanpa Faktur Pajak',
+    missingDepositTaxInvoice: 'Uang Muka Pelanggan tanpa Faktur Pajak',
     missingTaxInvoiceNote: 'Diposting dan ber-PPN, Faktur Pajak belum dicatat',
     unreceivedCertificates: 'Bukti Potong belum diterima',
     unreceivedCertificatesNote: 'Termasuk yang menunggu pembetulan',

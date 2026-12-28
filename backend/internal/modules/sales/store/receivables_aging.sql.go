@@ -84,7 +84,7 @@ WITH settled AS (
 )
 SELECT customer_id, customer_code, customer_name, kind, id, number, invoice_date, due_date, outstanding FROM (
     SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,
-           'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date,
+           i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date,
            (i.total - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.invoice_id = i.id), 0))::numeric AS outstanding
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id

@@ -5,7 +5,7 @@ SELECT i.id, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.
 FROM sls_sales_invoices i
 LEFT JOIN sls_invoice_handover_invoices l ON l.sales_invoice_id = i.id AND NOT l.released
 LEFT JOIN sls_invoice_handovers h ON h.id = l.handover_id
-WHERE i.id = ANY (@ids::uuid[])
+WHERE i.id = ANY (@ids::uuid[]) AND i.kind = 'SALES_INVOICE'
 ORDER BY i.id
 FOR SHARE OF i;
 
@@ -113,7 +113,7 @@ SELECT c.id, c.code, c.name
 FROM sls_customers c
 WHERE EXISTS (
     SELECT 1 FROM sls_sales_invoices i
-    WHERE i.customer_id = c.id AND i.status = 'POSTED'
+    WHERE i.customer_id = c.id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
       AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released))
 ORDER BY lower(c.code);
 
@@ -121,7 +121,7 @@ ORDER BY lower(c.code);
 SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.total,
        i.currency_code
 FROM sls_sales_invoices i
-WHERE i.customer_id = @customer_id AND i.status = 'POSTED'
+WHERE i.customer_id = @customer_id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
   AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released)
 ORDER BY i.invoice_date, i.number;
 

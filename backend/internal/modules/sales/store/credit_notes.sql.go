@@ -319,7 +319,7 @@ SELECT id, number, invoice_date, customer_id, customer_code, customer_name, tota
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS pph23_withheld_left
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
-    WHERE i.status = 'POSTED'
+    WHERE i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
       AND EXISTS (SELECT 1 FROM sls_sales_invoice_lines il
                     WHERE il.sales_invoice_id = i.id
                       AND il.amount > COALESCE((SELECT sum(l.amount)
@@ -439,11 +439,11 @@ type ListCreditNoteLinesRow struct {
 	DppAmount          decimal.Decimal
 	PpnAmount          decimal.Decimal
 	InvoiceLineNo      int32
-	ItemID             uuid.UUID
+	ItemID             *uuid.UUID
 	Description        string
 	InvoiceLineAmount  decimal.Decimal
 	TaxCodeID          *uuid.UUID
-	RevenueAccountID   uuid.UUID
+	RevenueAccountID   *uuid.UUID
 	CostCenterID       *uuid.UUID
 }
 
@@ -590,11 +590,11 @@ type ListInvoiceLinesToCancelRow struct {
 	ID               uuid.UUID
 	SalesInvoiceID   uuid.UUID
 	LineNo           int32
-	ItemID           uuid.UUID
+	ItemID           *uuid.UUID
 	Description      string
 	Amount           decimal.Decimal
 	TaxCodeID        *uuid.UUID
-	RevenueAccountID uuid.UUID
+	RevenueAccountID *uuid.UUID
 	CostCenterID     *uuid.UUID
 	Cancelled        decimal.Decimal
 	DppLeft          decimal.Decimal

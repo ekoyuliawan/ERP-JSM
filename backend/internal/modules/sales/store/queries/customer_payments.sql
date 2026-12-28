@@ -34,7 +34,8 @@ SELECT a.line_no, a.sales_invoice_id, a.opening_receivable_line_id, a.cash, a.di
        (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled,
        COALESCE(i.number, l.invoice_number, '')::text AS invoice_number,
        COALESCE(i.invoice_date, l.invoice_date)::date AS invoice_date,
-       COALESCE(i.due_date, l.due_date)::date AS due_date
+       COALESCE(i.due_date, l.due_date)::date AS due_date,
+       COALESCE(i.kind, 'OPENING_RECEIVABLE')::text AS invoice_kind
 FROM sls_customer_payment_allocations a
 LEFT JOIN sls_sales_invoices i ON i.id = a.sales_invoice_id
 LEFT JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
@@ -152,7 +153,7 @@ WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 -- The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or
 -- settled by another payment meanwhile. FOR NO KEY UPDATE conflicts with the FOR UPDATE a void takes
 -- and with itself, but not with the FOR KEY SHARE that saving another draft naming the invoice takes.
-SELECT id, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
+SELECT id, kind, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY(@ids::uuid[])
 ORDER BY id
@@ -211,7 +212,7 @@ ORDER BY lower(c.code), c.id;
 -- term_discount_percent and term_discount_days are the early payment discount the Sales Invoice froze
 -- when it was submitted; an old invoice has none.
 SELECT * FROM (
-    SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
+    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
            (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
@@ -249,8 +250,8 @@ WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
 ORDER BY n.posted_at, n.id;
 
 -- name: ExistingSalesInvoiceIDs :many
--- Which of the ids are Sales Invoices, whatever their status.
-SELECT id FROM sls_sales_invoices WHERE id = ANY(@ids::uuid[]);
+-- Which of the ids are Sales Invoices or Uang Muka Pelanggan, each with its kind, whatever its status.
+SELECT id, kind FROM sls_sales_invoices WHERE id = ANY(@ids::uuid[]);
 
 -- name: ExistingOldInvoiceIDs :many
 -- Which of the ids are old invoices of an Opening Receivable, whatever its status.

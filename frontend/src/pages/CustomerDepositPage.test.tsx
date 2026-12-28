@@ -1,0 +1,121 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it } from 'vitest';
+
+import type { CustomerDeposit, Settlement } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { customerDeposits, cycleText } from '../lib/sourceDocuments';
+import { amountText } from '../test/amount';
+import { admin, signedInAs } from '../test/auth';
+import { chooseAction } from '../test/cycle';
+import { typeDate } from '../test/date';
+import { customerDeposit } from '../test/documents';
+import { renderApp } from '../test/renderApp';
+import { http, server } from '../test/server';
+import { figure, head } from '../test/sheet';
+
+const text = messages.customerDeposits;
+const cycle = cycleText(customerDeposits);
+
+function open(deposit: CustomerDeposit) {
+  server.use(
+    signedInAs(admin),
+    http.get('/api/v1/customer-deposits/{customerDepositId}', ({ response }) =>
+      response(200).json(deposit),
+    ),
+  );
+  renderApp(`/sales/deposits/${deposit.id}`);
+}
+
+const unpaid: Settlement = {
+  outstanding: '13320000',
+  status: 'UNPAID',
+  payments: [],
+  credit_notes: [],
+};
+
+const received: Settlement = {
+  outstanding: '0',
+  status: 'PAID',
+  payments: [
+    {
+      customer_payment_id: '0190f1d2-0000-7000-8000-00000000b101',
+      number: 'BKM/2026/03/0001',
+      document_date: '2026-03-20',
+      settled: '13320000',
+    },
+  ],
+  credit_notes: [],
+};
+
+describe('Detail Uang Muka Pelanggan', () => {
+  it('menampilkan Pelanggan, satu nilai uang muka, dan pajaknya', async () => {
+    open(customerDeposit.draft());
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(figure(text.totalLabel)).toHaveTextContent('13.320.000,00');
+    expect(head().getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    const row = screen.getByRole('cell', { name: 'Uang muka jasa outsourcing' }).closest('tr');
+    if (row === null) {
+      throw new Error('no row of the value');
+    }
+    expect(within(row).getByText(amountText('12.000.000,00'))).toBeInTheDocument();
+  });
+
+  it('menawarkan Buat Penerimaan selama belum lunas', async () => {
+    const posted = customerDeposit.posted({ settlement: unpaid });
+    open(posted);
+
+    expect(
+      await screen.findByRole('link', { name: messages.customerPayments.createFromInvoice }),
+    ).toHaveAttribute('href', `/sales/customer-payments/new?customer_deposit_id=${posted.id}`);
+  });
+
+  it('tidak menawarkan Nota Kredit, yang tidak berlaku untuk uang muka', async () => {
+    open(customerDeposit.posted({ settlement: unpaid }));
+
+    expect(await screen.findByText(text.noPayments)).toBeInTheDocument();
+    expect(figure(text.outstandingLabel)).toHaveTextContent('13.320.000,00');
+    expect(
+      screen.queryByRole('heading', { name: messages.creditNotes.title }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('tidak dapat di-Void selama ada Penerimaan, dan menautkannya', async () => {
+    const user = userEvent.setup();
+    open(customerDeposit.posted({ settlement: received }));
+    await screen.findByText(messages.settlement.status.PAID);
+
+    await chooseAction(user, messages.sourceDocument('').void);
+
+    const dialog = await screen.findByRole('dialog', { name: text.voidPaidTitle });
+    expect(within(dialog).getByRole('link', { name: /BKM\/2026\/03\/0001/ })).toBeInTheDocument();
+  });
+
+  it('mencatat Faktur Pajak uang muka yang ber-PPN', async () => {
+    const user = userEvent.setup();
+    const posted = customerDeposit.posted({ settlement: unpaid });
+    let sent: unknown;
+    server.use(
+      http.put(
+        '/api/v1/customer-deposits/{customerDepositId}/tax-invoice',
+        async ({ request, response }) => {
+          sent = await request.json();
+          return response(200).json(posted);
+        },
+      ),
+    );
+    open(posted);
+    await screen.findByText(messages.settlement.status.UNPAID);
+
+    await chooseAction(user, text.recordTaxInvoice);
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByLabelText(text.taxInvoiceNumberLabel), '01000000000000001');
+    await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '10/3/2026');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    await waitFor(() => {
+      expect(sent).toMatchObject({ number: '01000000000000001', date: '2026-03-10' });
+    });
+  });
+});

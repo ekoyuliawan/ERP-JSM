@@ -35,7 +35,12 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   BankReconciliationFormOptions: [queryKeys.bankReconciliations.formOptions],
   ManualJournalFormOptions: [queryKeys.manualJournals.formOptions],
   SalesInvoiceFormOptions: [queryKeys.salesInvoices.formOptions],
-  SalesInvoiceFilterOptions: [queryKeys.salesInvoices.filterOptions],
+  // A Uang Muka Pelanggan list is filtered by the same choices as the Faktur Penjualan list.
+  SalesInvoiceFilterOptions: [
+    queryKeys.salesInvoices.filterOptions,
+    queryKeys.customerDeposits.filterOptions,
+  ],
+  CustomerDepositFormOptions: [queryKeys.customerDeposits.formOptions],
   InvoiceHandoverFormOptions: [queryKeys.invoiceHandovers.formOptions],
   InvoiceHandoverFilterOptions: [queryKeys.invoiceHandovers.filterOptions],
   OpeningReceivableFormOptions: [queryKeys.openingReceivables.formOptions],
