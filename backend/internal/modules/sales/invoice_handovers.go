@@ -40,6 +40,18 @@ type HandoverEnclosure string
 // handoverEnclosures are every HandoverEnclosure, in the order they are stored and printed.
 var handoverEnclosures = []HandoverEnclosure{"INVOICE", "TAX_INVOICE", "RECEIPT", "CONTRACT", "WORK_REPORT"}
 
+// HandoverKinds are the kinds of bill, JournalSourceSalesInvoice and JournalSourceCustomerDeposit,
+// a User may read. Only those are offered to a new Invoice Handover, and accepted by it.
+type HandoverKinds []finance.JournalSourceType
+
+func (k HandoverKinds) strings() []string {
+	out := make([]string, 0, len(k))
+	for _, kind := range k {
+		out = append(out, string(kind))
+	}
+	return out
+}
+
 // InvoiceHandoverDraft is what a User fills in to make an Invoice Handover.
 type InvoiceHandoverDraft struct {
 	CustomerID      uuid.UUID
@@ -96,9 +108,11 @@ type HandoverCancellation struct {
 	By     core.UserRef
 }
 
-// HandoverInvoice is a Sales Invoice as an Invoice Handover lists it, read from the invoice.
+// HandoverInvoice is a Sales Invoice or Customer Deposit as an Invoice Handover lists it, read from
+// the document.
 type HandoverInvoice struct {
 	ID     uuid.UUID
+	Kind   finance.JournalSourceType
 	Number string
 	// Status is POSTED, or VOIDED when the invoice was voided after it was handed over.
 	Status      finance.DocumentStatus
@@ -140,19 +154,19 @@ type InvoiceHandoverPage struct {
 }
 
 // InvoiceHandoverFormOptions is what an Invoice Handover form may choose: the Customers with a
-// posted invoice no handover has, and those invoices of the Customer asked for.
+// posted bill no handover has, and those bills of the Customer asked for.
 type InvoiceHandoverFormOptions struct {
 	Currency  finance.Currency
 	Customers []CustomerRef
 	Invoices  []HandoverInvoice
 }
 
-func (s *service) CreateInvoiceHandover(ctx context.Context, by uuid.UUID, draft InvoiceHandoverDraft) (InvoiceHandover, error) {
+func (s *service) CreateInvoiceHandover(ctx context.Context, by uuid.UUID, kinds HandoverKinds, draft InvoiceHandoverDraft) (InvoiceHandover, error) {
 	draft.OtherEnclosures, draft.Notes = strings.TrimSpace(draft.OtherEnclosures), strings.TrimSpace(draft.Notes)
 	var id uuid.UUID
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		checked, err := checkHandoverDraft(ctx, q, draft)
+		checked, err := checkHandoverDraft(ctx, q, kinds, draft)
 		if err != nil {
 			return err
 		}
@@ -181,7 +195,7 @@ func (s *service) CreateInvoiceHandover(ctx context.Context, by uuid.UUID, draft
 			})
 			// Another handover took the invoice since it was checked.
 			if db.IsUniqueViolation(err, activeHandoverKey) {
-				return core.InvalidField("invoice_ids", "sudah ada faktur yang masuk Tanda Terima lain; muat ulang pilihan faktur")
+				return core.InvalidField("invoice_ids", "sudah ada dokumen yang masuk Tanda Terima lain; muat ulang pilihan dokumen")
 			}
 			if err != nil {
 				return fmt.Errorf("insert invoice handover invoice %d: %w", i+1, err)
@@ -204,7 +218,7 @@ type checkedHandover struct {
 }
 
 // checkHandoverDraft rejects, with every problem at once, what no Invoice Handover may hold.
-func checkHandoverDraft(ctx context.Context, q *store.Queries, draft InvoiceHandoverDraft) (checkedHandover, error) {
+func checkHandoverDraft(ctx context.Context, q *store.Queries, kinds HandoverKinds, draft InvoiceHandoverDraft) (checkedHandover, error) {
 	var (
 		checked checkedHandover
 		fields  []core.FieldError
@@ -238,18 +252,18 @@ func checkHandoverDraft(ctx context.Context, q *store.Queries, draft InvoiceHand
 	slices.SortFunc(ids, func(a, b uuid.UUID) int { return strings.Compare(a.String(), b.String()) })
 	switch {
 	case len(ids) == 0:
-		refuse("invoice_ids", "pilih minimal satu Faktur Penjualan")
+		refuse("invoice_ids", "pilih minimal satu Faktur Penjualan atau Uang Muka Pelanggan")
 	case len(ids) > core.MaxDocumentLines:
-		refuse("invoice_ids", fmt.Sprintf("paling banyak %d faktur", core.MaxDocumentLines))
+		refuse("invoice_ids", fmt.Sprintf("paling banyak %d dokumen", core.MaxDocumentLines))
 	case len(slices.Compact(slices.Clone(ids))) != len(ids):
 		refuse("invoice_ids", "satu faktur hanya boleh dipilih sekali")
 	default:
-		rows, err := q.ListHandoverInvoiceCandidates(ctx, ids)
+		rows, err := q.ListHandoverInvoiceCandidates(ctx, store.ListHandoverInvoiceCandidatesParams{Ids: ids, Kinds: kinds.strings()})
 		if err != nil {
 			return checked, fmt.Errorf("lock sales invoices: %w", err)
 		}
 		if len(rows) != len(ids) {
-			refuse("invoice_ids", "harus Faktur Penjualan yang terdaftar")
+			refuse("invoice_ids", "harus Faktur Penjualan atau Uang Muka Pelanggan yang terdaftar")
 		}
 		slices.SortFunc(rows, func(a, b store.ListHandoverInvoiceCandidatesRow) int {
 			return cmp.Or(a.InvoiceDate.Compare(b.InvoiceDate), strings.Compare(db.TextOf(a.Number), db.TextOf(b.Number)))
@@ -420,7 +434,7 @@ func (s *service) InvoiceHandover(ctx context.Context, id uuid.UUID) (InvoiceHan
 
 func handoverInvoiceOf(row store.ListInvoiceHandoverInvoicesRow) HandoverInvoice {
 	return HandoverInvoice{
-		ID: row.ID, Number: cmp.Or(db.TextOf(row.Number), row.DraftCode), Status: finance.DocumentStatus(row.Status),
+		ID: row.ID, Kind: finance.JournalSourceType(row.Kind), Number: cmp.Or(db.TextOf(row.Number), row.DraftCode), Status: finance.DocumentStatus(row.Status),
 		InvoiceDate: row.InvoiceDate, DueDate: row.DueDate,
 		TaxInvoiceNumber: db.TextOf(row.TaxInvoiceNumber), Total: row.Total,
 	}
@@ -472,7 +486,7 @@ func (s *service) InvoiceHandovers(ctx context.Context, filter InvoiceHandoverFi
 	return InvoiceHandoverPage{Items: items, Total: total}, nil
 }
 
-func (s *service) InvoiceHandoverFormOptions(ctx context.Context, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error) {
+func (s *service) InvoiceHandoverFormOptions(ctx context.Context, kinds HandoverKinds, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error) {
 	var options InvoiceHandoverFormOptions
 	// One snapshot, so the Customers on offer and the invoices of the one asked for agree.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -482,7 +496,7 @@ func (s *service) InvoiceHandoverFormOptions(ctx context.Context, customerID *uu
 			return fmt.Errorf("invoice handover currency: %w", err)
 		}
 		options.Currency = currency.Currency
-		customers, err := q.ListHandoverCustomerRefs(ctx)
+		customers, err := q.ListHandoverCustomerRefs(ctx, kinds.strings())
 		if err != nil {
 			return fmt.Errorf("list customers with invoices to hand over: %w", err)
 		}
@@ -494,7 +508,7 @@ func (s *service) InvoiceHandoverFormOptions(ctx context.Context, customerID *uu
 		if customerID == nil {
 			return nil
 		}
-		invoices, err := q.ListHandoverOpenInvoices(ctx, *customerID)
+		invoices, err := q.ListHandoverOpenInvoices(ctx, store.ListHandoverOpenInvoicesParams{CustomerID: *customerID, Kinds: kinds.strings()})
 		if err != nil {
 			return fmt.Errorf("list invoices to hand over: %w", err)
 		}

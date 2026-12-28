@@ -3,7 +3,7 @@ import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { useMe } from '../hooks/useAuth';
 import { useHandoversOfInvoice } from '../hooks/useInvoiceHandovers';
 import { useLoadFailure } from '../hooks/useLoadFailure';
-import type { InvoiceHandoverSummary, SalesInvoice } from '../lib/api/client';
+import type { CustomerDeposit, InvoiceHandoverSummary, SalesInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
@@ -14,8 +14,11 @@ import { SideSection } from './SideSection';
 
 const text = messages.invoiceHandovers;
 
-/** The Tanda Terima that hold a Faktur Penjualan, beside its sheet; a draft has none. */
-export function InvoiceHandoversOfInvoice({ invoice }: { invoice: SalesInvoice }) {
+/** What a Tanda Terima holds: a Faktur Penjualan or a Uang Muka Pelanggan. */
+type Handed = Pick<SalesInvoice | CustomerDeposit, 'id' | 'status' | 'customer'>;
+
+/** The Tanda Terima that hold a bill, beside its sheet; a draft has none. */
+export function InvoiceHandoversOfInvoice({ invoice }: { invoice: Handed }) {
   const me = useMe();
   const asked =
     me.data !== undefined && can(me.data, 'invoice_handover.read') && invoice.status !== 'DRAFT';
@@ -59,10 +62,10 @@ function standingOf({ status, received_date: received }: InvoiceHandoverSummary)
 }
 
 /**
- * Buat Tanda Terima: opens the form with this Faktur Penjualan filled in. Only a posted invoice
+ * Buat Tanda Terima: opens the form with this bill filled in. Only a posted one
  * in no Tanda Terima is offered it, and only to a User who may create one.
  */
-export function CreateHandoverButton({ invoice }: { invoice: SalesInvoice }) {
+export function CreateHandoverButton({ invoice }: { invoice: Handed }) {
   const me = useMe();
   const allowed =
     me.data !== undefined &&

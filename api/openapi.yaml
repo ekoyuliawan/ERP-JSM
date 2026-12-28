@@ -1064,7 +1064,7 @@ paths:
   /api/v1/invoice-handovers/form-options:
     get:
       operationId: getInvoiceHandoverFormOptions
-      summary: Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+      summary: Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User
       x-required-permission: invoice_handover.create
       parameters:
         - name: customer_id
@@ -8201,15 +8201,20 @@ components:
         version:
           type: integer
           minimum: 1
+    InvoiceHandoverDocumentKind:
+      type: string
+      enum: [SALES_INVOICE, CUSTOMER_DEPOSIT]
     InvoiceHandoverInvoice:
-      description: Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
+      description: Faktur Penjualan atau Uang Muka Pelanggan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
       type: object
       additionalProperties: false
-      required: [id, number, status, invoice_date, due_date, total]
+      required: [id, kind, number, status, invoice_date, due_date, total]
       properties:
         id:
           type: string
           format: uuid
+        kind:
+          $ref: "#/components/schemas/InvoiceHandoverDocumentKind"
         number:
           type: string
         status:

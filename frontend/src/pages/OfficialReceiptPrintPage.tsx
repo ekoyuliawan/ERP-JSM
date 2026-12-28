@@ -4,6 +4,7 @@ import { Alert } from 'antd';
 import { OfficialReceipt } from '../components/OfficialReceipt';
 import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type {
+  CustomerDeposit,
   CustomerPayment,
   CustomerPaymentAllocation,
   Me,
@@ -12,10 +13,11 @@ import type {
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
 import { hasInvoiceReceipt, hasPaymentReceipt } from '../lib/officialReceipt';
-import { customerPayments, salesInvoices } from '../lib/sourceDocuments';
+import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.officialReceipt;
 const invoiceRoute = getRouteApi('/print/sales/invoices/$salesInvoiceId/receipt');
+const depositRoute = getRouteApi('/print/sales/deposits/$customerDepositId/receipt');
 const paymentRoute = getRouteApi('/print/sales/customer-payments/$customerPaymentId/receipt');
 
 /** The Kuitansi of a posted Faktur Penjualan: what it bills, less its Nota Kredit. */
@@ -24,6 +26,16 @@ export function SalesInvoiceReceiptPage() {
   return (
     <PrintedSourceDocument document={salesInvoices} id={salesInvoiceId} text={text.invoice}>
       {(invoice, company) => <InvoiceReceipt invoice={invoice} company={company} />}
+    </PrintedSourceDocument>
+  );
+}
+
+/** The Kuitansi of a posted Uang Muka Pelanggan: its Total. */
+export function CustomerDepositReceiptPage() {
+  const { customerDepositId } = depositRoute.useParams();
+  return (
+    <PrintedSourceDocument document={customerDeposits} id={customerDepositId} text={text.deposit}>
+      {(deposit, company) => <DepositReceipt deposit={deposit} company={company} />}
     </PrintedSourceDocument>
   );
 }
@@ -61,6 +73,33 @@ function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: 
       amount={amount}
       purpose={[text.invoicePurpose(number, lines[0]?.description ?? '', lines.length > 1)]}
       date={invoice.invoice_date}
+      awaitingFunds={isPositive(settlement.outstanding)}
+    />
+  );
+}
+
+function DepositReceipt({
+  deposit,
+  company,
+}: {
+  deposit: CustomerDeposit;
+  company: Me['company'];
+}) {
+  const { settlement } = deposit;
+  // A voided deposit has none.
+  if (settlement === undefined) {
+    return <Refusal title={text.deposit.notPrintable} />;
+  }
+  const number = deposit.number ?? deposit.draft_code;
+  return (
+    <OfficialReceipt
+      company={company}
+      source={{ label: text.depositNumberLabel, number }}
+      receivedFrom={deposit.billed_customer?.name ?? deposit.customer.name}
+      currency={deposit.currency}
+      amount={deposit.total}
+      purpose={[text.depositPurpose(number, deposit.description)]}
+      date={deposit.invoice_date}
       awaitingFunds={isPositive(settlement.outstanding)}
     />
   );

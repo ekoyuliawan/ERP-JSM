@@ -1,11 +1,11 @@
 -- name: ListHandoverInvoiceCandidates :many
 -- The invoices named, held as they are until tx ends so none is voided while it is being listed,
 -- each with the handover that already has it, if any.
-SELECT i.id, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.number AS handover_number
+SELECT i.id, i.kind, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.number AS handover_number
 FROM sls_sales_invoices i
 LEFT JOIN sls_invoice_handover_invoices l ON l.sales_invoice_id = i.id AND NOT l.released
 LEFT JOIN sls_invoice_handovers h ON h.id = l.handover_id
-WHERE i.id = ANY (@ids::uuid[]) AND i.kind = 'SALES_INVOICE'
+WHERE i.id = ANY (@ids::uuid[]) AND i.kind = ANY (@kinds::text[])
 ORDER BY i.id
 FOR SHARE OF i;
 
@@ -34,8 +34,8 @@ JOIN sls_customers c ON c.id = h.customer_id
 WHERE h.id = @id;
 
 -- name: ListInvoiceHandoverInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
-       i.currency_code
+SELECT i.id, i.kind, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number,
+       i.net_total AS total, i.currency_code
 FROM sls_invoice_handover_invoices l
 JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
 WHERE l.handover_id = @handover_id
@@ -107,21 +107,21 @@ WHERE (sqlc.narg(number)::text IS NULL OR h.number ILIKE '%' || sqlc.narg(number
       WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid));
 
 -- name: ListHandoverCustomerRefs :many
--- Every Customer, active or not, with a posted invoice no handover has: one made inactive can still
--- be handed the invoices it was billed.
+-- Every Customer, active or not, with a posted invoice or Uang Muka no handover has: one made
+-- inactive can still be handed what it was billed.
 SELECT c.id, c.code, c.name
 FROM sls_customers c
 WHERE EXISTS (
     SELECT 1 FROM sls_sales_invoices i
-    WHERE i.customer_id = c.id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
+    WHERE i.customer_id = c.id AND i.status = 'POSTED' AND i.kind = ANY (@kinds::text[])
       AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released))
 ORDER BY lower(c.code);
 
 -- name: ListHandoverOpenInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
-       i.currency_code
+SELECT i.id, i.kind, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number,
+       i.net_total AS total, i.currency_code
 FROM sls_sales_invoices i
-WHERE i.customer_id = @customer_id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
+WHERE i.customer_id = @customer_id AND i.status = 'POSTED' AND i.kind = ANY (@kinds::text[])
   AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released)
 ORDER BY i.invoice_date, i.number;
 

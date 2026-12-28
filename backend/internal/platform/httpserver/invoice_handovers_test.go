@@ -33,6 +33,7 @@ type invoiceHandover struct {
 	} `json:"cancellation"`
 	Invoices []struct {
 		ID               string  `json:"id"`
+		Kind             string  `json:"kind"`
 		Number           string  `json:"number"`
 		Status           string  `json:"status"`
 		TaxInvoiceNumber *string `json:"tax_invoice_number"`

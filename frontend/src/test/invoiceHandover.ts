@@ -6,6 +6,7 @@ const actor = { id: admin.id, name: admin.name, email: admin.email };
 
 export const handedInvoice = {
   id: '0190f1d2-0000-7000-8000-00000000f001',
+  kind: 'SALES_INVOICE' as const,
   number: 'INV/2026/03/0001',
   invoice_date: '2026-03-10',
   due_date: '2026-04-09',

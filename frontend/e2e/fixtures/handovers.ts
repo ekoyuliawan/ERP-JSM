@@ -3,6 +3,7 @@ import { type Schemas, customer, idr, user } from '../fixtures.ts';
 
 const handedInvoices: Schemas['InvoiceHandoverInvoice'][] = [1, 2, 3, 4, 5].map((n) => ({
   id: `0190f1d2-0000-7000-8000-00000000fa0${String(n)}`,
+  kind: 'SALES_INVOICE',
   number: `INV/2026/03/000${String(n)}`,
   status: 'POSTED',
   invoice_date: '2026-03-10',
