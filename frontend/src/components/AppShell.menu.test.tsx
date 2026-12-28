@@ -57,6 +57,8 @@ describe('menu atas', () => {
     expect(links(sales)).toEqual([
       nav.salesInvoices,
       messages.salesInvoices.create,
+      nav.invoiceHandovers,
+      messages.invoiceHandovers.create,
       nav.customerPayments,
       messages.customerPayments.create,
       nav.creditNotes,

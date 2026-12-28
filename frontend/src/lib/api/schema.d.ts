@@ -444,6 +444,115 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/invoice-handovers': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Tanda Terima Faktur berhalaman, tanggal penyerahan terbaru dulu */
+    get: operations['listInvoiceHandovers'];
+    put?: never;
+    /**
+     * Membuat Tanda Terima atas Faktur Penjualan milik satu Pelanggan
+     * @description Tiap faktur harus Diposting, milik Pelanggan itu, dan belum ada di Tanda Terima lain yang belum dibatalkan; selain itu 422 pada `invoice_ids`. Nomor TTF/{YYYY}/{MM}/{SEQ:4} diberikan saat dibuat, urut per bulan tanggal penyerahan. Tidak menjurnal apa pun.
+     */
+    post: operations['createInvoiceHandover'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/invoice-handovers/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta */
+    get: operations['getInvoiceHandoverFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/invoice-handovers/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Tanda Terima Faktur */
+    get: operations['getInvoiceHandoverFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/invoice-handovers/{invoiceHandoverId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Membaca Tanda Terima Faktur beserta fakturnya */
+    get: operations['getInvoiceHandover'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/invoice-handovers/{invoiceHandoverId}/receipt': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mencatat, atau mengoreksi, siapa yang menerima dan kapan
+     * @description Tanggal terima tidak boleh sebelum tanggal penyerahan dan tidak di masa depan. Tanda Terima yang Dibatalkan ditolak 422 pada `status`.
+     */
+    post: operations['recordInvoiceHandoverReceipt'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/invoice-handovers/{invoiceHandoverId}/cancel': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Membatalkan Tanda Terima dengan alasan, sehingga fakturnya dapat dipakai lagi */
+    post: operations['cancelInvoiceHandover'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/bank-reconciliations': {
     parameters: {
       query?: never;
@@ -3430,6 +3539,105 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
   schemas: {
+    /** @enum {string} */
+    InvoiceHandoverStatus: 'AWAITING' | 'RECEIVED' | 'CANCELLED';
+    /** @enum {string} */
+    InvoiceHandoverEnclosure: 'INVOICE' | 'TAX_INVOICE' | 'RECEIPT' | 'CONTRACT' | 'WORK_REPORT';
+    CreateInvoiceHandoverRequest: {
+      /** Format: uuid */
+      customer_id: string;
+      /** Format: date */
+      handover_date: string;
+      invoice_ids: string[];
+      enclosures: components['schemas']['InvoiceHandoverEnclosure'][];
+      other_enclosures?: string;
+      notes?: string;
+    };
+    RecordInvoiceHandoverReceiptRequest: {
+      recipient_name: string;
+      /** Format: date */
+      received_date: string;
+      version: number;
+    };
+    CancelInvoiceHandoverRequest: {
+      reason: string;
+      version: number;
+    };
+    /** @description Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan */
+    InvoiceHandoverInvoice: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      status: components['schemas']['DocumentStatus'];
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      tax_invoice_number?: string;
+      total: components['schemas']['Decimal4'];
+    };
+    InvoiceHandoverReceipt: {
+      recipient_name: string;
+      /** Format: date */
+      received_date: string;
+      /** Format: date-time */
+      recorded_at: string;
+      recorded_by: components['schemas']['UserRef'];
+    };
+    InvoiceHandoverCancellation: {
+      reason: string;
+      /** Format: date-time */
+      cancelled_at: string;
+      cancelled_by: components['schemas']['UserRef'];
+    };
+    InvoiceHandover: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      status: components['schemas']['InvoiceHandoverStatus'];
+      customer: components['schemas']['CustomerRef'];
+      billing_address: string;
+      /** Format: date */
+      handover_date: string;
+      enclosures: components['schemas']['InvoiceHandoverEnclosure'][];
+      other_enclosures?: string;
+      notes?: string;
+      receipt?: components['schemas']['InvoiceHandoverReceipt'];
+      cancellation?: components['schemas']['InvoiceHandoverCancellation'];
+      invoices: components['schemas']['InvoiceHandoverInvoice'][];
+      total: components['schemas']['Decimal4'];
+      currency: components['schemas']['Currency'];
+      version: number;
+      /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
+    };
+    InvoiceHandoverSummary: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      status: components['schemas']['InvoiceHandoverStatus'];
+      customer: components['schemas']['CustomerRef'];
+      /** Format: date */
+      handover_date: string;
+      /** Format: date */
+      received_date?: string;
+      recipient_name?: string;
+      total: components['schemas']['Decimal4'];
+      currency: components['schemas']['Currency'];
+    };
+    InvoiceHandoverPage: {
+      items: components['schemas']['InvoiceHandoverSummary'][];
+      total: number;
+    };
+    InvoiceHandoverFormOptions: {
+      currency: components['schemas']['Currency'];
+      customers: components['schemas']['CustomerRef'][];
+      invoices: components['schemas']['InvoiceHandoverInvoice'][];
+    };
+    InvoiceHandoverFilterOptions: {
+      customers: components['schemas']['CustomerRef'][];
+    };
     /**
      * @description Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
      * @enum {string}
@@ -3461,6 +3669,10 @@ export interface components {
       | 'cash_account.create'
       | 'cash_account.read'
       | 'cash_account.update'
+      | 'invoice_handover.create'
+      | 'invoice_handover.read'
+      | 'invoice_handover.update'
+      | 'invoice_handover.void'
       | 'bank_reconciliation.create'
       | 'bank_reconciliation.read'
       | 'bank_reconciliation.post'
@@ -5189,6 +5401,8 @@ export interface components {
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
       tax_invoice?: components['schemas']['TaxInvoice'];
+      /** @description Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
+      total_after_credit_notes?: components['schemas']['Decimal4'];
       /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED */
       settlement?: components['schemas']['Settlement'];
       version: number;
@@ -7201,6 +7415,7 @@ export interface components {
     };
   };
   parameters: {
+    InvoiceHandoverId: string;
     /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
     SettlementStatusFilter: components['schemas']['SettlementStatus'];
     /** @description Tanggal awal laporan (inklusif) */
@@ -8229,6 +8444,210 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CashAccount'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listInvoiceHandovers: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya yang nomornya memuat teks ini */
+        number?: string;
+        status?: components['schemas']['InvoiceHandoverStatus'];
+        customer_id?: string;
+        /** @description Hanya yang memuat Faktur Penjualan ini, termasuk yang Dibatalkan */
+        sales_invoice_id?: string;
+        /** @description Tanggal penyerahan paling awal */
+        date_from?: string;
+        /** @description Tanggal penyerahan paling akhir */
+        date_to?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Tanda Terima beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandoverPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createInvoiceHandover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CreateInvoiceHandoverRequest'];
+      };
+    };
+    responses: {
+      /** @description Tanda Terima yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandover'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getInvoiceHandoverFormOptions: {
+    parameters: {
+      query?: {
+        /** @description Faktur Pelanggan ini ikut dikembalikan; tanpa ini daftar faktur kosong */
+        customer_id?: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan form Tanda Terima */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandoverFormOptions'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getInvoiceHandoverFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pelanggan yang pernah punya Tanda Terima */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandoverFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getInvoiceHandover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        invoiceHandoverId: components['parameters']['InvoiceHandoverId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanda Terima */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandover'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  recordInvoiceHandoverReceipt: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        invoiceHandoverId: components['parameters']['InvoiceHandoverId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['RecordInvoiceHandoverReceiptRequest'];
+      };
+    };
+    responses: {
+      /** @description Tanda Terima yang sudah Diterima */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandover'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  cancelInvoiceHandover: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        invoiceHandoverId: components['parameters']['InvoiceHandoverId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CancelInvoiceHandoverRequest'];
+      };
+    };
+    responses: {
+      /** @description Tanda Terima yang sudah Dibatalkan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['InvoiceHandover'];
         };
       };
       400: components['responses']['InvalidRequest'];

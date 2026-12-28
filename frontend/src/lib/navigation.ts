@@ -16,6 +16,7 @@ import { CalendarDotsIcon } from '@phosphor-icons/react/dist/csr/CalendarDots';
 import { CertificateIcon } from '@phosphor-icons/react/dist/csr/Certificate';
 import { ChartBarIcon } from '@phosphor-icons/react/dist/csr/ChartBar';
 import { ChartLineUpIcon } from '@phosphor-icons/react/dist/csr/ChartLineUp';
+import { ClipboardTextIcon } from '@phosphor-icons/react/dist/csr/ClipboardText';
 import { ClockCountdownIcon } from '@phosphor-icons/react/dist/csr/ClockCountdown';
 import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { CreditCardIcon } from '@phosphor-icons/react/dist/csr/CreditCard';
@@ -123,6 +124,20 @@ export const navModules: readonly NavModule[] = [
     Icon: StorefrontIcon,
     pages: [
       documentPage(salesInvoices, FileTextIcon, nav.salesInvoices, messages.salesInvoices.create),
+      {
+        ...page(
+          'document',
+          ClipboardTextIcon,
+          nav.invoiceHandovers,
+          linkOptions({ to: '/sales/invoice-handovers' }),
+          'invoice_handover.read',
+        ),
+        create: {
+          label: messages.invoiceHandovers.create,
+          to: linkOptions({ to: '/sales/invoice-handovers/new' }),
+          permission: 'invoice_handover.create',
+        },
+      },
       documentPage(
         customerPayments,
         HandCoinsIcon,

@@ -48,7 +48,9 @@ async function visit(page: Page, module: string, label: string) {
 
 /** Where the Cetak link of the open document leads. */
 async function printAddress(page: Page): Promise<string> {
-  const url = await page.getByRole('link', { name: messages.reports.print }).getAttribute('href');
+  const url = await page
+    .getByRole('link', { name: messages.reports.print, exact: true })
+    .getAttribute('href');
   if (url === null) {
     throw new Error('the Cetak link has no address');
   }

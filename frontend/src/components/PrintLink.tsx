@@ -4,13 +4,16 @@ import { Button, type ButtonProps } from 'antd';
 
 import { messages } from '../lib/messages';
 
-function PrintButton(props: ButtonProps) {
+function PrintButton({ children = messages.reports.print, ...props }: ButtonProps) {
   return (
     <Button {...props} target="_blank" icon={<PrinterIcon aria-hidden />}>
-      {messages.reports.print}
+      {children}
     </Button>
   );
 }
 
-/** Opens a report's printed view in a new tab, with the search the report shows. */
+/**
+ * Opens a printed view in a new tab, with the search a report shows. Children name a print other
+ * than the page's own, which is Cetak.
+ */
 export const PrintLink = createLink(PrintButton);

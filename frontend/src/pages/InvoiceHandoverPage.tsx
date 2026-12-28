@@ -1,0 +1,483 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
+import { Link, getRouteApi } from '@tanstack/react-router';
+import { Button, Flex, Form, theme, Typography, type TableColumnsType } from 'antd';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+
+import { Amount } from '../components/Amount';
+import { DateField } from '../components/DocumentFormFields';
+import { DocumentSheet } from '../components/DocumentSheet';
+import { DocumentTotals } from '../components/DocumentTotals';
+import { Forbidden } from '../components/Forbidden';
+import { FormDialog } from '../components/FormDialog';
+import { InvoiceHandoverStatusLabel } from '../components/InvoiceHandoverStatusLabel';
+import { LoadFailed } from '../components/LoadFailed';
+import { MoreActions } from '../components/MoreActions';
+import { PrintLink } from '../components/PrintLink';
+import { RequirePermission } from '../components/RequirePermission';
+import { requiredMark } from '../components/RequiredMark';
+import { SaveErrors } from '../components/SaveErrors';
+import { SheetHead, type SheetFact } from '../components/SheetHead';
+import { SheetFoot, SheetLines } from '../components/SheetLines';
+import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { SideSection } from '../components/SideSection';
+import { SuccessMessage } from '../components/SuccessMessage';
+import { TextField } from '../components/TextField';
+import { Loading, Unavailable } from '../components/Unavailable';
+import { useActionFocus } from '../hooks/useActionFocus';
+import { useMe } from '../hooks/useAuth';
+import { useChangeInvoiceHandover, useInvoiceHandover } from '../hooks/useInvoiceHandovers';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePageSubject } from '../hooks/usePageSubject';
+import { useArrivalNotice } from '../hooks/useSaveOutcome';
+import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import type { InvoiceHandover, InvoiceHandoverInvoice, Me } from '../lib/api/client';
+import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
+import { formatDate, formatDateTime, today } from '../lib/dates';
+import {
+  type HandoverCancelValues,
+  type HandoverReceiptValues,
+  handoverCancelFields,
+  handoverCancelSchema,
+  handoverReceiptFields,
+  handoverReceiptSchema,
+} from '../lib/invoiceHandover';
+import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
+import { can } from '../lib/permissions';
+import { placeServerErrors } from '../lib/serverErrors';
+import { salesInvoices } from '../lib/sourceDocuments';
+
+const text = messages.invoiceHandovers;
+const route = getRouteApi('/shell/sales/invoice-handovers/$invoiceHandoverId');
+const back = { to: '/sales/invoice-handovers' } as const;
+
+export function InvoiceHandoverPage() {
+  const { invoiceHandoverId } = route.useParams();
+  return (
+    <RequirePermission permission="invoice_handover.read">
+      {/* Another handover starts afresh: what was said of this one stays behind. */}
+      <HandoverContent key={invoiceHandoverId} id={invoiceHandoverId} />
+    </RequirePermission>
+  );
+}
+
+function HandoverContent({ id }: { id: string }) {
+  const query = useInvoiceHandover(id);
+  const failure = useLoadFailure(query);
+  const me = useMe();
+  if (query.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  const gone = query.error instanceof NotFoundError;
+  if (query.data === undefined && failure !== null) {
+    return (
+      <Unavailable
+        title={text.title}
+        message={gone ? text.notFound : text.loadFailed}
+        retry={gone ? [] : [query]}
+        back={back}
+        backLabel={text.backToList}
+      />
+    );
+  }
+  if (query.data === undefined || me.data === undefined) {
+    return <Loading title={text.title} />;
+  }
+  return (
+    <HandoverDetail
+      handover={query.data}
+      me={me.data}
+      reloadFailure={failure === null ? undefined : { message: text.loadFailed, retry: [query] }}
+    />
+  );
+}
+
+type Dialog = 'receipt' | 'cancel';
+
+interface HandoverDetailProps {
+  handover: InvoiceHandover;
+  me: Me;
+  reloadFailure:
+    { message: string; retry: readonly ReturnType<typeof useInvoiceHandover>[] } | undefined;
+}
+
+function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
+  const { token } = theme.useToken();
+  const [dialog, setDialog] = useState<Dialog>();
+  const [done, setDone] = useState<string>();
+  const { notice, forget } = useArrivalNotice();
+  usePageSubject(text.detailTitle(handover.number));
+  const minorUnit = handover.currency.minor_unit;
+  const cancelled = handover.status === 'CANCELLED';
+  const money = (amount: string) => formatAmount(amount, minorUnit);
+  const open = (which: Dialog) => {
+    forget();
+    setDone(undefined);
+    setDialog(which);
+  };
+  const closeWith = (message: string) => {
+    setDialog(undefined);
+    setDone(message);
+  };
+  const receipt = handover.receipt;
+
+  return (
+    <>
+      <DocumentSheet
+        title={text.detailTitle(handover.number)}
+        standing={<InvoiceHandoverStatusLabel status={handover.status} />}
+        party={messages.documentForm.refLabel(handover.customer.code, handover.customer.name)}
+        figures={[
+          {
+            label: text.totalLabel,
+            lead: true,
+            value: <Amount shown={money(handover.total)} struck={cancelled} />,
+          },
+          { label: text.handoverDateLabel, value: formatDate(handover.handover_date) },
+          {
+            label: text.receivedDateLabel,
+            value: receipt === undefined ? text.notReceived : formatDate(receipt.received_date),
+          },
+        ]}
+        actions={
+          <>
+            <MoreActions
+              label={text.moreActions}
+              actions={
+                !cancelled && can(me, 'invoice_handover.void')
+                  ? [
+                      {
+                        key: 'cancel',
+                        label: text.cancel,
+                        danger: true,
+                        onSelect: () => {
+                          open('cancel');
+                        },
+                      },
+                    ]
+                  : []
+              }
+            />
+            <PrintLink
+              to="/print/sales/invoice-handovers/$invoiceHandoverId"
+              params={{ invoiceHandoverId: handover.id }}
+            />
+            {!cancelled && can(me, 'invoice_handover.update') && (
+              <Button
+                // The next step while it waits; a correction is not.
+                type={receipt === undefined ? 'primary' : 'default'}
+                onClick={() => {
+                  open('receipt');
+                }}
+              >
+                {receipt === undefined ? text.recordReceipt : text.correctReceipt}
+              </Button>
+            )}
+          </>
+        }
+        notices={
+          <>
+            {reloadFailure !== undefined && (
+              <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
+            )}
+            {(done ?? notice) !== undefined && <SuccessMessage message={done ?? notice ?? ''} />}
+          </>
+        }
+        aside={<HandoverTrail handover={handover} />}
+      >
+        <HandoverSheet handover={handover} linksInvoices={can(me, 'sales_invoice.read')} />
+      </DocumentSheet>
+      {dialog === 'receipt' && (
+        <ReceiptDialog
+          handover={handover}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onDone={() => {
+            closeWith(text.received);
+          }}
+        />
+      )}
+      {dialog === 'cancel' && (
+        <CancelDialog
+          handover={handover}
+          onClose={() => {
+            setDialog(undefined);
+          }}
+          onDone={() => {
+            closeWith(text.cancelled);
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
+  const { created_by: createdBy, created_at: createdAt, receipt, cancellation } = handover;
+  return (
+    <SideSection title={text.trailTitle} Icon={ClockCounterClockwiseIcon}>
+      <Typography.Paragraph>
+        {text.createdBy(createdBy.name, formatDateTime(createdAt))}
+      </Typography.Paragraph>
+      {receipt !== undefined && (
+        <Typography.Paragraph>
+          {text.receivedBy(receipt.recorded_by.name, formatDateTime(receipt.recorded_at))}
+        </Typography.Paragraph>
+      )}
+      {cancellation !== undefined && (
+        <Typography.Paragraph>
+          {text.cancelledBy(
+            cancellation.cancelled_by.name,
+            formatDateTime(cancellation.cancelled_at),
+          )}
+          <br />
+          {text.cancelReason(cancellation.reason)}
+        </Typography.Paragraph>
+      )}
+    </SideSection>
+  );
+}
+
+function HandoverSheet({
+  handover,
+  linksInvoices,
+}: {
+  handover: InvoiceHandover;
+  linksInvoices: boolean;
+}) {
+  const minorUnit = handover.currency.minor_unit;
+  const facts: SheetFact[] = [
+    { label: text.handoverDateLabel, value: formatDate(handover.handover_date) },
+    { label: text.recipientLabel, value: handover.receipt?.recipient_name },
+    {
+      label: text.receivedDateLabel,
+      value:
+        handover.receipt === undefined ? undefined : formatDate(handover.receipt.received_date),
+    },
+    {
+      label: text.enclosuresLabel,
+      value:
+        handover.enclosures.length === 0
+          ? undefined
+          : handover.enclosures.map((value) => text.enclosure[value]).join(', '),
+    },
+    { label: text.otherEnclosuresLabel, value: handover.other_enclosures },
+  ];
+  return (
+    <>
+      <SheetHead
+        facts={facts}
+        party={
+          <SheetParty
+            label={text.customerLabel}
+            name={handover.customer.name}
+            lines={[handover.billing_address]}
+          />
+        }
+      />
+      <SheetLines<InvoiceHandoverInvoice>
+        rowKey="id"
+        label={text.invoicesLabel}
+        columns={invoiceColumns(minorUnit, linksInvoices)}
+        dataSource={handover.invoices}
+      />
+      <SheetFoot>
+        <SheetNotes label={text.notesLabel} notes={handover.notes} />
+        <DocumentTotals
+          minorUnit={minorUnit}
+          rows={[
+            {
+              id: 'invoice-handover-total',
+              label: text.totalLabel,
+              amount: handover.total,
+              final: true,
+            },
+          ]}
+        />
+      </SheetFoot>
+    </>
+  );
+}
+
+function invoiceColumns(
+  minorUnit: number,
+  linksInvoices: boolean,
+): TableColumnsType<InvoiceHandoverInvoice> {
+  return [
+    {
+      title: text.invoiceColumn,
+      key: 'number',
+      render: (_, { id, number, status }) => (
+        <>
+          {linksInvoices ? <Link {...salesInvoices.routes.detail(id)}>{number}</Link> : number}
+          {status === 'VOIDED' && (
+            <Typography.Text type="danger"> {text.voidedInvoice}</Typography.Text>
+          )}
+        </>
+      ),
+    },
+    {
+      title: text.invoiceDateColumn,
+      key: 'date',
+      render: (_, { invoice_date }) => formatDate(invoice_date),
+    },
+    {
+      title: text.dueDateColumn,
+      key: 'due-date',
+      render: (_, { due_date }) => formatDate(due_date),
+    },
+    {
+      title: text.taxInvoiceColumn,
+      key: 'tax-invoice',
+      render: (_, { tax_invoice_number }) => tax_invoice_number,
+    },
+    {
+      title: text.amountColumn,
+      key: 'amount',
+      align: 'right',
+      fixed: 'end',
+      render: (_, { total, status }) => (
+        <Amount shown={formatAmount(total, minorUnit)} struck={status === 'VOIDED'} />
+      ),
+    },
+  ];
+}
+
+interface HandoverDialogProps {
+  handover: InvoiceHandover;
+  onClose: () => void;
+  onDone: () => void;
+}
+
+function ReceiptDialog({ handover, onClose, onDone }: HandoverDialogProps) {
+  const { token } = theme.useToken();
+  const change = useChangeInvoiceHandover(handover);
+  const { control, handleSubmit, setError, formState } = useForm<HandoverReceiptValues>({
+    resolver: zodResolver(handoverReceiptSchema),
+    mode: 'onTouched',
+    defaultValues: {
+      recipient_name: handover.receipt?.recipient_name ?? '',
+      received_date: handover.receipt?.received_date ?? today(),
+    },
+  });
+  const unsaved = useUnsavedChanges(formState.isDirty);
+  const { sentFrom, mayFocus } = useActionFocus();
+  const title = text.receiptTitle(handover.number);
+  const onSubmit = handleSubmit(async (body) => {
+    sentFrom();
+    try {
+      await change.mutateAsync({ action: 'receipt', body });
+      unsaved.saved(onDone);
+    } catch (error) {
+      placeServerErrors(error, handoverReceiptFields, setError);
+    }
+  });
+  return (
+    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <p style={{ color: token.colorTextSecondary }}>{text.receiptHelp}</p>
+          <SaveErrors
+            error={change.error}
+            fields={handoverReceiptFields}
+            conflictMessage={text.conflict}
+            failedMessage={text.saveFailed}
+            mayFocus={mayFocus}
+          />
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            <TextField
+              control={control}
+              idPrefix="handover-receipt"
+              name="recipient_name"
+              label={text.recipientLabel}
+              required
+            />
+            <DateField
+              control={control}
+              idPrefix="handover-receipt"
+              id="handover-receipt-received_date"
+              name="received_date"
+              label={text.receivedDateLabel}
+              required
+            />
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.dialogClose}</Button>
+              <Button type="primary" htmlType="submit" loading={change.isPending}>
+                {text.receiptSubmit}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
+  );
+}
+
+function CancelDialog({ handover, onClose, onDone }: HandoverDialogProps) {
+  const { token } = theme.useToken();
+  const change = useChangeInvoiceHandover(handover);
+  const { control, handleSubmit, setError, formState } = useForm<HandoverCancelValues>({
+    resolver: zodResolver(handoverCancelSchema),
+    mode: 'onTouched',
+    defaultValues: { reason: '' },
+  });
+  const unsaved = useUnsavedChanges(formState.isDirty);
+  const { sentFrom, mayFocus } = useActionFocus();
+  const title = text.cancelTitle(handover.number);
+  const onSubmit = handleSubmit(async (body) => {
+    sentFrom();
+    try {
+      await change.mutateAsync({ action: 'cancel', body });
+      unsaved.saved(onDone);
+    } catch (error) {
+      placeServerErrors(error, handoverCancelFields, setError);
+    }
+  });
+  return (
+    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+      {(close) => (
+        <>
+          <p style={{ color: token.colorTextSecondary }}>{text.cancelHelp}</p>
+          <SaveErrors
+            error={change.error}
+            fields={handoverCancelFields}
+            conflictMessage={text.conflict}
+            failedMessage={text.saveFailed}
+            mayFocus={mayFocus}
+          />
+          <Form
+            layout="vertical"
+            requiredMark={requiredMark}
+            aria-label={title}
+            onFinish={() => void onSubmit()}
+            noValidate
+          >
+            <TextField
+              control={control}
+              idPrefix="handover-cancel"
+              name="reason"
+              label={text.cancelReasonLabel}
+              required
+              multiline
+            />
+            <Flex justify="end" gap={token.marginSM}>
+              <Button onClick={close}>{text.dialogClose}</Button>
+              <Button type="primary" danger htmlType="submit" loading={change.isPending}>
+                {text.confirmCancel}
+              </Button>
+            </Flex>
+          </Form>
+        </>
+      )}
+    </FormDialog>
+  );
+}

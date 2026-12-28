@@ -9,6 +9,10 @@ import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
+import {
+  CreateHandoverButton,
+  InvoiceHandoversOfInvoice,
+} from '../components/InvoiceHandoverOfInvoice';
 import type { LinkAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
@@ -32,6 +36,7 @@ import { daysBetween, formatDate, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
+import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
@@ -64,13 +69,17 @@ export function SalesInvoicePage() {
           ),
         figures: invoiceFigures,
         sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
-        related: (invoice) =>
-          invoice.settlement !== undefined && (
-            <SettlementRelated
-              settlement={invoice.settlement}
-              minorUnit={invoice.currency.minor_unit}
-            />
-          ),
+        related: (invoice) => (
+          <>
+            {invoice.settlement !== undefined && (
+              <SettlementRelated
+                settlement={invoice.settlement}
+                minorUnit={invoice.currency.minor_unit}
+              />
+            )}
+            <InvoiceHandoversOfInvoice invoice={invoice} />
+          </>
+        ),
         afterTrail: (invoice) =>
           invoice.estimated_pph23 !== undefined && (
             <SideNote>
@@ -111,6 +120,15 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             params={{ salesInvoiceId: invoice.id }}
           />
         )}
+        {hasInvoiceReceipt(invoice) && (
+          <PrintLink
+            to="/print/sales/invoices/$salesInvoiceId/receipt"
+            params={{ salesInvoiceId: invoice.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
+        )}
+        <CreateHandoverButton invoice={invoice} />
         <CreateReceiptButton invoice={invoice} />
       </>
     ),

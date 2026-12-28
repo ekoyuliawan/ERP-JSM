@@ -1,0 +1,132 @@
+-- name: ListHandoverInvoiceCandidates :many
+-- The invoices named, held as they are until tx ends so none is voided while it is being listed,
+-- each with the handover that already has it, if any.
+SELECT i.id, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.number AS handover_number
+FROM sls_sales_invoices i
+LEFT JOIN sls_invoice_handover_invoices l ON l.sales_invoice_id = i.id AND NOT l.released
+LEFT JOIN sls_invoice_handovers h ON h.id = l.handover_id
+WHERE i.id = ANY (@ids::uuid[])
+ORDER BY i.id
+FOR SHARE OF i;
+
+-- name: GetHandoverCustomer :one
+SELECT name, billing_address FROM sls_customers WHERE id = @id FOR SHARE;
+
+-- name: InsertInvoiceHandover :one
+INSERT INTO sls_invoice_handovers (number, customer_id, customer_name, billing_address, handover_date,
+                                   enclosures, other_enclosures, notes, created_at, created_by_user_id,
+                                   updated_at, updated_by_user_id)
+VALUES (@number, @customer_id, @customer_name, @billing_address, @handover_date, @enclosures::text[],
+        sqlc.narg(other_enclosures), sqlc.narg(notes), @now, @by, @now, @by)
+RETURNING id;
+
+-- name: InsertInvoiceHandoverInvoice :exec
+INSERT INTO sls_invoice_handover_invoices (handover_id, line_no, sales_invoice_id)
+VALUES (@handover_id, @line_no, @sales_invoice_id);
+
+-- name: GetInvoiceHandover :one
+SELECT h.id, h.number, h.status, h.customer_id, c.code AS customer_code, h.customer_name, h.billing_address,
+       h.handover_date, h.enclosures, h.other_enclosures, h.notes, h.recipient_name, h.received_date,
+       h.receipt_recorded_at, h.receipt_recorded_by_user_id, h.cancel_reason, h.cancelled_at,
+       h.cancelled_by_user_id, h.version, h.created_at, h.created_by_user_id
+FROM sls_invoice_handovers h
+JOIN sls_customers c ON c.id = h.customer_id
+WHERE h.id = @id;
+
+-- name: ListInvoiceHandoverInvoices :many
+SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.total,
+       i.currency_code
+FROM sls_invoice_handover_invoices l
+JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
+WHERE l.handover_id = @handover_id
+ORDER BY l.line_no;
+
+-- name: LockInvoiceHandover :one
+SELECT status, version, handover_date FROM sls_invoice_handovers WHERE id = @id FOR UPDATE;
+
+-- name: RecordInvoiceHandoverReceipt :exec
+UPDATE sls_invoice_handovers SET
+    updated_at                  = @now,
+    updated_by_user_id          = @by,
+    status                      = 'RECEIVED',
+    recipient_name              = @recipient_name,
+    received_date               = @received_date,
+    receipt_recorded_at         = @now,
+    receipt_recorded_by_user_id = @by,
+    version                     = version + 1
+WHERE id = @id;
+
+-- name: CancelInvoiceHandover :exec
+UPDATE sls_invoice_handovers SET
+    updated_at           = @now,
+    updated_by_user_id   = @by,
+    status               = 'CANCELLED',
+    cancel_reason        = @reason,
+    cancelled_at         = @now,
+    cancelled_by_user_id = @by,
+    version              = version + 1
+WHERE id = @id;
+
+-- name: ReleaseInvoiceHandoverInvoices :exec
+UPDATE sls_invoice_handover_invoices SET released = true WHERE handover_id = @handover_id;
+
+-- name: ListInvoiceHandovers :many
+-- A handover's Total leaves out an invoice that has been voided since.
+SELECT h.id, h.number, h.status, h.customer_id, c.code AS customer_code, h.customer_name, h.handover_date,
+       h.received_date, h.recipient_name,
+       coalesce(t.total, 0)::numeric AS total, t.currency_code::text AS currency_code
+FROM sls_invoice_handovers h
+JOIN sls_customers c ON c.id = h.customer_id
+CROSS JOIN LATERAL (
+    SELECT sum(i.total) FILTER (WHERE i.status <> 'VOIDED') AS total, min(i.currency_code) AS currency_code
+    FROM sls_invoice_handover_invoices l
+    JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
+    WHERE l.handover_id = h.id
+) t
+WHERE (sqlc.narg(number)::text IS NULL OR h.number ILIKE '%' || sqlc.narg(number)::text || '%')
+  AND (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR h.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR h.handover_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR h.handover_date <= sqlc.narg(date_to)::date)
+  AND (sqlc.narg(sales_invoice_id)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM sls_invoice_handover_invoices l
+      WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid))
+ORDER BY h.handover_date DESC, h.created_at DESC, h.id DESC
+LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
+
+-- name: CountInvoiceHandovers :one
+SELECT count(*)
+FROM sls_invoice_handovers h
+WHERE (sqlc.narg(number)::text IS NULL OR h.number ILIKE '%' || sqlc.narg(number)::text || '%')
+  AND (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR h.customer_id = sqlc.narg(customer_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR h.handover_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR h.handover_date <= sqlc.narg(date_to)::date)
+  AND (sqlc.narg(sales_invoice_id)::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM sls_invoice_handover_invoices l
+      WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid));
+
+-- name: ListHandoverCustomerRefs :many
+-- Every Customer, active or not, with a posted invoice no handover has: one made inactive can still
+-- be handed the invoices it was billed.
+SELECT c.id, c.code, c.name
+FROM sls_customers c
+WHERE EXISTS (
+    SELECT 1 FROM sls_sales_invoices i
+    WHERE i.customer_id = c.id AND i.status = 'POSTED'
+      AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released))
+ORDER BY lower(c.code);
+
+-- name: ListHandoverOpenInvoices :many
+SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.total,
+       i.currency_code
+FROM sls_sales_invoices i
+WHERE i.customer_id = @customer_id AND i.status = 'POSTED'
+  AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released)
+ORDER BY i.invoice_date, i.number;
+
+-- name: ListHandoverFilterCustomerRefs :many
+SELECT c.id, c.code, c.name
+FROM sls_customers c
+WHERE EXISTS (SELECT 1 FROM sls_invoice_handovers h WHERE h.customer_id = c.id)
+ORDER BY lower(c.code);

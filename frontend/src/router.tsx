@@ -62,6 +62,11 @@ import {
   salesInvoiceSearchDefaults,
   salesInvoiceSearchSchema,
 } from './lib/salesInvoiceSearch';
+import {
+  invoiceHandoverSearchDefaults,
+  invoiceHandoverSearchSchema,
+  newHandoverSearchSchema,
+} from './lib/invoiceHandover';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
 import {
@@ -124,6 +129,10 @@ import { ManualJournalsPage } from './pages/ManualJournalsPage';
 import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
+import { NewInvoiceHandoverPage } from './pages/InvoiceHandoverFormPage';
+import { InvoiceHandoverPage } from './pages/InvoiceHandoverPage';
+import { InvoiceHandoverPrintPage } from './pages/InvoiceHandoverPrintPage';
+import { InvoiceHandoversPage } from './pages/InvoiceHandoversPage';
 import { SalesInvoicePage } from './pages/SalesInvoicePage';
 import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
 import { CashDisbursementPage } from './pages/CashDisbursementPage';
@@ -154,6 +163,10 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
+import {
+  CustomerPaymentReceiptPage,
+  SalesInvoiceReceiptPage,
+} from './pages/OfficialReceiptPrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
 import { CustomerRefundPage } from './pages/CustomerRefundPage';
 import { EditCustomerRefundPage, NewCustomerRefundPage } from './pages/CustomerRefundFormPage';
@@ -393,6 +406,27 @@ const itemsRoute = createRoute({
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: ItemsPage,
+});
+
+const invoiceHandoversRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers',
+  validateSearch: invoiceHandoverSearchSchema,
+  search: { middlewares: [stripSearchParams(invoiceHandoverSearchDefaults)] },
+  component: InvoiceHandoversPage,
+});
+
+const newInvoiceHandoverRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers/new',
+  validateSearch: newHandoverSearchSchema,
+  component: NewInvoiceHandoverPage,
+});
+
+const invoiceHandoverRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers/$invoiceHandoverId',
+  component: InvoiceHandoverPage,
 });
 
 const salesInvoicesRoute = createRoute({
@@ -802,10 +836,28 @@ const unreceivedWithholdingCertificatesPrintRoute = createRoute({
   component: UnreceivedWithholdingCertificatesPrintPage,
 });
 
+const invoiceHandoverPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/invoice-handovers/$invoiceHandoverId',
+  component: InvoiceHandoverPrintPage,
+});
+
 const salesInvoicePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId',
   component: SalesInvoicePrintPage,
+});
+
+const salesInvoiceReceiptRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/invoices/$salesInvoiceId/receipt',
+  component: SalesInvoiceReceiptPage,
+});
+
+const customerPaymentReceiptRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/customer-payments/$customerPaymentId/receipt',
+  component: CustomerPaymentReceiptPage,
 });
 
 const customerPaymentPrintRoute = createRoute({
@@ -855,7 +907,10 @@ const routeTree = rootRoute.addChildren([
     payablesAgingPrintRoute,
     unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
+    invoiceHandoverPrintRoute,
     customerPaymentPrintRoute,
+    salesInvoiceReceiptRoute,
+    customerPaymentReceiptRoute,
     vendorPaymentPrintRoute,
     creditNotePrintRoute,
     cashDisbursementPrintRoute,
@@ -897,6 +952,9 @@ const routeTree = rootRoute.addChildren([
     newSalesInvoiceRoute,
     salesInvoiceRoute,
     editSalesInvoiceRoute,
+    invoiceHandoversRoute,
+    newInvoiceHandoverRoute,
+    invoiceHandoverRoute,
     openingReceivablesRoute,
     newOpeningReceivableRoute,
     openingReceivableRoute,

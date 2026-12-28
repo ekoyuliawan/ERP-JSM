@@ -127,6 +127,8 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		TaxInvoice:        toTaxInvoice(i.TaxInvoice),
 		Settlement:        toSettlement(i.Settlement),
 		Trail:             toDocumentTrail(i.Trail),
+
+		TotalAfterCreditNotes: i.TotalAfterCreditNotes,
 	}
 }
 

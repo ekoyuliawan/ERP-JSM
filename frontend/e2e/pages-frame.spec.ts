@@ -526,7 +526,8 @@ test.describe('setiap halaman', () => {
       expect(worst).toBeDefined();
       await page.setViewportSize({ width: paper.landscape, height: 800 });
       await open(page, path, worst);
-      await expect(page.locator('td').first()).toBeVisible();
+      // A print is a table of lines or, like the Kuitansi, a list of facts.
+      await expect(page.locator('td, dd').first()).toBeVisible();
       await expect(page.locator(busy)).toHaveCount(0);
       await printInArial(page);
       await page.emulateMedia({ media: 'print' });
@@ -543,6 +544,23 @@ test.describe('setiap halaman', () => {
       expect(await brokenFigures(page)).toEqual([]);
     });
   }
+
+  test('Tanda Terima Faktur dengan lima faktur muat di satu halaman A4', async ({ page }) => {
+    const print = visits.find(
+      (visit) => visit.route === '/print/sales/invoice-handovers/$invoiceHandoverId',
+    );
+    expect(print).toBeDefined();
+    await page.setViewportSize({ width: paper.portrait, height: 800 });
+    await open(page, print?.path ?? '', print?.instead ?? {});
+    await expect(page.getByRole('cell', { name: 'INV/2026/03/0005' })).toBeVisible();
+    await expect(page.locator(busy)).toHaveCount(0);
+    await printInArial(page);
+
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+
+    // Each page of a PDF is an object of its own type.
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  });
 
   // With no fixture for what it prints, its load fails: a report, then a Source Document.
   for (const path of [

@@ -46,6 +46,12 @@ export const permissionGroups = [
         sourceDocument,
       ),
       row(text.taxInvoiceNumber, ['faktur_pajak.update'], { nested: true }),
+      row(nav.invoiceHandovers, [
+        'invoice_handover.read',
+        'invoice_handover.create',
+        'invoice_handover.update',
+        'invoice_handover.void',
+      ]),
       row(
         nav.customerPayments,
         [
