@@ -40,6 +40,7 @@ import {
   transfer,
   waiting,
 } from './documents.ts';
+import { handover, handoverFormOptions, handovers } from './handovers.ts';
 
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
 export const noFilters = { customers: [], cash_accounts: [] };
@@ -138,6 +139,10 @@ export const responses: Record<string, unknown> = {
   '/api/v1/vendor-payments': oneRow(vendorPayments),
   '/api/v1/vendor-payments/filter-options': { vendors: [], cash_accounts: [] },
   '/api/v1/manual-journals': oneRow(manualJournals),
+  '/api/v1/invoice-handovers': handovers,
+  '/api/v1/invoice-handovers/filter-options': { customers: [customer] },
+  '/api/v1/invoice-handovers/form-options': handoverFormOptions,
+  [`/api/v1/invoice-handovers/${handover.id}`]: handover,
   '/api/v1/me': me,
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },

@@ -118,13 +118,15 @@ describe('pencarian Ctrl K', () => {
     await user.type(searchField(), 'faktur');
     expect(offeredNames()).toEqual([
       inSales(nav.salesInvoices),
+      inSales(nav.invoiceHandovers),
       inSales(messages.salesInvoices.create),
     ]);
 
     await user.keyboard('{ArrowUp}');
-    expect(chosen()).toBe(offered()[1]);
-    await user.keyboard('{ArrowDown}{ArrowDown}');
-    expect(chosen()).toBe(offered()[1]);
+    expect(chosen()).toBe(offered()[2]);
+    // Past the last comes the first again.
+    await user.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}');
+    expect(chosen()).toBe(offered()[2]);
     await user.keyboard('{Enter}');
 
     await waitFor(() => {

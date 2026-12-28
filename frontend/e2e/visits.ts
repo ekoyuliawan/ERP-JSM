@@ -31,6 +31,7 @@ import {
   vendorDeposit,
   vendorPayment,
 } from './fixtures/documents.ts';
+import { handover } from './fixtures/handovers.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
@@ -419,7 +420,54 @@ const worstCertificates = {
   },
 };
 
+function handoverVisits(): Visit[] {
+  const at = '/sales/invoice-handovers';
+  const detail = `${at}/$invoiceHandoverId`;
+  const listed = '/api/v1/invoice-handovers';
+  const one = `${listed}/${handover.id}`;
+  const allowed = {
+    ...everything,
+    permissions: [
+      ...everything.permissions,
+      'invoice_handover.create',
+      'invoice_handover.read',
+      'invoice_handover.update',
+      'invoice_handover.void',
+    ],
+  };
+  const me = { '/api/v1/me': allowed };
+  const crowded = {
+    '/api/v1/me': { ...allowed, company: worstOf(everything.company) },
+    [one]: worstOf(handover),
+  };
+  return [
+    {
+      route: at,
+      path: at,
+      instead: me,
+      worst: { ...me, [listed]: worstOf(responses[listed]) },
+      checkedWorst: true,
+    },
+    {
+      route: `${at}/new`,
+      path: `${at}/new?customer_id=${handover.customer.id}`,
+      instead: me,
+      worst: { ...me, [`${listed}/form-options`]: worstOf(responses[`${listed}/form-options`]) },
+      checkedWorst: true,
+    },
+    {
+      route: detail,
+      path: `${at}/${handover.id}`,
+      instead: me,
+      worst: crowded,
+      checkedWorst: true,
+    },
+    { route: `/print${detail}`, path: `/print${at}/${handover.id}`, instead: me, worst: crowded },
+  ];
+}
+
 export const visits: Visit[] = [
+  ...handoverVisits(),
   ...reconciliationVisits(),
   ...reportVisits(),
   ...masterVisits(),

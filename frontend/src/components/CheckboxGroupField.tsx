@@ -27,8 +27,12 @@ interface CheckboxGroupFieldProps<
   /** None while they are still to be loaded. `locked` says why a choice cannot be changed. */
   options: { value: string; label: string; locked?: string }[] | undefined;
   extra: string;
-  /** Where the options come from, and what says they did not. */
-  source: { query: FailableQuery; failedMessage: string };
+  /** Where the options come from, and what says they did not; none for a fixed list. */
+  source?: { query: FailableQuery; failedMessage: string };
+  /** Whether at least one has to be chosen. */
+  required?: boolean;
+  /** Said in place of the choices while what they depend on is still to be chosen, or none are. */
+  note?: string | undefined;
 }
 
 function OptionsFailed({ query, message }: { query: FailableQuery; message: string }) {
@@ -60,6 +64,8 @@ export function CheckboxGroupField<
   options,
   extra,
   source,
+  required = true,
+  note,
 }: CheckboxGroupFieldProps<Values, Name>) {
   const { token } = theme.useToken();
   const { field, fieldState } = useController({ name, control });
@@ -72,11 +78,13 @@ export function CheckboxGroupField<
   return (
     <Form.Item
       label={label}
-      required
+      required={required}
       extra={
         <>
           <span id={extraId}>{extra}</span>
-          <OptionsFailed query={source.query} message={source.failedMessage} />
+          {source !== undefined && (
+            <OptionsFailed query={source.query} message={source.failedMessage} />
+          )}
         </>
       }
       validateStatus={help === undefined ? '' : 'error'}
@@ -89,7 +97,10 @@ export function CheckboxGroupField<
         aria-label={label}
         aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}
       >
-        {options === undefined && source.query.error === null && <Spin size="small" />}
+        {note !== undefined && <Typography.Text type="secondary">{note}</Typography.Text>}
+        {note === undefined && options === undefined && source?.query.error === null && (
+          <Spin size="small" />
+        )}
         {options?.map((option, index) => {
           const lockedId = `${idPrefix}-${name}-${option.value}-locked`;
           return (
