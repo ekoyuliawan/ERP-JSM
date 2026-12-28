@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type {
@@ -12,11 +13,14 @@ import { messages } from '../lib/messages';
 import { cycleText, vendorPayments } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { typeDate } from '../test/date';
+import { deferred } from '../test/deferred';
 import { apBill, vendorDeposit, vendorPayment } from '../test/documents';
-import { bankCharges, bcaRef, bpo, idr, mitra } from '../test/fixtures';
+import { bankCharges, bcaRef, bpo, idr, mitra, sumber } from '../test/fixtures';
 import { expectSilentOutputs } from '../test/readValues';
 import { renderApp } from '../test/renderApp';
+import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
+import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
 
 const text = messages.vendorPayments;
 const shared = messages.documentForm;
@@ -113,6 +117,47 @@ function total(): string | null {
 
 function remainingOf(line: number): HTMLElement {
   return screen.getByLabelText(shared.inLine(text.remainingAfterLabel, line));
+}
+
+function outstandingOf(line: number): HTMLElement | null {
+  return screen.queryByLabelText(shared.inLine(text.outstandingLabel, line));
+}
+
+/** The bills the open list of a line offers: AntD keeps every dropdown, the last is the one open. */
+async function offeredTo(user: User, line: number): Promise<(string | null)[]> {
+  await user.click(screen.getByRole('combobox', { name: shared.inLine(text.billLabel, line) }));
+  const listbox = (await screen.findAllByRole('listbox')).at(-1);
+  if (listbox === undefined) {
+    throw new Error('no dropdown opened');
+  }
+  return Array.from(
+    (listbox.parentElement ?? listbox).querySelectorAll('.ant-select-item-option'),
+  ).map((option) => option.getAttribute('title'));
+}
+
+const loadButton = () => screen.getByRole('button', { name: text.loadOpenBills });
+
+/** The saved Draf opened to be changed, once the open bills are in. */
+async function openDraft(bills: readonly OpenBill[] = [older, newer]) {
+  const open = { failing: false, held: Promise.resolve() };
+  server.use(
+    signedInAs(admin),
+    serveOptions,
+    http.get('/api/v1/vendor-payments/open-bills', async ({ response }) => {
+      await open.held;
+      return open.failing
+        ? response.untyped(new HttpResponse(null, { status: 500 }))
+        : response(200).json({ items: [...bills] });
+    }),
+    serveDocument(vendorPayment.draft()),
+  );
+  const user = userEvent.setup();
+  renderApp(`/purchasing/payments/${documentId}/edit`);
+  await screen.findByRole('button', { name: shared.save });
+  await waitFor(() => {
+    expect(loadButton()).toBeEnabled();
+  });
+  return { user, open };
 }
 
 /** A new payment to Mitra from BCA on 20 Maret 2026. */
@@ -411,6 +456,154 @@ describe('Form Pembayaran Vendor', () => {
     expect(billOf(1)).toHaveTextContent('TV/2026/03/0001');
     expect(cashOf(1)).toHaveValue('10.900.000,00');
     expect(total()).toContain('10.900.000,00');
+  });
+
+  it('tidak menawarkan tagihan yang sudah dipilih di baris lain, dan menyebut jatuh temponya di isian terpilih', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenBills());
+    const user = await startPayment();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    await choose(
+      user,
+      shared.inLine(text.billLabel, 1),
+      text.openBillOption(older.number, older.vendor_bill_number, '400.000,00'),
+    );
+
+    const due = `${text.dueDateLabel} 12 Mar 2026`;
+    expect(billOf(1)).toHaveAccessibleDescription(due);
+    expect(billOf(1)).toHaveAttribute('title', `${older.number}, ${due}`);
+    expect(await offeredTo(user, 2)).toEqual([
+      text.openBillOption(newer.number, newer.vendor_bill_number, '10.900.000,00'),
+    ]);
+  });
+
+  it('mengambil sisa tagihan dari daftar tanggal yang sedang diisi, dan menyembunyikannya selama daftarnya belum datang', async () => {
+    const held = deferred();
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/vendor-payments/open-bills', async ({ request, response }) => {
+        if (new URL(request.url).searchParams.get('date') === '2026-03-21') {
+          await held.promise;
+          return response(200).json({
+            items: [{ ...discounted, outstanding: '9000000', discount: '180000' }],
+          });
+        }
+        return response(200).json({ items: [discounted] });
+      }),
+    );
+    const user = await startPayment();
+    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await user.clear(discountOf(1));
+    expect(await screen.findByText(text.discountDiffers('218.000,00'))).toBeInTheDocument();
+    expect(outstandingOf(1)).toHaveTextContent('10.900.000,00');
+    expect(remainingOf(1)).toHaveTextContent('218.000,00');
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '21/3/2026');
+
+    expect(outstandingOf(1)).not.toBeInTheDocument();
+    expect(
+      screen.queryByLabelText(shared.inLine(text.remainingAfterLabel, 1)),
+    ).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByText(text.discountDiffers('218.000,00'))).not.toBeInTheDocument();
+    });
+    held.resolve();
+
+    expect(await screen.findByText(text.discountDiffers('180.000,00'))).toBeInTheDocument();
+    expect(outstandingOf(1)).toHaveTextContent('9.000.000,00');
+    // Tunai stays as loaded, above what the new list says is owed.
+    expect(remainingOf(1)).toHaveTextContent('-1.682.000,00');
+  });
+
+  it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau Vendor diganti', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/vendor-payments/form-options', ({ response }) =>
+        response(200).json({ ...formOptions, vendors: [mitra, sumber] }),
+      ),
+      serveOpenBills(),
+    );
+    const user = await startPayment();
+    const load = async () => {
+      await waitFor(() => {
+        expect(loadButton()).toBeEnabled();
+      });
+      await user.click(loadButton());
+      expect(billOf(2)).toHaveTextContent(newer.number);
+    };
+    const removeFirst = () =>
+      user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    const offer = () => screen.queryByRole('button', { name: shared.undo });
+    await load();
+    await removeFirst();
+    expect(offer()).toBeInTheDocument();
+
+    // Loading fills the lines again, the removed one included: putting it back would repeat it.
+    await load();
+    expect(offer()).not.toBeInTheDocument();
+
+    await removeFirst();
+    expect(offer()).toBeInTheDocument();
+    await choose(user, text.vendorLabel, shared.refLabel(sumber.code, sumber.name));
+    expect(offer()).not.toBeInTheDocument();
+  });
+
+  it('tidak bertanya saat meninggalkan Draf tersimpan sesudah Muat tagihan terbuka menghasilkan alokasi yang sama', async () => {
+    const { user } = await openDraft([newer]);
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '1');
+    expect(unloadPrevented()).toBe(true);
+
+    await user.click(loadButton());
+
+    expect(cashOf(1)).toHaveValue('10.900.000,00');
+    expect(unloadPrevented()).toBe(false);
+    await user.click(screen.getByRole('link', { name: cycleText(vendorPayments).cancel }));
+    expect(
+      await screen.findByRole('heading', {
+        name: cycleText(vendorPayments).detailTitle('DRAFT-0001'),
+      }),
+    ).toBeInTheDocument();
+    expectNoQuestion();
+  });
+
+  it('mematikan Muat tagihan terbuka tanpa mengubah baris bila daftarnya gagal dimuat, dan Coba lagi hanya memuat datanya', async () => {
+    const { user, open } = await openDraft();
+    open.failing = true;
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '21/3/2026');
+
+    expect(await screen.findByText(text.openBillsFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    expect(billOf(1)).toHaveTextContent(newer.number);
+    expect(cashOf(1)).toHaveValue('10.900.000,00');
+
+    const held = deferred();
+    open.held = held.promise;
+    open.failing = false;
+    await user.click(retryButton());
+
+    expect(retryButton()).toHaveClass('ant-btn-loading');
+    expect(retryButton()).toHaveFocus();
+    expect(screen.getByText(text.openBillsFailed)).toBeInTheDocument();
+    expect(loadButton()).toBeDisabled();
+    held.resolve();
+
+    await waitFor(() => {
+      expect(loadButton()).toBeEnabled();
+    });
+    expect(screen.queryByText(text.openBillsFailed)).not.toBeInTheDocument();
+    // Coba lagi is gone: the focus stays in the page instead of going back to its start.
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(billOf(1)).toHaveTextContent(newer.number);
+    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 2))).not.toBeInTheDocument();
+
+    await user.click(loadButton());
+
+    expect(billOf(1)).toHaveTextContent(older.number);
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(2)).toHaveValue('10.900.000,00');
   });
 });
 

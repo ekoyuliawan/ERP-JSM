@@ -1,23 +1,27 @@
 import { Typography } from 'antd';
 
-import type { Currency } from '../lib/api/client';
+import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount } from '../lib/money';
 import { Amount } from './Amount';
+import type { LineFigureProps } from './LineAmount';
 import { ReadValue } from './ReadValue';
 
-/** What a document line leaves to be paid; marked when the line pays more than what is owed. */
+/**
+ * What a document line leaves to be paid; marked when the line pays more than what is owed, and
+ * nothing while that is unknown.
+ */
 export function RemainingFigure({
   label,
+  line,
   remaining,
   currency,
-}: {
-  label: string;
-  remaining: string;
-  currency: Currency;
-}) {
+}: LineFigureProps & { remaining: string | undefined }) {
+  if (remaining === undefined) {
+    return null;
+  }
   const shown = formatAmount(remaining, currency.minor_unit);
   return (
-    <ReadValue aria-label={label} title={shown}>
+    <ReadValue aria-label={messages.documentForm.inLine(label, line)} title={shown}>
       {compareAmounts(remaining, '0') < 0 ? (
         <Typography.Text type="danger">{shown}</Typography.Text>
       ) : (

@@ -15,9 +15,10 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import { type LineColumn, LineFigure } from '../components/LineGrid';
+import { LineAmount } from '../components/LineAmount';
+import { LineDocumentCell } from '../components/LineDocumentCell';
+import type { LineColumn } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
-import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
@@ -226,12 +227,10 @@ function InvoiceLineCell(props: LineCellProps) {
   const { control, setValue } = form;
   const { line, invoiceLines, chosen } = useCancelledLine(props);
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
-  const label = messages.documentForm.inLine(text.invoiceLineLabel, index + 1);
   const shown =
     chosen === undefined
       ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
       : text.invoiceLineText(chosen.invoice_line_no, chosen.description);
-  // An invoice line already on another line is not offered here.
   const taken = new Set(
     useWatch({
       control,
@@ -241,71 +240,46 @@ function InvoiceLineCell(props: LineCellProps) {
     }),
   );
   return (
-    <FormField
+    <LineDocumentCell
       control={control}
       name={linePath(index, 'invoice_line_no')}
       idPrefix={idPrefix}
-      required
-    >
-      {(field, describedBy) =>
-        line.invoice_line_no === '' ? (
-          <SelectInput
-            ref={field.ref}
-            aria-label={label}
-            value={null}
-            placeholder={text.chooseInvoiceLine}
-            style={{ width: '100%' }}
-            popupMatchSelectWidth={false}
-            suffix={null}
-            showSearch={{ optionFilterProp: 'label' }}
-            options={invoiceLines
-              .filter(
-                (candidate) =>
-                  !taken.has(String(candidate.invoice_line_no)) && isPositive(leftOf(candidate)),
-              )
-              .map((candidate) => ({
-                value: String(candidate.invoice_line_no),
-                label: text.invoiceLineOption(
-                  candidate.invoice_line_no,
-                  candidate.description,
-                  format(leftOf(candidate)),
-                ),
-              }))}
-            onChange={(value: string) => {
-              field.onChange(value);
-              const picked = invoiceLineNo(invoiceLines, value);
-              if (picked !== undefined) {
-                setValue(linePath(index, 'amount'), format(leftOf(picked)), {
-                  shouldDirty: true,
-                });
-              }
-            }}
-            {...describedBy}
-          />
-        ) : (
-          // Focusable, so an error the server puts on the chosen line can focus it.
-          <ReadValue
-            ref={field.ref}
-            tabIndex={-1}
-            aria-label={label}
-            title={shown}
-            aria-invalid={describedBy['aria-invalid']}
-            aria-describedby={describedBy['aria-describedby']}
-          >
-            {shown}
-          </ReadValue>
-        )
+      label={text.invoiceLineLabel}
+      line={index + 1}
+      placeholder={text.chooseInvoiceLine}
+      options={() =>
+        invoiceLines
+          .filter((candidate) => isPositive(leftOf(candidate)))
+          .map((candidate) => ({
+            value: String(candidate.invoice_line_no),
+            label: text.invoiceLineOption(
+              candidate.invoice_line_no,
+              candidate.description,
+              format(leftOf(candidate)),
+            ),
+          }))
       }
-    </FormField>
+      taken={taken}
+      onChoose={(value) => {
+        const picked = invoiceLineNo(invoiceLines, value);
+        if (picked !== undefined) {
+          setValue(linePath(index, 'amount'), format(leftOf(picked)), { shouldDirty: true });
+        }
+      }}
+      shown={shown}
+      title={shown}
+    />
   );
 }
 
 function LeftCell(props: LineCellProps) {
   const { chosen } = useCancelledLine(props);
-  return chosen === undefined ? null : (
-    <LineFigure
-      label={messages.documentForm.inLine(text.lineLeftLabel, props.index + 1)}
-      shown={formatAmount(leftOf(chosen), props.currency.minor_unit)}
+  return (
+    <LineAmount
+      label={text.lineLeftLabel}
+      line={props.index + 1}
+      amount={chosen && leftOf(chosen)}
+      currency={props.currency}
     />
   );
 }
@@ -327,20 +301,24 @@ function AmountCell({ form, currency, idPrefix, index }: LineCellProps) {
 
 function DppCell(props: LineCellProps) {
   const { priced } = useCancelledLine(props);
-  return priced === null ? null : (
-    <LineFigure
-      label={messages.documentForm.inLine(text.dppLabel, props.index + 1)}
-      shown={formatAmount(priced.dpp, props.currency.minor_unit)}
+  return (
+    <LineAmount
+      label={text.dppLabel}
+      line={props.index + 1}
+      amount={priced?.dpp}
+      currency={props.currency}
     />
   );
 }
 
 function PpnCell(props: LineCellProps) {
   const { priced } = useCancelledLine(props);
-  return priced === null ? null : (
-    <LineFigure
-      label={messages.documentForm.inLine(text.ppnLabel, props.index + 1)}
-      shown={formatAmount(priced.ppn, props.currency.minor_unit)}
+  return (
+    <LineAmount
+      label={text.ppnLabel}
+      line={props.index + 1}
+      amount={priced?.ppn}
+      currency={props.currency}
     />
   );
 }

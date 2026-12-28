@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Flex, theme } from 'antd';
+import { Col } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -13,14 +13,15 @@ import {
 } from '../components/DocumentFormPage';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
-import { type LineColumn, LineFigure } from '../components/LineGrid';
+import { LineAmount } from '../components/LineAmount';
+import { LineDocumentCell } from '../components/LineDocumentCell';
+import type { LineColumn } from '../components/LineGrid';
+import { LineWarnings } from '../components/LineWarnings';
 import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { ReadValue } from '../components/ReadValue';
 import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
@@ -70,7 +71,6 @@ import {
   subtractAmounts,
 } from '../lib/money';
 import { customerPayments, documentPermission, salesInvoices } from '../lib/sourceDocuments';
-import { SelectInput } from '../components/SelectInput';
 
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
@@ -241,11 +241,7 @@ function InvoiceCell(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
   const { control, setValue } = form;
   const { line, open } = useLineInvoice(props);
-  const label = messages.documentForm.inLine(text.invoiceLabel, index + 1);
-  const detailsId = `${idPrefix}-invoice-${String(index)}-details`;
   const due = line.due_date === '' ? '' : `, ${text.dueDateLabel} ${formatDate(line.due_date)}`;
-  const details = `${text.invoiceKind[line.invoice_kind]}${due}`;
-  // An invoice already on another line is not offered here.
   const taken = new Set(
     useWatch({
       control,
@@ -254,73 +250,53 @@ function InvoiceCell(props: LineCellProps) {
     }),
   );
   return (
-    <FormField control={control} name={linePath(index, 'invoice_id')} idPrefix={idPrefix} required>
-      {(field, describedBy) =>
-        line.invoice_id === '' ? (
-          <SelectInput
-            ref={field.ref}
-            aria-label={label}
-            value={null}
-            placeholder={text.chooseInvoice}
-            style={{ width: '100%' }}
-            popupMatchSelectWidth={false}
-            suffix={null}
-            showSearch={{ optionFilterProp: 'label' }}
-            options={(open.data ?? [])
-              .filter((invoice) => !taken.has(invoice.id))
-              .map((invoice) => ({
-                value: invoice.id,
-                label: text.openInvoiceOption(
-                  invoice.number,
-                  text.invoiceKind[invoice.kind],
-                  formatAmount(invoice.outstanding, currency.minor_unit),
-                ),
-              }))}
-            onChange={(id: string) => {
-              const chosen = open.data?.find((invoice) => invoice.id === id);
-              if (chosen !== undefined) {
-                const made = chosenLine(chosen, currency.minor_unit);
-                field.onChange(made.invoice_id);
-                setValue(linePath(index, 'invoice_kind'), made.invoice_kind);
-                setValue(linePath(index, 'number'), made.number);
-                setValue(linePath(index, 'due_date'), made.due_date);
-                setValue(linePath(index, 'discount'), made.discount);
-                setValue(linePath(index, 'pph23_withheld'), made.pph23_withheld);
-              }
-            }}
-            {...describedBy}
-          />
-        ) : (
-          <>
-            {/* Focusable, so an error the server puts on the chosen invoice can focus it. */}
-            <ReadValue
-              ref={field.ref}
-              tabIndex={-1}
-              aria-label={label}
-              title={`${line.number} (${text.invoiceKind[line.invoice_kind]})${due}`}
-              aria-invalid={describedBy['aria-invalid']}
-              aria-describedby={[detailsId, describedBy['aria-describedby']]
-                .filter((id) => id !== undefined)
-                .join(' ')}
-            >
-              {line.number}
-            </ReadValue>
-            <span id={detailsId} hidden>
-              {details}
-            </span>
-          </>
-        )
+    <LineDocumentCell
+      control={control}
+      name={linePath(index, 'invoice_id')}
+      idPrefix={idPrefix}
+      label={text.invoiceLabel}
+      line={index + 1}
+      placeholder={text.chooseInvoice}
+      options={() =>
+        (open.data ?? []).map((invoice) => ({
+          value: invoice.id,
+          label: text.openInvoiceOption(
+            invoice.number,
+            text.invoiceKind[invoice.kind],
+            formatAmount(invoice.outstanding, currency.minor_unit),
+          ),
+        }))
       }
-    </FormField>
+      taken={taken}
+      onChoose={(id) => {
+        const chosen = open.data?.find((invoice) => invoice.id === id);
+        if (chosen !== undefined) {
+          const made = chosenLine(chosen, currency.minor_unit);
+          setValue(linePath(index, 'invoice_kind'), made.invoice_kind);
+          setValue(linePath(index, 'number'), made.number);
+          setValue(linePath(index, 'due_date'), made.due_date);
+          setValue(linePath(index, 'discount'), made.discount);
+          setValue(linePath(index, 'pph23_withheld'), made.pph23_withheld);
+        }
+      }}
+      shown={line.number}
+      title={`${line.number} (${text.invoiceKind[line.invoice_kind]})${due}`}
+      details={{
+        id: `${idPrefix}-invoice-${String(index)}-details`,
+        text: `${text.invoiceKind[line.invoice_kind]}${due}`,
+      }}
+    />
   );
 }
 
 function OutstandingCell(props: LineCellProps) {
   const { invoice } = useLineInvoice(props);
-  return invoice === undefined ? null : (
-    <LineFigure
-      label={messages.documentForm.inLine(text.outstandingLabel, props.index + 1)}
-      shown={formatAmount(invoice.outstanding, props.currency.minor_unit)}
+  return (
+    <LineAmount
+      label={text.outstandingLabel}
+      line={props.index + 1}
+      amount={invoice?.outstanding}
+      currency={props.currency}
     />
   );
 }
@@ -358,48 +334,39 @@ function AmountCell({
 
 function RemainingCell(props: LineCellProps) {
   const { line, invoice } = useLineInvoice(props);
-  if (invoice === undefined) {
-    return null;
-  }
-  const remaining = subtractAmounts(
-    leftAfterDeductions(invoice.outstanding, line),
-    parseAmount(line.cash) ?? '0',
-  );
   return (
     <RemainingFigure
-      label={messages.documentForm.inLine(text.remainingAfterLabel, props.index + 1)}
-      remaining={remaining}
+      label={text.remainingAfterLabel}
+      line={props.index + 1}
+      remaining={
+        invoice &&
+        subtractAmounts(
+          leftAfterDeductions(invoice.outstanding, line),
+          parseAmount(line.cash) ?? '0',
+        )
+      }
       currency={props.currency}
     />
   );
 }
 
 /** A figure of a row that differs from what was expected of it: told, never refused. */
-function LineWarnings(props: LineCellProps) {
+function CustomerLineWarnings(props: LineCellProps) {
   const { line, invoice } = useLineInvoice(props);
-  const { token } = theme.useToken();
   const format = (amount: string) => formatAmount(amount, props.currency.minor_unit);
   // What loading the invoice on this date would fill in.
   const termDiscount = invoice && expectedDeductions(invoice).discount;
   return (
-    <Flex gap={token.marginMD} wrap>
-      <SettledWarning
-        type="warning"
-        message={
-          termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
-            ? null
-            : text.discountDiffers(format(termDiscount))
-        }
-      />
-      <SettledWarning
-        type="warning"
-        message={
-          invoice === undefined || compareAmounts(withheldOf(line), invoice.estimated_pph23) === 0
-            ? null
-            : text.pph23Differs(format(invoice.estimated_pph23))
-        }
-      />
-    </Flex>
+    <LineWarnings
+      warnings={[
+        termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
+          ? null
+          : text.discountDiffers(format(termDiscount)),
+        invoice === undefined || compareAmounts(withheldOf(line), invoice.estimated_pph23) === 0
+          ? null
+          : text.pph23Differs(format(invoice.estimated_pph23)),
+      ]}
+    />
   );
 }
 
@@ -561,7 +528,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: LineWarnings, Total: DocumentTotal },
+  framed: { columns: lineColumns, Note: CustomerLineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,
 };
 
