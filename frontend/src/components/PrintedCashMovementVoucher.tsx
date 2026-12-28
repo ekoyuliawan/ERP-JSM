@@ -125,7 +125,7 @@ export function PrintedCashMovementVoucher<Movement extends CashMovement>({
         )}
       />
       {movement.currency.code === 'IDR' && (
-        <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
+        <p style={{ margin: `${String(token.marginSM)}px 0 0`, fontStyle: 'italic' }}>
           {text.inWords(terbilangRupiah(movement.net_total))}
         </p>
       )}

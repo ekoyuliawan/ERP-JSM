@@ -53,38 +53,41 @@ export function PrintedBill(props: PrintedBillProps) {
   ];
   return (
     <PrintedPage orientation="portrait" company={company}>
+      {/* Whom it bills stands beside its facts, not under them: a short bill then fits one page. */}
       <Flex justify="space-between" align="start" gap={token.marginLG}>
-        <div style={{ flexShrink: 0 }}>
+        <div style={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}>
           <h1 style={{ fontSize: token.fontSizeHeading4, margin: 0 }}>{props.title}</h1>
           {bill.status === 'VOIDED' && <VoidedStamp>{props.voidedLabel}</VoidedStamp>}
+          {billed !== undefined && (
+            <PrintedSection id="printed-bill-billed-to" title={text.billedToTitle}>
+              <div>{billed.name}</div>
+              <div style={{ whiteSpace: 'pre-line' }}>{billed.billing_address}</div>
+              {billed.npwp !== undefined && <div>{text.npwp(billed.npwp)}</div>}
+              {billed.nitku !== undefined && <div>{text.nitku(billed.nitku)}</div>}
+            </PrintedSection>
+          )}
         </div>
-        <dl
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'auto auto',
-            columnGap: token.marginSM,
-            margin: 0,
-          }}
-        >
-          {heading.map(({ label, value }) => (
-            <div key={label} style={{ display: 'contents' }}>
-              <dt>{label}</dt>
-              <dd style={{ margin: 0 }}>{value}</dd>
-            </div>
-          ))}
-        </dl>
+        <div style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '60%' }}>
+          <dl
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'auto auto',
+              columnGap: token.marginSM,
+              margin: 0,
+            }}
+          >
+            {heading.map(({ label, value }) => (
+              <div key={label} style={{ display: 'contents' }}>
+                <dt>{label}</dt>
+                <dd style={{ margin: 0 }}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+          {note !== undefined && (
+            <p style={{ margin: `${String(token.marginXS)}px 0 0`, textAlign: 'right' }}>{note}</p>
+          )}
+        </div>
       </Flex>
-      {note !== undefined && (
-        <p style={{ margin: `${String(token.marginXS)}px 0 0`, textAlign: 'right' }}>{note}</p>
-      )}
-      {billed !== undefined && (
-        <PrintedSection id="printed-bill-billed-to" title={text.billedToTitle}>
-          <div>{billed.name}</div>
-          <div style={{ whiteSpace: 'pre-line' }}>{billed.billing_address}</div>
-          {billed.npwp !== undefined && <div>{text.npwp(billed.npwp)}</div>}
-          {billed.nitku !== undefined && <div>{text.nitku(billed.nitku)}</div>}
-        </PrintedSection>
-      )}
       {props.children}
       <PrintedTotals
         id="printed-bill-totals"
@@ -93,16 +96,28 @@ export function PrintedBill(props: PrintedBillProps) {
         minorUnit={bill.currency.minor_unit}
       />
       {spellsRupiah(bill) && (
-        <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
+        <p style={{ margin: `${String(token.marginSM)}px 0 0`, fontStyle: 'italic' }}>
           {text.inWords(terbilangRupiah(amountDue))}
         </p>
       )}
-      {company.payment_instructions !== undefined && (
-        <PrintedSection id="printed-bill-payment" title={text.paymentInstructionsTitle}>
-          <div style={{ whiteSpace: 'pre-line' }}>{company.payment_instructions}</div>
-        </PrintedSection>
-      )}
-      <CompanySignature company={company} date={bill.invoice_date} />
+      {/* Beside each other, the two take the height of one, which keeps a short bill on one page. */}
+      <Flex
+        justify="space-between"
+        align="start"
+        gap={token.marginLG}
+        style={{ breakInside: 'avoid' }}
+      >
+        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          {company.payment_instructions !== undefined && (
+            <PrintedSection id="printed-bill-payment" title={text.paymentInstructionsTitle}>
+              <div style={{ whiteSpace: 'pre-line' }}>{company.payment_instructions}</div>
+            </PrintedSection>
+          )}
+        </div>
+        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+          <CompanySignature company={company} date={bill.invoice_date} />
+        </div>
+      </Flex>
     </PrintedPage>
   );
 }
@@ -117,7 +132,7 @@ interface PrintedSectionProps {
 function PrintedSection({ id, title, children }: PrintedSectionProps) {
   const { token } = theme.useToken();
   return (
-    <section aria-labelledby={id} style={{ marginTop: token.marginLG, maxWidth: '100%' }}>
+    <section aria-labelledby={id} style={{ marginTop: token.margin, maxWidth: '100%' }}>
       <h2
         id={id}
         style={{ fontSize: token.fontSize, fontWeight: token.fontWeightStrong, margin: 0 }}

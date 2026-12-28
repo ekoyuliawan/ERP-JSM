@@ -67,7 +67,7 @@ function PrintedDeposit({
         columns={columns(deposit.currency.minor_unit)}
         dataSource={[deposit]}
         pagination={false}
-        style={{ marginTop: token.marginLG }}
+        style={{ marginTop: token.margin }}
       />
     </PrintedBill>
   );

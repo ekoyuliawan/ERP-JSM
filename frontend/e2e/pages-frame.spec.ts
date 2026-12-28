@@ -9,6 +9,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
 import {
+  answer,
   answerHealth,
   brokenFigures,
   clippedText,
@@ -18,12 +19,14 @@ import {
   openAt,
   pageOverflow,
   printInArial,
+  still,
   busy,
   widths,
   wcag,
 } from './browser.ts';
 import { me, posted, submitted, user } from './fixtures.ts';
 import { visits } from './visits.ts';
+import * as printedData from './fixtures/printed.ts';
 import * as reportData from './fixtures/reports.ts';
 
 test.describe('halaman login', () => {
@@ -580,6 +583,70 @@ test.describe('setiap halaman', () => {
       expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
     });
   }
+
+  const { company, invoice, receipt, voucher, wideReceipt } = printedData;
+  for (const { title, path, api, document } of [
+    {
+      title: 'Faktur Penjualan tiga baris dengan potongan uang muka',
+      path: '/print/sales/invoices',
+      api: 'sales-invoices',
+      document: invoice,
+    },
+    {
+      title: 'Bukti Penerimaan lima faktur',
+      path: '/print/sales/customer-payments',
+      api: 'customer-payments',
+      document: receipt,
+    },
+    {
+      title: 'Bukti Penerimaan tiga faktur di kertas lanskap',
+      path: '/print/sales/customer-payments',
+      api: 'customer-payments',
+      document: wideReceipt,
+    },
+    {
+      title: 'Bukti Pembayaran lima tagihan',
+      path: '/print/purchasing/payments',
+      api: 'vendor-payments',
+      document: voucher,
+    },
+  ]) {
+    test(`${title} muat di satu halaman A4`, async ({ page }) => {
+      await still(page);
+      await answer(page, {
+        '/api/v1/me': { ...reportData.answers['/api/v1/me'], company },
+        [`/api/v1/${api}/${document.id}`]: document,
+      });
+      // Asked for after the JSON answers, so it is this one that serves the image.
+      await page.route('**/api/v1/company-settings/logo*', (route) =>
+        route.fulfill({ contentType: 'image/svg+xml', body: printedData.logo }),
+      );
+      await page.setViewportSize({ width: paper.portrait, height: 800 });
+      await page.goto(`${path}/${document.id}`);
+      // Cetak waits for the logo, as a User who prints does.
+      await expect(page.getByRole('button', { name: messages.reports.print })).not.toHaveClass(
+        /ant-btn-loading/,
+      );
+      await expect(page.locator('td').first()).toBeVisible();
+      await printInArial(page);
+
+      const pdf = await page.pdf({ preferCSSPageSize: true });
+
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+    });
+  }
+
+  // The paper is filled by as many lines as a document has, so where a page ends cannot be chosen:
+  // what keeps the labels with their lines is asked for instead.
+  test('baris tanda tangan tidak pernah terbelah halaman', async ({ page }) => {
+    await open(page, `/print/sales/customer-payments/${receipt.id}`, {
+      [`/api/v1/customer-payments/${receipt.id}`]: receipt,
+    });
+    const label = page.getByText(messages.customerPaymentPrint.preparedBy);
+
+    // The label stands in its signer's box, which stands in the row.
+    await expect(label.locator('xpath=../..')).toHaveCSS('break-inside', 'avoid');
+  });
 
   // With no fixture for what it prints, its load fails: a report, then a Source Document.
   for (const path of [
