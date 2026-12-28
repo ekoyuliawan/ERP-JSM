@@ -397,7 +397,8 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 // account_mappings.<code>.
 func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals, deducted deductedDeposits) finance.JournalRequest {
 	j := finance.JournalRequest{Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
-	if net := totals.Total.Sub(deducted.total).Sub(deducted.ppn); net.IsPositive() {
+	// Without a deposit the line stays at a total of zero, so that an unmapped Piutang Usaha is still reported.
+	if net := totals.Total.Sub(deducted.total).Sub(deducted.ppn); len(deducted.lines) == 0 || net.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: net, Memo: db.TextOf(header.CustomerReference),
 		})
