@@ -1476,3 +1476,75 @@ describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {
     expect(cashOf(2)).toHaveValue('600.000,00');
   });
 });
+
+describe('Form Penerimaan Pelanggan: pesan atas isian yang diisi form', () => {
+  const load = () => screen.getByRole('button', { name: text.loadOpenInvoices });
+
+  async function start() {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    return user;
+  }
+
+  it('menghilangkan "Tunai diterima wajib diisi" begitu Muat faktur terbuka mengisinya', async () => {
+    const user = await start();
+    await user.click(cashReceivedField());
+    await user.tab();
+    expect(await screen.findByText(text.cashReceivedRequired)).toBeInTheDocument();
+
+    await user.click(load());
+
+    expect(cashReceivedField()).toHaveValue('1.400.000,00');
+    await waitFor(() => {
+      expect(screen.queryByText(text.cashReceivedRequired)).not.toBeInTheDocument();
+    });
+    expect(cashReceivedField()).not.toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('menghilangkan pesan atas Potongan yang salah ketik begitu faktur yang dipilih mengisinya', async () => {
+    const user = await start();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.type(discountOf(1), '1,234');
+    await user.tab();
+    await waitFor(() => {
+      expect(discountOf(1)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 1) }));
+    await user.click(await screen.findByTitle(new RegExp(oldInvoice.number)));
+
+    await waitFor(() => {
+      expect(discountOf(1)).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+
+  it('tidak membawa pesan baris lama ke baris baru sesudah Pelanggan diganti', async () => {
+    const user = await start();
+    await user.click(load());
+    await user.clear(cashOf(1));
+    await user.tab();
+    expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    expect(cashOf(1)).toHaveValue('');
+    expect(screen.queryByText(text.cashRequired)).not.toBeInTheDocument();
+  });
+
+  it('menghilangkan pesan baris lama begitu Muat faktur terbuka mengganti barisnya', async () => {
+    const user = await start();
+    await user.click(load());
+    await user.clear(cashOf(1));
+    await user.tab();
+    expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
+
+    await user.click(load());
+
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    await waitFor(() => {
+      expect(screen.queryByText(text.cashRequired)).not.toBeInTheDocument();
+    });
+  });
+});

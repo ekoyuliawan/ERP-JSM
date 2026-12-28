@@ -44,7 +44,7 @@ import {
   remainingEstimatedPph23,
   pricedLine,
 } from '../lib/creditNoteForm';
-import { lineAt, linePath } from '../lib/documentForm';
+import { emptyLines, fillValue, lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -77,7 +77,7 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
 
 /** Fills the lines with all that is left of each line of the chosen Faktur Penjualan. */
 function LoadInvoiceLines({ form, currency, onLinesReplaced }: PartProps) {
-  const { control, setValue } = form;
+  const { control } = form;
   const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
   const invoiceLines = useInvoiceLines(invoiceId);
   return (
@@ -89,9 +89,7 @@ function LoadInvoiceLines({ form, currency, onLinesReplaced }: PartProps) {
       failedText={text.invoiceLinesFailed}
       emptyText={text.noInvoiceLines}
       onLoad={(loaded) => {
-        setValue('lines', linesForInvoiceLines(loaded, currency.minor_unit), {
-          shouldDirty: true,
-        });
+        fillValue(form, 'lines', linesForInvoiceLines(loaded, currency.minor_unit));
         onLinesReplaced();
       }}
     />
@@ -118,7 +116,7 @@ function BuyerNoteGaps({ form, options, saved }: PartProps) {
 
 function DocumentHeader(props: PartProps) {
   const { form, idPrefix, onLinesReplaced } = props;
-  const { control, setValue } = form;
+  const { control } = form;
   const options = offeredInvoices(props);
   return (
     <>
@@ -144,7 +142,7 @@ function DocumentHeader(props: PartProps) {
                 onChange={(id: string) => {
                   field.onChange(id);
                   // Another invoice's lines are no use here: the lines start over.
-                  setValue('lines', [], { shouldDirty: true });
+                  emptyLines(form);
                   onLinesReplaced();
                 }}
                 onBlur={field.onBlur}
@@ -224,7 +222,7 @@ function useCancelledLine({ form, currency, index }: LineCellProps) {
 /** The invoice line of a line: chosen among those with something left, then shown. */
 function InvoiceLineCell(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
-  const { control, setValue } = form;
+  const { control } = form;
   const { line, invoiceLines, chosen } = useCancelledLine(props);
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   const shown =
@@ -263,7 +261,7 @@ function InvoiceLineCell(props: LineCellProps) {
       onChoose={(value) => {
         const picked = invoiceLineNo(invoiceLines, value);
         if (picked !== undefined) {
-          setValue(linePath(index, 'amount'), format(leftOf(picked)), { shouldDirty: true });
+          fillValue(form, linePath(index, 'amount'), format(leftOf(picked)));
         }
       }}
       shown={shown}

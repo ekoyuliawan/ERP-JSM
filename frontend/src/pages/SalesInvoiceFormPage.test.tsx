@@ -10,7 +10,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { listenToRegions } from '../test/announced';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
@@ -1452,5 +1452,67 @@ describe('Potong uang muka di Form Faktur Penjualan', () => {
     expect(deductBox(deposit.number)).toBeDisabled();
     expect(screen.getByText(text.depositPaidAfter('5 Mar 2026'))).toBeInTheDocument();
     expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+  });
+});
+
+describe('Form Faktur Penjualan: pesan atas isian yang diisi form', () => {
+  it('menghilangkan pesan penolakan atas Kode Pajak begitu Barang/Jasa lain mengisinya', async () => {
+    const message = 'Kode Pajak tidak aktif';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) =>
+        response(422).json(
+          rejected([{ field: 'lines.0.tax_code_id', code: 'VALIDATION_FAILED', message }]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel(sinar.code, sinar.name));
+    const item = shared.inLine(text.itemLabel, 1);
+    await choose(user, item, shared.refLabel(jasa.code, jasa.name));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+
+    await choose(user, item, shared.refLabel(reimb.code, reimb.name));
+
+    await waitFor(() => {
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+  });
+
+  it('menahan pesan penolakan atas Kode Pajak bila Barang/Jasa lain mengisinya dengan yang sama', async () => {
+    const message = 'Kode Pajak tidak aktif';
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+        response(200).json({
+          ...formOptions,
+          items: formOptions.items.map((item) => ({ ...item, default_tax_code_id: ppn12.id })),
+        }),
+      ),
+      http.post('/api/v1/sales-invoices', ({ response }) =>
+        response(422).json(
+          rejected([{ field: 'lines.0.tax_code_id', code: 'VALIDATION_FAILED', message }]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel(sinar.code, sinar.name));
+    const item = shared.inLine(text.itemLabel, 1);
+    await choose(user, item, shared.refLabel(jasa.code, jasa.name));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+
+    await choose(user, item, shared.refLabel(reimb.code, reimb.name));
+
+    expect(field(text.descriptionLabel, 1)).toHaveValue(reimb.name);
+    // A check of the field would answer later, not while the Barang/Jasa is chosen.
+    await pastTypingPause();
+    expect(screen.getByText(message)).toBeInTheDocument();
   });
 });

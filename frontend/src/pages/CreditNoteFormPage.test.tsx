@@ -1070,3 +1070,27 @@ describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
     expect(warning()).toBeInTheDocument();
   });
 });
+
+describe('Form Nota Kredit: pesan atas isian yang diisi form', () => {
+  it('menghilangkan "Nilai dibatalkan wajib diisi" begitu baris faktur yang dipilih mengisinya', async () => {
+    server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(amountOf(1));
+    await user.tab();
+    expect(await screen.findByText(text.amountRequired)).toBeInTheDocument();
+
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.invoiceLineLabel, 1),
+      text.invoiceLineOption(1, taxedLine.description, '10.000.000,00'),
+    );
+
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    await waitFor(() => {
+      expect(screen.queryByText(text.amountRequired)).not.toBeInTheDocument();
+    });
+  });
+});
