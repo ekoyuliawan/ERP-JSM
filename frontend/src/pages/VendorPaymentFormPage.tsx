@@ -15,12 +15,13 @@ import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { HeaderFields } from '../components/HeaderFields';
+import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
 import { LineWarnings } from '../components/LineWarnings';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { LineAmount, RemainingFigure } from '../components/RemainingFigure';
+import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SourceNotice } from '../components/SourceNotice';
 import { useSourceDocument } from '../hooks/useSourceDocument';
@@ -240,14 +241,16 @@ function BillCell(props: LineCellProps) {
       label={text.billLabel}
       line={index + 1}
       placeholder={text.chooseBill}
-      options={(open.data ?? []).map((bill) => ({
-        value: bill.id,
-        label: text.openBillOption(
-          bill.number,
-          bill.vendor_bill_number,
-          formatAmount(bill.outstanding, currency.minor_unit),
-        ),
-      }))}
+      options={() =>
+        (open.data ?? []).map((bill) => ({
+          value: bill.id,
+          label: text.openBillOption(
+            bill.number,
+            bill.vendor_bill_number,
+            formatAmount(bill.outstanding, currency.minor_unit),
+          ),
+        }))
+      }
       taken={taken}
       onChoose={(id) => {
         const chosen = open.data?.find((bill) => bill.id === id);
@@ -333,7 +336,7 @@ function VendorLineWarnings(props: LineCellProps) {
   const { line, bill } = useLineBill(props);
   return (
     <LineWarnings
-      messages={[
+      warnings={[
         bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
           ? null
           : text.discountDiffers(formatAmount(bill.discount, props.currency.minor_unit)),

@@ -15,10 +15,10 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
+import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
-import { LineAmount } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
@@ -247,16 +247,18 @@ function InvoiceLineCell(props: LineCellProps) {
       label={text.invoiceLineLabel}
       line={index + 1}
       placeholder={text.chooseInvoiceLine}
-      options={invoiceLines
-        .filter((candidate) => isPositive(leftOf(candidate)))
-        .map((candidate) => ({
-          value: String(candidate.invoice_line_no),
-          label: text.invoiceLineOption(
-            candidate.invoice_line_no,
-            candidate.description,
-            format(leftOf(candidate)),
-          ),
-        }))}
+      options={() =>
+        invoiceLines
+          .filter((candidate) => isPositive(leftOf(candidate)))
+          .map((candidate) => ({
+            value: String(candidate.invoice_line_no),
+            label: text.invoiceLineOption(
+              candidate.invoice_line_no,
+              candidate.description,
+              format(leftOf(candidate)),
+            ),
+          }))
+      }
       taken={taken}
       onChoose={(value) => {
         const picked = invoiceLineNo(invoiceLines, value);

@@ -15,7 +15,8 @@ interface LineDocumentCellProps<Values extends FieldValues, Name extends FieldPa
   /** The line, counted from 1. */
   line: number;
   placeholder: string;
-  options: SelectChoice<string>[];
+  /** Asked only while the list is shown, so a chosen line formats nothing on each keystroke. */
+  options: () => SelectChoice<string>[];
   /** What the lines already hold: a document on another line is not offered here. */
   taken: ReadonlySet<string>;
   /** Fills the rest of the line, once the field holds the choice. */
@@ -57,7 +58,7 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
               popupMatchSelectWidth={false}
               suffix={null}
               showSearch={{ optionFilterProp: 'label' }}
-              options={options.filter(({ value }) => !taken.has(value))}
+              options={options().filter(({ value }) => !taken.has(value))}
               onChange={(value: string) => {
                 field.onChange(value);
                 onChoose(value);

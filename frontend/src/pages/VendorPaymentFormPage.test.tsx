@@ -498,6 +498,7 @@ describe('Form Pembayaran Vendor', () => {
     await user.clear(discountOf(1));
     expect(await screen.findByText(text.discountDiffers('218.000,00'))).toBeInTheDocument();
     expect(outstandingOf(1)).toHaveTextContent('10.900.000,00');
+    expect(remainingOf(1)).toHaveTextContent('218.000,00');
 
     await typeDate(user, screen.getByLabelText(text.dateLabel), '21/3/2026');
 
@@ -512,6 +513,8 @@ describe('Form Pembayaran Vendor', () => {
 
     expect(await screen.findByText(text.discountDiffers('180.000,00'))).toBeInTheDocument();
     expect(outstandingOf(1)).toHaveTextContent('9.000.000,00');
+    // Tunai stays as loaded, above what the new list says is owed.
+    expect(remainingOf(1)).toHaveTextContent('-1.682.000,00');
   });
 
   it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau Vendor diganti', async () => {

@@ -15,13 +15,14 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderFields } from '../components/HeaderFields';
+import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
 import { LineWarnings } from '../components/LineWarnings';
 import { LoadFailed } from '../components/LoadFailed';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { LineAmount, RemainingFigure } from '../components/RemainingFigure';
+import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
@@ -256,14 +257,16 @@ function InvoiceCell(props: LineCellProps) {
       label={text.invoiceLabel}
       line={index + 1}
       placeholder={text.chooseInvoice}
-      options={(open.data ?? []).map((invoice) => ({
-        value: invoice.id,
-        label: text.openInvoiceOption(
-          invoice.number,
-          text.invoiceKind[invoice.kind],
-          formatAmount(invoice.outstanding, currency.minor_unit),
-        ),
-      }))}
+      options={() =>
+        (open.data ?? []).map((invoice) => ({
+          value: invoice.id,
+          label: text.openInvoiceOption(
+            invoice.number,
+            text.invoiceKind[invoice.kind],
+            formatAmount(invoice.outstanding, currency.minor_unit),
+          ),
+        }))
+      }
       taken={taken}
       onChoose={(id) => {
         const chosen = open.data?.find((invoice) => invoice.id === id);
@@ -355,7 +358,7 @@ function CustomerLineWarnings(props: LineCellProps) {
   const termDiscount = invoice && expectedDeductions(invoice).discount;
   return (
     <LineWarnings
-      messages={[
+      warnings={[
         termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
           : text.discountDiffers(format(termDiscount)),
