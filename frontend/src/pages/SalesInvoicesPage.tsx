@@ -6,7 +6,7 @@ import {
   DocumentListPage,
 } from '../components/DocumentListPage';
 import { taxInvoiceColumn, taxInvoiceFilter } from '../components/TaxInvoiceList';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { amountColumn, outstandingColumn, refColumn } from '../components/listColumns';
 import { RefFilterSelect } from '../components/RefFilterSelect';
 import { fetchSalesInvoices, useSalesInvoiceFilterOptions } from '../hooks/useSalesInvoices';
 import type { SalesInvoiceSummary } from '../lib/api/client';
@@ -55,7 +55,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     },
     taxInvoiceColumn(text),
   ],
-  amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total)],
+  amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total), outstandingColumn],
   dateRanges: [
     {
       ...invoiceDateRange,
@@ -71,6 +71,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
     },
   ],
   Filters: CustomerFilter,
+  settles: true,
   LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text, (value) =>
     filterChange<SalesInvoiceSearch>('tax_invoice_recorded', value),
   ),

@@ -2224,6 +2224,8 @@ export const messages = {
   /** What a posted invoice shows of its settlement by Penerimaan Pelanggan. */
   settlement: {
     outstandingLabel: 'Sisa faktur',
+    /** The column of a list of invoices or bills. */
+    outstandingColumn: 'Sisa',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
     noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',

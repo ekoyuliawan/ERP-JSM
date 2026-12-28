@@ -460,14 +460,18 @@ test.describe('daftar dokumen', () => {
     const posted = row('INV/2026/03/0003');
     const voided = row('INV/2026/03/0004');
 
-    const status = posted.getByText(messages.documentStatus.POSTED, { exact: true });
+    // A posted invoice shows its Pelunasan where Diposting stood (ADR 0019).
+    const status = posted.getByText(messages.settlement.status.PARTIAL, { exact: true });
     await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(status).toHaveCSS('border-top-width', '0px');
-    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
     await expect(status.locator('svg')).toBeVisible();
+    const submitted = row('DRAFT-0002').getByText(messages.documentStatus.SUBMITTED, {
+      exact: true,
+    });
+    await expect(submitted).toHaveCSS('color', 'rgb(138, 75, 8)');
 
     await expect(posted.getByRole('link')).toHaveCSS('font-weight', '600');
-    await expect(posted.getByText(',00', { exact: true })).toHaveCSS('color', muted);
+    await expect(posted.getByText(',00', { exact: true }).first()).toHaveCSS('color', muted);
     await expect(voided.getByRole('cell').nth(1)).toHaveCSS('color', muted);
     await expect(voided.getByRole('deletion')).toHaveCSS('text-decoration-line', 'line-through');
     await expect(posted.getByRole('deletion')).toHaveCount(0);

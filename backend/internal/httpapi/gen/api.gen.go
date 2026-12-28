@@ -1500,8 +1500,14 @@ type APBillSummary struct {
 	Id                 openapi_types.UUID `json:"id"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
-	Number      *string            `json:"number,omitempty"`
+	Number *string `json:"number,omitempty"`
+
+	// Outstanding Sisa yang belum lunas; hanya ada pada dokumen POSTED
+	Outstanding *Decimal4          `json:"outstanding,omitempty"`
 	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// SettlementStatus Status pelunasan; hanya ada pada dokumen POSTED
+	SettlementStatus *SettlementStatus `json:"settlement_status,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -4578,6 +4584,12 @@ type SalesInvoiceSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
+	// Outstanding Sisa yang belum lunas; hanya ada pada dokumen POSTED
+	Outstanding *Decimal4 `json:"outstanding,omitempty"`
+
+	// SettlementStatus Status pelunasan; hanya ada pada dokumen POSTED
+	SettlementStatus *SettlementStatus `json:"settlement_status,omitempty"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -6026,6 +6038,9 @@ type ReportDateTo = openapi_types.Date
 // SalesInvoiceId defines model for SalesInvoiceId.
 type SalesInvoiceId = openapi_types.UUID
 
+// SettlementStatusFilter Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
+type SettlementStatusFilter = SettlementStatus
+
 // VendorDepositId defines model for VendorDepositId.
 type VendorDepositId = openapi_types.UUID
 
@@ -6105,6 +6120,9 @@ type ListAPBillsParams struct {
 
 	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
 	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
 
 	// TaxInvoiceRecorded `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
@@ -6653,6 +6671,9 @@ type ListSalesInvoicesParams struct {
 	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
 	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
 
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
+
 	// TaxInvoiceRecorded `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
 }
@@ -6715,6 +6736,9 @@ type ListVendorDepositsParams struct {
 
 	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
 	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
 
 	// TaxInvoiceRecorded `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
@@ -9483,6 +9507,19 @@ func (siw *ServerInterfaceWrapper) ListAPBills(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
 		}
 		return
 	}
@@ -14912,6 +14949,19 @@ func (siw *ServerInterfaceWrapper) ListSalesInvoices(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "tax_invoice_recorded" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
@@ -15548,6 +15598,19 @@ func (siw *ServerInterfaceWrapper) ListVendorDeposits(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
 		}
 		return
 	}

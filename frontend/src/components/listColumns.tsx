@@ -56,3 +56,17 @@ export function amountColumn<
     ),
   };
 }
+
+/** The Sisa of a list: what is left of a posted document, and nothing for any other. */
+export const outstandingColumn = {
+  title: messages.settlement.outstandingColumn,
+  key: 'outstanding',
+  align: 'right' as const,
+  render: (
+    _: unknown,
+    row: { outstanding?: string | undefined; currency: { minor_unit: number } },
+  ) =>
+    row.outstanding !== undefined && (
+      <Amount shown={formatAmount(row.outstanding, row.currency.minor_unit)} />
+    ),
+};

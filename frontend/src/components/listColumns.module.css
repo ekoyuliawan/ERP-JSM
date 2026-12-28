@@ -1,6 +1,7 @@
 .text {
   display: block;
-  max-width: var(--ant-list-text-width);
+  /* Narrower on a narrow screen, where Faktur Penjualan's amounts, Sisa included, need the room. */
+  max-width: min(var(--ant-list-text-width), 22vw);
   white-space: normal;
   overflow-wrap: anywhere;
 }

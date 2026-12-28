@@ -4663,6 +4663,10 @@ export interface components {
       awaiting_tax_invoice: boolean;
       /** @description Total tagihan (nilai baris + PPN) */
       total: components['schemas']['Decimal4'];
+      /** @description Sisa yang belum lunas; hanya ada pada dokumen POSTED */
+      outstanding?: components['schemas']['Decimal4'];
+      /** @description Status pelunasan; hanya ada pada dokumen POSTED */
+      settlement_status?: components['schemas']['SettlementStatus'];
     };
     APBillPage: {
       items: components['schemas']['APBillSummary'][];
@@ -5076,6 +5080,10 @@ export interface components {
       tax_invoice_number?: string;
       /** @description `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false` */
       awaiting_tax_invoice: boolean;
+      /** @description Sisa yang belum lunas; hanya ada pada dokumen POSTED */
+      outstanding?: components['schemas']['Decimal4'];
+      /** @description Status pelunasan; hanya ada pada dokumen POSTED */
+      settlement_status?: components['schemas']['SettlementStatus'];
     };
     SalesInvoicePage: {
       items: components['schemas']['SalesInvoiceSummary'][];
@@ -7073,6 +7081,8 @@ export interface components {
     };
   };
   parameters: {
+    /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+    SettlementStatusFilter: components['schemas']['SettlementStatus'];
     /** @description Tanggal awal laporan (inklusif) */
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
@@ -8728,6 +8738,8 @@ export interface operations {
         due_date_from?: string;
         /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
         due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
       };
@@ -9089,6 +9101,8 @@ export interface operations {
         due_date_from?: string;
         /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
         due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
       };
@@ -9475,6 +9489,8 @@ export interface operations {
         due_date_from?: string;
         /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
         due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
       };

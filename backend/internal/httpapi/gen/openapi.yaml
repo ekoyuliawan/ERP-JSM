@@ -1637,6 +1637,7 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
         - name: tax_invoice_recorded
           description: >
             `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat;
@@ -2036,6 +2037,7 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
         - name: tax_invoice_recorded
           description: >
             `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima;
@@ -2456,6 +2458,7 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
         - name: tax_invoice_recorded
           description: >
             `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima;
@@ -7137,6 +7140,13 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    SettlementStatusFilter:
+      name: settlement_status
+      in: query
+      description: >-
+        Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+      schema:
+        $ref: "#/components/schemas/SettlementStatus"
     ReportDateFrom:
       name: date_from
       in: query
@@ -9776,6 +9786,14 @@ components:
           description: Total tagihan (nilai baris + PPN)
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        outstanding:
+          description: Sisa yang belum lunas; hanya ada pada dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        settlement_status:
+          description: Status pelunasan; hanya ada pada dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/SettlementStatus"
     APBillPage:
       type: object
       additionalProperties: false
@@ -10580,6 +10598,14 @@ components:
             `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama
             dengan filter `tax_invoice_recorded=false`
           type: boolean
+        outstanding:
+          description: Sisa yang belum lunas; hanya ada pada dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        settlement_status:
+          description: Status pelunasan; hanya ada pada dokumen POSTED
+          allOf:
+            - $ref: "#/components/schemas/SettlementStatus"
     SalesInvoicePage:
       type: object
       additionalProperties: false

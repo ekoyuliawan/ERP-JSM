@@ -13,6 +13,7 @@ import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
 import type { SalesInvoiceSearch } from '../lib/salesInvoiceSearch';
+import { settlementListQuery } from '../lib/settlementSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
 import { type TaxInvoiceChange, taxInvoiceListQuery } from '../lib/taxInvoiceForm';
 import { useDocumentChange } from './useSourceDocument';
@@ -23,7 +24,7 @@ const keys = queryKeys.salesInvoices;
 export async function fetchSalesInvoices(search: SalesInvoiceSearch): Promise<SalesInvoicePage> {
   return unwrap(
     await api.GET('/api/v1/sales-invoices', {
-      params: { query: taxInvoiceListQuery(documentListQuery(search)) },
+      params: { query: settlementListQuery(taxInvoiceListQuery(documentListQuery(search))) },
     }),
     'daftar Faktur Penjualan',
   );

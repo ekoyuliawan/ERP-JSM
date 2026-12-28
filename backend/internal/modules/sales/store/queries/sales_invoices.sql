@@ -92,7 +92,12 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
        -- The same rule as tax_invoice_recorded = false below.
-       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice
+       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
+       -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
+       (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                            WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
+       EXISTS (SELECT 1 FROM sls_invoice_reductions r
+               WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
@@ -107,6 +112,14 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
            AND i.status = 'POSTED' AND i.total_ppn > 0))
+  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+  AND (sqlc.narg(settlement_status)::text IS NULL
+       OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
+           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM sls_invoice_reductions r
+           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
 ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
@@ -124,7 +137,15 @@ WHERE (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(custome
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
-           AND i.status = 'POSTED' AND i.total_ppn > 0));
+           AND i.status = 'POSTED' AND i.total_ppn > 0))
+  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+  AND (sqlc.narg(settlement_status)::text IS NULL
+       OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
+           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM sls_invoice_reductions r
+           WHERE r.invoice_id = i.id AND r.void_date IS NULL)));
 
 -- name: CopyRevenueAccountsToInvoiceLines :exec
 -- Every line takes its Item's Revenue Account again, as on every save of a draft.

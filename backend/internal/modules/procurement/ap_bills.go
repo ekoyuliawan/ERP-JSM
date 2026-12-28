@@ -1088,6 +1088,8 @@ type APBillFilter struct {
 	// TaxInvoiceRecorded keeps the bills whose Faktur Pajak is recorded (true) or still due from
 	// the Vendor (false): POSTED with PPN and none recorded.
 	TaxInvoiceRecorded *bool
+	// SettlementStatus keeps the POSTED bills settled that far.
+	SettlementStatus *finance.SettlementStatus
 }
 
 // APBillSummary is one row of the AP Bill list.
@@ -1106,6 +1108,8 @@ type APBillSummary struct {
 	TaxInvoiceNumber *string
 	// AwaitingTaxInvoice marks the rows the filter TaxInvoiceRecorded = false keeps.
 	AwaitingTaxInvoice bool
+	// Settlement is nil unless the bill is POSTED.
+	Settlement *finance.SettlementStanding
 }
 
 // APBillPage is one page of AP Bills; Total counts every match of the filter, not just this page.
@@ -1121,6 +1125,9 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 	); err != nil {
 		return APBillPage{}, err
 	}
+	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
+		return APBillPage{}, err
+	}
 	params := store.CountAPBillsParams{
 		Kind:               string(s.doc.source),
 		VendorID:           filter.VendorID,
@@ -1133,6 +1140,10 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 	if filter.Status != nil {
 		status := string(*filter.Status)
 		params.Status = &status
+	}
+	if filter.SettlementStatus != nil {
+		settlementStatus := string(*filter.SettlementStatus)
+		params.SettlementStatus = &settlementStatus
 	}
 	var (
 		rows  []store.ListAPBillsRow
@@ -1151,6 +1162,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			DueDateFrom:        params.DueDateFrom,
 			DueDateTo:          params.DueDateTo,
 			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+			SettlementStatus:   params.SettlementStatus,
 			PageOffset:         page.Offset(),
 			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
@@ -1186,6 +1198,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 
 			TaxInvoiceNumber:   row.TaxInvoiceNumber,
 			AwaitingTaxInvoice: row.AwaitingTaxInvoice,
+			Settlement:         finance.StandingOf(finance.DocumentStatus(row.Status), row.Outstanding, row.Settled),
 		})
 	}
 	return APBillPage{Items: items, Total: total}, nil

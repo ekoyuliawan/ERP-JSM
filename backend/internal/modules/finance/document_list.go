@@ -23,6 +23,17 @@ type DateRangeFilter struct {
 // DocumentStatuses are every Document Status, in lifecycle order.
 var DocumentStatuses = []DocumentStatus{DocumentDraft, DocumentSubmitted, DocumentPosted, DocumentVoided}
 
+// SettlementStatuses are the statuses a list of documents that are owed filters on.
+var SettlementStatuses = []SettlementStatus{SettlementUnpaid, SettlementPartial, SettlementPaid}
+
+// CheckSettlementFilter rejects a filter on a settlement status there is none of; nil when valid.
+func CheckSettlementFilter(status *SettlementStatus) error {
+	if status != nil && !slices.Contains(SettlementStatuses, *status) {
+		return &core.ValidationError{Fields: []core.FieldError{{Field: "settlement_status", Message: "harus UNPAID, PARTIAL, atau PAID"}}}
+	}
+	return nil
+}
+
 // CheckDocumentFilter rejects, as one *core.ValidationError, a document list filter on a status
 // no Source Document has or on a range that ends before it starts; nil when the filter is valid.
 // Every Source Document's list answers with the same messages.

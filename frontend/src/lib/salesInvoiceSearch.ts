@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import { settlementSearchParam } from './settlementSearch';
 import { taxInvoiceSearchParam } from './taxInvoiceForm';
 
 export const salesInvoiceSearchSchema = documentSearchSchema({
@@ -15,6 +16,7 @@ export const salesInvoiceSearchSchema = documentSearchSchema({
   // `missing` keeps the posted invoices whose Faktur Pajak is not recorded yet. Not `false`: the
   // router would read that text back as a boolean.
   tax_invoice_recorded: taxInvoiceSearchParam,
+  settlement_status: settlementSearchParam,
 });
 
 export type SalesInvoiceSearch = z.infer<typeof salesInvoiceSearchSchema>;
@@ -29,6 +31,7 @@ export const salesInvoiceSearchDefaults: SalesInvoiceSearch = {
   due_date_from: '',
   due_date_to: '',
   tax_invoice_recorded: '',
+  settlement_status: '',
 };
 
 export const invoiceDateRange: DateRange<SalesInvoiceSearch> = {

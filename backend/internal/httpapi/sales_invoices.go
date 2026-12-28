@@ -214,6 +214,7 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 		DueDateFrom:        dateOf(params.DueDateFrom),
 		DueDateTo:          dateOf(params.DueDateTo),
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
 	}
 	page, err := s.sales.SalesInvoices(ctx, filter, window)
 	if err != nil {
@@ -221,6 +222,7 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 	}
 	items := make([]gen.SalesInvoiceSummary, 0, len(page.Items))
 	for _, i := range page.Items {
+		outstanding, settlementStatus := standingFields(i.Settlement)
 		items = append(items, gen.SalesInvoiceSummary{
 			Id:                 i.ID,
 			DraftCode:          i.DraftCode,
@@ -233,6 +235,8 @@ func (s *Server) ListSalesInvoices(ctx context.Context, request gen.ListSalesInv
 			Total:              i.Total,
 			TaxInvoiceNumber:   i.TaxInvoiceNumber,
 			AwaitingTaxInvoice: i.AwaitingTaxInvoice,
+			Outstanding:        outstanding,
+			SettlementStatus:   settlementStatus,
 		})
 	}
 	return gen.ListSalesInvoices200JSONResponse{Items: items, Total: int(page.Total)}, nil

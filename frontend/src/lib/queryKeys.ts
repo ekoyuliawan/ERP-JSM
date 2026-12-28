@@ -237,6 +237,10 @@ const ledgerReaders: readonly QueryKey[] = [
   receivablesAging.lists,
   // ...and Umur Utang the bills and payments.
   payablesAging.lists,
+  // Each list of invoices or bills shows what is left of them.
+  salesInvoices.lists,
+  apBills.lists,
+  vendorDeposits.lists,
   accountMappings.all,
   fiscalYears.all,
   // Each Cash Account shows the balance today of its Account.

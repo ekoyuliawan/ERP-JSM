@@ -7,10 +7,11 @@ import { useMe } from '../hooks/useAuth';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
-import type { DocumentStatus } from '../lib/api/client';
+import type { DocumentStatus, SettlementStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
   activeFilterCount,
+  chosenStatus,
   clearedFilters,
   type DateRange,
   type DocumentSearch,
@@ -20,9 +21,11 @@ import {
   pageChange,
   rangeChange,
   rangesValid,
+  statusChange,
   type TextFilter,
 } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
+import { settlementStatuses } from '../lib/settlementSearch';
 import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import { ActiveFilters } from './ActiveFilters';
@@ -39,7 +42,8 @@ import { NoData, Page } from './Page';
 import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
 import { RequirePermission } from './RequirePermission';
 import { ResultAnnouncement } from './ResultAnnouncement';
-import { SelectInput } from './SelectInput';
+import { type SelectChoice, SelectInput } from './SelectInput';
+import { SettlementStanding } from './Settlement';
 import { SuccessMessage } from './SuccessMessage';
 
 const text = messages.documentForm;
@@ -51,6 +55,8 @@ export interface DocumentSummary {
   number?: string;
   status: DocumentStatus;
   currency: { minor_unit: number };
+  /** Of a posted document that is owed, shown in place of its Document Status (ADR 0019). */
+  settlement_status?: SettlementStatus | undefined;
 }
 
 /** The texts of one document's list, from its own messages. */
@@ -91,6 +97,8 @@ export interface DocumentListDeclaration<
   dateRanges: readonly LabelledRange<Search>[];
   /** Filters of its own, before the status, e.g. Pelanggan. */
   Filters?: ComponentType<DocumentFiltersProps<Search>>;
+  /** Its documents are owed, so the status filter also offers their Pelunasan (ADR 0019). */
+  settles?: boolean;
   /** Filters of its own after the date ranges, such as a checkbox. */
   LastFilters?: ComponentType<DocumentFiltersProps<Search>>;
 }
@@ -160,10 +168,23 @@ export function DocumentListPage<Summary extends DocumentSummary, Search extends
   );
 }
 
-const statusOptions = documentStatusFilters.map((status) => ({
+const statusOptions: SelectChoice<string>[] = documentStatusFilters.map((status) => ({
   value: status,
   label: status === 'all' ? text.allStatuses : messages.documentStatus[status],
 }));
+
+/** The status filter of a list of documents that are owed: what Diposting splits into follows it. */
+const settlingStatusOptions = statusOptions.flatMap((option) =>
+  option.value === 'POSTED'
+    ? [
+        option,
+        ...settlementStatuses.map((status) => ({
+          value: status,
+          label: messages.settlement.status[status],
+        })),
+      ]
+    : [option],
+);
 
 type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
 
@@ -187,7 +208,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   onSearch: moveList,
 }: DocumentListPageProps<Summary, Search>) {
   const { token } = theme.useToken();
-  const { document, idPrefix, Filters, LastFilters } = list;
+  const { document, idPrefix, Filters, LastFilters, settles = false } = list;
   const cycle = cycleText(document);
   const me = useMe();
   const navigate = useNavigate();
@@ -225,7 +246,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     {
       title: cycle.statusLabel,
       key: 'status',
-      render: (_, summary) => <DocumentStatusLabel status={summary.status} />,
+      render: (_, summary) =>
+        summary.settlement_status === undefined ? (
+          <DocumentStatusLabel status={summary.status} />
+        ) : (
+          <SettlementStanding status={summary.settlement_status} />
+        ),
     },
     ...list.amounts,
   ];
@@ -253,11 +279,13 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           <SelectInput
             id={statusId}
             aria-label={cycle.statusLabel}
-            className={filterStyles.status ?? ''}
-            value={search.status}
-            options={statusOptions}
+            className={(settles ? styles.settling : filterStyles.status) ?? ''}
+            value={chosenStatus(search)}
+            options={settles ? settlingStatusOptions : statusOptions}
+            // Room for every choice of the longer list without scrolling.
+            listHeight={320}
             onChange={(status: string) => {
-              onSearch(filterChange<Search>('status', status));
+              onSearch(statusChange<Search>(status, settles));
             }}
           />
         </Form.Item>

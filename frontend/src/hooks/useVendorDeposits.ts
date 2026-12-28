@@ -13,6 +13,7 @@ import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { documentListQuery } from '../lib/documentSearch';
 import { queryKeys } from '../lib/queryKeys';
+import { settlementListQuery } from '../lib/settlementSearch';
 import { vendorDeposits } from '../lib/sourceDocuments';
 import { type TaxInvoiceChange, taxInvoiceListQuery } from '../lib/taxInvoiceForm';
 import { useDocumentChange } from './useSourceDocument';
@@ -21,7 +22,7 @@ import { useDocumentChange } from './useSourceDocument';
 export async function fetchVendorDeposits(search: APBillSearch): Promise<APBillPage> {
   return unwrap(
     await api.GET('/api/v1/vendor-deposits', {
-      params: { query: taxInvoiceListQuery(documentListQuery(search)) },
+      params: { query: settlementListQuery(taxInvoiceListQuery(documentListQuery(search))) },
     }),
     'daftar Uang Muka Vendor',
   );

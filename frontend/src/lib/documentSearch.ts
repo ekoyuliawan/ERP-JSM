@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-import type { DocumentStatus } from './api/client';
+import type { DocumentStatus, SettlementStatus } from './api/client';
+import { isSettlementStatus } from './settlementSearch';
 import { documentStatuses } from './sourceDocuments';
 
 // The URL search of a Source Document's list: a page, a status, date ranges, and any filter of
@@ -36,6 +37,8 @@ export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Fil
 export interface DocumentSearch {
   page: number;
   status: (typeof documentStatusFilters)[number];
+  /** Only the lists of documents that are owed have it. */
+  settlement_status?: '' | SettlementStatus;
 }
 
 /** The search keys of Search that hold text, such as a date bound or a Pelanggan id. */
@@ -127,4 +130,30 @@ export function rangeChange<Search extends DocumentSearch>(
 /** A move to another page of the same search. */
 export function pageChange<Search extends DocumentSearch>(page: number): Partial<Search> {
   return { page } as Partial<Search>;
+}
+
+/** What the status filter of a list shows as chosen: a Pelunasan stands in for its Diposting. */
+export function chosenStatus(search: DocumentSearch): string {
+  return search.settlement_status === undefined || search.settlement_status === ''
+    ? search.status
+    : search.settlement_status;
+}
+
+/**
+ * A choice of the status filter. A list that `settles` offers the Pelunasan of its posted documents
+ * in the same filter, so choosing one of the two lifts the other.
+ */
+export function statusChange<Search extends DocumentSearch>(
+  chosen: string,
+  settles: boolean,
+): Partial<Search> {
+  if (!settles) {
+    return filterChange<Search>('status', chosen);
+  }
+  const settlement = isSettlementStatus(chosen);
+  return {
+    status: settlement ? 'all' : chosen,
+    settlement_status: settlement ? chosen : '',
+    page: 1,
+  } as Partial<Search>;
 }

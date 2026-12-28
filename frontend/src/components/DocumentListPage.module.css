@@ -2,3 +2,8 @@
 .row {
   cursor: pointer;
 }
+
+/* The status filter of a list that also offers Pelunasan, wide enough for "Lunas sebagian". */
+form .settling {
+  width: calc(var(--ant-filter-status-width) + var(--ant-margin-lg));
+}
