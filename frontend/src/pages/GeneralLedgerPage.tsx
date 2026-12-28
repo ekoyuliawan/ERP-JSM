@@ -118,7 +118,9 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
       title: text.balanceLabel,
       key: 'balance',
       align: 'right',
-      render: (_, line) => formatBalance(line.balance, minorUnit),
+      render: (_, line) => (
+        <span className={wholeClass}>{formatBalance(line.balance, minorUnit)}</span>
+      ),
     },
   ];
 }
