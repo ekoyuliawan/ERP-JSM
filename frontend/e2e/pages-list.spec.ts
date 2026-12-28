@@ -7,6 +7,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages.ts';
 import { clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
 import { longName, posted } from './fixtures.ts';
+import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 
@@ -508,6 +509,24 @@ test.describe('daftar dokumen', () => {
     await expect(voided.getByRole('cell').nth(1)).toHaveCSS('color', muted);
     await expect(voided.getByRole('deletion')).toHaveCSS('text-decoration-line', 'line-through');
     await expect(posted.getByRole('deletion')).toHaveCount(0);
+  });
+
+  // A list of documents that nobody owes still says Diposting, in its own color.
+  test('status Diposting di daftar berwarna hijau', async ({ page }) => {
+    const [journal] = manualJournals;
+    const link = page.getByRole('link', { name: 'JU/2026/03/0001' });
+    await openAt(page, '/finance/manual-journals', link, {
+      '/api/v1/manual-journals': {
+        items: [{ ...journal, status: 'POSTED', number: 'JU/2026/03/0001' }],
+        total: 1,
+      },
+    });
+
+    const status = page
+      .getByRole('row')
+      .filter({ has: link })
+      .getByText(messages.documentStatus.POSTED, { exact: true });
+    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
   });
 
   test('status di detail juga tanpa latar', async ({ page }) => {
