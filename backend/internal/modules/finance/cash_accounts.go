@@ -100,13 +100,9 @@ type CashAccountChange struct {
 	CodeSent bool
 }
 
-// wib is the calendar the company's books are read in: "today" is the date in Jakarta.
-var wib = time.FixedZone("WIB", 7*60*60)
-
-// today is the current calendar date in the company's time zone, at midnight UTC like every date.
+// today is core.Today of the service's clock.
 func (s *service) today() time.Time {
-	now := s.now().In(wib)
-	return time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	return core.Today(s.now())
 }
 
 func (s *service) CashAccounts(ctx context.Context, filter CashAccountFilter, page core.Page) (CashAccountPage, error) {

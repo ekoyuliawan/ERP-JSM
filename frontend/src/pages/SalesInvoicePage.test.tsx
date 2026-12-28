@@ -11,6 +11,7 @@ import { deferred } from '../test/deferred';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
+import { handoverId, handoverSummary } from '../test/invoiceHandover';
 import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -639,5 +640,46 @@ describe('Detail Faktur Penjualan', () => {
     await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
 
     expect(screen.queryByRole('link', { name: messages.reports.print })).not.toBeInTheDocument();
+  });
+});
+
+describe('Tanda Terima di Faktur Penjualan', () => {
+  const handover = messages.invoiceHandovers;
+
+  async function openPosted(...items: ReturnType<typeof handoverSummary>[]) {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(posted),
+      ),
+      http.get('/api/v1/invoice-handovers', ({ response }) =>
+        response(200).json({ items, total: items.length }),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('INV/2026/03/0001') });
+  }
+
+  it('menawarkan Buat Tanda Terima, terisi fakturnya, selama belum ada', async () => {
+    await openPosted(handoverSummary({ status: 'CANCELLED' }));
+
+    const create = await screen.findByRole('link', { name: handover.create });
+    expect(create).toHaveAttribute(
+      'href',
+      `/sales/invoice-handovers/new?customer_id=${posted.customer.id}&invoice_id=${invoiceId}`,
+    );
+  });
+
+  it('menampilkan Tanda Terima dengan status dan tanggal terima, tanpa tombol buat', async () => {
+    await openPosted(handoverSummary({ status: 'RECEIVED', received_date: '2026-03-17' }));
+
+    expect(await screen.findByRole('link', { name: 'TTF/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/sales/invoice-handovers/${handoverId}`,
+    );
+    expect(
+      screen.getByText(handover.relatedReceived(handover.status.RECEIVED, '17 Mar 2026')),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: handover.create })).not.toBeInTheDocument();
   });
 });

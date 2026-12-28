@@ -80,6 +80,27 @@ type Service interface {
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)
+	// CreateInvoiceHandover records that the POSTED invoices draft names, all of its one Customer and
+	// in no other handover that is not cancelled, are handed over on its date, and numbers it
+	// TTF/{YYYY}/{MM}/{SEQ:4} by that date. A *core.ValidationError names every field refused.
+	CreateInvoiceHandover(ctx context.Context, by uuid.UUID, draft InvoiceHandoverDraft) (InvoiceHandover, error)
+	// InvoiceHandover reads one Invoice Handover with its invoices; ErrInvoiceHandoverNotFound if none.
+	InvoiceHandover(ctx context.Context, id uuid.UUID) (InvoiceHandover, error)
+	// InvoiceHandovers lists the Invoice Handovers matching filter, latest handover date first, one
+	// page at a time.
+	InvoiceHandovers(ctx context.Context, filter InvoiceHandoverFilter, page core.Page) (InvoiceHandoverPage, error)
+	// RecordInvoiceHandoverReceipt records, or corrects, who received the papers and when: a date
+	// from the handover date to today. Provided version is still current (ErrVersionConflict
+	// otherwise) and the handover is not cancelled.
+	RecordInvoiceHandoverReceipt(ctx context.Context, by uuid.UUID, id uuid.UUID, in HandoverReceiptInput, version int) (InvoiceHandover, error)
+	// CancelInvoiceHandover cancels a handover for reason, which frees its invoices for another,
+	// provided version is still current (ErrVersionConflict otherwise).
+	CancelInvoiceHandover(ctx context.Context, by uuid.UUID, id uuid.UUID, reason string, version int) (InvoiceHandover, error)
+	// InvoiceHandoverFormOptions lists what an Invoice Handover form may choose, with the invoices of
+	// customerID that no handover has when one is named.
+	InvoiceHandoverFormOptions(ctx context.Context, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error)
+	// InvoiceHandoverCustomers lists the Customers of every Invoice Handover, to filter their list by.
+	InvoiceHandoverCustomers(ctx context.Context) ([]CustomerRef, error)
 	// CreateOpeningReceivable saves draft as a new DRAFT Opening Receivable with a temporary
 	// DRAFT-xxxx code, in the Base Currency at rate 1, its total worked out by the server.
 	CreateOpeningReceivable(ctx context.Context, by uuid.UUID, draft OpeningReceivableDraft) (OpeningReceivable, error)

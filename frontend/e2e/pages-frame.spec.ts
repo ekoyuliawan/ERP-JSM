@@ -545,6 +545,23 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  test('Tanda Terima Faktur dengan lima faktur muat di satu halaman A4', async ({ page }) => {
+    const print = visits.find(
+      (visit) => visit.route === '/print/sales/invoice-handovers/$invoiceHandoverId',
+    );
+    expect(print).toBeDefined();
+    await page.setViewportSize({ width: paper.portrait, height: 800 });
+    await open(page, print?.path ?? '', print?.instead ?? {});
+    await expect(page.getByRole('cell', { name: 'INV/2026/03/0005' })).toBeVisible();
+    await expect(page.locator(busy)).toHaveCount(0);
+    await printInArial(page);
+
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+
+    // Each page of a PDF is an object of its own type.
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+  });
+
   // With no fixture for what it prints, its load fails: a report, then a Source Document.
   for (const path of [
     '/print/finance/trial-balance',

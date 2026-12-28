@@ -62,6 +62,11 @@ import {
   salesInvoiceSearchDefaults,
   salesInvoiceSearchSchema,
 } from './lib/salesInvoiceSearch';
+import {
+  invoiceHandoverSearchDefaults,
+  invoiceHandoverSearchSchema,
+  newHandoverSearchSchema,
+} from './lib/invoiceHandover';
 import { bankReconciliationSearchSchema } from './lib/bankReconciliation';
 import { loginSearchSchema } from './lib/redirect';
 import {
@@ -124,6 +129,10 @@ import { ManualJournalsPage } from './pages/ManualJournalsPage';
 import { ProfitAndLossPage } from './pages/ProfitAndLossPage';
 import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
+import { NewInvoiceHandoverPage } from './pages/InvoiceHandoverFormPage';
+import { InvoiceHandoverPage } from './pages/InvoiceHandoverPage';
+import { InvoiceHandoverPrintPage } from './pages/InvoiceHandoverPrintPage';
+import { InvoiceHandoversPage } from './pages/InvoiceHandoversPage';
 import { SalesInvoicePage } from './pages/SalesInvoicePage';
 import { SalesInvoicePrintPage } from './pages/SalesInvoicePrintPage';
 import { CashDisbursementPage } from './pages/CashDisbursementPage';
@@ -397,6 +406,27 @@ const itemsRoute = createRoute({
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: ItemsPage,
+});
+
+const invoiceHandoversRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers',
+  validateSearch: invoiceHandoverSearchSchema,
+  search: { middlewares: [stripSearchParams(invoiceHandoverSearchDefaults)] },
+  component: InvoiceHandoversPage,
+});
+
+const newInvoiceHandoverRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers/new',
+  validateSearch: newHandoverSearchSchema,
+  component: NewInvoiceHandoverPage,
+});
+
+const invoiceHandoverRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/invoice-handovers/$invoiceHandoverId',
+  component: InvoiceHandoverPage,
 });
 
 const salesInvoicesRoute = createRoute({
@@ -806,6 +836,12 @@ const unreceivedWithholdingCertificatesPrintRoute = createRoute({
   component: UnreceivedWithholdingCertificatesPrintPage,
 });
 
+const invoiceHandoverPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/invoice-handovers/$invoiceHandoverId',
+  component: InvoiceHandoverPrintPage,
+});
+
 const salesInvoicePrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/invoices/$salesInvoiceId',
@@ -871,6 +907,7 @@ const routeTree = rootRoute.addChildren([
     payablesAgingPrintRoute,
     unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
+    invoiceHandoverPrintRoute,
     customerPaymentPrintRoute,
     salesInvoiceReceiptRoute,
     customerPaymentReceiptRoute,
@@ -915,6 +952,9 @@ const routeTree = rootRoute.addChildren([
     newSalesInvoiceRoute,
     salesInvoiceRoute,
     editSalesInvoiceRoute,
+    invoiceHandoversRoute,
+    newInvoiceHandoverRoute,
+    invoiceHandoverRoute,
     openingReceivablesRoute,
     newOpeningReceivableRoute,
     openingReceivableRoute,

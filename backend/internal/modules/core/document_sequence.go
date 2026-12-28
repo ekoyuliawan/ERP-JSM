@@ -46,6 +46,9 @@ const (
 	DocumentTypeVendorPayment DocumentType = "VENDOR_PAYMENT"
 	// DocumentTypeOpeningPayable is numbered globally and counted again each year.
 	DocumentTypeOpeningPayable DocumentType = "OPENING_PAYABLE"
+	// DocumentTypeInvoiceHandover is numbered globally and counted again every month. An Invoice
+	// Handover is no Source Document, and takes its number when it is created.
+	DocumentTypeInvoiceHandover DocumentType = "INVOICE_HANDOVER"
 )
 
 // ResetRule is when a Document Sequence's counter starts from 1 again, by the calendar of the

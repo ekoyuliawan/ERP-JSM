@@ -36,6 +36,8 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
   ManualJournalFormOptions: [queryKeys.manualJournals.formOptions],
   SalesInvoiceFormOptions: [queryKeys.salesInvoices.formOptions],
   SalesInvoiceFilterOptions: [queryKeys.salesInvoices.filterOptions],
+  InvoiceHandoverFormOptions: [queryKeys.invoiceHandovers.formOptions],
+  InvoiceHandoverFilterOptions: [queryKeys.invoiceHandovers.filterOptions],
   OpeningReceivableFormOptions: [queryKeys.openingReceivables.formOptions],
   OpeningPayableFormOptions: [queryKeys.openingPayables.formOptions],
   CustomerPaymentFormOptions: [queryKeys.customerPayments.formOptions],
@@ -76,6 +78,8 @@ const refOwners: Record<string, Entity> = {
   InvoiceItem: 'items',
   // A Nota Kredit form offers the posted Faktur Penjualan that still owe.
   CancellableInvoice: 'salesInvoices',
+  // A Tanda Terima form offers the posted Faktur Penjualan of the Pelanggan.
+  InvoiceHandoverInvoice: 'salesInvoices',
 };
 
 /** Refs inside options schemas that are values, not saved master records. */

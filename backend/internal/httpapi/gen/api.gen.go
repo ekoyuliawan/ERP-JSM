@@ -486,6 +486,54 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InvoiceHandoverEnclosure.
+const (
+	CONTRACT   InvoiceHandoverEnclosure = "CONTRACT"
+	INVOICE    InvoiceHandoverEnclosure = "INVOICE"
+	RECEIPT    InvoiceHandoverEnclosure = "RECEIPT"
+	TAXINVOICE InvoiceHandoverEnclosure = "TAX_INVOICE"
+	WORKREPORT InvoiceHandoverEnclosure = "WORK_REPORT"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceHandoverEnclosure enum.
+func (e InvoiceHandoverEnclosure) Valid() bool {
+	switch e {
+	case CONTRACT:
+		return true
+	case INVOICE:
+		return true
+	case RECEIPT:
+		return true
+	case TAXINVOICE:
+		return true
+	case WORKREPORT:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InvoiceHandoverStatus.
+const (
+	AWAITING  InvoiceHandoverStatus = "AWAITING"
+	CANCELLED InvoiceHandoverStatus = "CANCELLED"
+	RECEIVED  InvoiceHandoverStatus = "RECEIVED"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceHandoverStatus enum.
+func (e InvoiceHandoverStatus) Valid() bool {
+	switch e {
+	case AWAITING:
+		return true
+	case CANCELLED:
+		return true
+	case RECEIVED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvoiceKind.
 const (
 	InvoiceKindOpeningReceivable InvoiceKind = "OPENING_RECEIVABLE"
@@ -625,49 +673,53 @@ const (
 	PermissionCashAccountCreate                  Permission = "cash_account.create"
 	PermissionCashAccountRead                    Permission = "cash_account.read"
 	PermissionCashAccountUpdate                  Permission = "cash_account.update"
-	PermissionCashDisbursementCreate             Permission = "customer_refund.create"
-	PermissionCashDisbursementPost               Permission = "customer_refund.post"
-	PermissionCashDisbursementRead               Permission = "customer_refund.read"
-	PermissionCashDisbursementSubmit             Permission = "customer_refund.submit"
-	PermissionCashDisbursementVoid               Permission = "customer_refund.void"
-	PermissionCashReceiptCreate                  Permission = "withholding_certificate.read"
-	PermissionCashReceiptPost                    Permission = "cash_disbursement.read"
-	PermissionCashReceiptRead                    Permission = "withholding_certificate.update"
-	PermissionCashReceiptSubmit                  Permission = "cash_disbursement.create"
-	PermissionCashReceiptVoid                    Permission = "cash_disbursement.submit"
-	PermissionCashTransferCreate                 Permission = "cash_disbursement.post"
-	PermissionCashTransferPost                   Permission = "cash_receipt.read"
-	PermissionCashTransferRead                   Permission = "cash_disbursement.void"
-	PermissionCashTransferSubmit                 Permission = "cash_receipt.create"
-	PermissionCashTransferVoid                   Permission = "cash_receipt.submit"
+	PermissionCashDisbursementCreate             Permission = "cash_disbursement.create"
+	PermissionCashDisbursementPost               Permission = "cash_disbursement.post"
+	PermissionCashDisbursementRead               Permission = "cash_disbursement.read"
+	PermissionCashDisbursementSubmit             Permission = "cash_disbursement.submit"
+	PermissionCashDisbursementVoid               Permission = "cash_disbursement.void"
+	PermissionCashReceiptCreate                  Permission = "cash_receipt.create"
+	PermissionCashReceiptPost                    Permission = "cash_receipt.post"
+	PermissionCashReceiptRead                    Permission = "cash_receipt.read"
+	PermissionCashReceiptSubmit                  Permission = "cash_receipt.submit"
+	PermissionCashReceiptVoid                    Permission = "cash_receipt.void"
+	PermissionCashTransferCreate                 Permission = "cash_transfer.create"
+	PermissionCashTransferPost                   Permission = "cash_transfer.post"
+	PermissionCashTransferRead                   Permission = "cash_transfer.read"
+	PermissionCashTransferSubmit                 Permission = "cash_transfer.submit"
+	PermissionCashTransferVoid                   Permission = "cash_transfer.void"
 	PermissionCompanySettingsRead                Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate              Permission = "company_settings.update"
 	PermissionCostCenterCreate                   Permission = "cost_center.create"
 	PermissionCostCenterRead                     Permission = "cost_center.read"
 	PermissionCostCenterUpdate                   Permission = "cost_center.update"
-	PermissionCreditNoteCreate                   Permission = "customer_payment.create"
-	PermissionCreditNotePost                     Permission = "customer_payment.post"
-	PermissionCreditNoteRead                     Permission = "customer_payment.read"
-	PermissionCreditNoteSubmit                   Permission = "customer_payment.submit"
-	PermissionCreditNoteVoid                     Permission = "customer_payment.void"
+	PermissionCreditNoteCreate                   Permission = "credit_note.create"
+	PermissionCreditNotePost                     Permission = "credit_note.post"
+	PermissionCreditNoteRead                     Permission = "credit_note.read"
+	PermissionCreditNoteSubmit                   Permission = "credit_note.submit"
+	PermissionCreditNoteVoid                     Permission = "credit_note.void"
 	PermissionCustomerCreate                     Permission = "customer.create"
-	PermissionCustomerPaymentCreate              Permission = "opening_payable.create"
-	PermissionCustomerPaymentPost                Permission = "opening_payable.post"
-	PermissionCustomerPaymentRead                Permission = "opening_payable.read"
-	PermissionCustomerPaymentSubmit              Permission = "opening_payable.submit"
-	PermissionCustomerPaymentVoid                Permission = "opening_payable.void"
+	PermissionCustomerPaymentCreate              Permission = "customer_payment.create"
+	PermissionCustomerPaymentPost                Permission = "customer_payment.post"
+	PermissionCustomerPaymentRead                Permission = "customer_payment.read"
+	PermissionCustomerPaymentSubmit              Permission = "customer_payment.submit"
+	PermissionCustomerPaymentVoid                Permission = "customer_payment.void"
 	PermissionCustomerRead                       Permission = "customer.read"
-	PermissionCustomerRefundCreate               Permission = "credit_note.create"
-	PermissionCustomerRefundPost                 Permission = "credit_note.post"
-	PermissionCustomerRefundRead                 Permission = "credit_note.read"
-	PermissionCustomerRefundSubmit               Permission = "credit_note.submit"
-	PermissionCustomerRefundVoid                 Permission = "credit_note.void"
+	PermissionCustomerRefundCreate               Permission = "customer_refund.create"
+	PermissionCustomerRefundPost                 Permission = "customer_refund.post"
+	PermissionCustomerRefundRead                 Permission = "customer_refund.read"
+	PermissionCustomerRefundSubmit               Permission = "customer_refund.submit"
+	PermissionCustomerRefundVoid                 Permission = "customer_refund.void"
 	PermissionCustomerUpdate                     Permission = "customer.update"
-	PermissionFakturPajakUpdate                  Permission = "cash_receipt.post"
+	PermissionFakturPajakUpdate                  Permission = "faktur_pajak.update"
 	PermissionFinancialReportRead                Permission = "financial_report.read"
 	PermissionFiscalPeriodCreate                 Permission = "fiscal_period.create"
 	PermissionFiscalPeriodRead                   Permission = "fiscal_period.read"
 	PermissionFiscalPeriodUpdate                 Permission = "fiscal_period.update"
+	PermissionInvoiceHandoverCreate              Permission = "invoice_handover.create"
+	PermissionInvoiceHandoverRead                Permission = "invoice_handover.read"
+	PermissionInvoiceHandoverUpdate              Permission = "invoice_handover.update"
+	PermissionInvoiceHandoverVoid                Permission = "invoice_handover.void"
 	PermissionItemCreate                         Permission = "item.create"
 	PermissionItemRead                           Permission = "item.read"
 	PermissionItemUpdate                         Permission = "item.update"
@@ -677,22 +729,22 @@ const (
 	PermissionManualJournalRead                  Permission = "manual_journal.read"
 	PermissionManualJournalSubmit                Permission = "manual_journal.submit"
 	PermissionManualJournalVoid                  Permission = "manual_journal.void"
-	PermissionOpeningPayableCreate               Permission = "opening_receivable.create"
-	PermissionOpeningPayablePost                 Permission = "opening_receivable.post"
-	PermissionOpeningPayableRead                 Permission = "opening_receivable.read"
-	PermissionOpeningPayableSubmit               Permission = "opening_receivable.submit"
-	PermissionOpeningPayableVoid                 Permission = "opening_receivable.void"
-	PermissionOpeningReceivableCreate            Permission = "vendor_payment.create"
-	PermissionOpeningReceivablePost              Permission = "vendor_payment.post"
-	PermissionOpeningReceivableRead              Permission = "vendor_payment.read"
-	PermissionOpeningReceivableSubmit            Permission = "vendor_payment.submit"
-	PermissionOpeningReceivableVoid              Permission = "vendor_payment.void"
+	PermissionOpeningPayableCreate               Permission = "opening_payable.create"
+	PermissionOpeningPayablePost                 Permission = "opening_payable.post"
+	PermissionOpeningPayableRead                 Permission = "opening_payable.read"
+	PermissionOpeningPayableSubmit               Permission = "opening_payable.submit"
+	PermissionOpeningPayableVoid                 Permission = "opening_payable.void"
+	PermissionOpeningReceivableCreate            Permission = "opening_receivable.create"
+	PermissionOpeningReceivablePost              Permission = "opening_receivable.post"
+	PermissionOpeningReceivableRead              Permission = "opening_receivable.read"
+	PermissionOpeningReceivableSubmit            Permission = "opening_receivable.submit"
+	PermissionOpeningReceivableVoid              Permission = "opening_receivable.void"
 	PermissionPaymentTermCreate                  Permission = "payment_term.create"
 	PermissionPaymentTermRead                    Permission = "payment_term.read"
 	PermissionPaymentTermUpdate                  Permission = "payment_term.update"
-	PermissionRoleCreate                         Permission = "cash_transfer.read"
-	PermissionRoleRead                           Permission = "cash_transfer.submit"
-	PermissionRoleUpdate                         Permission = "cash_transfer.post"
+	PermissionRoleCreate                         Permission = "role.create"
+	PermissionRoleRead                           Permission = "role.read"
+	PermissionRoleUpdate                         Permission = "role.update"
 	PermissionSalesInvoiceCreate                 Permission = "sales_invoice.create"
 	PermissionSalesInvoicePost                   Permission = "sales_invoice.post"
 	PermissionSalesInvoiceRead                   Permission = "sales_invoice.read"
@@ -701,26 +753,26 @@ const (
 	PermissionTaxCodeCreate                      Permission = "tax_code.create"
 	PermissionTaxCodeRead                        Permission = "tax_code.read"
 	PermissionTaxCodeUpdate                      Permission = "tax_code.update"
-	PermissionUserCreate                         Permission = "cash_transfer.void"
-	PermissionUserRead                           Permission = "faktur_pajak.update"
-	PermissionUserUpdate                         Permission = "vendor_tax_invoice.update"
+	PermissionUserCreate                         Permission = "user.create"
+	PermissionUserRead                           Permission = "user.read"
+	PermissionUserUpdate                         Permission = "user.update"
 	PermissionVendorCreate                       Permission = "vendor.create"
 	PermissionVendorDepositCreate                Permission = "vendor_deposit.create"
 	PermissionVendorDepositPost                  Permission = "vendor_deposit.post"
 	PermissionVendorDepositRead                  Permission = "vendor_deposit.read"
 	PermissionVendorDepositSubmit                Permission = "vendor_deposit.submit"
 	PermissionVendorDepositVoid                  Permission = "vendor_deposit.void"
+	PermissionVendorPaymentCreate                Permission = "vendor_payment.create"
+	PermissionVendorPaymentPost                  Permission = "vendor_payment.post"
+	PermissionVendorPaymentRead                  Permission = "vendor_payment.read"
+	PermissionVendorPaymentSubmit                Permission = "vendor_payment.submit"
+	PermissionVendorPaymentVoid                  Permission = "vendor_payment.void"
 	PermissionVendorRead                         Permission = "vendor.read"
-	PermissionVendorTaxInvoiceUpdate             Permission = "cash_receipt.void"
+	PermissionVendorTaxInvoiceUpdate             Permission = "vendor_tax_invoice.update"
 	PermissionVendorUpdate                       Permission = "vendor.update"
-	PermissionVendorWithholdingCertificateUpdate Permission = "cash_transfer.create"
-	RoleCreate                                   Permission = "role.create"
-	RoleRead                                     Permission = "role.read"
-	RoleUpdate                                   Permission = "role.update"
-	UserCreate                                   Permission = "user.create"
-	UserRead                                     Permission = "user.read"
-	UserUpdate                                   Permission = "user.update"
-	VendorWithholdingCertificateUpdate           Permission = "vendor_withholding_certificate.update"
+	PermissionVendorWithholdingCertificateUpdate Permission = "vendor_withholding_certificate.update"
+	PermissionWithholdingCertificateRead         Permission = "withholding_certificate.read"
+	PermissionWithholdingCertificateUpdate       Permission = "withholding_certificate.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
@@ -846,6 +898,14 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionFiscalPeriodUpdate:
 		return true
+	case PermissionInvoiceHandoverCreate:
+		return true
+	case PermissionInvoiceHandoverRead:
+		return true
+	case PermissionInvoiceHandoverUpdate:
+		return true
+	case PermissionInvoiceHandoverVoid:
+		return true
 	case PermissionItemCreate:
 		return true
 	case PermissionItemRead:
@@ -930,6 +990,16 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorDepositVoid:
 		return true
+	case PermissionVendorPaymentCreate:
+		return true
+	case PermissionVendorPaymentPost:
+		return true
+	case PermissionVendorPaymentRead:
+		return true
+	case PermissionVendorPaymentSubmit:
+		return true
+	case PermissionVendorPaymentVoid:
+		return true
 	case PermissionVendorRead:
 		return true
 	case PermissionVendorTaxInvoiceUpdate:
@@ -938,19 +1008,9 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorWithholdingCertificateUpdate:
 		return true
-	case RoleCreate:
+	case PermissionWithholdingCertificateRead:
 		return true
-	case RoleRead:
-		return true
-	case RoleUpdate:
-		return true
-	case UserCreate:
-		return true
-	case UserRead:
-		return true
-	case UserUpdate:
-		return true
-	case VendorWithholdingCertificateUpdate:
+	case PermissionWithholdingCertificateUpdate:
 		return true
 	default:
 		return false
@@ -1908,6 +1968,12 @@ type BilledVendor struct {
 	VendorType VendorType `json:"vendor_type"`
 }
 
+// CancelInvoiceHandoverRequest defines model for CancelInvoiceHandoverRequest.
+type CancelInvoiceHandoverRequest struct {
+	Reason  string `json:"reason"`
+	Version int    `json:"version"`
+}
+
 // CancelVendorWithholdingInput defines model for CancelVendorWithholdingInput.
 type CancelVendorWithholdingInput struct {
 	ApBillIds []openapi_types.UUID `json:"ap_bill_ids"`
@@ -2604,6 +2670,16 @@ type CreateCustomerRequest struct {
 type CreateFiscalYearRequest struct {
 	// StartYear Tahun kalender bulan pertama Tahun Fiskal
 	StartYear int `json:"start_year"`
+}
+
+// CreateInvoiceHandoverRequest defines model for CreateInvoiceHandoverRequest.
+type CreateInvoiceHandoverRequest struct {
+	CustomerId      openapi_types.UUID         `json:"customer_id"`
+	Enclosures      []InvoiceHandoverEnclosure `json:"enclosures"`
+	HandoverDate    openapi_types.Date         `json:"handover_date"`
+	InvoiceIds      []openapi_types.UUID       `json:"invoice_ids"`
+	Notes           *string                    `json:"notes,omitempty"`
+	OtherEnclosures *string                    `json:"other_enclosures,omitempty"`
 }
 
 // CreateItemRequest defines model for CreateItemRequest.
@@ -3476,6 +3552,107 @@ type InvoiceCustomer struct {
 
 	// WithholdsPph23 Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini
 	WithholdsPph23 bool `json:"withholds_pph23"`
+}
+
+// InvoiceHandover defines model for InvoiceHandover.
+type InvoiceHandover struct {
+	BillingAddress  string                       `json:"billing_address"`
+	Cancellation    *InvoiceHandoverCancellation `json:"cancellation,omitempty"`
+	CreatedAt       time.Time                    `json:"created_at"`
+	CreatedBy       UserRef                      `json:"created_by"`
+	Currency        Currency                     `json:"currency"`
+	Customer        CustomerRef                  `json:"customer"`
+	Enclosures      []InvoiceHandoverEnclosure   `json:"enclosures"`
+	HandoverDate    openapi_types.Date           `json:"handover_date"`
+	Id              openapi_types.UUID           `json:"id"`
+	Invoices        []InvoiceHandoverInvoice     `json:"invoices"`
+	Notes           *string                      `json:"notes,omitempty"`
+	Number          string                       `json:"number"`
+	OtherEnclosures *string                      `json:"other_enclosures,omitempty"`
+	Receipt         *InvoiceHandoverReceipt      `json:"receipt,omitempty"`
+	Status          InvoiceHandoverStatus        `json:"status"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total   Decimal4 `json:"total"`
+	Version int      `json:"version"`
+}
+
+// InvoiceHandoverCancellation defines model for InvoiceHandoverCancellation.
+type InvoiceHandoverCancellation struct {
+	CancelledAt time.Time `json:"cancelled_at"`
+	CancelledBy UserRef   `json:"cancelled_by"`
+	Reason      string    `json:"reason"`
+}
+
+// InvoiceHandoverEnclosure defines model for InvoiceHandoverEnclosure.
+type InvoiceHandoverEnclosure string
+
+// InvoiceHandoverFilterOptions defines model for InvoiceHandoverFilterOptions.
+type InvoiceHandoverFilterOptions struct {
+	Customers []CustomerRef `json:"customers"`
+}
+
+// InvoiceHandoverFormOptions defines model for InvoiceHandoverFormOptions.
+type InvoiceHandoverFormOptions struct {
+	Currency  Currency                 `json:"currency"`
+	Customers []CustomerRef            `json:"customers"`
+	Invoices  []InvoiceHandoverInvoice `json:"invoices"`
+}
+
+// InvoiceHandoverInvoice Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
+type InvoiceHandoverInvoice struct {
+	DueDate     openapi_types.Date `json:"due_date"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	Number      string             `json:"number"`
+
+	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
+	Status           DocumentStatus `json:"status"`
+	TaxInvoiceNumber *string        `json:"tax_invoice_number,omitempty"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
+}
+
+// InvoiceHandoverPage defines model for InvoiceHandoverPage.
+type InvoiceHandoverPage struct {
+	Items []InvoiceHandoverSummary `json:"items"`
+	Total int                      `json:"total"`
+}
+
+// InvoiceHandoverReceipt defines model for InvoiceHandoverReceipt.
+type InvoiceHandoverReceipt struct {
+	ReceivedDate  openapi_types.Date `json:"received_date"`
+	RecipientName string             `json:"recipient_name"`
+	RecordedAt    time.Time          `json:"recorded_at"`
+	RecordedBy    UserRef            `json:"recorded_by"`
+}
+
+// InvoiceHandoverStatus defines model for InvoiceHandoverStatus.
+type InvoiceHandoverStatus string
+
+// InvoiceHandoverSummary defines model for InvoiceHandoverSummary.
+type InvoiceHandoverSummary struct {
+	Currency      Currency              `json:"currency"`
+	Customer      CustomerRef           `json:"customer"`
+	HandoverDate  openapi_types.Date    `json:"handover_date"`
+	Id            openapi_types.UUID    `json:"id"`
+	Number        string                `json:"number"`
+	ReceivedDate  *openapi_types.Date   `json:"received_date,omitempty"`
+	RecipientName *string               `json:"recipient_name,omitempty"`
+	Status        InvoiceHandoverStatus `json:"status"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total Decimal4 `json:"total"`
 }
 
 // InvoiceItem defines model for InvoiceItem.
@@ -4385,6 +4562,13 @@ type ReceiveWithholdingCertificatesInput struct {
 
 	// ReceivedDate Tanggal Bukti Potong dari Pelanggan
 	ReceivedDate openapi_types.Date `json:"received_date"`
+}
+
+// RecordInvoiceHandoverReceiptRequest defines model for RecordInvoiceHandoverReceiptRequest.
+type RecordInvoiceHandoverReceiptRequest struct {
+	ReceivedDate  openapi_types.Date `json:"received_date"`
+	RecipientName string             `json:"recipient_name"`
+	Version       int                `json:"version"`
 }
 
 // RecordVendorWithholdingInput defines model for RecordVendorWithholdingInput.
@@ -6119,6 +6303,9 @@ type CustomerRefundId = openapi_types.UUID
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
 
+// InvoiceHandoverId defines model for InvoiceHandoverId.
+type InvoiceHandoverId = openapi_types.UUID
+
 // ManualJournalId defines model for ManualJournalId.
 type ManualJournalId = openapi_types.UUID
 
@@ -6489,6 +6676,35 @@ type ListFiscalYearsParams struct {
 
 	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
 	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+}
+
+// ListInvoiceHandoversParams defines parameters for ListInvoiceHandovers.
+type ListInvoiceHandoversParams struct {
+	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
+	Page *Page `form:"page,omitempty" json:"page,omitempty"`
+
+	// PageSize Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422.
+	PageSize *PageSize `form:"page_size,omitempty" json:"page_size,omitempty"`
+
+	// Number Hanya yang nomornya memuat teks ini
+	Number     *string                `form:"number,omitempty" json:"number,omitempty"`
+	Status     *InvoiceHandoverStatus `form:"status,omitempty" json:"status,omitempty"`
+	CustomerId *openapi_types.UUID    `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// SalesInvoiceId Hanya yang memuat Faktur Penjualan ini, termasuk yang Dibatalkan
+	SalesInvoiceId *openapi_types.UUID `form:"sales_invoice_id,omitempty" json:"sales_invoice_id,omitempty"`
+
+	// DateFrom Tanggal penyerahan paling awal
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal penyerahan paling akhir
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+}
+
+// GetInvoiceHandoverFormOptionsParams defines parameters for GetInvoiceHandoverFormOptions.
+type GetInvoiceHandoverFormOptionsParams struct {
+	// CustomerId Faktur Pelanggan ini ikut dikembalikan; tanpa ini daftar faktur kosong
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
 }
 
 // ListItemsParams defines parameters for ListItems.
@@ -7157,6 +7373,15 @@ type ReopenFiscalPeriodJSONRequestBody = FiscalPeriodTransitionRequest
 // CreateFiscalYearJSONRequestBody defines body for CreateFiscalYear for application/json ContentType.
 type CreateFiscalYearJSONRequestBody = CreateFiscalYearRequest
 
+// CreateInvoiceHandoverJSONRequestBody defines body for CreateInvoiceHandover for application/json ContentType.
+type CreateInvoiceHandoverJSONRequestBody = CreateInvoiceHandoverRequest
+
+// CancelInvoiceHandoverJSONRequestBody defines body for CancelInvoiceHandover for application/json ContentType.
+type CancelInvoiceHandoverJSONRequestBody = CancelInvoiceHandoverRequest
+
+// RecordInvoiceHandoverReceiptJSONRequestBody defines body for RecordInvoiceHandoverReceipt for application/json ContentType.
+type RecordInvoiceHandoverReceiptJSONRequestBody = RecordInvoiceHandoverReceiptRequest
+
 // CreateItemJSONRequestBody defines body for CreateItem for application/json ContentType.
 type CreateItemJSONRequestBody = CreateItemRequest
 
@@ -7678,6 +7903,27 @@ type ServerInterface interface {
 	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 	// (POST /api/v1/fiscal-years)
 	CreateFiscalYear(w http.ResponseWriter, r *http.Request)
+	// ListInvoiceHandovers Daftar Tanda Terima Faktur berhalaman, tanggal penyerahan terbaru dulu
+	// (GET /api/v1/invoice-handovers)
+	ListInvoiceHandovers(w http.ResponseWriter, r *http.Request, params ListInvoiceHandoversParams)
+	// CreateInvoiceHandover Membuat Tanda Terima atas Faktur Penjualan milik satu Pelanggan
+	// (POST /api/v1/invoice-handovers)
+	CreateInvoiceHandover(w http.ResponseWriter, r *http.Request)
+	// GetInvoiceHandoverFilterOptions Pilihan filter daftar Tanda Terima Faktur
+	// (GET /api/v1/invoice-handovers/filter-options)
+	GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r *http.Request)
+	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+	// (GET /api/v1/invoice-handovers/form-options)
+	GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request, params GetInvoiceHandoverFormOptionsParams)
+	// GetInvoiceHandover Membaca Tanda Terima Faktur beserta fakturnya
+	// (GET /api/v1/invoice-handovers/{invoiceHandoverId})
+	GetInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId)
+	// CancelInvoiceHandover Membatalkan Tanda Terima dengan alasan, sehingga fakturnya dapat dipakai lagi
+	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/cancel)
+	CancelInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId)
+	// RecordInvoiceHandoverReceipt Mencatat, atau mengoreksi, siapa yang menerima dan kapan
+	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/receipt)
+	RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId)
 	// ListItems Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
 	// (GET /api/v1/items)
 	ListItems(w http.ResponseWriter, r *http.Request, params ListItemsParams)
@@ -8733,6 +8979,48 @@ func (_ Unimplemented) ListFiscalYears(w http.ResponseWriter, r *http.Request, p
 // CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 // (POST /api/v1/fiscal-years)
 func (_ Unimplemented) CreateFiscalYear(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListInvoiceHandovers Daftar Tanda Terima Faktur berhalaman, tanggal penyerahan terbaru dulu
+// (GET /api/v1/invoice-handovers)
+func (_ Unimplemented) ListInvoiceHandovers(w http.ResponseWriter, r *http.Request, params ListInvoiceHandoversParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CreateInvoiceHandover Membuat Tanda Terima atas Faktur Penjualan milik satu Pelanggan
+// (POST /api/v1/invoice-handovers)
+func (_ Unimplemented) CreateInvoiceHandover(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInvoiceHandoverFilterOptions Pilihan filter daftar Tanda Terima Faktur
+// (GET /api/v1/invoice-handovers/filter-options)
+func (_ Unimplemented) GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+// (GET /api/v1/invoice-handovers/form-options)
+func (_ Unimplemented) GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request, params GetInvoiceHandoverFormOptionsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetInvoiceHandover Membaca Tanda Terima Faktur beserta fakturnya
+// (GET /api/v1/invoice-handovers/{invoiceHandoverId})
+func (_ Unimplemented) GetInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// CancelInvoiceHandover Membatalkan Tanda Terima dengan alasan, sehingga fakturnya dapat dipakai lagi
+// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/cancel)
+func (_ Unimplemented) CancelInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// RecordInvoiceHandoverReceipt Mencatat, atau mengoreksi, siapa yang menerima dan kapan
+// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/receipt)
+func (_ Unimplemented) RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -12926,6 +13214,269 @@ func (siw *ServerInterfaceWrapper) CreateFiscalYear(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateFiscalYear(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInvoiceHandovers operation middleware
+func (siw *ServerInterfaceWrapper) ListInvoiceHandovers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInvoiceHandoversParams
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page_size" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page_size", r.URL.Query(), &params.PageSize, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page_size"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page_size", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "number" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "number", r.URL.Query(), &params.Number, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "number"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sales_invoice_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sales_invoice_id", r.URL.Query(), &params.SalesInvoiceId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sales_invoice_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sales_invoice_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInvoiceHandovers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInvoiceHandover operation middleware
+func (siw *ServerInterfaceWrapper) CreateInvoiceHandover(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInvoiceHandover(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoiceHandoverFilterOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoiceHandoverFilterOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoiceHandoverFormOptions operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetInvoiceHandoverFormOptionsParams
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoiceHandoverFormOptions(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInvoiceHandover operation middleware
+func (siw *ServerInterfaceWrapper) GetInvoiceHandover(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invoiceHandoverId" -------------
+	var invoiceHandoverId InvoiceHandoverId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoiceHandoverId", chi.URLParam(r, "invoiceHandoverId"), &invoiceHandoverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoiceHandoverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInvoiceHandover(w, r, invoiceHandoverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelInvoiceHandover operation middleware
+func (siw *ServerInterfaceWrapper) CancelInvoiceHandover(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invoiceHandoverId" -------------
+	var invoiceHandoverId InvoiceHandoverId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoiceHandoverId", chi.URLParam(r, "invoiceHandoverId"), &invoiceHandoverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoiceHandoverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelInvoiceHandover(w, r, invoiceHandoverId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RecordInvoiceHandoverReceipt operation middleware
+func (siw *ServerInterfaceWrapper) RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "invoiceHandoverId" -------------
+	var invoiceHandoverId InvoiceHandoverId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "invoiceHandoverId", chi.URLParam(r, "invoiceHandoverId"), &invoiceHandoverId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoiceHandoverId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RecordInvoiceHandoverReceipt(w, r, invoiceHandoverId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17274,6 +17825,27 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/cash-accounts/{cashAccountId}", wrapper.UpdateCashAccount)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/invoice-handovers", wrapper.ListInvoiceHandovers)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/invoice-handovers", wrapper.CreateInvoiceHandover)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/invoice-handovers/form-options", wrapper.GetInvoiceHandoverFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/invoice-handovers/filter-options", wrapper.GetInvoiceHandoverFilterOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/invoice-handovers/{invoiceHandoverId}", wrapper.GetInvoiceHandover)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/invoice-handovers/{invoiceHandoverId}/receipt", wrapper.RecordInvoiceHandoverReceipt)
+	})
+	r.Group(func(r chi.Router) {
+		r.Post(options.BaseURL+"/api/v1/invoice-handovers/{invoiceHandoverId}/cancel", wrapper.CancelInvoiceHandover)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/bank-reconciliations", wrapper.ListBankReconciliations)
@@ -28732,6 +29304,609 @@ type CreateFiscalYear422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateFiscalYear422ApplicationProblemPlusJSONResponse) VisitCreateFiscalYearResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoiceHandoversRequestObject struct {
+	Params ListInvoiceHandoversParams
+}
+
+type ListInvoiceHandoversResponseObject interface {
+	VisitListInvoiceHandoversResponse(w http.ResponseWriter) error
+}
+
+type ListInvoiceHandovers200JSONResponse InvoiceHandoverPage
+
+func (response ListInvoiceHandovers200JSONResponse) VisitListInvoiceHandoversResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoiceHandovers400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListInvoiceHandovers400ApplicationProblemPlusJSONResponse) VisitListInvoiceHandoversResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoiceHandovers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInvoiceHandovers401ApplicationProblemPlusJSONResponse) VisitListInvoiceHandoversResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoiceHandovers403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInvoiceHandovers403ApplicationProblemPlusJSONResponse) VisitListInvoiceHandoversResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListInvoiceHandovers422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ListInvoiceHandovers422ApplicationProblemPlusJSONResponse) VisitListInvoiceHandoversResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceHandoverRequestObject struct {
+	Body *CreateInvoiceHandoverJSONRequestBody
+}
+
+type CreateInvoiceHandoverResponseObject interface {
+	VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error
+}
+
+type CreateInvoiceHandover201JSONResponse InvoiceHandover
+
+func (response CreateInvoiceHandover201JSONResponse) VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceHandover400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInvoiceHandover400ApplicationProblemPlusJSONResponse) VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceHandover401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInvoiceHandover401ApplicationProblemPlusJSONResponse) VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceHandover403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInvoiceHandover403ApplicationProblemPlusJSONResponse) VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateInvoiceHandover422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CreateInvoiceHandover422ApplicationProblemPlusJSONResponse) VisitCreateInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFilterOptionsRequestObject struct {
+}
+
+type GetInvoiceHandoverFilterOptionsResponseObject interface {
+	VisitGetInvoiceHandoverFilterOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetInvoiceHandoverFilterOptions200JSONResponse InvoiceHandoverFilterOptions
+
+func (response GetInvoiceHandoverFilterOptions200JSONResponse) VisitGetInvoiceHandoverFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFilterOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandoverFilterOptions401ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFilterOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandoverFilterOptions403ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverFilterOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFormOptionsRequestObject struct {
+	Params GetInvoiceHandoverFormOptionsParams
+}
+
+type GetInvoiceHandoverFormOptionsResponseObject interface {
+	VisitGetInvoiceHandoverFormOptionsResponse(w http.ResponseWriter) error
+}
+
+type GetInvoiceHandoverFormOptions200JSONResponse InvoiceHandoverFormOptions
+
+func (response GetInvoiceHandoverFormOptions200JSONResponse) VisitGetInvoiceHandoverFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFormOptions400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandoverFormOptions400ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFormOptions401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandoverFormOptions401ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverFormOptions403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandoverFormOptions403ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverFormOptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandoverRequestObject struct {
+	InvoiceHandoverId InvoiceHandoverId `json:"invoiceHandoverId"`
+}
+
+type GetInvoiceHandoverResponseObject interface {
+	VisitGetInvoiceHandoverResponse(w http.ResponseWriter) error
+}
+
+type GetInvoiceHandover200JSONResponse InvoiceHandover
+
+func (response GetInvoiceHandover200JSONResponse) VisitGetInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandover401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandover401ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandover403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandover403ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetInvoiceHandover404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetInvoiceHandover404ApplicationProblemPlusJSONResponse) VisitGetInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandoverRequestObject struct {
+	InvoiceHandoverId InvoiceHandoverId `json:"invoiceHandoverId"`
+	Body              *CancelInvoiceHandoverJSONRequestBody
+}
+
+type CancelInvoiceHandoverResponseObject interface {
+	VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error
+}
+
+type CancelInvoiceHandover200JSONResponse InvoiceHandover
+
+func (response CancelInvoiceHandover200JSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover400ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover401ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover403ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover404ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover409ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CancelInvoiceHandover422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response CancelInvoiceHandover422ApplicationProblemPlusJSONResponse) VisitCancelInvoiceHandoverResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceiptRequestObject struct {
+	InvoiceHandoverId InvoiceHandoverId `json:"invoiceHandoverId"`
+	Body              *RecordInvoiceHandoverReceiptJSONRequestBody
+}
+
+type RecordInvoiceHandoverReceiptResponseObject interface {
+	VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error
+}
+
+type RecordInvoiceHandoverReceipt200JSONResponse InvoiceHandover
+
+func (response RecordInvoiceHandoverReceipt200JSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt400ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt401ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt403ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt404ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt409ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RecordInvoiceHandoverReceipt422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response RecordInvoiceHandoverReceipt422ApplicationProblemPlusJSONResponse) VisitRecordInvoiceHandoverReceiptResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -40318,6 +41493,27 @@ type StrictServerInterface interface {
 	// CreateFiscalYear Membuat Tahun Fiskal beserta 12 Periode Fiskal bulanan berstatus OPEN
 	// (POST /api/v1/fiscal-years)
 	CreateFiscalYear(ctx context.Context, request CreateFiscalYearRequestObject) (CreateFiscalYearResponseObject, error)
+	// ListInvoiceHandovers Daftar Tanda Terima Faktur berhalaman, tanggal penyerahan terbaru dulu
+	// (GET /api/v1/invoice-handovers)
+	ListInvoiceHandovers(ctx context.Context, request ListInvoiceHandoversRequestObject) (ListInvoiceHandoversResponseObject, error)
+	// CreateInvoiceHandover Membuat Tanda Terima atas Faktur Penjualan milik satu Pelanggan
+	// (POST /api/v1/invoice-handovers)
+	CreateInvoiceHandover(ctx context.Context, request CreateInvoiceHandoverRequestObject) (CreateInvoiceHandoverResponseObject, error)
+	// GetInvoiceHandoverFilterOptions Pilihan filter daftar Tanda Terima Faktur
+	// (GET /api/v1/invoice-handovers/filter-options)
+	GetInvoiceHandoverFilterOptions(ctx context.Context, request GetInvoiceHandoverFilterOptionsRequestObject) (GetInvoiceHandoverFilterOptionsResponseObject, error)
+	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+	// (GET /api/v1/invoice-handovers/form-options)
+	GetInvoiceHandoverFormOptions(ctx context.Context, request GetInvoiceHandoverFormOptionsRequestObject) (GetInvoiceHandoverFormOptionsResponseObject, error)
+	// GetInvoiceHandover Membaca Tanda Terima Faktur beserta fakturnya
+	// (GET /api/v1/invoice-handovers/{invoiceHandoverId})
+	GetInvoiceHandover(ctx context.Context, request GetInvoiceHandoverRequestObject) (GetInvoiceHandoverResponseObject, error)
+	// CancelInvoiceHandover Membatalkan Tanda Terima dengan alasan, sehingga fakturnya dapat dipakai lagi
+	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/cancel)
+	CancelInvoiceHandover(ctx context.Context, request CancelInvoiceHandoverRequestObject) (CancelInvoiceHandoverResponseObject, error)
+	// RecordInvoiceHandoverReceipt Mencatat, atau mengoreksi, siapa yang menerima dan kapan
+	// (POST /api/v1/invoice-handovers/{invoiceHandoverId}/receipt)
+	RecordInvoiceHandoverReceipt(ctx context.Context, request RecordInvoiceHandoverReceiptRequestObject) (RecordInvoiceHandoverReceiptResponseObject, error)
 	// ListItems Daftar Barang & Jasa berhalaman, diurutkan menurut kode, beserta pengaturan penjualannya
 	// (GET /api/v1/items)
 	ListItems(ctx context.Context, request ListItemsRequestObject) (ListItemsResponseObject, error)
@@ -44089,6 +45285,205 @@ func (sh *strictHandler) CreateFiscalYear(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateFiscalYearResponseObject); ok {
 		if err := validResponse.VisitCreateFiscalYearResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListInvoiceHandovers operation middleware
+func (sh *strictHandler) ListInvoiceHandovers(w http.ResponseWriter, r *http.Request, params ListInvoiceHandoversParams) {
+	var request ListInvoiceHandoversRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListInvoiceHandovers(ctx, request.(ListInvoiceHandoversRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListInvoiceHandovers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListInvoiceHandoversResponseObject); ok {
+		if err := validResponse.VisitListInvoiceHandoversResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateInvoiceHandover operation middleware
+func (sh *strictHandler) CreateInvoiceHandover(w http.ResponseWriter, r *http.Request) {
+	var request CreateInvoiceHandoverRequestObject
+
+	var body CreateInvoiceHandoverJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateInvoiceHandover(ctx, request.(CreateInvoiceHandoverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateInvoiceHandover")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateInvoiceHandoverResponseObject); ok {
+		if err := validResponse.VisitCreateInvoiceHandoverResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoiceHandoverFilterOptions operation middleware
+func (sh *strictHandler) GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r *http.Request) {
+	var request GetInvoiceHandoverFilterOptionsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInvoiceHandoverFilterOptions(ctx, request.(GetInvoiceHandoverFilterOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoiceHandoverFilterOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoiceHandoverFilterOptionsResponseObject); ok {
+		if err := validResponse.VisitGetInvoiceHandoverFilterOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoiceHandoverFormOptions operation middleware
+func (sh *strictHandler) GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request, params GetInvoiceHandoverFormOptionsParams) {
+	var request GetInvoiceHandoverFormOptionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInvoiceHandoverFormOptions(ctx, request.(GetInvoiceHandoverFormOptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoiceHandoverFormOptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoiceHandoverFormOptionsResponseObject); ok {
+		if err := validResponse.VisitGetInvoiceHandoverFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetInvoiceHandover operation middleware
+func (sh *strictHandler) GetInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
+	var request GetInvoiceHandoverRequestObject
+
+	request.InvoiceHandoverId = invoiceHandoverId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetInvoiceHandover(ctx, request.(GetInvoiceHandoverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetInvoiceHandover")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetInvoiceHandoverResponseObject); ok {
+		if err := validResponse.VisitGetInvoiceHandoverResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CancelInvoiceHandover operation middleware
+func (sh *strictHandler) CancelInvoiceHandover(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
+	var request CancelInvoiceHandoverRequestObject
+
+	request.InvoiceHandoverId = invoiceHandoverId
+
+	var body CancelInvoiceHandoverJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CancelInvoiceHandover(ctx, request.(CancelInvoiceHandoverRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CancelInvoiceHandover")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CancelInvoiceHandoverResponseObject); ok {
+		if err := validResponse.VisitCancelInvoiceHandoverResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RecordInvoiceHandoverReceipt operation middleware
+func (sh *strictHandler) RecordInvoiceHandoverReceipt(w http.ResponseWriter, r *http.Request, invoiceHandoverId InvoiceHandoverId) {
+	var request RecordInvoiceHandoverReceiptRequestObject
+
+	request.InvoiceHandoverId = invoiceHandoverId
+
+	var body RecordInvoiceHandoverReceiptJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RecordInvoiceHandoverReceipt(ctx, request.(RecordInvoiceHandoverReceiptRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RecordInvoiceHandoverReceipt")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RecordInvoiceHandoverReceiptResponseObject); ok {
+		if err := validResponse.VisitRecordInvoiceHandoverReceiptResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

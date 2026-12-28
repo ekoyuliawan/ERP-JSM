@@ -56,6 +56,12 @@ export const queryKeys = {
   users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),
   salesInvoices: entityKeys('sales-invoices'),
+  invoiceHandovers: {
+    ...entityKeys('invoice-handovers'),
+    /** The form options with the invoices of one Pelanggan; '' is none. */
+    formOptionsOf: (customerId: string) =>
+      ['invoice-handovers', 'form-options', customerId] as const,
+  },
   openingReceivables: entityKeys('opening-receivables'),
   openingPayables: entityKeys('opening-payables'),
   cashDisbursements: entityKeys('cash-disbursements'),
@@ -104,6 +110,7 @@ const {
   customerPayments,
   customerRefunds,
   customers,
+  invoiceHandovers,
   items,
   manualJournals,
   me,
@@ -187,6 +194,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   customers: [
     salesInvoices.formOptions,
     salesInvoices.filterOptions,
+    invoiceHandovers.formOptions,
+    invoiceHandovers.filterOptions,
     openingReceivables.formOptions,
     customerPayments.formOptions,
     customerPayments.filterOptions,
@@ -221,7 +230,7 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
   // A Role counts the Users who hold it, and the User changed may be the one signed in.
   users: [roles.all, me.all],
   // A Faktur Penjualan saved, posted or voided changes which invoices a Nota Kredit may cancel.
-  salesInvoices: [creditNotes.formOptions, creditNotes.invoiceLines],
+  salesInvoices: [creditNotes.formOptions, creditNotes.invoiceLines, invoiceHandovers.formOptions],
 };
 
 /**
@@ -242,6 +251,8 @@ const ledgerReaders: readonly QueryKey[] = [
   payablesAging.lists,
   // Each list of invoices or bills shows what is left of them.
   salesInvoices.lists,
+  // A posted Faktur Penjualan may be handed over, and a voided one reads Batal on its Tanda Terima.
+  invoiceHandovers.all,
   apBills.lists,
   vendorDeposits.lists,
   accountMappings.all,

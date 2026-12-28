@@ -134,3 +134,23 @@ func TestATemporaryPasswordClosesEveryOperationGuardedByAPermission(t *testing.T
 		t.Fatal("the contract guards no operation by a Permission")
 	}
 }
+
+// The generator pairs x-enum-varnames with the enum by position, so one Permission added without
+// its name renames every constant after it, and a check then asks for another Permission.
+func TestEveryPermissionConstantIsNamedAfterItsPermission(t *testing.T) {
+	doc := loadSpec(t, "../../../api/openapi.yaml")
+	schema := doc.Components.Schemas["Permission"].Value
+
+	names, _ := schema.Extensions["x-enum-varnames"].([]any)
+	if len(names) != len(schema.Enum) {
+		t.Errorf("x-enum-varnames has %d names for %d Permissions", len(names), len(schema.Enum))
+	}
+	for i := range min(len(names), len(schema.Enum)) {
+		code, _ := schema.Enum[i].(string)
+		name, _ := names[i].(string)
+		want := "Permission" + strings.NewReplacer("_", "", ".", "").Replace(code)
+		if !strings.EqualFold(name, want) {
+			t.Fatalf("Permission %d, %q, is named %s", i, code, name)
+		}
+	}
+}

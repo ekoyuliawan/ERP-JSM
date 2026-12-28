@@ -74,6 +74,19 @@ export const navModules: readonly NavModule[] = [
     label: nav.sales,
     pages: [
       documentPage(salesInvoices, nav.salesInvoices, messages.salesInvoices.create),
+      {
+        ...page(
+          'document',
+          nav.invoiceHandovers,
+          linkOptions({ to: '/sales/invoice-handovers' }),
+          'invoice_handover.read',
+        ),
+        create: {
+          label: messages.invoiceHandovers.create,
+          to: linkOptions({ to: '/sales/invoice-handovers/new' }),
+          permission: 'invoice_handover.create',
+        },
+      },
       documentPage(customerPayments, nav.customerPayments, messages.customerPayments.create),
       documentPage(creditNotes, nav.creditNotes, messages.creditNotes.create),
       documentPage(customerRefunds, nav.customerRefunds, messages.customerRefunds.create),

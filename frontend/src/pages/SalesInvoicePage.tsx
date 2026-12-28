@@ -9,6 +9,10 @@ import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
+import {
+  CreateHandoverButton,
+  InvoiceHandoversOfInvoice,
+} from '../components/InvoiceHandoverOfInvoice';
 import type { LinkAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
@@ -65,13 +69,17 @@ export function SalesInvoicePage() {
           ),
         figures: invoiceFigures,
         sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
-        related: (invoice) =>
-          invoice.settlement !== undefined && (
-            <SettlementRelated
-              settlement={invoice.settlement}
-              minorUnit={invoice.currency.minor_unit}
-            />
-          ),
+        related: (invoice) => (
+          <>
+            {invoice.settlement !== undefined && (
+              <SettlementRelated
+                settlement={invoice.settlement}
+                minorUnit={invoice.currency.minor_unit}
+              />
+            )}
+            <InvoiceHandoversOfInvoice invoice={invoice} />
+          </>
+        ),
         afterTrail: (invoice) =>
           invoice.estimated_pph23 !== undefined && (
             <SideNote>
@@ -120,6 +128,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             {messages.officialReceipt.print}
           </PrintLink>
         )}
+        <CreateHandoverButton invoice={invoice} />
         <CreateReceiptButton invoice={invoice} />
       </>
     ),

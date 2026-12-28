@@ -227,6 +227,14 @@ export type InvoiceCustomer = components['schemas']['InvoiceCustomer'];
 export type InvoiceItem = components['schemas']['InvoiceItem'];
 export type InvoiceTaxCode = components['schemas']['InvoiceTaxCode'];
 export type CustomerRef = components['schemas']['CustomerRef'];
+export type InvoiceHandover = components['schemas']['InvoiceHandover'];
+export type InvoiceHandoverStatus = components['schemas']['InvoiceHandoverStatus'];
+export type InvoiceHandoverEnclosure = components['schemas']['InvoiceHandoverEnclosure'];
+export type InvoiceHandoverInvoice = components['schemas']['InvoiceHandoverInvoice'];
+export type InvoiceHandoverSummary = components['schemas']['InvoiceHandoverSummary'];
+export type InvoiceHandoverPage = components['schemas']['InvoiceHandoverPage'];
+export type InvoiceHandoverFormOptions = components['schemas']['InvoiceHandoverFormOptions'];
+export type CreateInvoiceHandoverRequest = components['schemas']['CreateInvoiceHandoverRequest'];
 
 const loginPath = '/api/v1/auth/login';
 
