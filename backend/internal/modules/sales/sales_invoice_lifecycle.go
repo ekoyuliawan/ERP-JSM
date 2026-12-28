@@ -199,7 +199,11 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	// A draft saved before the tax was rounded to whole rupiah still stores cents; only a save prices it again.
 	if holdsUnroundedTax(lines, currency) {
-		violations = append(violations, finance.PostingViolation{Field: c.doc.lineField(0, "lines"), Message: "DPP dan PPN " + c.doc.noun + " ini belum dibulatkan ke rupiah penuh; simpan ulang dari Draf"})
+		field := "lines"
+		if c.doc.deposit {
+			field = "amount"
+		}
+		violations = append(violations, finance.PostingViolation{Field: field, Message: "DPP dan PPN " + c.doc.noun + " ini belum dibulatkan ke rupiah penuh; simpan ulang dari Draf"})
 	}
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.

@@ -89,7 +89,7 @@ func TestPostingACustomerDepositWritesItsJournalAndTheCustomerOwesIt(t *testing.
 		t.Fatalf("journal = %+v, want a CUSTOMER_DEPOSIT entry naming the deposit and Customer", entry)
 	}
 	wantLines := "1201 DEBIT IDR@1 11100000=11100000 - -; " +
-		"2201 CREDIT IDR@1 10000000=10000000 - Uang muka jasa; " +
+		"2130 CREDIT IDR@1 10000000=10000000 - Uang muka jasa; " +
 		"2101 CREDIT IDR@1 1100000=1100000 - -; "
 	if got := entryLineSummary(entry.Lines); got != wantLines {
 		t.Errorf("journal lines =\n%s\nwant\n%s", got, wantLines)
@@ -110,7 +110,7 @@ func TestACustomerDepositWithoutPPNPostsItsAmountAlone(t *testing.T) {
 
 	posted := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "5000000", nil))
 
-	want := "1201 DEBIT IDR@1 5000000=5000000 - -; 2201 CREDIT IDR@1 5000000=5000000 - Uang muka jasa; "
+	want := "1201 DEBIT IDR@1 5000000=5000000 - -; 2130 CREDIT IDR@1 5000000=5000000 - Uang muka jasa; "
 	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != want || posted.TaxCode != nil || posted.PPNAmount != "0" {
 		t.Errorf("journal lines = %s (tax %v PPN %s), want %s", got, posted.TaxCode, posted.PPNAmount, want)
 	}
@@ -382,7 +382,7 @@ func TestCashLinesCannotPostToTheSalesDepositAccount(t *testing.T) {
 	res := kasMasuk.client.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
 
 	if got := res.postingMessage(t, "lines.0.account_id"); !strings.Contains(got, "Uang Muka Pelanggan") {
-		t.Errorf("submit of a Kas Masuk line on 2201: %q, want it to point at Uang Muka Pelanggan; body %s", got, res.body)
+		t.Errorf("submit of a Kas Masuk line on 2130: %q, want it to point at Uang Muka Pelanggan; body %s", got, res.body)
 	}
 }
 
