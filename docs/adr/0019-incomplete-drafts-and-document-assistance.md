@@ -1,6 +1,6 @@
 # ADR 0019: Draf Boleh Belum Lengkap, dan Bantuan Pengisian Mengingatkan Tanpa Memutuskan
 
-_Status: diputuskan 23 Desember 2026, belum diterapkan. Bagian dari tahap 2 ADR 0018. Aturan di bawah melengkapi siklus di ADR 0015._
+_Status: diputuskan 23 Desember 2026, belum diterapkan, dikerjakan lewat spec #518. Bagian dari tahap 2 ADR 0018. Aturan di bawah melengkapi siklus di ADR 0015._
 
 Prototipe F2 menunjukkan kebutuhan yang belum dilayani: menyimpan pekerjaan yang belum selesai, tahu sebab dokumen dikembalikan, dan melihat kejanggalan sebelum Posting. Dua prinsip dipakai untuk semuanya. Pertama, pekerjaan yang belum selesai hanya punya satu tempat, yaitu Draf. Kedua, aplikasi menolak hal yang pasti salah dan hanya mengingatkan hal yang bisa saja benar.
 
