@@ -109,18 +109,21 @@ func depositShare(d store.LockVendorDepositsRow, taken depositTaken, amount deci
 	return share(d.TotalPpn, taken.ppn), share(d.TotalPph23, taken.pph23)
 }
 
-// depositPaidOn is the date the payments, in date order, reach what the deposit owes its Vendor.
-func depositPaidOn(netPayable decimal.Decimal, postingDate time.Time, id uuid.UUID, payments []store.ListDepositPaymentsRow) *time.Time {
+// depositPaidOn is the date what reduces the deposit, taken in date order, reaches what it owes its Vendor.
+func depositPaidOn(netPayable decimal.Decimal, postingDate time.Time, reductions []finance.Reduction) *time.Time {
 	if !netPayable.IsPositive() {
 		return &postingDate
 	}
+	byDate := slices.SortedStableFunc(slices.Values(reductions), func(a, b finance.Reduction) int {
+		return a.Date.Compare(b.Date)
+	})
 	paid := decimal.Zero
-	for _, p := range payments {
-		if p.VendorDepositID != id {
+	for _, r := range byDate {
+		if r.VoidDate != nil {
 			continue
 		}
-		if paid = paid.Add(p.Settled); !paid.LessThan(netPayable) {
-			return &p.DocumentDate
+		if paid = paid.Add(r.Amount); !paid.LessThan(netPayable) {
+			return &r.Date
 		}
 	}
 	return nil
@@ -282,9 +285,9 @@ func (c billChecker) checkDeposits(
 	if err != nil {
 		return out, nil, err
 	}
-	payments, err := q.ListDepositPayments(ctx, ids)
+	paid, err := billReductions(ctx, q, uuid.Nil, ids...)
 	if err != nil {
-		return out, nil, fmt.Errorf("read the payments of the deposits: %w", err)
+		return out, nil, fmt.Errorf("read what reduces the deposits: %w", err)
 	}
 	var (
 		violations []finance.PostingViolation
@@ -297,7 +300,7 @@ func (c billChecker) checkDeposits(
 		refuse := func(field, format string, args ...any) {
 			violations = append(violations, finance.PostingViolation{Field: depositField(i, field), Message: fmt.Sprintf(format, args...)})
 		}
-		paidOn := depositPaidOn(d.NetPayable, d.PostingDate, d.ID, payments)
+		paidOn := depositPaidOn(d.NetPayable, d.PostingDate, paid[d.ID])
 		switch {
 		case d.Status != string(finance.DocumentPosted):
 			refuse("vendor_deposit_id", "uang muka %s belum diposting atau sudah dibatalkan", d.Number)
@@ -432,9 +435,9 @@ func (s *service) OpenVendorDeposits(ctx context.Context, vendorID uuid.UUID) ([
 		if err != nil {
 			return fmt.Errorf("read what the bills deducted: %w", err)
 		}
-		payments, err := q.ListDepositPayments(ctx, ids)
+		paid, err := billReductions(ctx, q, uuid.Nil, ids...)
 		if err != nil {
-			return fmt.Errorf("read the payments of the deposits: %w", err)
+			return fmt.Errorf("read what reduces the deposits: %w", err)
 		}
 		taken := takenBy(deductions)
 		for _, r := range rows {
@@ -446,7 +449,7 @@ func (s *service) OpenVendorDeposits(ctx context.Context, vendorID uuid.UUID) ([
 				ID: r.ID, Number: r.Number, VendorBillNumber: r.VendorBillNumber, Description: r.Description,
 				PostingDate: r.PostingDate, Amount: r.Subtotal, PPNAmount: r.TotalPpn, PPh23Amount: r.TotalPph23,
 				Remaining: r.Subtotal.Sub(t.amount), RemainingPPN: r.TotalPpn.Sub(t.ppn), RemainingPPh23: r.TotalPph23.Sub(t.pph23),
-				PaidOn: depositPaidOn(r.NetPayable, r.PostingDate, r.ID, payments),
+				PaidOn: depositPaidOn(r.NetPayable, r.PostingDate, paid[r.ID]),
 			})
 		}
 		return nil

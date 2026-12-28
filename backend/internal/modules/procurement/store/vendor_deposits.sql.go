@@ -185,41 +185,6 @@ func (q *Queries) ListDepositIDsOfPayment(ctx context.Context, vendorPaymentID u
 	return items, nil
 }
 
-const listDepositPayments = `-- name: ListDepositPayments :many
-SELECT a.ap_bill_id::uuid AS vendor_deposit_id, p.document_date, (a.cash + a.discount)::numeric AS settled
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-WHERE p.status = 'POSTED' AND a.ap_bill_id = ANY($1::uuid[])
-ORDER BY a.ap_bill_id, p.document_date
-`
-
-type ListDepositPaymentsRow struct {
-	VendorDepositID uuid.UUID
-	DocumentDate    time.Time
-	Settled         decimal.Decimal
-}
-
-// The POSTED payments of the deposits, in the order of their dates.
-func (q *Queries) ListDepositPayments(ctx context.Context, ids []uuid.UUID) ([]ListDepositPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listDepositPayments, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListDepositPaymentsRow
-	for rows.Next() {
-		var i ListDepositPaymentsRow
-		if err := rows.Scan(&i.VendorDepositID, &i.DocumentDate, &i.Settled); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPostedVendorDeposits = `-- name: ListPostedVendorDeposits :many
 SELECT d.id, d.number::text AS number, d.vendor_bill_number, d.posting_date, d.subtotal, d.total_ppn, d.total_pph23,
        d.net_payable::numeric AS net_payable, l.description

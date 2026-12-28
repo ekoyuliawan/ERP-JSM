@@ -53,14 +53,6 @@ JOIN prc_ap_bills b ON b.id = u.ap_bill_id
 WHERE u.vendor_deposit_id = ANY(@ids::uuid[]) AND b.status IN ('POSTED', 'VOIDED') AND b.id <> @excluded_bill_id
 ORDER BY b.posting_date, b.number;
 
--- name: ListDepositPayments :many
--- The POSTED payments of the deposits, in the order of their dates.
-SELECT a.ap_bill_id::uuid AS vendor_deposit_id, p.document_date, (a.cash + a.discount)::numeric AS settled
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-WHERE p.status = 'POSTED' AND a.ap_bill_id = ANY(@ids::uuid[])
-ORDER BY a.ap_bill_id, p.document_date;
-
 -- name: ListDepositIDsOfPayment :many
 SELECT b.id
 FROM prc_vendor_payment_allocations a

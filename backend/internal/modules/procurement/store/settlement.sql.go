@@ -73,64 +73,22 @@ func (q *Queries) ExistingOpeningLineIDs(ctx context.Context, ids []uuid.UUID) (
 	return items, nil
 }
 
-const listAPBillPayments = `-- name: ListAPBillPayments :many
-SELECT p.id AS vendor_payment_id, p.number::text AS number, p.document_date, (a.cash + a.discount)::numeric AS settled
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-WHERE p.status = 'POSTED' AND a.ap_bill_id = $1
-ORDER BY p.posted_at, p.id
-`
-
-type ListAPBillPaymentsRow struct {
-	VendorPaymentID uuid.UUID
-	Number          string
-	DocumentDate    time.Time
-	Settled         decimal.Decimal
-}
-
-// The POSTED payments that settled a bill, in the order they were posted.
-func (q *Queries) ListAPBillPayments(ctx context.Context, apBillID *uuid.UUID) ([]ListAPBillPaymentsRow, error) {
-	rows, err := q.db.Query(ctx, listAPBillPayments, apBillID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListAPBillPaymentsRow
-	for rows.Next() {
-		var i ListAPBillPaymentsRow
-		if err := rows.Scan(
-			&i.VendorPaymentID,
-			&i.Number,
-			&i.DocumentDate,
-			&i.Settled,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listAgingBills = `-- name: ListAgingBills :many
 WITH settled AS (
-    SELECT a.ap_bill_id, a.opening_payable_line_id, a.cash + a.discount AS amount
-    FROM prc_vendor_payment_allocations a
-    JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-    WHERE p.document_date <= $1::date AND (p.status = 'POSTED' OR (p.status = 'VOIDED' AND p.void_date > $1::date))
+    SELECT bill_id, amount
+    FROM prc_bill_reductions
+    WHERE document_date <= $1::date AND (void_date IS NULL OR void_date > $1::date)
 )
 SELECT vendor_id, vendor_code, vendor_name, kind, id, number, vendor_bill_number, bill_date, due_date, outstanding FROM (
     SELECT v.id AS vendor_id, v.code AS vendor_code, v.name AS vendor_name, b.kind, b.id, b.number::text AS number,
            b.vendor_bill_number, b.bill_date, b.due_date,
-           (b.net_payable - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.ap_bill_id = b.id), 0))::numeric AS outstanding
+           (b.net_payable - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.bill_id = b.id), 0))::numeric AS outstanding
     FROM prc_ap_bills b
     JOIN prc_vendors v ON v.id = b.vendor_id
     WHERE b.posting_date <= $1::date AND (b.status = 'POSTED' OR (b.status = 'VOIDED' AND b.void_date > $1::date))
     UNION ALL
     SELECT v.id, v.code, v.name, 'OPENING_PAYABLE'::text, l.id, o.number::text, l.vendor_bill_number, l.bill_date, l.due_date,
-           (l.outstanding_amount - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.opening_payable_line_id = l.id), 0))::numeric
+           (l.outstanding_amount - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.bill_id = l.id), 0))::numeric
     FROM prc_opening_payable_lines l
     JOIN prc_opening_payables o ON o.id = l.opening_payable_id
     JOIN prc_vendors v ON v.id = l.vendor_id
@@ -195,10 +153,8 @@ SELECT kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, 
            b.bill_date, b.posting_date, b.due_date, b.term_discount_percent, b.term_discount_days,
            b.net_payable::numeric AS total,
            (b.net_payable
-            - COALESCE((SELECT sum(a.cash + a.discount)
-                        FROM prc_vendor_payment_allocations a
-                        JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-                        WHERE p.status = 'POSTED' AND a.ap_bill_id = b.id), 0))::numeric AS outstanding
+            - COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                        WHERE r.bill_id = b.id AND r.void_date IS NULL), 0))::numeric AS outstanding
     FROM prc_ap_bills b
     WHERE b.status = 'POSTED' AND b.vendor_id = $1 AND b.posting_date <= $2
     UNION ALL
@@ -206,10 +162,8 @@ SELECT kind, id, number, vendor_bill_number, bill_date, posting_date, due_date, 
            l.bill_date, o.document_date, l.due_date, NULL, NULL,
            l.outstanding_amount,
            (l.outstanding_amount
-            - COALESCE((SELECT sum(a.cash + a.discount)
-                        FROM prc_vendor_payment_allocations a
-                        JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-                        WHERE p.status = 'POSTED' AND a.opening_payable_line_id = l.id), 0))::numeric
+            - COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                        WHERE r.bill_id = l.id AND r.void_date IS NULL), 0))::numeric
     FROM prc_opening_payable_lines l
     JOIN prc_opening_payables o ON o.id = l.opening_payable_id
     WHERE o.status = 'POSTED' AND l.vendor_id = $1 AND o.document_date <= $2
@@ -273,50 +227,6 @@ func (q *Queries) ListOpenBills(ctx context.Context, arg ListOpenBillsParams) ([
 	return items, nil
 }
 
-const listOpeningPayableSettlements = `-- name: ListOpeningPayableSettlements :many
-SELECT l.line_no, p.id AS vendor_payment_id, p.number::text AS number, p.document_date, (a.cash + a.discount)::numeric AS settled
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
-WHERE p.status = 'POSTED' AND l.opening_payable_id = $1
-ORDER BY l.line_no, p.posted_at, p.id
-`
-
-type ListOpeningPayableSettlementsRow struct {
-	LineNo          int32
-	VendorPaymentID uuid.UUID
-	Number          string
-	DocumentDate    time.Time
-	Settled         decimal.Decimal
-}
-
-// The POSTED payments that settled each old bill of a Saldo Awal Utang, in the order they were posted.
-func (q *Queries) ListOpeningPayableSettlements(ctx context.Context, openingPayableID uuid.UUID) ([]ListOpeningPayableSettlementsRow, error) {
-	rows, err := q.db.Query(ctx, listOpeningPayableSettlements, openingPayableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOpeningPayableSettlementsRow
-	for rows.Next() {
-		var i ListOpeningPayableSettlementsRow
-		if err := rows.Scan(
-			&i.LineNo,
-			&i.VendorPaymentID,
-			&i.Number,
-			&i.DocumentDate,
-			&i.Settled,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listPayableVendorRefs = `-- name: ListPayableVendorRefs :many
 SELECT v.id, v.code, v.name
 FROM prc_vendors v
@@ -325,20 +235,16 @@ WHERE v.is_active OR EXISTS (
     FROM prc_ap_bills b
     WHERE b.vendor_id = v.id AND b.status = 'POSTED'
       AND b.net_payable
-          > COALESCE((SELECT sum(a.cash + a.discount)
-                      FROM prc_vendor_payment_allocations a
-                      JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-                      WHERE p.status = 'POSTED' AND a.ap_bill_id = b.id), 0))
+          > COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                      WHERE r.bill_id = b.id AND r.void_date IS NULL), 0))
    OR EXISTS (
     SELECT 1
     FROM prc_opening_payable_lines l
     JOIN prc_opening_payables o ON o.id = l.opening_payable_id
     WHERE l.vendor_id = v.id AND o.status = 'POSTED'
       AND l.outstanding_amount
-          > COALESCE((SELECT sum(a.cash + a.discount)
-                      FROM prc_vendor_payment_allocations a
-                      JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-                      WHERE p.status = 'POSTED' AND a.opening_payable_line_id = l.id), 0))
+          > COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                      WHERE r.bill_id = l.id AND r.void_date IS NULL), 0))
 ORDER BY lower(v.code), v.id
 `
 
@@ -370,121 +276,6 @@ func (q *Queries) ListPayableVendorRefs(ctx context.Context) ([]ListPayableVendo
 	return items, nil
 }
 
-const listPostedVendorPaymentNumbersOfOpeningPayable = `-- name: ListPostedVendorPaymentNumbersOfOpeningPayable :many
-SELECT DISTINCT p.number::text AS number
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
-WHERE p.status = 'POSTED' AND l.opening_payable_id = $1
-ORDER BY 1
-`
-
-// The numbers of the POSTED payments that settled any old bill of a Saldo Awal Utang.
-func (q *Queries) ListPostedVendorPaymentNumbersOfOpeningPayable(ctx context.Context, openingPayableID uuid.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, listPostedVendorPaymentNumbersOfOpeningPayable, openingPayableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
-			return nil, err
-		}
-		items = append(items, number)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listVendorPaymentVoidsAfterOfAPBill = `-- name: ListVendorPaymentVoidsAfterOfAPBill :many
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM prc_vendor_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > $1 AND EXISTS (
-    SELECT 1
-    FROM prc_vendor_payment_allocations a
-    WHERE a.vendor_payment_id = p.id AND a.ap_bill_id = $2)
-ORDER BY p.void_date, p.number
-`
-
-type ListVendorPaymentVoidsAfterOfAPBillParams struct {
-	VoidDate *time.Time
-	ApBillID *uuid.UUID
-}
-
-type ListVendorPaymentVoidsAfterOfAPBillRow struct {
-	Number   string
-	VoidDate time.Time
-}
-
-// The VOIDED payments that settled a bill and were voided after void_date, with that date.
-func (q *Queries) ListVendorPaymentVoidsAfterOfAPBill(ctx context.Context, arg ListVendorPaymentVoidsAfterOfAPBillParams) ([]ListVendorPaymentVoidsAfterOfAPBillRow, error) {
-	rows, err := q.db.Query(ctx, listVendorPaymentVoidsAfterOfAPBill, arg.VoidDate, arg.ApBillID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListVendorPaymentVoidsAfterOfAPBillRow
-	for rows.Next() {
-		var i ListVendorPaymentVoidsAfterOfAPBillRow
-		if err := rows.Scan(&i.Number, &i.VoidDate); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listVendorPaymentVoidsAfterOfOpeningPayable = `-- name: ListVendorPaymentVoidsAfterOfOpeningPayable :many
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM prc_vendor_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > $1 AND EXISTS (
-    SELECT 1
-    FROM prc_vendor_payment_allocations a
-    JOIN prc_opening_payable_lines l ON l.id = a.opening_payable_line_id
-    WHERE a.vendor_payment_id = p.id AND l.opening_payable_id = $2)
-ORDER BY p.void_date, p.number
-`
-
-type ListVendorPaymentVoidsAfterOfOpeningPayableParams struct {
-	VoidDate         *time.Time
-	OpeningPayableID uuid.UUID
-}
-
-type ListVendorPaymentVoidsAfterOfOpeningPayableRow struct {
-	Number   string
-	VoidDate time.Time
-}
-
-// The VOIDED payments that settled any old bill of a Saldo Awal Utang and were voided after void_date,
-// with that date: a void of the document dated before them would take its credit away while their debit
-// still stands.
-func (q *Queries) ListVendorPaymentVoidsAfterOfOpeningPayable(ctx context.Context, arg ListVendorPaymentVoidsAfterOfOpeningPayableParams) ([]ListVendorPaymentVoidsAfterOfOpeningPayableRow, error) {
-	rows, err := q.db.Query(ctx, listVendorPaymentVoidsAfterOfOpeningPayable, arg.VoidDate, arg.OpeningPayableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListVendorPaymentVoidsAfterOfOpeningPayableRow
-	for rows.Next() {
-		var i ListVendorPaymentVoidsAfterOfOpeningPayableRow
-		if err := rows.Scan(&i.Number, &i.VoidDate); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const lockOpenBills = `-- name: LockOpenBills :many
 
 SELECT id, COALESCE(number, draft_code)::text AS number, status, vendor_id, posting_date,
@@ -506,7 +297,7 @@ type LockOpenBillsRow struct {
 
 // The open bills (Tagihan terbuka) of the Vendors and what payments settled of them, in one place: the
 // Tagihan Vendor and Uang Muka Vendor (one table) and the rows of Saldo Awal Utang. Utang ke Vendor of a Tagihan is its net_payable, of an old
-// bill its Sisa tagihan, and only POSTED payments settle either.
+// bill its Sisa tagihan. What takes something off either is read from the view prc_bill_reductions.
 // The Tagihan Vendor and Uang Muka Vendor a payment names, in id order (a lock order every payment shares), held until its
 // tx ends so that none is voided or settled by another payment meanwhile. FOR NO KEY UPDATE conflicts
 // with the FOR UPDATE a void takes and with itself, but not with the FOR KEY SHARE that saving another
@@ -591,31 +382,31 @@ func (q *Queries) LockOpeningBills(ctx context.Context, ids []uuid.UUID) ([]Lock
 }
 
 const reductionsOfBills = `-- name: ReductionsOfBills :many
-SELECT COALESCE(a.ap_bill_id, a.opening_payable_line_id)::uuid AS bill_id, p.number::text AS number, p.document_date,
-       p.void_date, (a.cash + a.discount)::numeric AS amount
-FROM prc_vendor_payment_allocations a
-JOIN prc_vendor_payments p ON p.id = a.vendor_payment_id
-WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> $1
-  AND (a.ap_bill_id = ANY($2::uuid[]) OR a.opening_payable_line_id = ANY($2::uuid[]))
+SELECT bill_id, document_id, number, document_date, void_date, amount
+FROM prc_bill_reductions
+WHERE bill_id = ANY($1::uuid[]) AND document_id <> $2
+ORDER BY posted_at, document_id
 `
 
 type ReductionsOfBillsParams struct {
-	ExcludedPaymentID uuid.UUID
-	Ids               []uuid.UUID
+	Ids                []uuid.UUID
+	ExcludedDocumentID uuid.UUID
 }
 
 type ReductionsOfBillsRow struct {
 	BillID       uuid.UUID
+	DocumentID   uuid.UUID
 	Number       string
 	DocumentDate time.Time
 	VoidDate     *time.Time
 	Amount       decimal.Decimal
 }
 
-// What each Vendor Payment other than excluded_payment_id takes off each open bill, POSTED or VOIDED, in
-// one statement: a Void locks no bill, so one committing meanwhile is read as one or the other, never missed.
+// What each document other than excluded_document_id takes off each open bill, POSTED or VOIDED, in the
+// order they were posted and in one statement: a Void locks no bill, so one committing meanwhile is read as
+// one or the other, never missed.
 func (q *Queries) ReductionsOfBills(ctx context.Context, arg ReductionsOfBillsParams) ([]ReductionsOfBillsRow, error) {
-	rows, err := q.db.Query(ctx, reductionsOfBills, arg.ExcludedPaymentID, arg.Ids)
+	rows, err := q.db.Query(ctx, reductionsOfBills, arg.Ids, arg.ExcludedDocumentID)
 	if err != nil {
 		return nil, err
 	}
@@ -625,6 +416,7 @@ func (q *Queries) ReductionsOfBills(ctx context.Context, arg ReductionsOfBillsPa
 		var i ReductionsOfBillsRow
 		if err := rows.Scan(
 			&i.BillID,
+			&i.DocumentID,
 			&i.Number,
 			&i.DocumentDate,
 			&i.VoidDate,

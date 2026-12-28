@@ -662,10 +662,11 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 			return none, fmt.Errorf("read the deposits of ap bill: %w", err)
 		}
 		if row.Status == string(finance.DocumentPosted) {
-			settled, err := settlementOfBill(ctx, q, id, netPayable(row, row.TotalPph23))
+			reductions, err := billReductions(ctx, q, uuid.Nil, id)
 			if err != nil {
-				return none, err
+				return none, fmt.Errorf("ap bill: %w", err)
 			}
+			settled := settlementOf(netPayable(row, row.TotalPph23), reductions[id])
 			settlement = &settled
 			if s.doc.deposit {
 				left, err := depositBalanceOf(ctx, q, id, row.Subtotal)
