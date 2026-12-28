@@ -8,14 +8,14 @@
 
   | Page | Boards |
   | --- | --- |
-  | Frame and menu | `Menu`, `PetaMenu` (what each module holds; not a page) |
-  | List | `Daftar`, `Tagih`, `Pilih`, `Rapat`, `DaftarTerima`, `Daftar-1280`, `Rapat-1920` |
-  | Detail | `Detail`, `Panjang`, `Periksa` (Diajukan), `Void`, `Kembali`, `Periksa-1280` |
-  | Form | `Form`, `FormSalah`, `FormKembali`, `Penerimaan`, `Tagihan`, `Jurnal`, `Form-1280`, `Tagihan-1280` |
-  | Master, Role | `Pelanggan`, `Role` |
-  | Report | `LabaRugi`, `BukuBesar` |
-  | Beranda | `Beranda`, `Beranda-1366` |
-  | Search, help, states, messages | `Cari`, `CariAwal`, `CariKosong`, `Bantuan`, `Keadaan`, `Umpan` |
+  | Frame and menu | Menu, PetaMenu (what each module holds; not a page) |
+  | List | Daftar, Tagih, Pilih, Rapat, DaftarTerima, Daftar-1280, Rapat-1920 |
+  | Detail | Detail, Panjang, Periksa (Diajukan), Void, Kembali, Periksa-1280 |
+  | Form | Form, FormSalah, FormKembali, Penerimaan, Tagihan, Jurnal, Form-1280, Tagihan-1280 |
+  | Master, Role | Pelanggan, Role |
+  | Report | LabaRugi, BukuBesar |
+  | Beranda | Beranda, Beranda-1366 |
+  | Search, help, states, messages | Cari, CariAwal, CariKosong, Bantuan, Keadaan, Umpan |
 
 - **Values**: `frontend/src/theme.ts` once #519 is merged. A measurement no token says is in the board's source beside the pictures, `project/Galeri4B-<board>.dc.html` and `project/galeri-4b.css`: grep the class, read no file whole. Its code is not copied.
 - **A page without a board** takes its arrangement from the board of its page type.
