@@ -80,8 +80,11 @@ type SalesInvoice struct {
 	TaxInvoice     *finance.TaxInvoice
 	// Settlement is what is left of the invoice and who settled the rest; nil until it is POSTED.
 	Settlement *Settlement
-	Version    int32
-	Trail      finance.DocumentTrail
+	// TotalAfterCreditNotes is Total less the Total of every POSTED Credit Note over the invoice, what a
+	// Kuitansi (GLOSSARY: Official Receipt) printed from it states; nil until it is POSTED.
+	TotalAfterCreditNotes *decimal.Decimal
+	Version               int32
+	Trail                 finance.DocumentTrail
 }
 
 // InvoiceTerm is the Payment Term as the invoice froze it when it was submitted: the due date is
@@ -418,30 +421,32 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	if err != nil {
 		return SalesInvoice{}, err
 	}
+	settlement := invoiceSettlement(row, reduced[id], cuts)
 	return SalesInvoice{
-		ID:                row.ID,
-		DraftCode:         row.DraftCode,
-		Number:            row.Number,
-		Status:            finance.DocumentStatus(row.Status),
-		Customer:          CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		InvoiceDate:       row.InvoiceDate,
-		DueDate:           row.DueDate,
-		CustomerReference: db.TextOf(row.CustomerReference),
-		Notes:             db.TextOf(row.Notes),
-		Currency:          currency,
-		ExchangeRate:      row.ExchangeRate,
-		Lines:             lines,
-		Subtotal:          row.Subtotal,
-		TotalDPP:          row.TotalDpp,
-		TotalPPN:          row.TotalPpn,
-		Total:             row.Total,
-		EstimatedPPh23:    invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
-		Version:           row.Version,
-		BilledCustomer:    billedCustomerOf(row),
-		PaymentTerm:       invoiceTermOf(row),
-		TaxInvoice:        taxInvoice,
-		Settlement:        invoiceSettlement(row, reduced[id], cuts),
-		Trail:             trail,
+		ID:                    row.ID,
+		DraftCode:             row.DraftCode,
+		Number:                row.Number,
+		Status:                finance.DocumentStatus(row.Status),
+		Customer:              CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		InvoiceDate:           row.InvoiceDate,
+		DueDate:               row.DueDate,
+		CustomerReference:     db.TextOf(row.CustomerReference),
+		Notes:                 db.TextOf(row.Notes),
+		Currency:              currency,
+		ExchangeRate:          row.ExchangeRate,
+		Lines:                 lines,
+		Subtotal:              row.Subtotal,
+		TotalDPP:              row.TotalDpp,
+		TotalPPN:              row.TotalPpn,
+		Total:                 row.Total,
+		EstimatedPPh23:        invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
+		Version:               row.Version,
+		BilledCustomer:        billedCustomerOf(row),
+		PaymentTerm:           invoiceTermOf(row),
+		TaxInvoice:            taxInvoice,
+		Settlement:            settlement,
+		TotalAfterCreditNotes: totalAfterCreditNotes(row.Total, settlement),
+		Trail:                 trail,
 	}, nil
 }
 
@@ -454,6 +459,17 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, reductions []finance.Reduct
 	settlement := settlementOf(row.Total, reductions)
 	settlement.CreditNotes = creditNotesOf(cuts)
 	return &settlement
+}
+
+// totalAfterCreditNotes is total less the Total of each Credit Note of settlement, or nil without one.
+func totalAfterCreditNotes(total decimal.Decimal, settlement *Settlement) *decimal.Decimal {
+	if settlement == nil {
+		return nil
+	}
+	for _, note := range settlement.CreditNotes {
+		total = total.Sub(note.Total)
+	}
+	return &total
 }
 
 // invoiceEstimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the

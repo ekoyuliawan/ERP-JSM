@@ -16,6 +16,7 @@ import {
 } from '../lib/customerPaymentColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { hasPaymentReceipt } from '../lib/officialReceipt';
 import { formatAmount, isPositive } from '../lib/money';
 import { customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
@@ -56,10 +57,20 @@ function usePaymentActions(payment: CustomerPayment): DocumentActions {
   return {
     more: [],
     buttons: isPrintable(payment) && (
-      <PrintLink
-        to="/print/sales/customer-payments/$customerPaymentId"
-        params={{ customerPaymentId: payment.id }}
-      />
+      <>
+        <PrintLink
+          to="/print/sales/customer-payments/$customerPaymentId"
+          params={{ customerPaymentId: payment.id }}
+        />
+        {hasPaymentReceipt(payment) && (
+          <PrintLink
+            to="/print/sales/customer-payments/$customerPaymentId/receipt"
+            params={{ customerPaymentId: payment.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
+        )}
+      </>
     ),
   };
 }

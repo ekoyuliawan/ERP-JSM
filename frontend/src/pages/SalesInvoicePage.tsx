@@ -32,6 +32,7 @@ import { daysBetween, formatDate, today } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
+import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
@@ -110,6 +111,14 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             to="/print/sales/invoices/$salesInvoiceId"
             params={{ salesInvoiceId: invoice.id }}
           />
+        )}
+        {hasInvoiceReceipt(invoice) && (
+          <PrintLink
+            to="/print/sales/invoices/$salesInvoiceId/receipt"
+            params={{ salesInvoiceId: invoice.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
         )}
         <CreateReceiptButton invoice={invoice} />
       </>
