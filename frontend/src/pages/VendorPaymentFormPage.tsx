@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Flex, theme } from 'antd';
+import { Col } from 'antd';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
@@ -14,16 +14,14 @@ import {
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { FormField } from '../components/FormField';
 import { HeaderFields } from '../components/HeaderFields';
-import { type LineColumn, LineFigure } from '../components/LineGrid';
+import { LineDocumentCell } from '../components/LineDocumentCell';
+import type { LineColumn } from '../components/LineGrid';
+import { LineWarnings } from '../components/LineWarnings';
 import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { ReadValue } from '../components/ReadValue';
-import { RemainingFigure } from '../components/RemainingFigure';
+import { LineAmount, RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
-import { SelectInput } from '../components/SelectInput';
-import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import { useOpenBills, vendorPaymentFormApi } from '../hooks/useVendorPayments';
@@ -226,10 +224,7 @@ function BillCell(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
   const { control, setValue } = form;
   const { line, open } = useLineBill(props);
-  const label = messages.documentForm.inLine(text.billLabel, index + 1);
-  const detailsId = `${idPrefix}-bill-${String(index)}-details`;
   const due = line.due_date === '' ? '' : `${text.dueDateLabel} ${formatDate(line.due_date)}`;
-  // A bill already on another line is not offered here.
   const taken = new Set(
     useWatch({
       control,
@@ -238,73 +233,48 @@ function BillCell(props: LineCellProps) {
     }),
   );
   return (
-    <FormField control={control} name={linePath(index, 'bill_id')} idPrefix={idPrefix} required>
-      {(field, describedBy) =>
-        line.bill_id === '' ? (
-          <SelectInput
-            ref={field.ref}
-            aria-label={label}
-            value={null}
-            placeholder={text.chooseBill}
-            style={{ width: '100%' }}
-            popupMatchSelectWidth={false}
-            suffix={null}
-            showSearch={{ optionFilterProp: 'label' }}
-            options={(open.data ?? [])
-              .filter((bill) => !taken.has(bill.id))
-              .map((bill) => ({
-                value: bill.id,
-                label: text.openBillOption(
-                  bill.number,
-                  bill.vendor_bill_number,
-                  formatAmount(bill.outstanding, currency.minor_unit),
-                ),
-              }))}
-            onChange={(id: string) => {
-              const chosen = open.data?.find((bill) => bill.id === id);
-              if (chosen !== undefined) {
-                const made = billLine(chosen, currency.minor_unit);
-                field.onChange(made.bill_id);
-                setValue(linePath(index, 'bill_kind'), made.bill_kind);
-                setValue(linePath(index, 'number'), made.number);
-                setValue(linePath(index, 'due_date'), made.due_date);
-                setValue(linePath(index, 'cash'), made.cash);
-                setValue(linePath(index, 'discount'), made.discount);
-              }
-            }}
-            {...describedBy}
-          />
-        ) : (
-          <>
-            {/* Focusable, so an error the server puts on the chosen bill can focus it. */}
-            <ReadValue
-              ref={field.ref}
-              tabIndex={-1}
-              aria-label={label}
-              title={`${line.number}, ${due}`}
-              aria-invalid={describedBy['aria-invalid']}
-              aria-describedby={[detailsId, describedBy['aria-describedby']]
-                .filter((id) => id !== undefined)
-                .join(' ')}
-            >
-              {line.number}
-            </ReadValue>
-            <span id={detailsId} hidden>
-              {due}
-            </span>
-          </>
-        )
-      }
-    </FormField>
+    <LineDocumentCell
+      control={control}
+      name={linePath(index, 'bill_id')}
+      idPrefix={idPrefix}
+      label={text.billLabel}
+      line={index + 1}
+      placeholder={text.chooseBill}
+      options={(open.data ?? []).map((bill) => ({
+        value: bill.id,
+        label: text.openBillOption(
+          bill.number,
+          bill.vendor_bill_number,
+          formatAmount(bill.outstanding, currency.minor_unit),
+        ),
+      }))}
+      taken={taken}
+      onChoose={(id) => {
+        const chosen = open.data?.find((bill) => bill.id === id);
+        if (chosen !== undefined) {
+          const made = billLine(chosen, currency.minor_unit);
+          setValue(linePath(index, 'bill_kind'), made.bill_kind);
+          setValue(linePath(index, 'number'), made.number);
+          setValue(linePath(index, 'due_date'), made.due_date);
+          setValue(linePath(index, 'cash'), made.cash);
+          setValue(linePath(index, 'discount'), made.discount);
+        }
+      }}
+      shown={line.number}
+      title={`${line.number}, ${due}`}
+      details={{ id: `${idPrefix}-bill-${String(index)}-details`, text: due }}
+    />
   );
 }
 
 function OutstandingCell(props: LineCellProps) {
   const { bill } = useLineBill(props);
-  return bill === undefined ? null : (
-    <LineFigure
-      label={messages.documentForm.inLine(text.outstandingLabel, props.index + 1)}
-      shown={formatAmount(bill.outstanding, props.currency.minor_unit)}
+  return (
+    <LineAmount
+      label={text.outstandingLabel}
+      line={props.index + 1}
+      amount={bill?.outstanding}
+      currency={props.currency}
     />
   );
 }
@@ -342,37 +312,33 @@ function DiscountCell({ form, currency, idPrefix, index }: LineCellProps) {
 
 function RemainingCell(props: LineCellProps) {
   const { line, bill } = useLineBill(props);
-  if (bill === undefined) {
-    return null;
-  }
-  const remaining = subtractAmounts(
-    subtractAmounts(bill.outstanding, discountOf(line)),
-    parseAmount(line.cash) ?? '0',
-  );
   return (
     <RemainingFigure
-      label={messages.documentForm.inLine(text.remainingAfterLabel, props.index + 1)}
-      remaining={remaining}
+      label={text.remainingAfterLabel}
+      line={props.index + 1}
+      remaining={
+        bill &&
+        subtractAmounts(
+          subtractAmounts(bill.outstanding, discountOf(line)),
+          parseAmount(line.cash) ?? '0',
+        )
+      }
       currency={props.currency}
     />
   );
 }
 
 /** A Potongan that differs from what the Termin gives on this date: told, never refused. */
-function LineWarnings(props: LineCellProps) {
+function VendorLineWarnings(props: LineCellProps) {
   const { line, bill } = useLineBill(props);
-  const { token } = theme.useToken();
   return (
-    <Flex gap={token.marginMD} wrap>
-      <SettledWarning
-        type="warning"
-        message={
-          bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
-            ? null
-            : text.discountDiffers(formatAmount(bill.discount, props.currency.minor_unit))
-        }
-      />
-    </Flex>
+    <LineWarnings
+      messages={[
+        bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
+          ? null
+          : text.discountDiffers(formatAmount(bill.discount, props.currency.minor_unit)),
+      ]}
+    />
   );
 }
 
@@ -473,7 +439,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: LineWarnings, Total: DocumentTotal },
+  framed: { columns: lineColumns, Note: VendorLineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,
 };
 
