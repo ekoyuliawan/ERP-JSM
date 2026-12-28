@@ -286,6 +286,39 @@ test.describe('daftar dokumen', () => {
     }
   });
 
+  // Filtered to the longest choice of the status filter, which also offers the Pelunasan.
+  for (const [width, most] of [
+    [1440, 1],
+    [1200, 2],
+  ] as const) {
+    test(`filter Status memuat semua pilihannya utuh pada ${String(width)}px`, async ({ page }) => {
+      await openList(page, width, `${filtered}&settlement_status=PARTIAL`);
+      expect(await filterRows(page)).toBeLessThanOrEqual(most);
+      expect(await clippedText(page)).toEqual([]);
+
+      // Unfiltered, the last filter stands in the same row as the first.
+      await openList(page, width);
+      const status = page.getByRole('combobox', { name: messages.statusFilter.label });
+      const checkbox = page.getByRole('checkbox', {
+        name: messages.salesInvoices.taxInvoiceMissingLabel,
+      });
+      const middle = async (part: Locator) => {
+        const { y, height } = await box(part);
+        return y + height / 2;
+      };
+      expect(Math.abs((await middle(checkbox)) - (await middle(status)))).toBeLessThanOrEqual(20);
+      await status.click();
+      const popup = page.locator('.ant-select-dropdown');
+      for (const choice of [
+        ...Object.values(messages.settlement.status),
+        ...Object.values(messages.documentStatus),
+      ]) {
+        await expect(popup.getByTitle(choice, { exact: true })).toBeVisible();
+      }
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
   test('label filter berada di atas isiannya', async ({ page }) => {
     await openList(page, 1440);
     const text = messages.salesInvoices;

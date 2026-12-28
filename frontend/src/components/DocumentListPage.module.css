@@ -3,7 +3,9 @@
   cursor: pointer;
 }
 
-/* The status filter of a list that also offers Pelunasan, wide enough for "Lunas sebagian". */
-form .settling {
-  width: calc(var(--ant-filter-status-width) + var(--ant-margin-lg));
+/* The status filter of a list that also offers Pelunasan holds "Lunas sebagian": a little wider,
+   with less room around its words, so the filters stay in one row at 1200px. */
+form .settling.settling {
+  width: calc(var(--ant-filter-status-width) + var(--ant-margin-xs));
+  padding-inline: var(--ant-padding-xs) 0;
 }

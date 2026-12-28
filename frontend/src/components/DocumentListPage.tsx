@@ -37,6 +37,7 @@ import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { FilterRow } from './FilterRow';
 import { Forbidden } from './Forbidden';
 import { ListContent } from './ListContent';
+import { owedRowClass } from './listColumns';
 import { tableContent } from './LoadOutline';
 import { NoData, Page } from './Page';
 import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
@@ -282,8 +283,9 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             className={(settles ? styles.settling : filterStyles.status) ?? ''}
             value={chosenStatus(search)}
             options={settles ? settlingStatusOptions : statusOptions}
-            // Room for every choice of the longer list without scrolling.
+            // Room for every choice of the longer list, none scrolled or cut off.
             listHeight={320}
+            popupMatchSelectWidth={false}
             onChange={(status: string) => {
               onSearch(statusChange<Search>(status, settles));
             }}
@@ -325,7 +327,9 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             scroll={{ x: 'max-content' }}
             {...pageTableLook}
             rowClassName={({ status }) =>
-              `${styles.row ?? ''} ${status === 'VOIDED' ? mutedRowClass : ''}`
+              [styles.row, settles && owedRowClass, status === 'VOIDED' && mutedRowClass]
+                .filter(Boolean)
+                .join(' ')
             }
             onRow={({ id }) => ({
               onClick: (event) => {
