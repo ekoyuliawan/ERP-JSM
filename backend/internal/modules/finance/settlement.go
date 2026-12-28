@@ -43,44 +43,73 @@ type SettlingPayments struct {
 	Kind, Settled, UndoFirst string
 }
 
-// VoidedPayment is a payment that had settled a document and has itself been voided.
-type VoidedPayment struct {
-	Number   string
-	VoidDate time.Time
-}
-
-// VoidViolations refuses a Void of the document what, dated voidDate: while the payments posted
-// settle it, naming them, and when it is dated before the Void of any of voided, the payments voided
-// after voidDate. The document's reversal would reach the ledger first and leave, on the days
-// between, the payment's entry with no document for it to settle, so the control account would differ
-// from what is owed on those days.
-func (p SettlingPayments) VoidViolations(what string, posted []string, voided []VoidedPayment, voidDate time.Time) []PostingViolation {
-	var violations []PostingViolation
-	if len(posted) > 0 {
+// VoidViolations refuses a Void of the document what, dated voidDate, which reductions reduce, or
+// reduce the rows of. While payments POSTED among them settle it, it names them; a POSTED document of
+// another kind is the caller's to refuse. It refuses a Void dated before the Void of any of them too: the
+// document's reversal would reach the ledger first and leave, on the days between, the other entry with
+// no document for it to settle, so the control account would differ from what is owed on those days.
+func (p SettlingPayments) VoidViolations(what string, reductions []Reduction, voidDate time.Time) []PostingViolation {
+	posted, voided := voidBlockers(reductions, voidDate)
+	var (
+		violations []PostingViolation
+		numbers    []string
+	)
+	for _, r := range posted {
+		if r.Kind == p.Kind {
+			numbers = append(numbers, r.Number)
+		}
+	}
+	if len(numbers) > 0 {
 		violations = append(violations, PostingViolation{
 			Code: PostingDocumentSettled, Field: p.Field,
-			Message: what + " " + p.Settled + " " + p.Kind + " " + strings.Join(posted, ", ") + "; " + p.UndoFirst,
+			Message: what + " " + p.Settled + " " + p.Kind + " " + strings.Join(numbers, ", ") + "; " + p.UndoFirst,
 		})
 	}
 	if len(voided) > 0 {
-		named := make([]string, 0, len(voided))
-		for _, v := range voided {
-			named = append(named, v.Number+" dibatalkan "+v.VoidDate.Format(time.DateOnly))
-		}
 		violations = append(violations, PostingViolation{
 			Code: PostingDocumentSettled, Field: "void_date",
-			Message: fmt.Sprintf("tanggal void %s %s lebih awal daripada void %s yang melunasinya (%s); pakai tanggal yang sama atau sesudahnya",
-				what, voidDate.Format(time.DateOnly), p.Kind, strings.Join(named, ", ")),
+			Message: p.voidedRefusal(what, voided, voidDate),
 		})
 	}
 	return violations
 }
 
-// VoidBlockers splits what reduces a document, or the rows of one, into what VoidViolations names for a
-// Void dated voidDate: the numbers still POSTED, by number, and those voided after voidDate, by void date
-// and number. A document that reduces several rows is named once, and one that took nothing off is named
-// all the same.
-func VoidBlockers(reductions []Reduction, voidDate time.Time) (posted []string, voided []VoidedPayment) {
+// voidedRefusal says why what cannot be voided on voidDate while voided, in the order of their void
+// dates, still stand then. A refusal keeps one violation per field, so when a document other than a
+// payment is among them one message names them all, the payments first on a day.
+func (p SettlingPayments) voidedRefusal(what string, voided []Reduction, voidDate time.Time) string {
+	other := func(r Reduction) int {
+		if r.Kind == p.Kind {
+			return 0
+		}
+		return 1
+	}
+	mixed := slices.ContainsFunc(voided, func(r Reduction) bool { return other(r) == 1 })
+	if mixed {
+		slices.SortStableFunc(voided, func(a, b Reduction) int {
+			return cmp.Or(a.VoidDate.Compare(*b.VoidDate), cmp.Compare(other(a), other(b)))
+		})
+	}
+	named := make([]string, 0, len(voided))
+	for _, r := range voided {
+		name := r.Number
+		if mixed {
+			name = r.Kind + " " + r.Number
+		}
+		named = append(named, name+" dibatalkan "+r.VoidDate.Format(time.DateOnly))
+	}
+	if mixed {
+		return fmt.Sprintf("tanggal void %s %s lebih awal daripada void dokumen yang menguranginya (%s); pakai tanggal %s atau sesudahnya",
+			what, voidDate.Format(time.DateOnly), strings.Join(named, ", "), voided[len(voided)-1].VoidDate.Format(time.DateOnly))
+	}
+	return fmt.Sprintf("tanggal void %s %s lebih awal daripada void %s yang melunasinya (%s); pakai tanggal yang sama atau sesudahnya",
+		what, voidDate.Format(time.DateOnly), p.Kind, strings.Join(named, ", "))
+}
+
+// voidBlockers splits what reduces a document, or the rows of one, into what a Void dated voidDate
+// names: the documents still POSTED, by number, and those voided after voidDate, by void date and number.
+// A document that reduces several rows is named once, and one that took nothing off is named all the same.
+func voidBlockers(reductions []Reduction, voidDate time.Time) (posted, voided []Reduction) {
 	named := map[uuid.UUID]bool{}
 	for _, r := range reductions {
 		if named[r.DocumentID] {
@@ -89,14 +118,14 @@ func VoidBlockers(reductions []Reduction, voidDate time.Time) (posted []string, 
 		named[r.DocumentID] = true
 		switch {
 		case r.VoidDate == nil:
-			posted = append(posted, r.Number)
+			posted = append(posted, r)
 		case r.VoidDate.After(voidDate):
-			voided = append(voided, VoidedPayment{Number: r.Number, VoidDate: *r.VoidDate})
+			voided = append(voided, r)
 		}
 	}
-	slices.Sort(posted)
-	slices.SortFunc(voided, func(a, b VoidedPayment) int {
-		return cmp.Or(a.VoidDate.Compare(b.VoidDate), strings.Compare(a.Number, b.Number))
+	slices.SortFunc(posted, func(a, b Reduction) int { return strings.Compare(a.Number, b.Number) })
+	slices.SortFunc(voided, func(a, b Reduction) int {
+		return cmp.Or(a.VoidDate.Compare(*b.VoidDate), strings.Compare(a.Number, b.Number))
 	})
 	return posted, voided
 }
@@ -104,7 +133,7 @@ func VoidBlockers(reductions []Reduction, voidDate time.Time) (posted []string, 
 // Reduction is what a payment or Nota Kredit takes off a bill or invoice: from its date on and, once
 // voided, only up to its void date, which the reversal carries.
 type Reduction struct {
-	// DocumentID is how VoidBlockers knows the rows of one document.
+	// DocumentID is how VoidViolations knows the rows of one document.
 	DocumentID uuid.UUID
 	// Kind and Number name the document, as a refusal does.
 	Kind, Number string

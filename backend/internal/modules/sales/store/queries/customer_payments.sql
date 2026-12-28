@@ -171,27 +171,14 @@ ORDER BY l.id
 FOR NO KEY UPDATE OF l
 FOR SHARE OF r;
 
--- name: ReductionsOfSalesInvoices :many
--- What each payment other than excluded_payment_id and each Credit Note takes off each Sales Invoice,
--- POSTED or VOIDED, in one statement. A POSTED one reduces what the invoice still owes, and a VOIDED one
--- stands in the ledger until its void date.
-SELECT a.sales_invoice_id::uuid AS invoice_id, false AS credit_note, p.number::text AS number, p.document_date, p.void_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id AND a.sales_invoice_id = ANY(@ids::uuid[])
-UNION ALL
-SELECT n.sales_invoice_id, true, n.number::text, n.document_date, n.void_date, COALESCE(n.invoice_reduction, 0)::numeric
-FROM sls_credit_notes n
-WHERE n.status IN ('POSTED', 'VOIDED') AND n.sales_invoice_id = ANY(@ids::uuid[]);
-
--- name: ReductionsOfOldInvoices :many
--- As ReductionsOfSalesInvoices for old invoices, which no Credit Note reduces.
-SELECT a.opening_receivable_line_id::uuid AS invoice_id, p.number::text AS number, p.document_date, p.void_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id AND a.opening_receivable_line_id = ANY(@ids::uuid[]);
+-- name: ReductionsOfInvoices :many
+-- What each document other than excluded_document_id takes off each invoice, a Sales Invoice or an old
+-- invoice, POSTED or VOIDED, in the order they were posted and in one statement. A POSTED one reduces what
+-- the invoice still owes, and a VOIDED one stands in the ledger until its void date.
+SELECT invoice_id, kind, document_id, number, document_date, void_date, amount
+FROM sls_invoice_reductions
+WHERE invoice_id = ANY(@ids::uuid[]) AND document_id <> @excluded_document_id
+ORDER BY posted_at, document_id;
 
 -- name: ListOpenInvoices :many
 -- The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
@@ -203,12 +190,8 @@ WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> @excluded_payment_id AND a.op
 -- when it was submitted; an old invoice has none.
 SELECT * FROM (
     SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
-           (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                                FROM sls_customer_payment_allocations a
-                                JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                                WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
@@ -221,10 +204,8 @@ SELECT * FROM (
     WHERE i.status = 'POSTED' AND i.customer_id = @customer_id AND i.invoice_date <= @as_of
     UNION ALL
     SELECT 'OPENING_RECEIVABLE'::text, l.id, l.invoice_number, l.invoice_date, l.due_date, l.outstanding_amount,
-           (l.outstanding_amount - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                                             FROM sls_customer_payment_allocations a
-                                             JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                             WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0))::numeric,
+           (l.outstanding_amount - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                                             WHERE r.invoice_id = l.id AND r.void_date IS NULL), 0))::numeric,
            l.estimated_pph23,
            COALESCE((SELECT sum(a.pph23_withheld)
                      FROM sls_customer_payment_allocations a
@@ -238,72 +219,12 @@ SELECT * FROM (
 WHERE outstanding > 0
 ORDER BY due_date, number, id;
 
--- name: ListSalesInvoiceSettlements :many
--- The POSTED payments that settled a Sales Invoice, in the order they were posted.
-SELECT p.id AS customer_payment_id, p.number::text AS number, p.document_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND a.sales_invoice_id = @sales_invoice_id
-ORDER BY p.posted_at, p.id;
-
 -- name: ListSalesInvoiceCreditNotes :many
 -- The POSTED Credit Notes that took something off a Sales Invoice, in the order they were posted.
 SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
 ORDER BY n.posted_at, n.id;
-
--- name: ListOpeningReceivableSettlements :many
--- The POSTED payments that settled each old invoice of an Opening Receivable, in the order they
--- were posted.
-SELECT l.line_no, p.id AS customer_payment_id, p.number::text AS number, p.document_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-WHERE p.status = 'POSTED' AND l.opening_receivable_id = @opening_receivable_id
-ORDER BY l.line_no, p.posted_at, p.id;
-
--- name: ListPostedPaymentNumbersOfOpeningReceivable :many
--- The numbers of the POSTED payments that settled any old invoice of an Opening Receivable.
-SELECT DISTINCT p.number::text AS number
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-WHERE p.status = 'POSTED' AND l.opening_receivable_id = @opening_receivable_id
-ORDER BY 1;
-
--- name: ListPaymentVoidsAfterOfOpeningReceivable :many
--- The VOIDED payments that settled any old invoice of an Opening Receivable and were voided after
--- void_date, with that date: a void of the document dated before them would take its debit away while
--- their credit still stands.
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM sls_customer_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > @void_date AND EXISTS (
-    SELECT 1
-    FROM sls_customer_payment_allocations a
-    JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-    WHERE a.customer_payment_id = p.id AND l.opening_receivable_id = @opening_receivable_id)
-ORDER BY p.void_date, p.number;
-
--- name: ListPaymentVoidsAfterOfSalesInvoice :many
--- The VOIDED payments that settled a Sales Invoice and were voided after void_date, with that date.
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM sls_customer_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > @void_date AND EXISTS (
-    SELECT 1
-    FROM sls_customer_payment_allocations a
-    WHERE a.customer_payment_id = p.id AND a.sales_invoice_id = @sales_invoice_id)
-ORDER BY p.void_date, p.number;
-
--- name: ListPostedPaymentNumbersOfSalesInvoice :many
--- The numbers of the POSTED payments that settled a Sales Invoice.
-SELECT DISTINCT p.number::text AS number
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND a.sales_invoice_id = @sales_invoice_id
-ORDER BY 1;
 
 -- name: ExistingSalesInvoiceIDs :many
 -- Which of the ids are Sales Invoices, whatever their status.

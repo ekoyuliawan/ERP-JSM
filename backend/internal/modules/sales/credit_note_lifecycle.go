@@ -137,7 +137,7 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	if err != nil {
 		return finance.DocumentCheck{}, fmt.Errorf("read sales invoice lines: %w", err)
 	}
-	reductions, err := salesInvoiceReductions(ctx, q, uuid.Nil, []uuid.UUID{header.SalesInvoiceID})
+	reductions, err := invoiceReductions(ctx, q, uuid.Nil, header.SalesInvoiceID)
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
