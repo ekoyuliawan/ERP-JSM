@@ -75,7 +75,10 @@ export function useUnreceivedWithholdingCertificates(asOf: string) {
   });
 }
 
-/** A receipt or its cancellation moves certificates between the list's statuses and the report. */
+/**
+ * A receipt or its cancellation moves certificates between the list's statuses and the report. Also
+ * after a refusal: it says the list shown is no longer what is stored.
+ */
 function useReloadWithholdingCertificates() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: queryKeys.withholdingCertificates.all });
@@ -89,7 +92,7 @@ export function useReceiveWithholdingCertificates() {
         await api.POST('/api/v1/withholding-certificates/receive', { body }),
         'catat Bukti Potong',
       ),
-    onSuccess: reload,
+    onSettled: reload,
   });
 }
 
@@ -102,7 +105,7 @@ export function useReceiveWithholdingCorrections() {
         await api.POST('/api/v1/withholding-certificates/receive-correction', { body }),
         'catat Bukti Potong pembetulan',
       ),
-    onSuccess: reload,
+    onSettled: reload,
   });
 }
 
@@ -116,6 +119,6 @@ export function useCancelWithholdingReceipt() {
         }),
         'batalkan penerimaan Bukti Potong',
       ),
-    onSuccess: reload,
+    onSettled: reload,
   });
 }

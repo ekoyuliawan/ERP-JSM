@@ -649,7 +649,7 @@ describe('Bukti Potong', () => {
       refusal('cancel', 'semua Bukti Potong harus Diterima'),
     );
     await screen.findByText(text.total(2));
-    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
     await askByKeyboard(user, screen.getByRole('button', { name: text.cancelReceipt }));
     await approveByKeyboard(user);
 
@@ -666,7 +666,7 @@ describe('Bukti Potong', () => {
     server.use(refusal('cancel', 'semua Bukti Potong harus Diterima'));
     await screen.findByText(text.total(2));
 
-    await user.click(within(row('INV/2026/03/0001')).getByRole('checkbox'));
+    await user.click(within(row('INV/2026/02/0009')).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: text.cancelReceipt }));
     const confirm = await screen.findByRole('tooltip');
     await user.click(within(confirm).getByRole('button', { name: text.cancelReceipt }));
@@ -675,6 +675,146 @@ describe('Bukti Potong', () => {
     // The reason holds the focus, though the confirmation first gave it back to its button.
     await expectFocusedMessage('semua Bukti Potong harus Diterima');
   });
+
+  it('hanya membatalkan penerimaan bila semua yang dicentang Diterima', async () => {
+    const { user } = await openAs(admin, [first, waiting, received]);
+    await screen.findByText(text.total(3));
+    const tick = (invoice: string) => user.click(within(row(invoice)).getByRole('checkbox'));
+    const cancelButton = () => screen.getByRole('button', { name: text.cancelReceipt });
+
+    await tick('INV/2026/03/0001');
+    expect(cancelButton()).toBeDisabled();
+    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
+
+    await tick('INV/2026/02/0009');
+    expect(cancelButton()).toBeDisabled();
+    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+
+    await tick('INV/2026/03/0001');
+    expect(cancelButton()).toBeEnabled();
+    expect(screen.queryByText(text.mixedState)).not.toBeInTheDocument();
+
+    await tick('INV/2026/03/0005');
+    expect(cancelButton()).toBeDisabled();
+    expect(screen.getByText(text.mixedState)).toBeInTheDocument();
+  });
+
+  /** The three writes of the page, each with the Bukti Potong it takes and what the User does. */
+  const writes = [
+    { kind: 'catat', path: 'receive', item: first, button: text.receive, status: 'PENDING' },
+    {
+      kind: 'pembetulan',
+      path: 'receive-correction',
+      item: waiting,
+      button: text.receiveCorrection,
+      status: 'CORRECTION_PENDING',
+    },
+    {
+      kind: 'batalkan',
+      path: 'cancel-receipt',
+      item: received,
+      button: text.cancelReceipt,
+      status: 'RECEIVED',
+    },
+  ] as const;
+
+  async function send(user: UserEvent, { kind, item, button }: (typeof writes)[number]) {
+    await user.click(within(row(item.invoice.number)).getByRole('checkbox'));
+    await user.click(screen.getByRole('button', { name: button }));
+    if (kind === 'batalkan') {
+      const confirm = await screen.findByRole('tooltip');
+      await user.click(within(confirm).getByRole('button', { name: button }));
+      return;
+    }
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(text.numberFieldLabel), 'BP-9');
+    await user.click(dialog.getByRole('button', { name: text.submit }));
+  }
+
+  it.each(writes)('memuat ulang daftar sesudah server menolak $kind', async (write) => {
+    const { user, served } = await openAs(admin, [write.item]);
+    server.use(
+      http.post(`/api/v1/withholding-certificates/${write.path}`, ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'certificate_ids', message: 'Bukti Potong sudah berubah' }],
+        }),
+      ),
+    );
+    await screen.findByText(text.total(1));
+    const asked = served.lists.length;
+
+    await send(user, write);
+
+    await waitFor(() => {
+      expect(served.lists.length).toBeGreaterThan(asked);
+    });
+  });
+
+  it('mempertahankan pilihan dialog yang terbuka saat muat ulang mengeluarkan barisnya', async () => {
+    const { user, served } = await openAs(admin, [first, second]);
+    let refused = false;
+    server.use(
+      http.get('/api/v1/withholding-certificates', ({ request, response }) => {
+        served.lists.push(new URL(request.url).searchParams);
+        const items = refused ? [second] : [first, second];
+        return response(200).json({
+          items,
+          total: items.length,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+      http.post('/api/v1/withholding-certificates/receive', ({ response }) => {
+        refused = true;
+        return response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'certificate_ids', message: 'Bukti Potong sudah berubah' }],
+        });
+      }),
+    );
+    await screen.findByText(text.total(2));
+
+    await send(user, writes[0]);
+
+    await screen.findByText(text.total(1));
+    const dialog = within(screen.getByRole('dialog', { name: text.receiveTitle }));
+    expect(dialog.getByText(text.receiveIntro(1))).toBeInTheDocument();
+  });
+
+  it.each(writes)(
+    'mundur satu halaman saat $kind mengosongkan halaman terakhir dari saringan status',
+    async (write) => {
+      const { served, handlers } = serve([write.item]);
+      const written = () =>
+        served.received.length + served.corrected.length + served.cancelled.length;
+      server.use(signedInAs(admin), ...handlers);
+      server.use(
+        http.get('/api/v1/withholding-certificates', ({ request, response }) => {
+          served.lists.push(new URL(request.url).searchParams);
+          return response(200).json({
+            items: written() === 0 ? [write.item] : [],
+            total: written() === 0 ? 51 : 50,
+            currency: { code: 'IDR', minor_unit: 2 },
+          });
+        }),
+      );
+      const user = userEvent.setup();
+      renderApp(`/sales/withholding-certificates?status=${write.status}&page=2`);
+      await screen.findByText(text.total(51));
+
+      await send(user, write);
+
+      await waitFor(() => {
+        expect(served.lists.at(-1)?.get('page')).toBe('1');
+      });
+    },
+  );
 
   it('hanya menampilkan daftar kepada pembaca tanpa izin ubah: tanpa pilihan dan aksi', async () => {
     await openAs(withholdingCertificateReader);

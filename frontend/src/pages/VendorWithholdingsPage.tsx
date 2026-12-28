@@ -31,6 +31,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { emptiesLastPage } from '../lib/pagination';
 import { can } from '../lib/permissions';
 import { sourceDocuments } from '../lib/sourceDocuments';
 import {
@@ -190,8 +191,12 @@ function VendorWithholdings() {
   };
   // Rows recorded or cancelled leave a filter by state; a last page they empty is stepped back from.
   const stepBack = (changed: number) => {
-    const before = (search.page - 1) * vendorWithholdingPageSize;
-    if (search.state !== 'all' && search.page > 1 && (query.data?.total ?? 0) - changed <= before) {
+    const shown = {
+      page: search.page,
+      pageSize: vendorWithholdingPageSize,
+      total: query.data?.total ?? 0,
+    };
+    if (search.state !== 'all' && emptiesLastPage(shown, changed)) {
       // Saved, though the dialog that recorded it has not closed yet: nothing to ask about.
       void navigate({
         search: (prev) => ({ ...prev, page: search.page - 1 }),
