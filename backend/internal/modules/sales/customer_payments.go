@@ -131,7 +131,7 @@ type CustomerPaymentPage struct {
 }
 
 // CustomerPaymentFormOptions is what a Customer Payment form may choose: the Base Currency, the
-// active Customers and the active Cash Accounts, ordered by code.
+// Customers that are active or still owe something, and the active Cash Accounts, ordered by code.
 type CustomerPaymentFormOptions struct {
 	Currency     finance.Currency
 	Customers    []CustomerRef

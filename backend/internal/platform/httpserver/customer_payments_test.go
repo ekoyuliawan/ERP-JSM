@@ -382,8 +382,10 @@ func TestAnInactiveCustomerStillOwingAnInvoiceIsOfferedAndItsReceiptPosted(t *te
 	}
 	// The one waiting when it was deactivated posts, and a new one is submitted and posted after.
 	customerPayments.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
-	if posted := w.postedReceipt(t, bank, "2026-03-31", "600000", invoiceAllocation(invoice, "600000")); posted.Status != "POSTED" {
-		t.Errorf("status = %s, want POSTED", posted.Status)
+	// What it pays beyond the invoice is Lebih bayar, as of any Customer.
+	posted := w.postedReceipt(t, bank, "2026-03-31", "700000", invoiceAllocation(invoice, "600000"))
+	if posted.Status != "POSTED" || posted.Overpayment != "100000" {
+		t.Errorf("receipt = %s with Lebih bayar %s, want POSTED with 100000", posted.Status, posted.Overpayment)
 	}
 }
 

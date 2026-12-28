@@ -346,8 +346,12 @@ func TestACustomerRefundIsStillRefusedForADeactivatedCustomer(t *testing.T) {
 	w.deactivateCustomer(t, w.sinar)
 
 	problem := customerRefunds.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t)
+	saved := customerRefunds.create(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-04-05", "1000"))
 
 	if want := []string{"customer_id "}; !slices.Equal(problem.fields, want) {
 		t.Errorf("fields = %v, want %v", problem.fields, want)
+	}
+	if got, want := saved.invalidFields(t), []string{"customer_id"}; !slices.Equal(got, want) {
+		t.Errorf("fields of a new draft = %v, want %v", got, want)
 	}
 }
