@@ -1454,3 +1454,32 @@ describe('Potong uang muka di Form Faktur Penjualan', () => {
     expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
   });
 });
+
+describe('Form Faktur Penjualan: pesan atas isian yang diisi form', () => {
+  it('menghilangkan pesan penolakan atas Kode Pajak begitu Barang/Jasa lain mengisinya', async () => {
+    const message = 'Kode Pajak tidak aktif';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) =>
+        response(422).json(
+          rejected([{ field: 'lines.0.tax_code_id', code: 'VALIDATION_FAILED', message }]),
+        ),
+      ),
+    );
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel(sinar.code, sinar.name));
+    const item = shared.inLine(text.itemLabel, 1);
+    await choose(user, item, shared.refLabel(jasa.code, jasa.name));
+    await user.type(field(text.quantityLabel, 1), '1');
+    await user.type(field(text.unitPriceLabel, 1), '1000');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    expect(await screen.findByText(message)).toBeInTheDocument();
+
+    await choose(user, item, shared.refLabel(reimb.code, reimb.name));
+
+    await waitFor(() => {
+      expect(screen.queryByText(message)).not.toBeInTheDocument();
+    });
+  });
+});

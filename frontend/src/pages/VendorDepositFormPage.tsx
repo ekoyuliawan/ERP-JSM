@@ -33,6 +33,7 @@ import {
   taxControl,
 } from '../lib/billForm';
 import { documentTotals } from '../lib/lineTax';
+import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
 import { vendorDeposits } from '../lib/sourceDocuments';
@@ -53,11 +54,10 @@ type PartProps = DocumentPartProps<VendorDeposit, VendorDepositFormOptions, Vend
 
 /** The taxes of the one value as the shared tax helpers see them. */
 function taxedDeposit(form: UseFormReturn<VendorDepositValues>): TaxedForm {
-  const change = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
   return {
     line: () => depositLine(form.getValues()),
     clear: (field) => {
-      form.setValue(field, null, change);
+      fillValue(form, field, null);
     },
     setBasis: (value) => {
       form.setValue('tax_basis', value);

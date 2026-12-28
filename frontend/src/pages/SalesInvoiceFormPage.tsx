@@ -34,7 +34,7 @@ import type {
   Currency,
 } from '../lib/api/client';
 import { today } from '../lib/dates';
-import { lineAt, linePath } from '../lib/documentForm';
+import { fillValue, lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, subtractAmounts, sumAmounts } from '../lib/money';
@@ -199,9 +199,7 @@ function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
             shouldDirty: true,
             shouldValidate: true,
           });
-          setValue(linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '', {
-            shouldDirty: true,
-          });
+          fillValue(form, linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '');
         }
       }}
     />

@@ -1,4 +1,4 @@
-import type { Control, FieldValues } from 'react-hook-form';
+import type { Control, FieldValues, Path, PathValue, UseFormReturn } from 'react-hook-form';
 import { z } from 'zod';
 
 import type { Currency, JournalSide } from './api/client';
@@ -7,6 +7,36 @@ import { messages } from './messages';
 import { decimalPlaces, isPositive, parseAmount } from './money';
 
 const text = messages.documentForm;
+
+/**
+ * Puts on a field a value the form worked out rather than one the User typed. A message already on
+ * the field, such as "wajib diisi", is checked again against the value, as is every field filled
+ * after a save was tried; a field not yet complained about is not complained about now.
+ */
+export function fillValue<Values extends FieldValues, Name extends Path<Values>>(
+  { setValue, getFieldState, formState }: UseFormReturn<Values>,
+  name: Name,
+  value: PathValue<Values, Name>,
+): void {
+  setValue(name, value, {
+    shouldDirty: true,
+    shouldValidate: formState.isSubmitted || getFieldState(name).invalid,
+  });
+}
+
+/**
+ * Empties lines that no longer belong, such as another Pelanggan's invoices, with the messages on
+ * them: a line added later is not the one that was complained about.
+ */
+export function emptyLines<Values extends LinedValues>({
+  setValue,
+  clearErrors,
+}: UseFormReturn<Values>): void {
+  // Every LinedValues has `lines`, which the type of a path does not say of a type parameter.
+  const lines = 'lines' as Path<Values>;
+  setValue(lines, [] as PathValue<Values, Path<Values>>, { shouldDirty: true });
+  clearErrors(lines);
+}
 
 /** The form values of every document with lines, whatever else it holds. */
 export interface LinedValues extends FieldValues {

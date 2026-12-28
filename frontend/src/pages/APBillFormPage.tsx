@@ -44,7 +44,7 @@ import {
   withTypedTaxes,
   taxControl,
 } from '../lib/billForm';
-import { lineAt, linePath } from '../lib/documentForm';
+import { fillValue, lineAt, linePath } from '../lib/documentForm';
 import { documentTotals } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, parseAmount, subtractAmounts, sumAmounts } from '../lib/money';
@@ -58,11 +58,10 @@ type PartProps = DocumentPartProps<APBill, APBillFormOptions, APBillValues>;
 
 /** The taxes of line `index` as the shared tax helpers see them. */
 function taxedLine(form: UseFormReturn<APBillValues>, index: number): TaxedForm {
-  const change = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
   return {
     line: () => form.getValues(lineAt(index)),
     clear: (field) => {
-      form.setValue(linePath(index, field), null, change);
+      fillValue(form, linePath(index, field), null);
     },
     setBasis: (value) => {
       form.setValue(linePath(index, 'tax_basis'), value);
