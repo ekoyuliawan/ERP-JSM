@@ -1,4 +1,4 @@
-// What the five reports share (#284): a title that stays, a failed load that offers Coba lagi,
+// What the six reports share (#284): a title that stays, a failed load that offers Coba lagi,
 // and no table claiming there is nothing where nothing was asked.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -77,6 +77,23 @@ const reports: Report[] = [
         fiscal_year_start: '2026-01-01',
         has_unmapped: false,
         rows: [statementRow],
+      }),
+    ),
+    loaded: statementRow.label,
+  },
+  {
+    name: 'Laporan Arus Kas',
+    path: '/finance/cash-flow?date_from=2026-01-01&date_to=2026-03-31',
+    title: text.cashFlowTitle,
+    fails: http.get('/api/v1/reports/cash-flow', ({ response }) => response.untyped(serverError())),
+    loads: http.get('/api/v1/reports/cash-flow', ({ response }) =>
+      response(200).json({
+        currency: idr,
+        date_from: '2026-01-01',
+        date_to: '2026-03-31',
+        comparative: null,
+        has_unmapped: false,
+        rows: [{ ...statementRow, kind: 'SUBTOTAL' }],
       }),
     ),
     loaded: statementRow.label,

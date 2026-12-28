@@ -140,6 +140,27 @@ export function profitAndLossQuery(
   return query;
 }
 
+export const cashFlowSearchSchema = trialBalanceSearchSchema.extend({
+  compare: z.boolean().default(false).catch(false),
+});
+
+export type CashFlowSearch = z.infer<typeof cashFlowSearchSchema>;
+
+export const cashFlowSearchDefaults: CashFlowSearch = {
+  ...trialBalanceSearchDefaults,
+  compare: false,
+};
+
+export type CashFlowQuery = operations['getCashFlow']['parameters']['query'];
+
+export function cashFlowQuery(search: CashFlowSearch, range: ReportRange): CashFlowQuery {
+  const query: CashFlowQuery = { ...range };
+  if (search.compare) {
+    query.compare = true;
+  }
+  return query;
+}
+
 /** The date of a report as of a day: the one in the URL, or else today in the User's own calendar. */
 function asOfOrToday(asOf: string, today: Date): string {
   return asOf === '' ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate()) : asOf;

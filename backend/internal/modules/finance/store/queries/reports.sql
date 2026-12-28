@@ -138,3 +138,49 @@ WHERE l.account_id = @account_id
              sqlc.narg(after_journal_entry_id)::uuid, sqlc.narg(after_line_no)::integer))
 ORDER BY e.entry_date, e.created_at, e.id, l.line_no
 LIMIT sqlc.arg(batch_size)::integer;
+
+-- name: CashFlowTotals :many
+-- The Laporan Arus Kas by the direct method: only Journal Entries with a line on a cash Account
+-- are read, and of those only the other lines. What each brought in is its Kredit less its Debit,
+-- so the lines of one entry always add up to the change in its cash. Per counterpart Account,
+-- source type and whether the entry has a line on the opening balance Account, in the range and in
+-- the comparative range, which is zero when there is none.
+WITH cash_entries AS (
+    SELECT e.id, e.entry_date, e.source_type,
+           EXISTS (SELECT 1 FROM fin_journal_entry_lines o
+                   WHERE o.journal_entry_id = e.id
+                     AND o.account_id = sqlc.narg(opening_account_id)::uuid) AS has_opening_line
+    FROM fin_journal_entries e
+    WHERE (e.entry_date BETWEEN @date_from AND @date_to
+           OR e.entry_date BETWEEN sqlc.narg(compare_from) AND sqlc.narg(compare_to))
+      AND EXISTS (SELECT 1
+                  FROM fin_journal_entry_lines c
+                  JOIN fin_accounts ca ON ca.id = c.account_id
+                  WHERE c.journal_entry_id = e.id AND ca.report_line = @cash_line::text)
+)
+SELECT a.id, a.code, a.name, a.report_line, e.source_type, e.has_opening_line,
+       coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date BETWEEN @date_from AND @date_to), 0)::numeric AS current,
+       coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date BETWEEN sqlc.narg(compare_from) AND sqlc.narg(compare_to)), 0)::numeric AS comparative
+FROM cash_entries e
+JOIN fin_journal_entry_lines l ON l.journal_entry_id = e.id
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE a.report_line IS DISTINCT FROM @cash_line::text
+GROUP BY a.id, e.source_type, e.has_opening_line;
+
+-- name: CashBalances :one
+-- The cash Accounts' balance before and at the end of the range, and of the comparative range.
+SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date < @date_from), 0)::numeric AS opening,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date <= @date_to), 0)::numeric AS closing,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date < sqlc.narg(compare_from)), 0)::numeric AS compare_opening,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date <= sqlc.narg(compare_to)), 0)::numeric AS compare_closing
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE a.report_line = @cash_line::text
+  AND e.entry_date <= @date_to;

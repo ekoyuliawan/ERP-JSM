@@ -212,6 +212,50 @@ func (s *Server) GetBalanceSheet(ctx context.Context, request gen.GetBalanceShee
 	return response, nil
 }
 
+func (s *Server) GetCashFlow(ctx context.Context, request gen.GetCashFlowRequestObject) (gen.GetCashFlowResponseObject, error) {
+	params := request.Params
+	report, err := s.finance.CashFlow(ctx, finance.CashFlowFilter{
+		Range:   finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
+		Compare: requested(params.Compare),
+	})
+	if err != nil {
+		return nil, err
+	}
+	// The comparative figure is reported only when there is a comparative range.
+	comparative := func(a finance.ReportAmounts) *decimal.Decimal {
+		if report.Comparative == nil {
+			return nil
+		}
+		return &a.Comparative
+	}
+	rows := make([]gen.CashFlowRow, 0, len(report.Rows))
+	for _, r := range report.Rows {
+		row := gen.CashFlowRow{
+			Kind: gen.CashFlowRowKind(r.Kind), Code: r.Code, Label: r.Label,
+			Accounts: toReportAccounts(r.Accounts, comparative),
+		}
+		// A heading carries no figures.
+		if r.Kind != finance.CashFlowHeading {
+			row.Amount, row.ComparativeAmount = &r.Amount, comparative(r.ReportAmounts)
+		}
+		rows = append(rows, row)
+	}
+	response := gen.GetCashFlow200JSONResponse{
+		Currency:    toCurrency(report.Currency),
+		DateFrom:    openapi_types.Date{Time: report.Range.From},
+		DateTo:      openapi_types.Date{Time: report.Range.To},
+		HasUnmapped: report.HasUnmapped,
+		Rows:        rows,
+	}
+	if report.Comparative != nil {
+		response.Comparative = &gen.ReportRange{
+			DateFrom: openapi_types.Date{Time: report.Comparative.From},
+			DateTo:   openapi_types.Date{Time: report.Comparative.To},
+		}
+	}
+	return response, nil
+}
+
 // requested reads an optional boolean query parameter, false when absent.
 func requested(flag *bool) bool {
 	return flag != nil && *flag
