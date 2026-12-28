@@ -11,7 +11,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { messages } from '../lib/messages';
-import { lineGridTheme } from '../theme';
+import { useLineGridTheme } from '../hooks/useContentTheme';
 import { Amount } from './Amount';
 import { InGrid } from './DocumentFormFields';
 import styles from './LineGrid.module.css';
@@ -41,7 +41,7 @@ export interface LineColumn<Props> {
    * - name: what names the line, from 1200px wide enough for a name, the rest going to the other
    *   column without a width; below that the two share alike.
    * - figure: amounts, narrower below 1200px, on a grid with many of them.
-   * - deduction: a deduction from such an amount, narrower still and wider from 1440px.
+   * - deduction: a deduction from such an amount, narrower still, and wider from 1200 and 1440px.
    */
   holds?: keyof typeof heldWidths;
   /** A function, so a column made for fewer props than a document gives still fits. */
@@ -158,7 +158,7 @@ export function LineGrid<Shared extends object>({
     [Note, shared],
   );
   return (
-    <ConfigProvider theme={lineGridTheme} variant="borderless">
+    <ConfigProvider theme={useLineGridTheme()} variant="borderless">
       <InGrid value>
         <table
           className={styles.grid}

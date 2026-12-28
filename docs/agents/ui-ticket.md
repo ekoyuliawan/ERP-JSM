@@ -17,7 +17,7 @@
   | Beranda | Beranda, Beranda-1366 |
   | Search, help, states, messages | Cari, CariAwal, CariKosong, Bantuan, Keadaan, Umpan |
 
-- **Values**: `frontend/src/theme.ts` once #519 is merged. A measurement no token says is in the board's source beside the pictures, `project/Galeri4B-<board>.dc.html` and `project/galeri-4b.css`: grep the class, read no file whole. Its code is not copied.
+- **Values**: `frontend/src/theme.ts`. A measurement no token says is in the board's source beside the pictures, `project/Galeri4B-<board>.dc.html` and `project/galeri-4b.css`: grep the class, read no file whole. Its code is not copied.
 - **A page without a board** takes its arrangement from the board of its page type.
 - **What a board shows and the application cannot do** (a count, a column, a button with no API) is left out unless the ticket names it, never drawn empty or with made-up data. The words of a board lose to the Label UI of `GLOSSARY.md`.
 - **Behaviour stays**: addresses, shortcuts, confirmations and focus are those of the application, whatever the board shows, unless the ticket changes them.

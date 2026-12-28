@@ -1078,7 +1078,13 @@ const routeTree = rootRoute.addChildren([
 export type AppRouter = ReturnType<typeof createAppRouter>;
 
 export function createAppRouter(queryClient: QueryClient) {
-  return createRouter({ routeTree, context: { queryClient }, defaultPreloadStaleTime: 0 });
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreloadStaleTime: 0,
+    // Beside the rail the page scrolls in its own box, which a new page starts at the top of.
+    scrollToTopSelectors: ['main'],
+  });
 }
 
 declare module '@tanstack/react-router' {

@@ -1,60 +1,117 @@
-/* The graphite frame of every page behind a Session: the menu and the way back up. A page built
-   on Page continues it with its title, reaching back over the padding of .content. */
-.frame {
-  background: var(--ant-color-bg-layout);
-  color: var(--ant-color-text);
+/* Every page behind a Session: the rail at the left, and the bar over the page beside it. */
+.shell {
+  display: flex;
+  flex: 1;
+}
+
+.column {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
 }
 
 .bar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ant-margin-xs) var(--ant-margin);
-  padding: var(--ant-padding-sm) var(--ant-padding-lg);
+  min-height: var(--ant-bar-height);
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
+  background: var(--ant-color-bg-container);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
-.brand {
+.today,
+.period {
+  color: var(--ant-color-text-secondary);
+}
+
+.trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail li + li::before {
+  margin-inline-start: var(--ant-margin-xs);
+  color: var(--ant-color-text-secondary);
+  content: '/' / '';
+}
+
+/* Its name starts where the page's text does; the room around it is for the mouse. */
+.trail li:first-child {
+  margin-inline-start: calc(-1 * var(--ant-padding-xs));
+}
+
+.trail .crumb {
   display: inline-flex;
   align-items: center;
   gap: var(--ant-margin-xs);
-  font-family: var(--ant-font-family-heading);
-  font-size: var(--ant-font-size-heading-5);
-  font-weight: var(--ant-font-weight-section-title);
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  background: transparent;
+  border: 0;
+  border-radius: var(--ant-border-radius);
+  color: var(--ant-color-text);
+  font: inherit;
+  font-weight: var(--ant-font-weight-medium);
 }
 
-.mark {
-  color: var(--ant-color-frame-accent);
+.trail button.crumb {
+  cursor: pointer;
+}
+
+.trail :is(a, button).crumb:hover {
+  background: var(--ant-color-bg-layout);
+}
+
+.trail :is(a, button).crumb:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
 }
 
 .tools {
   margin-inline-start: auto;
 }
 
-/* The search looks like the field it opens: a raised box with its words at one end and its keys at
-   the other. */
-.tools .search {
-  background: var(--ant-color-bg-container);
-  color: var(--ant-color-text-secondary);
-  font-weight: inherit;
+.period {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+  margin-inline-end: var(--ant-margin-xs);
+  font-size: var(--ant-font-size-sm);
+  white-space: nowrap;
 }
 
-.searchRest {
-  display: none;
+/* The search looks like the isian it opens, its words at one end and its keys at the other. */
+.tools .search {
+  color: var(--ant-color-text-secondary);
+  font-weight: inherit;
 }
 
 .searchKeys {
   margin-inline-start: auto;
 }
 
-/* AntD sets the keys in its code font. */
-.searchKeys kbd {
-  font-family: inherit;
+.tools .user {
+  padding-inline: var(--ant-padding-xxs);
 }
 
-.tools .initial {
-  background: var(--ant-color-frame-accent);
-  color: var(--ant-color-bg-layout);
+.tools .initials {
+  flex: none;
+  background: var(--ant-color-primary);
+  font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-strong);
+}
+
+.userName {
+  display: none;
+  max-width: var(--ant-account-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A name or email with no space turns to the next line instead of widening the menu. */
@@ -66,139 +123,6 @@
 .accountName {
   color: var(--ant-color-text);
   font-weight: var(--ant-font-weight-strong);
-}
-
-.caret {
-  font-size: var(--ant-font-size-sm);
-}
-
-.menu {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ant-margin-xxs);
-}
-
-/* The same entries, one above the other, behind the button. */
-.drawerMenu {
-  composes: menu;
-  flex-direction: column;
-  flex-wrap: nowrap;
-  align-items: stretch;
-}
-
-.module {
-  position: relative;
-}
-
-.menu .tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ant-margin-xxs);
-  padding: var(--ant-padding-xs);
-  background: transparent;
-  border: 0;
-  border-radius: var(--ant-border-radius);
-  color: var(--ant-color-text-secondary);
-  font: inherit;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.menu .tab:hover {
-  background: var(--ant-color-bg-container);
-}
-
-/* Behind the button, Beranda and the titles start where the pages' names do. */
-.drawerMenu .tab,
-.drawerMenu .groupTitle,
-.drawerMenu .moduleTitle {
-  padding-inline: var(--ant-padding-xs);
-}
-
-/* Brass marks the module and page open now. */
-.menu .tab[aria-current] {
-  color: var(--ant-color-frame-accent);
-}
-
-.menu .tab:focus-visible,
-.page:focus-visible {
-  outline: var(--ant-line-width-focus) solid var(--ant-color-frame-accent);
-}
-
-.panel {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  z-index: var(--ant-z-index-popup-base);
-  width: max-content;
-  margin-top: var(--ant-margin-xxs);
-  padding: var(--ant-padding);
-  background: var(--ant-color-bg-elevated);
-  border-radius: var(--ant-border-radius-lg);
-  box-shadow: var(--ant-box-shadow-secondary);
-  animation: fade var(--ant-motion-duration-mid) ease;
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
-
-.groups {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--ant-margin-lg);
-}
-
-.groupTitle,
-.moduleTitle {
-  margin: 0 0 var(--ant-margin-xxs);
-  color: var(--ant-color-text-secondary);
-  font-size: var(--ant-font-size-sm);
-}
-
-.moduleTitle {
-  margin-top: var(--ant-margin);
-}
-
-.moduleTitle[aria-current] {
-  color: var(--ant-color-frame-accent);
-}
-
-.pages {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.entry {
-  display: flex;
-  align-items: center;
-  gap: var(--ant-margin-sm);
-}
-
-.pages .page {
-  flex: 1;
-  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
-  border-radius: var(--ant-border-radius-sm);
-  color: var(--ant-color-text);
-  white-space: nowrap;
-}
-
-.pages .page:hover {
-  background: var(--ant-color-border-secondary);
-}
-
-.pages .page[aria-current] {
-  color: var(--ant-color-frame-accent);
-  font-weight: var(--ant-font-weight-strong);
-}
-
-.crumbs {
-  padding: 0 var(--ant-padding-lg) var(--ant-padding-sm);
 }
 
 /* Off the top of the screen until the keyboard reaches it. */
@@ -217,42 +141,63 @@
 }
 
 .content {
-  padding: var(--ant-padding-lg);
+  display: flex;
+  flex-direction: column;
   outline: none;
 }
 
-/* A page on Page lays its content straight on paper, to the edges of the window. */
-.content:has([data-sheet]) {
+.page {
+  flex: 1 0 auto;
+  padding: var(--ant-page-gap) var(--ant-page-padding);
+}
+
+/* A page on Page lays its content straight on paper, to its edges. */
+.page:has([data-sheet]) {
   background: var(--ant-color-bg-container);
 }
 
 /* A form's bar stands at the foot of the window (FormBar), so nothing is kept below it. */
-.content:has([data-stage]) {
+.page:has([data-stage]) {
   display: flex;
   flex-direction: column;
   padding-bottom: 0;
 }
 
-/* The search is written out, as wide as its field, only where the menu leaves room for it. */
-@media (min-width: 1360px) {
+@media (min-width: 1024px) {
   .tools .search {
-    width: var(--ant-search-width);
     justify-content: flex-start;
-  }
-
-  .searchRest {
-    display: inline;
+    width: var(--ant-search-width);
   }
 }
 
 @media (min-width: 1200px) {
-  .menu .tab {
-    padding-inline: var(--ant-padding-sm);
+  .userName {
+    display: block;
+  }
+}
+
+/* Beside the rail only the page scrolls, under the bar. Paper takes all of it. */
+@media screen and (min-width: 1024px) {
+  .shell {
+    display: grid;
+    flex: none;
+    grid-template: minmax(0, 1fr) / var(--ant-rail-width) minmax(0, 1fr);
+    height: 100vh;
   }
 
-  .bar,
-  .crumbs,
+  .column {
+    grid-column: 2;
+    min-height: 0;
+  }
+
   .content {
-    padding-inline: var(--ant-page-padding);
+    min-height: 0;
+    overflow: auto;
+  }
+}
+
+@media print {
+  .bar {
+    display: none;
   }
 }

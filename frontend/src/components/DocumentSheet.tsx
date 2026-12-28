@@ -1,11 +1,10 @@
-import { ConfigProvider, Flex, theme } from 'antd';
+import { Flex, theme } from 'antd';
 import { type ReactNode, type Ref, useId } from 'react';
 
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { StickyOffsetContext, useStickyHead } from '../hooks/useStickyHead';
 import type { DocumentStatus } from '../lib/api/client';
 import { formatAmount } from '../lib/money';
-import { frameTheme } from '../theme';
 import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
 
@@ -69,8 +68,8 @@ interface DocumentSheetProps {
 const narrow = '(max-width: 1023.98px)';
 
 /**
- * The arrangement of a Source Document's detail (#262): a head in the frame that stays at the top
- * with the number, status, figures, and actions, a sheet of paper, and a column beside it.
+ * The arrangement of a Source Document's detail (#262): a head that stays at the top with
+ * the number, status, figures, and actions, a sheet of paper, and a column beside it.
  */
 export function DocumentSheet({
   title,
@@ -89,36 +88,33 @@ export function DocumentSheet({
   const shown = figures.filter((figure) => figure !== undefined);
   return (
     <StickyOffsetContext value={height}>
-      <ConfigProvider theme={frameTheme}>
-        {/* An AntD component, or the frame's colours would not reach the head. */}
-        <Flex vertical component="header" ref={head} rootClassName={styles.head ?? ''}>
-          <div className={styles.top}>
-            <div className={styles.name}>
-              <Flex wrap align="center" gap="middle">
-                <h1
-                  ref={titleRef}
-                  tabIndex={titleRef === undefined ? undefined : -1}
-                  className={styles.title}
-                >
-                  {title}
-                </h1>
-                {standing}
-              </Flex>
-              {party !== undefined && <div className={styles.party}>{party}</div>}
-            </div>
-            <Flex wrap gap="small" className={styles.actions ?? ''}>
-              {actions}
+      <header ref={head} className={styles.head}>
+        <div className={styles.top}>
+          <div className={styles.name}>
+            <Flex wrap align="center" gap="middle">
+              <h1
+                ref={titleRef}
+                tabIndex={titleRef === undefined ? undefined : -1}
+                className={styles.title}
+              >
+                {title}
+              </h1>
+              {standing}
             </Flex>
+            {party !== undefined && <div className={styles.party}>{party}</div>}
           </div>
-          {shown.length > 0 && (
-            <div className={styles.figures}>
-              {shown.map((figure) => (
-                <Figure key={figure.label} {...figure} />
-              ))}
-            </div>
-          )}
-        </Flex>
-      </ConfigProvider>
+          <Flex wrap gap="small" className={styles.actions ?? ''}>
+            {actions}
+          </Flex>
+        </div>
+        {shown.length > 0 && (
+          <div className={styles.figures}>
+            {shown.map((figure) => (
+              <Figure key={figure.label} {...figure} />
+            ))}
+          </div>
+        )}
+      </header>
       {notices}
       <div className={styles.body}>
         <div className={styles.sheet}>{children}</div>

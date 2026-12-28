@@ -13,5 +13,5 @@
 .paid {
   display: block;
   height: 100%;
-  background: var(--ant-color-frame-accent);
+  background: var(--ant-color-meter);
 }

@@ -1,0 +1,243 @@
+/* The rail: the company, Beranda and the modules, and Pengaturan at the foot. */
+.rail {
+  gap: calc(var(--ant-padding-xxs) / 2);
+  padding: 0 var(--ant-padding-xxs) var(--ant-padding-xs);
+  overflow: hidden auto;
+  background: linear-gradient(var(--ant-color-rail-top), var(--ant-color-rail-foot));
+  scrollbar-width: none;
+}
+
+.rail > a:first-child {
+  align-self: center;
+  margin-block: calc((var(--ant-bar-height) - var(--ant-control-height)) / 2) var(--ant-margin-xs);
+}
+
+.last {
+  margin-top: auto;
+}
+
+.rail .item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 100%;
+  height: var(--ant-rail-item-height);
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--ant-border-radius-lg);
+  color: var(--ant-color-text);
+  font: inherit;
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+  cursor: pointer;
+}
+
+.rail .item:hover,
+.rail .item[aria-expanded='true'] {
+  background: var(--ant-color-rail-hover);
+  color: var(--ant-color-rail-text-active);
+}
+
+.rail .item[aria-current] {
+  background: var(--ant-color-rail-active);
+  color: var(--ant-color-rail-text-active);
+}
+
+.rail > a:focus-visible,
+.rail .item:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-rail-focus);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
+}
+
+/* The icon on its hexagon, one over the other. */
+.symbol {
+  display: grid;
+  place-items: center;
+  width: var(--ant-rail-symbol-size);
+  height: var(--ant-rail-symbol-size);
+}
+
+.symbol > * {
+  grid-area: 1 / 1;
+}
+
+.hexagon {
+  display: none;
+  width: 100%;
+  height: 100%;
+}
+
+.item[aria-current] .hexagon {
+  display: block;
+}
+
+.moduleIcon {
+  z-index: 1;
+}
+
+.home {
+  color: var(--ant-color-module-home);
+}
+
+.sales {
+  color: var(--ant-color-module-sales);
+}
+
+.purchasing {
+  color: var(--ant-color-module-purchasing);
+}
+
+.cash {
+  color: var(--ant-color-module-cash);
+}
+
+.finance {
+  color: var(--ant-color-module-finance);
+}
+
+.reports {
+  color: var(--ant-color-module-reports);
+}
+
+.settings {
+  color: var(--ant-color-module-settings);
+}
+
+/* Over the page, from the rail on, as tall as the window. */
+.panel {
+  position: fixed;
+  inset-block: 0;
+  left: var(--ant-rail-width);
+  z-index: var(--ant-z-index-popup-base);
+  box-sizing: border-box;
+  width: var(--ant-panel-width);
+  padding: 0 var(--ant-padding-xs) var(--ant-padding-sm);
+  overflow: auto;
+  background: var(--ant-color-bg-container);
+  border-right: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  box-shadow: var(--ant-box-shadow-secondary);
+  color: var(--ant-color-text);
+  outline: none;
+  animation: fade var(--ant-motion-duration-fast) ease;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.panelTitle {
+  flex: none;
+  margin: 0;
+  padding-inline: var(--ant-padding-xs);
+  font-size: var(--ant-font-size-lg);
+  font-weight: var(--ant-font-weight-strong);
+  line-height: var(--ant-bar-height);
+}
+
+.panel .close {
+  position: absolute;
+  top: calc((var(--ant-bar-height) - var(--ant-control-height)) / 2);
+  right: var(--ant-padding-xs);
+}
+
+.groupTitle {
+  margin: 0;
+  padding: var(--ant-padding-sm) var(--ant-padding-xs) var(--ant-padding-xxs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+}
+
+.pages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry {
+  display: flex;
+  align-items: center;
+  border-radius: var(--ant-border-radius);
+}
+
+.entry:hover {
+  background: var(--ant-control-item-bg-hover);
+}
+
+.entry:has(> [aria-current]) {
+  background: var(--ant-control-item-bg-active);
+}
+
+/* As tall as an isian, but free to grow with a name that takes two lines. */
+a.page {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: var(--ant-control-height);
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  border-radius: var(--ant-border-radius);
+  color: var(--ant-color-text);
+}
+
+a.page[aria-current] {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.pageIcon {
+  flex: none;
+  color: var(--ant-color-text-secondary);
+}
+
+.page[aria-current] .pageIcon {
+  color: var(--ant-color-primary);
+}
+
+a.page:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
+}
+
+/* The colour of a link: a button's own primary colour is the yellow of the next step. */
+.entry .create {
+  color: var(--ant-color-link);
+}
+
+/* With a mouse, the way to a new document shows with its page; to the touch it always does. */
+@media (hover: hover) {
+  .panel .entry:not(:hover, :focus-within, :has(> [aria-current])) .create {
+    opacity: 0;
+  }
+}
+
+.drawerMenu {
+  display: flex;
+  flex-direction: column;
+}
+
+.moduleTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+  margin: var(--ant-margin-lg) 0 0;
+  padding-inline: var(--ant-padding-xs);
+  font-size: var(--ant-font-size-lg);
+}
+
+.moduleTitle[aria-current] {
+  color: var(--ant-color-primary);
+}
+
+/* Paper has no menu. */
+@media print {
+  .rail {
+    display: none;
+  }
+}

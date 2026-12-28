@@ -1,0 +1,6 @@
+/* The yellow button is told from the page by an edge of its own: AntD draws none around a solid
+   button. */
+.button:global(.ant-btn-color-primary.ant-btn-variant-solid):not(:disabled) {
+  border-color: var(--ant-color-primary-edge);
+  font-weight: var(--ant-font-weight-strong);
+}

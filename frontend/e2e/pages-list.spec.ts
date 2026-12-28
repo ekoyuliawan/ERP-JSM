@@ -5,7 +5,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
-import { clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
+import {
+  clippedText,
+  onScreen,
+  openAt,
+  pageOverflow,
+  widths,
+  wcag,
+  scrolledDown,
+} from './browser.ts';
 import { longName, posted } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
@@ -64,7 +72,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
           await total.scrollIntoViewIfNeeded();
           await expect(total).toBeInViewport({ ratio: 0.99 });
         }
-        expect(await page.evaluate(() => window.scrollX)).toBe(0);
+        expect(await page.getByRole('main').evaluate((main) => main.scrollLeft)).toBe(0);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       });
     }
@@ -96,7 +104,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
 
       // The page is scrolled to the last line, and the head has not left it.
       await expect(last).toBeInViewport();
-      expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+      expect(await scrolledDown(page)).toBeGreaterThan(500);
       for (const name of [
         text.differenceLabel,
         text.statementBalanceLabel,
@@ -122,7 +130,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   }
 });
 
-// The list of a Source Document: its title and Buat in the frame, then its filters and table on
+// The list of a Source Document: its title and Buat on the canvas, then its filters and table on
 // a sheet. Faktur Penjualan stands for all nine, which one module draws.
 test.describe('daftar dokumen', () => {
   const create = (page: Page) => page.getByRole('link', { name: messages.salesInvoices.create });
@@ -337,27 +345,27 @@ test.describe('daftar dokumen', () => {
     }
   });
 
-  for (const [width, margin] of [
-    [1440, 40],
-    [1199, 24],
-  ] as const) {
+  // The rail stands at the left of the page.
+  const rail = 80;
+  const margin = 16;
+  for (const width of [1440, 1199]) {
     test(`filter dan tabel di atas kertas selebar halaman, berpinggir ${String(margin)}px pada ${String(width)}px`, async ({
       page,
     }) => {
       await openList(page, width);
-      const content = page.getByRole('main');
+      const paper = page.locator('main > *');
       const head = page.getByRole('columnheader').first();
 
-      await expect(content).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      // The strong rule over the column heads runs from one side of the window to the other.
-      await expect(head).toHaveCSS('border-top', '1px solid rgb(143, 137, 130)');
+      await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      // The strong rule over the column heads runs from one side of the page to the other.
+      await expect(head).toHaveCSS('border-top', '1px solid rgb(133, 123, 149)');
       const { x, width: across } = await box(page.getByRole('table'));
-      expect([x, x + across]).toEqual([0, width]);
+      expect([x, x + across]).toEqual([rail, width]);
       const title = await box(page.getByRole('heading', { level: 1 }));
       const firstFilter = await box(
         page.locator('form').getByText(messages.salesInvoices.customerLabel, { exact: true }),
       );
-      expect([title.x, firstFilter.x]).toEqual([margin, margin]);
+      expect([title.x, firstFilter.x]).toEqual([rail + margin, rail + margin]);
       // The first column's words start where the title does.
       await expect(head).toHaveText(
         messages.sourceDocument(messages.salesInvoices.title).codeLabel,
@@ -408,8 +416,8 @@ test.describe('daftar dokumen', () => {
     }
   });
 
-  /** The bottom border of the box that holds both ends of a range, found from its `from`. */
-  const rangeLine = (from: Locator, toLabel: string) =>
+  /** The edge of the box that holds both ends of a range, found from its `from`. */
+  const rangeEdge = (from: Locator, toLabel: string) =>
     from.evaluate((input, label) => {
       let held = input.parentElement;
       while (held !== null && held.querySelector(`[aria-label="${label}"]`) === null) {
@@ -417,16 +425,16 @@ test.describe('daftar dokumen', () => {
       }
       return held === null
         ? ''
-        : `${getComputedStyle(held).borderBottomWidth} ${getComputedStyle(held).borderBottomColor}`;
+        : `${getComputedStyle(held).borderWidth} ${getComputedStyle(held).borderColor}`;
     }, toLabel);
 
-  test('rentang tanggal satu isian dengan satu garis bawah', async ({ page }) => {
+  test('rentang tanggal satu isian dengan satu garis tepi', async ({ page }) => {
     await openList(page, 1440);
     const text = messages.salesInvoices;
     const from = page.getByLabel(text.invoiceDateFromLabel);
     const to = page.getByLabel(text.invoiceDateToLabel);
 
-    expect(await rangeLine(from, text.invoiceDateToLabel)).toBe('1px rgb(143, 137, 130)');
+    expect(await rangeEdge(from, text.invoiceDateToLabel)).toBe('1px rgb(133, 123, 149)');
     for (const input of [from, to]) {
       const own = await input.evaluate((el) => {
         const picker = el.closest('.ant-picker');
@@ -459,7 +467,7 @@ test.describe('daftar dokumen', () => {
     expect(rows).toBeLessThan(2.5);
     // It does not push aside what stands after the range.
     expect((await box(due)).x).toBe(before.x);
-    expect(await rangeLine(from, text.invoiceDateToLabel)).toBe('1px rgb(163, 42, 33)');
+    expect(await rangeEdge(from, text.invoiceDateToLabel)).toBe('1px rgb(179, 38, 30)');
     await expect(from).toHaveAttribute('aria-invalid', 'true');
     await expect(from).toHaveAccessibleDescription(messages.date.unreadable);
   });
@@ -477,18 +485,18 @@ test.describe('daftar dokumen', () => {
   ] as const;
 
   for (const [path, code] of lists) {
-    test(`baris satu baris teks setinggi 44px di ${path}`, async ({ page }) => {
+    test(`baris satu baris teks setinggi 36px di ${path}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openAt(page, path, page.getByRole('link', { name: code }));
 
       const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: code }) });
-      expect(Math.abs((await box(row)).height - 44)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await box(row)).height - 36)).toBeLessThanOrEqual(1);
     });
   }
 
-  test('status berupa ikon dan teks berwarna, dan dokumen Dibatalkan redup', async ({ page }) => {
+  test('status berupa ikon berwarna dan teks, dan dokumen Dibatalkan redup', async ({ page }) => {
     await openList(page, 1440);
-    const muted = 'rgb(95, 89, 82)';
+    const muted = 'rgb(91, 82, 105)';
     const row = (name: string) =>
       page.getByRole('row').filter({ has: page.getByRole('link', { name }) });
     const posted = row('INV/2026/03/0003');
@@ -502,7 +510,8 @@ test.describe('daftar dokumen', () => {
     const submitted = row('DRAFT-0002').getByText(messages.documentStatus.SUBMITTED, {
       exact: true,
     });
-    await expect(submitted).toHaveCSS('color', 'rgb(138, 75, 8)');
+    await expect(submitted).toHaveCSS('color', 'rgb(29, 24, 40)');
+    await expect(submitted.locator('svg')).toHaveCSS('color', 'rgb(91, 52, 201)');
 
     await expect(posted.getByRole('link')).toHaveCSS('font-weight', '600');
     await expect(posted.getByText(',00', { exact: true }).first()).toHaveCSS('color', muted);
@@ -511,8 +520,8 @@ test.describe('daftar dokumen', () => {
     await expect(posted.getByRole('deletion')).toHaveCount(0);
   });
 
-  // A list of documents that nobody owes still says Diposting, in its own color.
-  test('status Diposting di daftar berwarna hijau', async ({ page }) => {
+  // A list of documents that nobody owes still says Diposting, its icon in its own color.
+  test('ikon status Diposting di daftar berwarna hijau', async ({ page }) => {
     const [journal] = manualJournals;
     const link = page.getByRole('link', { name: 'JU/2026/03/0001' });
     await openAt(page, '/finance/manual-journals', link, {
@@ -526,7 +535,7 @@ test.describe('daftar dokumen', () => {
       .getByRole('row')
       .filter({ has: link })
       .getByText(messages.documentStatus.POSTED, { exact: true });
-    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
+    await expect(status.locator('svg')).toHaveCSS('color', 'rgb(19, 113, 61)');
   });
 
   test('status di detail juga tanpa latar', async ({ page }) => {

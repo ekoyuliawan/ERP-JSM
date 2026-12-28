@@ -5,6 +5,13 @@ export const monthNames = Array.from({ length: 12 }, (_, i) =>
   monthFormat.format(Date.UTC(2000, i, 1)),
 );
 
+const shortMonthFormat = new Intl.DateTimeFormat('id-ID', { month: 'short', timeZone: 'UTC' });
+
+/** The month of an API date in short, e.g. "Des 2026". */
+export function shortMonthYear(date: string): string {
+  return `${shortMonthFormat.format(new Date(date))} ${date.slice(0, 4)}`;
+}
+
 /** Months as Select options, valued 1 (Januari) to 12 (Desember) like the API. */
 export const monthOptions = monthNames.map((label, i) => ({ label, value: i + 1 }));
 

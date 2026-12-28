@@ -1,10 +1,9 @@
-/* The head continues the frame above: it reaches back over the padding AppShell gives the
-   content, as a page's title does (Page.module.css). */
+/* The head stands on the canvas, to the edges of the page, as a page's title does (Page.module.css). */
 .head {
-  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-lg);
-  padding: var(--ant-padding-xs) var(--ant-padding-lg) var(--ant-padding);
+  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
   background: var(--ant-color-bg-layout);
-  color: var(--ant-color-text);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
 .top {
@@ -65,20 +64,19 @@
 }
 
 .figureValue {
-  font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-figure-minor);
-  font-weight: var(--ant-font-weight-figure-minor);
+  font-weight: var(--ant-font-weight-strong);
   overflow-wrap: anywhere;
 }
 
 .leadFigure .figureValue {
   font-size: var(--ant-font-size-figure);
-  font-weight: var(--ant-font-weight-page-title);
+  font-weight: var(--ant-font-weight-strong);
   letter-spacing: var(--ant-letter-spacing-title);
 }
 
 .figureValue.wrong {
-  color: var(--ant-color-frame-error);
+  color: var(--ant-color-error);
 }
 
 .figureNote {
@@ -88,13 +86,13 @@
 .body {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--ant-margin-lg);
+  gap: var(--ant-page-gap);
   align-items: start;
 }
 
 .sheet {
   min-width: 0;
-  padding: var(--ant-padding-lg);
+  padding: var(--ant-page-padding);
   background: var(--ant-color-bg-container);
   border: var(--ant-line-width) solid var(--ant-color-border-secondary);
   border-radius: var(--ant-border-radius-lg);
@@ -104,7 +102,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--ant-margin-lg);
+  gap: var(--ant-page-gap);
 }
 
 @media (min-width: 1024px) {
@@ -116,11 +114,6 @@
 }
 
 @media (min-width: 1200px) {
-  .head {
-    margin-inline: calc(-1 * var(--ant-page-padding));
-    padding-inline: var(--ant-page-padding);
-  }
-
   .body {
     grid-template-columns: minmax(0, 1fr) var(--ant-side-column-width);
   }

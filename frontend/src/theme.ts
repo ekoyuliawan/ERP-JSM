@@ -1,292 +1,360 @@
-// The Klasik look (#263): the only place a colour, spacing, radius or font is written down.
+// The 4B look (ADR 0024): the only place a colour, spacing, radius or font is written down.
 // Components read these through `theme.useToken()`, style sheets through `var(--ant-…)`.
-import { type ConfigProviderProps, type ThemeConfig, theme } from 'antd';
+import type { ConfigProviderProps, ThemeConfig } from 'antd';
 
 import invalidFocus from './components/InvalidFocus.module.css';
+import primaryButton from './components/PrimaryButton.module.css';
 
-// The palette (#263). Content is ink on paper; the frame is the reverse, with brass for accent.
-const ink = '#211e1c';
-const muted = '#5f5952';
+// The palette. Purple marks what is chosen or focused, and links; yellow is the one next step;
+// green, orange and red are states.
+const ink = '#1d1828';
+const muted = '#5b5269';
+const hairline = '#e3dfea';
+const edge = '#857b95';
+const canvas = '#f1eff5';
 const paper = '#ffffff';
-const rowTint = '#f7f6f4';
-const hairline = '#e2dfdb';
-const edge = '#8f8982';
-const teal = '#125b6b';
-const tealWash = '#e2eff1';
-const cream = '#f8f5f1';
-const sand = '#c4bbb1';
-const raised = '#2e2a27';
-const frameRule = '#4a443f';
-const frameError = '#f5a89c';
-const brass = '#dcbd84';
+const band = '#f7f5fa';
+const faded = '#b4abc2';
+const bone = '#e6e1ee';
+const purple = '#5b34c9';
+const purpleDeep = '#47279f';
+const purpleWash = '#f0ebfc';
+const purpleFaint = '#a99bdd';
+const rowTint = '#f3effb';
+const yellow = '#ffc83d';
+const yellowDeep = '#f2b51c';
+const yellowEdge = '#a87a00';
+const red = '#b3261e';
+const redDeep = '#8f1c15';
+const redWash = '#fdf0ee';
+const redEdge = '#e9b4af';
+const redBar = '#d65a50';
+const green = '#13713d';
+const greenWash = '#eaf5ee';
+const greenEdge = '#a9d3b9';
+const orange = '#9a4b00';
+const orangeWash = '#fff5e4';
+const orangeEdge = '#e5c68f';
+const blue = '#1c5dbe';
 
-const fonts = {
-  fontFamily: "'Source Sans 3 Variable', system-ui, sans-serif",
-  // Not an AntD token: theme.css gives it to headings. Numbers without a unit are strings,
-  // or their CSS variable would get one.
-  fontFamilyHeading: "'Source Serif 4 Variable', Georgia, serif",
-};
+const fontFamily = "'Instrument Sans Variable', system-ui, sans-serif";
+// The keys of a shortcut are set in the font of the text too.
+const fonts = { fontFamily, fontFamilyCode: fontFamily };
 
-const headings = {
-  fontWeightPageTitle: '480',
-  fontWeightSectionTitle: '560',
-  // Not AntD tokens: the figures a document is read for, the lead one larger (#263).
-  fontSizeFigure: 32,
-  fontSizeFigureMinor: 19,
-  fontWeightFigureMinor: '500',
-  letterSpacingTitle: '-0.012em',
-  fontSizeHeading4: 28,
-  lineHeightHeading4: 1.25,
-  fontSizeHeading5: 18,
+// Five sizes: 13, 14, 16, 20 and 28. Numbers without a unit are strings, or their CSS variable
+// would get one.
+const text = {
+  fontSize: 14,
+  lineHeight: 20 / 14,
+  fontSizeSM: 13,
+  lineHeightSM: 18 / 13,
+  fontSizeLG: 16,
+  lineHeightLG: 1.5,
+  fontSizeXL: 20,
+  fontSizeHeading1: 28,
+  fontSizeHeading2: 20,
+  fontSizeHeading3: 20,
+  fontSizeHeading4: 20,
+  lineHeightHeading4: 1.4,
+  fontSizeHeading5: 16,
+  fontWeightStrong: 600,
+  // Not AntD tokens: the weight between text and strong, and the figures a document is read for,
+  // the lead one larger.
+  fontWeightMedium: '500',
+  fontSizeFigure: 28,
+  fontSizeFigureMinor: 16,
+  letterSpacingTitle: '-0.01em',
 };
 
 const shape = {
-  fontSize: 15,
-  borderRadius: 5,
-  borderRadiusLG: 6,
-  borderRadiusSM: 3,
-  controlHeight: 38,
-  // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
-  // Page, which reaches back over it).
-  pagePadding: 40,
-  // Not AntD tokens: how wide the column beside a document's sheet is, how thick the double
-  // rule under a final total is, and how thick the bar of what is paid is.
-  sideColumnWidth: 300,
+  borderRadius: 6,
+  borderRadiusLG: 10,
+  borderRadiusSM: 4,
+  controlHeight: 36,
+  // Not an AntD token: the form a User signs in with.
+  signInWidth: 380,
+  // Not AntD tokens: the frame of every page. The rail of modules, the panel one opens, the bar
+  // above the page, and the margin at a page's sides.
+  railWidth: 80,
+  panelWidth: 288,
+  railItemHeight: 56,
+  railSymbolSize: 34,
+  barHeight: 48,
+  pagePadding: 16,
+  // Not AntD tokens: what stands in the bar. The search, and the name of the User before it is cut.
+  searchWidth: 200,
+  accountWidth: 160,
+  // Not AntD tokens: how thick the double rule under a final total is, and how thick the bar of
+  // what is paid is.
   totalRuleWidth: 4,
-  meterHeight: 4,
+  meterHeight: 8,
   totalsWidth: 320,
-  // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
-  // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
-  listTextWidth: 320,
-  lineNameWidth: 200,
   // Not an AntD token: the room of a second, shorter name in the same row, as a Pusat Biaya.
   shortNameWidth: 120,
   // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
   recapWidth: 360,
   lineNoteWidth: 88,
-  searchWidth: 270,
   // Not an AntD token: the column of a line's number in a line grid.
   lineNumberWidth: 44,
-  // The columns of a document's line grid. An amount's holds 13 digits and the sen.
-  amountColumnWidth: 150,
   nameColumnWidth: 208,
-  quantityColumnWidth: 88,
-  codeColumnWidth: 92,
-  // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, and the
-  // column of a deduction, which holds an amount under 1.000.000.000 whole, and from 1440px one
-  // under 10.000.000.000.
-  figureColumnWidth: 130,
-  deductionColumnWidth: 112,
-  wideDeductionColumnWidth: 128,
-  unitColumnWidth: 64,
-  dateColumnWidth: 160,
-  filterRefWidth: 200,
+  // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, which
+  // holds 11 digits and the sen, and the column of a deduction, which holds an amount under
+  // 1.000.000.000 whole, and from 1440px one under 10.000.000.000.
+  figureColumnWidth: 122,
+  tightDeductionColumnWidth: 106,
+  deductionColumnWidth: 121,
+  wideDeductionColumnWidth: 133,
+  // Not AntD tokens: how wide the filters of a list are, so they stand in one row.
   filterAccountWidth: 280,
   filterStatusWidth: 120,
-  filterDateWidth: 120,
-  motionDurationFast: '220ms',
-  motionDurationMid: '220ms',
-  motionDurationSlow: '220ms',
+  filterDateWidth: 100,
+  motionDurationFast: '120ms',
+  motionDurationMid: '160ms',
+  motionDurationSlow: '200ms',
 };
+
+/** The sizes of a window that change how much room things take, as media queries. */
+export const windowQueries = {
+  short: '(max-height: 760px)',
+  narrow: '(max-width: 1239.98px)',
+  medium: '(max-width: 1365.98px)',
+  wide: '(min-width: 1680px)',
+} as const;
+
+export type WindowSize = Record<keyof typeof windowQueries, boolean>;
+
+const gridPadding = ({ narrow, medium }: Pick<WindowSize, 'narrow' | 'medium'>) =>
+  narrow ? 4 : medium ? 6 : 8;
+
+// Not AntD tokens: how tall a page's title and the bar at the foot of a form are, the gap between
+// the parts of a page, how wide the column beside a document's sheet is, how wide a name or
+// description may run in a list before it wraps, and the least room it keeps. Then a document's line
+// grid, whose text is a size smaller where its many columns would not fit: the text, the room at the
+// sides of a cell, and the columns. An amount's holds 13 digits and the sen.
+function sized({ short, narrow, medium, wide }: WindowSize) {
+  return {
+    titleHeight: short ? 48 : 56,
+    footHeight: short ? 52 : 60,
+    pageGap: short ? 12 : wide ? 20 : 16,
+    sideColumnWidth: narrow ? 288 : medium ? 304 : wide ? 400 : 336,
+    listTextWidth: narrow ? 240 : 320,
+    filterRefWidth: narrow ? 172 : 184,
+    lineNameWidth: narrow ? 160 : 200,
+    gridFontSize: medium ? '13px' : '14px',
+    gridCellPadding: gridPadding({ narrow, medium }),
+    amountColumnWidth: medium ? 146 : 162,
+    dateColumnWidth: narrow ? 132 : 160,
+    quantityColumnWidth: medium ? 80 : 88,
+    codeColumnWidth: medium ? 84 : 92,
+    unitColumnWidth: medium ? 58 : 64,
+  };
+}
 
 const primary = {
-  colorPrimary: '#17697a',
-  colorPrimaryHover: '#115565',
-  colorPrimaryActive: '#0d4552',
+  colorPrimary: purple,
+  colorPrimaryHover: purpleDeep,
+  colorPrimaryActive: purpleDeep,
+  colorPrimaryBg: purpleWash,
+  colorPrimaryBgHover: purpleWash,
+  colorPrimaryBorder: purple,
 };
 
-const button = {
-  ...primary,
-  fontWeight: 600,
-  primaryColor: paper,
-  primaryShadow: 'none',
-  defaultShadow: 'none',
-  dangerShadow: 'none',
-  paddingInline: 16,
-};
+const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
-const panelShadow = '0 0 0 1px rgb(33 30 28 / 8%), 0 20px 48px rgb(33 30 28 / 20%)';
-
-const field = {
-  activeBorderColor: primary.colorPrimary,
-  hoverBorderColor: muted,
-};
-
-const frameSizes = { signInWidth: 380 };
-
-// Not an AntD token: what marks the page open now, the brand and the User. darkAlgorithm dims
-// colorLink, a seed, so it cannot say this.
-const frameAccent = { colorFrameAccent: brass };
-// Not an AntD token either: a figure that is wrong, such as a Selisih that is not 0.
-const frameAlert = { colorFrameError: frameError };
+const field = { activeBorderColor: purple, hoverBorderColor: ink };
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;
 
-/** Icons are Phosphor's, the size of the text beside them (#263). */
+/** Icons are Phosphor's, a little larger than the text beside them. */
 export const iconDefaults = { size: 17, weight: 'regular' } as const;
 
-// Not AntD tokens: the colour of each Document Status, and of its icon where that is not the
-// colour of its words.
+/** The icon of a module in the rail, and of a page in the menu. */
+export const moduleIcon = { size: 20, weight: 'fill' } as const;
+export const pageIconSize = 18;
+
+// Not AntD tokens: the colour of the icon of each state a record is in; its words are the text's.
 const statusColors = {
   colorStatusDraft: muted,
-  colorStatusSubmitted: '#8a4b08',
-  colorStatusPosted: '#2e6236',
+  colorStatusSubmitted: purple,
+  colorStatusPosted: green,
+  colorStatusWaiting: orange,
   colorStatusVoided: muted,
-  colorStatusIcon: 'currentColor',
-};
-// In the frame the words are the frame's text and the icon its accent.
-const frameStatusColors = {
-  colorStatusDraft: cream,
-  colorStatusSubmitted: cream,
-  colorStatusPosted: cream,
-  colorStatusVoided: cream,
-  colorStatusIcon: brass,
 };
 
-/** Paper, cards and tables: the content of every screen. */
-export const contentTheme: ThemeConfig = {
-  // Nothing of the frame around it reaches the content.
-  inherit: false,
-  token: {
-    ...fonts,
-    ...headings,
-    ...shape,
-    ...primary,
-    ...statusColors,
-    colorPrimaryBorder: primary.colorPrimary,
-    colorInfo: teal,
-    colorInfoBg: tealWash,
-    colorLink: teal,
-    colorLinkHover: ink,
-    colorSuccess: '#2e6236',
-    colorSuccessBg: '#e8f1e8',
-    colorWarning: '#8a4b08',
-    colorWarningBg: '#fbeeda',
-    colorError: '#a32a21',
-    colorErrorBg: '#faebe8',
-    colorText: ink,
-    colorTextHeading: ink,
-    colorTextSecondary: muted,
-    colorTextTertiary: muted,
-    colorTextDescription: muted,
-    colorTextQuaternary: muted,
-    colorTextPlaceholder: muted,
-    colorFillTertiary: 'transparent',
-    colorFillSecondary: hairline,
-    colorBgLayout: '#f0efed',
-    colorBgContainer: paper,
-    colorBorder: edge,
-    colorBorderSecondary: hairline,
-    controlItemBgActive: tealWash,
-    controlItemBgHover: rowTint,
-    boxShadow: panelShadow,
-    boxShadowSecondary: panelShadow,
-  },
-  components: {
-    Button: {
-      ...button,
-      defaultBorderColor: edge,
-      defaultHoverColor: ink,
-      defaultHoverBorderColor: ink,
-      defaultActiveColor: ink,
-      defaultActiveBorderColor: ink,
+// Not AntD tokens: the edge of the yellow button, and the bars that show a share of a whole, the
+// second for what is late.
+const marks = { colorPrimaryEdge: yellowEdge, colorMeter: purpleFaint, colorMeterLate: redBar };
+
+/** The whole application but the rail, in a window of `size`. */
+export function contentThemeAt(size: WindowSize): ThemeConfig {
+  // A row of one line of text is 36px, or 30px in a short window, its rule included.
+  const cellPaddingBlock = size.short ? 4.5 : 7.5;
+  const cellPaddingInline = size.narrow ? 8 : 10;
+  return {
+    // Nothing of the rail around the panel of a module reaches it.
+    inherit: false,
+    token: {
+      ...fonts,
+      ...text,
+      ...shape,
+      ...sized(size),
+      ...primary,
+      ...statusColors,
+      ...marks,
+      colorInfo: blue,
+      colorInfoBg: band,
+      colorInfoBorder: hairline,
+      colorLink: purple,
+      colorLinkHover: purpleDeep,
+      colorLinkActive: purpleDeep,
+      colorSuccess: green,
+      colorSuccessBg: greenWash,
+      colorSuccessBorder: greenEdge,
+      colorWarning: orange,
+      colorWarningBg: orangeWash,
+      colorWarningBorder: orangeEdge,
+      colorError: red,
+      colorErrorHover: redDeep,
+      colorErrorActive: redDeep,
+      colorErrorBg: redWash,
+      colorErrorBorder: redEdge,
+      colorText: ink,
+      colorTextHeading: ink,
+      colorTextSecondary: muted,
+      colorTextTertiary: muted,
+      colorTextDescription: muted,
+      colorTextQuaternary: muted,
+      colorTextPlaceholder: muted,
+      colorTextDisabled: muted,
+      colorIcon: muted,
+      colorIconHover: purpleDeep,
+      colorFillTertiary: canvas,
+      colorFillSecondary: bone,
+      colorBgLayout: canvas,
+      colorBgContainer: paper,
+      colorBgContainerDisabled: canvas,
+      colorBgMask: 'rgb(24 16 40 / 55%)',
+      colorBorder: edge,
+      colorBorderDisabled: hairline,
+      colorBorderSecondary: hairline,
+      controlItemBgActive: purpleWash,
+      controlItemBgHover: band,
+      // The focused isian is ringed twice as thick as its edge, in the edge's own colour.
+      controlOutline: purple,
+      controlOutlineWidth: 1,
+      colorErrorOutline: red,
+      colorWarningOutline: orange,
+      boxShadow: popupShadow,
+      boxShadowSecondary: popupShadow,
     },
-    Table: {
-      headerBg: paper,
-      headerColor: muted,
-      headerSplitColor: 'transparent',
-      headerBorderRadius: 0,
-      rowHoverBg: rowTint,
-      // AntD's own is so dark that a status colour on it cannot be read.
-      rowSelectedHoverBg: tealWash,
-      // A row of one line of text is 44px, whatever the size of its table.
-      cellPaddingBlock: 10,
-      cellPaddingInline: 10,
-      cellPaddingBlockSM: 10,
-      cellPaddingInlineSM: 10,
-      borderColor: hairline,
+    components: {
+      Button: {
+        // The one yellow button of a screen; what is chosen or focused stays purple.
+        colorPrimary: yellow,
+        colorPrimaryHover: yellowDeep,
+        colorPrimaryActive: yellowDeep,
+        primaryColor: ink,
+        fontWeight: 500,
+        primaryShadow: 'none',
+        defaultShadow: 'none',
+        dangerShadow: 'none',
+        paddingInline: 13,
+        defaultHoverBg: band,
+        defaultHoverColor: ink,
+        defaultHoverBorderColor: purple,
+        defaultActiveBg: band,
+        defaultActiveColor: ink,
+        defaultActiveBorderColor: purple,
+        textHoverBg: purpleWash,
+      },
+      Table: {
+        headerBg: band,
+        headerColor: muted,
+        headerSplitColor: 'transparent',
+        headerBorderRadius: 0,
+        rowHoverBg: rowTint,
+        rowSelectedBg: purpleWash,
+        rowSelectedHoverBg: purpleWash,
+        cellPaddingBlock,
+        cellPaddingInline,
+        cellPaddingBlockSM: cellPaddingBlock,
+        cellPaddingInlineSM: cellPaddingInline,
+        borderColor: hairline,
+      },
+      // The tags without a status colour, such as an inactive record's.
+      Tag: { defaultBg: canvas, defaultColor: muted },
+      Form: { labelFontSize: 13, labelColor: muted },
+      Card: { bodyPadding: 16, headerFontSize: 16 },
+      Select: { ...field, optionSelectedBg: purpleWash, optionSelectedColor: ink },
+      Input: field,
+      InputNumber: field,
+      DatePicker: field,
+      Checkbox: { colorTextDisabled: faded },
+      Pagination: { itemActiveBg: purpleWash },
     },
-    // The tags without a status colour, such as an inactive record's.
-    Tag: { defaultBg: '#eeecea', defaultColor: muted },
-    Form: { labelFontSize: 14, labelColor: muted },
-    Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
-    Input: field,
-    DatePicker: field,
-    Alert: { borderRadiusLG: 5 },
-    Pagination: { itemActiveBg: tealWash },
-  },
+  };
+}
+
+// Not AntD tokens: the rail, and the colour the icon of a module carries only while it is open.
+const railColors = {
+  colorRailTop: '#221838',
+  colorRailFoot: '#181028',
+  colorRailActive: '#3b2d62',
+  colorRailHover: '#2f2350',
+  colorRailTextActive: paper,
+  colorRailFocus: yellow,
+  colorModuleHome: '#7a4df0',
+  colorModuleSales: '#2479e8',
+  colorModulePurchasing: '#db5227',
+  colorModuleCash: '#15914f',
+  colorModuleFinance: '#d43b86',
+  colorModuleReports: '#0e8391',
+  colorModuleSettings: '#6e658a',
 };
 
-/** The graphite frame around the content. */
+/** The rail of modules, the one dark part (ADR 0024). */
 export const frameTheme: ThemeConfig = {
   inherit: false,
-  algorithm: theme.darkAlgorithm,
   token: {
     ...fonts,
-    ...headings,
+    ...text,
     ...shape,
-    ...primary,
-    colorPrimaryBorder: brass,
-    colorLink: brass,
-    colorText: cream,
-    colorTextHeading: cream,
-    colorTextSecondary: sand,
-    colorTextDescription: sand,
-    colorTextPlaceholder: sand,
-    colorBgLayout: ink,
-    colorBgContainer: raised,
-    colorBgElevated: raised,
-    colorBorder: sand,
-    colorBorderSecondary: frameRule,
-    colorError: frameError,
-    ...frameSizes,
-    ...frameStatusColors,
-    ...frameAccent,
-    ...frameAlert,
-  },
-  components: {
-    // darkAlgorithm dims colorPrimary, so the primary button states it again.
-    Button: {
-      ...button,
-      defaultBg: 'transparent',
-      defaultColor: cream,
-      defaultBorderColor: sand,
-      defaultHoverBg: raised,
-      defaultHoverColor: cream,
-      defaultHoverBorderColor: cream,
-      defaultActiveBg: frameRule,
-      defaultActiveColor: cream,
-      defaultActiveBorderColor: cream,
-    },
-    // darkAlgorithm dims colorPrimary below what shows on the frame.
-    Spin: { colorPrimary: brass },
-    // The User's initial in the bar.
-    Avatar: { containerSize: 32 },
-    // The same for a dangerous item of a menu, such as Void under Aksi lain: darkAlgorithm dims
-    // it below what reads on the menu, and hovering it writes on it.
-    Dropdown: { colorError: frameError, colorTextLightSolid: ink },
+    ...railColors,
+    colorText: '#cfc7e0',
+    colorTextHeading: ink,
+    colorBgContainer: paper,
   },
 };
 
-/** A document's lines on its sheet: seven columns and more beside a column of 300px. */
+/** A document's lines on its sheet: seven columns and more beside the side column. */
 export const sheetLinesTheme: ThemeConfig = {
   components: { Table: { cellPaddingInlineSM: 4 } },
 };
 
 /** A line grid: its isian stand in cells, with nothing kept below them for a message. */
-export const lineGridTheme: ThemeConfig = {
-  token: { controlPaddingHorizontal: 8 },
-  components: {
-    Form: { itemMarginBottom: 0 },
-    Input: { paddingInline: 8 },
-    Select: { paddingSM: 8 },
-  },
-};
+export function lineGridThemeAt(size: WindowSize): ThemeConfig {
+  const padding = gridPadding(size);
+  return {
+    token: {
+      controlPaddingHorizontal: padding,
+      ...(size.medium && { fontSize: text.fontSizeSM, lineHeight: text.lineHeightSM }),
+    },
+    components: {
+      Form: { itemMarginBottom: 0 },
+      Input: { paddingInline: padding },
+      Select: { paddingSM: padding },
+    },
+  };
+}
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */
 export const filterTheme: ThemeConfig = {
-  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: 0 } },
+  components: {
+    Form: { itemMarginBottom: 0, verticalLabelPadding: 0 },
+    // Both ends of a range stand inside one edge.
+    DatePicker: { paddingInline: 8 },
+  },
 };
 
 /**
@@ -295,19 +363,19 @@ export const filterTheme: ThemeConfig = {
  */
 export const instantTheme: ThemeConfig = { token: { motion: false, zIndexPopupBase: 1100 } };
 
-/** Marks a focused isian that is wrong, which the underlined look leaves alike (#324). */
+/** Marks a focused isian that is wrong, whose edge is red without the focus as well (#324). */
 const invalidFocusConfig = { classNames: { root: invalidFocus.field ?? '' } };
 
-/** How the application is set up: the content theme, and the look AntD takes as a prop. */
+/** How the application is set up, but for its theme: the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
-  theme: contentTheme,
-  variant: 'underlined',
+  // Its edge is no token of AntD's.
+  button: { classNames: { root: primaryButton.button ?? '' } },
   input: invalidFocusConfig,
   textArea: invalidFocusConfig,
   inputNumber: invalidFocusConfig,
   inputPassword: invalidFocusConfig,
   select: invalidFocusConfig,
   datePicker: invalidFocusConfig,
-  // A page title in the larger serif turns to a second line instead of being cut off.
+  // A long title turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

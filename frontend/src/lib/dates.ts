@@ -46,6 +46,14 @@ export function formatLongDate(date: string): string {
   return longDateFormat.format(Date.UTC(year, month - 1, day));
 }
 
+const weekdayDateFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'full', timeZone: 'UTC' });
+
+/** "Rabu, 15 April 2026", for an API date. */
+export function formatWeekdayDate(date: string): string {
+  const { year, month, day } = dateParts(date);
+  return weekdayDateFormat.format(Date.UTC(year, month - 1, day));
+}
+
 /** "1 Maret 2026 s.d. 31 Maret 2026". */
 export function formatLongRange({ date_from, date_to }: ReportRange): string {
   return `${formatLongDate(date_from)} s.d. ${formatLongDate(date_to)}`;

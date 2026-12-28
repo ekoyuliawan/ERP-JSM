@@ -9,7 +9,7 @@ export function useStickyOffset(): number {
 }
 
 /**
- * Measures the head that stays at the top of the window, which turns to more lines as the page
+ * Measures the head that stays at the top of the page, which turns to more lines as the page
  * narrows. While it stays there, what takes the focus is scrolled out from under it.
  */
 export function useStickyHead(stays: boolean) {
@@ -19,15 +19,16 @@ export function useStickyHead(stays: boolean) {
       if (element === null || !stays) {
         return;
       }
-      const root = document.documentElement;
+      // Where such a head stays, the page scrolls in its own box (AppShell).
+      const scroller = element.closest('main');
       const observer = new ResizeObserver(() => {
         setHeight(element.offsetHeight);
-        root.style.scrollPaddingTop = `${String(element.offsetHeight)}px`;
+        scroller?.style.setProperty('scroll-padding-top', `${String(element.offsetHeight)}px`);
       });
       observer.observe(element);
       return () => {
         observer.disconnect();
-        root.style.scrollPaddingTop = '';
+        scroller?.style.removeProperty('scroll-padding-top');
         setHeight(0);
       };
     },

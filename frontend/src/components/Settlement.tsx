@@ -20,7 +20,7 @@ const icons = {
   PAID: CheckCircleIcon,
 } satisfies Record<SettlementStatus, unknown>;
 
-/** Where a posted invoice stands: an icon and its name, without a background (Klasik). */
+/** Where a posted invoice stands: an icon and its name, without a background. */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
   return <StatusLabel Icon={icons[status]}>{text.status[status]}</StatusLabel>;
 }

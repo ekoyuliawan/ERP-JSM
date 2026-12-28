@@ -2,9 +2,9 @@ import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Button, ConfigProvider, Flex, Spin, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
 
+import { useContentTheme } from '../hooks/useContentTheme';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { contentTheme } from '../theme';
 import { CompanyLetterhead } from './CompanyLetterhead';
 import { nameClass } from './pageTable';
 
@@ -31,6 +31,7 @@ const noButtonsOnPaper = (root: string) =>
  */
 export function PrintedPage({ orientation, company, children }: PrintedPageProps) {
   const { token } = theme.useToken();
+  const contentTheme = useContentTheme();
   // The logo version that has finished loading, or failed to: printing sooner would miss it.
   const [settledLogo, setSettledLogo] = useState<string>();
   const awaitsLogo = company?.logo_version !== undefined && settledLogo !== company.logo_version;

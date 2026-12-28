@@ -58,6 +58,8 @@ test.describe('laporan', () => {
     await expect(part).toBeInViewport({ ratio: 1 });
     expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   };
+  /** The bar over every page: its row, and the hairline under it. */
+  const barHeight = 48;
   const titleAndActions = (page: Page, report: (typeof reports)[number]) => [
     page.getByRole('heading', { level: 1, name: report.title }),
     page.getByRole('button', { name: text.exportExcel }),
@@ -91,14 +93,14 @@ test.describe('laporan', () => {
         page,
       }) => {
         await openReport(page, report, width);
-        await page.evaluate(() => {
-          window.scrollTo(0, document.documentElement.scrollHeight);
+        await page.getByRole('main').evaluate((main) => {
+          main.scrollTo(0, main.scrollHeight);
         });
 
         const head = column(page, report.column);
         await expect(head).toBeInViewport({ ratio: 1 });
-        // It stays at the very top of the window, over the rows.
-        expect((await head.boundingBox())?.y).toBeLessThan(2);
+        // It stays right under the bar, over the rows.
+        expect((await head.boundingBox())?.y).toBeLessThan(barHeight + 2);
       });
     }
   }
@@ -119,7 +121,7 @@ test.describe('laporan', () => {
 
       const head = section.getByRole('columnheader', { name: report.column, exact: true }).first();
       await expect(head).toBeInViewport({ ratio: 1 });
-      expect((await head.boundingBox())?.y).toBeLessThan(2);
+      expect((await head.boundingBox())?.y).toBeLessThan(barHeight + 2);
     });
   }
 
@@ -174,16 +176,16 @@ test.describe('laporan', () => {
     });
   }
 
-  test('baris Pos yang bisa dibuka setinggi baris lain, 44px', async ({ page }) => {
+  test('baris Pos yang bisa dibuka setinggi baris lain, 36px', async ({ page }) => {
     await openReport(page, reportNamed('Laba Rugi'), 1200);
     const row = page.getByRole('row').filter({
       has: page.getByRole('button', { name: /administrasi 0$/ }),
     });
 
-    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 44)).toBeLessThanOrEqual(1);
+    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 36)).toBeLessThanOrEqual(1);
   });
 
-  test('susunan Neraca terbaca: judul kelompok berhuruf judul, barisnya menjorok', async ({
+  test('susunan Neraca terbaca: judul kelompok tebal dan lebih besar, barisnya menjorok', async ({
     page,
   }) => {
     const row = (kind: Schemas['BalanceSheetRow']['kind'], code: string, label: string) => ({
@@ -210,10 +212,7 @@ test.describe('laporan', () => {
       (await page.getByText(label, { exact: true }).boundingBox())?.x ?? 0;
 
     expect(await left('Kas dan setara kas')).toBeGreaterThan(await left('Jumlah Aset Lancar'));
-    await expect(page.getByText('Aset Lancar', { exact: true })).toHaveCSS(
-      'font-family',
-      /Source Serif/,
-    );
+    await expect(page.getByText('Aset Lancar', { exact: true })).toHaveCSS('font-size', '16px');
   });
 
   test('Laba (Rugi) Bersih bergaris ganda, sebagai total akhir Laba Rugi', async ({ page }) => {

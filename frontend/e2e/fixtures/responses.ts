@@ -41,6 +41,7 @@ import {
   transfer,
   waiting,
 } from './documents.ts';
+import { fiscalYears } from './ownPages.ts';
 import { handover, handoverFormOptions, handovers } from './handovers.ts';
 
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
@@ -147,6 +148,7 @@ export const responses: Record<string, unknown> = {
   '/api/v1/invoice-handovers/form-options': handoverFormOptions,
   [`/api/v1/invoice-handovers/${handover.id}`]: handover,
   '/api/v1/me': me,
+  '/api/v1/fiscal-years': fiscalYears,
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
   '/api/v1/sales-invoices/form-options': formOptions,

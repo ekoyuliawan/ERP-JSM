@@ -1,5 +1,4 @@
-import '@fontsource-variable/source-sans-3/index.css';
-import '@fontsource-variable/source-serif-4/opsz.css';
+import '@fontsource-variable/instrument-sans/index.css';
 import './theme.css';
 
 import { StrictMode } from 'react';

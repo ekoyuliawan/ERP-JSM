@@ -5,21 +5,21 @@ import styles from './StatusLabel.module.css';
 interface StatusLabelProps {
   Icon: PhosphorIcon;
   /**
-   * The colour of the words, named after the Document Status that has it, or `info`; that of the
+   * The colour of the icon, named after the Document Status that has it, or `info`; that of the
    * text around them when left out.
    */
-  tone?: 'draft' | 'submitted' | 'posted' | 'voided' | 'info';
+  tone?: 'draft' | 'submitted' | 'posted' | 'waiting' | 'voided' | 'info';
   /** The status itself, for what reads the page rather than looks at it. */
   status?: string;
   children: React.ReactNode;
 }
 
-/** Where a record stands: an icon and its name, without a background (Klasik). */
+/** Where a record stands: a coloured icon and its name, without a background. */
 export function StatusLabel({ Icon, tone, status, children }: StatusLabelProps) {
   const colour = tone === undefined ? undefined : styles[tone];
   return (
-    <span className={`${styles.status ?? ''} ${colour ?? ''}`} data-status={status}>
-      <Icon aria-hidden className={styles.icon} />
+    <span className={styles.status} data-status={status}>
+      <Icon aria-hidden className={`${styles.icon ?? ''} ${colour ?? ''}`} />
       {children}
     </span>
   );

@@ -2,12 +2,17 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ant-margin-xxs);
+  font-weight: var(--ant-font-weight-medium);
   white-space: nowrap;
   /* Its icon would otherwise set the baseline and make the row taller than one line of text. */
   vertical-align: top;
 }
 
-/* The values are the theme's, which gives the frame its own (theme.ts). */
+.icon {
+  flex: none;
+}
+
+/* Only the icon is coloured (ADR 0024). */
 .draft {
   color: var(--ant-color-status-draft);
 }
@@ -20,13 +25,12 @@
   color: var(--ant-color-status-posted);
 }
 
-.voided {
-  color: var(--ant-color-status-voided);
+.waiting {
+  color: var(--ant-color-status-waiting);
 }
 
-.icon {
-  flex: none;
-  color: var(--ant-color-status-icon);
+.voided {
+  color: var(--ant-color-status-voided);
 }
 
 .info {

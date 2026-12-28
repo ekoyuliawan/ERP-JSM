@@ -46,8 +46,8 @@ function links(panel: HTMLElement) {
     .map((link) => link.getAttribute('aria-label') ?? link.textContent);
 }
 
-describe('menu atas', () => {
-  it('memuat Beranda dan tiap modul, dengan dokumen lalu master di panelnya', async () => {
+describe('rel menu', () => {
+  it('memuat Beranda dan tiap modul, dengan dokumen, master, lalu laporan terkait di panelnya', async () => {
     const { user } = open('/settings/company');
 
     const menu = await findMainMenu();
@@ -72,9 +72,12 @@ describe('menu atas', () => {
       messages.openingReceivables.create,
       nav.customers,
       nav.items,
+      nav.receivablesAging,
+      nav.vatReport,
     ]);
-    expect(within(sales).getByRole('list', { name: nav.documents })).toBeInTheDocument();
-    expect(within(sales).getByRole('list', { name: nav.masters })).toBeInTheDocument();
+    expect(within(sales).getByRole('list', { name: nav.groups.documents })).toBeInTheDocument();
+    expect(within(sales).getByRole('list', { name: nav.groups.masters })).toBeInTheDocument();
+    expect(within(sales).getByRole('list', { name: nav.related })).toBeInTheDocument();
     expect(links(await openModule(user, nav.purchasing))).toEqual([
       nav.apBills,
       messages.apBills.create,
@@ -86,6 +89,8 @@ describe('menu atas', () => {
       nav.openingPayables,
       messages.openingPayables.create,
       nav.vendors,
+      nav.payablesAging,
+      nav.vatReport,
     ]);
     // Termin pembayaran is finance's: a Customer and a Vendor both name one.
     expect(links(await openModule(user, nav.finance))).toContain(nav.paymentTerms);
@@ -379,13 +384,26 @@ describe('remah roti', () => {
       await waitFor(() => {
         expect(router.state.location.pathname).toBe('/sales/invoices');
       });
-      expect(crumbs()).not.toBeInTheDocument();
+      expect(crumbs()).toHaveTextContent(new RegExp(`^${nav.sales}$`));
     },
   );
 
-  it('tidak ada di daftar, Beranda, dan halaman yang tidak boleh dibuka', async () => {
+  it('membuka panel modulnya, dengan fokus di halaman yang terbuka', async () => {
+    const { user } = open(`/sales/customers`);
+    await findMainMenu();
+
+    const trail = crumbs();
+    if (trail === null) {
+      throw new Error('no breadcrumb');
+    }
+    await user.click(within(trail).getByRole('button', { name: nav.sales }));
+
+    const panel = screen.getByRole('group', { name: nav.sales });
+    expect(within(panel).getByRole('link', { name: nav.customers })).toHaveFocus();
+  });
+
+  it('tidak ada di Beranda, yang menulis tanggal hari ini, dan halaman yang tidak boleh dibuka', async () => {
     for (const [path, me] of [
-      ['/sales/invoices', admin],
       ['/', admin],
       [`/sales/invoices/${documentId}`, customerReader],
     ] as const) {

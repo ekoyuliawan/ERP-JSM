@@ -14,17 +14,18 @@ async function logout() {
 }
 
 describe('shell aplikasi', () => {
-  it('menandai User dengan inisial namanya dan menyebut nama serta emailnya di menunya', async () => {
+  it('menandai User dengan inisial dan namanya, dan menyebut nama serta emailnya di menunya', async () => {
     server.use(signedIn, healthy);
     const user = userEvent.setup();
     renderApp('/');
 
     const account = await screen.findByRole('button', { name: admin.name });
-    expect(account).toHaveTextContent(/^S$/);
+    expect(account.querySelector('[data-initials="SR"]')).toBeInTheDocument();
+    expect(account).toHaveTextContent(admin.name);
     await user.click(account);
 
-    expect(await screen.findByText(admin.name)).toBeInTheDocument();
-    expect(screen.getByText(admin.email)).toBeInTheDocument();
+    expect(await screen.findByText(admin.email)).toBeInTheDocument();
+    expect(screen.getAllByText(admin.name)).toHaveLength(2);
   });
 
   it('menampilkan User yang login dan kembali ke /login setelah logout', async () => {

@@ -18,6 +18,7 @@ import {
   open,
   openAt,
   pageOverflow,
+  scrolledDown,
   printInArial,
   still,
   busy,
@@ -26,6 +27,7 @@ import {
 } from './browser.ts';
 import { me, posted, submitted, user } from './fixtures.ts';
 import { visits } from './visits.ts';
+import * as ownPages from './fixtures/ownPages.ts';
 import * as printedData from './fixtures/printed.ts';
 import * as reportData from './fixtures/reports.ts';
 
@@ -73,7 +75,7 @@ test.describe('halaman login', () => {
     const loaded = await page.evaluate(() =>
       [...document.fonts].filter((face) => face.status === 'loaded').map((face) => face.family),
     );
-    expect(new Set(loaded)).toEqual(new Set(['Source Sans 3 Variable', 'Source Serif 4 Variable']));
+    expect(new Set(loaded)).toEqual(new Set(['Instrument Sans Variable']));
   });
 
   test('memutar ikon tombol yang sedang memproses', async ({ page }) => {
@@ -177,11 +179,18 @@ test.describe('kontras teks', () => {
   }
 });
 
-// The frame every page behind a Session shares: the menu across the top and the way back up. Seen
+// The frame every page behind a Session shares: the rail with its panels, and the bar. Seen
 // here on a detail page, which shows all of it.
 test.describe('kerangka halaman', () => {
   const nav = messages.nav;
-  const modules = [nav.sales, nav.cashAndBank, nav.finance, nav.reports, nav.settings];
+  const modules = [
+    nav.sales,
+    nav.purchasing,
+    nav.cashAndBank,
+    nav.finance,
+    nav.reports,
+    nav.settings,
+  ];
   const menu = (page: Page) => page.getByRole('navigation', { name: nav.menu });
   const openDetail = (page: Page) =>
     openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
@@ -204,29 +213,42 @@ test.describe('kerangka halaman', () => {
     );
   }
 
-  for (const width of widths) {
-    test(`semua entri menu terjangkau dan utuh pada ${String(width)}px`, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
+  for (const [width, height] of [
+    [1440, 900],
+    [1280, 600],
+    [1024, 800],
+  ] as const) {
+    test(`semua entri menu terjangkau dan utuh pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
       await openDetail(page);
 
-      await expect(menu(page).getByRole('link', { name: nav.home })).toBeInViewport({ ratio: 1 });
+      // Every module at once, without scrolling the rail.
+      const entries = [
+        menu(page).getByRole('link', { name: nav.home, exact: true }),
+        ...modules.map((module) => menu(page).getByRole('button', { name: module })),
+      ];
+      for (const entry of entries) {
+        await expect(entry).toBeInViewport({ ratio: 1 });
+      }
+      expect(await outside(menu(page))).toEqual([]);
       for (const module of modules) {
         await menu(page).getByRole('button', { name: module }).click();
         const panel = menu(page).getByRole('group', { name: module });
         await expect(panel).toBeInViewport({ ratio: 1 });
         expect(await outside(panel)).toEqual([]);
+        await page.keyboard.press('Escape');
       }
-      expect(await outside(page.getByRole('banner'))).toEqual([]);
-      // The menu and what stands at its right share one row.
-      const middle = async (part: Locator) => {
-        const box = await part.boundingBox();
-        return (box?.y ?? 0) + (box?.height ?? 0) / 2;
-      };
-      const home = await middle(menu(page).getByRole('link', { name: nav.home }));
-      const account = await middle(page.getByRole('button', { name: user.email }));
-      expect(Math.abs(account - home)).toBeLessThan(5);
+      const banner = page.getByRole('banner').first();
+      expect(await outside(banner)).toEqual([]);
+      // The bar is one row.
+      expect((await banner.boundingBox())?.height).toBe(48);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
+  }
 
+  for (const width of widths) {
     test(`menu dan remah roti lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
       await openDetail(page);
@@ -235,7 +257,7 @@ test.describe('kerangka halaman', () => {
 
       const results = await new AxeBuilder({ page })
         .include('header')
-        .include(`nav[aria-label="${nav.breadcrumb}"]`)
+        .include(`nav[aria-label="${nav.menu}"]`)
         .withTags(wcag)
         .analyze();
       expect(results.violations).toEqual([]);
@@ -256,7 +278,7 @@ test.describe('kerangka halaman', () => {
     // The drawer is drawn outside the frame: its entries carry the menu's own look all the same.
     const home = drawer
       .getByRole('navigation', { name: nav.menu })
-      .getByRole('link', { name: nav.home });
+      .getByRole('link', { name: nav.home, exact: true });
     // A flex item of the column it is in: unstyled, it would be an inline link.
     await expect(home).toHaveCSS('display', 'flex');
     expect(
@@ -278,32 +300,56 @@ test.describe('kerangka halaman', () => {
     await expect(page.getByRole('main')).toBeFocused();
   });
 
-  test('menu lain redup, yang sedang dibuka dan inisial User berwarna kuningan', async ({
-    page,
-  }) => {
+  test('hanya modul yang dibuka yang berwarna di rel', async ({ page }) => {
     await openDetail(page);
-    const brass = 'rgb(220, 189, 132)';
+    const open = menu(page).getByRole('button', { name: nav.sales });
+    const other = menu(page).getByRole('button', { name: nav.purchasing });
 
-    await expect(menu(page).getByRole('button', { name: nav.sales })).toHaveCSS('color', brass);
-    await expect(menu(page).getByRole('link', { name: nav.home })).toHaveCSS(
-      'color',
-      'rgb(196, 187, 177)',
+    await expect(open).toHaveCSS('background-color', 'rgb(59, 45, 98)');
+    // Its icon stands on a hexagon in the module's colour; the others have none.
+    await expect(open.locator('svg').first()).toHaveCSS('color', 'rgb(36, 121, 232)');
+    await expect(open.locator('svg').first()).toBeVisible();
+    await expect(other).toHaveCSS('color', 'rgb(207, 199, 224)');
+    await expect(other.locator('svg').first()).toBeHidden();
+  });
+
+  test('remah roti membuka panel modulnya di halaman yang terbuka', async ({ page }) => {
+    await openDetail(page);
+    const trail = page.getByRole('navigation', { name: nav.breadcrumb });
+
+    await trail.getByRole('button', { name: nav.sales }).click();
+    const panel = menu(page).getByRole('group', { name: nav.sales });
+    await expect(panel.getByRole('link', { name: nav.salesInvoices, exact: true })).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await expect(panel).toBeHidden();
+    await expect(menu(page).getByRole('button', { name: nav.sales })).toBeFocused();
+  });
+
+  // The page scrolls in a box of its own, which the keys must reach with nothing in focus.
+  test('halaman yang baru dimuat digulir dengan papan ketik', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await openAt(
+      page,
+      '/settings/company',
+      page.getByRole('button', { name: messages.companySettings.submit }),
+      ownPages.instead,
     );
-    await expect(page.getByRole('button', { name: user.email }).locator('.ant-avatar')).toHaveCSS(
-      'background-color',
-      brass,
-    );
+    await expect(page.locator(':focus')).toHaveCount(0);
+
+    await page.keyboard.press('PageDown');
+
+    await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openDetail(page);
-    // Only the frame: the content under it is redrawn by the tickets of each kind of page.
-    const content = await page.getByRole('main').boundingBox();
-    await expect(page).toHaveScreenshot('kerangka.png', {
+    // Only the frame: the content beside it is redrawn by the tickets of each kind of page.
+    await expect(page.getByRole('banner').first()).toHaveScreenshot('bilah-atas.png', {
       animations: 'disabled',
-      clip: { x: 0, y: 0, width: 1200, height: content?.y ?? 0 },
     });
+    await expect(menu(page)).toHaveScreenshot('rel-menu.png', { animations: 'disabled' });
 
     await menu(page).getByRole('button', { name: nav.sales }).click();
     await expect(menu(page).getByRole('group', { name: nav.sales })).toHaveScreenshot(
@@ -451,14 +497,15 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
         page.getByRole('heading', { level: 1 }),
         instead,
       );
-      await expect(page.getByText(name).first()).toBeVisible();
+      await expect(page.getByRole('main').getByText(name).first()).toBeVisible();
       expect(await pageOverflow(page)).toBe(0);
 
       await page.getByRole('button', { name }).click();
 
       await expect(page.getByRole('menu')).toBeVisible();
       await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
-      expect(await clippedText(page)).toEqual([]);
+      // The bar has room for the start of the name, from 1200px on; the menu spells it out.
+      expect(await clippedText(page)).toEqual(width >= 1200 ? [name] : []);
     });
   }
 

@@ -83,7 +83,7 @@ describe('tombol Cari di bilah atas', () => {
   it('membuka pencarian, lalu Escape mengembalikan fokus ke tombolnya', async () => {
     const { user } = await openShell('/settings/company');
     const button = screen.getByRole('button', {
-      name: `${messages.search.button} ${messages.search.buttonRest} Ctrl K`,
+      name: `${messages.search.button} Ctrl K`,
     });
 
     await user.click(button);

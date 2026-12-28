@@ -281,7 +281,7 @@ function ReportLineCell({ account, catalog }: { account: Account; catalog: Repor
   }
   const line = findReportLine(catalog, account.report_line);
   return line === undefined ? (
-    <StatusLabel Icon={WarningIcon} tone="submitted">
+    <StatusLabel Icon={WarningIcon} tone="waiting">
       {text.unmapped}
     </StatusLabel>
   ) : (

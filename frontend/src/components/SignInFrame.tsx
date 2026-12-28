@@ -1,9 +1,8 @@
-import { Card, ConfigProvider, Flex } from 'antd';
+import { Card, Flex } from 'antd';
 import type { ReactNode } from 'react';
 
 import { messages } from '../lib/messages';
 import { tabTitle } from '../lib/navigation';
-import { contentTheme, frameTheme } from '../theme';
 import styles from './SignInFrame.module.css';
 
 interface SignInFrameProps {
@@ -11,22 +10,20 @@ interface SignInFrameProps {
   children: ReactNode;
 }
 
-/** The screen before there is a Session: a sheet of paper in the graphite frame. */
+/** The screen before there is a Session: a sheet of paper on the canvas. */
 export function SignInFrame({ title, children }: SignInFrameProps) {
   return (
-    <ConfigProvider theme={frameTheme}>
+    <>
       <title>{tabTitle(title)}</title>
       <Flex vertical justify="center" align="center" rootClassName={styles.frame ?? ''}>
         <div className={styles.column}>
           <p className={styles.brand}>{messages.appName}</p>
-          <ConfigProvider theme={contentTheme}>
-            <Card>
-              <h1 className={styles.title}>{title}</h1>
-              {children}
-            </Card>
-          </ConfigProvider>
+          <Card>
+            <h1 className={styles.title}>{title}</h1>
+            {children}
+          </Card>
         </div>
       </Flex>
-    </ConfigProvider>
+    </>
   );
 }

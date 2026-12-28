@@ -103,7 +103,7 @@ function columns(minorUnit: number): TableColumnsType<VendorWithholding> {
       key: 'number',
       render: (_, { certificate_number }) =>
         certificate_number === undefined ? (
-          <StatusLabel Icon={ClockIcon} tone="submitted" status="pending">
+          <StatusLabel Icon={ClockIcon} tone="waiting" status="pending">
             {text.pending}
           </StatusLabel>
         ) : (

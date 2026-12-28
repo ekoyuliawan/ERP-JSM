@@ -10,7 +10,7 @@ import { type Schemas, me, posted, user } from './fixtures.ts';
 import { note, others, waiting } from './fixtures/documents.ts';
 import { long, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
 
-// The detail of a Source Document: its head in the frame, its sheet, and the column beside it.
+// The detail of a Source Document: its head, its sheet, and the column beside it.
 // Faktur Penjualan is the first document drawn this way.
 test.describe('detail dokumen', () => {
   const cycle = messages.sourceDocument(messages.salesInvoices.title);

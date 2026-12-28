@@ -18,14 +18,18 @@ body {
 }
 
 .app-theme :is(h1, h2, h3):not(.printed-report *) {
-  font-family: var(--ant-font-family-heading);
-  font-weight: var(--ant-font-weight-section-title);
+  font-weight: var(--ant-font-weight-strong);
 }
 
 .app-theme h1:not(.printed-report *) {
-  font-weight: var(--ant-font-weight-page-title);
   line-height: var(--ant-line-height-heading-4);
   letter-spacing: var(--ant-letter-spacing-title);
+}
+
+/* Initials drawn where a picture would stand: what they stand for is said by the name of the link or
+   button they are in. */
+[data-initials]::before {
+  content: attr(data-initials) / '';
 }
 
 /* An animation is cut to nothing rather than to `none`, so the end event AntD's motion waits for

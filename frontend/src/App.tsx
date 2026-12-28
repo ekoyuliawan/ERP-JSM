@@ -7,6 +7,7 @@ import idID from 'antd/locale/id_ID';
 import type { AppRuntime } from './appRuntime';
 import { alertIcons, busyIcon } from './components/noticeIcons';
 import { NoData } from './components/Page';
+import { useContentTheme } from './hooks/useContentTheme';
 import { appearance, iconDefaults } from './theme';
 
 interface AppProps {
@@ -20,8 +21,9 @@ export function App({ runtime }: AppProps) {
   return (
     <ConfigProvider
       {...appearance}
+      theme={useContentTheme()}
       alert={alertIcons}
-      button={{ loadingIcon: busyIcon }}
+      button={{ ...appearance.button, loadingIcon: busyIcon }}
       locale={idID}
       renderEmpty={emptyState}
     >

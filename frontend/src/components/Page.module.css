@@ -1,10 +1,16 @@
-/* The title and actions continue the frame above: they reach back over the padding AppShell
-   gives the content. */
+/* The title and actions stand on the canvas over the content, to the edges of the page: they reach
+   back over the padding AppShell gives it. */
 .head {
-  margin: calc(-1 * var(--ant-padding-lg)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-md);
-  padding: var(--ant-padding-xs) var(--ant-padding-lg) var(--ant-padding-md);
+  min-height: var(--ant-title-height);
+  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
   background: var(--ant-color-bg-layout);
-  color: var(--ant-color-text);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* What the page leads with continues its head. */
+.head:has(+ .band) {
+  border-bottom: 0;
 }
 
 .title {
@@ -14,12 +20,12 @@
   overflow-wrap: anywhere;
 }
 
-/* Takes back the space the head keeps below itself, so the band continues the frame. */
+/* Takes back the space the head keeps below itself. */
 .band {
-  margin: calc(-1 * var(--ant-padding-md)) calc(-1 * var(--ant-padding-lg)) var(--ant-padding-md);
-  padding: 0 var(--ant-padding-lg) var(--ant-padding-lg);
+  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
+  padding: 0 var(--ant-page-padding) var(--ant-page-gap);
   background: var(--ant-color-bg-layout);
-  color: var(--ant-color-text);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
 .stage {
@@ -32,12 +38,4 @@
 .emptyIcon {
   font-size: var(--ant-font-size-heading-4);
   color: var(--ant-color-text-secondary);
-}
-
-@media (min-width: 1200px) {
-  .head,
-  .band {
-    margin-inline: calc(-1 * var(--ant-page-padding));
-    padding-inline: var(--ant-page-padding);
-  }
 }

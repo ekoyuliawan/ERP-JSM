@@ -2,7 +2,13 @@
    last columns start and end where the page's own text does. */
 .table {
   max-width: none;
-  margin-inline: calc(-1 * var(--ant-padding-lg));
+  margin-inline: calc(-1 * var(--ant-page-padding));
+}
+
+/* AntD's head is as heavy as a total, and as large as the rows. */
+.table .headCell {
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
 }
 
 /* The strong rule between what stands above the table and its column heads. */
@@ -14,17 +20,17 @@
 .table thead tr:first-child > .headCell:first-child,
 .table .cell:first-child,
 .table tfoot tr > td:first-child {
-  padding-inline-start: var(--ant-padding-lg);
+  padding-inline-start: var(--ant-page-padding);
 }
 
 .table .headCell:last-child,
 .table .cell:last-child,
 .table tfoot tr > td:last-child {
-  padding-inline-end: var(--ant-padding-lg);
+  padding-inline-end: var(--ant-page-padding);
 }
 
 .table .pager {
-  padding-inline: var(--ant-padding-lg);
+  padding-inline: var(--ant-page-padding);
 }
 
 /* The rows in outline of a table still loading start and end where its own text does; AntD pads
@@ -33,7 +39,7 @@
   :global(.ant-table-tbody)
   > tr:global(.ant-table-placeholder)
   :global(.ant-table-expanded-row-fixed) {
-  padding-inline: var(--ant-padding-lg);
+  padding-inline: var(--ant-page-padding);
 }
 
 /* A name with no space would otherwise push the figures out of sight; only on screen. */
@@ -42,11 +48,10 @@
   overflow-wrap: anywhere;
 }
 
-/* A section of a statement, in the serif of a part's title (Klasik); its line keeps the row's height. */
+/* A section of a statement, as the title of a part; its line keeps the row's height. */
 .table .section {
-  font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-heading-5);
-  font-weight: var(--ant-font-weight-section-title);
+  font-weight: var(--ant-font-weight-strong);
   line-height: var(--ant-line-height-heading-4);
 }
 
@@ -67,6 +72,12 @@
   font-weight: inherit;
 }
 
+/* One that is a link looks as the others do: a button's own primary colour is the yellow of the next
+   step. */
+.table a.action {
+  color: var(--ant-color-link);
+}
+
 /* A date reads as one word. */
 .whole {
   white-space: nowrap;
@@ -76,32 +87,6 @@
 .table tfoot tr:last-child > td:not(:first-child),
 .table tr.total > td:not(:first-child) {
   border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
-}
-
-@media (min-width: 1200px) {
-  .table {
-    margin-inline: calc(-1 * var(--ant-page-padding));
-  }
-
-  .table thead tr:first-child > .headCell:first-child,
-  .table .cell:first-child,
-  .table tfoot tr > td:first-child {
-    padding-inline-start: var(--ant-page-padding);
-  }
-
-  .table .headCell:last-child,
-  .table .cell:last-child,
-  .table tfoot tr > td:last-child {
-    padding-inline-end: var(--ant-page-padding);
-  }
-
-  .table .pager,
-  .table
-    :global(.ant-table-tbody)
-    > tr:global(.ant-table-placeholder)
-    :global(.ant-table-expanded-row-fixed) {
-    padding-inline: var(--ant-page-padding);
-  }
 }
 
 /* A row that steps back, a Dibatalkan document or a Nonaktif record; its links stay links. */

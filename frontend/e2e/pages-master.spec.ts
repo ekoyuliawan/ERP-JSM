@@ -5,7 +5,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
-import { clippedText, onScreen, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
+import {
+  clippedText,
+  onScreen,
+  openAt,
+  pageOverflow,
+  busy,
+  widths,
+  wcag,
+  scrolledDown,
+} from './browser.ts';
 import { huge, me, unbroken } from './fixtures.ts';
 import { cashAccounts } from './fixtures/responses.ts';
 import * as ownPages from './fixtures/ownPages.ts';
@@ -23,7 +32,7 @@ test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', asy
   await last.check();
 
   await expect(last).toBeInViewport();
-  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(500);
+  expect(await scrolledDown(page)).toBeGreaterThan(500);
   const column = page.getByRole('columnheader', { name: messages.roles.actions.void, exact: true });
   await expect(column).toBeInViewport({ ratio: 1 });
 });
@@ -284,10 +293,10 @@ test.describe('master', () => {
   });
 
   for (const { path, text } of masters) {
-    test(`baris ${text.title} setinggi 44px`, async ({ page }) => {
+    test(`baris ${text.title} setinggi 36px`, async ({ page }) => {
       await openMaster(page, path, 1440, answers(short));
       const box = await rowsIn(page).first().boundingBox();
-      expect(Math.round(box?.height ?? 0)).toBe(44);
+      expect(Math.round(box?.height ?? 0)).toBe(36);
     });
   }
 
