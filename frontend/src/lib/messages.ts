@@ -1,6 +1,9 @@
 // Seluruh teks UI dipusatkan di sini agar kelak mudah dipindah ke library i18n.
 const appName = 'ERP-JSM';
 
+/** What closes a letter, above its signature. */
+const regards = 'Hormat kami,';
+
 /** The one label of a cancelled value, on the Nota Kredit, its print and the Faktur Penjualan. */
 const cancelledValueLabel = 'Nilai dibatalkan';
 
@@ -508,6 +511,8 @@ export const messages = {
     exportRejected: (reason: string) => `Ekspor Excel ditolak: ${reason}`,
     print: 'Cetak',
     printNpwp: (npwp: string) => `NPWP ${npwp}`,
+    printPhone: (phone: string) => `Telepon: ${phone}`,
+    printEmail: (email: string) => `Email: ${email}`,
     printAsOf: (date: string) => `Per ${date}`,
     // Under the title, as Indonesian financial statements name their currency.
     printCurrency: (code: string) => `(Dinyatakan dalam ${code === 'IDR' ? 'Rupiah' : code})`,
@@ -589,6 +594,11 @@ export const messages = {
     title: '403',
     description: 'Anda tidak memiliki izin untuk membuka halaman ini.',
   },
+  /** The signature block closing a printed Faktur Penjualan or Nota Kredit. */
+  companySignature: {
+    regards,
+    signedAt: (city: string, date: string) => `${city}, ${date}`,
+  },
   companySettings: {
     title: 'Pengaturan Perusahaan',
     legalNameLabel: 'Nama legal',
@@ -597,6 +607,31 @@ export const messages = {
     addressLabel: 'Alamat',
     paymentInstructionsLabel: 'Instruksi pembayaran',
     paymentInstructionsTooLong: 'Paling banyak 1.000 karakter',
+    phoneLabel: 'Telepon',
+    emailLabel: 'Email',
+    emailInvalid: 'Email harus berupa alamat email atau dikosongkan',
+    signatoryNameLabel: 'Nama penanda tangan',
+    signatoryTitleLabel: 'Jabatan penanda tangan',
+    signingCityLabel: 'Kota penandatanganan',
+    shortTextTooLong: 'Paling banyak 100 karakter',
+    logoLabel: 'Logo',
+    logoAlt: 'Logo perusahaan',
+    logoHelp:
+      'PNG atau JPEG, paling besar 1 MB, sisi terpanjang paling besar 4.000 piksel. Langsung tersimpan.',
+    logoEmpty: 'Belum ada logo.',
+    logoUpload: 'Unggah logo',
+    logoReplace: 'Ganti logo',
+    logoRemove: 'Hapus logo',
+    logoRemoveQuestion: 'Hapus logo?',
+    logoRemoveHelp: 'Cetakan dokumen tidak lagi memuat logo.',
+    logoRemoveConfirm: 'Ya, hapus',
+    logoRemoveCancel: 'Batal',
+    logoSaved: 'Logo tersimpan.',
+    logoRemoved: 'Logo dihapus.',
+    logoTooLarge: 'Logo ditolak: paling besar 1 MB.',
+    logoRefused: (reason: string) => `Logo ditolak: ${reason}.`,
+    logoSaveFailed: 'Logo gagal disimpan. Coba lagi beberapa saat lagi.',
+    logoRemoveFailed: 'Logo gagal dihapus. Coba lagi beberapa saat lagi.',
     baseCurrencyLabel: 'Mata uang dasar',
     baseCurrencyHelp: 'Ditetapkan saat Provisioning dan tidak dapat diubah.',
     fiscalYearStartMonthLabel: 'Bulan awal Tahun Fiskal',
@@ -1465,7 +1500,7 @@ export const messages = {
     totalLabel: 'Total',
     inWords: (words: string) => `Terbilang: ${words}`,
     paymentInstructionsTitle: 'Instruksi pembayaran',
-    regards: 'Hormat kami,',
+    regards,
     voided: 'DIBATALKAN',
     notPrintable: documentNotPrintable('Faktur Penjualan'),
     notFound: documentNotFound('Faktur Penjualan'),

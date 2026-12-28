@@ -2430,12 +2430,20 @@ type ChangePasswordRequest struct {
 
 // CompanyHeading Identitas perusahaan untuk kop laporan cetak, tersedia bagi setiap User tanpa izin Pengaturan Perusahaan
 type CompanyHeading struct {
-	Address   string `json:"address"`
-	LegalName string `json:"legal_name"`
-	Npwp      string `json:"npwp"`
+	Address   string  `json:"address"`
+	Email     *string `json:"email,omitempty"`
+	LegalName string  `json:"legal_name"`
+
+	// LogoVersion Penanda logo saat ini untuk alamat `GET /api/v1/company-settings/logo?v=`; tidak ada bila belum ada logo
+	LogoVersion *string `json:"logo_version,omitempty"`
+	Npwp        string  `json:"npwp"`
 
 	// PaymentInstructions Instruksi pembayaran untuk Faktur Penjualan cetak; tidak ada bila belum diisi
 	PaymentInstructions *string `json:"payment_instructions,omitempty"`
+	Phone               *string `json:"phone,omitempty"`
+	SignatoryName       *string `json:"signatory_name,omitempty"`
+	SignatoryTitle      *string `json:"signatory_title,omitempty"`
+	SigningCity         *string `json:"signing_city,omitempty"`
 }
 
 // CompanySettings defines model for CompanySettings.
@@ -2444,6 +2452,9 @@ type CompanySettings struct {
 
 	// BaseCurrencyCode Ditetapkan saat Provisioning dan tidak pernah dapat diubah lewat aplikasi
 	BaseCurrencyCode string `json:"base_currency_code"`
+
+	// Email Email di kop cetakan; tidak ada bila belum diisi
+	Email *string `json:"email,omitempty"`
 
 	// FiscalYearStartMonth Bulan awal Tahun Fiskal, 1 (Januari) sampai 12 (Desember)
 	FiscalYearStartMonth int `json:"fiscal_year_start_month"`
@@ -2459,9 +2470,21 @@ type CompanySettings struct {
 	Npwp string `json:"npwp"`
 
 	// PaymentInstructions Instruksi pembayaran untuk Faktur Penjualan; tidak ada bila belum diisi
-	PaymentInstructions *string   `json:"payment_instructions,omitempty"`
-	UpdatedAt           time.Time `json:"updated_at"`
-	UpdatedBy           *UserRef  `json:"updated_by,omitempty"`
+	PaymentInstructions *string `json:"payment_instructions,omitempty"`
+
+	// Phone Telepon di kop cetakan; tidak ada bila belum diisi
+	Phone *string `json:"phone,omitempty"`
+
+	// SignatoryName Nama penanda tangan cetakan; tidak ada bila belum diisi
+	SignatoryName *string `json:"signatory_name,omitempty"`
+
+	// SignatoryTitle Jabatan penanda tangan; tidak ada bila belum diisi
+	SignatoryTitle *string `json:"signatory_title,omitempty"`
+
+	// SigningCity Kota penandatanganan; tidak ada bila belum diisi
+	SigningCity *string   `json:"signing_city,omitempty"`
+	UpdatedAt   time.Time `json:"updated_at"`
+	UpdatedBy   *UserRef  `json:"updated_by,omitempty"`
 
 	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
 	Version int `json:"version"`
@@ -5081,6 +5104,9 @@ type UpdateCashTransferRequest struct {
 type UpdateCompanySettingsRequest struct {
 	Address string `json:"address"`
 
+	// Email Email di kop cetakan, berupa alamat email
+	Email *string `json:"email,omitempty"`
+
 	// FiscalYearStartMonth Bulan awal Tahun Fiskal; ditolak 422 bila berbeda setelah terkunci
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 	LegalName            string `json:"legal_name"`
@@ -5093,6 +5119,18 @@ type UpdateCompanySettingsRequest struct {
 
 	// PaymentInstructions Instruksi pembayaran yang dicetak pada Faktur Penjualan, multi-baris, paling banyak 1.000 karakter; kosong atau tidak dikirim berarti tidak ada
 	PaymentInstructions *string `json:"payment_instructions,omitempty"`
+
+	// Phone Telepon di kop cetakan
+	Phone *string `json:"phone,omitempty"`
+
+	// SignatoryName Nama penanda tangan pada Faktur Penjualan dan Nota Kredit cetak, paling banyak 100 karakter; kosong atau tidak dikirim berarti tidak ada. Sama untuk empat isian di bawah
+	SignatoryName *string `json:"signatory_name,omitempty"`
+
+	// SignatoryTitle Jabatan penanda tangan
+	SignatoryTitle *string `json:"signatory_title,omitempty"`
+
+	// SigningCity Kota penandatanganan, ditulis di depan tanggal dokumen
+	SigningCity *string `json:"signing_city,omitempty"`
 
 	// Version `version` dari Company Settings yang sedang diubah
 	Version int `json:"version"`
@@ -7463,6 +7501,15 @@ type ServerInterface interface {
 	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 	// (PUT /api/v1/company-settings)
 	UpdateCompanySettings(w http.ResponseWriter, r *http.Request)
+	// DeleteCompanyLogo Menghapus logo perusahaan
+	// (DELETE /api/v1/company-settings/logo)
+	DeleteCompanyLogo(w http.ResponseWriter, r *http.Request)
+	// GetCompanyLogo Logo perusahaan untuk kop cetakan
+	// (GET /api/v1/company-settings/logo)
+	GetCompanyLogo(w http.ResponseWriter, r *http.Request)
+	// SaveCompanyLogo Memasang atau mengganti logo perusahaan
+	// (PUT /api/v1/company-settings/logo)
+	SaveCompanyLogo(w http.ResponseWriter, r *http.Request)
 	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
 	// (GET /api/v1/cost-centers)
 	ListCostCenters(w http.ResponseWriter, r *http.Request, params ListCostCentersParams)
@@ -8359,6 +8406,24 @@ func (_ Unimplemented) GetCompanySettings(w http.ResponseWriter, r *http.Request
 // UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 // (PUT /api/v1/company-settings)
 func (_ Unimplemented) UpdateCompanySettings(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// DeleteCompanyLogo Menghapus logo perusahaan
+// (DELETE /api/v1/company-settings/logo)
+func (_ Unimplemented) DeleteCompanyLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCompanyLogo Logo perusahaan untuk kop cetakan
+// (GET /api/v1/company-settings/logo)
+func (_ Unimplemented) GetCompanyLogo(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// SaveCompanyLogo Memasang atau mengganti logo perusahaan
+// (PUT /api/v1/company-settings/logo)
+func (_ Unimplemented) SaveCompanyLogo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11281,6 +11346,48 @@ func (siw *ServerInterfaceWrapper) UpdateCompanySettings(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCompanySettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCompanyLogo operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCompanyLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCompanyLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCompanyLogo operation middleware
+func (siw *ServerInterfaceWrapper) GetCompanyLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCompanyLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SaveCompanyLogo operation middleware
+func (siw *ServerInterfaceWrapper) SaveCompanyLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveCompanyLogo(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17017,6 +17124,15 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/company-settings", wrapper.UpdateCompanySettings)
+	})
+	r.Group(func(r chi.Router) {
+		r.Delete(options.BaseURL+"/api/v1/company-settings/logo", wrapper.DeleteCompanyLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/company-settings/logo", wrapper.GetCompanyLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Put(options.BaseURL+"/api/v1/company-settings/logo", wrapper.SaveCompanyLogo)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/accounts", wrapper.ListAccounts)
@@ -23834,6 +23950,216 @@ type UpdateCompanySettings422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response UpdateCompanySettings422ApplicationProblemPlusJSONResponse) VisitUpdateCompanySettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCompanyLogoRequestObject struct {
+}
+
+type DeleteCompanyLogoResponseObject interface {
+	VisitDeleteCompanyLogoResponse(w http.ResponseWriter) error
+}
+
+type DeleteCompanyLogo204Response struct {
+}
+
+func (response DeleteCompanyLogo204Response) VisitDeleteCompanyLogoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type DeleteCompanyLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCompanyLogo401ApplicationProblemPlusJSONResponse) VisitDeleteCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCompanyLogo403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response DeleteCompanyLogo403ApplicationProblemPlusJSONResponse) VisitDeleteCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanyLogoRequestObject struct {
+}
+
+type GetCompanyLogoResponseObject interface {
+	VisitGetCompanyLogoResponse(w http.ResponseWriter) error
+}
+
+type GetCompanyLogo200ResponseHeaders struct {
+	XContentTypeOptions string
+}
+
+type GetCompanyLogo200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetCompanyLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCompanyLogo200ImagejpegResponse) VisitGetCompanyLogoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+		}
+		w.Header().Set("X-Content-Type-Options", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCompanyLogo200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetCompanyLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetCompanyLogo200ImagepngResponse) VisitGetCompanyLogoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+		}
+		w.Header().Set("X-Content-Type-Options", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetCompanyLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanyLogo401ApplicationProblemPlusJSONResponse) VisitGetCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCompanyLogo404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCompanyLogo404ApplicationProblemPlusJSONResponse) VisitGetCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCompanyLogoRequestObject struct {
+	Body io.Reader
+}
+
+type SaveCompanyLogoResponseObject interface {
+	VisitSaveCompanyLogoResponse(w http.ResponseWriter) error
+}
+
+type SaveCompanyLogo204Response struct {
+}
+
+func (response SaveCompanyLogo204Response) VisitSaveCompanyLogoResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type SaveCompanyLogo401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCompanyLogo401ApplicationProblemPlusJSONResponse) VisitSaveCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCompanyLogo403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCompanyLogo403ApplicationProblemPlusJSONResponse) VisitSaveCompanyLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveCompanyLogo422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response SaveCompanyLogo422ApplicationProblemPlusJSONResponse) VisitSaveCompanyLogoResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -39776,6 +40102,15 @@ type StrictServerInterface interface {
 	// UpdateCompanySettings Mengubah identitas PT, dengan optimistic locking
 	// (PUT /api/v1/company-settings)
 	UpdateCompanySettings(ctx context.Context, request UpdateCompanySettingsRequestObject) (UpdateCompanySettingsResponseObject, error)
+	// DeleteCompanyLogo Menghapus logo perusahaan
+	// (DELETE /api/v1/company-settings/logo)
+	DeleteCompanyLogo(ctx context.Context, request DeleteCompanyLogoRequestObject) (DeleteCompanyLogoResponseObject, error)
+	// GetCompanyLogo Logo perusahaan untuk kop cetakan
+	// (GET /api/v1/company-settings/logo)
+	GetCompanyLogo(ctx context.Context, request GetCompanyLogoRequestObject) (GetCompanyLogoResponseObject, error)
+	// SaveCompanyLogo Memasang atau mengganti logo perusahaan
+	// (PUT /api/v1/company-settings/logo)
+	SaveCompanyLogo(ctx context.Context, request SaveCompanyLogoRequestObject) (SaveCompanyLogoResponseObject, error)
 	// ListCostCenters Daftar Pusat Biaya berhalaman, diurutkan menurut kode
 	// (GET /api/v1/cost-centers)
 	ListCostCenters(ctx context.Context, request ListCostCentersRequestObject) (ListCostCentersResponseObject, error)
@@ -42239,6 +42574,80 @@ func (sh *strictHandler) UpdateCompanySettings(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCompanySettingsResponseObject); ok {
 		if err := validResponse.VisitUpdateCompanySettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCompanyLogo operation middleware
+func (sh *strictHandler) DeleteCompanyLogo(w http.ResponseWriter, r *http.Request) {
+	var request DeleteCompanyLogoRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.DeleteCompanyLogo(ctx, request.(DeleteCompanyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCompanyLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCompanyLogoResponseObject); ok {
+		if err := validResponse.VisitDeleteCompanyLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCompanyLogo operation middleware
+func (sh *strictHandler) GetCompanyLogo(w http.ResponseWriter, r *http.Request) {
+	var request GetCompanyLogoRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCompanyLogo(ctx, request.(GetCompanyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCompanyLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCompanyLogoResponseObject); ok {
+		if err := validResponse.VisitGetCompanyLogoResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveCompanyLogo operation middleware
+func (sh *strictHandler) SaveCompanyLogo(w http.ResponseWriter, r *http.Request) {
+	var request SaveCompanyLogoRequestObject
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SaveCompanyLogo(ctx, request.(SaveCompanyLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveCompanyLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveCompanyLogoResponseObject); ok {
+		if err := validResponse.VisitSaveCompanyLogoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

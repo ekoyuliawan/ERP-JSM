@@ -5,6 +5,8 @@ import { messages } from './messages';
 
 const text = messages.companySettings;
 
+const shortText = z.string().trim().max(100, { error: text.shortTextTooLong });
+
 // `satisfies` locks the form schema to the OpenAPI request type (see the .typetest.ts
 // next to this file): a contract change breaks the build instead of the save.
 export const companySettingsFormSchema = z.object({
@@ -20,6 +22,14 @@ export const companySettingsFormSchema = z.object({
   address: z.string().trim(),
   // Printed on every Sales Invoice; the column holds at most 1.000 characters.
   payment_instructions: z.string().trim().max(1000, { error: text.paymentInstructionsTooLong }),
+  // Printed on documents; each may stay empty.
+  phone: shortText,
+  email: shortText.refine((value) => value === '' || z.email().safeParse(value).success, {
+    error: text.emailInvalid,
+  }),
+  signatory_name: shortText,
+  signatory_title: shortText,
+  signing_city: shortText,
   fiscal_year_start_month: z.number().int().min(1).max(12),
   version: z.number().int(),
 }) satisfies z.ZodType<UpdateCompanySettingsRequest>;
@@ -44,6 +54,11 @@ export const editableFields = [
   'nitku',
   'address',
   'payment_instructions',
+  'phone',
+  'email',
+  'signatory_name',
+  'signatory_title',
+  'signing_city',
   'fiscal_year_start_month',
 ] as const;
 
@@ -54,6 +69,11 @@ export function toFormValues(settings: CompanySettings): CompanySettingsFormValu
     nitku: settings.nitku ?? '',
     address: settings.address,
     payment_instructions: settings.payment_instructions ?? '',
+    phone: settings.phone ?? '',
+    email: settings.email ?? '',
+    signatory_name: settings.signatory_name ?? '',
+    signatory_title: settings.signatory_title ?? '',
+    signing_city: settings.signing_city ?? '',
     fiscal_year_start_month: settings.fiscal_year_start_month,
     version: settings.version,
   };
