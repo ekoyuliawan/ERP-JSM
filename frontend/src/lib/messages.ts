@@ -1570,7 +1570,12 @@ export const messages = {
       `${currency === 'IDR' ? 'Rp' : currency} ${amount}`,
     invoicePurpose: (number: string, description: string, more: boolean) =>
       `${number}, ${description}${more ? ' dan lainnya' : ''}`,
-    paymentPurpose: (numbers: readonly string[]) => `Faktur ${numbers.join(', ')}`,
+    /** A Uang Muka Pelanggan is not named a Faktur on what the Customer is handed. */
+    paymentPurpose: (invoices: readonly string[], deposits: readonly string[]) =>
+      [
+        ...(invoices.length === 0 ? [] : [`Faktur ${invoices.join(', ')}`]),
+        ...(deposits.length === 0 ? [] : [`Uang Muka ${deposits.join(', ')}`]),
+      ].join(', '),
     withheld: (amount: string) => `PPh 23 dipotong ${amount}`,
     awaitingFunds: 'Kuitansi ini sah setelah dana diterima di rekening kami.',
     stampDuty: 'Meterai',
@@ -2551,6 +2556,7 @@ export const messages = {
     nothingToDo: 'Tidak ada pekerjaan yang menunggu.',
     waitingPost: (document: string) => `${document} menunggu Posting`,
     missingTaxInvoice: 'Faktur Penjualan tanpa Faktur Pajak',
+    missingDepositTaxInvoice: 'Uang Muka Pelanggan tanpa Faktur Pajak',
     missingTaxInvoiceNote: 'Diposting dan ber-PPN, Faktur Pajak belum dicatat',
     unreceivedCertificates: 'Bukti Potong belum diterima',
     unreceivedCertificatesNote: 'Termasuk yang menunggu pembetulan',

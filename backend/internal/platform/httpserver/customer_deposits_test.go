@@ -291,6 +291,27 @@ func TestVATReportCountsACustomerDepositByFakturPajakOrByItsFirstMoney(t *testin
 	wantSection(t, "april output by faktur", w.vatReportOf(t, "2026-04").Output, "0", "0")
 }
 
+// A receipt voided within its own month never counted the Uang Muka there: once the deposit is voided
+// too, "Dibatalkan sesudah masa ini" lists it in the Masa that had counted it.
+func TestVATReportOfAVoidedCustomerDepositLeavesOutAReceiptVoidedInItsOwnMonth(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "12000000", &w.ppn))
+	mistake := w.postedReceipt(t, bank, "2026-03-11", "1000000", depositReceipt(deposit, "1000000"))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, mistake.ID, mistake.Version, "2026-03-12", "Salah input")
+	receipt := w.postedReceipt(t, bank, "2026-04-05", "1000000", depositReceipt(deposit, "1000000"))
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, receipt.ID, receipt.Version, "2026-06-01", "Batal kontrak")
+	current := w.getCustomerDeposit(t, deposit.ID)
+	customerDeposits.mustVoid(t, w.srv.URL, w.admin, deposit.ID, current.Version, "2026-06-02", "Batal kontrak")
+
+	if got := voidedLines(w.vatReportOf(t, "2026-03").VoidedLater); len(got) != 0 {
+		t.Errorf("march voided later = %q, want none", got)
+	}
+	if got, want := voidedLines(w.vatReportOf(t, "2026-04").VoidedLater), []string{*deposit.Number + " 1320000 2026-06-02"}; !slices.Equal(got, want) {
+		t.Errorf("april voided later = %q, want %q", got, want)
+	}
+}
+
 func TestReceivablesAgingCountsCustomerDepositsAndEqualsArTrade(t *testing.T) {
 	w := newWorld(t)
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
@@ -362,6 +383,34 @@ func TestCashLinesCannotPostToTheSalesDepositAccount(t *testing.T) {
 
 	if got := res.postingMessage(t, "lines.0.account_id"); !strings.Contains(got, "Uang Muka Pelanggan") {
 		t.Errorf("submit of a Kas Masuk line on 2201: %q, want it to point at Uang Muka Pelanggan; body %s", got, res.body)
+	}
+}
+
+// An Account can change type before it has journal lines, so a Revenue Account an Item already names
+// can come to be the SALES_DEPOSIT one.
+func TestASalesInvoiceLineCannotPostToTheSalesDepositAccount(t *testing.T) {
+	w := newWorld(t, marchClock(), apptest.Unmapped(finance.AccountMappingSalesDeposit))
+	srv, admin := w.srv, w.admin
+	later := createAccount(t, srv.URL, admin, map[string]any{"code": "4199", "name": "Titipan", "account_type": "REVENUE", "is_postable": true, "report_line": "REVENUE"})
+	body := w.itemBody("TITIP")
+	body["revenue_account_id"] = later.ID
+	item := createItem(t, srv.URL, admin, body)
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin,
+		w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(item, "1", "1000000", nil))))
+	retyped := changeOf(later)
+	retyped["account_type"] = "LIABILITY"
+	retyped["report_line"] = "OTHER_CURRENT_LIABILITIES"
+	if res := updateAccount(t, srv.URL, admin, later.ID, retyped); res.status != http.StatusOK {
+		t.Fatalf("retype 4199: status %d; body %s", res.status, res.body)
+	}
+	if res := mapAccount(t, srv.URL, admin, "SALES_DEPOSIT", later.ID, 0); res.status != http.StatusOK {
+		t.Fatalf("map SALES_DEPOSIT to 4199: status %d; body %s", res.status, res.body)
+	}
+
+	res := salesInvoices.transition(t, srv.URL, admin, "submit", draft.ID, draft.Version)
+
+	if got := res.postingMessage(t, "lines.0.revenue_account_id"); !strings.Contains(got, "Uang Muka Pelanggan") {
+		t.Errorf("submit of a Faktur line on the deposit account: %q, want it to point at Uang Muka Pelanggan; body %s", got, res.body)
 	}
 }
 

@@ -17,12 +17,14 @@ const listVATSalesDocuments = `-- name: ListVATSalesDocuments :many
 SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
        i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, i.void_date,
        -- The date of the first Penerimaan Pelanggan that received a Uang Muka Pelanggan, none otherwise. A
-       -- voided deposit had its receipts voided first, so those still say which Masa it was counted in.
+       -- voided deposit had its receipts voided first, so those still say which Masa it was counted in,
+       -- except one voided within its own month, which that Masa never counted.
        ARRAY(SELECT p.document_date
              FROM sls_customer_payment_allocations a
              JOIN sls_customer_payments p ON p.id = a.customer_payment_id
              WHERE i.kind = 'CUSTOMER_DEPOSIT' AND a.sales_invoice_id = i.id
-               AND (p.status = 'POSTED' OR (i.status = 'VOIDED' AND p.status = 'VOIDED'))
+               AND (p.status = 'POSTED' OR (i.status = 'VOIDED' AND p.status = 'VOIDED'
+                    AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
              ORDER BY p.document_date
              LIMIT 1)::date[] AS received_dates,
        COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l

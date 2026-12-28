@@ -28,6 +28,17 @@ export async function fetchCustomerDeposits(search: SalesInvoiceSearch): Promise
   );
 }
 
+/** How many posted Uang Muka with PPN still have no Faktur Pajak recorded. */
+export async function countCustomerDepositsWithoutTaxInvoice(): Promise<number> {
+  const page = unwrap(
+    await api.GET('/api/v1/customer-deposits', {
+      params: { query: { tax_invoice_recorded: false, page_size: 1 } },
+    }),
+    'daftar Uang Muka Pelanggan',
+  );
+  return page.total;
+}
+
 async function fetchFilterOptions(): Promise<SalesInvoiceFilterOptions> {
   return unwrap(
     await api.GET('/api/v1/customer-deposits/filter-options'),

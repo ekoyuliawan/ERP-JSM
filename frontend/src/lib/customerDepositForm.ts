@@ -42,11 +42,11 @@ export function customerDepositSchema(currency: Currency) {
 export const customerDepositFields = [
   'customer_id',
   'invoice_date',
-  'customer_reference',
-  'notes',
   'description',
   'amount',
   'tax_code_id',
+  'customer_reference',
+  'notes',
 ] as const;
 
 export function newCustomerDepositValues(today: string): CustomerDepositValues {

@@ -28,8 +28,8 @@ type HeldMapping struct {
 	ControlAccount bool
 }
 
-// mappedTo says the Account Mapping code points at the Account.
-func (h AccountHolding) mappedTo(code AccountMappingCode) bool {
+// MappedTo says the Account Mapping code points at the Account.
+func (h AccountHolding) MappedTo(code AccountMappingCode) bool {
 	return slices.ContainsFunc(h.Mappings, func(m HeldMapping) bool { return m.Code == code })
 }
 

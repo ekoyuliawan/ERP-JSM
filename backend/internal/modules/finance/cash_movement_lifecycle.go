@@ -115,7 +115,7 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 				Field:   LineField(i, "account_id"),
 				Message: fmt.Sprintf("Akun %s milik Rekening Kas/Bank %s; pindahkan dana antarrekening lewat Transfer Kas/Bank", l.AccountCode, held.CashAccountCode),
 			})
-		case held.mappedTo(AccountMappingSalesDeposit):
+		case held.MappedTo(AccountMappingSalesDeposit):
 			violations = append(violations, PostingViolation{
 				Field:   LineField(i, "account_id"),
 				Message: fmt.Sprintf("Akun %s dipetakan ke Uang Muka Penjualan; uang muka ditagih lewat Uang Muka Pelanggan dan diterima lewat Penerimaan Pelanggan", l.AccountCode),

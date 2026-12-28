@@ -7,12 +7,14 @@ import { can } from '../lib/permissions';
 import { queryKeys } from '../lib/queryKeys';
 import {
   type Destination,
+  customerDeposits,
   documentPermission,
   salesInvoices,
   sourceDocuments,
   type SourceDocumentType,
 } from '../lib/sourceDocuments';
 import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
+import { countCustomerDepositsWithoutTaxInvoice } from './useCustomerDeposits';
 import { countSalesInvoicesWithoutTaxInvoice } from './useSalesInvoices';
 import { countUnreceivedWithholdingCertificates } from './useWithholdingCertificates';
 
@@ -56,6 +58,20 @@ const waitingDocuments = Object.values(sourceDocuments).sort(
   (a, b) => menuPlace[a.type] - menuPlace[b.type],
 );
 
+/** The bills to a Customer that wait for their Faktur Pajak, and how many of each do. */
+const awaitingTaxInvoice = [
+  {
+    document: salesInvoices,
+    name: text.missingTaxInvoice,
+    count: countSalesInvoicesWithoutTaxInvoice,
+  },
+  {
+    document: customerDeposits,
+    name: text.missingDepositTaxInvoice,
+    count: countCustomerDepositsWithoutTaxInvoice,
+  },
+];
+
 /** The kinds of work me may read. Their keys sit under each entity's, so a change reloads them. */
 function workFor(me: Me): Work[] {
   const work: Work[] = waitingDocuments
@@ -68,19 +84,21 @@ function workFor(me: Me): Work[] {
       queryKey: queryKeys[document.entity].list('waiting'),
       queryFn: () => document.api.countSubmitted(),
     }));
-  if (can(me, 'sales_invoice.read')) {
-    work.push({
-      group: 'tax',
-      name: text.missingTaxInvoice,
-      title: text.missingTaxInvoice,
-      note: text.missingTaxInvoiceNote,
-      to: {
-        ...salesInvoices.routes.list,
-        search: { page: 1, status: 'all', tax_invoice_recorded: 'missing' },
-      },
-      queryKey: queryKeys.salesInvoices.list('without-tax-invoice'),
-      queryFn: countSalesInvoicesWithoutTaxInvoice,
-    });
+  for (const { document, name, count } of awaitingTaxInvoice) {
+    if (can(me, documentPermission(document, 'read'))) {
+      work.push({
+        group: 'tax',
+        name,
+        title: name,
+        note: text.missingTaxInvoiceNote,
+        to: {
+          ...document.routes.list,
+          search: { page: 1, status: 'all', tax_invoice_recorded: 'missing' },
+        },
+        queryKey: queryKeys[document.entity].list('without-tax-invoice'),
+        queryFn: count,
+      });
+    }
   }
   if (can(me, 'withholding_certificate.read')) {
     const asOf = today();

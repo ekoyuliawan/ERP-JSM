@@ -185,6 +185,11 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if !customer.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
 	}
+	onDeposit, err := c.linesOnTheDepositAccount(ctx, tx, lines)
+	if err != nil {
+		return finance.DocumentCheck{}, err
+	}
+	violations = append(violations, onDeposit...)
 	// Worked out once from the lines as stored, for the check and the journal alike: the
 	// header's Total was written from the same lines by the save that stored them.
 	totals := finance.TotalsOf(pricedLinesOf(lines))
@@ -225,6 +230,32 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		}
 	}
 	return check, nil
+}
+
+// linesOnTheDepositAccount refuses a Faktur Penjualan line whose Revenue Account is the SALES_DEPOSIT
+// one, which only Uang Muka Pelanggan write: an Account can change type before it has journal lines,
+// so one an Item already names can come to be mapped there (spec #488). The mapping is held still.
+func (c invoiceChecker) linesOnTheDepositAccount(ctx context.Context, tx pgx.Tx, lines []store.ListSalesInvoiceLinesRow) ([]finance.PostingViolation, error) {
+	var accountIDs []uuid.UUID
+	for _, l := range lines {
+		if postsAmount(l) && l.RevenueAccountID != nil {
+			accountIDs = append(accountIDs, *l.RevenueAccountID)
+		}
+	}
+	holdings, err := c.finance.LockAccountHoldings(ctx, tx, accountIDs)
+	if err != nil {
+		return nil, fmt.Errorf("lock the holdings of the revenue accounts: %w", err)
+	}
+	var violations []finance.PostingViolation
+	for i, l := range lines {
+		if postsAmount(l) && l.RevenueAccountID != nil && holdings[*l.RevenueAccountID].MappedTo(finance.AccountMappingSalesDeposit) {
+			violations = append(violations, finance.PostingViolation{
+				Field:   finance.LineField(i, "revenue_account_id"),
+				Message: "Akun baris ini dipetakan ke Uang Muka Penjualan; uang muka ditagih lewat Uang Muka Pelanggan",
+			})
+		}
+	}
+	return violations, nil
 }
 
 // keepDepositAccount records which Account the Uang Muka Pelanggan id credited, so a deduction of it
