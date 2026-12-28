@@ -7,6 +7,7 @@ import type { DocumentStatus } from '../lib/api/client';
 import { formatAmount } from '../lib/money';
 import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
+import pageHead from './PageHead.module.css';
 
 /** One of the figures a document is read for, under its number. */
 export interface KeyFigure {
@@ -88,7 +89,7 @@ export function DocumentSheet({
   const shown = figures.filter((figure) => figure !== undefined);
   return (
     <StickyOffsetContext value={height}>
-      <header ref={head} className={styles.head}>
+      <header ref={head} className={pageHead.head}>
         <div className={styles.top}>
           <div className={styles.name}>
             <Flex wrap align="center" gap="middle">

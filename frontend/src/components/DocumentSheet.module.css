@@ -1,11 +1,3 @@
-/* The head stands on the canvas, to the edges of the page, as a page's title does (Page.module.css). */
-.head {
-  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
-  padding: var(--ant-padding-xs) var(--ant-page-padding);
-  background: var(--ant-color-bg-layout);
-  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
-}
-
 .top {
   display: flex;
   flex-wrap: wrap;

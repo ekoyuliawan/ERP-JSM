@@ -1,11 +1,5 @@
-/* The title and actions stand on the canvas over the content, to the edges of the page: they reach
-   back over the padding AppShell gives it. */
 .head {
   min-height: var(--ant-title-height);
-  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);
-  padding: var(--ant-padding-xs) var(--ant-page-padding);
-  background: var(--ant-color-bg-layout);
-  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
 /* What the page leads with continues its head. */

@@ -4,6 +4,7 @@ import { Empty, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import styles from './Page.module.css';
+import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
@@ -32,7 +33,7 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
         justify="space-between"
         align="center"
         gap="middle"
-        rootClassName={styles.head ?? ''}
+        rootClassName={`${pageHead.head ?? ''} ${styles.head ?? ''}`}
       >
         <h1 className={styles.title}>{title}</h1>
         {actions !== undefined && (
