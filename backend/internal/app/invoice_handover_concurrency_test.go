@@ -19,7 +19,7 @@ func TestTwoInvoiceHandoversMadeAtOnceOfOneInvoiceLeaveOne(t *testing.T) {
 	in := newInstance(t)
 	invoice := inStatusOn(t, in, salesInvoice, "POSTED", date(time.March, 10))
 	create := func() error {
-		_, err := in.Sales.CreateInvoiceHandover(context.Background(), in.By(), sales.InvoiceHandoverDraft{
+		_, err := in.Sales.CreateInvoiceHandover(context.Background(), in.By(), sales.HandoverKinds{sales.JournalSourceSalesInvoice}, sales.InvoiceHandoverDraft{
 			CustomerID: in.Customer.ID, HandoverDate: date(time.March, 12), InvoiceIDs: []uuid.UUID{invoice.ID},
 		})
 		return err

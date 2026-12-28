@@ -472,7 +472,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta */
+    /** Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User */
     get: operations['getInvoiceHandoverFormOptions'];
     put?: never;
     post?: never;
@@ -3794,10 +3794,13 @@ export interface components {
       reason: string;
       version: number;
     };
-    /** @description Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan */
+    /** @enum {string} */
+    InvoiceHandoverDocumentKind: 'SALES_INVOICE' | 'CUSTOMER_DEPOSIT';
+    /** @description Faktur Penjualan atau Uang Muka Pelanggan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan */
     InvoiceHandoverInvoice: {
       /** Format: uuid */
       id: string;
+      kind: components['schemas']['InvoiceHandoverDocumentKind'];
       number: string;
       status: components['schemas']['DocumentStatus'];
       /** Format: date */

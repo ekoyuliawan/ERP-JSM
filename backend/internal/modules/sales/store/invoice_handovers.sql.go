@@ -218,7 +218,7 @@ SELECT c.id, c.code, c.name
 FROM sls_customers c
 WHERE EXISTS (
     SELECT 1 FROM sls_sales_invoices i
-    WHERE i.customer_id = c.id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
+    WHERE i.customer_id = c.id AND i.status = 'POSTED' AND i.kind = ANY ($1::text[])
       AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released))
 ORDER BY lower(c.code)
 `
@@ -229,10 +229,10 @@ type ListHandoverCustomerRefsRow struct {
 	Name string
 }
 
-// Every Customer, active or not, with a posted invoice no handover has: one made inactive can still
-// be handed the invoices it was billed.
-func (q *Queries) ListHandoverCustomerRefs(ctx context.Context) ([]ListHandoverCustomerRefsRow, error) {
-	rows, err := q.db.Query(ctx, listHandoverCustomerRefs)
+// Every Customer, active or not, with a posted invoice or Uang Muka no handover has: one made
+// inactive can still be handed what it was billed.
+func (q *Queries) ListHandoverCustomerRefs(ctx context.Context, kinds []string) ([]ListHandoverCustomerRefsRow, error) {
+	rows, err := q.db.Query(ctx, listHandoverCustomerRefs, kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -285,17 +285,23 @@ func (q *Queries) ListHandoverFilterCustomerRefs(ctx context.Context) ([]ListHan
 }
 
 const listHandoverInvoiceCandidates = `-- name: ListHandoverInvoiceCandidates :many
-SELECT i.id, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.number AS handover_number
+SELECT i.id, i.kind, i.customer_id, i.status, i.number, i.draft_code, i.invoice_date, h.number AS handover_number
 FROM sls_sales_invoices i
 LEFT JOIN sls_invoice_handover_invoices l ON l.sales_invoice_id = i.id AND NOT l.released
 LEFT JOIN sls_invoice_handovers h ON h.id = l.handover_id
-WHERE i.id = ANY ($1::uuid[]) AND i.kind = 'SALES_INVOICE'
+WHERE i.id = ANY ($1::uuid[]) AND i.kind = ANY ($2::text[])
 ORDER BY i.id
 FOR SHARE OF i
 `
 
+type ListHandoverInvoiceCandidatesParams struct {
+	Ids   []uuid.UUID
+	Kinds []string
+}
+
 type ListHandoverInvoiceCandidatesRow struct {
 	ID             uuid.UUID
+	Kind           string
 	CustomerID     uuid.UUID
 	Status         string
 	Number         *string
@@ -306,8 +312,8 @@ type ListHandoverInvoiceCandidatesRow struct {
 
 // The invoices named, held as they are until tx ends so none is voided while it is being listed,
 // each with the handover that already has it, if any.
-func (q *Queries) ListHandoverInvoiceCandidates(ctx context.Context, ids []uuid.UUID) ([]ListHandoverInvoiceCandidatesRow, error) {
-	rows, err := q.db.Query(ctx, listHandoverInvoiceCandidates, ids)
+func (q *Queries) ListHandoverInvoiceCandidates(ctx context.Context, arg ListHandoverInvoiceCandidatesParams) ([]ListHandoverInvoiceCandidatesRow, error) {
+	rows, err := q.db.Query(ctx, listHandoverInvoiceCandidates, arg.Ids, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -317,6 +323,7 @@ func (q *Queries) ListHandoverInvoiceCandidates(ctx context.Context, ids []uuid.
 		var i ListHandoverInvoiceCandidatesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.CustomerID,
 			&i.Status,
 			&i.Number,
@@ -335,16 +342,22 @@ func (q *Queries) ListHandoverInvoiceCandidates(ctx context.Context, ids []uuid.
 }
 
 const listHandoverOpenInvoices = `-- name: ListHandoverOpenInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
-       i.currency_code
+SELECT i.id, i.kind, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number,
+       i.net_total AS total, i.currency_code
 FROM sls_sales_invoices i
-WHERE i.customer_id = $1 AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'
+WHERE i.customer_id = $1 AND i.status = 'POSTED' AND i.kind = ANY ($2::text[])
   AND NOT EXISTS (SELECT 1 FROM sls_invoice_handover_invoices l WHERE l.sales_invoice_id = i.id AND NOT l.released)
 ORDER BY i.invoice_date, i.number
 `
 
+type ListHandoverOpenInvoicesParams struct {
+	CustomerID uuid.UUID
+	Kinds      []string
+}
+
 type ListHandoverOpenInvoicesRow struct {
 	ID               uuid.UUID
+	Kind             string
 	Number           *string
 	DraftCode        string
 	Status           string
@@ -355,8 +368,8 @@ type ListHandoverOpenInvoicesRow struct {
 	CurrencyCode     string
 }
 
-func (q *Queries) ListHandoverOpenInvoices(ctx context.Context, customerID uuid.UUID) ([]ListHandoverOpenInvoicesRow, error) {
-	rows, err := q.db.Query(ctx, listHandoverOpenInvoices, customerID)
+func (q *Queries) ListHandoverOpenInvoices(ctx context.Context, arg ListHandoverOpenInvoicesParams) ([]ListHandoverOpenInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, listHandoverOpenInvoices, arg.CustomerID, arg.Kinds)
 	if err != nil {
 		return nil, err
 	}
@@ -366,6 +379,7 @@ func (q *Queries) ListHandoverOpenInvoices(ctx context.Context, customerID uuid.
 		var i ListHandoverOpenInvoicesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.Number,
 			&i.DraftCode,
 			&i.Status,
@@ -386,8 +400,8 @@ func (q *Queries) ListHandoverOpenInvoices(ctx context.Context, customerID uuid.
 }
 
 const listInvoiceHandoverInvoices = `-- name: ListInvoiceHandoverInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
-       i.currency_code
+SELECT i.id, i.kind, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number,
+       i.net_total AS total, i.currency_code
 FROM sls_invoice_handover_invoices l
 JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
 WHERE l.handover_id = $1
@@ -396,6 +410,7 @@ ORDER BY l.line_no
 
 type ListInvoiceHandoverInvoicesRow struct {
 	ID               uuid.UUID
+	Kind             string
 	Number           *string
 	DraftCode        string
 	Status           string
@@ -417,6 +432,7 @@ func (q *Queries) ListInvoiceHandoverInvoices(ctx context.Context, handoverID uu
 		var i ListInvoiceHandoverInvoicesRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.Kind,
 			&i.Number,
 			&i.DraftCode,
 			&i.Status,

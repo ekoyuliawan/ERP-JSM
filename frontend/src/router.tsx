@@ -135,6 +135,7 @@ import { ProfitAndLossPrintPage } from './pages/ProfitAndLossPrintPage';
 import { EditCustomerDepositPage, NewCustomerDepositPage } from './pages/CustomerDepositFormPage';
 import { CustomerDepositPage } from './pages/CustomerDepositPage';
 import { CustomerDepositsPage } from './pages/CustomerDepositsPage';
+import { CustomerDepositPrintPage } from './pages/CustomerDepositPrintPage';
 import { EditSalesInvoicePage, NewSalesInvoicePage } from './pages/SalesInvoiceFormPage';
 import { NewInvoiceHandoverPage } from './pages/InvoiceHandoverFormPage';
 import { InvoiceHandoverPage } from './pages/InvoiceHandoverPage';
@@ -171,6 +172,7 @@ import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/Custome
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
 import {
+  CustomerDepositReceiptPage,
   CustomerPaymentReceiptPage,
   SalesInvoiceReceiptPage,
 } from './pages/OfficialReceiptPrintPage';
@@ -903,6 +905,18 @@ const salesInvoiceReceiptRoute = createRoute({
   component: SalesInvoiceReceiptPage,
 });
 
+const customerDepositPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/deposits/$customerDepositId',
+  component: CustomerDepositPrintPage,
+});
+
+const customerDepositReceiptRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/deposits/$customerDepositId/receipt',
+  component: CustomerDepositReceiptPage,
+});
+
 const customerPaymentReceiptRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/customer-payments/$customerPaymentId/receipt',
@@ -960,6 +974,8 @@ const routeTree = rootRoute.addChildren([
     invoiceHandoverPrintRoute,
     customerPaymentPrintRoute,
     salesInvoiceReceiptRoute,
+    customerDepositPrintRoute,
+    customerDepositReceiptRoute,
     customerPaymentReceiptRoute,
     vendorPaymentPrintRoute,
     creditNotePrintRoute,

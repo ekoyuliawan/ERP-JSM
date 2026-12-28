@@ -562,6 +562,25 @@ test.describe('setiap halaman', () => {
     expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
   });
 
+  for (const route of [
+    '/print/sales/deposits/$customerDepositId',
+    '/print/sales/deposits/$customerDepositId/receipt',
+  ]) {
+    test(`${route} muat di satu halaman A4`, async ({ page }) => {
+      const print = visits.find((visit) => visit.route === route);
+      expect(print).toBeDefined();
+      await page.setViewportSize({ width: paper.portrait, height: 800 });
+      await open(page, print?.path ?? '', print?.instead ?? {});
+      await expect(page.locator('td, dd').first()).toBeVisible();
+      await expect(page.locator(busy)).toHaveCount(0);
+      await printInArial(page);
+
+      const pdf = await page.pdf({ preferCSSPageSize: true });
+
+      expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+    });
+  }
+
   // With no fixture for what it prints, its load fails: a report, then a Source Document.
   for (const path of [
     '/print/finance/trial-balance',

@@ -56,6 +56,7 @@ function LoadedHandover({ id }: { id: string }) {
 function columns(minorUnit: number): TableColumnsType<InvoiceHandoverInvoice> {
   return [
     { title: text.lineNumberLabel, key: 'no', render: (_, __, index) => index + 1 },
+    { title: page.kindColumn, key: 'kind', render: (_, { kind }) => text.kind[kind] },
     {
       title: page.invoiceColumn,
       key: 'number',

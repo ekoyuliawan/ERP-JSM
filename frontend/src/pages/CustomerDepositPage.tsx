@@ -8,6 +8,11 @@ import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
+import {
+  CreateHandoverButton,
+  InvoiceHandoversOfInvoice,
+} from '../components/InvoiceHandoverOfInvoice';
+import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
@@ -58,6 +63,7 @@ export function CustomerDepositPage() {
               />
             )}
             <Uses deposit={deposit} />
+            <InvoiceHandoversOfInvoice invoice={deposit} />
           </>
         ),
         afterTrail: (deposit) =>
@@ -87,7 +93,22 @@ function useDepositActions(deposit: CustomerDeposit): DocumentActions {
     more: taxInvoice.more,
     buttons: (
       <>
+        {(deposit.status === 'POSTED' || deposit.status === 'VOIDED') && (
+          <PrintLink
+            to="/print/sales/deposits/$customerDepositId"
+            params={{ customerDepositId: deposit.id }}
+          />
+        )}
+        {deposit.settlement !== undefined && (
+          <PrintLink
+            to="/print/sales/deposits/$customerDepositId/receipt"
+            params={{ customerDepositId: deposit.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
+        )}
         {taxInvoice.button}
+        <CreateHandoverButton invoice={deposit} />
         <CreateReceiptButton deposit={deposit} />
       </>
     ),

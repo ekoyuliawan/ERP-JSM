@@ -492,6 +492,24 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for InvoiceHandoverDocumentKind.
+const (
+	InvoiceHandoverDocumentKindCUSTOMERDEPOSIT InvoiceHandoverDocumentKind = "CUSTOMER_DEPOSIT"
+	InvoiceHandoverDocumentKindSALESINVOICE    InvoiceHandoverDocumentKind = "SALES_INVOICE"
+)
+
+// Valid indicates whether the value is a known member of the InvoiceHandoverDocumentKind enum.
+func (e InvoiceHandoverDocumentKind) Valid() bool {
+	switch e {
+	case InvoiceHandoverDocumentKindCUSTOMERDEPOSIT:
+		return true
+	case InvoiceHandoverDocumentKindSALESINVOICE:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InvoiceHandoverEnclosure.
 const (
 	CONTRACT   InvoiceHandoverEnclosure = "CONTRACT"
@@ -3798,6 +3816,9 @@ type InvoiceHandoverCancellation struct {
 	Reason      string    `json:"reason"`
 }
 
+// InvoiceHandoverDocumentKind defines model for InvoiceHandoverDocumentKind.
+type InvoiceHandoverDocumentKind string
+
 // InvoiceHandoverEnclosure defines model for InvoiceHandoverEnclosure.
 type InvoiceHandoverEnclosure string
 
@@ -3813,12 +3834,13 @@ type InvoiceHandoverFormOptions struct {
 	Invoices  []InvoiceHandoverInvoice `json:"invoices"`
 }
 
-// InvoiceHandoverInvoice Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
+// InvoiceHandoverInvoice Faktur Penjualan atau Uang Muka Pelanggan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
 type InvoiceHandoverInvoice struct {
-	DueDate     openapi_types.Date `json:"due_date"`
-	Id          openapi_types.UUID `json:"id"`
-	InvoiceDate openapi_types.Date `json:"invoice_date"`
-	Number      string             `json:"number"`
+	DueDate     openapi_types.Date          `json:"due_date"`
+	Id          openapi_types.UUID          `json:"id"`
+	InvoiceDate openapi_types.Date          `json:"invoice_date"`
+	Kind        InvoiceHandoverDocumentKind `json:"kind"`
+	Number      string                      `json:"number"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status           DocumentStatus `json:"status"`
@@ -8418,7 +8440,7 @@ type ServerInterface interface {
 	// GetInvoiceHandoverFilterOptions Pilihan filter daftar Tanda Terima Faktur
 	// (GET /api/v1/invoice-handovers/filter-options)
 	GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r *http.Request)
-	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User
 	// (GET /api/v1/invoice-handovers/form-options)
 	GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request, params GetInvoiceHandoverFormOptionsParams)
 	// GetInvoiceHandover Membaca Tanda Terima Faktur beserta fakturnya
@@ -9587,7 +9609,7 @@ func (_ Unimplemented) GetInvoiceHandoverFilterOptions(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User
 // (GET /api/v1/invoice-handovers/form-options)
 func (_ Unimplemented) GetInvoiceHandoverFormOptions(w http.ResponseWriter, r *http.Request, params GetInvoiceHandoverFormOptionsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -44132,7 +44154,7 @@ type StrictServerInterface interface {
 	// GetInvoiceHandoverFilterOptions Pilihan filter daftar Tanda Terima Faktur
 	// (GET /api/v1/invoice-handovers/filter-options)
 	GetInvoiceHandoverFilterOptions(ctx context.Context, request GetInvoiceHandoverFilterOptionsRequestObject) (GetInvoiceHandoverFilterOptionsResponseObject, error)
-	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+	// GetInvoiceHandoverFormOptions Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User
 	// (GET /api/v1/invoice-handovers/form-options)
 	GetInvoiceHandoverFormOptions(ctx context.Context, request GetInvoiceHandoverFormOptionsRequestObject) (GetInvoiceHandoverFormOptionsResponseObject, error)
 	// GetInvoiceHandover Membaca Tanda Terima Faktur beserta fakturnya

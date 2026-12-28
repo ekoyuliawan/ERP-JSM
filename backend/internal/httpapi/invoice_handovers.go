@@ -6,10 +6,15 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales"
 )
 
 func (s *Server) CreateInvoiceHandover(ctx context.Context, request gen.CreateInvoiceHandoverRequestObject) (gen.CreateInvoiceHandoverResponseObject, error) {
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
 	by, err := currentUserWithBody(ctx, request.Body)
 	if err != nil {
 		return nil, err
@@ -19,7 +24,7 @@ func (s *Server) CreateInvoiceHandover(ctx context.Context, request gen.CreateIn
 	for _, e := range body.Enclosures {
 		enclosures = append(enclosures, sales.HandoverEnclosure(e))
 	}
-	created, err := s.sales.CreateInvoiceHandover(ctx, by, sales.InvoiceHandoverDraft{
+	created, err := s.sales.CreateInvoiceHandover(ctx, by, handoverKindsOf(user), sales.InvoiceHandoverDraft{
 		CustomerID: body.CustomerId, HandoverDate: body.HandoverDate.Time, InvoiceIDs: body.InvoiceIds, Enclosures: enclosures,
 		OtherEnclosures: valueOr(body.OtherEnclosures), Notes: valueOr(body.Notes),
 	})
@@ -97,7 +102,11 @@ func (s *Server) CancelInvoiceHandover(ctx context.Context, request gen.CancelIn
 }
 
 func (s *Server) GetInvoiceHandoverFormOptions(ctx context.Context, request gen.GetInvoiceHandoverFormOptionsRequestObject) (gen.GetInvoiceHandoverFormOptionsResponseObject, error) {
-	options, err := s.sales.InvoiceHandoverFormOptions(ctx, request.Params.CustomerId)
+	user, err := currentUser(ctx)
+	if err != nil {
+		return nil, err
+	}
+	options, err := s.sales.InvoiceHandoverFormOptions(ctx, handoverKindsOf(user), request.Params.CustomerId)
 	if err != nil {
 		return nil, err
 	}
@@ -114,11 +123,23 @@ func (s *Server) GetInvoiceHandoverFilterOptions(ctx context.Context, _ gen.GetI
 	return gen.GetInvoiceHandoverFilterOptions200JSONResponse{Customers: toCustomerRefs(customers)}, nil
 }
 
+// handoverKindsOf are the bills user may read, so may hand over.
+func handoverKindsOf(user core.User) sales.HandoverKinds {
+	kinds := sales.HandoverKinds{}
+	if user.Can(core.Permission(gen.PermissionSalesInvoiceRead)) {
+		kinds = append(kinds, sales.JournalSourceSalesInvoice)
+	}
+	if user.Can(core.Permission(gen.PermissionCustomerDepositRead)) {
+		kinds = append(kinds, sales.JournalSourceCustomerDeposit)
+	}
+	return kinds
+}
+
 func toHandoverInvoices(invoices []sales.HandoverInvoice) []gen.InvoiceHandoverInvoice {
 	out := make([]gen.InvoiceHandoverInvoice, 0, len(invoices))
 	for _, i := range invoices {
 		out = append(out, gen.InvoiceHandoverInvoice{
-			Id: i.ID, Number: i.Number, Status: gen.DocumentStatus(i.Status),
+			Id: i.ID, Kind: gen.InvoiceHandoverDocumentKind(i.Kind), Number: i.Number, Status: gen.DocumentStatus(i.Status),
 			InvoiceDate: openapi_types.Date{Time: i.InvoiceDate}, DueDate: openapi_types.Date{Time: i.DueDate},
 			TaxInvoiceNumber: optionalString(i.TaxInvoiceNumber), Total: i.Total,
 		})

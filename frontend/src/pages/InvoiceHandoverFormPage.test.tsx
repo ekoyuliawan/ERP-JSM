@@ -60,6 +60,31 @@ function save(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Form Tanda Terima Faktur', () => {
+  it('menawarkan Uang Muka Pelanggan dengan jenisnya', async () => {
+    const user = userEvent.setup();
+    serve();
+    server.use(
+      http.get('/api/v1/invoice-handovers/form-options', ({ response }) =>
+        response(200).json({
+          ...options,
+          invoices: [
+            handedInvoice,
+            { ...second, kind: 'CUSTOMER_DEPOSIT', number: 'UMP/2026/03/0001' },
+          ],
+        }),
+      ),
+    );
+    const form = await openForm();
+    await chooseOption(user, form, text.customerLabel, 'SINAR — PT Sinar Jaya');
+
+    expect(
+      await screen.findByRole('checkbox', { name: /Uang Muka Pelanggan · UMP\/2026\/03\/0001/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: /Faktur Penjualan · INV\/2026\/03\/0001/ }),
+    ).toBeInTheDocument();
+  });
+
   it('menyimpan faktur dan kelengkapan yang dicentang, lalu membuka rinciannya', async () => {
     const user = userEvent.setup();
     serve();

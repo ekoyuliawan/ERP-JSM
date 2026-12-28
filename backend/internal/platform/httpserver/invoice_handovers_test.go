@@ -33,6 +33,7 @@ type invoiceHandover struct {
 	} `json:"cancellation"`
 	Invoices []struct {
 		ID               string  `json:"id"`
+		Kind             string  `json:"kind"`
 		Number           string  `json:"number"`
 		Status           string  `json:"status"`
 		TaxInvoiceNumber *string `json:"tax_invoice_number"`
@@ -180,7 +181,7 @@ func TestAnInvoiceHandoverTakesOnlyPostedInvoicesOfItsCustomerThatNoOtherHolds(t
 		"belum Diposting atau sudah di-Void; ")
 	foreign := w.handoverBody("2026-03-12", posted.ID)
 	foreign["customer_id"] = other.ID
-	refusedOn(t, createHandover(t, w.served, w.admin, foreign), "invoice_ids", "bukan faktur Pelanggan ini")
+	refusedOn(t, createHandover(t, w.served, w.admin, foreign), "invoice_ids", "bukan milik Pelanggan ini")
 	unnamed := w.handoverBody("2026-03-12", posted.ID)
 	unnamed["customer_id"], unnamed["handover_date"] = "00000000-0000-0000-0000-000000000000", "0001-01-01"
 	res := createHandover(t, w.served, w.admin, unnamed)

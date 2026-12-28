@@ -41,7 +41,7 @@ export function useInvoiceHandovers(search: InvoiceHandoverSearch, asked: boolea
   });
 }
 
-/** Every Tanda Terima holding a Faktur Penjualan, cancelled ones too. */
+/** Every Tanda Terima holding a Faktur Penjualan or Uang Muka, cancelled ones too. */
 export function useHandoversOfInvoice(salesInvoiceId: string, asked: boolean) {
   return useQuery({
     queryKey: queryKeys.invoiceHandovers.list({ sales_invoice_id: salesInvoiceId }),

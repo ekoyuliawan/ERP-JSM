@@ -414,13 +414,50 @@ func TestASalesInvoiceLineCannotPostToTheSalesDepositAccount(t *testing.T) {
 	}
 }
 
-func TestAnInvoiceHandoverCarriesNoCustomerDeposit(t *testing.T) {
+func TestAnInvoiceHandoverCarriesSalesInvoicesAndCustomerDeposits(t *testing.T) {
 	w := newWorld(t, marchClock())
+	invoice := postedServices(t, w.srv.URL, w.admin, w)
 	deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "1000000", nil))
 
-	res := createHandover(t, w.served, w.admin, w.handoverBody("2026-03-12", deposit.ID))
+	offered := decodeInto[handoverOptions](t, call(t, http.MethodGet, w.srv.URL+handoversURL+"/form-options?customer_id="+w.sinar.ID, nil, w.admin))
+	if len(offered.Invoices) != 2 {
+		t.Fatalf("offered = %+v, want the Faktur and the Uang Muka", offered.Invoices)
+	}
+	got := mustCreateHandover(t, w.served, w.handoverBody("2026-03-12", invoice.ID, deposit.ID))
+	kinds := map[string]string{}
+	for _, i := range got.Invoices {
+		kinds[i.ID] = i.Kind
+	}
+	if kinds[invoice.ID] != "SALES_INVOICE" || kinds[deposit.ID] != "CUSTOMER_DEPOSIT" || got.Total != "14320000" {
+		t.Errorf("kinds %v total %s", kinds, got.Total)
+	}
+	refusedOn(t, createHandover(t, w.served, w.admin, w.handoverBody("2026-03-13", deposit.ID)), "invoice_ids",
+		"UMP/2026/03/0001 sudah ada di Tanda Terima TTF/2026/03/0001")
+}
 
-	if res.status != http.StatusUnprocessableEntity {
-		t.Errorf("handover of a deposit: status %d body %s, want 422", res.status, res.body)
+func TestAnInvoiceHandoverOffersOnlyTheDocumentsTheUserMayRead(t *testing.T) {
+	w := newWorld(t, marchClock())
+	invoice := postedServices(t, w.srv.URL, w.admin, w)
+	deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "1000000", nil))
+	grantUser(t, w.Pool, "faktur@jsm.co.id", map[string][]string{"FAKTUR": {"invoice_handover.create", "sales_invoice.read"}})
+	grantUser(t, w.Pool, "muka@jsm.co.id", map[string][]string{"MUKA": {"invoice_handover.create", "customer_deposit.read"}})
+
+	for _, c := range []struct{ email, offered, refused string }{
+		{"faktur@jsm.co.id", invoice.ID, deposit.ID},
+		{"muka@jsm.co.id", deposit.ID, invoice.ID},
+	} {
+		user := loginAs(t, w.srv.URL, c.email)
+		options := decodeInto[handoverOptions](t, call(t, http.MethodGet, w.srv.URL+handoversURL+"/form-options?customer_id="+w.sinar.ID, nil, user))
+		if len(options.Customers) != 1 || len(options.Invoices) != 1 || options.Invoices[0].ID != c.offered {
+			t.Errorf("%s: options = %+v", c.email, options)
+		}
+		refusedOn(t, createHandover(t, w.served, user, w.handoverBody("2026-03-12", c.refused)), "invoice_ids", "terdaftar")
+	}
+
+	grantUser(t, w.Pool, "buat@jsm.co.id", map[string][]string{"BUAT": {"invoice_handover.create"}})
+	options := decodeInto[handoverOptions](t, call(t, http.MethodGet, w.srv.URL+handoversURL+"/form-options?customer_id="+w.sinar.ID, nil,
+		loginAs(t, w.srv.URL, "buat@jsm.co.id")))
+	if len(options.Customers) != 0 || len(options.Invoices) != 0 {
+		t.Errorf("without a read permission: options = %+v", options)
 	}
 }
