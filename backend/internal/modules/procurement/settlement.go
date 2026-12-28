@@ -228,8 +228,8 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("opening payable %s: %w", id, err)
 	}
-	posted, voided := finance.VoidBlockers(slices.Concat(slices.Collect(maps.Values(reductions))...), voidDate)
-	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", posted, voided, voidDate)}, nil
+	all := slices.Concat(slices.Collect(maps.Values(reductions))...)
+	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", all, voidDate)}, nil
 }
 
 // checkAPBillVoid refuses to void a Tagihan Vendor or Uang Muka Vendor a POSTED payment settled, one whose Bukti Potong Vendor is
@@ -241,8 +241,7 @@ func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, doc apDoc
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("ap bill %s: %w", id, err)
 	}
-	posted, voided := finance.VoidBlockers(reductions[id], voidDate)
-	violations := vendorPaymentsSettling.VoidViolations(doc.label, posted, voided, voidDate)
+	violations := vendorPaymentsSettling.VoidViolations(doc.label, reductions[id], voidDate)
 	certificate, err := q.WithTx(tx).GetAPBillWithholdingNumber(ctx, store.GetAPBillWithholdingNumberParams{ID: id, Kind: string(doc.source)})
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the Bukti Potong of ap bill %s: %w", id, err)

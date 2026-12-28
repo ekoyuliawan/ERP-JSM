@@ -57,10 +57,12 @@ func TestWhatStandsInTheWayOfAVoidNamesEachDocumentOnce(t *testing.T) {
 	day := func(d int) time.Time { return time.Date(2026, time.April, d, 0, 0, 0, 0, time.UTC) }
 	voidDate, later, latest := day(10), day(20), day(25)
 	reduction := func(id byte, number string, voided *time.Time, amount int64) finance.Reduction {
-		return finance.Reduction{DocumentID: uuid.UUID{id}, Number: number, Date: day(1), VoidDate: voided, Amount: decimal.NewFromInt(amount)}
+		return finance.Reduction{
+			DocumentID: uuid.UUID{id}, Kind: paying.Kind, Number: number, Date: day(1), VoidDate: voided, Amount: decimal.NewFromInt(amount),
+		}
 	}
 
-	posted, voided := finance.VoidBlockers([]finance.Reduction{
+	violations := paying.VoidViolations("Saldo Awal Utang", []finance.Reduction{
 		reduction(1, "P-2", nil, 100),
 		reduction(2, "P-1", nil, 0),
 		reduction(1, "P-2", nil, 50),
@@ -71,11 +73,51 @@ func TestWhatStandsInTheWayOfAVoidNamesEachDocumentOnce(t *testing.T) {
 		reduction(6, "V-0", &voidDate, 100),
 	}, voidDate)
 
-	if want := []string{"P-1", "P-2"}; !slices.Equal(posted, want) {
-		t.Errorf("posted = %v, want %v", posted, want)
+	want := []finance.PostingViolation{
+		{
+			Code: finance.PostingDocumentSettled, Field: "vendor_payment",
+			Message: "Saldo Awal Utang sudah dibayar Pembayaran Vendor P-1, P-2; void pembayarannya lebih dulu",
+		},
+		{
+			Code: finance.PostingDocumentSettled, Field: "void_date",
+			Message: "tanggal void Saldo Awal Utang 2026-04-10 lebih awal daripada void Pembayaran Vendor yang melunasinya " +
+				"(V-2 dibatalkan 2026-04-20, V-3 dibatalkan 2026-04-20, V-1 dibatalkan 2026-04-25); pakai tanggal yang sama atau sesudahnya",
+		},
 	}
-	want := []finance.VoidedPayment{{Number: "V-2", VoidDate: later}, {Number: "V-3", VoidDate: later}, {Number: "V-1", VoidDate: latest}}
-	if !slices.Equal(voided, want) {
-		t.Errorf("voided = %v, want %v", voided, want)
+	if !slices.Equal(violations, want) {
+		t.Errorf("violations = %v, want %v", violations, want)
 	}
+}
+
+// Another kind of document that reduced it makes one message of the void dates, since a refusal keeps one
+// violation per field: by date, the payments first on a day, and naming the last one. One still POSTED
+// is the caller's to refuse.
+func TestAVoidDatedBeforeThatOfAnotherKindOfDocumentNamesThemAllByDate(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2026, time.April, d, 0, 0, 0, 0, time.UTC) }
+	voidDate, later, latest := day(10), day(20), day(25)
+	reduction := func(id byte, kind, number string, voided *time.Time) finance.Reduction {
+		return finance.Reduction{DocumentID: uuid.UUID{id}, Kind: kind, Number: number, Date: day(1), VoidDate: voided}
+	}
+
+	violations := paying.VoidViolations("Tagihan", []finance.Reduction{
+		reduction(1, "Nota Debit", "A-NOTE", &later),
+		reduction(2, paying.Kind, "Z-PAYMENT", &later),
+		reduction(3, paying.Kind, "V-LAST", &latest),
+		reduction(4, "Nota Debit", "POSTED-NOTE", nil),
+	}, voidDate)
+
+	want := []finance.PostingViolation{{
+		Code: finance.PostingDocumentSettled, Field: "void_date",
+		Message: "tanggal void Tagihan 2026-04-10 lebih awal daripada void dokumen yang menguranginya " +
+			"(Pembayaran Vendor Z-PAYMENT dibatalkan 2026-04-20, Nota Debit A-NOTE dibatalkan 2026-04-20, " +
+			"Pembayaran Vendor V-LAST dibatalkan 2026-04-25); pakai tanggal 2026-04-25 atau sesudahnya",
+	}}
+	if !slices.Equal(violations, want) {
+		t.Errorf("violations = %v, want %v", violations, want)
+	}
+}
+
+var paying = finance.SettlingPayments{
+	Field: "vendor_payment", Kind: "Pembayaran Vendor",
+	Settled: "sudah dibayar", UndoFirst: "void pembayarannya lebih dulu",
 }

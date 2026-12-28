@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -49,16 +50,51 @@ type SettlementPayment struct {
 	Settled decimal.Decimal
 }
 
-// settlementOf is what is left of an invoice worth value after payments settled their parts and its
-// POSTED Credit Notes took off creditNotes in all (the Reduction of each, not its Total).
-func settlementOf(value decimal.Decimal, payments []SettlementPayment, creditNotes decimal.Decimal) Settlement {
-	outstanding := value.Sub(creditNotes)
-	for _, p := range payments {
-		outstanding = outstanding.Sub(p.Settled)
+// invoiceReductions is what every document other than excludedID takes off each of the invoices ids,
+// Sales Invoices or old invoices, POSTED or VOIDED, in the order they were posted.
+func invoiceReductions(
+	ctx context.Context, q *store.Queries, excludedID uuid.UUID, ids ...uuid.UUID,
+) (map[uuid.UUID][]finance.Reduction, error) {
+	rows, err := q.ReductionsOfInvoices(ctx, store.ReductionsOfInvoicesParams{Ids: ids, ExcludedDocumentID: excludedID})
+	if err != nil {
+		return nil, fmt.Errorf("read what reduces the invoices: %w", err)
 	}
-	status := finance.SettlementStatusOf(outstanding, len(payments) > 0 || creditNotes.IsPositive())
-	return Settlement{Outstanding: outstanding, Status: status, Payments: payments}
+	reductions := map[uuid.UUID][]finance.Reduction{}
+	for _, r := range rows {
+		kind := customerPaymentsSettling.Kind
+		if r.Kind == string(JournalSourceCreditNote) {
+			kind = creditNoteKind
+		}
+		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], finance.Reduction{
+			DocumentID: r.DocumentID, Kind: kind, Number: r.Number, Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
+		})
+	}
+	return reductions, nil
 }
+
+// settlementOf is what is left of an invoice worth value, given what reduces it.
+func settlementOf(value decimal.Decimal, reductions []finance.Reduction) Settlement {
+	out := Settlement{Outstanding: value.Sub(finance.PostedTotal(reductions)), Payments: []SettlementPayment{}}
+	settled := false
+	for _, r := range reductions {
+		switch {
+		case r.VoidDate != nil:
+		case r.Kind == customerPaymentsSettling.Kind:
+			settled = true
+			out.Payments = append(out.Payments, SettlementPayment{
+				CustomerPaymentID: r.DocumentID, Number: r.Number, DocumentDate: r.Date, Settled: r.Amount,
+			})
+		case r.Amount.IsPositive():
+			// A Credit Note that took nothing off leaves the invoice as unpaid as it was.
+			settled = true
+		}
+	}
+	out.Status = finance.SettlementStatusOf(out.Outstanding, settled)
+	return out
+}
+
+// creditNoteKind names a Credit Note as a refusal does.
+const creditNoteKind = "Nota Kredit"
 
 var customerPaymentsSettling = finance.SettlingPayments{
 	Field: "customer_payment", Kind: "Penerimaan Pelanggan",
@@ -70,34 +106,19 @@ var customerPaymentsSettling = finance.SettlingPayments{
 // Credit Note over it, one that took nothing off it included. The lifecycle holds the invoice FOR
 // UPDATE, which a payment or Credit Note posting waits for.
 func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
-	numbers, err := q.WithTx(tx).ListPostedPaymentNumbersOfSalesInvoice(ctx, &id)
+	reductions, err := invoiceReductions(ctx, q.WithTx(tx), uuid.Nil, id)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the payments of sales invoice %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("sales invoice %s: %w", id, err)
 	}
-	later, err := q.WithTx(tx).ListPaymentVoidsAfterOfSalesInvoice(ctx, store.ListPaymentVoidsAfterOfSalesInvoiceParams{VoidDate: &voidDate, SalesInvoiceID: &id})
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of sales invoice %s: %w", id, err)
-	}
-	voided := make([]finance.VoidedPayment, 0, len(later))
-	for _, r := range later {
-		voided = append(voided, finance.VoidedPayment(r))
-	}
-	creditNotes, err := q.WithTx(tx).ListPostedCreditNoteNumbersOfSalesInvoice(ctx, id)
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the credit notes of sales invoice %s: %w", id, err)
-	}
-	voidedNotes, err := q.WithTx(tx).ListCreditNoteVoidsAfterOfSalesInvoice(ctx, store.ListCreditNoteVoidsAfterOfSalesInvoiceParams{VoidDate: &voidDate, SalesInvoiceID: id})
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the voided credit notes of sales invoice %s: %w", id, err)
-	}
-	var violations []finance.PostingViolation
-	if len(voidedNotes) == 0 {
-		violations = customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, voided, voidDate)
-	} else {
-		violations = append(customerPaymentsSettling.VoidViolations("Faktur Penjualan", numbers, nil, voidDate),
-			voidedReductionsViolation(voided, voidedNotes, voidDate))
+	violations := customerPaymentsSettling.VoidViolations("Faktur Penjualan", reductions[id], voidDate)
+	var creditNotes []string
+	for _, r := range reductions[id] {
+		if r.Kind == creditNoteKind && r.VoidDate == nil {
+			creditNotes = append(creditNotes, r.Number)
+		}
 	}
 	if len(creditNotes) > 0 {
+		slices.Sort(creditNotes)
 		violations = append(violations, finance.PostingViolation{
 			Code: finance.PostingDocumentSettled, Field: "credit_note",
 			Message: "Faktur Penjualan sudah dibatalkan sebagian oleh Nota Kredit " + strings.Join(creditNotes, ", ") + "; void Nota Kredit lebih dulu",
@@ -106,57 +127,28 @@ func checkSalesInvoiceVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id 
 	return finance.VoidCheck{Violations: violations}, nil
 }
 
-// voidedReductionsViolation refuses a Sales Invoice Void dated before the Void of a Credit Note, naming
-// with it the payments that stand in the way too: a refusal keeps one violation per code and field.
-func voidedReductionsViolation(payments []finance.VoidedPayment, notes []store.ListCreditNoteVoidsAfterOfSalesInvoiceRow, voidDate time.Time) finance.PostingViolation {
-	type voided struct {
-		name string
-		date time.Time
+// openingLineIDs are the ids by which the old invoices of an Opening Receivable are reduced.
+func openingLineIDs(lines []store.ListOpeningReceivableLinesRow) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(lines))
+	for _, l := range lines {
+		ids = append(ids, l.ID)
 	}
-	documents := make([]voided, 0, len(payments)+len(notes))
-	for _, p := range payments {
-		documents = append(documents, voided{customerPaymentsSettling.Kind + " " + p.Number, p.VoidDate})
-	}
-	for _, n := range notes {
-		documents = append(documents, voided{"Nota Kredit " + n.Number, n.VoidDate})
-	}
-	slices.SortStableFunc(documents, func(a, b voided) int { return a.date.Compare(b.date) })
-	named := make([]string, 0, len(documents))
-	for _, d := range documents {
-		named = append(named, d.name+" dibatalkan "+d.date.Format(time.DateOnly))
-	}
-	return finance.PostingViolation{
-		Code: finance.PostingDocumentSettled, Field: "void_date",
-		Message: fmt.Sprintf("tanggal void Faktur Penjualan %s lebih awal daripada void dokumen yang menguranginya (%s); pakai tanggal %s atau sesudahnya",
-			voidDate.Format(time.DateOnly), strings.Join(named, ", "), documents[len(documents)-1].date.Format(time.DateOnly)),
-	}
+	return ids
 }
 
 // checkOpeningReceivableVoid refuses to void an Opening Receivable of which a POSTED Customer
 // Payment settled any old invoice, or on a date before the Void of a payment that did.
 func checkOpeningReceivableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
-	numbers, err := q.WithTx(tx).ListPostedPaymentNumbersOfOpeningReceivable(ctx, id)
+	lines, err := q.WithTx(tx).ListOpeningReceivableLines(ctx, id)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the payments of opening receivable %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("read the lines of opening receivable %s: %w", id, err)
 	}
-	later, err := q.WithTx(tx).ListPaymentVoidsAfterOfOpeningReceivable(ctx, store.ListPaymentVoidsAfterOfOpeningReceivableParams{VoidDate: &voidDate, OpeningReceivableID: id})
+	reductions, err := invoiceReductions(ctx, q.WithTx(tx), uuid.Nil, openingLineIDs(lines)...)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of opening receivable %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("opening receivable %s: %w", id, err)
 	}
-	voided := make([]finance.VoidedPayment, 0, len(later))
-	for _, r := range later {
-		voided = append(voided, finance.VoidedPayment(r))
-	}
-	violations := customerPaymentsSettling.VoidViolations("Saldo Awal Piutang", numbers, voided, voidDate)
-	return finance.VoidCheck{Violations: violations}, nil
-}
-
-func paymentsOf(rows []store.ListSalesInvoiceSettlementsRow) []SettlementPayment {
-	payments := make([]SettlementPayment, 0, len(rows))
-	for _, r := range rows {
-		payments = append(payments, SettlementPayment{CustomerPaymentID: r.CustomerPaymentID, Number: r.Number, DocumentDate: r.DocumentDate, Settled: r.Settled})
-	}
-	return payments
+	all := slices.Concat(slices.Collect(maps.Values(reductions))...)
+	return finance.VoidCheck{Violations: customerPaymentsSettling.VoidViolations("Saldo Awal Piutang", all, voidDate)}, nil
 }
 
 func creditNotesOf(rows []store.ListSalesInvoiceCreditNotesRow) []SettlementCreditNote {
@@ -165,13 +157,4 @@ func creditNotesOf(rows []store.ListSalesInvoiceCreditNotesRow) []SettlementCred
 		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total, Reduction: r.Reduction})
 	}
 	return notes
-}
-
-// oldInvoicePayments groups the payments of an Opening Receivable by the line they settled.
-func oldInvoicePayments(rows []store.ListOpeningReceivableSettlementsRow) map[int32][]SettlementPayment {
-	byLine := map[int32][]SettlementPayment{}
-	for _, r := range rows {
-		byLine[r.LineNo] = append(byLine[r.LineNo], SettlementPayment{CustomerPaymentID: r.CustomerPaymentID, Number: r.Number, DocumentDate: r.DocumentDate, Settled: r.Settled})
-	}
-	return byLine
 }

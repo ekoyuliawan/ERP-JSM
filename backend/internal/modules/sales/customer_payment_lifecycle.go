@@ -166,7 +166,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 		return nil, err
 	}
 	states := map[uuid.UUID]openInvoice{}
-	reductions, err := salesInvoiceReductions(ctx, q, paymentID, locked.salesIDs)
+	reductions, err := invoiceReductions(ctx, q, paymentID, slices.Concat(locked.salesIDs, locked.oldIDs)...)
 	if err != nil {
 		return nil, err
 	}
@@ -175,10 +175,6 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.InvoiceDate,
 			owed: r.Total, outstanding: r.Total.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
 		}
-	}
-	reductions, err = oldInvoiceReductions(ctx, q, paymentID, locked.oldIDs)
-	if err != nil {
-		return nil, err
 	}
 	for _, r := range locked.old {
 		openingNumber := ""
@@ -191,41 +187,6 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 		}
 	}
 	return states, nil
-}
-
-// salesInvoiceReductions is what the payments other than paymentID and the Credit Notes take off each of the
-// Sales Invoices ids.
-func salesInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]finance.Reduction, error) {
-	rows, err := q.ReductionsOfSalesInvoices(ctx, store.ReductionsOfSalesInvoicesParams{Ids: ids, ExcludedPaymentID: paymentID})
-	if err != nil {
-		return nil, fmt.Errorf("read what sales invoices have settled: %w", err)
-	}
-	reductions := map[uuid.UUID][]finance.Reduction{}
-	for _, r := range rows {
-		reduction := paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount)
-		if r.CreditNote {
-			reduction.Kind = "Nota Kredit"
-		}
-		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], reduction)
-	}
-	return reductions, nil
-}
-
-// oldInvoiceReductions is what the payments other than paymentID take off each of the old invoices ids.
-func oldInvoiceReductions(ctx context.Context, q *store.Queries, paymentID uuid.UUID, ids []uuid.UUID) (map[uuid.UUID][]finance.Reduction, error) {
-	rows, err := q.ReductionsOfOldInvoices(ctx, store.ReductionsOfOldInvoicesParams{Ids: ids, ExcludedPaymentID: paymentID})
-	if err != nil {
-		return nil, fmt.Errorf("read what old invoices have settled: %w", err)
-	}
-	reductions := map[uuid.UUID][]finance.Reduction{}
-	for _, r := range rows {
-		reductions[r.InvoiceID] = append(reductions[r.InvoiceID], paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount))
-	}
-	return reductions, nil
-}
-
-func paymentReduction(number string, date time.Time, voidDate *time.Time, amount decimal.Decimal) finance.Reduction {
-	return finance.Reduction{Kind: "Penerimaan Pelanggan", Number: number, Date: date, VoidDate: voidDate, Amount: amount}
 }
 
 // check builds the journal of the payment id and names every violation the Posting Engine cannot

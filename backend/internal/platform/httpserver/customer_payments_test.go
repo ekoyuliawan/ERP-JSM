@@ -400,6 +400,25 @@ func TestVoidingAnInvoiceThatAPaymentSettledIsRefusedNamingThePayment(t *testing
 	openingReceivables.mustVoid(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-04-03", "Salah input")
 }
 
+func TestTheRefusedVoidOfAnOpeningReceivableNamesAPaymentOfTwoOfItsRowsOnce(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	old := w.postedOldInvoices(t,
+		openingLine(w.sinar, "FP-1", "2025-12-01", "2025-12-31", "600000", "0"),
+		openingLine(w.sinar, "FP-2", "2025-12-02", "2026-01-01", "400000", "0"))
+	paid := w.postedReceipt(t, bank, "2026-03-15", "1000000",
+		paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "600000"),
+		paymentAllocation("OPENING_RECEIVABLE", old.Lines[1].ID, "400000"))
+
+	wantOnlyRefusals(t, openingReceivables.void(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-03-31", "Salah input"),
+		"customer_payment: Saldo Awal Piutang sudah dilunasi Penerimaan Pelanggan "+valueOf(paid.Number)+"; void penerimaannya lebih dulu")
+
+	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-03-25", "Salah terima")
+	wantOnlyRefusals(t, openingReceivables.void(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-03-20", "Salah input"),
+		"void_date: tanggal void Saldo Awal Piutang 2026-03-20 lebih awal daripada void Penerimaan Pelanggan yang melunasinya ("+
+			valueOf(paid.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+}
+
 // An old invoice enters the books on the date of its Opening Receivable, not on its own old date, so a
 // payment dated between the two would credit AR_TRADE before the debit it settles.
 func TestACustomerPaymentCannotSettleAnOldInvoiceBeforeTheDateOfItsOpeningReceivable(t *testing.T) {

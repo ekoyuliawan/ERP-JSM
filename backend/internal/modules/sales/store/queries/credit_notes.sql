@@ -211,12 +211,8 @@ ORDER BY n.number;
 -- name.
 SELECT * FROM (
     SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.tax_invoice_number,
-           (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                                FROM sls_customer_payment_allocations a
-                                JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                                WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
                       JOIN sls_customer_payments p ON p.id = a.customer_payment_id
@@ -260,10 +256,3 @@ FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id AND n.pph23_correction > 0
   AND n.id <> @excluded_credit_note_id
 ORDER BY n.number;
-
--- name: ListCreditNoteVoidsAfterOfSalesInvoice :many
--- The VOIDED Credit Notes of a Sales Invoice that were voided after void_date, with that date.
-SELECT n.number::text AS number, n.void_date::date AS void_date
-FROM sls_credit_notes n
-WHERE n.status = 'VOIDED' AND n.sales_invoice_id = @sales_invoice_id AND n.void_date > @void_date
-ORDER BY n.void_date, n.number;

@@ -713,12 +713,8 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 const listOpenInvoices = `-- name: ListOpenInvoices :many
 SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, withheld, term_discount_percent, term_discount_days FROM (
     SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
-           (i.total - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                                FROM sls_customer_payment_allocations a
-                                JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
-                    - COALESCE((SELECT sum(n.invoice_reduction) FROM sls_credit_notes n
-                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS outstanding,
+           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                                WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
@@ -731,10 +727,8 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
     WHERE i.status = 'POSTED' AND i.customer_id = $1 AND i.invoice_date <= $2
     UNION ALL
     SELECT 'OPENING_RECEIVABLE'::text, l.id, l.invoice_number, l.invoice_date, l.due_date, l.outstanding_amount,
-           (l.outstanding_amount - COALESCE((SELECT sum(a.cash + a.discount + a.pph23_withheld + a.credit_used)
-                                             FROM sls_customer_payment_allocations a
-                                             JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-                                             WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0))::numeric,
+           (l.outstanding_amount - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                                             WHERE r.invoice_id = l.id AND r.void_date IS NULL), 0))::numeric,
            l.estimated_pph23,
            COALESCE((SELECT sum(a.pph23_withheld)
                      FROM sls_customer_payment_allocations a
@@ -807,196 +801,6 @@ func (q *Queries) ListOpenInvoices(ctx context.Context, arg ListOpenInvoicesPara
 	return items, nil
 }
 
-const listOpeningReceivableSettlements = `-- name: ListOpeningReceivableSettlements :many
-SELECT l.line_no, p.id AS customer_payment_id, p.number::text AS number, p.document_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-WHERE p.status = 'POSTED' AND l.opening_receivable_id = $1
-ORDER BY l.line_no, p.posted_at, p.id
-`
-
-type ListOpeningReceivableSettlementsRow struct {
-	LineNo            int32
-	CustomerPaymentID uuid.UUID
-	Number            string
-	DocumentDate      time.Time
-	Settled           decimal.Decimal
-}
-
-// The POSTED payments that settled each old invoice of an Opening Receivable, in the order they
-// were posted.
-func (q *Queries) ListOpeningReceivableSettlements(ctx context.Context, openingReceivableID uuid.UUID) ([]ListOpeningReceivableSettlementsRow, error) {
-	rows, err := q.db.Query(ctx, listOpeningReceivableSettlements, openingReceivableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListOpeningReceivableSettlementsRow
-	for rows.Next() {
-		var i ListOpeningReceivableSettlementsRow
-		if err := rows.Scan(
-			&i.LineNo,
-			&i.CustomerPaymentID,
-			&i.Number,
-			&i.DocumentDate,
-			&i.Settled,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPaymentVoidsAfterOfOpeningReceivable = `-- name: ListPaymentVoidsAfterOfOpeningReceivable :many
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM sls_customer_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > $1 AND EXISTS (
-    SELECT 1
-    FROM sls_customer_payment_allocations a
-    JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-    WHERE a.customer_payment_id = p.id AND l.opening_receivable_id = $2)
-ORDER BY p.void_date, p.number
-`
-
-type ListPaymentVoidsAfterOfOpeningReceivableParams struct {
-	VoidDate            *time.Time
-	OpeningReceivableID uuid.UUID
-}
-
-type ListPaymentVoidsAfterOfOpeningReceivableRow struct {
-	Number   string
-	VoidDate time.Time
-}
-
-// The VOIDED payments that settled any old invoice of an Opening Receivable and were voided after
-// void_date, with that date: a void of the document dated before them would take its debit away while
-// their credit still stands.
-func (q *Queries) ListPaymentVoidsAfterOfOpeningReceivable(ctx context.Context, arg ListPaymentVoidsAfterOfOpeningReceivableParams) ([]ListPaymentVoidsAfterOfOpeningReceivableRow, error) {
-	rows, err := q.db.Query(ctx, listPaymentVoidsAfterOfOpeningReceivable, arg.VoidDate, arg.OpeningReceivableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPaymentVoidsAfterOfOpeningReceivableRow
-	for rows.Next() {
-		var i ListPaymentVoidsAfterOfOpeningReceivableRow
-		if err := rows.Scan(&i.Number, &i.VoidDate); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPaymentVoidsAfterOfSalesInvoice = `-- name: ListPaymentVoidsAfterOfSalesInvoice :many
-SELECT p.number::text AS number, p.void_date::date AS void_date
-FROM sls_customer_payments p
-WHERE p.status = 'VOIDED' AND p.void_date > $1 AND EXISTS (
-    SELECT 1
-    FROM sls_customer_payment_allocations a
-    WHERE a.customer_payment_id = p.id AND a.sales_invoice_id = $2)
-ORDER BY p.void_date, p.number
-`
-
-type ListPaymentVoidsAfterOfSalesInvoiceParams struct {
-	VoidDate       *time.Time
-	SalesInvoiceID *uuid.UUID
-}
-
-type ListPaymentVoidsAfterOfSalesInvoiceRow struct {
-	Number   string
-	VoidDate time.Time
-}
-
-// The VOIDED payments that settled a Sales Invoice and were voided after void_date, with that date.
-func (q *Queries) ListPaymentVoidsAfterOfSalesInvoice(ctx context.Context, arg ListPaymentVoidsAfterOfSalesInvoiceParams) ([]ListPaymentVoidsAfterOfSalesInvoiceRow, error) {
-	rows, err := q.db.Query(ctx, listPaymentVoidsAfterOfSalesInvoice, arg.VoidDate, arg.SalesInvoiceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListPaymentVoidsAfterOfSalesInvoiceRow
-	for rows.Next() {
-		var i ListPaymentVoidsAfterOfSalesInvoiceRow
-		if err := rows.Scan(&i.Number, &i.VoidDate); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPostedPaymentNumbersOfOpeningReceivable = `-- name: ListPostedPaymentNumbersOfOpeningReceivable :many
-SELECT DISTINCT p.number::text AS number
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-JOIN sls_opening_receivable_lines l ON l.id = a.opening_receivable_line_id
-WHERE p.status = 'POSTED' AND l.opening_receivable_id = $1
-ORDER BY 1
-`
-
-// The numbers of the POSTED payments that settled any old invoice of an Opening Receivable.
-func (q *Queries) ListPostedPaymentNumbersOfOpeningReceivable(ctx context.Context, openingReceivableID uuid.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, listPostedPaymentNumbersOfOpeningReceivable, openingReceivableID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
-			return nil, err
-		}
-		items = append(items, number)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listPostedPaymentNumbersOfSalesInvoice = `-- name: ListPostedPaymentNumbersOfSalesInvoice :many
-SELECT DISTINCT p.number::text AS number
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND a.sales_invoice_id = $1
-ORDER BY 1
-`
-
-// The numbers of the POSTED payments that settled a Sales Invoice.
-func (q *Queries) ListPostedPaymentNumbersOfSalesInvoice(ctx context.Context, salesInvoiceID *uuid.UUID) ([]string, error) {
-	rows, err := q.db.Query(ctx, listPostedPaymentNumbersOfSalesInvoice, salesInvoiceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []string
-	for rows.Next() {
-		var number string
-		if err := rows.Scan(&number); err != nil {
-			return nil, err
-		}
-		items = append(items, number)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listSalesInvoiceCreditNotes = `-- name: ListSalesInvoiceCreditNotes :many
 SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
@@ -1028,48 +832,6 @@ func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceI
 			&i.DocumentDate,
 			&i.Total,
 			&i.Reduction,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const listSalesInvoiceSettlements = `-- name: ListSalesInvoiceSettlements :many
-SELECT p.id AS customer_payment_id, p.number::text AS number, p.document_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS settled
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status = 'POSTED' AND a.sales_invoice_id = $1
-ORDER BY p.posted_at, p.id
-`
-
-type ListSalesInvoiceSettlementsRow struct {
-	CustomerPaymentID uuid.UUID
-	Number            string
-	DocumentDate      time.Time
-	Settled           decimal.Decimal
-}
-
-// The POSTED payments that settled a Sales Invoice, in the order they were posted.
-func (q *Queries) ListSalesInvoiceSettlements(ctx context.Context, salesInvoiceID *uuid.UUID) ([]ListSalesInvoiceSettlementsRow, error) {
-	rows, err := q.db.Query(ctx, listSalesInvoiceSettlements, salesInvoiceID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ListSalesInvoiceSettlementsRow
-	for rows.Next() {
-		var i ListSalesInvoiceSettlementsRow
-		if err := rows.Scan(
-			&i.CustomerPaymentID,
-			&i.Number,
-			&i.DocumentDate,
-			&i.Settled,
 		); err != nil {
 			return nil, err
 		}
@@ -1290,95 +1052,44 @@ func (q *Queries) PostCustomerPayment(ctx context.Context, arg PostCustomerPayme
 	return result.RowsAffected(), nil
 }
 
-const reductionsOfOldInvoices = `-- name: ReductionsOfOldInvoices :many
-SELECT a.opening_receivable_line_id::uuid AS invoice_id, p.number::text AS number, p.document_date, p.void_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> $1 AND a.opening_receivable_line_id = ANY($2::uuid[])
+const reductionsOfInvoices = `-- name: ReductionsOfInvoices :many
+SELECT invoice_id, kind, document_id, number, document_date, void_date, amount
+FROM sls_invoice_reductions
+WHERE invoice_id = ANY($1::uuid[]) AND document_id <> $2
+ORDER BY posted_at, document_id
 `
 
-type ReductionsOfOldInvoicesParams struct {
-	ExcludedPaymentID uuid.UUID
-	Ids               []uuid.UUID
+type ReductionsOfInvoicesParams struct {
+	Ids                []uuid.UUID
+	ExcludedDocumentID uuid.UUID
 }
 
-type ReductionsOfOldInvoicesRow struct {
+type ReductionsOfInvoicesRow struct {
 	InvoiceID    uuid.UUID
+	Kind         string
+	DocumentID   uuid.UUID
 	Number       string
 	DocumentDate time.Time
 	VoidDate     *time.Time
 	Amount       decimal.Decimal
 }
 
-// As ReductionsOfSalesInvoices for old invoices, which no Credit Note reduces.
-func (q *Queries) ReductionsOfOldInvoices(ctx context.Context, arg ReductionsOfOldInvoicesParams) ([]ReductionsOfOldInvoicesRow, error) {
-	rows, err := q.db.Query(ctx, reductionsOfOldInvoices, arg.ExcludedPaymentID, arg.Ids)
+// What each document other than excluded_document_id takes off each invoice, a Sales Invoice or an old
+// invoice, POSTED or VOIDED, in the order they were posted and in one statement. A POSTED one reduces what
+// the invoice still owes, and a VOIDED one stands in the ledger until its void date.
+func (q *Queries) ReductionsOfInvoices(ctx context.Context, arg ReductionsOfInvoicesParams) ([]ReductionsOfInvoicesRow, error) {
+	rows, err := q.db.Query(ctx, reductionsOfInvoices, arg.Ids, arg.ExcludedDocumentID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ReductionsOfOldInvoicesRow
+	var items []ReductionsOfInvoicesRow
 	for rows.Next() {
-		var i ReductionsOfOldInvoicesRow
+		var i ReductionsOfInvoicesRow
 		if err := rows.Scan(
 			&i.InvoiceID,
-			&i.Number,
-			&i.DocumentDate,
-			&i.VoidDate,
-			&i.Amount,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const reductionsOfSalesInvoices = `-- name: ReductionsOfSalesInvoices :many
-SELECT a.sales_invoice_id::uuid AS invoice_id, false AS credit_note, p.number::text AS number, p.document_date, p.void_date,
-       (a.cash + a.discount + a.pph23_withheld + a.credit_used)::numeric AS amount
-FROM sls_customer_payment_allocations a
-JOIN sls_customer_payments p ON p.id = a.customer_payment_id
-WHERE p.status IN ('POSTED', 'VOIDED') AND p.id <> $1 AND a.sales_invoice_id = ANY($2::uuid[])
-UNION ALL
-SELECT n.sales_invoice_id, true, n.number::text, n.document_date, n.void_date, COALESCE(n.invoice_reduction, 0)::numeric
-FROM sls_credit_notes n
-WHERE n.status IN ('POSTED', 'VOIDED') AND n.sales_invoice_id = ANY($2::uuid[])
-`
-
-type ReductionsOfSalesInvoicesParams struct {
-	ExcludedPaymentID uuid.UUID
-	Ids               []uuid.UUID
-}
-
-type ReductionsOfSalesInvoicesRow struct {
-	InvoiceID    uuid.UUID
-	CreditNote   bool
-	Number       string
-	DocumentDate time.Time
-	VoidDate     *time.Time
-	Amount       decimal.Decimal
-}
-
-// What each payment other than excluded_payment_id and each Credit Note takes off each Sales Invoice,
-// POSTED or VOIDED, in one statement. A POSTED one reduces what the invoice still owes, and a VOIDED one
-// stands in the ledger until its void date.
-func (q *Queries) ReductionsOfSalesInvoices(ctx context.Context, arg ReductionsOfSalesInvoicesParams) ([]ReductionsOfSalesInvoicesRow, error) {
-	rows, err := q.db.Query(ctx, reductionsOfSalesInvoices, arg.ExcludedPaymentID, arg.Ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []ReductionsOfSalesInvoicesRow
-	for rows.Next() {
-		var i ReductionsOfSalesInvoicesRow
-		if err := rows.Scan(
-			&i.InvoiceID,
-			&i.CreditNote,
+			&i.Kind,
+			&i.DocumentID,
 			&i.Number,
 			&i.DocumentDate,
 			&i.VoidDate,

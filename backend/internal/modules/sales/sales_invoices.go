@@ -367,7 +367,7 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 	var (
 		row      store.GetSalesInvoiceRow
 		rows     []store.ListSalesInvoiceLinesRow
-		paid     []store.ListSalesInvoiceSettlementsRow
+		reduced  map[uuid.UUID][]finance.Reduction
 		cuts     []store.ListSalesInvoiceCreditNotesRow
 		toCancel []store.ListInvoiceLinesToCancelRow
 	)
@@ -384,8 +384,8 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice lines: %w", err)
 		}
 		if row.Status == string(finance.DocumentPosted) {
-			if paid, err = q.ListSalesInvoiceSettlements(ctx, &id); err != nil {
-				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice settlements: %w", err)
+			if reduced, err = invoiceReductions(ctx, q, uuid.Nil, id); err != nil {
+				return finance.DocumentTrailRecord{}, err
 			}
 			if cuts, err = q.ListSalesInvoiceCreditNotes(ctx, id); err != nil {
 				return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice credit notes: %w", err)
@@ -440,22 +440,18 @@ func (s *service) SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice,
 		BilledCustomer:    billedCustomerOf(row),
 		PaymentTerm:       invoiceTermOf(row),
 		TaxInvoice:        taxInvoice,
-		Settlement:        invoiceSettlement(row, paid, cuts),
+		Settlement:        invoiceSettlement(row, reduced[id], cuts),
 		Trail:             trail,
 	}, nil
 }
 
-// invoiceSettlement is what is left of a POSTED invoice after paid and what cuts took off, or nil for
-// any other.
-func invoiceSettlement(row store.GetSalesInvoiceRow, paid []store.ListSalesInvoiceSettlementsRow, cuts []store.ListSalesInvoiceCreditNotesRow) *Settlement {
+// invoiceSettlement is what is left of a POSTED invoice given what reduces it, listing cuts as its Credit
+// Notes, or nil for any other.
+func invoiceSettlement(row store.GetSalesInvoiceRow, reductions []finance.Reduction, cuts []store.ListSalesInvoiceCreditNotesRow) *Settlement {
 	if row.Status != string(finance.DocumentPosted) {
 		return nil
 	}
-	reduced := decimal.Zero
-	for _, c := range cuts {
-		reduced = reduced.Add(c.Reduction)
-	}
-	settlement := settlementOf(row.Total, paymentsOf(paid), reduced)
+	settlement := settlementOf(row.Total, reductions)
 	settlement.CreditNotes = creditNotesOf(cuts)
 	return &settlement
 }

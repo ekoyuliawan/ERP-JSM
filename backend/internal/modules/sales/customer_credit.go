@@ -236,12 +236,14 @@ func creditTake(ctx context.Context, q *store.Queries, customerID uuid.UUID, cod
 	}
 	take := finance.PendingReduction{Owing: "Kredit Pelanggan " + code, Amount: amount}
 	for _, r := range rows {
-		reduction := paymentReduction(r.Number, r.DocumentDate, r.VoidDate, r.Amount)
+		reduction := finance.Reduction{
+			Kind: customerPaymentsSettling.Kind, Number: r.Number, Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
+		}
 		switch finance.JournalSourceType(r.Kind) {
 		case JournalSourceCustomerRefund:
 			reduction.Kind = "Pengembalian Dana Pelanggan"
 		case JournalSourceCreditNote:
-			reduction.Kind = "Nota Kredit"
+			reduction.Kind = creditNoteKind
 		}
 		take.Reductions = append(take.Reductions, reduction)
 	}
