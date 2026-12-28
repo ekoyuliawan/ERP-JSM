@@ -4,6 +4,7 @@ import {
   api,
   type GeneralLedger,
   type BalanceSheet,
+  type CashFlow,
   type GeneralLedgerOptions,
   type ProfitAndLoss,
   type PayablesAging,
@@ -14,6 +15,7 @@ import { ReceivableSubledgerMismatchError, unwrap } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 import type {
   BalanceSheetQuery,
+  CashFlowQuery,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
   PayablesAgingQuery,
@@ -81,6 +83,20 @@ export function useProfitAndLoss(query: ProfitAndLossQuery, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.profitAndLoss.list(query),
     queryFn: () => fetchProfitAndLoss(query),
+    enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchCashFlow(query: CashFlowQuery): Promise<CashFlow> {
+  return unwrap(await api.GET('/api/v1/reports/cash-flow', { params: { query } }), 'Arus Kas');
+}
+
+export function useCashFlow(query: CashFlowQuery, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.cashFlow.list(query),
+    queryFn: () => fetchCashFlow(query),
     enabled,
     placeholderData: keepPreviousData,
     retry: false,

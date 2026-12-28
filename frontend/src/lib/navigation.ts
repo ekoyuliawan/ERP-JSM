@@ -5,6 +5,7 @@ import { HandArrowDownIcon } from '@phosphor-icons/react/dist/csr/HandArrowDown'
 import { HandArrowUpIcon } from '@phosphor-icons/react/dist/csr/HandArrowUp';
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { ArrowsLeftRightIcon } from '@phosphor-icons/react/dist/csr/ArrowsLeftRight';
+import { ArrowsDownUpIcon } from '@phosphor-icons/react/dist/csr/ArrowsDownUp';
 import { BankIcon } from '@phosphor-icons/react/dist/csr/Bank';
 import { BookOpenIcon } from '@phosphor-icons/react/dist/csr/BookOpen';
 import { BooksIcon } from '@phosphor-icons/react/dist/csr/Books';
@@ -300,6 +301,13 @@ export const navModules: readonly NavModule[] = [
         ScalesIcon,
         nav.balanceSheet,
         linkOptions({ to: '/finance/balance-sheet' }),
+        'financial_report.read',
+      ),
+      page(
+        'document',
+        ArrowsDownUpIcon,
+        nav.cashFlow,
+        linkOptions({ to: '/finance/cash-flow' }),
         'financial_report.read',
       ),
       page(

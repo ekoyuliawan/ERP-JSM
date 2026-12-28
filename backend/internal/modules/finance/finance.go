@@ -257,7 +257,7 @@ type Service interface {
 	GeneralLedgerOptions(ctx context.Context) (GeneralLedgerOptions, error)
 	// TrialBalance is the Neraca Saldo of a range. Without closing entries yet, Pendapatan and
 	// Beban balances run on from the very first line rather than from each Fiscal Year. It,
-	// ProfitAndLoss and BalanceSheet each read the books in one snapshot, so every column of a
+	// ProfitAndLoss, BalanceSheet and CashFlow each read the books in one snapshot, so every column of a
 	// report, and the export built from it, shows one state of the ledger.
 	TrialBalance(ctx context.Context, r ReportRange) (TrialBalance, error)
 	// ProfitAndLoss is the Laba Rugi by function for filter: Report Lines with their Accounts,
@@ -266,6 +266,9 @@ type Service interface {
 	// BalanceSheet is the Neraca on one day, with Laba Tahun Berjalan and the profit not yet
 	// closed, so it always balances.
 	BalanceSheet(ctx context.Context, filter BalanceSheetFilter) (BalanceSheet, error)
+	// CashFlow is the Laporan Arus Kas by the direct method, ending on the Neraca's Kas dan setara
+	// kas of the last date of the range.
+	CashFlow(ctx context.Context, filter CashFlowFilter) (CashFlow, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.

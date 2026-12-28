@@ -76,6 +76,7 @@ func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Type:            JournalSourceCustomerRefund,
 			Label:           "Pengembalian Dana Pelanggan",
 			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
+			CashFlowLine:    finance.CashFlowFromCustomers,
 			Sequence:        core.DocumentTypeCustomerRefund,
 			ScopedSequence:  &customerRefundNumbering,
 			ErrNotFound:     ErrCustomerRefundNotFound,

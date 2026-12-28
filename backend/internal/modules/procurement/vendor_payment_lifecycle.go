@@ -65,6 +65,7 @@ func VendorPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Type:            JournalSourceVendorPayment,
 			Label:           "Pembayaran Vendor",
 			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingAPTrade},
+			CashFlowLine:    finance.CashFlowToVendors,
 			Sequence:        core.DocumentTypeVendorPayment,
 			ScopedSequence:  &vendorPaymentNumbering,
 			ErrNotFound:     ErrVendorPaymentNotFound,

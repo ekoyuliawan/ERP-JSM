@@ -1,4 +1,4 @@
-// The six reports: figures of 13 digits and names with no space to turn at are what an Akun or
+// The seven reports: figures of 13 digits and names with no space to turn at are what an Akun or
 // a Pelanggan can hold.
 import { type Schemas, account, idr, longName, me, unbroken } from '../fixtures.ts';
 import { costCenter, journal } from './documents.ts';
@@ -49,6 +49,25 @@ export const balanceSheet: Schemas['BalanceSheet'] = {
     comparative_amount: big,
     accounts: index === 0 ? statementAccounts : [],
   })),
+};
+export const cashFlow: Schemas['CashFlow'] = {
+  currency: idr,
+  date_from: '2026-01-01',
+  date_to: '2026-04-15',
+  comparative: { date_from: '2025-01-01', date_to: '2025-04-15' },
+  has_unmapped: false,
+  rows: Array.from({ length: 30 }, (_, index) => {
+    const heading = index % 10 === 0;
+    return {
+      kind: index === 29 ? 'TOTAL' : heading ? 'HEADING' : index % 5 === 4 ? 'SUBTOTAL' : 'LINE',
+      code: `BARIS_${String(index)}`,
+      label:
+        index === 29 ? 'Saldo akhir kas' : `Pembayaran beban usaha dan karyawan ${String(index)}`,
+      amount: heading ? null : `-${big}`,
+      comparative_amount: heading ? null : big,
+      accounts: index === 1 ? statementAccounts : [],
+    };
+  }),
 };
 export const amounts = {
   opening_debit: big,
@@ -177,6 +196,7 @@ export const answers = {
   },
   '/api/v1/reports/profit-and-loss': profitAndLoss,
   '/api/v1/reports/balance-sheet': balanceSheet,
+  '/api/v1/reports/cash-flow': cashFlow,
   '/api/v1/reports/trial-balance': trialBalance,
   '/api/v1/reports/general-ledger': generalLedger,
   '/api/v1/reports/receivables-aging': receivablesAging,
@@ -200,6 +220,14 @@ export const reports = [
     title: text.balanceSheetTitle,
     column: '15 Apr 2026',
     last: 'Total Aset',
+    print: true,
+  },
+  {
+    name: 'Arus Kas',
+    path: '/finance/cash-flow?compare=true',
+    title: text.cashFlowTitle,
+    column: '1 Jan 2026 – 15 Apr 2026',
+    last: 'Saldo akhir kas',
     print: true,
   },
   {

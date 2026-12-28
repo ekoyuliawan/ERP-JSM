@@ -81,6 +81,143 @@ func (q *Queries) BalanceSheetTotals(ctx context.Context, arg BalanceSheetTotals
 	return items, nil
 }
 
+const cashBalances = `-- name: CashBalances :one
+SELECT coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date < $1), 0)::numeric AS opening,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date <= $2), 0)::numeric AS closing,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date < $3), 0)::numeric AS compare_opening,
+       coalesce(sum(CASE WHEN l.side = 'DEBIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date <= $4), 0)::numeric AS compare_closing
+FROM fin_journal_entry_lines l
+JOIN fin_journal_entries e ON e.id = l.journal_entry_id
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE a.report_line = $5::text
+  AND e.entry_date <= $2
+`
+
+type CashBalancesParams struct {
+	DateFrom    time.Time
+	DateTo      time.Time
+	CompareFrom *time.Time
+	CompareTo   *time.Time
+	CashLine    string
+}
+
+type CashBalancesRow struct {
+	Opening        decimal.Decimal
+	Closing        decimal.Decimal
+	CompareOpening decimal.Decimal
+	CompareClosing decimal.Decimal
+}
+
+// The cash Accounts' balance before and at the end of the range, and of the comparative range.
+func (q *Queries) CashBalances(ctx context.Context, arg CashBalancesParams) (CashBalancesRow, error) {
+	row := q.db.QueryRow(ctx, cashBalances,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.CompareFrom,
+		arg.CompareTo,
+		arg.CashLine,
+	)
+	var i CashBalancesRow
+	err := row.Scan(
+		&i.Opening,
+		&i.Closing,
+		&i.CompareOpening,
+		&i.CompareClosing,
+	)
+	return i, err
+}
+
+const cashFlowTotals = `-- name: CashFlowTotals :many
+WITH cash_entries AS (
+    SELECT e.id, e.entry_date, e.source_type,
+           EXISTS (SELECT 1 FROM fin_journal_entry_lines o
+                   WHERE o.journal_entry_id = e.id
+                     AND o.account_id = $6::uuid) AS has_opening_line
+    FROM fin_journal_entries e
+    WHERE (e.entry_date BETWEEN $1 AND $2
+           OR e.entry_date BETWEEN $3 AND $4)
+      AND EXISTS (SELECT 1
+                  FROM fin_journal_entry_lines c
+                  JOIN fin_accounts ca ON ca.id = c.account_id
+                  WHERE c.journal_entry_id = e.id AND ca.report_line = $5::text)
+)
+SELECT a.id, a.code, a.name, a.report_line, e.source_type, e.has_opening_line,
+       coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date BETWEEN $1 AND $2), 0)::numeric AS current,
+       coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
+                    FILTER (WHERE e.entry_date BETWEEN $3 AND $4), 0)::numeric AS comparative
+FROM cash_entries e
+JOIN fin_journal_entry_lines l ON l.journal_entry_id = e.id
+JOIN fin_accounts a ON a.id = l.account_id
+WHERE a.report_line IS DISTINCT FROM $5::text
+GROUP BY a.id, e.source_type, e.has_opening_line
+`
+
+type CashFlowTotalsParams struct {
+	DateFrom         time.Time
+	DateTo           time.Time
+	CompareFrom      *time.Time
+	CompareTo        *time.Time
+	CashLine         string
+	OpeningAccountID *uuid.UUID
+}
+
+type CashFlowTotalsRow struct {
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	ReportLine     *string
+	SourceType     string
+	HasOpeningLine bool
+	Current        decimal.Decimal
+	Comparative    decimal.Decimal
+}
+
+// The Laporan Arus Kas by the direct method: only Journal Entries with a line on a cash Account
+// are read, and of those only the other lines. What each brought in is its Kredit less its Debit,
+// so the lines of one entry always add up to the change in its cash. Per counterpart Account,
+// source type and whether the entry has a line on the opening balance Account, in the range and in
+// the comparative range, which is zero when there is none.
+func (q *Queries) CashFlowTotals(ctx context.Context, arg CashFlowTotalsParams) ([]CashFlowTotalsRow, error) {
+	rows, err := q.db.Query(ctx, cashFlowTotals,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.CompareFrom,
+		arg.CompareTo,
+		arg.CashLine,
+		arg.OpeningAccountID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []CashFlowTotalsRow
+	for rows.Next() {
+		var i CashFlowTotalsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.Name,
+			&i.ReportLine,
+			&i.SourceType,
+			&i.HasOpeningLine,
+			&i.Current,
+			&i.Comparative,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getLedgerAccountRef = `-- name: GetLedgerAccountRef :one
 SELECT id, code, name, is_postable
 FROM fin_accounts

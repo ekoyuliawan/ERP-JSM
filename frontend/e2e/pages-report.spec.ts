@@ -11,12 +11,13 @@ import { aging, certificates, unreceived } from './fixtures/records.ts';
 import { cashAccounts, holding, homePayables, owed } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
 
-// The six reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
+// The seven reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
 // Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
 test.describe('laporan', () => {
   const {
     answers,
     balanceSheet,
+    cashFlow,
     generalLedger,
     payablesAging,
     profitAndLoss,
@@ -275,6 +276,7 @@ test.describe('laporan', () => {
       const nothing = {
         '/api/v1/reports/profit-and-loss': { ...profitAndLoss, rows: [] },
         '/api/v1/reports/balance-sheet': { ...balanceSheet, rows: [] },
+        '/api/v1/reports/cash-flow': { ...cashFlow, rows: [] },
         '/api/v1/reports/trial-balance': { ...trialBalance, rows: [] },
         '/api/v1/reports/general-ledger': { ...generalLedger, items: [], total: 0 },
         '/api/v1/reports/receivables-aging': { ...receivablesAging, customers: [] },

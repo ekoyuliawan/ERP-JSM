@@ -488,6 +488,7 @@ export const messages = {
     reports: 'Laporan',
     profitAndLoss: 'Laporan Laba Rugi',
     balanceSheet: 'Neraca',
+    cashFlow: 'Laporan Arus Kas',
     receivablesAging: 'Umur Piutang',
     payablesAging: 'Umur Utang',
     chartOfAccounts: 'Bagan Akun',
@@ -524,6 +525,9 @@ export const messages = {
     trialBalanceTitle: 'Neraca Saldo',
     profitAndLossTitle: 'Laporan Laba Rugi',
     balanceSheetTitle: 'Neraca',
+    cashFlowTitle: 'Laporan Arus Kas',
+    cashFlowUnmappedWarning:
+      'Sebagian kas berlawanan dengan Akun yang belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "Belum dipetakan".',
     asOfLabel: 'Per tanggal',
     compareYearEndLabel: 'Bandingkan dengan akhir Tahun Fiskal sebelumnya',
     retainedEarningsUnmapped:

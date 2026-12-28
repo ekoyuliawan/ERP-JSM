@@ -5,6 +5,7 @@ import { useState } from 'react';
 import type {
   AccountRef,
   BalanceSheetRow,
+  CashFlowRow,
   ProfitAndLossRow,
   ReportAccount,
 } from '../lib/api/client';
@@ -15,9 +16,9 @@ import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
 
-type StatementRowKind = ProfitAndLossRow['kind'] | BalanceSheetRow['kind'];
+type StatementRowKind = ProfitAndLossRow['kind'] | BalanceSheetRow['kind'] | CashFlowRow['kind'];
 
-/** A row of a financial statement as the API sends it: Laporan Laba Rugi or Neraca. */
+/** A row of a financial statement as the API sends it: Laba Rugi, Neraca or Arus Kas. */
 export interface StatementSourceRow {
   kind: StatementRowKind;
   code: string;
