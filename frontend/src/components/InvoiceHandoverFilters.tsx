@@ -28,7 +28,6 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
   const options = useInvoiceHandoverFilterOptions();
   // Counts Hapus semua filter and the month presets, which also drop what the inputs hold.
   const [reset, setReset] = useState(0);
-  const filter = onSearch;
   const count = handoverFilterCount(search);
   return (
     <FilterRow>
@@ -42,7 +41,7 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
           allowClear
           className={styles.search ?? ''}
           onSearch={(typed) => {
-            filter({ number: typed.trim() });
+            onSearch({ number: typed.trim() });
           }}
         />
       </Form.Item>
@@ -63,7 +62,7 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
             })),
           ]}
           onChange={(customerId: string) => {
-            filter({ customer_id: customerId });
+            onSearch({ customer_id: customerId });
           }}
         />
       </Form.Item>
@@ -79,7 +78,7 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
             ...handoverStatuses.map((status) => ({ value: status, label: text.status[status] })),
           ]}
           onChange={(status: InvoiceHandoverSearch['status']) => {
-            filter({ status });
+            onSearch({ status });
           }}
         />
       </Form.Item>
@@ -92,7 +91,7 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
           placeholder: messages.documentForm.rangeFrom,
           value: search.date_from,
           onChange: (date) => {
-            filter({ date_from: date });
+            onSearch({ date_from: date });
           },
         }}
         to={{
@@ -101,19 +100,19 @@ export function InvoiceHandoverFilters({ search, onSearch }: InvoiceHandoverFilt
           placeholder: messages.documentForm.rangeTo,
           value: search.date_to,
           onChange: (date) => {
-            filter({ date_to: date });
+            onSearch({ date_to: date });
           },
         }}
         onRange={(from, to) => {
           setReset((times) => times + 1);
-          filter({ date_from: from, date_to: to });
+          onSearch({ date_from: from, date_to: to });
         }}
       />
       <ActiveFilters
         count={count}
         onClear={() => {
           setReset((times) => times + 1);
-          filter(invoiceHandoverSearchDefaults);
+          onSearch(invoiceHandoverSearchDefaults);
         }}
       />
     </FilterRow>

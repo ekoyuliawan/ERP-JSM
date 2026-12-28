@@ -175,6 +175,9 @@ func TestAnInvoiceHandoverTakesOnlyPostedInvoicesOfItsCustomerThatNoOtherHolds(t
 	refusedOn(t, createHandover(t, w.served, w.admin, w.handoverBody("2026-03-12", posted.ID, posted.ID)), "invoice_ids", "sekali")
 	refusedOn(t, createHandover(t, w.served, w.admin, w.handoverBody("2026-03-12", draft.ID)), "invoice_ids", "belum Diposting")
 	refusedOn(t, createHandover(t, w.served, w.admin, w.handoverBody("2026-03-12", voided)), "invoice_ids", "di-Void")
+	// The form shows one message per field, so it names every refused invoice.
+	refusedOn(t, createHandover(t, w.served, w.admin, w.handoverBody("2026-03-12", draft.ID, voided)), "invoice_ids",
+		"belum Diposting atau sudah di-Void; ")
 	foreign := w.handoverBody("2026-03-12", posted.ID)
 	foreign["customer_id"] = other.ID
 	refusedOn(t, createHandover(t, w.served, w.admin, foreign), "invoice_ids", "bukan faktur Pelanggan ini")

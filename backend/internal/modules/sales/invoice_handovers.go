@@ -254,17 +254,22 @@ func checkHandoverDraft(ctx context.Context, q *store.Queries, draft InvoiceHand
 		slices.SortFunc(rows, func(a, b store.ListHandoverInvoiceCandidatesRow) int {
 			return cmp.Or(a.InvoiceDate.Compare(b.InvoiceDate), strings.Compare(db.TextOf(a.Number), db.TextOf(b.Number)))
 		})
+		// One message for them all: the form shows one per field.
+		var refused []string
 		for _, row := range rows {
 			code := cmp.Or(db.TextOf(row.Number), row.DraftCode)
 			switch {
 			case row.CustomerID != draft.CustomerID:
-				refuse("invoice_ids", code+" bukan faktur Pelanggan ini")
+				refused = append(refused, code+" bukan faktur Pelanggan ini")
 			case finance.DocumentStatus(row.Status) != finance.DocumentPosted:
-				refuse("invoice_ids", code+" belum Diposting atau sudah di-Void")
+				refused = append(refused, code+" belum Diposting atau sudah di-Void")
 			case row.HandoverNumber != nil:
-				refuse("invoice_ids", code+" sudah ada di Tanda Terima "+*row.HandoverNumber)
+				refused = append(refused, code+" sudah ada di Tanda Terima "+*row.HandoverNumber)
 			}
 			checked.invoiceIDs = append(checked.invoiceIDs, row.ID)
+		}
+		if len(refused) > 0 {
+			refuse("invoice_ids", strings.Join(refused, "; "))
 		}
 	}
 	if len(fields) > 0 {

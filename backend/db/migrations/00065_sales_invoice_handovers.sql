@@ -81,6 +81,7 @@ CREATE UNIQUE INDEX sls_invoice_handover_invoices_active_key
 -- +goose Down
 DROP TABLE sls_invoice_handover_invoices;
 DROP TABLE sls_invoice_handovers;
+DELETE FROM core_document_sequence_counters WHERE document_type = 'INVOICE_HANDOVER';
 DELETE FROM core_document_sequences WHERE document_type = 'INVOICE_HANDOVER';
 DELETE FROM core_role_permissions WHERE permission_code LIKE 'invoice_handover.%';
 DELETE FROM core_permissions WHERE code LIKE 'invoice_handover.%';
