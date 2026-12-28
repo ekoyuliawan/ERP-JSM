@@ -4,7 +4,7 @@ Every change travels the skills' **main flow** (`/ask-matt` maps it). The skills
 
 The skills this workflow uses are copied, unchanged, into `.claude/skills` (sources and licenses in its `NOTICES.md`), because a cloud thread sees only the repository; their configuration is `docs/agents/` and the `## Agent skills` block in `CLAUDE.md`. On the user's laptop Claude Code loads the global copies in `~/.agents/skills` and `~/.claude/skills` instead, so the two are updated together: after `npx skills update -g -y`, copy each folder that is in `.claude/skills` again and open a PR. Never edit a copied skill; what this repo adds goes in `docs/agents/`.
 
-**A typed `/name` in a Project**: the skills marked `disable-model-invocation: true` run on the user's command only, and the Skill tool refuses them. A `/name` the user typed, in the thread or in a message of theirs the coordinator attached, is that command, even when it arrives as plain text: read `.claude/skills/<name>/SKILL.md` and follow it, with the rest of the message as its arguments.
+**A typed `/name` in a Project**: the skills marked `disable-model-invocation: true` run on the user's command only, and the Skill tool refuses them. A `/name` the user typed, in the thread or in a message of theirs the coordinator attached, is that command, even when it arrives as plain text: read `.claude/skills/<name>/SKILL.md` and follow it, with the rest of the message as its arguments. Where a skill opens a file for the user (the HTML report of `/improve-codebase-architecture`), a cloud thread has no browser of theirs to open it in: publish the file as a private Artifact and attach its link to the reply.
 
 ## Route by situation
 
