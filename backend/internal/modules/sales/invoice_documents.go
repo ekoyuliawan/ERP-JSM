@@ -46,14 +46,6 @@ var (
 	}
 )
 
-// arDocumentOf is the document of a kind column.
-func arDocumentOf(kind string) arDocument {
-	if finance.JournalSourceType(kind) == JournalSourceCustomerDeposit {
-		return customerDepositDocument
-	}
-	return salesInvoiceDocument
-}
-
 func (d arDocument) kind() string { return string(d.source) }
 
 func (d arDocument) ref(id uuid.UUID, version int) finance.DocumentRef {

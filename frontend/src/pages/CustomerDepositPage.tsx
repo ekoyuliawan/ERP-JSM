@@ -1,7 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography, type TableColumnsType } from 'antd';
+import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
+import { billDueFigure, taxInvoiceFigure } from '../components/BillFigures';
 import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
@@ -16,7 +17,7 @@ import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxIn
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import { useRecordCustomerDepositTaxInvoice } from '../hooks/useCustomerDeposits';
 import type { CustomerDeposit } from '../lib/api/client';
-import { daysBetween, formatDate, today } from '../lib/dates';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
@@ -24,7 +25,6 @@ import { customerDeposits, customerPayments } from '../lib/sourceDocuments';
 
 const text = messages.customerDeposits;
 const shared = messages.documentForm;
-const settlementText = messages.settlement;
 const route = getRouteApi('/shell/sales/deposits/$customerDepositId');
 
 export function CustomerDepositPage() {
@@ -50,6 +50,8 @@ export function CustomerDepositPage() {
             <SettlementRelated
               settlement={deposit.settlement}
               minorUnit={deposit.currency.minor_unit}
+              creditable={false}
+              noPayments={text.noPayments}
             />
           ),
         afterTrail: (deposit) =>
@@ -122,35 +124,18 @@ function depositFigures(deposit: CustomerDeposit): KeyFigures {
           ),
         }
       : {
-          label: settlementText.outstandingLabel,
+          label: text.outstandingLabel,
           lead: true,
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
           note: <PaidShare settlement={settlement} total={deposit.total} minorUnit={minorUnit} />,
         };
-  const due: KeyFigure = {
-    label: text.dueDateLabel,
-    value: formatDate(deposit.due_date),
-    ...(settlement !== undefined &&
-      isPositive(settlement.outstanding) && { note: <Countdown due={deposit.due_date} /> }),
-  };
-  const faktur: KeyFigure | undefined =
-    taxInvoice !== undefined || (deposit.status === 'POSTED' && isPositive(deposit.ppn_amount))
-      ? {
-          label: text.taxInvoiceColumn,
-          value: taxInvoice?.number ?? text.taxInvoiceMissing,
-          ...(taxInvoice !== undefined && { note: formatDate(taxInvoice.date) }),
-        }
-      : undefined;
+  const due = billDueFigure(text, deposit.due_date, settlement);
+  const faktur = taxInvoiceFigure(
+    text,
+    taxInvoice,
+    deposit.status === 'POSTED' && isPositive(deposit.ppn_amount),
+  );
   return [lead, due, faktur];
-}
-
-/** How long until the due date, or since it, on the User's own calendar. */
-function Countdown({ due }: { due: string }) {
-  const days = daysBetween(today(), due);
-  if (days < 0) {
-    return <Typography.Text type="danger">{text.overdueBy(-days)}</Typography.Text>;
-  }
-  return days === 0 ? text.dueToday : text.dueIn(days);
 }
 
 /** The Uang Muka as a document: who it bills, its own dates and references, its value and totals. */

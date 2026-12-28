@@ -71,6 +71,16 @@ describe('Detail Uang Muka Pelanggan', () => {
     ).toHaveAttribute('href', `/sales/customer-payments/new?customer_deposit_id=${posted.id}`);
   });
 
+  it('tidak menawarkan Nota Kredit, yang tidak berlaku untuk uang muka', async () => {
+    open(customerDeposit.posted({ settlement: unpaid }));
+
+    expect(await screen.findByText(text.noPayments)).toBeInTheDocument();
+    expect(figure(text.outstandingLabel)).toHaveTextContent('13.320.000,00');
+    expect(
+      screen.queryByRole('heading', { name: messages.creditNotes.title }),
+    ).not.toBeInTheDocument();
+  });
+
   it('tidak dapat di-Void selama ada Penerimaan, dan menautkannya', async () => {
     const user = userEvent.setup();
     open(customerDeposit.posted({ settlement: received }));

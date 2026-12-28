@@ -45,6 +45,24 @@ const taxInvoiceText = {
   taxInvoiceFailed: 'Faktur Pajak gagal dicatat. Coba lagi beberapa saat lagi.',
 };
 
+/** What the bills of a Customer, a Faktur Penjualan and a Uang Muka Pelanggan, say alike. */
+const customerBillText = {
+  termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
+  termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+  customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
+  notesLabel: 'Catatan',
+  currencyLabel: 'Mata uang',
+  currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
+  dueIn: (days: number) => `${String(days)} hari lagi`,
+  dueToday: 'hari ini',
+  overdueBy: (days: number) => `lewat ${String(days)} hari`,
+  paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
+  paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
+  paymentTermNet,
+  paymentTermDiscount,
+  taxInvoiceMissing: 'Belum dicatat',
+};
+
 /** What a Penerimaan Pelanggan opened from a bill of the Pelanggan says about it. */
 function customerReceiptSource(label: string, itsNoun: string) {
   return {
@@ -1905,6 +1923,8 @@ export const messages = {
     create: 'Buat Uang Muka Pelanggan',
     newTitle: 'Uang Muka Pelanggan baru',
     editTitle: (code: string) => `Ubah Uang Muka Pelanggan ${code}`,
+    outstandingLabel: 'Sisa tagihan',
+    noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk uang muka ini.',
     voidPaidTitle: 'Uang muka ini belum bisa dibatalkan',
     voidPaidHelp: 'Sudah ada Penerimaan Pelanggan yang menerimanya. Void penerimaannya lebih dulu.',
     customerLabel: 'Pelanggan',
@@ -1913,26 +1933,13 @@ export const messages = {
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
     termTitle: 'Termin pembayaran',
-    termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
-    termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+    ...customerBillText,
     termDue: (days: number) =>
       days === 0
         ? 'Jatuh tempo pada tanggal uang muka.'
         : `Jatuh tempo ${String(days)} hari sesudah tanggal uang muka.`,
     termDiscount: (percent: string, days: number) =>
       `Diskon ${percent}% bila dibayar paling lambat ${String(days)} hari sesudah tanggal uang muka.`,
-    customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
-    notesLabel: 'Catatan',
-    currencyLabel: 'Mata uang',
-    currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
-    dueIn: (days: number) => `${String(days)} hari lagi`,
-    dueToday: 'hari ini',
-    overdueBy: (days: number) => `lewat ${String(days)} hari`,
-    paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
-    paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
-    paymentTermNet,
-    paymentTermDiscount,
-    taxInvoiceMissing: 'Belum dicatat',
     invoiceDateFromLabel: 'Tanggal uang muka dari',
     invoiceDateToLabel: 'Tanggal uang muka sampai',
     dueDateFromLabel: 'Jatuh tempo dari',
@@ -2010,26 +2017,13 @@ export const messages = {
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
     termTitle: 'Termin pembayaran',
-    termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
-    termInactiveCustomer: 'Pelanggan ini nonaktif, sehingga Termin pembayarannya tidak tampil.',
+    ...customerBillText,
     termDue: (days: number) =>
       days === 0
         ? 'Jatuh tempo pada tanggal faktur.'
         : `Jatuh tempo ${String(days)} hari sesudah tanggal faktur.`,
     termDiscount: (percent: string, days: number) =>
       `Diskon ${percent}% bila dibayar paling lambat ${String(days)} hari sesudah tanggal faktur.`,
-    customerReferenceLabel: 'Referensi Pelanggan (No. PO)',
-    notesLabel: 'Catatan',
-    currencyLabel: 'Mata uang',
-    currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
-    dueIn: (days: number) => `${String(days)} hari lagi`,
-    dueToday: 'hari ini',
-    overdueBy: (days: number) => `lewat ${String(days)} hari`,
-    paidShare: (percent: string, total: string) => `${percent}% dilunasi dari ${total}`,
-    paidShareUnderOne: (total: string) => `kurang dari 1% dilunasi dari ${total}`,
-    paymentTermNet,
-    paymentTermDiscount,
-    taxInvoiceMissing: 'Belum dicatat',
     invoiceDateFromLabel: 'Tanggal faktur dari',
     invoiceDateToLabel: 'Tanggal faktur sampai',
     dueDateFromLabel: 'Jatuh tempo dari',

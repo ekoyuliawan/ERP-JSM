@@ -7,6 +7,7 @@ import { useCopyInvoiceAction } from '../components/CopyInvoiceAction';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
 import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { billDueFigure, taxInvoiceFigure } from '../components/BillFigures';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
 import {
@@ -32,7 +33,7 @@ import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxIn
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { hasLeftToCancel } from '../lib/creditNoteForm';
-import { daysBetween, formatDate, today } from '../lib/dates';
+import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
@@ -199,30 +200,13 @@ function invoiceFigures(invoice: SalesInvoice): KeyFigures {
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
           note: <PaidShare settlement={settlement} total={invoice.total} minorUnit={minorUnit} />,
         };
-  const due: KeyFigure = {
-    label: text.dueDateLabel,
-    value: formatDate(invoice.due_date),
-    ...(settlement !== undefined &&
-      isPositive(settlement.outstanding) && { note: <Countdown due={invoice.due_date} /> }),
-  };
-  const faktur: KeyFigure | undefined =
-    taxInvoice !== undefined || (invoice.status === 'POSTED' && bearsPpn(invoice))
-      ? {
-          label: text.taxInvoiceColumn,
-          value: taxInvoice?.number ?? text.taxInvoiceMissing,
-          ...(taxInvoice !== undefined && { note: formatDate(taxInvoice.date) }),
-        }
-      : undefined;
+  const due = billDueFigure(text, invoice.due_date, settlement);
+  const faktur = taxInvoiceFigure(
+    text,
+    taxInvoice,
+    invoice.status === 'POSTED' && bearsPpn(invoice),
+  );
   return [lead, due, faktur];
-}
-
-/** How long until the due date, or since it, on the User's own calendar. */
-function Countdown({ due }: { due: string }) {
-  const days = daysBetween(today(), due);
-  if (days < 0) {
-    return <Typography.Text type="danger">{text.overdueBy(-days)}</Typography.Text>;
-  }
-  return days === 0 ? text.dueToday : text.dueIn(days);
 }
 
 /** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */

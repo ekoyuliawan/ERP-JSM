@@ -4,13 +4,14 @@ import { Col, Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
-import { DateField, NumberInput, ReadField, RefSelect } from '../components/DocumentFormFields';
+import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { DueDateField } from '../components/DueDateField';
 import { HeaderFields } from '../components/HeaderFields';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { TextField } from '../components/TextField';
@@ -29,7 +30,6 @@ import {
   customerDepositValues,
   newCustomerDepositValues,
 } from '../lib/customerDepositForm';
-import { formatDate } from '../lib/dates';
 import { documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -83,34 +83,7 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
         />
       </Col>
       <Col span={6}>
-        <ReadField
-          id={`${idPrefix}-due-date`}
-          label={text.dueDateLabel}
-          note={
-            due === undefined || customer === undefined
-              ? undefined
-              : text.dueFollowsTerm(customer.payment_term.name)
-          }
-        >
-          {due !== undefined && formatDate(due)}
-        </ReadField>
-      </Col>
-      <Col span={12}>
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="customer_reference"
-          label={text.customerReferenceLabel}
-        />
-      </Col>
-      <Col span={12}>
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="notes"
-          label={text.notesLabel}
-          multiline
-        />
+        <DueDateField id={`${idPrefix}-due-date`} due={due} customer={customer} text={text} />
       </Col>
       <Col span={12}>
         <TextField
@@ -144,6 +117,23 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           width="100%"
           offered={options.tax_codes}
           clearable
+        />
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="customer_reference"
+          label={text.customerReferenceLabel}
+        />
+      </Col>
+      <Col span={12}>
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="notes"
+          label={text.notesLabel}
+          multiline
         />
       </Col>
     </HeaderFields>
