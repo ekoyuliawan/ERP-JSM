@@ -309,7 +309,7 @@ func (q *Queries) InsertCreditNoteLine(ctx context.Context, arg InsertCreditNote
 const listCancellableInvoices = `-- name: ListCancellableInvoices :many
 SELECT id, number, invoice_date, customer_id, customer_code, customer_name, total, total_ppn, tax_invoice_number, outstanding, pph23_withheld_left FROM (
     SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.tax_invoice_number,
-           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+           (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
@@ -716,7 +716,9 @@ const pPh23WithheldLeftOfSalesInvoice = `-- name: PPh23WithheldLeftOfSalesInvoic
 SELECT w.withheld::numeric AS withheld,
        (w.withheld - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1::uuid
-                                 AND n.id <> $2::uuid), 0))::numeric AS withheld_left
+                                 AND n.id <> $2::uuid), 0))::numeric AS withheld_left,
+       -- The Estimated PPh 23 the deducted Uang Muka Pelanggan already carried.
+       (SELECT total_deposit_pph23 FROM sls_sales_invoices WHERE id = $1::uuid)::numeric AS deposit_pph23
 FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
                        FROM sls_customer_payment_allocations a
                        JOIN sls_customer_payments p ON p.id = a.customer_payment_id
@@ -733,6 +735,7 @@ type PPh23WithheldLeftOfSalesInvoiceParams struct {
 type PPh23WithheldLeftOfSalesInvoiceRow struct {
 	Withheld     decimal.Decimal
 	WithheldLeft decimal.Decimal
+	DepositPph23 decimal.Decimal
 }
 
 // What Customers withheld of PPh 23 on a Sales Invoice in POSTED payments (withheld), and that less what POSTED Credit
@@ -742,7 +745,7 @@ type PPh23WithheldLeftOfSalesInvoiceRow struct {
 func (q *Queries) PPh23WithheldLeftOfSalesInvoice(ctx context.Context, arg PPh23WithheldLeftOfSalesInvoiceParams) (PPh23WithheldLeftOfSalesInvoiceRow, error) {
 	row := q.db.QueryRow(ctx, pPh23WithheldLeftOfSalesInvoice, arg.SalesInvoiceID, arg.ExcludedCreditNoteID, arg.ExcludedPaymentID)
 	var i PPh23WithheldLeftOfSalesInvoiceRow
-	err := row.Scan(&i.Withheld, &i.WithheldLeft)
+	err := row.Scan(&i.Withheld, &i.WithheldLeft, &i.DepositPph23)
 	return i, err
 }
 

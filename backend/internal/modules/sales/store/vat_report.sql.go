@@ -27,9 +27,12 @@ SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
                     AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
              ORDER BY p.document_date
              LIMIT 1)::date[] AS received_dates,
-       COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l
-                 WHERE l.sales_invoice_id = i.id AND l.ppn_amount <> 0), 0)::numeric AS dpp,
-       i.total_ppn AS ppn
+       -- Less what the deducted Uang Muka Pelanggan already reported.
+       (COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l
+                  WHERE l.sales_invoice_id = i.id AND l.ppn_amount <> 0), 0)
+        - COALESCE((SELECT sum(u.dpp_amount) FROM sls_sales_invoice_deposits u
+                    WHERE u.sales_invoice_id = i.id), 0))::numeric AS dpp,
+       (i.total_ppn - i.total_deposit_ppn)::numeric AS ppn
 FROM sls_sales_invoices i
 WHERE i.status IN ('POSTED', 'VOIDED') AND i.total_ppn <> 0
   AND (i.invoice_date BETWEEN $1 AND $2 OR i.tax_invoice_date BETWEEN $1 AND $2

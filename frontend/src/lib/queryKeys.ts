@@ -55,7 +55,13 @@ export const queryKeys = {
   roles: entityKeys('roles'),
   users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),
-  salesInvoices: entityKeys('sales-invoices'),
+  salesInvoices: {
+    ...entityKeys('sales-invoices'),
+    /** The Uang Muka Pelanggan an invoice can still deduct, which a posted invoice or payment changes. */
+    openDeposits: ['sales-invoices', 'open-deposits'] as const,
+    openDepositsOf: (customerId: string) =>
+      ['sales-invoices', 'open-deposits', customerId] as const,
+  },
   customerDeposits: entityKeys('customer-deposits'),
   invoiceHandovers: {
     ...entityKeys('invoice-handovers'),
@@ -275,6 +281,8 @@ const ledgerReaders: readonly QueryKey[] = [
   customerPayments.openInvoices,
   // ...and which Uang Muka Vendor a Tagihan Vendor can still deduct.
   apBills.openDeposits,
+  // ...and which Uang Muka Pelanggan a Faktur Penjualan can.
+  salesInvoices.openDeposits,
   // ...and which bills are open to pay, and which Vendors are still owed.
   vendorPayments.openBills,
   vendorPayments.formOptions,

@@ -21,9 +21,10 @@ import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
+import { SalesInvoiceDeposits } from '../components/SalesInvoiceDeposits';
 import { TextField } from '../components/TextField';
 import { useLastFound } from '../hooks/useLastFound';
-import { salesInvoiceFormApi } from '../hooks/useSalesInvoices';
+import { salesInvoiceFormApi, useOpenCustomerDeposits } from '../hooks/useSalesInvoices';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   InvoiceCustomer,
@@ -36,7 +37,8 @@ import { today } from '../lib/dates';
 import { lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { compareAmounts, formatAmount, subtractAmounts, sumAmounts } from '../lib/money';
+import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -236,10 +238,36 @@ const lineColumns = pricedLineColumns<SalesInvoiceValues, LineCellProps>(text, {
   Amount: AmountCell,
 });
 
-/** The lines of the form as the server will work them out, recomputed as the User types. */
-function usePreview(control: Control<SalesInvoiceValues>, catalog: Catalog, currency: Currency) {
-  const lines = useWatch({ control, name: 'lines' });
-  return documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
+/**
+ * The invoice as the server will work it out, recomputed as the User types: its lines, what the
+ * deposits it deducts take off it, and what is left to bill.
+ */
+function usePreview(
+  control: Control<SalesInvoiceValues>,
+  catalog: Catalog,
+  currency: Currency,
+  saved: SalesInvoice | undefined,
+) {
+  const [customerId, lines, deposits] = useWatch({
+    control,
+    name: ['customer_id', 'lines', 'deposits'],
+  });
+  const open = useOpenCustomerDeposits(customerId).data;
+  const shares = deposits.map((chosen) => chosenCustomerShare(chosen, open, saved, currency));
+  const deducted = {
+    amount: sumAmounts(shares.map(({ amount }) => amount)),
+    ppn: sumAmounts(shares.map(({ ppn }) => ppn)),
+    pph23: sumAmounts(shares.map(({ pph23 }) => pph23)),
+  };
+  const totals = documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
+  // What the deposits already carried was withheld when the Customer paid them.
+  const estimate = subtractAmounts(totals.estimatedPph23, deducted.pph23);
+  return {
+    ...totals,
+    estimatedPph23: compareAmounts(estimate, '0') > 0 ? estimate : '0',
+    deposits: shares.length === 0 ? undefined : deducted,
+    netTotal: subtractAmounts(totals.total, sumAmounts([deducted.amount, deducted.ppn])),
+  };
 }
 
 function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, currency: Currency) {
@@ -254,11 +282,27 @@ function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, currency: Cur
 function InvoiceTotals({ form, options, saved, currency }: PartProps) {
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
-  const totals = usePreview(form.control, catalog, currency);
+  const totals = usePreview(form.control, catalog, currency, saved);
   const rows = [
     { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
     { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
     { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+    // With deposits the Total no longer is what is billed, so it takes a row of its own.
+    ...(totals.deposits === undefined
+      ? []
+      : [
+          { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total },
+          {
+            id: 'sales-invoice-total-deposit',
+            label: text.totalDepositLabel,
+            amount: totals.deposits.amount,
+          },
+          {
+            id: 'sales-invoice-total-deposit-ppn',
+            label: text.totalDepositPpnLabel,
+            amount: totals.deposits.ppn,
+          },
+        ]),
   ];
   const withholding = catalog.withholders.has(customerId)
     ? [{ ...estimatedPph23Caption, amount: totals.estimatedPph23 }]
@@ -273,14 +317,24 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
   );
 }
 
-/** The invoice's Total, in the bar; the saved invoice shows the server's own number. */
+/**
+ * The invoice's Total in the bar, or its Tagihan bersih once it deducts a Uang Muka; the saved
+ * invoice shows the server's own number.
+ */
 function InvoiceTotal({ form, options, saved, currency }: PartProps) {
-  const totals = usePreview(form.control, useCatalog(options, saved), currency);
-  return (
+  const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
+  return totals.deposits === undefined ? (
     <TotalFigure
       id="sales-invoice-total"
       label={text.totalLabel}
       amount={totals.total}
+      minorUnit={currency.minor_unit}
+    />
+  ) : (
+    <TotalFigure
+      id="sales-invoice-net-total"
+      label={text.netTotalLabel}
+      amount={totals.netTotal}
       minorUnit={currency.minor_unit}
     />
   );
@@ -298,10 +352,10 @@ const salesInvoiceForm: DocumentFormDeclaration<
   fetchOptions: salesInvoiceFormApi.fetchOptions,
   create: salesInvoiceFormApi.create,
   update: salesInvoiceFormApi.update,
-  resolver: () => zodResolver(salesInvoiceSchema),
+  resolver: (currency) => zodResolver(salesInvoiceSchema(currency)),
   defaults: (invoice, day) =>
     invoice === undefined ? newSalesInvoiceValues(day) : salesInvoiceValues(invoice),
-  fields: salesInvoiceFields,
+  fields: (lines, _more, values) => salesInvoiceFields(lines, values.deposits.length),
   toInput: salesInvoiceInput,
   emptyLine,
   held: (invoice) => [
@@ -310,7 +364,12 @@ const salesInvoiceForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['customer_id', 'invoice_date'],
   Header: InvoiceHeader,
-  framed: { columns: lineColumns, Aside: InvoiceAside, Total: InvoiceTotal },
+  framed: {
+    columns: lineColumns,
+    Section: SalesInvoiceDeposits,
+    Aside: InvoiceAside,
+    Total: InvoiceTotal,
+  },
   Totals: InvoiceTotals,
 };
 

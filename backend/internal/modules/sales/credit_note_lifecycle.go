@@ -163,12 +163,12 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)
 		}
 		taken := reductions[header.SalesInvoiceID]
-		owed := decimal.Max(invoices[0].Total.Sub(finance.PostedTotal(taken)), decimal.Zero)
+		owed := decimal.Max(invoices[0].NetTotal.Sub(finance.PostedTotal(taken)), decimal.Zero)
 		reduction = decimal.Min(net, owed)
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + invoices[0].InvoiceDate.Format(time.DateOnly)})
 		} else if violation, found := finance.BackdatedViolation("tanggal Nota Kredit", header.DocumentDate, []finance.PendingReduction{{
-			Owing: "faktur " + db.TextOf(header.InvoiceNumber), Owed: invoices[0].Total, Amount: reduction, Reductions: taken,
+			Owing: "faktur " + db.TextOf(header.InvoiceNumber), Owed: invoices[0].NetTotal, Amount: reduction, Reductions: taken,
 		}}); found {
 			violations = append(violations, violation)
 		}
@@ -296,7 +296,7 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	}
 	// Less than one rupiah over is only the cents withheld before the estimate was rounded (ADR 0022), not a service
 	// cancelled. In another currency nothing above zero is that small.
-	excess := figures.WithheldLeft.Sub(estimate)
+	excess := figures.WithheldLeft.Sub(afterDeposit(estimate, figures.DepositPph23))
 	if excess.LessThan(decimal.New(1, -currency.TaxDecimals())) {
 		return decimal.Zero, nil
 	}

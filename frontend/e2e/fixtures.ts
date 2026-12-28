@@ -169,6 +169,10 @@ export const posted: Schemas['SalesInvoice'] = {
   total_dpp: '11000000',
   total_ppn: '1320000',
   total: '13320000',
+  deposits: [],
+  total_deposit: '0',
+  total_deposit_ppn: '0',
+  net_total: '13320000',
   settlement,
   version: 3,
   trail: {

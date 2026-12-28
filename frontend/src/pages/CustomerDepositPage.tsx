@@ -1,3 +1,4 @@
+import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
@@ -7,6 +8,7 @@ import { CreateReceiptButton } from '../components/CreateReceiptButton';
 import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
+import { RelatedDocuments } from '../components/RelatedDocuments';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import { LineTax, SheetFoot, SheetLines } from '../components/SheetLines';
@@ -21,7 +23,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { customerDeposits, customerPayments } from '../lib/sourceDocuments';
+import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.customerDeposits;
 const shared = messages.documentForm;
@@ -45,15 +47,19 @@ export function CustomerDepositPage() {
             <SettlementStanding status={deposit.settlement.status} />
           ),
         sheet: (deposit) => <DepositSheet deposit={deposit} />,
-        related: (deposit) =>
-          deposit.settlement !== undefined && (
-            <SettlementRelated
-              settlement={deposit.settlement}
-              minorUnit={deposit.currency.minor_unit}
-              creditable={false}
-              noPayments={text.noPayments}
-            />
-          ),
+        related: (deposit) => (
+          <>
+            {deposit.settlement !== undefined && (
+              <SettlementRelated
+                settlement={deposit.settlement}
+                minorUnit={deposit.currency.minor_unit}
+                creditable={false}
+                noPayments={text.noPayments}
+              />
+            )}
+            <Uses deposit={deposit} />
+          </>
+        ),
         afterTrail: (deposit) =>
           deposit.estimated_pph23 !== undefined && (
             <SideNote>
@@ -90,21 +96,54 @@ function useDepositActions(deposit: CustomerDeposit): DocumentActions {
   };
 }
 
-/** A received Uang Muka is not voided: its receipts are voided first. */
-function paidVoidBlock({ settlement }: CustomerDeposit): VoidBlock | undefined {
+/**
+ * A received Uang Muka is not voided: its receipts are voided first, and before them the invoices
+ * that deduct it.
+ */
+function paidVoidBlock({ settlement, balance }: CustomerDeposit): VoidBlock | undefined {
   const payments = settlement?.payments ?? [];
+  const uses = balance?.uses ?? [];
   if (payments.length === 0) {
     return undefined;
   }
   return {
     title: text.voidPaidTitle,
-    help: [text.voidPaidHelp],
-    documents: payments.map((payment) => ({
-      id: payment.customer_payment_id,
-      number: payment.number,
-      link: customerPayments.routes.detail(payment.customer_payment_id),
-    })),
+    help: [text.voidPaidHelp, ...(uses.length === 0 ? [] : [text.voidUsedHelp])],
+    documents: [
+      ...payments.map((payment) => ({
+        id: payment.customer_payment_id,
+        number: payment.number,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+      })),
+      ...uses.map((use) => ({
+        id: use.sales_invoice_id,
+        number: use.number,
+        link: salesInvoices.routes.detail(use.sales_invoice_id),
+      })),
+    ],
   };
+}
+
+/** The Faktur Penjualan that deducted the Uang Muka, beside its sheet. */
+function Uses({ deposit }: { deposit: CustomerDeposit }) {
+  const { balance, currency } = deposit;
+  if (balance === undefined) {
+    return null;
+  }
+  return (
+    <RelatedDocuments
+      title={text.usesTitle}
+      empty={text.noUses}
+      entries={balance.uses.map((use) => ({
+        id: use.sales_invoice_id,
+        icon: ReceiptIcon,
+        link: salesInvoices.routes.detail(use.sales_invoice_id),
+        number: use.number,
+        detail: formatDate(use.invoice_date),
+        value: formatAmount(use.amount, currency.minor_unit),
+      }))}
+    />
+  );
 }
 
 /** What it still owes once posted, its Total before; when it falls due; and its Faktur Pajak. */
@@ -129,7 +168,14 @@ function depositFigures(deposit: CustomerDeposit): KeyFigures {
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
           note: <PaidShare settlement={settlement} total={deposit.total} minorUnit={minorUnit} />,
         };
-  const due = billDueFigure(text, deposit.due_date, settlement);
+  // Once it is received in full the due date no longer matters, and what is left of it does.
+  const due =
+    deposit.balance !== undefined && settlement?.status === 'PAID'
+      ? {
+          label: text.depositRemainingLabel,
+          value: <Amount shown={formatAmount(deposit.balance.remaining, minorUnit)} />,
+        }
+      : billDueFigure(text, deposit.due_date, settlement);
   const faktur = taxInvoiceFigure(
     text,
     taxInvoice,

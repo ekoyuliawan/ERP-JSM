@@ -38,6 +38,9 @@ type Service interface {
 	// run by one implementation (ADR 0023).
 	SalesInvoices() InvoiceDocuments
 	CustomerDeposits() InvoiceDocuments
+	// OpenCustomerDeposits are the POSTED Uang Muka Pelanggan of the Customer with something left for a
+	// Faktur Penjualan to deduct, by date.
+	OpenCustomerDeposits(ctx context.Context, customerID uuid.UUID) ([]OpenCustomerDeposit, error)
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)

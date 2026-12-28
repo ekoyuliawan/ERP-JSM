@@ -595,7 +595,7 @@ func (s *service) OpenInvoices(ctx context.Context, customerID uuid.UUID, asOf t
 		if customer.WithholdsPph23 {
 			estimate := r.EstimatedPph23
 			if r.Kind != string(InvoiceKindOld) {
-				estimate = estimates[r.ID]
+				estimate = afterDeposit(estimates[r.ID], r.DepositPph23)
 			}
 			invoice.EstimatedPPh23 = decimal.Min(decimal.Max(estimate.Sub(r.Withheld), decimal.Zero), r.Outstanding)
 		}

@@ -2359,6 +2359,35 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/sales-invoices/open-deposits:
+    get:
+      operationId: listOpenCustomerDeposits
+      summary: Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
+      description: >
+        Uang Muka Pelanggan POSTED milik Pelanggan itu yang Sisa uang mukanya lebih dari 0, menurut
+        tanggalnya. Sisa uang muka adalah Nominal dikurangi yang dipotong Faktur Penjualan POSTED. Yang
+        dapat dipotong hanya yang sudah lunas paling lambat tanggal faktur (`paid_on`).
+      x-required-permission: sales_invoice.read
+      parameters:
+        - name: customer_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Uang muka Pelanggan itu yang masih bersisa
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OpenCustomerDepositPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/sales-invoices/filter-options:
     get:
       operationId: getSalesInvoiceFilterOptions
@@ -4409,7 +4438,9 @@ paths:
         yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang
         tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di
         Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti
-        dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
+        dokumen lain. Void ditolak `CUSTOMER_DEPOSIT_USED` selama uang muka yang dilunasinya dipotong
+        Faktur Penjualan POSTED, atau bila tanggal void lebih awal daripada void faktur yang pernah
+        memotongnya. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED
         (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti
         Potongnya sudah dikoreksi Nota Kredit POSTED, atau tanpa penerimaan ini Koreksi PPh 23 sebuah
         Nota Kredit atas faktur yang dilunasinya menjadi terlalu besar
@@ -11514,6 +11545,10 @@ components:
           description: Sisa, status pelunasan, dan Penerimaan Pelanggan yang menerimanya; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Settlement"
+        balance:
+          description: Sisa uang muka dan faktur yang memotongnya; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/CustomerDepositBalance"
         version:
           type: integer
         trail:
@@ -11585,6 +11620,123 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SalesInvoiceLineInput"
+        deposits:
+          description: >-
+            Uang Muka Pelanggan yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai
+            field `deposits.<indeks>.<field>`, indeks mulai 0
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerDepositDeductionInput"
+    CustomerDepositDeductionInput:
+      type: object
+      required: [customer_deposit_id, amount]
+      properties:
+        customer_deposit_id:
+          description: Uang Muka Pelanggan POSTED milik Pelanggan faktur ini
+          type: string
+          format: uuid
+        amount:
+          description: Nilai dipotong sebelum PPN; lebih dari 0 dan paling banyak Sisa uang muka
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    CustomerDepositDeduction:
+      description: Satu Uang Muka Pelanggan yang dipotong faktur, beserta PPN dan perkiraan PPh 23 sebandingnya
+      type: object
+      additionalProperties: false
+      required: [customer_deposit_id, number, amount, ppn_amount, pph23_amount]
+      properties:
+        customer_deposit_id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor Uang Muka Pelanggan
+          type: string
+        amount:
+          $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          $ref: "#/components/schemas/Decimal4"
+    OpenCustomerDeposit:
+      description: Uang Muka Pelanggan POSTED yang masih bersisa
+      type: object
+      additionalProperties: false
+      required: [id, number, description, invoice_date, amount, ppn_amount, pph23_amount, remaining, remaining_ppn, remaining_pph23]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        description:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        amount:
+          description: Nominal
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn_amount:
+          $ref: "#/components/schemas/Decimal4"
+        pph23_amount:
+          description: Perkiraan PPh 23 atas Nominal
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        remaining:
+          description: Sisa uang muka, sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        remaining_ppn:
+          description: PPN yang belum dipotong; dipakai pemotongan terakhir
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        remaining_pph23:
+          $ref: "#/components/schemas/Decimal4"
+        paid_on:
+          description: Tanggal uang muka menjadi lunas; kosong bila belum lunas
+          type: string
+          format: date
+    OpenCustomerDepositPage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenCustomerDeposit"
+    CustomerDepositBalance:
+      description: Sisa uang muka dan Faktur Penjualan POSTED yang memotongnya
+      type: object
+      additionalProperties: false
+      required: [remaining, uses]
+      properties:
+        remaining:
+          description: Nominal dikurangi yang dipotong Faktur Penjualan POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        uses:
+          description: Menurut urutan posting
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerDepositUse"
+    CustomerDepositUse:
+      description: Pemotongan satu Faktur Penjualan atas uang muka
+      type: object
+      additionalProperties: false
+      required: [sales_invoice_id, number, invoice_date, amount]
+      properties:
+        sales_invoice_id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+        amount:
+          $ref: "#/components/schemas/Decimal4"
     UpdateSalesInvoiceRequest:
       allOf:
         - $ref: "#/components/schemas/SalesInvoiceInput"
@@ -11812,6 +11964,10 @@ components:
         - total_dpp
         - total_ppn
         - total
+        - deposits
+        - total_deposit
+        - total_deposit_ppn
+        - net_total
         - version
         - trail
       properties:
@@ -11860,10 +12016,28 @@ components:
           description: Subtotal + Total PPN
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        deposits:
+          description: Uang Muka Pelanggan yang dipotong, urut baris
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerDepositDeduction"
+        total_deposit:
+          description: Σ nilai uang muka yang dipotong, sebelum PPN
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_deposit_ppn:
+          description: Σ PPN uang muka yang dipotong
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_total:
+          description: Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         estimated_pph23:
           description: >
             Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif
-            PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal.
+            PPh 23 Kode Pajak baris), dikurangi perkiraan PPh 23 uang muka yang dipotong. Hanya
+            informasi, tidak mengurangi Total dan tidak dijurnal.
             Tidak ada bila Pelanggan bukan Pemotong PPh 23.
           allOf:
             - $ref: "#/components/schemas/Decimal4"
@@ -11875,8 +12049,8 @@ components:
           $ref: "#/components/schemas/TaxInvoice"
         total_after_credit_notes:
           description: >
-            Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak
-            darinya; baru ada setelah POSTED
+            Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu
+            nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         settlement:
@@ -15443,6 +15617,7 @@ components:
         - CASH_BALANCE_NEGATIVE
         - DOCUMENT_SETTLED
         - VENDOR_DEPOSIT_USED
+        - CUSTOMER_DEPOSIT_USED
         - WITHHOLDING_CERTIFICATE_RECEIVED
         - WITHHOLDING_CERTIFICATE_ISSUED
         - CUSTOMER_CREDIT_INSUFFICIENT
@@ -15480,6 +15655,7 @@ components:
         - ErrorCodeCashBalanceNegative
         - ErrorCodeDocumentSettled
         - ErrorCodeVendorDepositUsed
+        - ErrorCodeCustomerDepositUsed
         - ErrorCodeWithholdingCertificateReceived
         - ErrorCodeWithholdingCertificateIssued
         - ErrorCodeCustomerCreditInsufficient

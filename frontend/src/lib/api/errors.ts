@@ -167,6 +167,7 @@ export const errorOfCode: Readonly<Record<ErrorCode, ErrorOfProblem>> = {
   CUSTOMER_CREDIT_INSUFFICIENT: validation,
   CUSTOMER_CREDIT_USED: validation,
   VENDOR_DEPOSIT_USED: validation,
+  CUSTOMER_DEPOSIT_USED: validation,
   CREDIT_NOTE_LINE_EXCEEDED: validation,
   CREDIT_NOTE_TAX_INCOMPLETE: validation,
   RECEIVABLE_SUBLEDGER_MISMATCH: (problem, fallback) =>
