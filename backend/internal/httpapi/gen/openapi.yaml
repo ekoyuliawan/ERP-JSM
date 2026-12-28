@@ -976,6 +976,219 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/invoice-handovers:
+    get:
+      operationId: listInvoiceHandovers
+      summary: Daftar Tanda Terima Faktur berhalaman, tanggal penyerahan terbaru dulu
+      x-required-permission: invoice_handover.read
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: number
+          in: query
+          description: Hanya yang nomornya memuat teks ini
+          schema:
+            type: string
+            maxLength: 100
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/InvoiceHandoverStatus"
+        - name: customer_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: sales_invoice_id
+          in: query
+          description: Hanya yang memuat Faktur Penjualan ini, termasuk yang Dibatalkan
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal penyerahan paling awal
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal penyerahan paling akhir
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Satu halaman Tanda Terima beserta jumlah seluruh yang cocok dengan filter
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandoverPage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      operationId: createInvoiceHandover
+      summary: Membuat Tanda Terima atas Faktur Penjualan milik satu Pelanggan
+      description: >
+        Tiap faktur harus Diposting, milik Pelanggan itu, dan belum ada di Tanda Terima lain yang
+        belum dibatalkan; selain itu 422 pada `invoice_ids`. Nomor TTF/{YYYY}/{MM}/{SEQ:4}
+        diberikan saat dibuat, urut per bulan tanggal penyerahan. Tidak menjurnal apa pun.
+      x-required-permission: invoice_handover.create
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateInvoiceHandoverRequest"
+      responses:
+        "201":
+          description: Tanda Terima yang baru dibuat
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandover"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/invoice-handovers/form-options:
+    get:
+      operationId: getInvoiceHandoverFormOptions
+      summary: Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta
+      x-required-permission: invoice_handover.create
+      parameters:
+        - name: customer_id
+          in: query
+          description: Faktur Pelanggan ini ikut dikembalikan; tanpa ini daftar faktur kosong
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pilihan form Tanda Terima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandoverFormOptions"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/invoice-handovers/filter-options:
+    get:
+      operationId: getInvoiceHandoverFilterOptions
+      summary: Pilihan filter daftar Tanda Terima Faktur
+      x-required-permission: invoice_handover.read
+      responses:
+        "200":
+          description: Pelanggan yang pernah punya Tanda Terima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandoverFilterOptions"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+  /api/v1/invoice-handovers/{invoiceHandoverId}:
+    get:
+      operationId: getInvoiceHandover
+      summary: Membaca Tanda Terima Faktur beserta fakturnya
+      x-required-permission: invoice_handover.read
+      parameters:
+        - $ref: "#/components/parameters/InvoiceHandoverId"
+      responses:
+        "200":
+          description: Tanda Terima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandover"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/invoice-handovers/{invoiceHandoverId}/receipt:
+    post:
+      operationId: recordInvoiceHandoverReceipt
+      summary: Mencatat, atau mengoreksi, siapa yang menerima dan kapan
+      description: >
+        Tanggal terima tidak boleh sebelum tanggal penyerahan dan tidak di masa depan. Tanda Terima
+        yang Dibatalkan ditolak 422 pada `status`.
+      x-required-permission: invoice_handover.update
+      parameters:
+        - $ref: "#/components/parameters/InvoiceHandoverId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecordInvoiceHandoverReceiptRequest"
+      responses:
+        "200":
+          description: Tanda Terima yang sudah Diterima
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandover"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/invoice-handovers/{invoiceHandoverId}/cancel:
+    post:
+      operationId: cancelInvoiceHandover
+      summary: Membatalkan Tanda Terima dengan alasan, sehingga fakturnya dapat dipakai lagi
+      x-required-permission: invoice_handover.void
+      parameters:
+        - $ref: "#/components/parameters/InvoiceHandoverId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelInvoiceHandoverRequest"
+      responses:
+        "200":
+          description: Tanda Terima yang sudah Dibatalkan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceHandover"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/bank-reconciliations:
     get:
       operationId: listBankReconciliations
@@ -7274,6 +7487,13 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    InvoiceHandoverId:
+      name: invoiceHandoverId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     SettlementStatusFilter:
       name: settlement_status
       in: query
@@ -7449,6 +7669,217 @@ components:
         maximum: 200
         default: 50
   schemas:
+    InvoiceHandoverStatus:
+      type: string
+      enum: [AWAITING, RECEIVED, CANCELLED]
+    InvoiceHandoverEnclosure:
+      type: string
+      enum: [INVOICE, TAX_INVOICE, RECEIPT, CONTRACT, WORK_REPORT]
+    CreateInvoiceHandoverRequest:
+      type: object
+      additionalProperties: false
+      required: [customer_id, handover_date, invoice_ids, enclosures]
+      properties:
+        customer_id:
+          type: string
+          format: uuid
+        handover_date:
+          type: string
+          format: date
+        invoice_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        enclosures:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceHandoverEnclosure"
+        other_enclosures:
+          type: string
+        notes:
+          type: string
+    RecordInvoiceHandoverReceiptRequest:
+      type: object
+      additionalProperties: false
+      required: [recipient_name, received_date, version]
+      properties:
+        recipient_name:
+          type: string
+        received_date:
+          type: string
+          format: date
+        version:
+          type: integer
+          minimum: 1
+    CancelInvoiceHandoverRequest:
+      type: object
+      additionalProperties: false
+      required: [reason, version]
+      properties:
+        reason:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+    InvoiceHandoverInvoice:
+      description: Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan
+      type: object
+      additionalProperties: false
+      required: [id, number, status, invoice_date, due_date, total]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/DocumentStatus"
+        invoice_date:
+          type: string
+          format: date
+        due_date:
+          type: string
+          format: date
+        tax_invoice_number:
+          type: string
+        total:
+          $ref: "#/components/schemas/Decimal4"
+    InvoiceHandoverReceipt:
+      type: object
+      additionalProperties: false
+      required: [recipient_name, received_date, recorded_at, recorded_by]
+      properties:
+        recipient_name:
+          type: string
+        received_date:
+          type: string
+          format: date
+        recorded_at:
+          type: string
+          format: date-time
+        recorded_by:
+          $ref: "#/components/schemas/UserRef"
+    InvoiceHandoverCancellation:
+      type: object
+      additionalProperties: false
+      required: [reason, cancelled_at, cancelled_by]
+      properties:
+        reason:
+          type: string
+        cancelled_at:
+          type: string
+          format: date-time
+        cancelled_by:
+          $ref: "#/components/schemas/UserRef"
+    InvoiceHandover:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, customer, billing_address, handover_date, enclosures, invoices, total, currency, version, created_at, created_by]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/InvoiceHandoverStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        billing_address:
+          type: string
+        handover_date:
+          type: string
+          format: date
+        enclosures:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceHandoverEnclosure"
+        other_enclosures:
+          type: string
+        notes:
+          type: string
+        receipt:
+          $ref: "#/components/schemas/InvoiceHandoverReceipt"
+        cancellation:
+          $ref: "#/components/schemas/InvoiceHandoverCancellation"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceHandoverInvoice"
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
+    InvoiceHandoverSummary:
+      type: object
+      additionalProperties: false
+      required: [id, number, status, customer, handover_date, total, currency]
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        status:
+          $ref: "#/components/schemas/InvoiceHandoverStatus"
+        customer:
+          $ref: "#/components/schemas/CustomerRef"
+        handover_date:
+          type: string
+          format: date
+        received_date:
+          type: string
+          format: date
+        recipient_name:
+          type: string
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        currency:
+          $ref: "#/components/schemas/Currency"
+    InvoiceHandoverPage:
+      type: object
+      additionalProperties: false
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceHandoverSummary"
+        total:
+          type: integer
+    InvoiceHandoverFormOptions:
+      type: object
+      additionalProperties: false
+      required: [currency, customers, invoices]
+      properties:
+        currency:
+          $ref: "#/components/schemas/Currency"
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
+        invoices:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceHandoverInvoice"
+    InvoiceHandoverFilterOptions:
+      type: object
+      additionalProperties: false
+      required: [customers]
+      properties:
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerRef"
     Permission:
       description: >
         Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat
@@ -7481,6 +7912,10 @@ components:
         - cash_account.create
         - cash_account.read
         - cash_account.update
+        - invoice_handover.create
+        - invoice_handover.read
+        - invoice_handover.update
+        - invoice_handover.void
         - bank_reconciliation.create
         - bank_reconciliation.read
         - bank_reconciliation.post
