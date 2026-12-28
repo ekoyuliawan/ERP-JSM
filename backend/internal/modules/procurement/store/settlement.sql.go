@@ -402,7 +402,7 @@ type ReductionsOfBillsRow struct {
 	Amount       decimal.Decimal
 }
 
-// What each document other than excluded_document_id takes off each open bill, POSTED or VOIDED, in the
+// What each document other than excluded_document_id takes off each bill, POSTED or VOIDED, in the
 // order they were posted and in one statement: a Void locks no bill, so one committing meanwhile is read as
 // one or the other, never missed.
 func (q *Queries) ReductionsOfBills(ctx context.Context, arg ReductionsOfBillsParams) ([]ReductionsOfBillsRow, error) {

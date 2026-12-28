@@ -208,6 +208,15 @@ var vendorPaymentsSettling = finance.SettlingPayments{
 	Settled: "sudah dibayar", UndoFirst: "void pembayarannya lebih dulu",
 }
 
+// openingLineIDs are the ids by which the old bills of a Saldo Awal Utang are reduced.
+func openingLineIDs(lines []store.ListOpeningPayableLinesRow) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(lines))
+	for _, l := range lines {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
 // checkOpeningPayableVoid refuses to void an Opening Payable of which a POSTED payment settled any
 // old bill, or on a date before the Void of a payment that did.
 func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
@@ -215,11 +224,7 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the lines of opening payable %s: %w", id, err)
 	}
-	ids := make([]uuid.UUID, 0, len(lines))
-	for _, l := range lines {
-		ids = append(ids, l.ID)
-	}
-	reductions, err := billReductions(ctx, q.WithTx(tx), uuid.Nil, ids...)
+	reductions, err := billReductions(ctx, q.WithTx(tx), uuid.Nil, openingLineIDs(lines)...)
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("opening payable %s: %w", id, err)
 	}

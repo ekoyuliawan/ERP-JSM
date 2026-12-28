@@ -104,6 +104,7 @@ func VoidBlockers(reductions []Reduction, voidDate time.Time) (posted []string, 
 // Reduction is what a payment or Nota Kredit takes off a bill or invoice: from its date on and, once
 // voided, only up to its void date, which the reversal carries.
 type Reduction struct {
+	// DocumentID is how VoidBlockers knows the rows of one document.
 	DocumentID uuid.UUID
 	// Kind and Number name the document, as a refusal does.
 	Kind, Number string

@@ -301,11 +301,7 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 			return none, fmt.Errorf("read opening payable lines: %w", err)
 		}
 		if row.Status == string(finance.DocumentPosted) {
-			ids := make([]uuid.UUID, 0, len(rows))
-			for _, l := range rows {
-				ids = append(ids, l.ID)
-			}
-			if paid, err = billReductions(ctx, q, uuid.Nil, ids...); err != nil {
+			if paid, err = billReductions(ctx, q, uuid.Nil, openingLineIDs(rows)...); err != nil {
 				return none, fmt.Errorf("opening payable: %w", err)
 			}
 		}

@@ -28,7 +28,7 @@ FOR NO KEY UPDATE OF l
 FOR SHARE OF o;
 
 -- name: ReductionsOfBills :many
--- What each document other than excluded_document_id takes off each open bill, POSTED or VOIDED, in the
+-- What each document other than excluded_document_id takes off each bill, POSTED or VOIDED, in the
 -- order they were posted and in one statement: a Void locks no bill, so one committing meanwhile is read as
 -- one or the other, never missed.
 SELECT bill_id, document_id, number, document_date, void_date, amount

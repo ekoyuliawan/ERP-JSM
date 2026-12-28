@@ -322,7 +322,7 @@ func (c billChecker) checkDeposits(
 			for _, u := range deductions {
 				if u.VendorDepositID == d.ID {
 					take.Reductions = append(take.Reductions, finance.Reduction{
-						Kind: apBillDocument.label, Number: u.Number, Date: u.PostingDate, VoidDate: u.VoidDate, Amount: u.Amount,
+						DocumentID: u.ApBillID, Kind: apBillDocument.label, Number: u.Number, Date: u.PostingDate, VoidDate: u.VoidDate, Amount: u.Amount,
 					})
 				}
 			}
