@@ -305,6 +305,21 @@ test.describe('Beranda', () => {
     await openAt(page, '/', page.getByRole('heading', { level: 1 }), instead);
     await expect(page.locator(busy)).toHaveCount(0);
   }
+  /**
+   * Loads Beranda again with only these documents waiting, by API path. A count asks for one row,
+   * so a new kind of document counts none here without being named.
+   */
+  async function reloadWaiting(page: Page, totals: Record<string, number>) {
+    await page.route(
+      (url) => url.pathname.startsWith('/api/v1/') && url.searchParams.get('page_size') === '1',
+      (route) => {
+        const total = totals[new URL(route.request().url()).pathname] ?? 0;
+        return route.fulfill({ json: { items: [], total } });
+      },
+    );
+    await page.reload();
+    await expect(page.locator(busy)).toHaveCount(0);
+  }
   const problems = async (page: Page) => ({
     overflow: await pageOverflow(page),
     clipped: await clippedText(page),
@@ -353,7 +368,6 @@ test.describe('Beranda', () => {
   }
 
   test('tanpa rekening, pekerjaan, dan piutang menyebutnya', async ({ page }) => {
-    const empty = { items: [], total: 0 };
     await openHome(page, {
       '/api/v1/cash-accounts': cashAccounts([]),
       '/api/v1/reports/receivables-aging': owed(['0', '0', '0', '0', '0', '0'], '0', '0'),
@@ -368,29 +382,13 @@ test.describe('Beranda', () => {
           total: '0',
         },
       },
-      ...Object.fromEntries(
-        [
-          'sales-invoices',
-          'customer-payments',
-          'credit-notes',
-          'customer-refunds',
-          'opening-receivables',
-          'ap-bills',
-          'vendor-deposits',
-          'vendor-payments',
-          'opening-payables',
-          'cash-receipts',
-          'cash-disbursements',
-          'cash-transfers',
-          'manual-journals',
-        ].map((list) => [`/api/v1/${list}`, empty]),
-      ),
       '/api/v1/reports/unreceived-withholding-certificates': {
         ...unreceived,
         rows: [],
         totals: { ...aging, count: 0 },
       },
     });
+    await reloadWaiting(page, {});
 
     await expect(page.getByText(text.noCashAccounts)).toBeVisible();
     await expect(page.getByText(text.nothingToDo)).toBeVisible();
@@ -436,7 +434,17 @@ test.describe('Beranda', () => {
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openHome(page);
+    // A few kinds, so that a new Source Document does not redraw the image.
+    await reloadWaiting(page, {
+      '/api/v1/sales-invoices': 4,
+      '/api/v1/ap-bills': 2,
+      '/api/v1/cash-receipts': 1,
+      '/api/v1/manual-journals': 3,
+    });
     await expect(cash(page).getByRole('listitem')).toHaveCount(4);
+    await expect(
+      page.getByRole('list', { name: text.awaitingPost }).getByRole('listitem'),
+    ).toHaveCount(4);
     await expect(page).toHaveScreenshot('beranda.png', { animations: 'disabled', fullPage: true });
   });
 });

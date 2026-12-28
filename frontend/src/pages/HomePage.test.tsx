@@ -46,32 +46,18 @@ function serveCash(items: CashAccount[]) {
 /** Every list of documents answers with nothing waiting. */
 const noDocuments = serveWaiting({});
 
-/** The number of documents each list holds that wait, by its path; none for the rest. */
+/**
+ * The number of documents each list holds that wait, by its path; none for the rest. A count asks for
+ * one row, so a new kind of document is answered without being named here.
+ */
 function serveWaiting(totals: Record<string, number>) {
   return anyRequest.get('*/api/v1/:list', ({ request }) => {
-    const { pathname } = new URL(request.url);
-    const list = documentLists.find((path) => path === pathname);
-    return list === undefined
-      ? undefined
-      : HttpResponse.json({ items: [], total: totals[list] ?? 0, currency: idr });
+    const { pathname, searchParams } = new URL(request.url);
+    return searchParams.get('page_size') === '1'
+      ? HttpResponse.json({ items: [], total: totals[pathname] ?? 0, currency: idr })
+      : undefined;
   });
 }
-
-const documentLists = [
-  '/api/v1/sales-invoices',
-  '/api/v1/customer-payments',
-  '/api/v1/credit-notes',
-  '/api/v1/customer-refunds',
-  '/api/v1/opening-receivables',
-  '/api/v1/ap-bills',
-  '/api/v1/vendor-deposits',
-  '/api/v1/vendor-payments',
-  '/api/v1/opening-payables',
-  '/api/v1/cash-receipts',
-  '/api/v1/cash-disbursements',
-  '/api/v1/cash-transfers',
-  '/api/v1/manual-journals',
-];
 
 async function section(name: string) {
   return screen.findByRole('region', { name });

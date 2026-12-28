@@ -2,7 +2,7 @@
 // The masters, the User dialogs, the table of a Role, and the pages with an arrangement of their own.
 // What these checks are for, and what answers them: browser.ts.
 import AxeBuilder from '@axe-core/playwright';
-import { type Page, expect, test } from '@playwright/test';
+import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
 import { clippedText, onScreen, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
@@ -37,6 +37,13 @@ test.describe('tambah User dan Password sementara', () => {
     '/api/v1/users': userData.list,
     '/api/v1/roles': roleData.worstList,
   };
+
+  // AntD gives an opening dialog the focus when its animation ends, unless the focus is inside it by
+  // then: a question asked sooner than a person can would lose the focus to the dialog.
+  const opened = (dialog: Locator) =>
+    dialog.evaluate(async (element) => {
+      await Promise.all(element.getAnimations().map((each) => each.finished));
+    });
 
   const holds = async (page: Page) => {
     await expect(page.locator(busy)).toHaveCount(0);
@@ -112,6 +119,7 @@ test.describe('tambah User dan Password sementara', () => {
 
       await edit(other.name).click();
       const theirs = page.getByRole('dialog', { name: messages.users.editTitle(other.name) });
+      await opened(theirs);
       await theirs.getByLabel(messages.users.activeLabel).uncheck();
       await theirs.getByRole('button', { name: messages.users.submit }).press('Enter');
       const asked = page.getByRole('tooltip').filter({ hasText: messages.users.deactivateHelp });

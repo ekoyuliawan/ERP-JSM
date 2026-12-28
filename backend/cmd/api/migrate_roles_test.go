@@ -137,24 +137,22 @@ func TestMigratingGivesEachStartingRoleItsPermissions(t *testing.T) {
 			"cash_receipt": "read post void", "cash_transfer": "read post void",
 			"customer": "read", "item": "read", "withholding_certificate": "read",
 		}),
+		// Every read of then but those over Users and Roles. A read added later is not here: only
+		// ADMINISTRATOR holds it until an Administrator ticks it (ADR 0020).
+		"Pimpinan": permissionsFor(map[string]string{
+			"account": "read", "account_mapping": "read", "bank_reconciliation": "read", "cash_account": "read",
+			"cash_disbursement": "read", "cash_receipt": "read", "cash_transfer": "read",
+			"company_settings": "read", "cost_center": "read", "credit_note": "read", "customer": "read",
+			"customer_payment": "read", "customer_refund": "read", "financial_report": "read",
+			"fiscal_period": "read", "item": "read", "journal_entry": "read", "manual_journal": "read",
+			"opening_receivable": "read", "payment_term": "read", "sales_invoice": "read",
+			"tax_code": "read", "withholding_certificate": "read",
+		}),
 	}
 	for name, permissions := range want {
 		if got := rolePermissions(t, pool, name); !slices.Equal(got, permissions) {
 			t.Errorf("%s = %v, want %v", name, got, permissions)
 		}
-	}
-
-	// Every read there was when the Roles were made. vendor.read, ap_bill.read, vendor_payment.read,
-	// opening_payable.read and vendor_deposit.read came later, so only ADMINISTRATOR holds them until
-	// an Administrator ticks them (ADR 0020).
-	var reads []string
-	err := pool.QueryRow(context.Background(), `SELECT array_agg(code ORDER BY code) FROM core_permissions
-		WHERE code LIKE '%.read' AND code NOT IN ('user.read', 'role.read', 'vendor.read', 'ap_bill.read', 'vendor_payment.read', 'opening_payable.read', 'vendor_deposit.read')`).Scan(&reads)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := rolePermissions(t, pool, "Pimpinan"); !slices.Equal(got, reads) {
-		t.Errorf("Pimpinan = %v, want every read %v", got, reads)
 	}
 }
 

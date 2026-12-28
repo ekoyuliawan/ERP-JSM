@@ -627,14 +627,14 @@ Semua jurnal yang tersisa di demo (23 nomor), dibaca lewat Rincian Jurnal:
 
 ## Checklist paritas
 
-Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 26 Des 2026, sesudah Kelola User dan Role (spec #390). Baris `Belum` adalah calon Slice berikutnya.
+Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 28 Des 2026, sesudah Pembelian tahap 1 (spec #436). Baris `Belum` adalah calon Slice berikutnya.
 
 | Kemampuan | Putusan | ERP-JSM sekarang | Slice |
 | --- | --- | --- | --- |
 | Penerimaan pelanggan melunasi banyak faktur, sebagian per faktur | Adopsi | Ada (#148) | selesai |
 | PPh 23 dipotong pelanggan saat penerimaan | Lampaui (Withholding Certificate) | Ada (#149, koreksi lewat Nota Kredit #162) | selesai |
 | Lebih bayar dan pemakaian kredit | Adaptasi (Customer Credit) | Ada (#151, #161; Pengembalian Dana #163) | selesai |
-| Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada (#150); lewat batas hari diperingatkan di form, tidak ditolak (#198) | selesai |
+| Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada di penjualan (#150) dan pembelian (#445); lewat batas hari diperingatkan di form, tidak ditolak (#198) | selesai |
 | Selisih kurs terealisasi | Adopsi | Belum | Slice Valas, belum dijadwalkan |
 | Uang muka penjualan ber-PPN dan pemotongannya | Adaptasi | Belum (Penerimaan Pelanggan tanpa alokasi ditolak) | Slice sendiri, belum dijadwalkan |
 | Retur penjualan atas faktur | Adaptasi (Nota Kredit) | Ada (#186–#189, #161) | selesai |
@@ -642,10 +642,15 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Transfer antar rekening, termasuk valas | Adopsi | Ada tanpa valas (#141) | valas: Slice Valas |
 | Rekonsiliasi bank dan kunci dokumen terekonsiliasi | Lampaui (impor CSV) | Ada tanpa impor CSV (#137, #142) | impor CSV: belum dijadwalkan |
 | Saldo bank tidak minus tanpa izin | Lampaui | Ada (#140) | selesai |
-| Pesanan, penerimaan barang, faktur pembelian, pembayaran | Adopsi | Rancangan ADR 0005 | `procurement` |
-| PPh 23 pembelian dan bukti potong keluar | Lampaui | Rancangan ADR 0004 | `procurement` |
+| Pesanan dan penerimaan barang, faktur pembelian dari keduanya | Adopsi | Rancangan ADR 0005 | `procurement` bersama `inventory` |
+| Faktur pembelian jasa dan biaya, pembayaran banyak tagihan sekaligus | Adopsi | Ada (#442, #444); baris tagihan memilih Akun, bukan Barang/Jasa | baris Barang/Jasa: bersama `inventory` |
+| Nomor faktur pemasok ganda | Lampaui (Accurate tidak memeriksa) | Ada (#442, lintas uang muka #449 dan utang awal #446) | selesai |
+| Uang muka pembelian ber-PPN dan pemotongannya | Adaptasi (Vendor Deposit, ADR 0021) | Ada (#449, #450) | selesai |
+| Faktur Pajak dari pemasok | Adopsi | Ada (#447); PPN tidak dikreditkan per baris (#443) | selesai |
+| PPh 23 pembelian dan bukti potong keluar | Lampaui | Ada (#442, #448) | selesai |
+| Pajak lain dan retensi di faktur pembelian | Adaptasi (Bill Deduction) | Ada (#443), Nominalnya diketik | selesai |
 | Selisih harga penerimaan vs faktur | Lampaui (GRIR, three-way match) | Rancangan ADR 0005 | `procurement` |
-| Retur pembelian atas faktur lunas | Lampaui (Vendor Credit) | Belum | `procurement` |
+| Retur pembelian atas faktur lunas | Lampaui (Vendor Credit) | Belum; koreksi tagihan lewat Void | `procurement` |
 | Penyesuaian persediaan (tambah, kurang, atur stok) | Adopsi | Rancangan | `inventory` |
 | Pemindahan gudang dua langkah | Adopsi | Belum di GLOSSARY | `inventory` |
 | Pengiriman barang dan HPP | Adaptasi (perlu grill) | Rancangan | `inventory` |
@@ -655,13 +660,13 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Jejak audit per dokumen | Lampaui (Document Trail) | Ada | semua |
 | Laba rugi, neraca, buku besar, neraca saldo | Adopsi | Ada | selesai |
 | Telusur angka laporan ke buku besar dan dokumen | Adopsi | Ada dari Laba Rugi dan Neraca; dari Neraca Saldo belum | Neraca Saldo: belum dijadwalkan |
-| Umur piutang dan utang per mata uang | Adopsi | Piutang ada dalam mata uang dasar (#152) | utang: `procurement`; per mata uang: Slice Valas |
+| Umur piutang dan utang per mata uang | Adopsi | Ada dalam mata uang dasar (#152, #451) | per mata uang: Slice Valas |
 | Kartu stok bernilai per gudang | Lampaui | Belum | `inventory` |
 | Revaluasi valas akhir periode | Lampaui (perlu grill) | Belum | Slice Valas, belum dijadwalkan |
 | Laporan favorit | Adopsi | Belum | laporan, belum dijadwalkan |
-| Syarat pembayaran dan jatuh tempo otomatis | Adopsi (Payment Term) | Ada (#145); di form jatuh tempo selalu mengikuti Termin (#329) | selesai |
-| Piutang awal per faktur lama | Adaptasi (Opening Receivable) | Ada (Saldo Awal Piutang) | selesai |
-| Prasyarat Void terlihat sebelum aksi | Lampaui | Ada untuk Faktur Penjualan (dialog menyebut dokumen penghalang); dokumen lain ditolak server | dokumen lain: belum dijadwalkan |
+| Syarat pembayaran dan jatuh tempo otomatis | Adopsi (Payment Term) | Ada (#145); jatuh tempo faktur selalu mengikuti Termin (#329), jatuh tempo tagihan Vendor boleh diketik (#442) | selesai |
+| Piutang dan utang awal per faktur lama | Adaptasi (Opening Receivable, Opening Payable) | Ada (Saldo Awal Piutang #147, Saldo Awal Utang #446) | selesai |
+| Prasyarat Void terlihat sebelum aksi | Lampaui | Ada untuk Faktur Penjualan, Tagihan Vendor, dan Uang Muka Vendor (dialog menyebut dokumen penghalang); dokumen lain ditolak server | dokumen lain: belum dijadwalkan |
 | Pengguna dan Akses Grup | Adaptasi (hanya Administrator, ADR 0020) | Ada: Role dengan tabel izin (#393), User dan Password sementara (#394, #395), ganti password sendiri (#392) | selesai |
 | Kode transaksi Faktur Pajak dari Tax Code | Lampaui | Belum (nomor Faktur Pajak dicatat manual) | belum dijadwalkan |
 | Kode objek PPh 23 di Kode Pajak | Adopsi | Belum | belum dijadwalkan |

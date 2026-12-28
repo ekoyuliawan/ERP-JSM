@@ -58,6 +58,28 @@ try {
   console.log(`Git: posisi terhadap origin/main tidak terbaca (${error instanceof Error ? error.message.split('\n')[0] : error}).`);
 }
 
+// CI runs on main after each merge, when the thread that merged has already ended: main was red twice
+// in the Pembelian Slice and nobody knew until its retro. Silent where gh is missing or signed out.
+try {
+  const runs = execFileSync(
+    'gh',
+    [
+      'api',
+      'repos/{owner}/{repo}/actions/workflows/ci.yml/runs?branch=main&event=push&status=completed&per_page=5',
+      '--jq',
+      '.workflow_runs[] | select(.conclusion == "failure") | "\\(.id) (\\(.created_at), \\(.display_title))"',
+    ],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 5_000 },
+  ).trim();
+  for (const run of runs === '' ? [] : runs.split('\n')) {
+    console.log(
+      `CI main MERAH: run ${run}. Bila belum ada issue (terbuka atau tertutup) untuk tes yang gagal di sana, buat satu berlabel bug dan needs-triage, lalu lanjutkan tiketmu.`,
+    );
+  }
+} catch {
+  // Only a notice.
+}
+
 // The formatting hook in .githooks (its header says why). The setting lives in the shared
 // repository config, so every worktree made from this checkout gets it.
 try {
