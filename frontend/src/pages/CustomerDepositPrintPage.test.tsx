@@ -76,6 +76,31 @@ describe('Cetak Faktur Uang Muka', () => {
     expect(await screen.findByText(text.notPrintable)).toBeInTheDocument();
   });
 
+  it('uang muka yang di-Void tercetak dengan tanda DIBATALKAN', async () => {
+    const voided = customerDeposit.voided();
+    open(voided, `/print/sales/deposits/${voided.id}`);
+    await printButton();
+
+    expect(screen.getByText(text.voided)).toBeInTheDocument();
+  });
+
+  it('uang muka yang diposting menawarkan Buat Tanda Terima', async () => {
+    server.use(
+      http.get('/api/v1/invoice-handovers', ({ response }) =>
+        response(200).json({ items: [], total: 0 }),
+      ),
+    );
+    open(posted, `/sales/deposits/${posted.id}`);
+
+    expect(
+      await screen.findByRole('link', { name: messages.invoiceHandovers.create }),
+    ).toHaveAttribute(
+      'href',
+      `/sales/invoice-handovers/new?customer_id=${posted.customer.id}&invoice_id=${posted.id}`,
+    );
+    expect(screen.getByText(messages.invoiceHandovers.none)).toBeInTheDocument();
+  });
+
   it('halaman uang muka yang diposting menawarkan Cetak dan Cetak Kuitansi', async () => {
     open(posted, `/sales/deposits/${posted.id}`);
 

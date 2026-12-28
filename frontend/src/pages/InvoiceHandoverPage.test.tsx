@@ -53,6 +53,28 @@ describe('Rincian Tanda Terima Faktur', () => {
     expect(screen.getAllByText(text.notReceived).length).toBeGreaterThan(0);
   });
 
+  it('menyebut jenis tiap dokumen dan menautkan uang muka ke halamannya', async () => {
+    await open(
+      awaitingHandover({
+        invoices: [
+          handedInvoice,
+          {
+            ...handedInvoice,
+            id: '0190f1d2-0000-7000-8000-00000000f003',
+            kind: 'CUSTOMER_DEPOSIT',
+            number: 'UMP/2026/03/0001',
+          },
+        ],
+      }),
+    );
+
+    expect(screen.getByRole('cell', { name: text.kind.CUSTOMER_DEPOSIT })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'UMP/2026/03/0001' })).toHaveAttribute(
+      'href',
+      '/sales/deposits/0190f1d2-0000-7000-8000-00000000f003',
+    );
+  });
+
   it('menandai faktur yang di-Void sebagai Batal', async () => {
     await open(
       awaitingHandover({ invoices: [{ ...handedInvoice, status: 'VOIDED' }], total: '0' }),

@@ -256,7 +256,7 @@ func checkHandoverDraft(ctx context.Context, q *store.Queries, kinds HandoverKin
 	case len(ids) > core.MaxDocumentLines:
 		refuse("invoice_ids", fmt.Sprintf("paling banyak %d dokumen", core.MaxDocumentLines))
 	case len(slices.Compact(slices.Clone(ids))) != len(ids):
-		refuse("invoice_ids", "satu faktur hanya boleh dipilih sekali")
+		refuse("invoice_ids", "satu dokumen hanya boleh dipilih sekali")
 	default:
 		rows, err := q.ListHandoverInvoiceCandidates(ctx, store.ListHandoverInvoiceCandidatesParams{Ids: ids, Kinds: kinds.strings()})
 		if err != nil {
@@ -274,7 +274,7 @@ func checkHandoverDraft(ctx context.Context, q *store.Queries, kinds HandoverKin
 			code := cmp.Or(db.TextOf(row.Number), row.DraftCode)
 			switch {
 			case row.CustomerID != draft.CustomerID:
-				refused = append(refused, code+" bukan faktur Pelanggan ini")
+				refused = append(refused, code+" bukan milik Pelanggan ini")
 			case finance.DocumentStatus(row.Status) != finance.DocumentPosted:
 				refused = append(refused, code+" belum Diposting atau sudah di-Void")
 			case row.HandoverNumber != nil:
