@@ -59,7 +59,7 @@ interface TaxInvoiceRecording {
     reset: () => void;
   };
   /** Whether the document is waiting for one, so that recording it is the next step. */
-  awaits?: boolean;
+  awaits: boolean;
 }
 
 /**
@@ -69,7 +69,7 @@ interface TaxInvoiceRecording {
  */
 export function useTaxInvoiceAction(
   document: TaxInvoiceDocument,
-  { permission, text, record, awaits = true }: TaxInvoiceRecording,
+  { permission, text, record, awaits }: TaxInvoiceRecording,
 ): { more: MoreAction[]; button: ReactNode; dialog: ReactNode } {
   const me = useMe();
   const [open, setOpen] = useState(false);

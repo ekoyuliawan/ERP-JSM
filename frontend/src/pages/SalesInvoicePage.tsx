@@ -92,6 +92,7 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     permission: 'faktur_pajak.update',
     text,
     record,
+    awaits: bearsPpn(invoice),
   });
   const creditNote = useCreditNoteAction(invoice);
   const copy = useCopyInvoiceAction(invoice);
@@ -116,6 +117,10 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
     dialogs: taxInvoice.dialog,
     voidBlock: paidVoidBlock(invoice, creditNote),
   };
+}
+
+function bearsPpn(invoice: SalesInvoice): boolean {
+  return isPositive(invoice.total_ppn);
 }
 
 /** A settled invoice is not voided: its receipts are voided first, or a Nota Kredit cancels it. */
@@ -183,13 +188,13 @@ function invoiceFigures(invoice: SalesInvoice): KeyFigures {
       isPositive(settlement.outstanding) && { note: <Countdown due={invoice.due_date} /> }),
   };
   const faktur: KeyFigure | undefined =
-    invoice.status !== 'POSTED' && taxInvoice === undefined
-      ? undefined
-      : {
+    taxInvoice !== undefined || (invoice.status === 'POSTED' && bearsPpn(invoice))
+      ? {
           label: text.taxInvoiceColumn,
           value: taxInvoice?.number ?? text.taxInvoiceMissing,
           ...(taxInvoice !== undefined && { note: formatDate(taxInvoice.date) }),
-        };
+        }
+      : undefined;
   return [lead, due, faktur];
 }
 

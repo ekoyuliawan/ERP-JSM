@@ -259,6 +259,26 @@ describe('Catat Faktur Pajak', () => {
     expect(await moreActions(user)).not.toContain(text.recordTaxInvoice);
   });
 
+  it('menawarkannya di Aksi lain, bukan sebagai tombol, pada faktur tanpa PPN', async () => {
+    const user = await openDetail(salesInvoice.posted({ total_ppn: '0' }));
+
+    expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();
+    expect(await moreActions(user)).toContain(text.recordTaxInvoice);
+  });
+
+  it('tidak menyebut Faktur Pajak belum dicatat pada faktur tanpa PPN', async () => {
+    await openDetail(salesInvoice.posted({ total_ppn: '0' }));
+
+    expect(screen.queryByText(text.taxInvoiceColumn)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.taxInvoiceMissing)).not.toBeInTheDocument();
+  });
+
+  it('tetap menampilkan nomor yang sudah dicatat pada faktur tanpa PPN', async () => {
+    await openDetail(salesInvoice.posted({ total_ppn: '0', tax_invoice: taxInvoice }));
+
+    expect(screen.getByRole('group', { name: text.taxInvoiceColumn })).toHaveTextContent(number);
+  });
+
   it('tidak menawarkan aksi kepada User tanpa faktur_pajak.update', async () => {
     await openDetail(salesInvoice.posted(), salesInvoiceReader);
     expect(screen.queryByRole('button', { name: text.recordTaxInvoice })).not.toBeInTheDocument();

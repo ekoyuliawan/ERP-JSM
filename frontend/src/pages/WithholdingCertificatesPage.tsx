@@ -32,6 +32,7 @@ import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { emptiesLastPage } from '../lib/pagination';
 import { can } from '../lib/permissions';
 import {
   type WithholdingCertificateSearch,
@@ -164,11 +165,32 @@ function WithholdingCertificates() {
   const onFilter = (change: Partial<WithholdingCertificateSearch>) => {
     onSearch({ ...change, page: 1 });
   };
+  // Rows received or cancelled leave a filter by status; a last page they empty is stepped back from.
+  const stepBack = (changed: number) => {
+    const shown = {
+      page: search.page,
+      pageSize: withholdingCertificatePageSize,
+      total: query.data?.total ?? 0,
+    };
+    if (search.status !== 'all' && emptiesLastPage(shown, changed)) {
+      // Saved, though the dialog that recorded it has not closed yet: nothing to ask about.
+      void navigate({
+        search: (prev) => ({ ...prev, page: search.page - 1 }),
+        replace: true,
+        ignoreBlocker: true,
+      });
+    }
+  };
   const canUpdate = me.data !== undefined && can(me.data, 'withholding_certificate.update');
-  const none = selected.length === 0;
-  // What the server takes: a first Bukti Potong for those not yet received, a corrected one for those waiting for it.
-  // Only the rows of this page are known; the server refuses the rest.
+  // Only the rows of this page are known, and only they can be ticked: one that left the page on a
+  // reload is not acted on unseen.
   const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
+  const chosenIds = chosen.map(({ id }) => id);
+  const none = chosen.length === 0;
+  // What the server takes: a first Bukti Potong for those not yet received, a corrected one for those
+  // waiting for it, and the cancellation of a receipt for those received.
+  const allReceived = chosen.every(({ status }) => status === 'RECEIVED');
+  const noneReceived = chosen.every(({ status }) => status !== 'RECEIVED');
   const anyWaiting = chosen.some(({ status }) => status === 'CORRECTION_PENDING');
   const allWaiting = chosen.every(({ status }) => status === 'CORRECTION_PENDING');
   const filtered = isWithholdingFiltered(search);
@@ -177,19 +199,21 @@ function WithholdingCertificates() {
 
   const actions = (
     <>
-      {!none && <span>{text.selectedCount(selected.length)}</span>}
+      {!none && <span>{text.selectedCount(chosen.length)}</span>}
+      {!allReceived && !noneReceived && <span>{text.mixedState}</span>}
       <ConfirmButton
         title={text.cancelReceipt}
-        description={text.cancelConfirm(selected.length)}
+        description={text.cancelConfirm(chosen.length)}
         confirmLabel={text.cancelReceipt}
         cancelLabel={text.cancel}
         onConfirm={async (button) => {
           sentFrom(button);
           forgetCancelled();
-          await cancel.mutateAsync(selected);
+          await cancel.mutateAsync(chosenIds);
           setSelected([]);
+          stepBack(chosenIds.length);
         }}
-        disabled={none}
+        disabled={none || !allReceived}
       >
         {text.cancelReceipt}
       </ConfirmButton>
@@ -336,13 +360,14 @@ function WithholdingCertificates() {
       </Page>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog
-          certificateIds={selected}
+          certificateIds={chosenIds}
           correction={receiving === 'correction'}
           onClose={() => {
             setReceiving(null);
           }}
           onReceived={(recorded) => {
             setSelected((current) => current.filter((id) => !recorded.includes(id)));
+            stepBack(recorded.length);
           }}
         />
       )}

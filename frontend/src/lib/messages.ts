@@ -2125,6 +2125,7 @@ export const messages = {
     receiveCorrection: 'Terima Bukti Potong pembetulan',
     cancelReceipt: 'Batalkan penerimaan',
     selectedCount: (count: number) => `${String(count)} dipilih`,
+    mixedState: 'Pilih Bukti Potong yang keadaannya sama: semua sudah Diterima atau semua belum.',
     selectRow: (payment: string, invoice: string, customer: string) =>
       `Pilih Bukti Potong ${payment}, ${invoice}, ${customer}`,
     cancelConfirm: (count: number) =>
