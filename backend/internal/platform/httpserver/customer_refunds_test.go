@@ -198,8 +198,8 @@ func TestACustomerRefundBeyondTheCreditAvailableOnItsDateIsRefusedAtSubmitAndAtP
 
 	early := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-03-30", "1000")))
 	res = customerRefunds.transition(t, w.srv.URL, w.admin, "submit", early.ID, early.Version)
-	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "2026-03-30") {
-		t.Errorf("message = %q, want it to name the refund date 2026-03-30: the source is dated later", message)
+	if message := res.postingMessage(t, "amount"); !strings.Contains(message, "30 Mar 2026") {
+		t.Errorf("message = %q, want it to name the refund date 30 Mar 2026: the source is dated later", message)
 	}
 }
 
@@ -215,7 +215,7 @@ func TestACustomerRefundIsRefusedForAnInactiveCashAccountAtSubmitAndForABalanceB
 
 	res := customerRefunds.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
 
-	w.assertNegativeBalance(t, res, "cash_account_id", "MDR", "2026-04-05", "300000")
+	w.assertNegativeBalance(t, res, "cash_account_id", "MDR", "5 Apr 2026", "300000")
 	if got, want := w.customerCredit(t, w.sinar).Available, "400000"; got != want {
 		t.Errorf("credit after the refused post = %s, want %s: nothing was drawn", got, want)
 	}

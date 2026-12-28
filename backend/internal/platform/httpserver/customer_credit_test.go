@@ -260,8 +260,8 @@ func TestCreditIsOnlyAvailableFromTheDateOfItsSourceOnward(t *testing.T) {
 	if problem := res.postingProblem(t); !slices.Equal(problem.fields, []string{"allocations.0.credit_used CUSTOMER_CREDIT_INSUFFICIENT"}) {
 		t.Fatalf("submit refusal fields = %v, want the credit used named; body %s", problem.fields, res.body)
 	}
-	if message := res.postingMessage(t, "allocations.0.credit_used"); !strings.Contains(message, "2026-03-25") {
-		t.Errorf("message = %q, want it to name the receipt date 2026-03-25", message)
+	if message := res.postingMessage(t, "allocations.0.credit_used"); !strings.Contains(message, "25 Mar 2026") {
+		t.Errorf("message = %q, want it to name the receipt date 25 Mar 2026", message)
 	}
 
 	sameDay := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,

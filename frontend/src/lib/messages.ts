@@ -396,7 +396,7 @@ export const messages = {
     loadFailed: `${label} gagal dimuat. Coba lagi beberapa saat lagi.`,
     lineError: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
     voidTitle: (number: string) => `Void ${label} ${number}`,
-    voidHelp: `Posting Engine membuat Jurnal Pembalik bertanggal void yang menukar sisi setiap baris. Nomor resmi dan Entri Jurnal aslinya tetap utuh, dan ${label} hanya dapat dibatalkan sekali.`,
+    voidHelp: `Jurnal Pembalik bertanggal void dibuat otomatis dengan menukar sisi setiap baris. Nomor resmi dan Entri Jurnal aslinya tetap utuh, dan ${label} hanya dapat dibatalkan sekali.`,
     confirmVoid: `Void ${label}`,
     journalEntryTitle: 'Entri Jurnal',
     journalEntryHelp: 'Nominal dalam mata uang dasar, sebagaimana tercatat di Buku Besar.',

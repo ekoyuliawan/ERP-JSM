@@ -26,8 +26,8 @@ func TestARefusalDoesNotNameAVoidedDocumentThatTookNothingOff(t *testing.T) {
 
 	violation, _ := finance.BackdatedViolation("tanggal penerimaan", day(time.April, 1), []finance.PendingReduction{take})
 
-	want := "tanggal penerimaan 2026-04-01 membuat sisa faktur INV-1 minus, karena Penerimaan Pelanggan A baru dibatalkan 2026-04-20; " +
-		"pakai tanggal 2026-04-20 atau sesudahnya"
+	want := "tanggal penerimaan 1 Apr 2026 membuat sisa faktur INV-1 minus, karena Penerimaan Pelanggan A baru dibatalkan 20 Apr 2026; " +
+		"pakai tanggal 20 Apr 2026 atau sesudahnya"
 	if violation.Message != want {
 		t.Errorf("message = %q, want %q", violation.Message, want)
 	}
@@ -80,8 +80,8 @@ func TestWhatStandsInTheWayOfAVoidNamesEachDocumentOnce(t *testing.T) {
 		},
 		{
 			Code: finance.PostingDocumentSettled, Field: "void_date",
-			Message: "tanggal void Saldo Awal Utang 2026-04-10 lebih awal daripada void Pembayaran Vendor yang melunasinya " +
-				"(V-2 dibatalkan 2026-04-20, V-3 dibatalkan 2026-04-20, V-1 dibatalkan 2026-04-25); pakai tanggal yang sama atau sesudahnya",
+			Message: "tanggal void Saldo Awal Utang 10 Apr 2026 lebih awal daripada void Pembayaran Vendor yang melunasinya " +
+				"(V-2 dibatalkan 20 Apr 2026, V-3 dibatalkan 20 Apr 2026, V-1 dibatalkan 25 Apr 2026); pakai tanggal yang sama atau sesudahnya",
 		},
 	}
 	if !slices.Equal(violations, want) {
@@ -108,9 +108,9 @@ func TestAVoidDatedBeforeThatOfAnotherKindOfDocumentNamesThemAllByDate(t *testin
 
 	want := []finance.PostingViolation{{
 		Code: finance.PostingDocumentSettled, Field: "void_date",
-		Message: "tanggal void Tagihan 2026-04-10 lebih awal daripada void dokumen yang menguranginya " +
-			"(Pembayaran Vendor Z-PAYMENT dibatalkan 2026-04-20, Nota Debit A-NOTE dibatalkan 2026-04-20, " +
-			"Pembayaran Vendor V-LAST dibatalkan 2026-04-25); pakai tanggal 2026-04-25 atau sesudahnya",
+		Message: "tanggal void Tagihan 10 Apr 2026 lebih awal daripada void dokumen yang menguranginya " +
+			"(Pembayaran Vendor Z-PAYMENT dibatalkan 20 Apr 2026, Nota Debit A-NOTE dibatalkan 20 Apr 2026, " +
+			"Pembayaran Vendor V-LAST dibatalkan 25 Apr 2026); pakai tanggal 25 Apr 2026 atau sesudahnya",
 	}}
 	if !slices.Equal(violations, want) {
 		t.Errorf("violations = %v, want %v", violations, want)

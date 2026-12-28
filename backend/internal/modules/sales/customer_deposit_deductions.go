@@ -354,7 +354,7 @@ func (c invoiceChecker) checkDeposits(
 		violations []finance.PostingViolation
 		takes      []finance.PendingReduction
 		taken      = takenBy(deductions)
-		date       = header.InvoiceDate.Format(time.DateOnly)
+		date       = core.FormatDate(header.InvoiceDate)
 	)
 	for i, r := range rows {
 		d := deposits[r.CustomerDepositID]
@@ -369,11 +369,11 @@ func (c invoiceChecker) checkDeposits(
 		case d.CustomerID != header.CustomerID:
 			refuse("customer_deposit_id", "uang muka %s milik Pelanggan lain", number)
 		case d.InvoiceDate.After(header.InvoiceDate):
-			refuse("customer_deposit_id", "uang muka %s bertanggal %s, sesudah tanggal faktur %s", number, d.InvoiceDate.Format(time.DateOnly), date)
+			refuse("customer_deposit_id", "uang muka %s bertanggal %s, sesudah tanggal faktur %s", number, core.FormatDate(d.InvoiceDate), date)
 		case paidOn == nil:
 			refuse("customer_deposit_id", "uang muka %s belum lunas", number)
 		case paidOn.After(header.InvoiceDate):
-			refuse("customer_deposit_id", "uang muka %s baru lunas %s, sesudah tanggal faktur %s", number, paidOn.Format(time.DateOnly), date)
+			refuse("customer_deposit_id", "uang muka %s baru lunas %s, sesudah tanggal faktur %s", number, core.FormatDate(*paidOn), date)
 		}
 		if left := d.Subtotal.Sub(taken[d.ID].amount); r.Amount.GreaterThan(left) {
 			refuse("amount", "melebihi sisa uang muka %s, yaitu %s", number, left)

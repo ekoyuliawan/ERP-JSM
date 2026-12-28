@@ -296,7 +296,7 @@ func periodViolation(ctx context.Context, q *store.Queries, date time.Time, fiel
 	if errors.Is(err, pgx.ErrNoRows) || FiscalPeriodStatus(period) != FiscalPeriodOpen {
 		return PostingViolation{
 			Code: PostingFiscalPeriodClosed, Field: field,
-			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", date.Format(time.DateOnly)),
+			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", core.FormatDate(date)),
 		}, true, nil
 	}
 	return PostingViolation{}, false, nil

@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/sales/store"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
@@ -156,7 +157,7 @@ func insufficientCreditViolation(allocations []store.ListCustomerPaymentAllocati
 				Code:  finance.PostingCustomerCreditInsufficient,
 				Field: fmt.Sprintf("allocations.%d.credit_used", i),
 				Message: fmt.Sprintf("Kredit dipakai sampai faktur %s berjumlah %s, melebihi Kredit Pelanggan tersedia %s pada tanggal penerimaan %s",
-					a.InvoiceNumber, used, available, date.Format(time.DateOnly)),
+					a.InvoiceNumber, used, available, core.FormatDate(date)),
 			}, true
 		}
 	}

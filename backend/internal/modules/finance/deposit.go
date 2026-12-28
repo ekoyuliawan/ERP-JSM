@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 // A deposit is billed and paid before what it is for, and the final document deducts it: an AP Bill
@@ -72,7 +74,7 @@ func (r DepositUsedRefusal) Violations(uses []DepositDeduction, voidDate time.Ti
 			deposits = append(deposits, u.Deposit)
 			documents = append(documents, u.Document)
 		case u.VoidDate.After(voidDate):
-			later = append(later, u.Document+" dibatalkan "+u.VoidDate.Format(time.DateOnly))
+			later = append(later, u.Document+" dibatalkan "+core.FormatDate(*u.VoidDate))
 		}
 	}
 	distinct := func(names []string) string {
@@ -90,7 +92,7 @@ func (r DepositUsedRefusal) Violations(uses []DepositDeduction, voidDate time.Ti
 		violations = append(violations, PostingViolation{
 			Code: r.Code, Field: "void_date",
 			Message: fmt.Sprintf("tanggal void %s lebih awal daripada void %s yang memotong uang muka (%s); pakai tanggal yang sama atau sesudahnya",
-				voidDate.Format(time.DateOnly), r.Document, distinct(later)),
+				core.FormatDate(voidDate), r.Document, distinct(later)),
 		})
 	}
 	return violations

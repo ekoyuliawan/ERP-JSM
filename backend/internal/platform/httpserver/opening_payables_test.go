@@ -80,7 +80,7 @@ func TestAnOpeningPayableRunsItsCycleAndPostsOneCreditPerRowAgainstOpeningEquity
 	}
 	entry := posted.Trail.JournalEntry
 	if entry == nil || entry.SourceType != "OPENING_PAYABLE" || entry.EntryDate != "2026-01-01" || entry.Description != "Saldo Awal Utang SAU/2026/0001" {
-		t.Fatalf("entry = %+v, want an OPENING_PAYABLE entry of 2026-01-01 described by its number", entry)
+		t.Fatalf("entry = %+v, want an OPENING_PAYABLE entry of 1 Jan 2026 described by its number", entry)
 	}
 	want := "3901 DEBIT IDR@1 8330000.5=8330000.5 - Saldo awal utang; " +
 		"2001 CREDIT IDR@1 5000000=5000000 - " + p.v.Code + " INV/2025/0117; " +
@@ -170,7 +170,7 @@ func TestAVendorPaymentSettlesAnOldBillAndANewOneTogether(t *testing.T) {
 	}
 	// An old bill enters the books on the date of its Saldo Awal Utang, not on its own old date.
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2025-12-31", oldBillAllocation(old.ID, "1"))),
-		"allocations.0.bill_id: tagihan lama INV-OLD di SAU/2026/0001 dibukukan 2026-01-01, sesudah tanggal pembayaran 2025-12-31")
+		"allocations.0.bill_id: tagihan lama INV-OLD di SAU/2026/0001 dibukukan 1 Jan 2026, sesudah tanggal pembayaran 31 Des 2025")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", oldBillAllocation(old.ID, "600001"))),
 		"allocations.0.cash: Dilunasi 600001 melebihi sisa tagihan lama INV-OLD di SAU/2026/0001, yaitu 600000")
 
@@ -203,8 +203,8 @@ func TestAnOpeningPayableSettledByAVendorPaymentIsVoidedOnlyAfterIt(t *testing.T
 
 	vendorPayments.mustVoid(t, p.srv.URL, p.admin, paid.ID, paid.Version, "2026-03-25", "Salah bayar")
 	wantRefusal(t, openingPayables.void(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-20", "Salah input"),
-		"void_date: tanggal void Saldo Awal Utang 2026-03-20 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
-			valueOf(paid.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+		"void_date: tanggal void Saldo Awal Utang 20 Mar 2026 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
+			valueOf(paid.Number)+" dibatalkan 25 Mar 2026); pakai tanggal yang sama atau sesudahnya")
 	openingPayables.mustVoid(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-25", "Salah input")
 }
 
@@ -221,8 +221,8 @@ func TestTheRefusedVoidOfAnOpeningPayableNamesAPaymentOfTwoOfItsRowsOnce(t *test
 
 	vendorPayments.mustVoid(t, p.srv.URL, p.admin, paid.ID, paid.Version, "2026-03-25", "Salah bayar")
 	wantRefusal(t, openingPayables.void(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-20", "Salah input"),
-		"void_date: tanggal void Saldo Awal Utang 2026-03-20 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
-			valueOf(paid.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+		"void_date: tanggal void Saldo Awal Utang 20 Mar 2026 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
+			valueOf(paid.Number)+" dibatalkan 25 Mar 2026); pakai tanggal yang sama atau sesudahnya")
 }
 
 func TestAVendorPaymentDatedBeforeTheVoidOfAnotherThatSettledTheOldBillIsRefused(t *testing.T) {
@@ -233,12 +233,12 @@ func TestAVendorPaymentDatedBeforeTheVoidOfAnotherThatSettledTheOldBillIsRefused
 	vendorPayments.mustVoid(t, p.srv.URL, p.admin, first.ID, first.Version, "2026-04-20", "Salah bayar")
 
 	wantOnlyRefusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01", oldBillAllocation(old.ID, "1000000"))),
-		"document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan lama INV-OLD di SAU/2026/0001 minus, karena Pembayaran Vendor "+
-			valueOf(first.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya")
+		"document_date: tanggal pembayaran 1 Apr 2026 membuat sisa tagihan lama INV-OLD di SAU/2026/0001 minus, karena Pembayaran Vendor "+
+			valueOf(first.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya")
 
 	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-04-20", oldBillAllocation(old.ID, "1000000")))
 	if got := p.payablesOn(t, "2026-04-01"); got.LessThan(decimal.Zero) {
-		t.Errorf("Utang Usaha on 2026-04-01 = %s, want none below zero", got)
+		t.Errorf("Utang Usaha on 1 Apr 2026 = %s, want none below zero", got)
 	}
 }
 

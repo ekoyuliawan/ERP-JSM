@@ -2,7 +2,6 @@ package httpserver_test
 
 import (
 	"encoding/json"
-	"strings"
 	"testing"
 )
 
@@ -36,10 +35,10 @@ func TestAJournalMatchedInACompletedReconciliationCannotBeVoidedUntilItIsReopene
 	if refusal.ReconciliationID != march.ID {
 		t.Errorf("reconciliation_id = %q, want %q to link to", refusal.ReconciliationID, march.ID)
 	}
-	for _, want := range []string{w.kas.Name, "2026-03-31"} {
-		if !strings.Contains(refusal.Message, want) {
-			t.Errorf("message %q, want it to name %q", refusal.Message, want)
-		}
+	want := "Dokumen ini sudah tercocokkan di rekonsiliasi rekening " + w.kas.Name +
+		" per 31 Mar 2026. Buka kembali rekonsiliasi itu lebih dulu."
+	if refusal.Message != want {
+		t.Errorf("message = %q, want %q", refusal.Message, want)
 	}
 
 	mustReconciliationAction(t, w.served, "reopen", march)

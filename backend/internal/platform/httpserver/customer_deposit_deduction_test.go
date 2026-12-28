@@ -274,7 +274,7 @@ func TestACustomerDepositIsDeductedOnlyWhenPaidByThenOfTheSameCustomerAndWithEno
 		message string
 	}{
 		"unpaid":              {"2026-04-15", unpaid, "deposits.0.customer_deposit_id", "belum lunas"},
-		"paid after the date": {"2026-04-15", lateMoney, "deposits.0.customer_deposit_id", "baru lunas 2026-05-10"},
+		"paid after the date": {"2026-04-15", lateMoney, "deposits.0.customer_deposit_id", "baru lunas 10 Mei 2026"},
 		"dated after":         {"2026-04-09", paid, "deposits.0.customer_deposit_id", "sesudah tanggal faktur"},
 	} {
 		t.Run(name, func(t *testing.T) {

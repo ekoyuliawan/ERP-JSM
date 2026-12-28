@@ -189,7 +189,7 @@ func TestACustomerPaymentSettlesPartAndManyInvoicesAndIsNumberedPerCashAccount(t
 		t.Errorf("open invoices = %q, want %q (old first, then by due date)", got, want)
 	}
 	if got := openInvoiceSummary(w.openInvoices(t, w.sinar, "2026-03-11")); strings.Contains(got, valueOf(second.Number)) {
-		t.Errorf("open invoices on 2026-03-11 = %q, want none dated after the receipt", got)
+		t.Errorf("open invoices on 11 Mar 2026 = %q, want none dated after the receipt", got)
 	}
 
 	oldLineID := old.Lines[0].ID
@@ -216,7 +216,7 @@ func TestACustomerPaymentSettlesPartAndManyInvoicesAndIsNumberedPerCashAccount(t
 		t.Fatalf("posted payment has no Journal Entry; body %+v", posted)
 	}
 	if entry.SourceType != "CUSTOMER_PAYMENT" || entry.EntryDate != "2026-03-31" || entry.Description != "Penerimaan Pelanggan PP/BCA/2026/03/0001 dari SINAR" {
-		t.Errorf("entry = %s %s %q, want CUSTOMER_PAYMENT on 2026-03-31 described by its number and Customer", entry.SourceType, entry.EntryDate, entry.Description)
+		t.Errorf("entry = %s %s %q, want CUSTOMER_PAYMENT on 31 Mar 2026 described by its number and Customer", entry.SourceType, entry.EntryDate, entry.Description)
 	}
 	if got, want := entryLineSummary(entry.Lines), "1101 DEBIT IDR@1 6000000=6000000 - -; 1201 CREDIT IDR@1 6000000=6000000 - -; "; got != want {
 		t.Errorf("entry lines =\n%s\nwant\n%s", got, want)
@@ -250,7 +250,7 @@ func TestACustomerPaymentSettlesPartAndManyInvoicesAndIsNumberedPerCashAccount(t
 	voided := decodeInto[customerPayment](t, customerPayments.mustVoid(t, w.srv.URL, w.admin, posted.ID, posted.Version, "2026-04-02", "Salah input"))
 	if voided.Status != "VOIDED" || valueOf(voided.Number) != "PP/BCA/2026/03/0001" || voided.Trail.ReversalJournalEntry == nil ||
 		voided.Trail.ReversalJournalEntry.EntryDate != "2026-04-02" {
-		t.Fatalf("voided = %s %s reversal %+v, want VOIDED keeping its number with a Jurnal Pembalik on 2026-04-02", voided.Status, valueOf(voided.Number), voided.Trail.ReversalJournalEntry)
+		t.Fatalf("voided = %s %s reversal %+v, want VOIDED keeping its number with a Jurnal Pembalik on 2 Apr 2026", voided.Status, valueOf(voided.Number), voided.Trail.ReversalJournalEntry)
 	}
 	if got, want := entryLineSummary(voided.Trail.ReversalJournalEntry.Lines), "1101 CREDIT IDR@1 6000000=6000000 - -; 1201 DEBIT IDR@1 6000000=6000000 - -; "; got != want {
 		t.Errorf("reversal lines =\n%s\nwant\n%s", got, want)
@@ -501,8 +501,8 @@ func TestTheRefusedVoidOfAnOpeningReceivableNamesAPaymentOfTwoOfItsRowsOnce(t *t
 
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-03-25", "Salah terima")
 	wantOnlyRefusals(t, openingReceivables.void(t, w.srv.URL, w.admin, old.ID, old.Version, "2026-03-20", "Salah input"),
-		"void_date: tanggal void Saldo Awal Piutang 2026-03-20 lebih awal daripada void Penerimaan Pelanggan yang melunasinya ("+
-			valueOf(paid.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+		"void_date: tanggal void Saldo Awal Piutang 20 Mar 2026 lebih awal daripada void Penerimaan Pelanggan yang melunasinya ("+
+			valueOf(paid.Number)+" dibatalkan 25 Mar 2026); pakai tanggal yang sama atau sesudahnya")
 }
 
 // An old invoice enters the books on the date of its Opening Receivable, not on its own old date, so a
@@ -516,18 +516,18 @@ func TestACustomerPaymentCannotSettleAnOldInvoiceBeforeTheDateOfItsOpeningReceiv
 	line := paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "500000")
 
 	if got := openInvoiceSummary(w.openInvoices(t, w.sinar, "2026-01-20")); got != "" {
-		t.Errorf("open invoices on 2026-01-20 = %q, want none: the old invoice enters the books on 2026-02-01", got)
+		t.Errorf("open invoices on 20 Jan 2026 = %q, want none: the old invoice enters the books on 1 Feb 2026", got)
 	}
 	if got, want := openInvoiceSummary(w.openInvoices(t, w.sinar, "2026-02-01")), "FP-1 500000/500000; "; got != want {
-		t.Errorf("open invoices on 2026-02-01 = %q, want %q", got, want)
+		t.Errorf("open invoices on 1 Feb 2026 = %q, want %q", got, want)
 	}
 	early := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-01-20", "500000", line)))
 	res := customerPayments.transition(t, w.srv.URL, w.admin, "submit", early.ID, early.Version)
 	if got, want := res.postingProblem(t).fields, []string{"allocations.0.invoice_id "}; !slices.Equal(got, want) {
 		t.Fatalf("fields = %v, want %v; body %s", got, want, res.body)
 	}
-	if message := res.postingMessage(t, "allocations.0.invoice_id"); !strings.Contains(message, "Saldo Awal Piutang") || !strings.Contains(message, "2026-02-01") {
-		t.Errorf("message = %q, want it to name the Saldo Awal Piutang and its date 2026-02-01", message)
+	if message := res.postingMessage(t, "allocations.0.invoice_id"); !strings.Contains(message, "Saldo Awal Piutang") || !strings.Contains(message, "1 Feb 2026") {
+		t.Errorf("message = %q, want it to name the Saldo Awal Piutang and its date 1 Feb 2026", message)
 	}
 
 	onTheDate := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-02-01", "500000", line)))
@@ -560,8 +560,8 @@ func TestVoidingAnInvoiceDatedBeforeTheVoidOfThePaymentThatSettledItIsRefused(t 
 			if problem := res.postingProblem(t); problem.code != "DOCUMENT_SETTLED" || !slices.Equal(problem.fields, []string{"void_date DOCUMENT_SETTLED"}) {
 				t.Errorf("void refusal = %s %v, want DOCUMENT_SETTLED on void_date; body %s", problem.code, problem.fields, res.body)
 			}
-			if message := res.postingMessage(t, "void_date"); !strings.Contains(message, valueOf(payment.Number)+" dibatalkan 2026-04-10") {
-				t.Errorf("message = %q, want it to say %s was dibatalkan 2026-04-10", message, valueOf(payment.Number))
+			if message := res.postingMessage(t, "void_date"); !strings.Contains(message, valueOf(payment.Number)+" dibatalkan 10 Apr 2026") {
+				t.Errorf("message = %q, want it to say %s was dibatalkan 10 Apr 2026", message, valueOf(payment.Number))
 			}
 		})
 	}

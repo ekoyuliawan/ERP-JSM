@@ -441,7 +441,7 @@ func (s *service) reconciledViolations(ctx context.Context, tx pgx.Tx, entryID u
 	for _, r := range completed {
 		violations = append(violations, PostingViolation{
 			Code: PostingDocumentReconciled, Field: "bank_reconciliation", BankReconciliationID: r.ID,
-			Message: "sudah tercocokkan di Rekonsiliasi Bank " + r.CashAccountName + " tanggal " + r.StatementDate.Format(dateLayout) + "; buka kembali rekonsiliasinya lebih dulu",
+			Message: "Dokumen ini sudah tercocokkan di rekonsiliasi rekening " + r.CashAccountName + " per " + core.FormatDate(r.StatementDate) + ". Buka kembali rekonsiliasi itu lebih dulu.",
 		})
 	}
 	return violations, nil
