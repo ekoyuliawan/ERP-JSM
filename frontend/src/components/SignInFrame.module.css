@@ -12,6 +12,10 @@
 }
 
 .brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--ant-margin-sm);
   margin: 0 0 var(--ant-margin-lg);
   font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-heading-4);
@@ -19,13 +23,9 @@
   text-align: center;
 }
 
-/* The brass rule under the name. */
-.brand::after {
-  display: block;
-  width: var(--ant-control-height-lg);
-  margin: var(--ant-margin-xs) auto 0;
-  border-bottom: var(--ant-line-width-bold) solid var(--ant-color-link);
-  content: '';
+.mark {
+  height: calc(2 * var(--ant-control-height));
+  color: var(--ant-color-brand-mark);
 }
 
 .title {

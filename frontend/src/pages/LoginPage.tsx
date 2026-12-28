@@ -1,3 +1,4 @@
+import { SignInIcon } from '@phosphor-icons/react/dist/csr/SignIn';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Alert, Button, Flex, Form, Input, theme, Typography } from 'antd';
@@ -90,6 +91,7 @@ export function LoginPage() {
         />
         <Button
           type="primary"
+          icon={<SignInIcon aria-hidden />}
           htmlType="submit"
           block
           loading={login.isPending || formState.isSubmitting}

@@ -7,6 +7,7 @@ import { type Command, findCommands } from '../lib/commandSearch';
 import { messages } from '../lib/messages';
 import type { NavModule } from '../lib/navigation';
 import type { Destination } from '../lib/sourceDocuments';
+import { pictureWeight } from '../theme';
 import styles from './CommandSearch.module.css';
 
 const text = messages.search;
@@ -139,6 +140,7 @@ function Finder({
                     onChoose(command);
                   }}
                 >
+                  <command.Icon aria-hidden weight={pictureWeight} className={styles.icon} />
                   <span>{command.label}</span>
                   {command.module !== undefined && (
                     <>

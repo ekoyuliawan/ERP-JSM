@@ -106,6 +106,7 @@ function Uses({ deposit }: { deposit: VendorDeposit }) {
   return (
     <RelatedDocuments
       title={text.usesTitle}
+      Icon={ReceiptIcon}
       empty={text.noUses}
       entries={balance.uses.map((use) => ({
         id: use.ap_bill_id,

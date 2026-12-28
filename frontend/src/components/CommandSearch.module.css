@@ -13,8 +13,7 @@
 .option {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ant-margin);
+  gap: var(--ant-margin-sm);
   padding: var(--ant-padding-xs) var(--ant-padding-sm);
   border-radius: var(--ant-border-radius);
   cursor: pointer;
@@ -24,7 +23,13 @@
   background: var(--ant-control-item-bg-active);
 }
 
+.icon {
+  flex: none;
+  color: var(--ant-color-icon-tile-text);
+}
+
 .module {
+  margin-inline-start: auto;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
 }

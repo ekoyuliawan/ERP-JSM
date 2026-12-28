@@ -1,3 +1,4 @@
+import { CoinsIcon } from '@phosphor-icons/react/dist/csr/Coins';
 import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
 import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { getRouteApi } from '@tanstack/react-router';
@@ -104,6 +105,7 @@ function CreditSources({ refund }: { refund: CustomerRefund }) {
   return (
     <RelatedDocuments
       title={text.creditSourcesTitle}
+      Icon={CoinsIcon}
       help={text.creditSourcesHelp}
       entries={refund.credit_sources.map((source) => ({
         id: source.document_id,

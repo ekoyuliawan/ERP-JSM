@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 
 import { frameTheme } from '../theme';
 import styles from './Page.module.css';
+import { PageIcon } from './PageIcon';
 
 interface PageProps {
   title: string;
@@ -21,8 +22,8 @@ interface PageProps {
 }
 
 /**
- * A page behind a Session: its title and actions in the frame, its content on a sheet of paper as
- * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
+ * A page behind a Session: its title and actions in the frame, its content on a sheet of paper.
+ * The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
 export function Page({ title, actions, paper = true, band, children }: PageProps) {
@@ -36,7 +37,10 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
           gap="middle"
           rootClassName={styles.head ?? ''}
         >
-          <h1 className={styles.title}>{title}</h1>
+          <div className={styles.name}>
+            <PageIcon />
+            <h1 className={styles.title}>{title}</h1>
+          </div>
           {actions !== undefined && (
             <Flex wrap align="center" gap="small">
               {actions}
@@ -51,7 +55,7 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
         )}
       </ConfigProvider>
       {paper ? (
-        <div data-sheet="">{children}</div>
+        <div className={styles.sheet}>{children}</div>
       ) : (
         <div data-stage="" className={styles.stage}>
           {children}

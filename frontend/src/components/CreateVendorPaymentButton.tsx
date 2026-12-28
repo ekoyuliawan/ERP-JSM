@@ -1,3 +1,4 @@
+import { CreditCardIcon } from '@phosphor-icons/react/dist/csr/CreditCard';
 import { useMe } from '../hooks/useAuth';
 import type { APBill } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -22,7 +23,12 @@ export function CreateVendorPaymentButton({
     return null;
   }
   return (
-    <ButtonLink to="/purchasing/payments/new" search={from} primary>
+    <ButtonLink
+      to="/purchasing/payments/new"
+      search={from}
+      primary
+      icon={<CreditCardIcon aria-hidden />}
+    >
       {messages.vendorPayments.createFromBill}
     </ButtonLink>
   );

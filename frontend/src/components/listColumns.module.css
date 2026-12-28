@@ -4,3 +4,10 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* A narrow window gives a long one two lines sooner, so the columns after it stay in sight. */
+@media (max-width: 1199.98px) {
+  .text {
+    max-width: calc(var(--ant-list-text-width) * 0.7);
+  }
+}

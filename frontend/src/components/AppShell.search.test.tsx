@@ -257,7 +257,7 @@ describe('pencarian di menu yang sempit, 1024px sampai 1199px', () => {
 
   it('tinggal ikon yang tetap bernama, dan tetap membuka pencarian', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query === '(min-width: 1024px) and (max-width: 1199.98px)',
+      matches: query.startsWith('(min-width: 1024px) and (max-width: 1199.98px)'),
       media: query,
       addEventListener: () => undefined,
       removeEventListener: () => undefined,

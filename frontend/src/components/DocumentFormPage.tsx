@@ -1,3 +1,5 @@
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
+import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Flex, Form, Typography, theme } from 'antd';
@@ -604,6 +606,7 @@ function DocumentForm<
       </Link>
       <Button
         type={canSubmit ? 'default' : 'primary'}
+        icon={<FloppyDiskIcon aria-hidden />}
         loading={save.isPending && !submit.isPending}
         disabled={busy || changedDocument !== undefined}
         onClick={() => void send(false)}
@@ -613,6 +616,7 @@ function DocumentForm<
       {canSubmit && (
         <Button
           type="primary"
+          icon={<PaperPlaneTiltIcon aria-hidden />}
           loading={busy}
           disabled={changedDocument !== undefined}
           onClick={() => void send(true)}
@@ -683,7 +687,8 @@ function DocumentForm<
     </Flex>
   );
   const header = (
-    <Card>
+    // The last row of fields keeps room below itself for a message.
+    <Card styles={{ body: { paddingBottom: token.paddingXXS } }}>
       <Header {...parts} />
     </Card>
   );

@@ -11,11 +11,13 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
+  /* The icon and the buttons stand beside the number, whatever is said under it. */
+  align-items: flex-start;
   gap: var(--ant-margin-sm) var(--ant-margin);
 }
 
 .name {
+  flex: 1;
   min-width: 0;
 }
 
@@ -26,6 +28,10 @@
   min-width: 0;
   font-size: var(--ant-font-size-heading-4);
   overflow-wrap: anywhere;
+}
+
+.standing {
+  margin-top: var(--ant-margin-xxs);
 }
 
 .party {
@@ -98,13 +104,25 @@
   background: var(--ant-color-bg-container);
   border: var(--ant-line-width) solid var(--ant-color-border-secondary);
   border-radius: var(--ant-border-radius-lg);
+  box-shadow: var(--ant-box-shadow-card);
 }
 
 .aside {
-  min-width: 0;
+  composes: sheet;
   display: flex;
   flex-direction: column;
-  gap: var(--ant-margin-lg);
+  gap: var(--ant-margin-md);
+}
+
+.aside > section + section {
+  padding-top: var(--ant-padding-md);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+@media (max-width: 1199.98px) {
+  .title {
+    font-size: var(--ant-font-size-title-narrow);
+  }
 }
 
 @media (min-width: 1024px) {

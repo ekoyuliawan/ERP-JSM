@@ -1,3 +1,4 @@
+import { CreditCardIcon } from '@phosphor-icons/react/dist/csr/CreditCard';
 import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Link } from '@tanstack/react-router';
 import { Alert } from 'antd';
@@ -110,6 +111,7 @@ function Payments({ bill, text }: { bill: Bill; text: BillText }) {
   return (
     <RelatedDocuments
       title={vendorPayments.label}
+      Icon={CreditCardIcon}
       empty={text.noPayments}
       entries={(bill.settlement?.payments ?? []).map((payment) => ({
         id: payment.vendor_payment_id,

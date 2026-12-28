@@ -8,6 +8,7 @@ import { formatAmount } from '../lib/money';
 import { frameTheme } from '../theme';
 import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
+import { PageIcon } from './PageIcon';
 
 /** One of the figures a document is read for, under its number. */
 export interface KeyFigure {
@@ -49,9 +50,9 @@ interface DocumentSheetProps {
   title: string;
   /** Given by a page that moves the focus to the title. */
   titleRef?: Ref<HTMLHeadingElement>;
-  /** Beside the title: where the document stands. */
+  /** Under the title: where the document stands. */
   standing?: ReactNode;
-  /** Under the title: who the document is with. */
+  /** Beside where it stands: who the document is with. */
   party?: string | undefined;
   figures: KeyFigures;
   actions?: ReactNode;
@@ -93,18 +94,19 @@ export function DocumentSheet({
         {/* An AntD component, or the frame's colours would not reach the head. */}
         <Flex vertical component="header" ref={head} rootClassName={styles.head ?? ''}>
           <div className={styles.top}>
+            <PageIcon />
             <div className={styles.name}>
-              <Flex wrap align="center" gap="middle">
-                <h1
-                  ref={titleRef}
-                  tabIndex={titleRef === undefined ? undefined : -1}
-                  className={styles.title}
-                >
-                  {title}
-                </h1>
+              <h1
+                ref={titleRef}
+                tabIndex={titleRef === undefined ? undefined : -1}
+                className={styles.title}
+              >
+                {title}
+              </h1>
+              <Flex wrap align="center" gap="small" className={styles.standing ?? ''}>
                 {standing}
+                {party !== undefined && <div className={styles.party}>{party}</div>}
               </Flex>
-              {party !== undefined && <div className={styles.party}>{party}</div>}
             </div>
             <Flex wrap gap="small" className={styles.actions ?? ''}>
               {actions}

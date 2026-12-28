@@ -7,6 +7,7 @@ import { type KeyboardEvent, type MouseEvent, useId, useState } from 'react';
 
 import { messages } from '../lib/messages';
 import { type NavModule, type NavPage, homePage } from '../lib/navigation';
+import { pictureWeight } from '../theme';
 import { ButtonLink } from './ButtonLink';
 import styles from './AppShell.module.css';
 
@@ -51,6 +52,7 @@ function HomeLink({ onFollow }: { onFollow: () => void }) {
       className={styles.tab}
       onClick={whenFollowedHere(onFollow)}
     >
+      <homePage.Icon aria-hidden weight={pictureWeight} className={styles.tabIcon} />
       {homePage.label}
     </Link>
   );
@@ -89,6 +91,7 @@ function ModulePages({
                   className={styles.page}
                   onClick={whenFollowedHere(onFollow)}
                 >
+                  <page.Icon aria-hidden weight={pictureWeight} className={styles.pageIcon} />
                   {page.label}
                 </Link>
                 {page.create !== undefined && (
@@ -153,6 +156,7 @@ export function TopMenu({ modules, current, onFollow }: MenuProps) {
                 setOpen(expanded ? undefined : module.label);
               }}
             >
+              <module.Icon aria-hidden weight={pictureWeight} className={styles.tabIcon} />
               {module.label}
               <CaretDownIcon aria-hidden size="1em" className={styles.caret} />
             </button>

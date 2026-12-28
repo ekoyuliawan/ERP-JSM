@@ -2,5 +2,10 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ant-margin-xxs) var(--ant-margin);
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+}
+
+/* AntD sets the keys in its code font. */
+.hints kbd {
+  font-family: inherit;
 }

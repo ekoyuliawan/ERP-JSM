@@ -181,7 +181,7 @@ interface NumberInputProps<
 > extends DocumentFieldProps<Values, Name> {
   /** How a typed number shows once the field is left, e.g. formatAmount at the minor unit. */
   format: (decimal: string) => string;
-  /** Shows in the input while it is empty; the label when left out. */
+  /** Shows in the input while it is empty; Isi when left out. */
   placeholder?: string;
   /** Called when the User changes what it holds, not when the form fills it in. */
   onTyped?: () => void;
@@ -215,7 +215,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
-          placeholder={placeholder ?? label}
+          placeholder={placeholder ?? messages.documentForm.fillIn}
           // A line grid's column may cut it; this says it whole.
           {...(inGrid && { title: field.value })}
           style={{ width, textAlign: 'right' }}
@@ -395,7 +395,7 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
         <Input.TextArea
           ref={field.ref}
           aria-label={nameOf(label, line)}
-          placeholder={label}
+          placeholder={messages.documentForm.fillIn}
           autoSize
           rows={1}
           style={{ width }}

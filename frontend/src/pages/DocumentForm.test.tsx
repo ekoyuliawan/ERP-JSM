@@ -730,9 +730,9 @@ describe.each(cases)(
       await user.tab();
 
       expect(amount).toHaveValue('2.500.000,50');
-      // Its own label shows in it while empty; the line number is only in its accessible name.
+      // The head of its column names it, so while empty it asks to be filled in.
       await user.clear(amount);
-      expect(amount).toHaveAttribute('placeholder', amountLabel);
+      expect(amount).toHaveAttribute('placeholder', text.fillIn);
     });
 
     const cancel = () => screen.getByRole('link', { name: cycle.cancel });

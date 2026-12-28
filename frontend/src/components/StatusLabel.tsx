@@ -14,12 +14,12 @@ interface StatusLabelProps {
   children: React.ReactNode;
 }
 
-/** Where a record stands: an icon and its name, without a background (Klasik). */
+/** Where a record stands: an icon and its name on a wash of the status's colour. */
 export function StatusLabel({ Icon, tone, status, children }: StatusLabelProps) {
   const colour = tone === undefined ? undefined : styles[tone];
   return (
     <span className={`${styles.status ?? ''} ${colour ?? ''}`} data-status={status}>
-      <Icon aria-hidden className={styles.icon} />
+      <Icon aria-hidden size="1.15em" className={styles.icon} />
       {children}
     </span>
   );

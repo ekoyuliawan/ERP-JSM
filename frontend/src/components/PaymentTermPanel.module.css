@@ -1,6 +1,8 @@
 .name {
   font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-heading-4);
+  font-weight: var(--ant-font-weight-page-title);
+  line-height: var(--ant-line-height-heading-4);
   overflow-wrap: anywhere;
 }
 

@@ -275,7 +275,7 @@ test.describe('kerangka halaman', () => {
     await expect(page.getByRole('main')).toBeFocused();
   });
 
-  test('menu lain redup, yang sedang dibuka dan inisial User berwarna kuningan', async ({
+  test('menu lain terang, yang sedang dibuka dan inisial User berwarna kuningan', async ({
     page,
   }) => {
     await openDetail(page);
@@ -284,7 +284,7 @@ test.describe('kerangka halaman', () => {
     await expect(menu(page).getByRole('button', { name: nav.sales })).toHaveCSS('color', brass);
     await expect(menu(page).getByRole('link', { name: nav.home })).toHaveCSS(
       'color',
-      'rgb(196, 187, 177)',
+      'rgb(248, 245, 241)',
     );
     await expect(page.getByRole('button', { name: user.email }).locator('.ant-avatar')).toHaveCSS(
       'background-color',

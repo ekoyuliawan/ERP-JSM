@@ -1,3 +1,4 @@
+import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 
@@ -24,7 +25,7 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
       : `${text.voidReasonShownLabel}: ${trail.void_reason}`,
   ];
   return (
-    <SideSection title={text.trailTitle}>
+    <SideSection title={text.trailTitle} Icon={ClockCounterClockwiseIcon}>
       <ol className={styles.steps}>
         {trailSteps(text, trail).map(({ label, at, by, voiding }) => {
           const Icon = voiding ? ProhibitIcon : CheckCircleIcon;

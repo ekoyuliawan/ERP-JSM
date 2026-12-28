@@ -1,6 +1,14 @@
 .title {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-xs);
   margin: 0 0 var(--ant-margin-sm);
   font-size: var(--ant-font-size-heading-5);
+}
+
+.icon {
+  flex: none;
+  color: var(--ant-color-primary);
 }
 
 .note {

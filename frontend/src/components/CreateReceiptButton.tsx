@@ -1,3 +1,4 @@
+import { HandCoinsIcon } from '@phosphor-icons/react/dist/csr/HandCoins';
 import { useMe } from '../hooks/useAuth';
 import type { SalesInvoice } from '../lib/api/client';
 import { stillOwed } from '../lib/customerPaymentForm';
@@ -15,7 +16,12 @@ export function CreateReceiptButton({ invoice }: { invoice: SalesInvoice }) {
     return null;
   }
   return (
-    <ButtonLink to="/sales/customer-payments/new" search={{ sales_invoice_id: invoice.id }} primary>
+    <ButtonLink
+      to="/sales/customer-payments/new"
+      search={{ sales_invoice_id: invoice.id }}
+      primary
+      icon={<HandCoinsIcon aria-hidden />}
+    >
       {messages.customerPayments.createFromInvoice}
     </ButtonLink>
   );

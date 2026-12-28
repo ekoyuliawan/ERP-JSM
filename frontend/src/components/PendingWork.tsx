@@ -1,3 +1,4 @@
+import { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { Link } from '@tanstack/react-router';
 import { Spin, Typography, theme } from 'antd';
@@ -7,11 +8,13 @@ import { usePendingWork } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatQuantity } from '../lib/money';
+import { pictureWeight } from '../theme';
 import styles from './Home.module.css';
 import { HomeSection } from './HomeSection';
 import { LoadFailed } from './LoadFailed';
 
 const text = messages.home;
+
 const groups = [
   { group: 'posting', heading: text.awaitingPost },
   { group: 'tax', heading: text.tax },
@@ -29,7 +32,7 @@ export function PendingWork({ me }: { me: Me }) {
   const waiting = work.filter(({ query }) => (query.data ?? 0) > 0);
   const loading = work.some(({ query }) => query.isPending && query.errorUpdateCount === 0);
   return (
-    <HomeSection title={text.todo}>
+    <HomeSection title={text.todo} Icon={ListChecksIcon}>
       {failed.length > 0 && (
         <LoadFailed
           message={text.todoLoadFailed(failed.map(({ name }) => name).join(', '))}
@@ -48,10 +51,13 @@ export function PendingWork({ me }: { me: Me }) {
               {heading}
             </h3>
             <ul aria-labelledby={`${id}-${group}`} className={styles.work}>
-              {rows.map(({ title, note, to, query }) => (
+              {rows.map(({ title, note, to, query, Icon }) => (
                 <li key={title}>
                   <Link {...to} className={styles.task}>
                     <span className={styles.count}>{formatQuantity(String(query.data))}</span>
+                    {Icon !== undefined && (
+                      <Icon aria-hidden weight={pictureWeight} className={styles.taskIcon} />
+                    )}
                     <span className={styles.what}>
                       <span className={styles.taskTitle}>{title}</span>
                       {note !== undefined && (
@@ -61,7 +67,7 @@ export function PendingWork({ me }: { me: Me }) {
                         </>
                       )}
                     </span>
-                    <CaretRightIcon aria-hidden />
+                    <CaretRightIcon aria-hidden className={styles.caret} />
                   </Link>
                 </li>
               ))}

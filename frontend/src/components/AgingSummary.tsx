@@ -1,3 +1,6 @@
+import { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
+import { ClockCountdownIcon } from '@phosphor-icons/react/dist/csr/ClockCountdown';
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { Link } from '@tanstack/react-router';
 import { Typography } from 'antd';
 
@@ -27,6 +30,7 @@ interface Aged {
 interface Summary {
   report: '/sales/receivables-aging' | '/purchasing/payables-aging';
   title: string;
+  Icon: PhosphorIcon;
   empty: string;
   creditLabel?: string;
 }
@@ -47,11 +51,12 @@ export function ReceivablesSummary() {
   const summary: Summary = {
     report: '/sales/receivables-aging',
     title: text.aging,
+    Icon: ClockCountdownIcon,
     empty: text.noReceivables,
     creditLabel: messages.receivablesAging.creditLabel,
   };
   return (
-    <HomeSection title={summary.title} more={<OpenReport {...summary} />}>
+    <HomeSection title={summary.title} Icon={summary.Icon} more={<OpenReport {...summary} />}>
       <LoadedData message={text.agingLoadFailed} query={query}>
         {({ as_of, currency, totals }) => (
           <Figures summary={summary} aged={{ asOf: as_of, currency, ...totals }} />
@@ -67,10 +72,11 @@ export function PayablesSummary() {
   const summary: Summary = {
     report: '/purchasing/payables-aging',
     title: text.payables,
+    Icon: HourglassMediumIcon,
     empty: text.noPayables,
   };
   return (
-    <HomeSection title={summary.title} more={<OpenReport {...summary} />}>
+    <HomeSection title={summary.title} Icon={summary.Icon} more={<OpenReport {...summary} />}>
       <LoadedData message={text.payablesLoadFailed} query={query}>
         {({ as_of, currency, totals }) => (
           <Figures
@@ -91,11 +97,12 @@ function Figures({
   summary: Summary;
   aged: Aged;
 }) {
-  const [current, ...late] = ageGroups.map(({ key, title: label }) => ({
-    key,
+  const groups = ageGroups.map(({ key, title: label }, index) => ({
     label,
     value: buckets[key],
+    age: String(index),
   }));
+  const [current, ...late] = groups;
   const deduction = creditDeduction(credit);
   if (!isPositive(buckets.total) && deduction === null) {
     return <Typography.Paragraph type="secondary">{empty}</Typography.Paragraph>;
@@ -107,20 +114,17 @@ function Figures({
       </Link>
     </td>
   );
-  // The bar is the group's share of what the open invoices add up to.
-  const row = ({ label, value, bar }: { label: string; value: string; bar: boolean }) => (
+  const share = (value: string) => `${String(wholePercentOf(value, buckets.total))}%`;
+  // What each group is of all the open invoices: its colour in the bar above, and its percentage.
+  const row = ({ label, value, age }: { label: string; value: string; age?: string }) => (
     <tr key={label}>
       <th scope="row" className={styles.group}>
+        {age !== undefined && <span aria-hidden data-age={age} className={styles.dot} />}
         {label}
       </th>
       {figure(value)}
-      <td className={styles.meter} aria-hidden>
-        {bar && isPositive(value) && (
-          <span
-            className={styles.bar}
-            style={{ width: `${String(wholePercentOf(value, buckets.total))}%` }}
-          />
-        )}
+      <td className={styles.share} aria-hidden>
+        {age !== undefined && isPositive(value) && share(value)}
       </td>
     </tr>
   );
@@ -132,21 +136,28 @@ function Figures({
           <Amount shown={formatStatementAmount(balance, currency.minor_unit)} />
         </Link>
       </p>
+      <div aria-hidden className={styles.stack}>
+        {groups
+          .filter(({ value }) => isPositive(value))
+          .map(({ value, age }) => (
+            <span key={age} data-age={age} style={{ width: share(value) }} />
+          ))}
+      </div>
       <table className={styles.ages} aria-label={title}>
-        <tbody>{current !== undefined && row({ ...current, bar: true })}</tbody>
+        <tbody>{current !== undefined && row(current)}</tbody>
         <tbody className={styles.late}>
           <tr>
             <th scope="row" className={styles.overdue}>
               {text.overdue}
             </th>
             {figure(sumAmounts(late.map(({ value }) => value)))}
-            <td className={styles.meter} />
+            <td className={styles.share} />
           </tr>
-          {late.map(({ label, value }) => row({ label, value, bar: true }))}
+          {late.map(row)}
         </tbody>
         {deduction !== null && (
           <tbody className={styles.credit}>
-            {row({ label: creditLabel ?? '', value: deduction, bar: false })}
+            {row({ label: creditLabel ?? '', value: deduction })}
           </tbody>
         )}
       </table>

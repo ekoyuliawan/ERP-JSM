@@ -2,7 +2,6 @@ import { KeyIcon } from '@phosphor-icons/react/dist/csr/Key';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
-import { TextAlignLeftIcon } from '@phosphor-icons/react/dist/csr/TextAlignLeft';
 import { Link, Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import {
   Avatar,
@@ -34,6 +33,7 @@ import styles from './AppShell.module.css';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
 import { ForcedPasswordChange } from './ForcedPasswordChange';
+import { JsmMark } from './JsmMark';
 import { LoadFailed } from './LoadFailed';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
@@ -41,8 +41,12 @@ import { ShortcutsDialog } from './ShortcutsDialog';
 
 /** Below the narrowest width the menu across the top is laid out for (ADR 0018). */
 const narrowScreen = '(max-width: 1023.98px)';
-/** Where the modules of the menu across the top leave room for the search as its icon only. */
-const crowdedMenu = '(min-width: 1024px) and (max-width: 1199.98px)';
+/**
+ * Where the modules of the menu across the top leave room for the search as its icon only: at the
+ * narrowest, and from where each module has its icon until there is room for both.
+ */
+const crowdedMenu =
+  '(min-width: 1024px) and (max-width: 1199.98px), (min-width: 1320px) and (max-width: 1439.98px)';
 const contentId = 'isi';
 
 export function AppShell() {
@@ -150,7 +154,7 @@ export function AppShell() {
           <Flex vertical rootClassName={styles.frame ?? ''}>
             <header className={styles.bar}>
               <span className={styles.brand}>
-                <TextAlignLeftIcon aria-hidden weight="bold" className={styles.mark} />
+                <JsmMark className={styles.mark} />
                 {messages.appName}
               </span>
               {me.data !== undefined && (

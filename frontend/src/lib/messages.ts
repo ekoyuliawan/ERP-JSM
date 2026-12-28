@@ -386,6 +386,8 @@ export const messages = {
     inLine: (label: string, line: number) => `${label} baris ${String(line)}`,
     refLabel: (code: string, name: string) => `${code} — ${name}`,
     addLine: 'Tambah baris',
+    pick: 'Pilih',
+    fillIn: 'Isi',
     removeLine: (line: number) => `Hapus baris ${String(line)}`,
     lineRemoved: (line: number) => `Baris ${String(line)} dihapus.`,
     undo: 'Urungkan',

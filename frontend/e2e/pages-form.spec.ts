@@ -752,19 +752,19 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
   }
 });
 
-// An underlined isian that is wrong draws the same red line with and without the focus (#324).
+// An isian that is wrong draws the same red box with and without the focus (#324).
 test.describe('isian salah yang berfokus', () => {
-  /** The red of a wrong isian drawn again, 2px lower: the line thickened. */
+  /** The red of a wrong isian drawn again around it: the box thickened. */
   const thickened = 'thickened';
-  /** The shadow under the line of the isian holding `input`: on the input, or on what boxes it. */
+  /** The shadow around the box of the isian holding `input`: on the input, or on what boxes it. */
   const mark = (input: Locator) =>
     input.evaluate((element, name) => {
-      let lined: Element = element;
-      while (getComputedStyle(lined).borderBottomWidth === '0px' && lined.parentElement !== null) {
-        lined = lined.parentElement;
+      let boxed: Element = element;
+      while (getComputedStyle(boxed).borderBottomWidth === '0px' && boxed.parentElement !== null) {
+        boxed = boxed.parentElement;
       }
-      const { borderBottomColor, boxShadow } = getComputedStyle(lined);
-      return boxShadow === `${borderBottomColor} 0px 2px 0px 0px` ? name : boxShadow;
+      const { borderBottomColor, boxShadow } = getComputedStyle(boxed);
+      return boxShadow === `${borderBottomColor} 0px 0px 0px 1px` ? name : boxShadow;
     }, thickened);
   /** Focused, a wrong isian is marked and stays where it was; left, the mark goes with it. */
   const expectMarkedOnFocus = async (input: Locator) => {

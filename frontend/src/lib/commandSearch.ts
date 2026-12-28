@@ -1,8 +1,11 @@
+import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
+
 import { type NavModule, homePage } from './navigation';
 import type { Destination } from './sourceDocuments';
 
 export interface Command {
   label: string;
+  Icon: PhosphorIcon;
   /** The module it belongs to; Beranda has none. */
   module?: string;
   to: Destination;
@@ -32,9 +35,14 @@ export function findCommands(modules: readonly NavModule[], query: string) {
   const create: Command[] = [];
   for (const module of modules) {
     for (const page of module.pages) {
-      pages.push({ label: page.label, module: module.label, to: page.to });
+      pages.push({ label: page.label, Icon: page.Icon, module: module.label, to: page.to });
       if (page.create !== undefined) {
-        create.push({ label: page.create.label, module: module.label, to: page.create.to });
+        create.push({
+          label: page.create.label,
+          Icon: page.Icon,
+          module: module.label,
+          to: page.create.to,
+        });
       }
     }
   }

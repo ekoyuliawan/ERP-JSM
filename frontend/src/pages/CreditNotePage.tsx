@@ -42,6 +42,7 @@ export function CreditNotePage() {
         related: (note) => (
           <RelatedDocuments
             title={text.invoiceLabel}
+            Icon={ReceiptIcon}
             entries={[
               {
                 id: note.sales_invoice.id,
