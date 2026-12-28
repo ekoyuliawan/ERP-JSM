@@ -5,6 +5,7 @@ import {
   type GeneralLedger,
   type BalanceSheet,
   type CashFlow,
+  type VATReport,
   type GeneralLedgerOptions,
   type ProfitAndLoss,
   type PayablesAging,
@@ -16,6 +17,7 @@ import { queryKeys } from '../lib/queryKeys';
 import type {
   BalanceSheetQuery,
   CashFlowQuery,
+  VATReportQuery,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
   PayablesAgingQuery,
@@ -98,6 +100,19 @@ export function useCashFlow(query: CashFlowQuery, enabled: boolean) {
     queryKey: queryKeys.cashFlow.list(query),
     queryFn: () => fetchCashFlow(query),
     enabled,
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+}
+
+async function fetchVATReport(query: VATReportQuery): Promise<VATReport> {
+  return unwrap(await api.GET('/api/v1/reports/vat', { params: { query } }), 'Laporan PPN');
+}
+
+export function useVATReport(query: VATReportQuery) {
+  return useQuery({
+    queryKey: queryKeys.vatReport.list(query),
+    queryFn: () => fetchVATReport(query),
     placeholderData: keepPreviousData,
     retry: false,
   });

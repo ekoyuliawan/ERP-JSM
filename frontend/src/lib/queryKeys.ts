@@ -92,6 +92,7 @@ export const queryKeys = {
   profitAndLoss: entityKeys('profit-and-loss'),
   balanceSheet: entityKeys('balance-sheet'),
   cashFlow: entityKeys('cash-flow'),
+  vatReport: entityKeys('vat-report'),
   receivablesAging: entityKeys('receivables-aging'),
   payablesAging: entityKeys('payables-aging'),
 };
@@ -122,6 +123,7 @@ const {
   profitAndLoss,
   balanceSheet,
   cashFlow,
+  vatReport,
   receivablesAging,
   payablesAging,
   fiscalYears,
@@ -245,6 +247,7 @@ const ledgerReaders: readonly QueryKey[] = [
   profitAndLoss.lists,
   balanceSheet.lists,
   cashFlow.lists,
+  vatReport.lists,
   // Umur Piutang reads the invoices and payments the ledger holds as they stood on its date.
   receivablesAging.lists,
   // ...and Umur Utang the bills and payments.

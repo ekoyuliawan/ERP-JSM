@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { messages } from './messages';
-import { monthNames } from './months';
+import { monthNames, monthYear } from './months';
 import type { ReportRange } from './reportSearch';
 
 /** Splits an API date ("2026-03-01") without going through a time zone. */
@@ -162,6 +162,21 @@ export function monthRange(date: string, monthsBack: number): { from: string; to
       .toISOString()
       .slice(0, 10);
   return { from: day(0, 1), to: day(1, 0) };
+}
+
+// How many Masa Pajak back a report may be asked for.
+const masaBack = 36;
+
+/**
+ * The months a Laporan PPN may be asked for, this one first, as Select options valued `YYYY-MM`;
+ * `chosen` is offered too when the URL names one further off.
+ */
+export function masaOptions(now: Date, chosen: string): { value: string; label: string }[] {
+  const months = Array.from({ length: masaBack }, (_, back) =>
+    monthRange(today(now), back).from.slice(0, 7),
+  );
+  const values = months.includes(chosen) ? months : [...months, chosen].sort().reverse();
+  return values.map((value) => ({ value, label: monthYear(`${value}-01`) }));
 }
 
 /** Today in the User's own calendar, as the API writes dates. */

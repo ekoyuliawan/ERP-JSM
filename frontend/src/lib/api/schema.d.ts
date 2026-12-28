@@ -3515,6 +3515,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/vat/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan PPN satu Masa Pajak sebagai file Excel
+     * @description Parameter dan izin sama seperti Laporan PPN, dengan angka yang sama.
+     */
+    get: operations['exportVATReport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/vat': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan PPN satu Masa Pajak
+     * @description Bahan mengisi SPT Masa PPN. PPN Keluaran: Faktur Penjualan `POSTED` ber-PPN pada bulan tanggal Faktur Pajaknya, atau bulan tanggal fakturnya bila Faktur Pajaknya belum dicatat. Nota Kredit `POSTED` mengurangi pada bulan tanggal nota pembeli. PPN Masukan: Tagihan Vendor dan Uang Muka Vendor `POSTED` yang PPN-nya dapat dikreditkan dan ber-Faktur Pajak, pada bulan yang lebih akhir antara tanggal Faktur Pajak dan tanggal pembukuan; PPN tagihan sesudah dikurangi PPN uang muka yang dipotong. PPN Masukan tanpa Faktur Pajak dan yang tidak dapat dikreditkan (menurut tanggal pembukuan) ditampilkan terpisah dan tidak dijumlahkan. Dokumen `VOIDED` tidak dihitung; yang di-void sesudah masa ini berakhir ada di `voided_later`. Kompensasi lebih bayar masa lalu tidak dihitung. Baris urut tanggal dokumen lalu nomor.
+     */
+    get: operations['getVATReport'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/balance-sheet': {
     parameters: {
       query?: never;
@@ -7207,6 +7247,75 @@ export interface components {
       has_unmapped: boolean;
       /** @description Baris dalam urutan tampilan Laporan Arus Kas */
       rows: components['schemas']['CashFlowRow'][];
+    };
+    /** @enum {string} */
+    VATDocumentKind: 'SALES_INVOICE' | 'CREDIT_NOTE' | 'AP_BILL' | 'VENDOR_DEPOSIT';
+    VATRow: {
+      kind: components['schemas']['VATDocumentKind'];
+      /** Format: uuid */
+      document_id: string;
+      document_number: string;
+      /**
+       * Format: date
+       * @description Tanggal dokumen; Tanggal pembukuan bagi Tagihan Vendor dan Uang Muka Vendor
+       */
+      document_date: string;
+      /** @description Nomor Faktur Pajak; bagi Nota Kredit milik fakturnya; null bila belum dicatat */
+      tax_invoice_number: string | null;
+      /** Format: date */
+      tax_invoice_date: string | null;
+      party_name: string;
+      party_npwp: string | null;
+      /** @description Dasar yang dipakai Faktur Pajak, termasuk DPP Nilai Lain */
+      dpp: components['schemas']['Decimal4'];
+      /** @description Positif, juga bagi Nota Kredit */
+      ppn: components['schemas']['Decimal4'];
+      /** @description Masa pengkreditan lebih dari 3 bulan sesudah bulan Faktur Pajaknya */
+      late_credit: boolean;
+      /**
+       * Format: date
+       * @description Terisi hanya di `voided_later`
+       */
+      void_date: string | null;
+    };
+    VATSection: {
+      rows: components['schemas']['VATRow'][];
+      total_dpp: components['schemas']['Decimal4'];
+      total_ppn: components['schemas']['Decimal4'];
+    };
+    /** @description Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun. */
+    VATLedger: {
+      /** @description Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan) */
+      reported: components['schemas']['Decimal4'];
+      account: components['schemas']['AccountRef'] | null;
+      movement: components['schemas']['Decimal4'] | null;
+      difference: components['schemas']['Decimal4'] | null;
+    };
+    VATReport: {
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      /** @description Masa Pajak, `YYYY-MM` */
+      period: string;
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+      /** @description PPN Keluaran */
+      output: components['schemas']['VATSection'];
+      /** @description Nota Kredit, pengurang PPN Keluaran */
+      credit_notes: components['schemas']['VATSection'];
+      /** @description PPN Masukan yang dikreditkan */
+      input: components['schemas']['VATSection'];
+      /** @description PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan */
+      input_without_tax_invoice: components['schemas']['VATSection'];
+      /** @description PPN yang tidak dapat dikreditkan, tidak dijumlahkan */
+      input_not_creditable: components['schemas']['VATSection'];
+      /** @description Dokumen yang akan dijumlahkan di masa ini tetapi di-void sesudah bulan itu berakhir; SPT masa ini mungkin perlu dibetulkan */
+      voided_later: components['schemas']['VATRow'][];
+      /** @description PPN Keluaran dikurangi Nota Kredit dikurangi PPN Masukan; positif berarti Kurang bayar, negatif Lebih bayar */
+      balance: components['schemas']['Decimal4'];
+      output_ledger: components['schemas']['VATLedger'];
+      input_ledger: components['schemas']['VATLedger'];
     };
     /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -14480,6 +14589,52 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CashFlow'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportVATReport: {
+    parameters: {
+      query: {
+        /** @description Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422) */
+        period: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVATReport: {
+    parameters: {
+      query: {
+        /** @description Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422) */
+        period: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Laporan PPN masa itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['VATReport'];
         };
       };
       400: components['responses']['InvalidRequest'];

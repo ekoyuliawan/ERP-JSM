@@ -28,6 +28,7 @@ import { HeartbeatIcon } from '@phosphor-icons/react/dist/csr/Heartbeat';
 import { HourglassMediumIcon } from '@phosphor-icons/react/dist/csr/HourglassMedium';
 import { HouseIcon } from '@phosphor-icons/react/dist/csr/House';
 import { FileTextIcon } from '@phosphor-icons/react/dist/csr/FileText';
+import { InvoiceIcon } from '@phosphor-icons/react/dist/csr/Invoice';
 import { ListChecksIcon } from '@phosphor-icons/react/dist/csr/ListChecks';
 import { NotebookIcon } from '@phosphor-icons/react/dist/csr/Notebook';
 import { PackageIcon } from '@phosphor-icons/react/dist/csr/Package';
@@ -323,6 +324,13 @@ export const navModules: readonly NavModule[] = [
         ArrowsDownUpIcon,
         nav.cashFlow,
         linkOptions({ to: '/finance/cash-flow' }),
+        'financial_report.read',
+      ),
+      page(
+        'document',
+        InvoiceIcon,
+        nav.vatReport,
+        linkOptions({ to: '/finance/vat-report' }),
         'financial_report.read',
       ),
       page(

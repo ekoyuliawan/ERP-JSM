@@ -159,6 +159,7 @@ describe('menu atas', () => {
     ['/purchasing/payables-aging', nav.reports, nav.payablesAging],
     ['/finance/profit-and-loss', nav.reports, nav.profitAndLoss],
     ['/finance/cash-flow', nav.reports, nav.cashFlow],
+    ['/finance/vat-report', nav.reports, nav.vatReport],
     ['/finance/accounts', nav.finance, nav.chartOfAccounts],
     // The page moved to Keuangan; its address did not.
     ['/sales/payment-terms', nav.finance, nav.paymentTerms],

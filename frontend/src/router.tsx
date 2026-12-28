@@ -74,6 +74,8 @@ import {
   balanceSheetSearchSchema,
   cashFlowSearchDefaults,
   cashFlowSearchSchema,
+  vatSearchDefaults,
+  vatSearchSchema,
   agingSearchDefaults,
   agingSearchSchema,
   generalLedgerSearchDefaults,
@@ -88,6 +90,8 @@ import { BalanceSheetPage } from './pages/BalanceSheetPage';
 import { BalanceSheetPrintPage } from './pages/BalanceSheetPrintPage';
 import { CashFlowPage } from './pages/CashFlowPage';
 import { CashFlowPrintPage } from './pages/CashFlowPrintPage';
+import { VATReportPage } from './pages/VATReportPage';
+import { VATReportPrintPage } from './pages/VATReportPrintPage';
 import { PayablesAgingPage } from './pages/PayablesAgingPage';
 import { PayablesAgingPrintPage } from './pages/PayablesAgingPrintPage';
 import { ReceivablesAgingPage } from './pages/ReceivablesAgingPage';
@@ -764,6 +768,14 @@ const cashFlowRoute = createRoute({
   component: CashFlowPage,
 });
 
+const vatReportRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/finance/vat-report',
+  validateSearch: vatSearchSchema,
+  search: { middlewares: [stripSearchParams(vatSearchDefaults)] },
+  component: VATReportPage,
+});
+
 const trialBalanceRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/trial-balance',
@@ -802,6 +814,14 @@ const cashFlowPrintRoute = createRoute({
   validateSearch: cashFlowSearchSchema,
   search: { middlewares: [stripSearchParams(cashFlowSearchDefaults)] },
   component: CashFlowPrintPage,
+});
+
+const vatReportPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/finance/vat-report',
+  validateSearch: vatSearchSchema,
+  search: { middlewares: [stripSearchParams(vatSearchDefaults)] },
+  component: VATReportPrintPage,
 });
 
 const balanceSheetPrintRoute = createRoute({
@@ -903,6 +923,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     cashFlowPrintRoute,
+    vatReportPrintRoute,
     receivablesAgingPrintRoute,
     payablesAgingPrintRoute,
     unreceivedWithholdingCertificatesPrintRoute,
@@ -999,6 +1020,7 @@ const routeTree = rootRoute.addChildren([
     profitAndLossRoute,
     balanceSheetRoute,
     cashFlowRoute,
+    vatReportRoute,
     receivablesAgingRoute,
     payablesAgingRoute,
   ]),

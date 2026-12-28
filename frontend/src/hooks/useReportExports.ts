@@ -6,6 +6,7 @@ import { filenameOf, saveFile } from '../lib/download';
 import type {
   BalanceSheetQuery,
   CashFlowQuery,
+  VATReportQuery,
   GeneralLedgerFilter,
   ProfitAndLossQuery,
   PayablesAgingQuery,
@@ -54,6 +55,13 @@ export async function exportCashFlow(query: CashFlowQuery): Promise<ReportFile> 
   return reportFile(
     await api.GET('/api/v1/reports/cash-flow/export', { params: { query }, parseAs: 'blob' }),
     'Laporan-Arus-Kas.xlsx',
+  );
+}
+
+export async function exportVATReport(query: VATReportQuery): Promise<ReportFile> {
+  return reportFile(
+    await api.GET('/api/v1/reports/vat/export', { params: { query }, parseAs: 'blob' }),
+    'Laporan-PPN.xlsx',
   );
 }
 
