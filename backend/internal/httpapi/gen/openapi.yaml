@@ -10814,6 +10814,12 @@ components:
           $ref: "#/components/schemas/InvoicePaymentTerm"
         tax_invoice:
           $ref: "#/components/schemas/TaxInvoice"
+        total_after_credit_notes:
+          description: >
+            Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak
+            darinya; baru ada setelah POSTED
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         settlement:
           description: Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
           allOf:

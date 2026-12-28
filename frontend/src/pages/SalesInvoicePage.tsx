@@ -111,12 +111,25 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             params={{ salesInvoiceId: invoice.id }}
           />
         )}
+        {hasReceipt(invoice) && (
+          <PrintLink
+            to="/print/sales/invoices/$salesInvoiceId/receipt"
+            params={{ salesInvoiceId: invoice.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
+        )}
         <CreateReceiptButton invoice={invoice} />
       </>
     ),
     dialogs: taxInvoice.dialog,
     voidBlock: paidVoidBlock(invoice, creditNote),
   };
+}
+
+/** A Kuitansi is printed from a posted invoice its Nota Kredit have not cancelled whole. */
+function hasReceipt({ total_after_credit_notes: amount }: SalesInvoice): boolean {
+  return amount !== undefined && isPositive(amount);
 }
 
 function bearsPpn(invoice: SalesInvoice): boolean {

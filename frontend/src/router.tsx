@@ -154,6 +154,10 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
+import {
+  CustomerPaymentReceiptPage,
+  SalesInvoiceReceiptPage,
+} from './pages/OfficialReceiptPrintPage';
 import { CustomerPaymentsPage } from './pages/CustomerPaymentsPage';
 import { CustomerRefundPage } from './pages/CustomerRefundPage';
 import { EditCustomerRefundPage, NewCustomerRefundPage } from './pages/CustomerRefundFormPage';
@@ -808,6 +812,18 @@ const salesInvoicePrintRoute = createRoute({
   component: SalesInvoicePrintPage,
 });
 
+const salesInvoiceReceiptRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/invoices/$salesInvoiceId/receipt',
+  component: SalesInvoiceReceiptPage,
+});
+
+const customerPaymentReceiptRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/sales/customer-payments/$customerPaymentId/receipt',
+  component: CustomerPaymentReceiptPage,
+});
+
 const customerPaymentPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/sales/customer-payments/$customerPaymentId',
@@ -856,6 +872,8 @@ const routeTree = rootRoute.addChildren([
     unreceivedWithholdingCertificatesPrintRoute,
     salesInvoicePrintRoute,
     customerPaymentPrintRoute,
+    salesInvoiceReceiptRoute,
+    customerPaymentReceiptRoute,
     vendorPaymentPrintRoute,
     creditNotePrintRoute,
     cashDisbursementPrintRoute,

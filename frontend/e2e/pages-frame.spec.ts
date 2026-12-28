@@ -526,7 +526,8 @@ test.describe('setiap halaman', () => {
       expect(worst).toBeDefined();
       await page.setViewportSize({ width: paper.landscape, height: 800 });
       await open(page, path, worst);
-      await expect(page.locator('td').first()).toBeVisible();
+      // A print is a table of lines or, like the Kuitansi, a list of facts.
+      await expect(page.locator('td, dd').first()).toBeVisible();
       await expect(page.locator(busy)).toHaveCount(0);
       await printInArial(page);
       await page.emulateMedia({ media: 'print' });

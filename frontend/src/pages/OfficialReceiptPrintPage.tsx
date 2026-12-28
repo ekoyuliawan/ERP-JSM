@@ -1,0 +1,95 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { Alert } from 'antd';
+
+import { OfficialReceipt } from '../components/OfficialReceipt';
+import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
+import type { CustomerPayment, Me, SalesInvoice } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { formatAmount, isPositive, sumAmounts } from '../lib/money';
+import { customerPayments, salesInvoices } from '../lib/sourceDocuments';
+
+const text = messages.officialReceipt;
+const invoiceRoute = getRouteApi('/print/sales/invoices/$salesInvoiceId/receipt');
+const paymentRoute = getRouteApi('/print/sales/customer-payments/$customerPaymentId/receipt');
+
+/** The Kuitansi of a posted Faktur Penjualan: what it bills, less its Nota Kredit. */
+export function SalesInvoiceReceiptPage() {
+  const { salesInvoiceId } = invoiceRoute.useParams();
+  return (
+    <PrintedSourceDocument document={salesInvoices} id={salesInvoiceId} text={text.invoice}>
+      {(invoice, company) => <InvoiceReceipt invoice={invoice} company={company} />}
+    </PrintedSourceDocument>
+  );
+}
+
+/** The Kuitansi of a posted Penerimaan Pelanggan: the Tunai it received. */
+export function CustomerPaymentReceiptPage() {
+  const { customerPaymentId } = paymentRoute.useParams();
+  return (
+    <PrintedSourceDocument document={customerPayments} id={customerPaymentId} text={text.payment}>
+      {(payment, company) => <PaymentReceipt payment={payment} company={company} />}
+    </PrintedSourceDocument>
+  );
+}
+
+function Refusal({ title }: { title: string }) {
+  return <Alert type="warning" showIcon title={title} />;
+}
+
+function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: Me['company'] }) {
+  const { total_after_credit_notes: amount, settlement, lines } = invoice;
+  // A voided invoice has neither.
+  if (amount === undefined || settlement === undefined) {
+    return <Refusal title={text.invoice.notPrintable} />;
+  }
+  if (!isPositive(amount)) {
+    return <Refusal title={text.invoice.nothingToReceipt} />;
+  }
+  const number = invoice.number ?? invoice.draft_code;
+  return (
+    <OfficialReceipt
+      company={company}
+      source={{ label: text.invoiceNumberLabel, number }}
+      receivedFrom={invoice.billed_customer?.name ?? invoice.customer.name}
+      currency={invoice.currency}
+      amount={amount}
+      purpose={[text.invoicePurpose(number, lines[0]?.description ?? '', lines.length > 1)]}
+      date={invoice.invoice_date}
+      awaitingFunds={isPositive(settlement.outstanding)}
+    />
+  );
+}
+
+function PaymentReceipt({
+  payment,
+  company,
+}: {
+  payment: CustomerPayment;
+  company: Me['company'];
+}) {
+  if (payment.status !== 'POSTED') {
+    return <Refusal title={text.payment.notPrintable} />;
+  }
+  if (!isPositive(payment.cash_received)) {
+    return <Refusal title={text.payment.nothingToReceipt} />;
+  }
+  const { currency, allocations } = payment;
+  const withheld = sumAmounts(allocations.map((allocation) => allocation.pph23_withheld));
+  return (
+    <OfficialReceipt
+      company={company}
+      source={{ label: text.paymentNumberLabel, number: payment.number ?? payment.draft_code }}
+      receivedFrom={payment.customer.name}
+      currency={currency}
+      amount={payment.cash_received}
+      purpose={[
+        text.paymentPurpose(allocations.map(({ invoice }) => invoice.number)),
+        ...(isPositive(withheld)
+          ? [text.withheld(text.amount(currency.code, formatAmount(withheld, currency.minor_unit)))]
+          : []),
+      ]}
+      date={payment.document_date}
+      awaitingFunds={false}
+    />
+  );
+}

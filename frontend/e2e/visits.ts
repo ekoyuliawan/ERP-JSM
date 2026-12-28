@@ -258,6 +258,18 @@ const printed = [
   'cashDisbursementId',
 ];
 
+/** The printed documents a Kuitansi is also printed from, with what its answer must add. */
+const receipted: Partial<Record<string, (document: object) => object>> = {
+  salesInvoiceId: (document) => {
+    const { total } = document as Schemas['SalesInvoice'];
+    return {
+      total_after_credit_notes: total,
+      settlement: { outstanding: total, status: 'UNPAID', payments: [], credit_notes: [] },
+    };
+  },
+  customerPaymentId: () => ({}),
+};
+
 function documentVisits({ at, api, param, document, shown }: (typeof documents)[number]) {
   const detail = `${at}/$${param}`;
   const draftId = `${document.id.slice(0, -3)}f${document.id.slice(-2)}`;
@@ -308,6 +320,20 @@ function documentVisits({ at, api, param, document, shown }: (typeof documents)[
       worst: {
         '/api/v1/me': { ...everything, company: worstOf(everything.company) },
         [`${listed}/${document.id}`]: postedOne,
+      },
+    });
+  }
+  const receiptOf = receipted[param];
+  if (receiptOf !== undefined) {
+    // An unpaid invoice billing all it says, so its Kuitansi carries the note too.
+    const answer = (of: object) => ({ ...of, id: document.id, status: 'POSTED', ...receiptOf(of) });
+    visits.push({
+      route: `/print${detail}/receipt`,
+      path: `/print${at}/${document.id}/receipt`,
+      instead: { [`${listed}/${document.id}`]: answer(document) },
+      worst: {
+        '/api/v1/me': { ...everything, company: worstOf(everything.company) },
+        [`${listed}/${document.id}`]: answer(worstOf(document)),
       },
     });
   }

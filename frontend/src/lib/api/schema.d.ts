@@ -5181,6 +5181,8 @@ export interface components {
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
       tax_invoice?: components['schemas']['TaxInvoice'];
+      /** @description Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
+      total_after_credit_notes?: components['schemas']['Decimal4'];
       /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED */
       settlement?: components['schemas']['Settlement'];
       version: number;

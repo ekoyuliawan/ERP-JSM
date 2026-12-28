@@ -56,10 +56,20 @@ function usePaymentActions(payment: CustomerPayment): DocumentActions {
   return {
     more: [],
     buttons: isPrintable(payment) && (
-      <PrintLink
-        to="/print/sales/customer-payments/$customerPaymentId"
-        params={{ customerPaymentId: payment.id }}
-      />
+      <>
+        <PrintLink
+          to="/print/sales/customer-payments/$customerPaymentId"
+          params={{ customerPaymentId: payment.id }}
+        />
+        {payment.status === 'POSTED' && isPositive(payment.cash_received) && (
+          <PrintLink
+            to="/print/sales/customer-payments/$customerPaymentId/receipt"
+            params={{ customerPaymentId: payment.id }}
+          >
+            {messages.officialReceipt.print}
+          </PrintLink>
+        )}
+      </>
     ),
   };
 }

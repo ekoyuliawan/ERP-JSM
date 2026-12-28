@@ -424,3 +424,27 @@ func TestAnInvoiceShowsThePostedCreditNotesThatCancelledItAndWhatEachLineLost(t 
 		t.Errorf("credit notes after the void = %q, want %q", got, want)
 	}
 }
+
+// The nominal of a Kuitansi printed from a Sales Invoice (GLOSSARY: Official Receipt).
+func TestASalesInvoiceTellsItsTotalAfterPostedCreditNotes(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "6000000", nil), invoiceLine(w.jasa, "1", "4000000", nil))
+	totalAfter := func() string {
+		read := decodeInto[struct {
+			TotalAfterCreditNotes *string `json:"total_after_credit_notes"`
+		}](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, invoice.ID))
+		return valueOf(read.TotalAfterCreditNotes)
+	}
+	if got := totalAfter(); got != "10000000" {
+		t.Errorf("total after credit notes = %q, want the Total while nothing is cancelled", got)
+	}
+
+	note := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, "2500000"))))
+	if got := totalAfter(); got != "10000000" {
+		t.Errorf("total after a Draf Nota Kredit = %q, want 10000000", got)
+	}
+	creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, note.ID, note.Version)
+	if got := totalAfter(); got != "7500000" {
+		t.Errorf("total after credit notes = %q, want 7500000", got)
+	}
+}

@@ -4536,6 +4536,9 @@ type SalesInvoice struct {
 	// Total Subtotal + Total PPN
 	Total Decimal4 `json:"total"`
 
+	// TotalAfterCreditNotes Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
+	TotalAfterCreditNotes *Decimal4 `json:"total_after_credit_notes,omitempty"`
+
 	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
