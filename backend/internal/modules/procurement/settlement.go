@@ -3,6 +3,8 @@ package procurement
 import (
 	"context"
 	"fmt"
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -105,27 +107,34 @@ func (s *service) OpenBills(ctx context.Context, vendorID uuid.UUID, asOf time.T
 	return bills, nil
 }
 
-// settlementOfBill is what is left of a Tagihan Vendor that owes netPayable.
-func settlementOfBill(ctx context.Context, q *store.Queries, id uuid.UUID, netPayable decimal.Decimal) (Settlement, error) {
-	rows, err := q.ListAPBillPayments(ctx, &id)
+// billReductions is what every document other than excludedID takes off each of the bills ids, POSTED or
+// VOIDED, in the order they were posted.
+func billReductions(
+	ctx context.Context, q *store.Queries, excludedID uuid.UUID, ids ...uuid.UUID,
+) (map[uuid.UUID][]finance.Reduction, error) {
+	rows, err := q.ReductionsOfBills(ctx, store.ReductionsOfBillsParams{Ids: ids, ExcludedDocumentID: excludedID})
 	if err != nil {
-		return Settlement{}, fmt.Errorf("read the payments of ap bill: %w", err)
+		return nil, fmt.Errorf("read what reduces the bills: %w", err)
 	}
-	payments := make([]SettlementPayment, 0, len(rows))
-	for _, row := range rows {
-		payments = append(payments, SettlementPayment(row))
+	reductions := map[uuid.UUID][]finance.Reduction{}
+	for _, r := range rows {
+		reductions[r.BillID] = append(reductions[r.BillID], finance.Reduction{
+			DocumentID: r.DocumentID, Kind: vendorPaymentsSettling.Kind, Number: r.Number,
+			Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
+		})
 	}
-	return settlementOf(netPayable, payments), nil
+	return reductions, nil
 }
 
-// settlementOf is what is left of a bill that owes value after payments settled their parts.
-func settlementOf(value decimal.Decimal, payments []SettlementPayment) Settlement {
-	out := Settlement{Outstanding: value, Payments: payments}
-	if out.Payments == nil {
-		out.Payments = []SettlementPayment{}
-	}
-	for _, p := range payments {
-		out.Outstanding = out.Outstanding.Sub(p.Settled)
+// settlementOf is what is left of a bill that owes value, given what reduces it.
+func settlementOf(value decimal.Decimal, reductions []finance.Reduction) Settlement {
+	out := Settlement{Outstanding: value.Sub(finance.PostedTotal(reductions)), Payments: []SettlementPayment{}}
+	for _, r := range reductions {
+		if r.VoidDate == nil {
+			out.Payments = append(out.Payments, SettlementPayment{
+				VendorPaymentID: r.DocumentID, Number: r.Number, DocumentDate: r.Date, Settled: r.Amount,
+			})
+		}
 	}
 	out.Status = finance.SettlementStatusOf(out.Outstanding, len(out.Payments) > 0)
 	return out
@@ -169,15 +178,9 @@ func lockOpenBills(
 	if err != nil {
 		return nil, fmt.Errorf("lock old bills: %w", err)
 	}
-	paid, err := q.ReductionsOfBills(ctx, store.ReductionsOfBillsParams{Ids: append(billIDs, openingIDs...), ExcludedPaymentID: paymentID})
+	reductions, err := billReductions(ctx, q, paymentID, append(billIDs, openingIDs...)...)
 	if err != nil {
-		return nil, fmt.Errorf("read what the bills have settled: %w", err)
-	}
-	reductions := map[uuid.UUID][]finance.Reduction{}
-	for _, r := range paid {
-		reductions[r.BillID] = append(reductions[r.BillID], finance.Reduction{
-			Kind: vendorPaymentsSettling.Kind, Number: r.Number, Date: r.DocumentDate, VoidDate: r.VoidDate, Amount: r.Amount,
-		})
+		return nil, err
 	}
 	bills := make(map[uuid.UUID]openBill, len(apBills)+len(openingBills))
 	add := func(id uuid.UUID, bill openBill) {
@@ -205,22 +208,28 @@ var vendorPaymentsSettling = finance.SettlingPayments{
 	Settled: "sudah dibayar", UndoFirst: "void pembayarannya lebih dulu",
 }
 
+// openingLineIDs are the ids by which the old bills of a Saldo Awal Utang are reduced.
+func openingLineIDs(lines []store.ListOpeningPayableLinesRow) []uuid.UUID {
+	ids := make([]uuid.UUID, 0, len(lines))
+	for _, l := range lines {
+		ids = append(ids, l.ID)
+	}
+	return ids
+}
+
 // checkOpeningPayableVoid refuses to void an Opening Payable of which a POSTED payment settled any
 // old bill, or on a date before the Void of a payment that did.
 func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
-	numbers, err := q.WithTx(tx).ListPostedVendorPaymentNumbersOfOpeningPayable(ctx, id)
+	lines, err := q.WithTx(tx).ListOpeningPayableLines(ctx, id)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the payments of opening payable %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("read the lines of opening payable %s: %w", id, err)
 	}
-	later, err := q.WithTx(tx).ListVendorPaymentVoidsAfterOfOpeningPayable(ctx, store.ListVendorPaymentVoidsAfterOfOpeningPayableParams{VoidDate: &voidDate, OpeningPayableID: id})
+	reductions, err := billReductions(ctx, q.WithTx(tx), uuid.Nil, openingLineIDs(lines)...)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of opening payable %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("opening payable %s: %w", id, err)
 	}
-	voided := make([]finance.VoidedPayment, 0, len(later))
-	for _, p := range later {
-		voided = append(voided, finance.VoidedPayment(p))
-	}
-	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", numbers, voided, voidDate)}, nil
+	posted, voided := finance.VoidBlockers(slices.Concat(slices.Collect(maps.Values(reductions))...), voidDate)
+	return finance.VoidCheck{Violations: vendorPaymentsSettling.VoidViolations("Saldo Awal Utang", posted, voided, voidDate)}, nil
 }
 
 // checkAPBillVoid refuses to void a Tagihan Vendor or Uang Muka Vendor a POSTED payment settled, one whose Bukti Potong Vendor is
@@ -228,23 +237,12 @@ func checkOpeningPayableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, i
 // payment that settled it or of a bill that deducted it. The lifecycle holds the bill FOR UPDATE, which a payment posting waits
 // for.
 func checkAPBillVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, doc apDocument, id uuid.UUID, voidDate time.Time) (finance.VoidCheck, error) {
-	payments, err := q.WithTx(tx).ListAPBillPayments(ctx, &id)
+	reductions, err := billReductions(ctx, q.WithTx(tx), uuid.Nil, id)
 	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the payments of ap bill %s: %w", id, err)
+		return finance.VoidCheck{}, fmt.Errorf("ap bill %s: %w", id, err)
 	}
-	later, err := q.WithTx(tx).ListVendorPaymentVoidsAfterOfAPBill(ctx, store.ListVendorPaymentVoidsAfterOfAPBillParams{VoidDate: &voidDate, ApBillID: &id})
-	if err != nil {
-		return finance.VoidCheck{}, fmt.Errorf("read the voided payments of ap bill %s: %w", id, err)
-	}
-	numbers := make([]string, 0, len(payments))
-	for _, p := range payments {
-		numbers = append(numbers, p.Number)
-	}
-	voided := make([]finance.VoidedPayment, 0, len(later))
-	for _, p := range later {
-		voided = append(voided, finance.VoidedPayment(p))
-	}
-	violations := vendorPaymentsSettling.VoidViolations(doc.label, numbers, voided, voidDate)
+	posted, voided := finance.VoidBlockers(reductions[id], voidDate)
+	violations := vendorPaymentsSettling.VoidViolations(doc.label, posted, voided, voidDate)
 	certificate, err := q.WithTx(tx).GetAPBillWithholdingNumber(ctx, store.GetAPBillWithholdingNumberParams{ID: id, Kind: string(doc.source)})
 	if err != nil {
 		return finance.VoidCheck{}, fmt.Errorf("read the Bukti Potong of ap bill %s: %w", id, err)

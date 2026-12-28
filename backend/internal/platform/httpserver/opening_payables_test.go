@@ -208,6 +208,23 @@ func TestAnOpeningPayableSettledByAVendorPaymentIsVoidedOnlyAfterIt(t *testing.T
 	openingPayables.mustVoid(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-25", "Salah input")
 }
 
+func TestTheRefusedVoidOfAnOpeningPayableNamesAPaymentOfTwoOfItsRowsOnce(t *testing.T) {
+	p := newPaying(t)
+	opening := p.postedOpeningPayable(t, "2026-01-01",
+		oldBillLine(p.v, "INV-OLD-1", "2025-12-10", "2026-01-09", "600000"),
+		oldBillLine(p.v, "INV-OLD-2", "2025-12-11", "2026-01-10", "400000"))
+	paid := p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-15",
+		oldBillAllocation(opening.Lines[0].ID, "600000"), oldBillAllocation(opening.Lines[1].ID, "400000")))
+
+	wantRefusal(t, openingPayables.void(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-31", "Salah input"),
+		"vendor_payment: Saldo Awal Utang sudah dibayar Pembayaran Vendor "+valueOf(paid.Number)+"; void pembayarannya lebih dulu")
+
+	vendorPayments.mustVoid(t, p.srv.URL, p.admin, paid.ID, paid.Version, "2026-03-25", "Salah bayar")
+	wantRefusal(t, openingPayables.void(t, p.srv.URL, p.admin, opening.ID, opening.Version, "2026-03-20", "Salah input"),
+		"void_date: tanggal void Saldo Awal Utang 2026-03-20 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
+			valueOf(paid.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+}
+
 func TestAVendorPaymentDatedBeforeTheVoidOfAnotherThatSettledTheOldBillIsRefused(t *testing.T) {
 	p := newPaying(t)
 	opening := p.postedOpeningPayable(t, "2026-01-01", oldBillLine(p.v, "INV-OLD", "2025-12-10", "2026-01-09", "1000000"))

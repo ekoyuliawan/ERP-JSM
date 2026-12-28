@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
 )
@@ -75,9 +76,36 @@ func (p SettlingPayments) VoidViolations(what string, posted []string, voided []
 	return violations
 }
 
+// VoidBlockers splits what reduces a document, or the rows of one, into what VoidViolations names for a
+// Void dated voidDate: the numbers still POSTED, by number, and those voided after voidDate, by void date
+// and number. A document that reduces several rows is named once, and one that took nothing off is named
+// all the same.
+func VoidBlockers(reductions []Reduction, voidDate time.Time) (posted []string, voided []VoidedPayment) {
+	named := map[uuid.UUID]bool{}
+	for _, r := range reductions {
+		if named[r.DocumentID] {
+			continue
+		}
+		named[r.DocumentID] = true
+		switch {
+		case r.VoidDate == nil:
+			posted = append(posted, r.Number)
+		case r.VoidDate.After(voidDate):
+			voided = append(voided, VoidedPayment{Number: r.Number, VoidDate: *r.VoidDate})
+		}
+	}
+	slices.Sort(posted)
+	slices.SortFunc(voided, func(a, b VoidedPayment) int {
+		return cmp.Or(a.VoidDate.Compare(b.VoidDate), strings.Compare(a.Number, b.Number))
+	})
+	return posted, voided
+}
+
 // Reduction is what a payment or Nota Kredit takes off a bill or invoice: from its date on and, once
 // voided, only up to its void date, which the reversal carries.
 type Reduction struct {
+	// DocumentID is how VoidBlockers knows the rows of one document.
+	DocumentID uuid.UUID
 	// Kind and Number name the document, as a refusal does.
 	Kind, Number string
 	Date         time.Time

@@ -284,7 +284,7 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 	var (
 		row  store.GetOpeningPayableRow
 		rows []store.ListOpeningPayableLinesRow
-		paid map[int32][]SettlementPayment
+		paid map[uuid.UUID][]finance.Reduction
 	)
 	trail, err := finance.ReadWithTrail(ctx, s.pool, s.finance, "opening payable", func(tx pgx.Tx) (finance.DocumentTrailRecord, error) {
 		var none finance.DocumentTrailRecord
@@ -301,15 +301,8 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 			return none, fmt.Errorf("read opening payable lines: %w", err)
 		}
 		if row.Status == string(finance.DocumentPosted) {
-			settled, err := q.ListOpeningPayableSettlements(ctx, id)
-			if err != nil {
-				return none, fmt.Errorf("read opening payable settlements: %w", err)
-			}
-			paid = map[int32][]SettlementPayment{}
-			for _, p := range settled {
-				paid[p.LineNo] = append(paid[p.LineNo], SettlementPayment{
-					VendorPaymentID: p.VendorPaymentID, Number: p.Number, DocumentDate: p.DocumentDate, Settled: p.Settled,
-				})
+			if paid, err = billReductions(ctx, q, uuid.Nil, openingLineIDs(rows)...); err != nil {
+				return none, fmt.Errorf("opening payable: %w", err)
 			}
 		}
 		return openingPayableTrailRecord(row), nil
@@ -325,7 +318,7 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 	for _, l := range rows {
 		var settlement *Settlement
 		if row.Status == string(finance.DocumentPosted) {
-			value := settlementOf(l.OutstandingAmount, paid[l.LineNo])
+			value := settlementOf(l.OutstandingAmount, paid[l.ID])
 			settlement = &value
 		}
 		lines = append(lines, OpeningPayableLine{
