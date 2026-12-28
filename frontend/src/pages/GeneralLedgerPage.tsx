@@ -9,7 +9,7 @@ import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
 import { NoData } from '../components/Page';
-import { codeClass, wholeClass } from '../components/pageTable';
+import { codeClass, sidedClass, wholeClass } from '../components/pageTable';
 import { ReportPage } from '../components/ReportPage';
 import { ReportName, ReportTable } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -119,7 +119,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
       key: 'balance',
       align: 'right',
       render: (_, line) => (
-        <span className={wholeClass}>{formatBalance(line.balance, minorUnit)}</span>
+        <span className={sidedClass}>{formatBalance(line.balance, minorUnit)}</span>
       ),
     },
   ];

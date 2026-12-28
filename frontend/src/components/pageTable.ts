@@ -24,6 +24,8 @@ export const shortNameClass = styles.shortName ?? '';
 
 /** A date, never broken over two lines. */
 export const wholeClass = styles.whole ?? '';
+/** An amount followed by its side, D or K; below 1200px the side may turn to a second line. */
+export const sidedClass = styles.sided ?? '';
 
 /** A row of a final total, under whose figures stands a double rule. */
 export const totalRowClass = styles.total ?? '';

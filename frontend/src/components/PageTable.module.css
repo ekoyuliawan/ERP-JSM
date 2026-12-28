@@ -91,3 +91,10 @@
     padding-inline: var(--ant-padding-xs);
   }
 }
+
+/* An amount and the side it lies on read as one, where the window has room for it. */
+@media (min-width: 1200px) {
+  .sided {
+    white-space: nowrap;
+  }
+}
