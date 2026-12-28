@@ -55,7 +55,13 @@ export const queryKeys = {
   roles: entityKeys('roles'),
   users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),
-  salesInvoices: entityKeys('sales-invoices'),
+  salesInvoices: {
+    ...entityKeys('sales-invoices'),
+    /** The Uang Muka Pelanggan an invoice can still deduct, which a posted invoice or payment changes. */
+    openDeposits: ['sales-invoices', 'open-deposits'] as const,
+    openDepositsOf: (customerId: string) =>
+      ['sales-invoices', 'open-deposits', customerId] as const,
+  },
   customerDeposits: entityKeys('customer-deposits'),
   invoiceHandovers: {
     ...entityKeys('invoice-handovers'),
@@ -235,6 +241,8 @@ const offeredIn: Partial<Record<Entity, readonly QueryKey[]>> = {
     vendorPayments.filterOptions,
   ],
   items: [salesInvoices.formOptions],
+  // A Uang Muka saved, posted or voided changes what a Tanda Terima form offers.
+  customerDeposits: [invoiceHandovers.formOptions],
   // A Role counts the Users who hold it, and the User changed may be the one signed in.
   users: [roles.all, me.all],
   // A Faktur Penjualan saved, posted or voided changes which invoices a Nota Kredit may cancel.
@@ -261,7 +269,7 @@ const ledgerReaders: readonly QueryKey[] = [
   // Each list of invoices or bills shows what is left of them.
   salesInvoices.lists,
   customerDeposits.lists,
-  // A posted Faktur Penjualan may be handed over, and a voided one reads Batal on its Tanda Terima.
+  // A posted Faktur Penjualan or Uang Muka may be handed over, and a voided one reads Batal on its Tanda Terima.
   invoiceHandovers.all,
   apBills.lists,
   vendorDeposits.lists,
@@ -275,6 +283,8 @@ const ledgerReaders: readonly QueryKey[] = [
   customerPayments.openInvoices,
   // ...and which Uang Muka Vendor a Tagihan Vendor can still deduct.
   apBills.openDeposits,
+  // ...and which Uang Muka Pelanggan a Faktur Penjualan can.
+  salesInvoices.openDeposits,
   // ...and which bills are open to pay, and which Vendors are still owed.
   vendorPayments.openBills,
   vendorPayments.formOptions,

@@ -78,8 +78,6 @@ export function SelectInput<Value extends string | number = string>({
     <>
       <Select<Value>
         {...props}
-        // Its name is already above it, or at the head of its column.
-        placeholder={repeated === true ? messages.documentForm.pick : placeholder}
         ref={select}
         // Null, not undefined, which would leave AntD to hold the choice itself.
         value={value ?? null}

@@ -2,7 +2,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   CashMovementFormOptions,
@@ -275,7 +275,15 @@ describe.each(cases)(
         actions.some((action) => permission === `${document.permissions}.${action}`),
       );
 
-    const serveDraft = http.get(url('/:id'), () => HttpResponse.json(fixtures.draft()));
+    // A form with a Uang Muka to deduct asks for the open ones on a path `/:id` matches too.
+    const openDeposits = (params: { id?: unknown }) => params.id === 'open-deposits';
+    const serveDraft = http.get(url('/:id'), ({ params }) =>
+      openDeposits(params) ? undefined : HttpResponse.json(fixtures.draft()),
+    );
+
+    beforeEach(() => {
+      server.use(http.get(url('/open-deposits'), () => HttpResponse.json({ items: [] })));
+    });
 
     async function openEdit() {
       const user = userEvent.setup();
@@ -299,7 +307,10 @@ describe.each(cases)(
           await first.promise;
           return requests.options <= (fails.options ?? 0) ? broken() : HttpResponse.json(options);
         }),
-        http.get(url('/:id'), async () => {
+        http.get(url('/:id'), async ({ params }) => {
+          if (openDeposits(params)) {
+            return undefined;
+          }
           requests.draft += 1;
           await first.promise;
           return requests.draft <= (fails.draft ?? 0)
@@ -401,7 +412,10 @@ describe.each(cases)(
     it('mempertahankan isian dan pesan konflik bila muat ulang sesudahnya gagal', async () => {
       let failing = false;
       let failed = 0;
-      const answered = (body: object) => () => {
+      const answered = (body: object) => (info: { params: { id?: unknown } }) => {
+        if (openDeposits(info.params)) {
+          return undefined;
+        }
         if (!failing) {
           return HttpResponse.json(body);
         }
@@ -730,9 +744,9 @@ describe.each(cases)(
       await user.tab();
 
       expect(amount).toHaveValue('2.500.000,50');
-      // The head of its column names it, so while empty it asks to be filled in.
+      // Its own label shows in it while empty; the line number is only in its accessible name.
       await user.clear(amount);
-      expect(amount).toHaveAttribute('placeholder', text.fillIn);
+      expect(amount).toHaveAttribute('placeholder', amountLabel);
     });
 
     const cancel = () => screen.getByRole('link', { name: cycle.cancel });

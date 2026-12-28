@@ -174,7 +174,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 	for _, r := range locked.sales {
 		states[r.ID] = openInvoice{
 			posted: r.Status == string(finance.DocumentPosted), customerID: r.CustomerID, bookedOn: r.InvoiceDate,
-			owed: r.Total, outstanding: r.Total.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
+			owed: r.NetTotal, outstanding: r.NetTotal.Sub(finance.PostedTotal(reductions[r.ID])), reductions: reductions[r.ID],
 		}
 	}
 	for _, r := range locked.old {
@@ -360,10 +360,10 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 	case invoice.customerID != header.CustomerID:
 		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("%s %s milik Pelanggan lain", noun, a.InvoiceNumber)}, true
 	case invoice.bookedOn.After(header.DocumentDate):
-		received := header.DocumentDate.Format(time.DateOnly)
-		message := fmt.Sprintf("%s %s bertanggal %s, sesudah tanggal penerimaan %s", noun, a.InvoiceNumber, invoice.bookedOn.Format(time.DateOnly), received)
+		received := core.FormatDate(header.DocumentDate)
+		message := fmt.Sprintf("%s %s bertanggal %s, sesudah tanggal penerimaan %s", noun, a.InvoiceNumber, core.FormatDate(invoice.bookedOn), received)
 		if invoice.openingNumber != "" {
-			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, invoice.bookedOn.Format(time.DateOnly), received)
+			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, core.FormatDate(invoice.bookedOn), received)
 		}
 		return finance.PostingViolation{Field: at("invoice_id"), Message: message}, true
 	case a.Settled.GreaterThan(invoice.outstanding):
@@ -428,7 +428,20 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
+	// A deposit among the invoices may be deducted by a Faktur Penjualan posting now, which takes the
+	// Customer before the deposits.
+	if slices.ContainsFunc(allocations, func(a store.ListCustomerPaymentAllocationsRow) bool {
+		return a.InvoiceKind == customerDepositDocument.kind()
+	}) {
+		if _, err := q.LockCustomerActivity(ctx, header.CustomerID); err != nil {
+			return finance.VoidCheck{}, fmt.Errorf("lock customer: %w", err)
+		}
+	}
 	locked, err := lockInvoices(ctx, q, allocations)
+	if err != nil {
+		return finance.VoidCheck{}, err
+	}
+	deducted, err := checkDepositPaymentVoid(ctx, q, locked.sales, void.Date)
 	if err != nil {
 		return finance.VoidCheck{}, err
 	}
@@ -464,6 +477,7 @@ func (c paymentChecker) checkVoid(ctx context.Context, tx pgx.Tx, id uuid.UUID, 
 		violations = append(violations, blockingCorrectionViolation(corrected, "memperhitungkan PPh 23 penerimaan ini"))
 	}
 	violations = append(violations, creditViolations...)
+	violations = append(violations, deducted...)
 	return finance.VoidCheck{Violations: violations, AfterVoid: func(ctx context.Context, tx pgx.Tx, _ finance.VoidedDocument) error {
 		if err := q.DeleteCreditUsesOfPayment(ctx, &id); err != nil {
 			return fmt.Errorf("give back the credit drawn by %s: %w", id, err)

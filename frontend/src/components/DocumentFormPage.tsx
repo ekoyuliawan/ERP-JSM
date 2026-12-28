@@ -1,5 +1,3 @@
-import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
-import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { Alert, Button, Card, Flex, Form, Typography, theme } from 'antd';
@@ -549,6 +547,8 @@ function DocumentForm<
   // The columns of the line grid, on a form that has one.
   const gridColumns = emptyLine === undefined ? undefined : framed.columns;
   const { Total, Aside, Note, Section } = framed;
+  // Something stands under the line grid, so the grid ends where it ends and the sums come last.
+  const gridGoesOn = more !== undefined || Section !== undefined;
   const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
@@ -606,7 +606,6 @@ function DocumentForm<
       </Link>
       <Button
         type={canSubmit ? 'default' : 'primary'}
-        icon={<FloppyDiskIcon aria-hidden />}
         loading={save.isPending && !submit.isPending}
         disabled={busy || changedDocument !== undefined}
         onClick={() => void send(false)}
@@ -616,7 +615,6 @@ function DocumentForm<
       {canSubmit && (
         <Button
           type="primary"
-          icon={<PaperPlaneTiltIcon aria-hidden />}
           loading={busy}
           disabled={changedDocument !== undefined}
           onClick={() => void send(true)}
@@ -687,8 +685,7 @@ function DocumentForm<
     </Flex>
   );
   const header = (
-    // The last row of fields keeps room below itself for a message.
-    <Card styles={{ body: { paddingBottom: token.paddingXXS } }}>
+    <Card>
       <Header {...parts} />
     </Card>
   );
@@ -748,7 +745,7 @@ function DocumentForm<
           )}
           {gridColumns !== undefined ? (
             <Card styles={{ body: { padding: token.paddingSM } }}>
-              <div data-own-end={more === undefined ? undefined : true}>
+              <div data-own-end={gridGoesOn ? true : undefined}>
                 <LineGrid
                   columns={gridColumns}
                   shared={parts}
@@ -776,40 +773,42 @@ function DocumentForm<
                   </Button>
                   <KeyHints hints={shortcuts.lineHints} />
                 </Flex>
-                {more === undefined && Totals !== undefined && <Totals {...parts} />}
+                {!gridGoesOn && Totals !== undefined && <Totals {...parts} />}
               </div>
               {more !== undefined && (
+                <div data-more-rows role="group" aria-label={more.title}>
+                  {moreRows.fields.length > 0 && (
+                    <>
+                      <RowsTitle>{more.title}</RowsTitle>
+                      <LineGrid
+                        label={more.title}
+                        removeLabel={more.removeLabel}
+                        columns={more.columns}
+                        shared={parts}
+                        ids={moreRows.fields.map(({ id }) => id)}
+                        onRemove={removeMore}
+                        onEmptied={focusAddMoreButton}
+                      />
+                    </>
+                  )}
+                  {removedStatus(true, more.removed)}
+                  <Button
+                    ref={addMoreButton}
+                    type="link"
+                    icon={<PlusIcon aria-hidden />}
+                    onClick={(event) => {
+                      const formElement = event.currentTarget.closest('form');
+                      if (formElement !== null) {
+                        appendMore(formElement);
+                      }
+                    }}
+                  >
+                    {more.addLabel}
+                  </Button>
+                </div>
+              )}
+              {gridGoesOn && (
                 <>
-                  <div data-more-rows role="group" aria-label={more.title}>
-                    {moreRows.fields.length > 0 && (
-                      <>
-                        <RowsTitle>{more.title}</RowsTitle>
-                        <LineGrid
-                          label={more.title}
-                          removeLabel={more.removeLabel}
-                          columns={more.columns}
-                          shared={parts}
-                          ids={moreRows.fields.map(({ id }) => id)}
-                          onRemove={removeMore}
-                          onEmptied={focusAddMoreButton}
-                        />
-                      </>
-                    )}
-                    {removedStatus(true, more.removed)}
-                    <Button
-                      ref={addMoreButton}
-                      type="link"
-                      icon={<PlusIcon aria-hidden />}
-                      onClick={(event) => {
-                        const formElement = event.currentTarget.closest('form');
-                        if (formElement !== null) {
-                          appendMore(formElement);
-                        }
-                      }}
-                    >
-                      {more.addLabel}
-                    </Button>
-                  </div>
                   {Section !== undefined && <Section {...parts} />}
                   {Totals !== undefined && (
                     <div className={styles.underLines}>

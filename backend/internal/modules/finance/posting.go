@@ -50,6 +50,9 @@ const (
 	// PostingVendorDepositUsed: a Void would take away a Vendor Deposit, or a payment of one, that a
 	// POSTED AP Bill deducts.
 	PostingVendorDepositUsed PostingCode = "VENDOR_DEPOSIT_USED"
+	// PostingCustomerDepositUsed: a Void would take away a payment of a Customer Deposit that a
+	// POSTED Sales Invoice deducts.
+	PostingCustomerDepositUsed PostingCode = "CUSTOMER_DEPOSIT_USED"
 	// PostingWithholdingCertificateReceived: a Void would take away a Customer Payment whose
 	// Withholding Certificate the Customer's Bukti Potong was already recorded on.
 	PostingWithholdingCertificateReceived PostingCode = "WITHHOLDING_CERTIFICATE_RECEIVED"
@@ -293,7 +296,7 @@ func periodViolation(ctx context.Context, q *store.Queries, date time.Time, fiel
 	if errors.Is(err, pgx.ErrNoRows) || FiscalPeriodStatus(period) != FiscalPeriodOpen {
 		return PostingViolation{
 			Code: PostingFiscalPeriodClosed, Field: field,
-			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", date.Format(time.DateOnly)),
+			Message: fmt.Sprintf("tanggal %s tidak berada di Periode Fiskal yang terbuka", core.FormatDate(date)),
 		}, true, nil
 	}
 	return PostingViolation{}, false, nil

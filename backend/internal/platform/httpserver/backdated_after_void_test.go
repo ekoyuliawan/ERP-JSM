@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 
 	"github.com/shopspring/decimal"
 )
@@ -31,6 +34,15 @@ func (w world) payablesOn(t *testing.T, date string) decimal.Decimal {
 	return balance
 }
 
+// written is an API date as a refusal writes it.
+func written(iso string) string {
+	day, err := time.Parse(time.DateOnly, iso)
+	if err != nil {
+		panic(err)
+	}
+	return core.FormatDate(day)
+}
+
 func wantOnlyRefusals(t *testing.T, res response, want ...string) {
 	t.Helper()
 	if got := refusals(t, res); !slices.Equal(got, want) {
@@ -43,8 +55,8 @@ func TestAVendorPaymentDatedBeforeTheVoidOfAnotherThatSettledTheAPBillIsRefused(
 	bill := p.bill(t, p.v, "INV-1", "2026-03-10", "2026-04-09", "1000000")
 	first := p.voidedPayment(t, bill, "2026-03-15", "1000000", "2026-04-20")
 	refusal := func(date string) string {
-		return "document_date: tanggal pembayaran " + date + " membuat sisa tagihan " + valueOf(bill.Number) +
-			" minus, karena Pembayaran Vendor " + valueOf(first.Number) + " baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya"
+		return "document_date: tanggal pembayaran " + written(date) + " membuat sisa tagihan " + valueOf(bill.Number) +
+			" minus, karena Pembayaran Vendor " + valueOf(first.Number) + " baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya"
 	}
 
 	// Inside the days the first still stands, and before it was paid at all.
@@ -70,8 +82,8 @@ func TestPostingAVendorPaymentRechecksTheVoidsSinceItWasSubmitted(t *testing.T) 
 
 	res := vendorPayments.transition(t, p.srv.URL, p.admin, "post", waiting.ID, waiting.Version)
 
-	wantRefusal(t, res, "document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan "+valueOf(bill.Number)+
-		" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya")
+	wantRefusal(t, res, "document_date: tanggal pembayaran 1 Apr 2026 membuat sisa tagihan "+valueOf(bill.Number)+
+		" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya")
 }
 
 func TestAVendorPaymentBeforeAVoidDateIsTakenWhileTheAPBillNeverGoesBelowZero(t *testing.T) {
@@ -82,7 +94,7 @@ func TestAVendorPaymentBeforeAVoidDateIsTakenWhileTheAPBillNeverGoesBelowZero(t 
 	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-04-01", vendorAllocation(bill.ID, "600000")))
 
 	if got := p.payablesOn(t, "2026-04-01"); !got.IsZero() {
-		t.Errorf("Utang Usaha on 2026-04-01 = %s, want 0: both payments stand then", got)
+		t.Errorf("Utang Usaha on 1 Apr 2026 = %s, want 0: both payments stand then", got)
 	}
 }
 
@@ -92,17 +104,17 @@ func TestTheRefusalOfABackdatedVendorPaymentNamesTheEarliestDateThatFits(t *test
 	first := p.voidedPayment(t, bill, "2026-03-15", "400000", "2026-04-20")
 	second := p.voidedPayment(t, bill, "2026-03-16", "500000", "2026-04-25")
 	refusal := func(earliest string) string {
-		return "document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan " + valueOf(bill.Number) +
-			" minus, karena Pembayaran Vendor " + valueOf(first.Number) + " baru dibatalkan 2026-04-20 dan Pembayaran Vendor " +
-			valueOf(second.Number) + " baru dibatalkan 2026-04-25; pakai tanggal " + earliest + " atau sesudahnya"
+		return "document_date: tanggal pembayaran 1 Apr 2026 membuat sisa tagihan " + valueOf(bill.Number) +
+			" minus, karena Pembayaran Vendor " + valueOf(first.Number) + " baru dibatalkan 20 Apr 2026 dan Pembayaran Vendor " +
+			valueOf(second.Number) + " baru dibatalkan 25 Apr 2026; pakai tanggal " + earliest + " atau sesudahnya"
 	}
 
 	// 600.000 does not fit beside the second alone, so only its Void date frees it.
 	wantOnlyRefusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01", vendorAllocation(bill.ID, "600000"))),
-		refusal("2026-04-25"))
+		refusal("25 Apr 2026"))
 	// 200.000 does, once the first is gone.
 	wantOnlyRefusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01", vendorAllocation(bill.ID, "200000"))),
-		refusal("2026-04-20"))
+		refusal("20 Apr 2026"))
 	// The date named fits, although the second still stands on it.
 	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-04-20", vendorAllocation(bill.ID, "200000")))
 }
@@ -115,8 +127,8 @@ func TestABackdatedVendorPaymentIsRefusedForTheDaysALaterPaymentAlsoStands(t *te
 
 	// 100.000 fits on 1 April, but not from 10 April on, when all three would stand until the Void.
 	wantOnlyRefusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01", vendorAllocation(bill.ID, "100000"))),
-		"document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan "+valueOf(bill.Number)+
-			" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya")
+		"document_date: tanggal pembayaran 1 Apr 2026 membuat sisa tagihan "+valueOf(bill.Number)+
+			" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya")
 }
 
 func TestAVendorPaymentOverManyAPBillsNamesOneDateThatFitsThemAll(t *testing.T) {
@@ -130,9 +142,9 @@ func TestAVendorPaymentOverManyAPBillsNamesOneDateThatFitsThemAll(t *testing.T) 
 		vendorAllocation(one.ID, "1000000"), vendorAllocation(two.ID, "500000")))
 
 	// The later of the two dates, so that the payment fits both bills at once.
-	wantOnlyRefusals(t, res, "document_date: tanggal pembayaran 2026-04-01 membuat sisa tagihan "+valueOf(one.Number)+
-		" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 2026-04-20, dan membuat sisa tagihan "+valueOf(two.Number)+
-		" minus, karena Pembayaran Vendor "+valueOf(second.Number)+" baru dibatalkan 2026-04-25; pakai tanggal 2026-04-25 atau sesudahnya")
+	wantOnlyRefusals(t, res, "document_date: tanggal pembayaran 1 Apr 2026 membuat sisa tagihan "+valueOf(one.Number)+
+		" minus, karena Pembayaran Vendor "+valueOf(first.Number)+" baru dibatalkan 20 Apr 2026, dan membuat sisa tagihan "+valueOf(two.Number)+
+		" minus, karena Pembayaran Vendor "+valueOf(second.Number)+" baru dibatalkan 25 Apr 2026; pakai tanggal 25 Apr 2026 atau sesudahnya")
 }
 
 func TestTheDateNamedAlsoFitsALineWhoseAPBillWasNotYetBooked(t *testing.T) {
@@ -145,7 +157,7 @@ func TestTheDateNamedAlsoFitsALineWhoseAPBillWasNotYetBooked(t *testing.T) {
 	got := refusals(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-04-01",
 		vendorAllocation(one.ID, "1000000"), vendorAllocation(two.ID, "500000"))))
 
-	if !slices.ContainsFunc(got, func(r string) bool { return strings.HasSuffix(r, "; pakai tanggal 2026-04-25 atau sesudahnya") }) {
+	if !slices.ContainsFunc(got, func(r string) bool { return strings.HasSuffix(r, "; pakai tanggal 25 Apr 2026 atau sesudahnya") }) {
 		t.Errorf("refusals = %q, want the date that fits both bills, 2026-04-25", got)
 	}
 }
@@ -158,13 +170,13 @@ func TestACustomerPaymentDatedBeforeTheVoidOfAnotherThatSettledTheInvoiceIsRefus
 	allocations := []map[string]any{invoiceAllocation(invoice, "1000000"), paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "700000")}
 	first := w.postedReceipt(t, bank, "2026-03-15", "1700000", allocations...)
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, first.ID, first.Version, "2026-04-20", "Salah terima")
-	inTheWay := " minus, karena Penerimaan Pelanggan " + valueOf(first.Number) + " baru dibatalkan 2026-04-20"
+	inTheWay := " minus, karena Penerimaan Pelanggan " + valueOf(first.Number) + " baru dibatalkan 20 Apr 2026"
 
 	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
 		paymentBody(w.sinar, bank, "2026-04-01", "1700000", allocations...)))
 	wantOnlyRefusals(t, customerPayments.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version),
-		"document_date: tanggal penerimaan 2026-04-01 membuat sisa faktur "+valueOf(invoice.Number)+inTheWay+
-			", dan membuat sisa faktur FP/2025/0117"+inTheWay+"; pakai tanggal 2026-04-20 atau sesudahnya")
+		"document_date: tanggal penerimaan 1 Apr 2026 membuat sisa faktur "+valueOf(invoice.Number)+inTheWay+
+			", dan membuat sisa faktur FP/2025/0117"+inTheWay+"; pakai tanggal 20 Apr 2026 atau sesudahnya")
 
 	w.postedReceipt(t, bank, "2026-04-20", "1700000", allocations...)
 	w.requireAgingEqualsLedger(t, "2026-04-01", "2026-04-20")
@@ -181,8 +193,8 @@ func TestACreditNoteDatedBeforeTheVoidOfAPaymentThatSettledTheInvoiceIsRefused(t
 		creditNoteBody(invoice, "2026-04-01", "Batal", cancelLine(1, "1000000"))))
 	// Refused, not moved into Kredit Pelanggan.
 	wantOnlyRefusals(t, creditNotes.transition(t, w.srv.URL, w.admin, "submit", backdated.ID, backdated.Version),
-		"document_date: tanggal Nota Kredit 2026-04-01 membuat sisa faktur "+valueOf(invoice.Number)+
-			" minus, karena Penerimaan Pelanggan "+valueOf(first.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya")
+		"document_date: tanggal Nota Kredit 1 Apr 2026 membuat sisa faktur "+valueOf(invoice.Number)+
+			" minus, karena Penerimaan Pelanggan "+valueOf(first.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya")
 
 	onTime := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
 		creditNoteBody(invoice, "2026-04-20", "Batal", cancelLine(1, "1000000"))))
@@ -206,8 +218,8 @@ func TestACustomerPaymentDatedBeforeTheVoidOfACreditNoteIsRefused(t *testing.T) 
 	if res.status != http.StatusUnprocessableEntity {
 		t.Errorf("status = %d, want 422; body %s", res.status, res.body)
 	}
-	wantOnlyRefusals(t, res, "document_date: tanggal penerimaan 2026-04-01 membuat sisa faktur "+valueOf(invoice.Number)+
-		" minus, karena Nota Kredit "+valueOf(note.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-20 atau sesudahnya")
+	wantOnlyRefusals(t, res, "document_date: tanggal penerimaan 1 Apr 2026 membuat sisa faktur "+valueOf(invoice.Number)+
+		" minus, karena Nota Kredit "+valueOf(note.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 20 Apr 2026 atau sesudahnya")
 	w.requireAgingEqualsLedger(t, "2026-04-01", "2026-04-20")
 }
 
@@ -251,8 +263,8 @@ func TestVoidingASalesInvoiceBeforeTheVoidOfItsCreditNoteIsRefused(t *testing.T)
 	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
 	note := w.voidedCreditNote(t, invoice, "2026-03-15", "1000000", "2026-04-20")
 
-	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
-		valueOf(note.Number)+" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 1 Apr 2026 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 20 Apr 2026); pakai tanggal 20 Apr 2026 atau sesudahnya")
 
 	salesInvoices.mustVoid(t, w.srv.URL, w.admin, invoice.ID, invoice.Version, "2026-04-20", "Salah harga")
 	w.requireAgingEqualsLedger(t, "2026-04-10", "2026-04-20")
@@ -269,8 +281,8 @@ func TestVoidingASalesInvoiceBeforeTheVoidOfACreditNoteThatTookNothingOffItIsRef
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-03-25", "Salah terima")
 	creditNotes.mustVoid(t, w.srv.URL, w.admin, note.ID, note.Version, "2026-04-20", "Salah faktur")
 
-	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
-		valueOf(note.Number)+" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 1 Apr 2026 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 20 Apr 2026); pakai tanggal 20 Apr 2026 atau sesudahnya")
 }
 
 func TestTheRefusedVoidOfASalesInvoiceNamesItsVoidedPaymentAndCreditNoteByVoidDate(t *testing.T) {
@@ -281,9 +293,9 @@ func TestTheRefusedVoidOfASalesInvoiceNamesItsVoidedPaymentAndCreditNoteByVoidDa
 	customerPayments.mustVoid(t, w.srv.URL, w.admin, paid.ID, paid.Version, "2026-04-20", "Salah terima")
 	note := w.voidedCreditNote(t, invoice, "2026-03-16", "500000", "2026-04-10")
 
-	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 2026-04-01 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
-		valueOf(note.Number)+" dibatalkan 2026-04-10, Penerimaan Pelanggan "+valueOf(paid.Number)+
-		" dibatalkan 2026-04-20); pakai tanggal 2026-04-20 atau sesudahnya")
+	w.refusedInvoiceVoid(t, invoice, "tanggal void Faktur Penjualan 1 Apr 2026 lebih awal daripada void dokumen yang menguranginya (Nota Kredit "+
+		valueOf(note.Number)+" dibatalkan 10 Apr 2026, Penerimaan Pelanggan "+valueOf(paid.Number)+
+		" dibatalkan 20 Apr 2026); pakai tanggal 20 Apr 2026 atau sesudahnya")
 }
 
 // Kredit Pelanggan (#462): a payment or refund that drew credit and was voided still takes it in the
@@ -349,8 +361,8 @@ func (s creditScene) submitRefund(t *testing.T, date, amount string) response {
 // creditShortFrom is how the refusal of dateName reads when it leaves SINAR's credit below zero because
 // the document inTheWay was only voided later, naming earliest.
 func (s creditScene) creditShortFrom(field, dateName, date, inTheWay, voidDate, earliest string) string {
-	return field + ": " + dateName + " " + date + " membuat sisa Kredit Pelanggan " + s.sinar.Code +
-		" minus, karena " + inTheWay + " baru dibatalkan " + voidDate + "; pakai tanggal " + earliest + " atau sesudahnya"
+	return field + ": " + dateName + " " + written(date) + " membuat sisa Kredit Pelanggan " + s.sinar.Code +
+		" minus, karena " + inTheWay + " baru dibatalkan " + written(voidDate) + "; pakai tanggal " + written(earliest) + " atau sesudahnya"
 }
 
 func (s creditScene) requireNoNegativeCredit(t *testing.T, days ...string) {
@@ -492,9 +504,9 @@ func TestAReceiptShortOfBothItsInvoiceAndItsCreditNamesOneDateThatFitsBoth(t *te
 	s.voidReceipt(t, c, "2026-04-25")
 
 	wantOnlyRefusals(t, s.submitReceipt(t, s.drawing("2026-04-01", invoice, "500000")),
-		"document_date: tanggal penerimaan 2026-04-01 membuat sisa faktur "+valueOf(invoice.Number)+
-			" minus, karena Penerimaan Pelanggan "+valueOf(c.Number)+" baru dibatalkan 2026-04-25, dan membuat sisa Kredit Pelanggan "+
-			s.sinar.Code+" minus, karena Penerimaan Pelanggan "+valueOf(a.Number)+" baru dibatalkan 2026-04-20; pakai tanggal 2026-04-25 atau sesudahnya")
+		"document_date: tanggal penerimaan 1 Apr 2026 membuat sisa faktur "+valueOf(invoice.Number)+
+			" minus, karena Penerimaan Pelanggan "+valueOf(c.Number)+" baru dibatalkan 25 Apr 2026, dan membuat sisa Kredit Pelanggan "+
+			s.sinar.Code+" minus, karena Penerimaan Pelanggan "+valueOf(a.Number)+" baru dibatalkan 20 Apr 2026; pakai tanggal 25 Apr 2026 atau sesudahnya")
 }
 
 // A receipt that draws credit and overpays adds only the difference to the credit, so its Void takes only

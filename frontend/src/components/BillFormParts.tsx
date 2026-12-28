@@ -9,6 +9,7 @@ import {
   followBillDates,
   termDueDate,
 } from '../lib/billForm';
+import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { DateField, RefSelect } from './DocumentFormFields';
 import { HeaderFields } from './HeaderFields';
@@ -63,7 +64,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   children,
 }: BillHeaderFieldsProps<Values>) {
   const form = billHeaderForm(ownForm);
-  const { control, getValues, setValue, trigger } = form;
+  const { control, getValues, trigger } = form;
   // A Draf's Vendor no longer offered still says which Termin filled its Jatuh tempo.
   const vendorOf = (id: string) => chosenVendor(options, saved, id).known;
   // What the form filled in by itself; it starts from what the dates hold when the form opens.
@@ -75,12 +76,11 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
     const current = getValues();
     const next = followBillDates(current, vendorOf(current.vendor_id), filled.current);
     filled.current = next.filled;
-    const change = { shouldDirty: true, shouldValidate: form.formState.isSubmitted };
     if (next.changes.posting_date !== undefined) {
-      setValue('posting_date', next.changes.posting_date, change);
+      fillValue(form, 'posting_date', next.changes.posting_date);
     }
     if (next.changes.due_date !== undefined) {
-      setValue('due_date', next.changes.due_date, change);
+      fillValue(form, 'due_date', next.changes.due_date);
     }
   };
   // Nomor and Tanggal Faktur Pajak are filled in together, so each is checked again when the

@@ -1,4 +1,3 @@
-import { HandCoinsIcon } from '@phosphor-icons/react/dist/csr/HandCoins';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
@@ -20,21 +19,10 @@ const icons = {
   PARTIAL: CircleHalfIcon,
   PAID: CheckCircleIcon,
 } satisfies Record<SettlementStatus, unknown>;
-// Paid is as done as Diposting; not yet paid stays plain, since most invoices start there.
-const tones = {
-  UNPAID: undefined,
-  PARTIAL: 'info',
-  PAID: 'posted',
-} as const satisfies Record<SettlementStatus, unknown>;
 
-/** Where a posted invoice stands: an icon and its name. */
+/** Where a posted invoice stands: an icon and its name, without a background (Klasik). */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
-  const tone = tones[status];
-  return (
-    <StatusLabel Icon={icons[status]} {...(tone !== undefined && { tone })}>
-      {text.status[status]}
-    </StatusLabel>
-  );
+  return <StatusLabel Icon={icons[status]}>{text.status[status]}</StatusLabel>;
 }
 
 /**
@@ -57,7 +45,6 @@ export function SettlementRelated({
     <>
       <RelatedDocuments
         title={messages.customerPayments.title}
-        Icon={HandCoinsIcon}
         empty={noPayments}
         entries={settlement.payments.map((payment) => ({
           id: payment.customer_payment_id,
@@ -71,7 +58,6 @@ export function SettlementRelated({
       {creditable && (
         <RelatedDocuments
           title={messages.creditNotes.title}
-          Icon={FileMinusIcon}
           empty={text.noCreditNotes}
           entries={settlement.credit_notes.map((note) => ({
             id: note.credit_note_id,
@@ -167,7 +153,6 @@ export function OldDocumentPayments({
   return (
     <RelatedDocuments
       title={title}
-      Icon={WalletIcon}
       empty={empty}
       entries={oldestFirst.map(({ payment, settled }) => ({
         id: payment.id,

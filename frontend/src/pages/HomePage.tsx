@@ -31,7 +31,6 @@ export function HomePage() {
   return (
     <Page
       title={messages.nav.home}
-      paper={false}
       actions={
         can(me, 'sales_invoice.create') ? (
           <ButtonLink {...salesInvoices.routes.create} primary icon={<PlusIcon aria-hidden />}>

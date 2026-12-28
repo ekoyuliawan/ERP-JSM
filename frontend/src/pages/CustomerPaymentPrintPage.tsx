@@ -115,7 +115,7 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
         minorUnit={minorUnit}
       />
       {payment.currency.code === 'IDR' && (
-        <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
+        <p style={{ margin: `${String(token.marginSM)}px 0 0`, fontStyle: 'italic' }}>
           {text.inWords(terbilangRupiah(payment.cash_received))}
         </p>
       )}

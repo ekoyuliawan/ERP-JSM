@@ -337,33 +337,39 @@ test.describe('daftar dokumen', () => {
     }
   });
 
-  // Below 1200px the card takes the width of the window, and its margin is left out.
   for (const [width, margin] of [
-    [1440, 32],
-    [1199, 0],
+    [1440, 40],
+    [1199, 24],
   ] as const) {
-    test(`filter dan tabel di satu kartu, berjarak ${String(margin)}px dari tepi pada ${String(width)}px`, async ({
+    test(`filter dan tabel di atas kertas selebar halaman, berpinggir ${String(margin)}px pada ${String(width)}px`, async ({
       page,
     }) => {
       await openList(page, width);
+      const content = page.getByRole('main');
       const head = page.getByRole('columnheader').first();
 
-      // The head of the table runs from one side of the card to the other, inside its border.
-      const border = margin === 0 ? 0 : 1;
+      await expect(content).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+      // The strong rule over the column heads runs from one side of the window to the other.
+      await expect(head).toHaveCSS('border-top', '1px solid rgb(143, 137, 130)');
       const { x, width: across } = await box(page.getByRole('table'));
-      expect([x, x + across]).toEqual([margin + border, width - margin - border]);
-      // The first column's words start where the filters do.
+      expect([x, x + across]).toEqual([0, width]);
+      const title = await box(page.getByRole('heading', { level: 1 }));
       const firstFilter = await box(
         page.locator('form').getByText(messages.salesInvoices.customerLabel, { exact: true }),
       );
-      expect(firstFilter.x).toBe(margin + border + 24);
+      expect([title.x, firstFilter.x]).toEqual([margin, margin]);
+      // The first column's words start where the title does.
       await expect(head).toHaveText(
         messages.sourceDocument(messages.salesInvoices.title).codeLabel,
       );
-      await expect(head).toHaveCSS('padding-left', '24px');
-      await expect(page.getByRole('columnheader').last()).toHaveCSS('padding-right', '24px');
+      await expect(head).toHaveCSS('padding-left', `${String(margin)}px`);
+      // And the last column's end where Buat does.
+      await expect(page.getByRole('columnheader').last()).toHaveCSS(
+        'padding-right',
+        `${String(margin)}px`,
+      );
       const next = await box(page.getByRole('list').last().getByRole('listitem').last());
-      expect(next.x + next.width).toBeLessThanOrEqual(width - margin - 24 + 1);
+      expect(next.x + next.width).toBeLessThanOrEqual(width - margin + 1);
     });
   }
 
@@ -414,7 +420,7 @@ test.describe('daftar dokumen', () => {
         : `${getComputedStyle(held).borderBottomWidth} ${getComputedStyle(held).borderBottomColor}`;
     }, toLabel);
 
-  test('rentang tanggal satu isian dalam satu kotak', async ({ page }) => {
+  test('rentang tanggal satu isian dengan satu garis bawah', async ({ page }) => {
     await openList(page, 1440);
     const text = messages.salesInvoices;
     const from = page.getByLabel(text.invoiceDateFromLabel);
@@ -471,18 +477,16 @@ test.describe('daftar dokumen', () => {
   ] as const;
 
   for (const [path, code] of lists) {
-    test(`baris satu baris teks setinggi 49px di ${path}`, async ({ page }) => {
+    test(`baris satu baris teks setinggi 44px di ${path}`, async ({ page }) => {
       await page.setViewportSize({ width: 1440, height: 900 });
       await openAt(page, path, page.getByRole('link', { name: code }));
 
       const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: code }) });
-      expect(Math.abs((await box(row)).height - 49)).toBeLessThanOrEqual(1);
+      expect(Math.abs((await box(row)).height - 44)).toBeLessThanOrEqual(1);
     });
   }
 
-  test('status berupa label berikon dengan latar lembut, dan dokumen Dibatalkan redup', async ({
-    page,
-  }) => {
+  test('status berupa ikon dan teks berwarna, dan dokumen Dibatalkan redup', async ({ page }) => {
     await openList(page, 1440);
     const muted = 'rgb(95, 89, 82)';
     const row = (name: string) =>
@@ -492,7 +496,7 @@ test.describe('daftar dokumen', () => {
 
     // A posted invoice shows its Pelunasan where Diposting stood (ADR 0019).
     const status = posted.getByText(messages.settlement.status.PARTIAL, { exact: true });
-    await expect(status).toHaveCSS('background-color', 'rgb(226, 239, 241)');
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(status).toHaveCSS('border-top-width', '0px');
     await expect(status.locator('svg')).toBeVisible();
     const submitted = row('DRAFT-0002').getByText(messages.documentStatus.SUBMITTED, {
@@ -523,10 +527,9 @@ test.describe('daftar dokumen', () => {
       .filter({ has: link })
       .getByText(messages.documentStatus.POSTED, { exact: true });
     await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
-    await expect(status).toHaveCSS('background-color', 'rgb(232, 241, 232)');
   });
 
-  test('status di detail berlatar bingkainya', async ({ page }) => {
+  test('status di detail juga tanpa latar', async ({ page }) => {
     await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
     // The status is the one "Diposting" that carries an icon.
     const status = page
@@ -534,7 +537,7 @@ test.describe('daftar dokumen', () => {
       .getByText(messages.documentStatus.POSTED, { exact: true })
       .filter({ has: page.locator('svg') });
 
-    await expect(status).toHaveCSS('background-color', 'rgb(46, 42, 39)');
+    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

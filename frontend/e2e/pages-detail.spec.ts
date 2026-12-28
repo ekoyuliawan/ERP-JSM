@@ -83,14 +83,9 @@ test.describe('detail dokumen', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await onScreen(page.getByRole('link', { name: messages.reports.print, exact: true }));
       // A name with no space turns to the next line instead of pushing the columns out of sight.
-      const quantity = page.getByRole('columnheader', {
-        name: messages.salesInvoices.quantityLabel,
-      });
-      // Down to the lines only: a scroll sideways would hide what this looks for.
-      await quantity.evaluate((head) => {
-        window.scrollBy(0, head.getBoundingClientRect().top - window.innerHeight / 2);
-      });
-      await expect(quantity).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByRole('columnheader', { name: messages.salesInvoices.quantityLabel }),
+      ).toBeInViewport({ ratio: 1 });
       expect(
         await page.getByRole('complementary').evaluate((el) => el.scrollWidth - el.clientWidth),
       ).toBeLessThanOrEqual(1);

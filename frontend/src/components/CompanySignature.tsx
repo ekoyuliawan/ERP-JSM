@@ -7,6 +7,9 @@ import { messages } from '../lib/messages';
 
 const text = messages.companySignature;
 
+/** The height left to sign and stamp in, on every printed document: about 17 mm. */
+export const SIGNING_ROOM = 64;
+
 /** Whether Company Settings hold anything of a signature block: a signatory or the signing city. */
 export function hasSignatureDetails(company: Me['company']): boolean {
   return (
@@ -31,13 +34,12 @@ export function CompanySignature({ company, date }: CompanySignatureProps) {
   const id = useId();
   const signed = hasSignatureDetails(company);
   const strong = { fontWeight: token.fontWeightStrong };
-  // Room for the signature and stamp.
-  const room = <div style={{ height: 80 }} />;
+  const room = <div style={{ height: SIGNING_ROOM }} />;
   return (
     <Flex justify="end">
       <section
         aria-labelledby={id}
-        style={{ marginTop: token.marginLG, maxWidth: '100%', breakInside: 'avoid' }}
+        style={{ marginTop: token.margin, maxWidth: '100%', breakInside: 'avoid' }}
       >
         {company.signing_city !== undefined && (
           <div>{text.signedAt(company.signing_city, formatLongDate(date))}</div>

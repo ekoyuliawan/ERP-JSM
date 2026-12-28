@@ -691,3 +691,76 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     expect(deductBox(deposit.number)).not.toBeChecked();
   });
 });
+
+describe('Form Tagihan Vendor: pesan atas isian yang diisi form', () => {
+  it('menghilangkan "Jatuh tempo wajib diisi" begitu Termin Vendor mengisinya', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await retype(user, dateInput(text.billDateLabel), '10/3/2026');
+    await user.click(dateInput(text.dueDateLabel));
+    await user.tab();
+    expect(await screen.findByText(text.dueDateRequired)).toBeInTheDocument();
+
+    const [vendor] = formOptions.vendors;
+    if (vendor === undefined) {
+      throw new Error('no vendor offered');
+    }
+    await chooseVendor(user, vendor);
+
+    expect(dateInput(text.dueDateLabel)).not.toHaveValue('');
+    await waitFor(() => {
+      expect(screen.queryByText(text.dueDateRequired)).not.toBeInTheDocument();
+    });
+  });
+
+  it('menghilangkan pesan atas PPN yang salah ketik begitu Kode Pajak lain menghitungnya lagi', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const [vendor] = formOptions.vendors;
+    if (vendor === undefined) {
+      throw new Error('no vendor offered');
+    }
+    await chooseVendor(user, vendor);
+    await fillLine(user, '10000000', ppn12);
+    await retype(user, field(text.ppnLabel), '1,234');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.taxCodeLabel, 1),
+      shared.refLabel(pph23Only.code, pph23Only.name),
+    );
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.taxCodeLabel, 1),
+      shared.refLabel(ppn12.code, ppn12.name),
+    );
+
+    expect(field(text.ppnLabel)).toHaveValue('1.100.000,00');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+
+  it('menghilangkan pesan atas PPN yang salah ketik begitu Harga satuan berubah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '10000000', ppn12);
+    await retype(user, field(text.ppnLabel), '1,234');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await retype(user, field(text.unitPriceLabel), '20000000');
+
+    expect(field(text.ppnLabel)).toHaveValue('2.200.000,00');
+    await waitFor(() => {
+      expect(field(text.ppnLabel)).not.toHaveAttribute('aria-invalid', 'true');
+    });
+  });
+});

@@ -33,7 +33,7 @@ import type {
   VendorPaymentInput,
 } from '../lib/api/client';
 import { formatDate, isDate, today } from '../lib/dates';
-import { lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
+import { emptyLines, fillValue, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -129,7 +129,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
 
 /** Fills the lines with the bills the Vendor has open on the date, in due-date order. */
 function LoadOpenBills({ form, currency, onLinesReplaced }: PartProps) {
-  const { control, setValue } = form;
+  const { control } = form;
   const vendorId = useWatch({ control, name: 'vendor_id' });
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenBills(vendorId, date);
@@ -143,7 +143,7 @@ function LoadOpenBills({ form, currency, onLinesReplaced }: PartProps) {
       emptyText={text.noOpenBills}
       onLoad={(bills) => {
         const lines = bills.map((bill) => billLine(bill, currency.minor_unit));
-        setValue('lines', lines, { shouldDirty: true });
+        fillValue(form, 'lines', lines);
         onLinesReplaced();
       }}
     >
@@ -154,7 +154,7 @@ function LoadOpenBills({ form, currency, onLinesReplaced }: PartProps) {
 
 function DocumentHeader(props: PartProps) {
   const { form, options, idPrefix, onLinesReplaced } = props;
-  const { control, setValue } = form;
+  const { control } = form;
   return (
     <>
       <HeaderFields>
@@ -170,7 +170,7 @@ function DocumentHeader(props: PartProps) {
             offered={options.vendors}
             onChosen={() => {
               // Another Vendor's bills are no use here: the lines start over.
-              setValue('lines', [], { shouldDirty: true });
+              emptyLines(form);
               onLinesReplaced();
             }}
           />
@@ -259,8 +259,8 @@ function BillCell(props: LineCellProps) {
           setValue(linePath(index, 'bill_kind'), made.bill_kind);
           setValue(linePath(index, 'number'), made.number);
           setValue(linePath(index, 'due_date'), made.due_date);
-          setValue(linePath(index, 'cash'), made.cash);
-          setValue(linePath(index, 'discount'), made.discount);
+          fillValue(form, linePath(index, 'cash'), made.cash);
+          fillValue(form, linePath(index, 'discount'), made.discount);
         }
       }}
       shown={line.number}

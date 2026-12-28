@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -28,7 +29,7 @@ func taxNoteGaps(tax CreditNoteInvoiceTax, buyerNoteNumber *string, buyerNoteDat
 	case buyerNoteNumber == nil || buyerNoteDate == nil:
 		gaps = append(gaps, gap("buyer_note_number", "nomor dan tanggal nota pembatalan dari pembeli belum diisi"))
 	case !buyerNoteDate.Equal(documentDate):
-		gaps = append(gaps, gap("document_date", fmt.Sprintf("tanggal Nota Kredit harus sama dengan tanggal nota pembatalan pembeli, yaitu %s", buyerNoteDate.Format(time.DateOnly))))
+		gaps = append(gaps, gap("document_date", fmt.Sprintf("tanggal Nota Kredit harus sama dengan tanggal nota pembatalan pembeli, yaitu %s", core.FormatDate(*buyerNoteDate))))
 	}
 	return gaps
 }

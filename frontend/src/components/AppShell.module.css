@@ -23,8 +23,7 @@
 }
 
 .mark {
-  height: var(--ant-control-height-sm);
-  color: var(--ant-color-brand-mark);
+  color: var(--ant-color-frame-accent);
 }
 
 .tools {
@@ -100,9 +99,8 @@
   background: transparent;
   border: 0;
   border-radius: var(--ant-border-radius);
-  color: var(--ant-color-text);
+  color: var(--ant-color-text-secondary);
   font: inherit;
-  font-weight: var(--ant-font-weight-tab);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -120,18 +118,6 @@
 
 /* Brass marks the module and page open now. */
 .menu .tab[aria-current] {
-  background: var(--ant-color-icon-tile);
-  color: var(--ant-color-frame-accent);
-}
-
-/* Only where the names of every module leave room for it, and behind the button of the drawer. */
-.menu > .module .tabIcon,
-.menu > .tab .tabIcon {
-  display: none;
-}
-
-.pageIcon {
-  flex: none;
   color: var(--ant-color-frame-accent);
 }
 
@@ -147,7 +133,7 @@
   z-index: var(--ant-z-index-popup-base);
   width: max-content;
   margin-top: var(--ant-margin-xxs);
-  padding: var(--ant-padding-md);
+  padding: var(--ant-padding);
   background: var(--ant-color-bg-elevated);
   border-radius: var(--ant-border-radius-lg);
   box-shadow: var(--ant-box-shadow-secondary);
@@ -195,12 +181,9 @@
 }
 
 .pages .page {
-  display: flex;
   flex: 1;
-  align-items: center;
-  gap: var(--ant-margin-sm);
-  padding: var(--ant-padding-xs);
-  border-radius: var(--ant-border-radius);
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  border-radius: var(--ant-border-radius-sm);
   color: var(--ant-color-text);
   white-space: nowrap;
 }
@@ -238,6 +221,11 @@
   outline: none;
 }
 
+/* A page on Page lays its content straight on paper, to the edges of the window. */
+.content:has([data-sheet]) {
+  background: var(--ant-color-bg-container);
+}
+
 /* A form's bar stands at the foot of the window (FormBar), so nothing is kept below it. */
 .content:has([data-stage]) {
   display: flex;
@@ -246,15 +234,7 @@
 }
 
 /* The search is written out, as wide as its field, only where the menu leaves room for it. */
-@media (min-width: 1320px) {
-  .menu > .module .tabIcon,
-  .menu > .tab .tabIcon {
-    display: block;
-    margin-inline-end: var(--ant-margin-xxs);
-  }
-}
-
-@media (min-width: 1536px) {
+@media (min-width: 1360px) {
   .tools .search {
     width: var(--ant-search-width);
     justify-content: flex-start;
@@ -265,24 +245,14 @@
   }
 }
 
-@media (min-width: 1536px) {
+@media (min-width: 1200px) {
   .menu .tab {
     padding-inline: var(--ant-padding-sm);
   }
-}
 
-@media (min-width: 1200px) {
   .bar,
   .crumbs,
   .content {
     padding-inline: var(--ant-page-padding);
-  }
-}
-
-/* Every module still stands in one row with the search. */
-@media (min-width: 1024px) and (max-width: 1199.98px) {
-  .menu > .tab,
-  .menu > .module > .tab {
-    padding-inline: var(--ant-padding-xxs);
   }
 }

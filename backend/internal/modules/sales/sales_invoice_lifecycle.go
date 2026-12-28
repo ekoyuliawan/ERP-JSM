@@ -207,6 +207,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	// The journal of an invoice without lines or total cannot balance; that is said once here
 	// rather than again as JOURNAL_UNBALANCED.
+	var deducted deductedDeposits
+	if !c.doc.deposit {
+		var refused []finance.PostingViolation
+		if deducted, refused, err = c.checkDeposits(ctx, q, header, currency); err != nil {
+			return finance.DocumentCheck{}, err
+		}
+		violations = append(violations, refused...)
+	}
 	incomplete := false
 	switch {
 	case len(lines) == 0:
@@ -219,8 +227,18 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		violations = append(violations, finance.PostingViolation{Field: "total", Message: "Total faktur harus lebih dari 0"})
 		incomplete = true
 	}
+	// A deducted deposit not posted keeps no Account, and more deducted than the invoice bills leaves no
+	// receivable: either way the journal cannot balance, which is refused above.
+	for _, l := range deducted.lines {
+		if l.account == nil {
+			incomplete = true
+		}
+	}
+	if totals.Total.Sub(deducted.total).Sub(deducted.ppn).IsNegative() {
+		incomplete = true
+	}
 	check := finance.DocumentCheck{
-		Journal:           invoiceJournal(c.doc, header, lines, totals),
+		Journal:           invoiceJournal(c.doc, header, lines, totals, deducted),
 		Violations:        append(violations, inactive...),
 		JournalIncomplete: incomplete,
 		// Read on post only, where the submit froze the Customer.
@@ -228,10 +246,19 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			return fmt.Sprintf("%s %s - %s", c.doc.label, number, db.TextOf(header.BilledName))
 		},
 	}
-	if c.doc.deposit && stage == finance.CheckPost {
-		check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+	// A submit keeps the shares as they are now; a post works them out again under the locks and keeps them
+	// with the journal it writes. A rejected submit rolls them back with tx.
+	if stage == finance.CheckSubmit {
+		if err := deducted.write(ctx, q, id); err != nil {
+			return finance.DocumentCheck{}, err
+		}
+		return check, nil
+	}
+	check.AfterPost = func(ctx context.Context, tx pgx.Tx, _ finance.PostedDocument) error {
+		if c.doc.deposit {
 			return c.keepDepositAccount(ctx, tx, id)
 		}
+		return deducted.write(ctx, c.q.WithTx(tx), id)
 	}
 	return check, nil
 }
@@ -362,16 +389,30 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 }
 
 // invoiceJournal is the Journal Entry the document posts (spec #54): Debit Piutang Usaha by the
-// Total, Kredit each line's Revenue Account by its amount when above zero (of a Uang Muka Pelanggan,
-// Kredit Uang Muka Penjualan by its Nominal), and Kredit PPN Keluaran by the total PPN when above zero. Piutang Usaha and PPN Keluaran are named by their
-// Account Mapping, which the Posting Engine resolves, or reports as missing on
+// Total less what is deducted of Uang Muka Pelanggan (none when that is all of it), Debit each deposit's
+// Uang Muka Penjualan Account by its value and PPN Keluaran by the deducted PPN, Kredit each line's
+// Revenue Account by its amount when above zero (of a Uang Muka Pelanggan, Kredit Uang Muka Penjualan
+// by its Nominal), and Kredit PPN Keluaran by the total PPN when above zero. Piutang Usaha and PPN
+// Keluaran are named by their Account Mapping, which the Posting Engine resolves, or reports as missing on
 // account_mappings.<code>.
-func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals) finance.JournalRequest {
-	j := finance.JournalRequest{
-		Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
-		Lines: []finance.JournalRequestLine{{
-			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: totals.Total, Memo: db.TextOf(header.CustomerReference),
-		}},
+func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals, deducted deductedDeposits) finance.JournalRequest {
+	j := finance.JournalRequest{Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
+	// Without a deposit the line stays at a total of zero, so that an unmapped Piutang Usaha is still reported.
+	if net := totals.Total.Sub(deducted.total).Sub(deducted.ppn); len(deducted.lines) == 0 || net.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{
+			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: net, Memo: db.TextOf(header.CustomerReference),
+		})
+	}
+	for i, l := range deducted.lines {
+		if l.account != nil {
+			j.Lines = append(j.Lines, finance.JournalRequestLine{
+				AccountID: *l.account, Side: finance.JournalSideDebit, AmountTx: l.Amount, Memo: l.Number,
+				Fields: finance.JournalLineFields{Account: depositField(i, "customer_deposit_id")},
+			})
+		}
+	}
+	if deducted.ppn.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: deducted.ppn})
 	}
 	for i, l := range lines {
 		if !postsAmount(l) {

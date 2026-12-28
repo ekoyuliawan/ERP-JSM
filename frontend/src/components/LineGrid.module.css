@@ -3,7 +3,6 @@
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
-  font-size: var(--ant-line-font-size);
 }
 
 /* The names of the columns stay at the top of the window while the lines scroll under them. */
@@ -13,9 +12,9 @@
   z-index: 1;
   padding: var(--ant-padding-xs) var(--ant-padding-xs);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border);
-  background: var(--ant-color-head-tint);
-  color: var(--ant-color-text);
-  font-weight: var(--ant-font-weight-strong);
+  background: var(--ant-color-bg-container);
+  color: var(--ant-color-text-secondary);
+  font-weight: inherit;
   text-align: start;
   /* A name longer than its column takes a second line, above the others' first. */
   vertical-align: bottom;
@@ -29,16 +28,6 @@
 
 .grid [data-align='end'] {
   text-align: end;
-}
-
-/* A rule between the cells shows where each isian is, and hovering one that it can be filled in.
-   Drawn as a shadow, it takes nothing from a column as wide as its amount. */
-.cell {
-  box-shadow: inset var(--ant-line-width) 0 0 var(--ant-color-border-secondary);
-}
-
-.cell:hover:has(input, textarea) {
-  background: var(--ant-control-item-bg-hover);
 }
 
 /* The cell stands for its isian, which has no box of its own. */
@@ -69,10 +58,9 @@
 .grid td output {
   display: block;
   overflow: hidden;
-  min-height: var(--ant-line-control-height);
+  min-height: var(--ant-control-height);
   padding: 0 var(--ant-padding-xs);
-  font-size: var(--ant-line-font-size);
-  line-height: var(--ant-line-control-height);
+  line-height: var(--ant-control-height);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -95,10 +83,10 @@
 }
 
 /* The number of the line and its Hapus button, level with the isian. */
-.grid .number {
+.number {
   padding-inline: var(--ant-padding-xs);
   color: var(--ant-color-text-secondary);
-  line-height: var(--ant-line-control-height);
+  line-height: var(--ant-control-height);
 }
 
 .remove {
@@ -115,7 +103,7 @@
 }
 
 .removeColumn {
-  width: var(--ant-line-control-height);
+  width: var(--ant-control-height);
 }
 
 .figureColumn {

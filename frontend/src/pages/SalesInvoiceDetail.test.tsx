@@ -79,7 +79,7 @@ describe('Kepala detail Faktur Penjualan', () => {
     expect(figure(text.dueDateLabel)).toHaveTextContent(formatDate('2026-04-09'));
     expect(figure(text.dueDateLabel)).toHaveTextContent(text.dueIn(20));
     expect(figure(text.taxInvoiceColumn)).toHaveTextContent(text.taxInvoiceMissing);
-    expect(figure(text.totalLabel)).not.toBeInTheDocument();
+    expect(figure(text.totalLabel)).toBeNull();
   });
 
   it('menulis bagian yang dilunasi di bawah 1% sebagai kurang dari 1%, bukan 0%', async () => {
@@ -270,5 +270,79 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
     expect(
       aside.getByRole('link', { name: 'PP/BCA/2026/03/0001' }).closest('li'),
     ).toHaveTextContent('PP/BCA/2026/03/000131 Mar 2026100.000,00');
+  });
+});
+
+const depositId = '0190f1d2-0000-7000-8000-00000000c401';
+/** 6.000.000 of a Uang Muka off the 13.320.000, with its PPN. */
+const deducted: Partial<SalesInvoice> = {
+  deposits: [
+    {
+      customer_deposit_id: depositId,
+      number: 'UMP/2026/03/0001',
+      amount: '6000000',
+      ppn_amount: '660000',
+      pph23_amount: '120000',
+    },
+  ],
+  total_deposit: '6000000',
+  total_deposit_ppn: '660000',
+  net_total: '6660000',
+};
+
+describe('Uang muka di Detail Faktur Penjualan', () => {
+  it('menampilkan uang muka yang dipotong, ringkasannya, dan Tagihan bersih', async () => {
+    await openDetail(salesInvoice.draft(deducted));
+
+    expect(figure(text.netTotalLabel)).toHaveTextContent('6.660.000,00');
+    expect(figure(text.totalLabel)).toBeNull();
+    expect(screen.getByRole('link', { name: 'UMP/2026/03/0001' })).toHaveAttribute(
+      'href',
+      `/sales/deposits/${depositId}`,
+    );
+    expect(screen.getByLabelText(text.totalDepositLabel)).toHaveTextContent('6.000.000,00');
+    expect(screen.getByLabelText(text.totalDepositPpnLabel)).toHaveTextContent('660.000,00');
+    // The head's figure is named by it too; this one is the row under the sheet's Total.
+    expect(
+      document.querySelector('output[aria-labelledby="sales-invoice-net-total"]'),
+    ).toHaveTextContent('6.660.000,00');
+    expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+  });
+
+  it('memperingatkan sebelum Ajukan bila uang muka Pelanggan belum dipotong', async () => {
+    server.use(
+      http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
+        response(200).json({
+          items: [
+            {
+              id: depositId,
+              number: 'UMP/2026/03/0001',
+              description: 'Uang muka',
+              invoice_date: '2026-03-01',
+              amount: '6000000',
+              ppn_amount: '660000',
+              pph23_amount: '120000',
+              remaining: '6000000',
+              remaining_ppn: '660000',
+              remaining_pph23: '120000',
+              paid_on: '2026-03-05',
+            },
+          ],
+        }),
+      ),
+    );
+    // openDetail registers its handler for one invoice after this one.
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
+        params.salesInvoiceId === 'open-deposits'
+          ? undefined
+          : response(200).json(salesInvoice.draft()),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+
+    expect(await screen.findByText(text.depositsUndeducted)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: cycle.submit })).toBeEnabled();
   });
 });

@@ -29,7 +29,8 @@ VALUES (@sales_invoice_id, @line_no, sqlc.narg(item_id), @description, sqlc.arg(
 -- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name, c.withholds_pph23 AS customer_withholds_pph23,
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
-       i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.version,
+       i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.total_deposit, i.total_deposit_ppn,
+       i.total_deposit_pph23, i.net_total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address,
@@ -100,7 +101,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        -- The same rule as tax_invoice_recorded = false below.
        (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
        -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
-       (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+       (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                             WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
        EXISTS (SELECT 1 FROM sls_invoice_reductions r
                WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
@@ -122,7 +123,7 @@ WHERE i.kind = @kind
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
   AND (sqlc.narg(settlement_status)::text IS NULL
        OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
-           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
            FROM sls_invoice_reductions r
@@ -149,7 +150,7 @@ WHERE i.kind = @kind
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
   AND (sqlc.narg(settlement_status)::text IS NULL
        OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
-           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
            FROM sls_invoice_reductions r

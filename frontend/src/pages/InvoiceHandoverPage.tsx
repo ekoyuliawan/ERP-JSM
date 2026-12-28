@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ClockCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ClockCounterClockwise';
 import { Link, getRouteApi } from '@tanstack/react-router';
 import { Button, Flex, Form, theme, Typography, type TableColumnsType } from 'antd';
 import { useState } from 'react';
@@ -47,7 +46,7 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
-import { salesInvoices } from '../lib/sourceDocuments';
+import { customerDeposits, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.invoiceHandovers;
 const route = getRouteApi('/shell/sales/invoice-handovers/$invoiceHandoverId');
@@ -187,7 +186,7 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
         }
         aside={<HandoverTrail handover={handover} />}
       >
-        <HandoverSheet handover={handover} linksInvoices={can(me, 'sales_invoice.read')} />
+        <HandoverSheet handover={handover} me={me} />
       </DocumentSheet>
       {dialog === 'receipt' && (
         <ReceiptDialog
@@ -218,7 +217,7 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
 function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
   const { created_by: createdBy, created_at: createdAt, receipt, cancellation } = handover;
   return (
-    <SideSection title={text.trailTitle} Icon={ClockCounterClockwiseIcon}>
+    <SideSection title={text.trailTitle}>
       <Typography.Paragraph>
         {text.createdBy(createdBy.name, formatDateTime(createdAt))}
       </Typography.Paragraph>
@@ -241,13 +240,7 @@ function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
   );
 }
 
-function HandoverSheet({
-  handover,
-  linksInvoices,
-}: {
-  handover: InvoiceHandover;
-  linksInvoices: boolean;
-}) {
+function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) {
   const minorUnit = handover.currency.minor_unit;
   const facts: SheetFact[] = [
     { label: text.handoverDateLabel, value: formatDate(handover.handover_date) },
@@ -281,7 +274,7 @@ function HandoverSheet({
       <SheetLines<InvoiceHandoverInvoice>
         rowKey="id"
         label={text.invoicesLabel}
-        columns={invoiceColumns(minorUnit, linksInvoices)}
+        columns={invoiceColumns(minorUnit, me)}
         dataSource={handover.invoices}
       />
       <SheetFoot>
@@ -302,17 +295,29 @@ function HandoverSheet({
   );
 }
 
-function invoiceColumns(
-  minorUnit: number,
-  linksInvoices: boolean,
-): TableColumnsType<InvoiceHandoverInvoice> {
+/** Where each kind of document opens, and the Permission to read it. */
+const handed = {
+  SALES_INVOICE: { document: salesInvoices, permission: 'sales_invoice.read' },
+  CUSTOMER_DEPOSIT: { document: customerDeposits, permission: 'customer_deposit.read' },
+} as const;
+
+function invoiceColumns(minorUnit: number, me: Me): TableColumnsType<InvoiceHandoverInvoice> {
   return [
+    {
+      title: text.kindColumn,
+      key: 'kind',
+      render: (_, { kind }) => text.kind[kind],
+    },
     {
       title: text.invoiceColumn,
       key: 'number',
-      render: (_, { id, number, status }) => (
+      render: (_, { id, kind, number, status }) => (
         <>
-          {linksInvoices ? <Link {...salesInvoices.routes.detail(id)}>{number}</Link> : number}
+          {can(me, handed[kind].permission) ? (
+            <Link {...handed[kind].document.routes.detail(id)}>{number}</Link>
+          ) : (
+            number
+          )}
           {status === 'VOIDED' && (
             <Typography.Text type="danger"> {text.voidedInvoice}</Typography.Text>
           )}

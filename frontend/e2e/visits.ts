@@ -271,6 +271,7 @@ const printed = [
   'creditNoteId',
   'cashReceiptId',
   'cashDisbursementId',
+  'customerDepositId',
 ];
 
 /** The printed documents a Kuitansi is also printed from, with what its answer must add. */
@@ -279,6 +280,12 @@ const receipted: Partial<Record<string, (document: object) => object>> = {
     const { total } = document as Schemas['SalesInvoice'];
     return {
       total_after_credit_notes: total,
+      settlement: { outstanding: total, status: 'UNPAID', payments: [], credit_notes: [] },
+    };
+  },
+  customerDepositId: (document) => {
+    const { total } = document as Schemas['CustomerDeposit'];
+    return {
       settlement: { outstanding: total, status: 'UNPAID', payments: [], credit_notes: [] },
     };
   },

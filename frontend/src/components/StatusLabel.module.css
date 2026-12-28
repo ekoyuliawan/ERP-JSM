@@ -2,35 +2,25 @@
   display: inline-flex;
   align-items: center;
   gap: var(--ant-margin-xxs);
-  padding: 0 var(--ant-padding-sm) 0 var(--ant-padding-xs);
-  border-radius: var(--ant-control-height);
-  background: var(--ant-color-status-draft-bg);
-  font-size: var(--ant-font-size-sm);
-  font-weight: var(--ant-font-weight-strong);
-  line-height: var(--ant-line-height);
   white-space: nowrap;
   /* Its icon would otherwise set the baseline and make the row taller than one line of text. */
-  vertical-align: middle;
+  vertical-align: top;
 }
 
 /* The values are the theme's, which gives the frame its own (theme.ts). */
 .draft {
-  background: var(--ant-color-status-draft-bg);
   color: var(--ant-color-status-draft);
 }
 
 .submitted {
-  background: var(--ant-color-status-submitted-bg);
   color: var(--ant-color-status-submitted);
 }
 
 .posted {
-  background: var(--ant-color-status-posted-bg);
   color: var(--ant-color-status-posted);
 }
 
 .voided {
-  background: var(--ant-color-status-voided-bg);
   color: var(--ant-color-status-voided);
 }
 
@@ -40,6 +30,5 @@
 }
 
 .info {
-  background: var(--ant-color-status-info-bg);
-  color: var(--ant-color-status-info);
+  color: var(--ant-color-info);
 }

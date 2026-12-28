@@ -38,13 +38,17 @@ type Service interface {
 	// run by one implementation (ADR 0023).
 	SalesInvoices() InvoiceDocuments
 	CustomerDeposits() InvoiceDocuments
+	// OpenCustomerDeposits are the POSTED Uang Muka Pelanggan of the Customer with something left for a
+	// Faktur Penjualan to deduct, by date.
+	OpenCustomerDeposits(ctx context.Context, customerID uuid.UUID) ([]OpenCustomerDeposit, error)
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)
-	// CreateInvoiceHandover records that the POSTED invoices draft names, all of its one Customer and
-	// in no other handover that is not cancelled, are handed over on its date, and numbers it
+	// CreateInvoiceHandover records that the POSTED invoices and deposits draft names, of a kind in
+	// kinds, all of its one Customer and in no other handover that is not cancelled, are handed over
+	// on its date, and numbers it
 	// TTF/{YYYY}/{MM}/{SEQ:4} by that date. A *core.ValidationError names every field refused.
-	CreateInvoiceHandover(ctx context.Context, by uuid.UUID, draft InvoiceHandoverDraft) (InvoiceHandover, error)
+	CreateInvoiceHandover(ctx context.Context, by uuid.UUID, kinds HandoverKinds, draft InvoiceHandoverDraft) (InvoiceHandover, error)
 	// InvoiceHandover reads one Invoice Handover with its invoices; ErrInvoiceHandoverNotFound if none.
 	InvoiceHandover(ctx context.Context, id uuid.UUID) (InvoiceHandover, error)
 	// InvoiceHandovers lists the Invoice Handovers matching filter, latest handover date first, one
@@ -57,9 +61,9 @@ type Service interface {
 	// CancelInvoiceHandover cancels a handover for reason, which frees its invoices for another,
 	// provided version is still current (ErrVersionConflict otherwise).
 	CancelInvoiceHandover(ctx context.Context, by uuid.UUID, id uuid.UUID, reason string, version int) (InvoiceHandover, error)
-	// InvoiceHandoverFormOptions lists what an Invoice Handover form may choose, with the invoices of
-	// customerID that no handover has when one is named.
-	InvoiceHandoverFormOptions(ctx context.Context, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error)
+	// InvoiceHandoverFormOptions lists what an Invoice Handover form may choose of the kinds given,
+	// with the documents of customerID that no handover has when one is named.
+	InvoiceHandoverFormOptions(ctx context.Context, kinds HandoverKinds, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error)
 	// InvoiceHandoverCustomers lists the Customers of every Invoice Handover, to filter their list by.
 	InvoiceHandoverCustomers(ctx context.Context) ([]CustomerRef, error)
 	// CreateOpeningReceivable saves draft as a new DRAFT Opening Receivable with a temporary

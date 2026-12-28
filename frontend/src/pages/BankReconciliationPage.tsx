@@ -1,6 +1,3 @@
-import { ScalesIcon } from '@phosphor-icons/react/dist/csr/Scales';
-import { SealCheckIcon } from '@phosphor-icons/react/dist/csr/SealCheck';
-import { FloppyDiskIcon } from '@phosphor-icons/react/dist/csr/FloppyDisk';
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Button, Checkbox, Input, type TableColumnsType, theme } from 'antd';
 import { useState } from 'react';
@@ -191,7 +188,6 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       />
       {editable && (
         <Button
-          icon={<FloppyDiskIcon aria-hidden />}
           disabled={!dirty}
           loading={change.isPending && change.variables.action === 'save'}
           onClick={() => {
@@ -206,7 +202,6 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       {isDraft && can(me, 'bank_reconciliation.post') && (
         <Button
           type="primary"
-          icon={<SealCheckIcon aria-hidden />}
           disabled={!balanced || change.isPending}
           loading={change.isPending && change.variables.action === 'complete'}
           onClick={complete}
@@ -261,7 +256,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   );
 
   const summary = (
-    <SideSection title={text.summaryTitle} Icon={ScalesIcon}>
+    <SideSection title={text.summaryTitle}>
       <FigureList
         figures={[
           { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },

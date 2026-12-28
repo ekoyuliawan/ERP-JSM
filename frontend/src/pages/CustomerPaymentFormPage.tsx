@@ -64,7 +64,7 @@ import {
   withheldTotal,
 } from '../lib/customerPaymentForm';
 import { formatDate, isDate, today } from '../lib/dates';
-import { lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
+import { emptyLines, fillValue, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -133,7 +133,7 @@ function FollowingCash({ form, currency }: PartProps) {
 
 /** Fills the lines with the invoices the Pelanggan has open on the date, in due-date order. */
 function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
-  const { control, getValues, setValue } = form;
+  const { control, getValues } = form;
   const customerId = useWatch({ control, name: 'customer_id' });
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenInvoices(customerId, date);
@@ -151,12 +151,10 @@ function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
           getValues('cash_received'),
           currency.minor_unit,
         );
-        setValue('lines', lines, { shouldDirty: true });
+        fillValue(form, 'lines', lines);
         onLinesReplaced();
         if (parseAmount(getValues('cash_received')) === null) {
-          setValue('cash_received', formatAmount(allocatedCash(lines), currency.minor_unit), {
-            shouldDirty: true,
-          });
+          fillValue(form, 'cash_received', formatAmount(allocatedCash(lines), currency.minor_unit));
         }
       }}
     >
@@ -167,7 +165,7 @@ function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
 
 function DocumentHeader(props: PartProps) {
   const { form, options, idPrefix, currency, onLinesReplaced } = props;
-  const { control, setValue } = form;
+  const { control } = form;
   return (
     <>
       <HeaderFields>
@@ -183,7 +181,7 @@ function DocumentHeader(props: PartProps) {
             offered={options.customers}
             onChosen={() => {
               // Another Pelanggan's invoices are no use here: the lines start over.
-              setValue('lines', [], { shouldDirty: true });
+              emptyLines(form);
               onLinesReplaced();
             }}
           />
@@ -284,8 +282,8 @@ function InvoiceCell(props: LineCellProps) {
           setValue(linePath(index, 'invoice_kind'), made.invoice_kind);
           setValue(linePath(index, 'number'), made.number);
           setValue(linePath(index, 'due_date'), made.due_date);
-          setValue(linePath(index, 'discount'), made.discount);
-          setValue(linePath(index, 'pph23_withheld'), made.pph23_withheld);
+          fillValue(form, linePath(index, 'discount'), made.discount);
+          fillValue(form, linePath(index, 'pph23_withheld'), made.pph23_withheld);
         }
       }}
       shown={line.number}

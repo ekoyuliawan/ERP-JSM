@@ -3,8 +3,6 @@ package procurement
 import (
 	"context"
 	"fmt"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -95,38 +93,12 @@ func takenBy(deductions []store.ListDepositDeductionsRow) map[uuid.UUID]depositT
 	return out
 }
 
-// depositShare is the PPN and PPh 23 that taking amount of the deposit takes with it: in proportion,
-// rounded to whole rupiah and never more than is left, the last deduction taking all that is left.
+// depositShare is the PPN and PPh 23 that taking amount of the deposit takes with it.
 func depositShare(d store.LockVendorDepositsRow, taken depositTaken, amount decimal.Decimal, currency finance.Currency) (ppn, pph23 decimal.Decimal) {
-	last := !amount.LessThan(d.Subtotal.Sub(taken.amount))
 	share := func(total, used decimal.Decimal) decimal.Decimal {
-		left := decimal.Max(total.Sub(used), decimal.Zero)
-		if last {
-			return left
-		}
-		return decimal.Min(total.Mul(amount).DivRound(d.Subtotal, currency.TaxDecimals()), left)
+		return finance.DepositShare(total, used, amount, d.Subtotal, taken.amount, currency.TaxDecimals())
 	}
 	return share(d.TotalPpn, taken.ppn), share(d.TotalPph23, taken.pph23)
-}
-
-// depositPaidOn is the date what reduces the deposit, taken in date order, reaches what it owes its Vendor.
-func depositPaidOn(netPayable decimal.Decimal, postingDate time.Time, reductions []finance.Reduction) *time.Time {
-	if !netPayable.IsPositive() {
-		return &postingDate
-	}
-	byDate := slices.SortedStableFunc(slices.Values(reductions), func(a, b finance.Reduction) int {
-		return a.Date.Compare(b.Date)
-	})
-	paid := decimal.Zero
-	for _, r := range byDate {
-		if r.VoidDate != nil {
-			continue
-		}
-		if paid = paid.Add(r.Amount); !paid.LessThan(netPayable) {
-			return &r.Date
-		}
-	}
-	return nil
 }
 
 // lockedDeposits locks the Uang Muka Vendor among ids, held until tx ends, and reads what the
@@ -293,14 +265,14 @@ func (c billChecker) checkDeposits(
 		violations []finance.PostingViolation
 		takes      []finance.PendingReduction
 		taken      = takenBy(deductions)
-		date       = header.PostingDate.Format(time.DateOnly)
+		date       = core.FormatDate(header.PostingDate)
 	)
 	for i, r := range rows {
 		d := deposits[r.VendorDepositID]
 		refuse := func(field, format string, args ...any) {
 			violations = append(violations, finance.PostingViolation{Field: depositField(i, field), Message: fmt.Sprintf(format, args...)})
 		}
-		paidOn := depositPaidOn(d.NetPayable, d.PostingDate, paid[d.ID])
+		paidOn := finance.DepositPaidOn(d.NetPayable, d.PostingDate, paid[d.ID])
 		switch {
 		case d.Status != string(finance.DocumentPosted):
 			refuse("vendor_deposit_id", "uang muka %s belum diposting atau sudah dibatalkan", d.Number)
@@ -308,12 +280,12 @@ func (c billChecker) checkDeposits(
 			refuse("vendor_deposit_id", "uang muka %s milik Vendor lain", d.Number)
 		case d.PostingDate.After(header.PostingDate):
 			refuse("vendor_deposit_id", "uang muka %s dibukukan %s, sesudah tanggal pembukuan %s",
-				d.Number, d.PostingDate.Format(time.DateOnly), date)
+				d.Number, core.FormatDate(d.PostingDate), date)
 		case paidOn == nil:
 			refuse("vendor_deposit_id", "uang muka %s belum lunas", d.Number)
 		case paidOn.After(header.PostingDate):
 			refuse("vendor_deposit_id", "uang muka %s baru lunas %s, sesudah tanggal pembukuan %s",
-				d.Number, paidOn.Format(time.DateOnly), date)
+				d.Number, core.FormatDate(*paidOn), date)
 		}
 		if left := d.Subtotal.Sub(taken[d.ID].amount); r.Amount.GreaterThan(left) {
 			refuse("amount", "melebihi sisa uang muka %s, yaitu %s", d.Number, left)
@@ -340,41 +312,18 @@ func (c billChecker) checkDeposits(
 }
 
 // depositUsedViolations refuses a Void, dated voidDate, of a payment or of a deposit among
-// deposits while a POSTED bill deducts it, or on a date before the Void of a bill that did: the
-// deduction would stand in the ledger on days the deposit was not paid for.
+// deposits while a POSTED bill deducts it (finance.DepositUsedRefusal).
 func depositUsedViolations(
 	deposits map[uuid.UUID]store.LockVendorDepositsRow, deductions []store.ListDepositDeductionsRow, voidDate time.Time,
 ) []finance.PostingViolation {
-	var used, bills, later []string
+	uses := make([]finance.DepositDeduction, 0, len(deductions))
 	for _, d := range deductions {
-		switch {
-		case d.VoidDate == nil:
-			used = append(used, deposits[d.VendorDepositID].Number)
-			bills = append(bills, d.Number)
-		case d.VoidDate.After(voidDate):
-			later = append(later, d.Number+" dibatalkan "+d.VoidDate.Format(time.DateOnly))
-		}
+		uses = append(uses, finance.DepositDeduction{Deposit: deposits[d.VendorDepositID].Number, Document: d.Number, VoidDate: d.VoidDate})
 	}
-	distinct := func(names []string) string {
-		slices.Sort(names)
-		return strings.Join(slices.Compact(names), ", ")
-	}
-	var violations []finance.PostingViolation
-	if len(bills) > 0 {
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingVendorDepositUsed, Field: "vendor_deposit",
-			Message: vendorDepositDocument.label + " " + distinct(used) + " sudah dipotong " + apBillDocument.label + " " +
-				distinct(bills) + "; void tagihannya lebih dulu",
-		})
-	}
-	if len(later) > 0 {
-		violations = append(violations, finance.PostingViolation{
-			Code: finance.PostingVendorDepositUsed, Field: "void_date",
-			Message: fmt.Sprintf("tanggal void %s lebih awal daripada void %s yang memotong uang muka (%s); pakai tanggal yang sama atau sesudahnya",
-				voidDate.Format(time.DateOnly), apBillDocument.label, distinct(later)),
-		})
-	}
-	return violations
+	return finance.DepositUsedRefusal{
+		Code: finance.PostingVendorDepositUsed, Field: "vendor_deposit",
+		Deposit: vendorDepositDocument.label, Document: apBillDocument.label, UndoFirst: "void tagihannya lebih dulu",
+	}.Violations(uses, voidDate)
 }
 
 // checkDepositPaymentVoid refuses to void a Pembayaran Vendor that paid a deposit a bill deducts.
@@ -449,7 +398,7 @@ func (s *service) OpenVendorDeposits(ctx context.Context, vendorID uuid.UUID) ([
 				ID: r.ID, Number: r.Number, VendorBillNumber: r.VendorBillNumber, Description: r.Description,
 				PostingDate: r.PostingDate, Amount: r.Subtotal, PPNAmount: r.TotalPpn, PPh23Amount: r.TotalPph23,
 				Remaining: r.Subtotal.Sub(t.amount), RemainingPPN: r.TotalPpn.Sub(t.ppn), RemainingPPh23: r.TotalPph23.Sub(t.pph23),
-				PaidOn: depositPaidOn(r.NetPayable, r.PostingDate, paid[r.ID]),
+				PaidOn: finance.DepositPaidOn(r.NetPayable, r.PostingDate, paid[r.ID]),
 			})
 		}
 		return nil

@@ -270,7 +270,7 @@ func billViolation(i int, a store.ListVendorPaymentAllocationsRow, bill openBill
 		return finance.PostingViolation{
 			Field: at("bill_id"),
 			Message: fmt.Sprintf("tagihan %s dibukukan %s, sesudah tanggal pembayaran %s",
-				bill.name, bill.bookedOn.Format(time.DateOnly), header.DocumentDate.Format(time.DateOnly)),
+				bill.name, core.FormatDate(bill.bookedOn), core.FormatDate(header.DocumentDate)),
 		}, true
 	case a.Settled.GreaterThan(bill.outstanding):
 		return finance.PostingViolation{

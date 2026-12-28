@@ -1,4 +1,4 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -16,6 +16,7 @@ import {
 } from '../components/InvoiceHandoverOfInvoice';
 import type { LinkAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
+import { RowsTitle } from '../components/RowsTitle';
 import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetHead } from '../components/SheetHead';
 import {
@@ -29,9 +30,10 @@ import {
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { UndeductedCustomerDeposits } from '../components/UndeductedDeposits';
 import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
-import type { SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
+import type { CustomerDepositDeduction, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { hasLeftToCancel } from '../lib/creditNoteForm';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
@@ -40,7 +42,13 @@ import { messages } from '../lib/messages';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
-import { creditNotes, customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
+import {
+  creditNotes,
+  customerDeposits,
+  customerPayments,
+  isPrintable,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
 const shared = messages.documentForm;
@@ -72,6 +80,7 @@ export function SalesInvoicePage() {
         sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
         related: (invoice) => (
           <>
+            <UndeductedCustomerDeposits invoice={invoice} />
             {invoice.settlement !== undefined && (
               <SettlementRelated
                 settlement={invoice.settlement}
@@ -185,11 +194,11 @@ function invoiceFigures(invoice: SalesInvoice): KeyFigures {
   const lead: KeyFigure =
     settlement === undefined
       ? {
-          label: text.totalLabel,
+          label: invoice.deposits.length === 0 ? text.totalLabel : text.netTotalLabel,
           lead: true,
           value: (
             <Amount
-              shown={formatAmount(invoice.total, minorUnit)}
+              shown={formatAmount(invoice.net_total, minorUnit)}
               struck={invoice.status === 'VOIDED'}
             />
           ),
@@ -198,7 +207,9 @@ function invoiceFigures(invoice: SalesInvoice): KeyFigures {
           label: settlementText.outstandingLabel,
           lead: true,
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
-          note: <PaidShare settlement={settlement} total={invoice.total} minorUnit={minorUnit} />,
+          note: (
+            <PaidShare settlement={settlement} total={invoice.net_total} minorUnit={minorUnit} />
+          ),
         };
   const due = billDueFigure(text, invoice.due_date, settlement);
   const faktur = taxInvoiceFigure(
@@ -253,6 +264,18 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         )}
         dataSource={invoice.lines}
       />
+      {invoice.deposits.length > 0 && (
+        <>
+          <RowsTitle>{text.depositsTitle}</RowsTitle>
+          <SheetLines<CustomerDepositDeduction>
+            rowKey="customer_deposit_id"
+            label={text.depositsTitle}
+            anchored={false}
+            columns={depositColumns(invoice.currency.minor_unit)}
+            dataSource={invoice.deposits}
+          />
+        </>
+      )}
       <SheetFoot>
         <SheetNotes label={text.notesLabel} notes={invoice.notes} />
         <DocumentTotals
@@ -267,6 +290,25 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
               amount: invoice.total,
               final: true,
             },
+            ...(invoice.deposits.length === 0
+              ? []
+              : [
+                  {
+                    id: 'sales-invoice-total-deposit',
+                    label: text.totalDepositLabel,
+                    amount: invoice.total_deposit,
+                  },
+                  {
+                    id: 'sales-invoice-total-deposit-ppn',
+                    label: text.totalDepositPpnLabel,
+                    amount: invoice.total_deposit_ppn,
+                  },
+                  {
+                    id: 'sales-invoice-net-total',
+                    label: text.netTotalLabel,
+                    amount: invoice.net_total,
+                  },
+                ]),
           ]}
         />
       </SheetFoot>
@@ -340,5 +382,33 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       render: (_, line) => money(line.amount),
     },
     ...cancelledColumn,
+  ];
+}
+
+function depositColumns(minorUnit: number): TableColumnsType<CustomerDepositDeduction> {
+  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  return [
+    {
+      title: text.depositNumberLabel,
+      key: 'number',
+      render: (_, deposit) => (
+        <Link {...customerDeposits.routes.detail(deposit.customer_deposit_id)}>
+          {deposit.number}
+        </Link>
+      ),
+    },
+    {
+      title: text.depositAmountLabel,
+      key: 'amount',
+      align: 'right',
+      render: (_, deposit) => money(deposit.amount),
+    },
+    {
+      title: text.depositPpnLabel,
+      key: 'ppn',
+      align: 'right',
+      fixed: 'end',
+      render: (_, deposit) => money(deposit.ppn_amount),
+    },
   ];
 }

@@ -1,0 +1,74 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { Table, type TableColumnsType, theme } from 'antd';
+
+import { PrintedBill } from '../components/PrintedBill';
+import { PrintedName } from '../components/PrintedPage';
+import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
+import type { CustomerDeposit, Me } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
+import { customerDeposits } from '../lib/sourceDocuments';
+
+const text = messages.customerDepositPrint;
+const shared = messages.salesInvoicePrint;
+const route = getRouteApi('/print/sales/deposits/$customerDepositId');
+
+export function CustomerDepositPrintPage() {
+  const { customerDepositId } = route.useParams();
+  return (
+    <PrintedSourceDocument document={customerDeposits} id={customerDepositId} text={text}>
+      {(deposit, company) => <PrintedDeposit deposit={deposit} company={company} />}
+    </PrintedSourceDocument>
+  );
+}
+
+function columns(minorUnit: number): TableColumnsType<CustomerDeposit> {
+  return [
+    {
+      title: text.descriptionLabel,
+      key: 'description',
+      render: (_, { description }) => <PrintedName>{description}</PrintedName>,
+    },
+    {
+      title: text.amountLabel,
+      key: 'amount',
+      align: 'right',
+      render: (_, { amount }) => formatAmount(amount, minorUnit),
+    },
+  ];
+}
+
+/** The Faktur Uang Muka as sent to the Customer: A4 portrait, from the posted deposit. */
+function PrintedDeposit({
+  deposit,
+  company,
+}: {
+  deposit: CustomerDeposit;
+  company: Me['company'];
+}) {
+  const { token } = theme.useToken();
+  return (
+    <PrintedBill
+      bill={deposit}
+      company={company}
+      title={text.title}
+      voidedLabel={text.voided}
+      totalsTitle={text.totalsTitle}
+      totals={[
+        { label: text.amountLabel, amount: deposit.amount },
+        { label: shared.totalDppLabel, amount: deposit.dpp_amount },
+        { label: shared.totalPpnLabel, amount: deposit.ppn_amount },
+        { label: shared.totalLabel, amount: deposit.total },
+      ]}
+      amountDue={deposit.total}
+    >
+      <Table<CustomerDeposit>
+        rowKey="id"
+        columns={columns(deposit.currency.minor_unit)}
+        dataSource={[deposit]}
+        pagination={false}
+        style={{ marginTop: token.margin }}
+      />
+    </PrintedBill>
+  );
+}

@@ -707,3 +707,22 @@ describe('Pembayaran Vendor dibuka dari Uang Muka Vendor', () => {
     expect(cashOf(1)).toHaveValue('10.900.000,00');
   });
 });
+
+describe('Form Pembayaran Vendor: pesan atas isian yang diisi form', () => {
+  it('menghilangkan "Tunai wajib diisi" begitu tagihan yang dipilih mengisinya', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenBills());
+    const user = await startPayment();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(cashOf(1));
+    await user.tab();
+    expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.billLabel, 1) }));
+    await user.click(await screen.findByTitle(new RegExp(older.number)));
+
+    expect(cashOf(1)).not.toHaveValue('');
+    await waitFor(() => {
+      expect(screen.queryByText(text.cashRequired)).not.toBeInTheDocument();
+    });
+  });
+});

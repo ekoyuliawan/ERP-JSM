@@ -124,7 +124,7 @@ func insufficientRefundViolation(amount, available decimal.Decimal, date time.Ti
 	return finance.PostingViolation{
 		Code:    finance.PostingCustomerCreditInsufficient,
 		Field:   "amount",
-		Message: fmt.Sprintf("Pengembalian %s melebihi Kredit Pelanggan tersedia %s pada tanggal %s", amount, available, date.Format(time.DateOnly)),
+		Message: fmt.Sprintf("Pengembalian %s melebihi Kredit Pelanggan tersedia %s pada tanggal %s", amount, available, core.FormatDate(date)),
 	}, true
 }
 

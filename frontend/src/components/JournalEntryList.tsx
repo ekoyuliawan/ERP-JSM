@@ -1,4 +1,3 @@
-import { NotebookIcon } from '@phosphor-icons/react/dist/csr/Notebook';
 import { Link } from '@tanstack/react-router';
 
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
@@ -42,7 +41,7 @@ function LedgerLink({ account, date }: { account: JournalEntryLine['account']; d
  */
 export function JournalEntryList({ title, help, entry, minorUnit }: JournalEntryListProps) {
   return (
-    <SideSection title={title} Icon={NotebookIcon}>
+    <SideSection title={title}>
       <p className={styles.help}>{help}</p>
       <ol className={styles.lines}>
         {entry.lines.map((line, index) => (

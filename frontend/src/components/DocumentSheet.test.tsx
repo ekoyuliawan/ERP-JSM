@@ -1,9 +1,3 @@
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from '@tanstack/react-router';
 import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -63,17 +57,6 @@ function sheet() {
   );
 }
 
-/** Opened at a page, whose icon stands beside the title. */
-async function renderSheet() {
-  const router = createRouter({
-    routeTree: createRootRoute({ component: sheet }),
-    history: createMemoryHistory({ initialEntries: ['/sales/invoices/1'] }),
-  });
-  const view = render(<RouterProvider router={router} />);
-  await screen.findByRole('banner');
-  return view;
-}
-
 const unobserved = window.ResizeObserver;
 
 afterEach(() => {
@@ -82,8 +65,8 @@ afterEach(() => {
 });
 
 describe('DocumentSheet', () => {
-  it('menaruh judul, status, pihak, angka kunci, dan aksi di kepala, isi di lembar, dan sisanya di samping', async () => {
-    await renderSheet();
+  it('menaruh judul, status, pihak, angka kunci, dan aksi di kepala, isi di lembar, dan sisanya di samping', () => {
+    render(sheet());
 
     const head = within(screen.getByRole('banner'));
     expect(
@@ -100,9 +83,9 @@ describe('DocumentSheet', () => {
     expect(head.queryByText('jejak')).not.toBeInTheDocument();
   });
 
-  it('memberi tahu isi setinggi apa kepala yang menempel, dan menggeser fokus ke bawahnya', async () => {
+  it('memberi tahu isi setinggi apa kepala yang menempel, dan menggeser fokus ke bawahnya', () => {
     const resize = resizing(200);
-    const { unmount } = await renderSheet();
+    const { unmount } = render(sheet());
     resize();
 
     expect(screen.getByText('offset 200')).toBeInTheDocument();
@@ -112,13 +95,13 @@ describe('DocumentSheet', () => {
     expect(document.documentElement.style.scrollPaddingTop).toBe('');
   });
 
-  it('tidak menempel di layar sempit, jadi tidak ada yang digeser', async () => {
+  it('tidak menempel di layar sempit, jadi tidak ada yang digeser', () => {
     const media = window.matchMedia.bind(window);
     vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
       Object.defineProperty(media(query), 'matches', { value: true }),
     );
     const resize = resizing(200);
-    await renderSheet();
+    render(sheet());
     resize();
 
     expect(screen.getByText('offset 0')).toBeInTheDocument();

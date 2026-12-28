@@ -77,7 +77,7 @@ func TestADocumentMatchedInACompletedReconciliationIsRefusedItsVoid(t *testing.T
 	if v.Code != finance.PostingDocumentReconciled || v.BankReconciliationID != matched.reconciliation.ID {
 		t.Errorf("violation %q about %s, want %s about reconciliation %s", v.Code, v.BankReconciliationID, finance.PostingDocumentReconciled, matched.reconciliation.ID)
 	}
-	for _, want := range []string{"Kas Kecil", "2026-03-31"} {
+	for _, want := range []string{"Kas Kecil", "31 Mar 2026"} {
 		if !strings.Contains(v.Message, want) {
 			t.Errorf("message %q, want it to name %q", v.Message, want)
 		}

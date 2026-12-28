@@ -1,4 +1,3 @@
-import { CalendarCheckIcon } from '@phosphor-icons/react/dist/csr/CalendarCheck';
 import { Typography } from 'antd';
 
 import type { PaymentTermRef } from '../lib/api/client';
@@ -29,7 +28,7 @@ export function PaymentTermPanel({
   note?: string | undefined;
 }) {
   return (
-    <SideSection title={text.termTitle} Icon={CalendarCheckIcon}>
+    <SideSection title={text.termTitle}>
       {term === undefined ? (
         <Typography.Text type="secondary">{missing}</Typography.Text>
       ) : (

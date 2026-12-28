@@ -472,7 +472,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Pelanggan yang punya faktur untuk diserahkan, dan faktur Pelanggan yang diminta */
+    /** Pelanggan yang punya faktur atau uang muka untuk diserahkan, dan milik Pelanggan yang diminta; hanya jenis yang boleh dibaca User */
     get: operations['getInvoiceHandoverFormOptions'];
     put?: never;
     post?: never;
@@ -1067,6 +1067,26 @@ export interface paths {
     };
     /** Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif) */
     get: operations['getSalesInvoiceFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/open-deposits': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
+     * @description Uang Muka Pelanggan POSTED milik Pelanggan itu yang Sisa uang mukanya lebih dari 0, menurut tanggalnya. Sisa uang muka adalah Nominal dikurangi yang dipotong Faktur Penjualan POSTED. Yang dapat dipotong hanya yang sudah lunas paling lambat tanggal faktur (`paid_on`).
+     */
+    get: operations['listOpenCustomerDeposits'];
     put?: never;
     post?: never;
     delete?: never;
@@ -2004,7 +2024,7 @@ export interface paths {
     put?: never;
     /**
      * Mem-void Penerimaan Pelanggan POSTED dengan Jurnal Pembalik
-     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti Potongnya sudah dikoreksi Nota Kredit POSTED, atau tanpa penerimaan ini Koreksi PPh 23 sebuah Nota Kredit atas faktur yang dilunasinya menjadi terlalu besar (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu. Alasan yang terakhir tidak berlaku bagi penerimaan yang memakai Kredit Pelanggan Nota Kredit itu, bila ia satu-satunya Nota Kredit POSTED yang mengoreksi PPh 23 faktur itu dan Bukti Potong pembetulannya belum dicatat: penerimaan itu di-void lebih dulu, lalu Nota Kreditnya. Void juga ditolak bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang diambilnya kembali ke sumbernya.
+     * @description Dalam satu transaksi: Posting Engine menulis Jurnal Pembalik bertanggal void yang menukar sisi setiap baris Entri Jurnal, lalu dokumen menjadi VOIDED dengan nomornya tetap dan faktur yang dilunasinya mendapat sisanya kembali. Void ditolak bila saldo Rekening Kas/Bank yang tidak boleh cerukan menjadi negatif (`CASH_BALANCE_NEGATIVE`) atau barisnya tercocokkan di Rekonsiliasi Bank Selesai (`DOCUMENT_RECONCILED`), selain aturan tanggal void seperti dokumen lain. Void ditolak `CUSTOMER_DEPOSIT_USED` selama uang muka yang dilunasinya dipotong Faktur Penjualan POSTED, atau bila tanggal void lebih awal daripada void faktur yang pernah memotongnya. Void juga ditolak bila ada Bukti Potong atas penerimaan ini yang RECEIVED (`WITHHOLDING_CERTIFICATE_RECEIVED`); Batalkan penerimaannya lebih dulu, atau bila Bukti Potongnya sudah dikoreksi Nota Kredit POSTED, atau tanpa penerimaan ini Koreksi PPh 23 sebuah Nota Kredit atas faktur yang dilunasinya menjadi terlalu besar (`WITHHOLDING_CERTIFICATE_CORRECTED`); void Nota Kredit itu lebih dulu. Alasan yang terakhir tidak berlaku bagi penerimaan yang memakai Kredit Pelanggan Nota Kredit itu, bila ia satu-satunya Nota Kredit POSTED yang mengoreksi PPh 23 faktur itu dan Bukti Potong pembetulannya belum dicatat: penerimaan itu di-void lebih dulu, lalu Nota Kreditnya. Void juga ditolak bila lebih bayarnya sudah dipakai Penerimaan Pelanggan POSTED lain (`CUSTOMER_CREDIT_USED`); void penerimaan pemakai lebih dulu. Bukti Potong PENDING-nya dihapus dan Kredit dipakai yang diambilnya kembali ke sumbernya.
      */
     post: operations['voidCustomerPayment'];
     delete?: never;
@@ -3774,10 +3794,13 @@ export interface components {
       reason: string;
       version: number;
     };
-    /** @description Faktur Penjualan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan */
+    /** @enum {string} */
+    InvoiceHandoverDocumentKind: 'SALES_INVOICE' | 'CUSTOMER_DEPOSIT';
+    /** @description Faktur Penjualan atau Uang Muka Pelanggan sebagaimana dicantumkan di Tanda Terima; VOIDED bila di-Void sesudah diserahkan */
     InvoiceHandoverInvoice: {
       /** Format: uuid */
       id: string;
+      kind: components['schemas']['InvoiceHandoverDocumentKind'];
       number: string;
       status: components['schemas']['DocumentStatus'];
       /** Format: date */
@@ -5511,6 +5534,8 @@ export interface components {
       tax_invoice?: components['schemas']['TaxInvoice'];
       /** @description Sisa, status pelunasan, dan Penerimaan Pelanggan yang menerimanya; baru ada setelah POSTED */
       settlement?: components['schemas']['Settlement'];
+      /** @description Sisa uang muka dan faktur yang memotongnya; baru ada setelah POSTED */
+      balance?: components['schemas']['CustomerDepositBalance'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
@@ -5552,6 +5577,70 @@ export interface components {
       customer_reference?: string;
       notes?: string;
       lines: components['schemas']['SalesInvoiceLineInput'][];
+      /** @description Uang Muka Pelanggan yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0 */
+      deposits?: components['schemas']['CustomerDepositDeductionInput'][];
+    };
+    CustomerDepositDeductionInput: {
+      /**
+       * Format: uuid
+       * @description Uang Muka Pelanggan POSTED milik Pelanggan faktur ini
+       */
+      customer_deposit_id: string;
+      /** @description Nilai dipotong sebelum PPN; lebih dari 0 dan paling banyak Sisa uang muka */
+      amount: components['schemas']['Decimal4'];
+    };
+    /** @description Satu Uang Muka Pelanggan yang dipotong faktur, beserta PPN dan perkiraan PPh 23 sebandingnya */
+    CustomerDepositDeduction: {
+      /** Format: uuid */
+      customer_deposit_id: string;
+      /** @description Nomor Uang Muka Pelanggan */
+      number: string;
+      amount: components['schemas']['Decimal4'];
+      ppn_amount: components['schemas']['Decimal4'];
+      pph23_amount: components['schemas']['Decimal4'];
+    };
+    /** @description Uang Muka Pelanggan POSTED yang masih bersisa */
+    OpenCustomerDeposit: {
+      /** Format: uuid */
+      id: string;
+      number: string;
+      description: string;
+      /** Format: date */
+      invoice_date: string;
+      /** @description Nominal */
+      amount: components['schemas']['Decimal4'];
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 atas Nominal */
+      pph23_amount: components['schemas']['Decimal4'];
+      /** @description Sisa uang muka, sebelum PPN */
+      remaining: components['schemas']['Decimal4'];
+      /** @description PPN yang belum dipotong; dipakai pemotongan terakhir */
+      remaining_ppn: components['schemas']['Decimal4'];
+      remaining_pph23: components['schemas']['Decimal4'];
+      /**
+       * Format: date
+       * @description Tanggal uang muka menjadi lunas; kosong bila belum lunas
+       */
+      paid_on?: string;
+    };
+    OpenCustomerDepositPage: {
+      items: components['schemas']['OpenCustomerDeposit'][];
+    };
+    /** @description Sisa uang muka dan Faktur Penjualan POSTED yang memotongnya */
+    CustomerDepositBalance: {
+      /** @description Nominal dikurangi yang dipotong Faktur Penjualan POSTED */
+      remaining: components['schemas']['Decimal4'];
+      /** @description Menurut urutan posting */
+      uses: components['schemas']['CustomerDepositUse'][];
+    };
+    /** @description Pemotongan satu Faktur Penjualan atas uang muka */
+    CustomerDepositUse: {
+      /** Format: uuid */
+      sales_invoice_id: string;
+      number: string;
+      /** Format: date */
+      invoice_date: string;
+      amount: components['schemas']['Decimal4'];
     };
     UpdateSalesInvoiceRequest: components['schemas']['SalesInvoiceInput'] & {
       /** @description `version` dari Faktur Penjualan yang sedang diubah */
@@ -5685,12 +5774,20 @@ export interface components {
       total_ppn: components['schemas']['Decimal4'];
       /** @description Subtotal + Total PPN */
       total: components['schemas']['Decimal4'];
-      /** @description Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23. */
+      /** @description Uang Muka Pelanggan yang dipotong, urut baris */
+      deposits: components['schemas']['CustomerDepositDeduction'][];
+      /** @description Σ nilai uang muka yang dipotong, sebelum PPN */
+      total_deposit: components['schemas']['Decimal4'];
+      /** @description Σ PPN uang muka yang dipotong */
+      total_deposit_ppn: components['schemas']['Decimal4'];
+      /** @description Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya */
+      net_total: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris), dikurangi perkiraan PPh 23 uang muka yang dipotong. Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23. */
       estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
       tax_invoice?: components['schemas']['TaxInvoice'];
-      /** @description Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
+      /** @description Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
       total_after_credit_notes?: components['schemas']['Decimal4'];
       /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED */
       settlement?: components['schemas']['Settlement'];
@@ -6364,6 +6461,8 @@ export interface components {
       outstanding: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
       pph23_withheld_left: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung */
+      total_deposit_pph23: components['schemas']['Decimal4'];
       tax: components['schemas']['CreditNoteInvoiceTax'];
     };
     CreditNoteFilterOptions: {
@@ -7611,6 +7710,7 @@ export interface components {
       | 'CASH_BALANCE_NEGATIVE'
       | 'DOCUMENT_SETTLED'
       | 'VENDOR_DEPOSIT_USED'
+      | 'CUSTOMER_DEPOSIT_USED'
       | 'WITHHOLDING_CERTIFICATE_RECEIVED'
       | 'WITHHOLDING_CERTIFICATE_ISSUED'
       | 'CUSTOMER_CREDIT_INSUFFICIENT'
@@ -10144,6 +10244,31 @@ export interface operations {
           'application/json': components['schemas']['SalesInvoiceFormOptions'];
         };
       };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  listOpenCustomerDeposits: {
+    parameters: {
+      query: {
+        customer_id: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Uang muka Pelanggan itu yang masih bersisa */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['OpenCustomerDepositPage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
     };

@@ -174,13 +174,13 @@ test.describe('laporan', () => {
     });
   }
 
-  test('baris Pos yang bisa dibuka setinggi baris lain, 49px', async ({ page }) => {
+  test('baris Pos yang bisa dibuka setinggi baris lain, 44px', async ({ page }) => {
     await openReport(page, reportNamed('Laba Rugi'), 1200);
     const row = page.getByRole('row').filter({
       has: page.getByRole('button', { name: /administrasi 0$/ }),
     });
 
-    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 49)).toBeLessThanOrEqual(1);
+    expect(Math.abs(((await row.boundingBox())?.height ?? 0) - 44)).toBeLessThanOrEqual(1);
   });
 
   test('susunan Neraca terbaca: judul kelompok berhuruf judul, barisnya menjorok', async ({

@@ -7,11 +7,8 @@ import invalidFocus from './components/InvalidFocus.module.css';
 // The palette (#263). Content is ink on paper; the frame is the reverse, with brass for accent.
 const ink = '#211e1c';
 const muted = '#5f5952';
-// An example in an empty isian: lighter than what is filled in, and still 4.5:1 on paper.
-const example = '#746d66';
 const paper = '#ffffff';
 const rowTint = '#f7f6f4';
-const headTint = '#f3f1ee';
 const hairline = '#e2dfdb';
 const edge = '#8f8982';
 const teal = '#125b6b';
@@ -31,38 +28,32 @@ const fonts = {
 };
 
 const headings = {
-  fontWeightPageTitle: '620',
-  fontWeightSectionTitle: '640',
+  fontWeightPageTitle: '480',
+  fontWeightSectionTitle: '560',
   // Not AntD tokens: the figures a document is read for, the lead one larger (#263).
-  fontSizeFigure: 40,
-  fontSizeFigureMinor: 22,
-  fontWeightFigureMinor: '600',
+  fontSizeFigure: 32,
+  fontSizeFigureMinor: 19,
+  fontWeightFigureMinor: '500',
   letterSpacingTitle: '-0.012em',
-  fontSizeHeading4: 32,
+  fontSizeHeading4: 28,
   lineHeightHeading4: 1.25,
-  fontSizeHeading5: 20,
-  // Not an AntD token: a page's title in a window narrower than 1200px.
-  fontSizeTitleNarrow: 26,
+  fontSizeHeading5: 18,
 };
 
 const shape = {
-  fontSize: 16,
-  fontSizeSM: 14,
-  borderRadius: 8,
-  borderRadiusLG: 14,
-  borderRadiusSM: 6,
-  controlHeight: 42,
-  // Not AntD tokens: the square an icon stands in beside a title, and beside a row's words.
-  iconTileSize: 44,
-  iconTileSizeSmall: 34,
+  fontSize: 15,
+  borderRadius: 5,
+  borderRadiusLG: 6,
+  borderRadiusSM: 3,
+  controlHeight: 38,
   // Not an AntD token: the margin of a page at the widths it is designed for (AppShell, and
   // Page, which reaches back over it).
-  pagePadding: 32,
+  pagePadding: 40,
   // Not AntD tokens: how wide the column beside a document's sheet is, how thick the double
   // rule under a final total is, and how thick the bar of what is paid is.
-  sideColumnWidth: 312,
+  sideColumnWidth: 300,
   totalRuleWidth: 4,
-  meterHeight: 8,
+  meterHeight: 4,
   totalsWidth: 320,
   // Not AntD tokens: how wide a name or description may run in a list before it wraps, how wide
   // the search in the bar is, and how wide the filters of a list are, so they stand in one row.
@@ -73,11 +64,7 @@ const shape = {
   // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
   recapWidth: 360,
   lineNoteWidth: 88,
-  searchWidth: 240,
-  // Not AntD tokens: a line grid is denser than the page, its isian and what stands beside them
-  // (lineGridTheme).
-  lineFontSize: 15,
-  lineControlHeight: 38,
+  searchWidth: 270,
   // Not an AntD token: the column of a line's number in a line grid.
   lineNumberWidth: 44,
   // The columns of a document's line grid. An amount's holds 13 digits and the sen.
@@ -93,13 +80,13 @@ const shape = {
   wideDeductionColumnWidth: 128,
   unitColumnWidth: 64,
   dateColumnWidth: 160,
-  filterRefWidth: 160,
+  filterRefWidth: 200,
   filterAccountWidth: 280,
   filterStatusWidth: 120,
-  filterDateWidth: 116,
-  motionDurationFast: '120ms',
-  motionDurationMid: '180ms',
-  motionDurationSlow: '240ms',
+  filterDateWidth: 120,
+  motionDurationFast: '220ms',
+  motionDurationMid: '220ms',
+  motionDurationSlow: '220ms',
 };
 
 const primary = {
@@ -130,8 +117,6 @@ const frameSizes = { signInWidth: 380 };
 // Not an AntD token: what marks the page open now, the brand and the User. darkAlgorithm dims
 // colorLink, a seed, so it cannot say this.
 const frameAccent = { colorFrameAccent: brass };
-// Nor these: the red of the JSM logo, and how heavy the names of the menu are.
-const frameBrand = { colorBrandMark: '#e31b23', fontWeightTab: '500' };
 // Not an AntD token either: a figure that is wrong, such as a Selisih that is not 0.
 const frameAlert = { colorFrameError: frameError };
 
@@ -139,9 +124,7 @@ const frameAlert = { colorFrameError: frameError };
 export const filterPopupWidth = 320;
 
 /** Icons are Phosphor's, the size of the text beside them (#263). */
-export const iconDefaults = { size: 19, weight: 'regular' } as const;
-/** An icon that stands for a page or a kind of record: two tones, so it reads as a picture. */
-export const pictureWeight = 'duotone';
+export const iconDefaults = { size: 17, weight: 'regular' } as const;
 
 // Not AntD tokens: the colour of each Document Status, and of its icon where that is not the
 // colour of its words.
@@ -150,29 +133,7 @@ const statusColors = {
   colorStatusSubmitted: '#8a4b08',
   colorStatusPosted: '#2e6236',
   colorStatusVoided: muted,
-  colorStatusInfo: teal,
   colorStatusIcon: 'currentColor',
-  colorStatusDraftBg: '#eeecea',
-  colorStatusSubmittedBg: '#fbeeda',
-  colorStatusPostedBg: '#e8f1e8',
-  colorStatusVoidedBg: '#eeecea',
-  colorStatusInfoBg: tealWash,
-};
-// Not AntD tokens: how late an invoice is, from not yet due to the oldest.
-const ageColors = {
-  colorAge0: '#17697a',
-  colorAge1: '#b7791f',
-  colorAge2: '#b45309',
-  colorAge3: '#a3401c',
-  colorAge4: '#8f1d1d',
-};
-// Not AntD tokens: a card on the layout's colour, and the wash behind an icon on it.
-const cards = {
-  boxShadowCard: '0 1px 2px rgb(33 30 28 / 6%), 0 4px 16px rgb(33 30 28 / 4%)',
-  colorIconTile: tealWash,
-  colorIconTileText: teal,
-  // The head of a line grid, as a table's.
-  colorHeadTint: headTint,
 };
 // In the frame the words are the frame's text and the icon its accent.
 const frameStatusColors = {
@@ -180,15 +141,7 @@ const frameStatusColors = {
   colorStatusSubmitted: cream,
   colorStatusPosted: cream,
   colorStatusVoided: cream,
-  colorStatusInfo: cream,
   colorStatusIcon: brass,
-  colorStatusDraftBg: raised,
-  colorStatusSubmittedBg: raised,
-  colorStatusPostedBg: raised,
-  colorStatusVoidedBg: raised,
-  colorStatusInfoBg: raised,
-  colorIconTile: '#3a332b',
-  colorIconTileText: brass,
 };
 
 /** Paper, cards and tables: the content of every screen. */
@@ -201,8 +154,6 @@ export const contentTheme: ThemeConfig = {
     ...shape,
     ...primary,
     ...statusColors,
-    ...ageColors,
-    ...cards,
     colorPrimaryBorder: primary.colorPrimary,
     colorInfo: teal,
     colorInfoBg: tealWash,
@@ -220,7 +171,7 @@ export const contentTheme: ThemeConfig = {
     colorTextTertiary: muted,
     colorTextDescription: muted,
     colorTextQuaternary: muted,
-    colorTextPlaceholder: example,
+    colorTextPlaceholder: muted,
     colorFillTertiary: 'transparent',
     colorFillSecondary: hairline,
     colorBgLayout: '#f0efed',
@@ -242,27 +193,27 @@ export const contentTheme: ThemeConfig = {
       defaultActiveBorderColor: ink,
     },
     Table: {
-      headerBg: headTint,
-      headerColor: ink,
+      headerBg: paper,
+      headerColor: muted,
       headerSplitColor: 'transparent',
       headerBorderRadius: 0,
       rowHoverBg: rowTint,
       // AntD's own is so dark that a status colour on it cannot be read.
       rowSelectedHoverBg: tealWash,
-      // A row of one line of text is 49px with its rule, whatever the size of its table.
-      cellPaddingBlock: 12,
-      cellPaddingInline: 12,
-      cellPaddingBlockSM: 12,
-      cellPaddingInlineSM: 12,
+      // A row of one line of text is 44px, whatever the size of its table.
+      cellPaddingBlock: 10,
+      cellPaddingInline: 10,
+      cellPaddingBlockSM: 10,
+      cellPaddingInlineSM: 10,
       borderColor: hairline,
     },
     // The tags without a status colour, such as an inactive record's.
     Tag: { defaultBg: '#eeecea', defaultColor: muted },
-    Form: { labelFontSize: 15, labelColor: ink },
+    Form: { labelFontSize: 14, labelColor: muted },
     Select: { ...field, optionSelectedBg: tealWash, optionSelectedColor: ink },
     Input: field,
     DatePicker: field,
-    Alert: { borderRadiusLG: 8 },
+    Alert: { borderRadiusLG: 5 },
     Pagination: { itemActiveBg: tealWash },
   },
 };
@@ -292,7 +243,6 @@ export const frameTheme: ThemeConfig = {
     ...frameSizes,
     ...frameStatusColors,
     ...frameAccent,
-    ...frameBrand,
     ...frameAlert,
   },
   components: {
@@ -321,18 +271,12 @@ export const frameTheme: ThemeConfig = {
 
 /** A document's lines on its sheet: seven columns and more beside a column of 300px. */
 export const sheetLinesTheme: ThemeConfig = {
-  token: { fontSize: shape.lineFontSize },
   components: { Table: { cellPaddingInlineSM: 4 } },
 };
 
 /** A line grid: its isian stand in cells, with nothing kept below them for a message. */
 export const lineGridTheme: ThemeConfig = {
-  // As dense as the lines need, whatever the size of the page around them.
-  token: {
-    controlPaddingHorizontal: 8,
-    controlHeight: shape.lineControlHeight,
-    fontSize: shape.lineFontSize,
-  },
+  token: { controlPaddingHorizontal: 8 },
   components: {
     Form: { itemMarginBottom: 0 },
     Input: { paddingInline: 8 },
@@ -342,11 +286,7 @@ export const lineGridTheme: ThemeConfig = {
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */
 export const filterTheme: ThemeConfig = {
-  components: {
-    Form: { itemMarginBottom: 0, verticalLabelPadding: 0 },
-    // Two dates share one box, so each needs less room at its sides.
-    DatePicker: { paddingInline: 8 },
-  },
+  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: 0 } },
 };
 
 /**
@@ -355,13 +295,13 @@ export const filterTheme: ThemeConfig = {
  */
 export const instantTheme: ThemeConfig = { token: { motion: false, zIndexPopupBase: 1100 } };
 
-/** Marks a focused isian that is wrong, which its red box alone leaves alike (#324). */
+/** Marks a focused isian that is wrong, which the underlined look leaves alike (#324). */
 const invalidFocusConfig = { classNames: { root: invalidFocus.field ?? '' } };
 
 /** How the application is set up: the content theme, and the look AntD takes as a prop. */
 export const appearance: ConfigProviderProps = {
   theme: contentTheme,
-  variant: 'outlined',
+  variant: 'underlined',
   input: invalidFocusConfig,
   textArea: invalidFocusConfig,
   inputNumber: invalidFocusConfig,

@@ -5,14 +5,7 @@
   overflow-wrap: anywhere;
 }
 
-/* A narrow window gives a long one two lines sooner, so the columns after it stay in sight. */
-@media (max-width: 1439.98px) {
-  .text {
-    max-width: calc(var(--ant-list-text-width) * 0.7);
-  }
-}
-
-/* A list of documents that are owed has Sisa too, so its names give up room sooner. */
+/* A list of documents that are owed has Sisa too, so its names give up room on a narrow screen. */
 .owed .text {
-  max-width: min(var(--ant-list-text-width), 16vw);
+  max-width: min(var(--ant-list-text-width), 22vw);
 }

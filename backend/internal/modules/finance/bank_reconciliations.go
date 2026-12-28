@@ -27,8 +27,6 @@ const (
 	BankReconciliationCompleted BankReconciliationStatus = "COMPLETED"
 )
 
-const dateLayout = "2006-01-02"
-
 // maxStatementBalance is what NUMERIC(20,4) of statement_balance cannot hold: 16 integer digits.
 var maxStatementBalance = decimal.New(1, 16)
 
@@ -346,7 +344,7 @@ func (s *service) ReopenBankReconciliation(ctx context.Context, by uuid.UUID, id
 			return fmt.Errorf("read last completed reconciliation: %w", err)
 		}
 		if last.After(current.StatementDate) {
-			return reconciliationRefusal("status", "hanya rekonsiliasi Selesai terakhir rekening ini (tanggal "+last.Format(dateLayout)+") yang dapat dibuka kembali")
+			return reconciliationRefusal("status", "hanya rekonsiliasi Selesai terakhir rekening ini (tanggal "+core.FormatDate(last)+") yang dapat dibuka kembali")
 		}
 		hasDraft, err := q.HasReconciliationDraft(ctx, current.CashAccountID)
 		if err != nil {
@@ -436,7 +434,7 @@ func (s *service) statementOrderViolations(ctx context.Context, q *store.Queries
 		return nil, fmt.Errorf("read last completed reconciliation: %w", err)
 	}
 	if !date.After(last) {
-		return []core.FieldError{{Field: "statement_date", Message: "harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini (" + last.Format(dateLayout) + ")"}}, nil
+		return []core.FieldError{{Field: "statement_date", Message: "harus sesudah tanggal rekonsiliasi Selesai terakhir rekening ini (" + core.FormatDate(last) + ")"}}, nil
 	}
 	return nil, nil
 }
@@ -475,7 +473,7 @@ func (s *service) tickViolations(ctx context.Context, q *store.Queries, id, acco
 			fields = append(fields, core.FieldError{Field: field, Message: "bertanggal sesudah tanggal rekening koran"})
 		default:
 			if on, done := matchedOn[lineID]; done {
-				fields = append(fields, core.FieldError{Field: field, Message: "sudah tercocokkan di rekonsiliasi tanggal " + on.Format(dateLayout)})
+				fields = append(fields, core.FieldError{Field: field, Message: "sudah tercocokkan di rekonsiliasi tanggal " + core.FormatDate(on)})
 			}
 		}
 	}

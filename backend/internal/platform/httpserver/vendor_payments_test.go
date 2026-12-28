@@ -173,7 +173,7 @@ func TestAVendorPaymentSettlesPartAndManyAPBillsAndIsNumberedPerCashAccount(t *t
 		t.Errorf("open bills = %q, want %q (oldest due date first)", got, want)
 	}
 	if got, want := p.openBills(t, p.v, "2026-03-09"), "INV-2 4000000/4000000; "; got != want {
-		t.Errorf("open bills on 2026-03-09 = %q, want %q (nothing booked later)", got, want)
+		t.Errorf("open bills on 9 Mar 2026 = %q, want %q (nothing booked later)", got, want)
 	}
 
 	body := vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(sooner.ID, "3000000"), vendorAllocation(later.ID, "4000000"))
@@ -193,7 +193,7 @@ func TestAVendorPaymentSettlesPartAndManyAPBillsAndIsNumberedPerCashAccount(t *t
 	}
 	entry := posted.Trail.JournalEntry
 	if entry == nil || entry.EntryDate != "2026-03-31" || entry.SourceType != "VENDOR_PAYMENT" || entry.SourceNumber != *posted.Number {
-		t.Fatalf("journal = %+v, want a VENDOR_PAYMENT entry of 2026-03-31 naming the payment", entry)
+		t.Fatalf("journal = %+v, want a VENDOR_PAYMENT entry of 31 Mar 2026 naming the payment", entry)
 	}
 	wantLines := "2001 DEBIT IDR@1 7000000=7000000 - -; 1101 CREDIT IDR@1 7000000=7000000 - -; "
 	if got := entryLineSummary(entry.Lines); got != wantLines {
@@ -240,7 +240,7 @@ func TestAVendorPaymentRefusesWhatAnAPBillDoesNotOwe(t *testing.T) {
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(theirs.ID, "1"))),
 		"allocations.0.bill_id: tagihan "+valueOf(theirs.Number)+" milik Vendor lain")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-09", vendorAllocation(bill.ID, "1"))),
-		"allocations.0.bill_id: tagihan "+number+" dibukukan 2026-03-10, sesudah tanggal pembayaran 2026-03-09")
+		"allocations.0.bill_id: tagihan "+number+" dibukukan 10 Mar 2026, sesudah tanggal pembayaran 9 Mar 2026")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31", vendorAllocation(draftBill.ID, "1"))),
 		"allocations.0.bill_id: tagihan "+draftBill.DraftCode+" belum diposting atau sudah dibatalkan")
 	wantRefusal(t, p.refusedSubmit(t, vendorPaymentBody(p.v, p.bank, "2026-03-31")),
@@ -336,8 +336,8 @@ func TestAnAPBillSettledByAVendorPaymentIsVoidedOnlyAfterIt(t *testing.T) {
 	}
 
 	early := apBills.void(t, p.srv.URL, p.admin, bill.ID, bill.Version, "2026-03-22", "Salah input")
-	wantRefusal(t, early, "void_date: tanggal void Tagihan Vendor 2026-03-22 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
-		valueOf(first.Number)+" dibatalkan 2026-03-25); pakai tanggal yang sama atau sesudahnya")
+	wantRefusal(t, early, "void_date: tanggal void Tagihan Vendor 22 Mar 2026 lebih awal daripada void Pembayaran Vendor yang melunasinya ("+
+		valueOf(first.Number)+" dibatalkan 25 Mar 2026); pakai tanggal yang sama atau sesudahnya")
 	apBills.mustVoid(t, p.srv.URL, p.admin, bill.ID, bill.Version, "2026-03-25", "Salah input")
 }
 

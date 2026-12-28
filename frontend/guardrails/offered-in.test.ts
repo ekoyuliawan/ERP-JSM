@@ -68,7 +68,7 @@ const offeringQueries: Record<string, readonly QueryKey[]> = {
 };
 
 /** The entity whose saved records each ref describes. */
-const refOwners: Record<string, Entity> = {
+const refOwners: Record<string, Entity | Entity[]> = {
   AccountRef: 'accounts',
   CostCenterRef: 'costCenters',
   TaxCodeRef: 'taxCodes',
@@ -83,8 +83,8 @@ const refOwners: Record<string, Entity> = {
   InvoiceItem: 'items',
   // A Nota Kredit form offers the posted Faktur Penjualan that still owe.
   CancellableInvoice: 'salesInvoices',
-  // A Tanda Terima form offers the posted Faktur Penjualan of the Pelanggan.
-  InvoiceHandoverInvoice: 'salesInvoices',
+  // A Tanda Terima form offers the posted Faktur Penjualan, and Uang Muka, of the Pelanggan.
+  InvoiceHandoverInvoice: ['salesInvoices', 'customerDeposits'],
 };
 
 /** Refs inside options schemas that are values, not saved master records. */

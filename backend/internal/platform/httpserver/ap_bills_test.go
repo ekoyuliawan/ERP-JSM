@@ -360,6 +360,10 @@ func TestAnAPBillIsDatedInItsPostingPeriodNotTheBillDates(t *testing.T) {
 	if !slices.ContainsFunc(problem.fields, func(f string) bool { return f == "posting_date FISCAL_PERIOD_CLOSED" }) {
 		t.Errorf("a bill booked in the closed January: %+v, want posting_date refused", problem)
 	}
+	res := apBills.transition(t, w.srv.URL, w.admin, "submit", stuck.ID, stuck.Version)
+	if got, want := res.postingMessage(t, "posting_date"), "tanggal 28 Jan 2026 tidak berada di Periode Fiskal yang terbuka"; got != want {
+		t.Errorf("posting_date = %q, want %q", got, want)
+	}
 }
 
 func TestAnAPBillNumberIsTakenOnceItsBillIsSubmitted(t *testing.T) {

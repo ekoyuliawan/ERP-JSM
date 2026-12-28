@@ -1,25 +1,14 @@
 .section {
   min-width: 0;
-  padding: var(--ant-padding-lg);
-  background: var(--ant-color-bg-container);
-  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  border-radius: var(--ant-border-radius-lg);
-  box-shadow: var(--ant-box-shadow-card);
-}
-
-.name {
-  display: flex;
-  align-items: center;
-  gap: var(--ant-margin-sm);
 }
 
 .heading {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: center;
+  align-items: baseline;
   gap: var(--ant-margin-xs) var(--ant-margin);
-  margin-bottom: var(--ant-margin);
+  margin-bottom: var(--ant-margin-sm);
 }
 
 .title {
@@ -107,13 +96,6 @@ section.cash h2.cashTitle {
   display: flex;
   flex-direction: column;
   gap: var(--ant-margin-xxs);
-  padding: var(--ant-padding-sm) var(--ant-padding);
-  background: var(--ant-color-bg-container);
-  border-radius: var(--ant-border-radius);
-}
-
-.account:hover {
-  background: var(--ant-color-border-secondary);
 }
 
 .accountName {
@@ -167,48 +149,15 @@ section.cash h2.cashTitle {
   font-variant-numeric: tabular-nums;
 }
 
-.ages td.share {
-  min-width: var(--ant-line-number-width);
-  color: var(--ant-color-text-secondary);
-  text-align: end;
+.ages td.meter {
+  width: 30%;
+  padding-inline-start: var(--ant-padding);
 }
 
-/* The groups of an aging side by side, each as wide as its share. */
-.stack {
-  display: flex;
-  gap: var(--ant-line-width-bold);
+.bar {
+  display: block;
   height: var(--ant-meter-height);
-  margin-bottom: var(--ant-margin-sm);
-  overflow: hidden;
-  border-radius: var(--ant-meter-height);
-}
-
-.dot {
-  display: inline-block;
-  width: var(--ant-meter-height);
-  height: var(--ant-meter-height);
-  margin-inline-end: var(--ant-margin-xs);
-  border-radius: var(--ant-meter-height);
-}
-
-.section [data-age='0'] {
-  background: var(--ant-color-age-0);
-}
-
-.section [data-age='1'] {
-  background: var(--ant-color-age-1);
-}
-
-.section [data-age='2'] {
-  background: var(--ant-color-age-2);
-}
-
-.section [data-age='3'] {
-  background: var(--ant-color-age-3);
-}
-
-.section [data-age='4'] {
-  background: var(--ant-color-age-4);
+  background: var(--ant-color-primary);
 }
 
 .workGroup {
@@ -234,26 +183,12 @@ section.cash h2.cashTitle {
   padding: var(--ant-padding-xs) 0;
 }
 
-.taskIcon {
-  flex: none;
-  color: var(--ant-color-primary);
-}
-
 .count {
-  order: 1;
-  min-width: var(--ant-icon-tile-size-small);
-  padding-inline: var(--ant-padding-xs);
-  background: var(--ant-color-icon-tile);
-  border-radius: var(--ant-control-height);
-  color: var(--ant-color-icon-tile-text);
-  text-align: center;
+  min-width: var(--ant-line-number-width);
+  color: var(--ant-color-text);
+  font-size: var(--ant-font-size-figure-minor);
   font-weight: var(--ant-font-weight-strong);
   font-variant-numeric: tabular-nums;
-}
-
-.caret {
-  order: 2;
-  flex: none;
 }
 
 .what {
@@ -276,8 +211,7 @@ section.cash h2.cashTitle {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(var(--ant-totals-width), 1fr));
   align-items: start;
-  gap: var(--ant-margin-md);
-  margin-bottom: var(--ant-margin-lg);
+  gap: var(--ant-margin-xl);
 }
 
 .module {
@@ -292,9 +226,6 @@ section.cash h2.cashTitle {
   list-style: none;
 }
 
-.link {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ant-margin-xs);
-  padding: var(--ant-padding-xs) 0;
+.links li {
+  padding: var(--ant-padding-xxs) 0;
 }

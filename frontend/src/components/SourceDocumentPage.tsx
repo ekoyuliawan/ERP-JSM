@@ -1,8 +1,3 @@
-import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
-import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
-import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
-import { SealCheckIcon } from '@phosphor-icons/react/dist/csr/SealCheck';
-import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Alert, Button, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
@@ -282,7 +277,6 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const submitButton = actions.submittable && (
     <Button
       type="primary"
-      icon={<PaperPlaneTiltIcon aria-hidden />}
       loading={submit.isPending}
       onClick={() => {
         start();
@@ -301,7 +295,6 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       confirmLabel={text.confirmPost}
       cancelLabel={text.cancel}
       onConfirm={onPost}
-      icon={<SealCheckIcon aria-hidden />}
       type="primary"
     >
       {text.post}
@@ -309,7 +302,6 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   );
   const returnButton = actions.returnable && (
     <Button
-      icon={<ArrowUUpLeftIcon aria-hidden />}
       loading={returnToDraft.isPending}
       onClick={() => {
         start();
@@ -321,16 +313,13 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   );
   const editButtons = actions.editable && (
     <>
-      <ButtonLink {...document.routes.edit(current.id)} icon={<PencilSimpleIcon aria-hidden />}>
-        {text.edit}
-      </ButtonLink>
+      <ButtonLink {...document.routes.edit(current.id)}>{text.edit}</ButtonLink>
       <ConfirmButton
         title={text.deleteConfirm(current.draft_code)}
         description={text.deleteHelp}
         confirmLabel={text.confirmDelete}
         cancelLabel={text.cancel}
         onConfirm={onDelete}
-        icon={<TrashIcon aria-hidden />}
         danger
       >
         {text.delete}

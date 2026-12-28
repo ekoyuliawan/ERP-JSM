@@ -67,10 +67,16 @@ const serveOptions = (offered: SalesInvoiceFormOptions = formOptions) =>
   http.get('/api/v1/sales-invoices/form-options', ({ response }) => response(200).json(offered));
 
 function serveInvoice(current: SalesInvoice) {
-  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
-    response(200).json(current),
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
+    // The path also matches the open deposits, which another handler answers.
+    params.salesInvoiceId === 'open-deposits' ? undefined : response(200).json(current),
   );
 }
+
+// The Pelanggan copied from has no Uang Muka.
+const noDeposits = http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
+  response(200).json({ items: [] }),
+);
 
 const copyPath = (id: string) => `/sales/invoices/new?copy_of=${id}`;
 
@@ -89,6 +95,7 @@ const notice = () => screen.getByRole('region', { name: text.copiedFrom(december
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2027, 0, 5, 10, 0));
+  server.use(noDeposits);
 });
 
 afterEach(() => {
@@ -104,6 +111,8 @@ describe('Salin faktur', () => {
       serveInvoice(december),
       http.post('/api/v1/sales-invoices', async ({ request, response }) => {
         bodies.push(await request.json());
+        // The fixtures share one id: from here on it is the Draf just saved that is read.
+        server.use(serveInvoice(salesInvoice.draft()));
         return response(201).json(salesInvoice.draft());
       }),
     );
@@ -370,7 +379,10 @@ describe('Salin faktur', () => {
     server.use(
       signedInAs(admin),
       serveOptions(),
-      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) => {
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) => {
+        if (params.salesInvoiceId === 'open-deposits') {
+          return undefined;
+        }
         if (!failing) {
           return response(200).json(december);
         }

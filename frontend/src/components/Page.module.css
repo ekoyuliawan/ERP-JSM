@@ -7,13 +7,6 @@
   color: var(--ant-color-text);
 }
 
-.name {
-  display: flex;
-  align-items: center;
-  gap: var(--ant-margin-sm);
-  min-width: 0;
-}
-
 .title {
   margin: 0;
   min-width: 0;
@@ -29,15 +22,6 @@
   color: var(--ant-color-text);
 }
 
-/* The content of a list or a report, on one card. */
-.sheet {
-  padding: var(--ant-padding-lg);
-  background: var(--ant-color-bg-container);
-  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  border-radius: var(--ant-border-radius-lg);
-  box-shadow: var(--ant-box-shadow-card);
-}
-
 .stage {
   flex: 1;
   display: flex;
@@ -48,19 +32,6 @@
 .emptyIcon {
   font-size: var(--ant-font-size-heading-4);
   color: var(--ant-color-text-secondary);
-}
-
-@media (max-width: 1199.98px) {
-  .title {
-    font-size: var(--ant-font-size-title-narrow);
-  }
-
-  /* A window this narrow gives the card its whole width: a table needs it more than a margin. */
-  .sheet {
-    margin-inline: calc(-1 * var(--ant-padding-lg));
-    border-inline: 0;
-    border-radius: 0;
-  }
 }
 
 @media (min-width: 1200px) {

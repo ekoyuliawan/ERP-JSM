@@ -1,13 +1,13 @@
-/* The table runs across the whole card, over the padding Page gives it; its first and last columns
-   start and end where the text above it does. */
+/* The table runs across the whole sheet, over the padding AppShell gives the content; its first and
+   last columns start and end where the page's own text does. */
 .table {
   max-width: none;
   margin-inline: calc(-1 * var(--ant-padding-lg));
 }
 
-/* The rule between what stands above the table and its column heads. */
+/* The strong rule between what stands above the table and its column heads. */
 .table thead tr:first-child > .headCell {
-  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
 }
 
 /* The second row of a grouped head starts under the second column, not at the page's edge. */
@@ -78,23 +78,34 @@
   border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
 }
 
+@media (min-width: 1200px) {
+  .table {
+    margin-inline: calc(-1 * var(--ant-page-padding));
+  }
+
+  .table thead tr:first-child > .headCell:first-child,
+  .table .cell:first-child,
+  .table tfoot tr > td:first-child {
+    padding-inline-start: var(--ant-page-padding);
+  }
+
+  .table .headCell:last-child,
+  .table .cell:last-child,
+  .table tfoot tr > td:last-child {
+    padding-inline-end: var(--ant-page-padding);
+  }
+
+  .table .pager,
+  .table
+    :global(.ant-table-tbody)
+    > tr:global(.ant-table-placeholder)
+    :global(.ant-table-expanded-row-fixed) {
+    padding-inline: var(--ant-page-padding);
+  }
+}
+
 /* A row that steps back, a Dibatalkan document or a Nonaktif record; its links stay links. */
 .muted,
 .muted > td {
   color: var(--ant-color-text-secondary);
-}
-
-/* A narrow window keeps every column in sight. */
-@media (max-width: 1439.98px) {
-  .table .headCell:not(:first-child, :last-child),
-  .table .cell:not(:first-child, :last-child) {
-    padding-inline: var(--ant-padding-xs);
-  }
-}
-
-/* An amount and the side it lies on read as one, where the window has room for it. */
-@media (min-width: 1200px) {
-  .sided {
-    white-space: nowrap;
-  }
 }

@@ -4,7 +4,6 @@ import type { ReactNode } from 'react';
 import { messages } from '../lib/messages';
 import { tabTitle } from '../lib/navigation';
 import { contentTheme, frameTheme } from '../theme';
-import { JsmMark } from './JsmMark';
 import styles from './SignInFrame.module.css';
 
 interface SignInFrameProps {
@@ -19,10 +18,7 @@ export function SignInFrame({ title, children }: SignInFrameProps) {
       <title>{tabTitle(title)}</title>
       <Flex vertical justify="center" align="center" rootClassName={styles.frame ?? ''}>
         <div className={styles.column}>
-          <p className={styles.brand}>
-            <JsmMark className={styles.mark} />
-            {messages.appName}
-          </p>
+          <p className={styles.brand}>{messages.appName}</p>
           <ConfigProvider theme={contentTheme}>
             <Card>
               <h1 className={styles.title}>{title}</h1>

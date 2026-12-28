@@ -271,6 +271,8 @@ export interface TaxedForm {
   line: () => TaxedLine;
   clear: (field: TaxField) => void;
   setBasis: (value: string) => void;
+  /** Checks a tax again when it has a message on it. */
+  recheck: (field: TaxField) => void;
 }
 
 /** Puts a tax back to what is worked out, when the User had changed it. */

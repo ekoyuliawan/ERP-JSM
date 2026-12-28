@@ -98,7 +98,7 @@ func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNo
 			return gen.CancellableInvoice{
 				Id: i.ID, Number: i.Number, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate},
 				Customer: gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
-				Total:    i.Total, Outstanding: i.Outstanding, Pph23WithheldLeft: i.PPh23WithheldLeft, Tax: toCreditNoteInvoiceTax(i.Tax),
+				Total:    i.Total, Outstanding: i.Outstanding, Pph23WithheldLeft: i.PPh23WithheldLeft, TotalDepositPph23: i.DepositPPh23, Tax: toCreditNoteInvoiceTax(i.Tax),
 			}
 		}),
 	}, nil

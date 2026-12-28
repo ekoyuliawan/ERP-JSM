@@ -169,13 +169,12 @@ describe('Beranda: Umur Utang', () => {
         .getAllByRole('row')
         .map((row) => row.textContent),
     ).toEqual([
-      // Beside each amount, its share of the whole.
-      `${aged.current}1.000.000,0053%`,
+      `${aged.current}1.000.000,00`,
       `${text.overdue}875.000,50`,
-      `${aged.days1To30}500.000,0027%`,
-      `${aged.days31To60}250.000,0013%`,
+      `${aged.days1To30}500.000,00`,
+      `${aged.days31To60}250.000,00`,
       `${aged.days61To90}0,00`,
-      `${aged.over90}125.000,507%`,
+      `${aged.over90}125.000,50`,
     ]);
     for (const amount of within(aging).getAllByRole('link')) {
       expect(amount).toHaveAttribute('href', '/purchasing/payables-aging');
@@ -225,13 +224,12 @@ describe('Beranda: Umur Piutang', () => {
         .getAllByRole('row')
         .map((row) => row.textContent),
     ).toEqual([
-      // Beside each amount, its share of the whole.
-      `${aged.current}1.000.000,0053%`,
+      `${aged.current}1.000.000,00`,
       `${text.overdue}875.000,50`,
-      `${aged.days1To30}500.000,0027%`,
-      `${aged.days31To60}250.000,0013%`,
+      `${aged.days1To30}500.000,00`,
+      `${aged.days31To60}250.000,00`,
       `${aged.days61To90}0,00`,
-      `${aged.over90}125.000,507%`,
+      `${aged.over90}125.000,50`,
       // Negative in parentheses, as the report it opens writes it.
       `${aged.creditLabel}(75.000,00)`,
     ]);

@@ -397,7 +397,7 @@ func TestPostingACashTransferThatTakesTheSourceBelowZeroIsRefusedNamingTheCashAc
 
 	res := cashTransfers.transition(t, w.srv.URL, w.admin, "post", plain.ID, plain.Version)
 
-	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "2026-03-15", "500000")
+	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "15 Mar 2026", "500000")
 	if after := decodeInto[cashTransfer](t, cashTransfers.mustGet(t, w.srv.URL, w.admin, plain.ID)); after.Status != "SUBMITTED" || after.Number != nil {
 		t.Errorf("after the refused post: %s %v, want SUBMITTED without a number", after.Status, after.Number)
 	}
@@ -409,7 +409,7 @@ func TestPostingACashTransferThatTakesTheSourceBelowZeroIsRefusedNamingTheCashAc
 	bySource := decodeInto[cashTransfer](t, cashTransfers.mustCreate(t, w.srv.URL, w.admin, feeBody("SOURCE")))
 	bySource = decodeInto[cashTransfer](t, cashTransfers.mustTransition(t, w.srv.URL, w.admin, "submit", bySource.ID, bySource.Version))
 	res = cashTransfers.transition(t, w.srv.URL, w.admin, "post", bySource.ID, bySource.Version)
-	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "2026-03-15", "6500")
+	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "15 Mar 2026", "6500")
 
 	byDestination := decodeInto[cashTransfer](t, cashTransfers.mustCreate(t, w.srv.URL, w.admin, feeBody("DESTINATION")))
 	posted := decodeInto[cashTransfer](t, cashTransfers.mustSubmitAndPost(t, w.srv.URL, w.admin, byDestination.ID, byDestination.Version))
@@ -430,7 +430,7 @@ func TestPostingABackdatedCashTransferIsRefusedForTheFirstLaterDateItTakesTheSou
 
 	res := cashTransfers.transition(t, w.srv.URL, w.admin, "post", backdated.ID, backdated.Version)
 
-	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "2026-03-20", "500000")
+	w.assertNegativeBalance(t, res, "source_cash_account_id", "BCA", "20 Mar 2026", "500000")
 }
 
 // Voiding takes what the destination received out of it again on the void date, so the
@@ -449,7 +449,7 @@ func TestVoidingACashTransferThatTakesTheDestinationBelowZeroIsRefusedNamingTheF
 	// MDR holds 993.500 and spent 600.000: voiding its 993.500 leaves it 600.000 short from 12 March.
 	res := cashTransfers.void(t, w.srv.URL, w.admin, received.ID, received.Version, "2026-03-10", "Salah rekening")
 
-	w.assertNegativeBalance(t, res, "destination_cash_account_id", "MDR", "2026-03-12", "600000")
+	w.assertNegativeBalance(t, res, "destination_cash_account_id", "MDR", "12 Mar 2026", "600000")
 	if after := decodeInto[cashTransfer](t, cashTransfers.mustGet(t, w.srv.URL, w.admin, received.ID)); after.Status != "POSTED" {
 		t.Errorf("after the refused void: %s, want POSTED", after.Status)
 	}

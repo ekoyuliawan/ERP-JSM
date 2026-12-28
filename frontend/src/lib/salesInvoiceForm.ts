@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { addDays, formatDate, isBefore, isDate, requiredDate } from './dates';
 import type {
+  Currency,
   InvoiceCustomer,
   SalesInvoice,
   SalesInvoiceFormOptions,
@@ -11,6 +12,7 @@ import {
   documentFields,
   documentLines,
   documentText,
+  positiveAmount,
   type PricedLineValues,
   pricedLineRules,
   type Ref,
@@ -32,27 +34,42 @@ export interface SalesInvoiceLineValues extends PricedLineValues {
   item_id: string;
 }
 
+/** A Uang Muka Pelanggan the invoice deducts, as the form holds it. */
+export interface SalesInvoiceDepositValues {
+  customer_deposit_id: string;
+  amount: string;
+}
+
 export interface SalesInvoiceValues {
   customer_id: string;
   invoice_date: string;
   customer_reference: string;
   notes: string;
   lines: SalesInvoiceLineValues[];
+  deposits: SalesInvoiceDepositValues[];
 }
 
-/** The draft rules the server also checks, so most mistakes show before saving. */
-export const salesInvoiceSchema = z.object({
-  customer_id: z.string().min(1, { error: text.customerRequired }),
-  invoice_date: requiredDate(text.invoiceDateRequired),
-  customer_reference: documentText('short'),
-  notes: documentText('long'),
-  lines: documentLines(
-    z.object({
-      item_id: z.string().min(1, { error: text.itemRequired }),
-      ...pricedLineRules(text),
-    }),
-  ),
-}) satisfies z.ZodType<SalesInvoiceValues>;
+/**
+ * The draft rules the server also checks, so most mistakes show before saving. `currency` is what
+ * a deducted Nominal may hold.
+ */
+export function salesInvoiceSchema(currency: Currency) {
+  return z.object({
+    customer_id: z.string().min(1, { error: text.customerRequired }),
+    invoice_date: requiredDate(text.invoiceDateRequired),
+    customer_reference: documentText('short'),
+    notes: documentText('long'),
+    lines: documentLines(
+      z.object({
+        item_id: z.string().min(1, { error: text.itemRequired }),
+        ...pricedLineRules(text),
+      }),
+    ),
+    deposits: z.array(
+      z.object({ customer_deposit_id: z.string(), amount: positiveAmount(currency, text) }),
+    ),
+  }) satisfies z.ZodType<SalesInvoiceValues>;
+}
 
 const headerFields = ['customer_id', 'invoice_date', 'customer_reference', 'notes'] as const;
 const lineFields = [
@@ -64,9 +81,18 @@ const lineFields = [
   'cost_center_id',
 ] as const;
 
-/** Every field the form shows a server error on, for a form with `lineCount` lines. */
-export function salesInvoiceFields(lineCount: number) {
-  return documentFields(headerFields, lineFields, lineCount);
+/**
+ * Every field the form shows a server error on, for a form with `lineCount` lines and
+ * `depositCount` deposits.
+ */
+export function salesInvoiceFields(lineCount: number, depositCount: number) {
+  const deposits = Array.from({ length: depositCount }, (_, i) => depositAmountPath(i));
+  return [...documentFields(headerFields, lineFields, lineCount), ...deposits];
+}
+
+export function depositAmountPath(index: number): `deposits.${number}.amount` {
+  // String(index) of an integer index is what the template type stands for.
+  return `deposits.${String(index)}.amount` as `deposits.${number}.amount`;
 }
 
 export function emptyLine(): SalesInvoiceLineValues {
@@ -87,6 +113,7 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
     customer_reference: '',
     notes: '',
     lines: [emptyLine()],
+    deposits: [],
   };
 }
 
@@ -103,6 +130,10 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
       unit_price: formatAmount(line.unit_price, invoice.currency.minor_unit),
       tax_code_id: line.tax_code?.id ?? '',
       cost_center_id: line.cost_center?.id ?? '',
+    })),
+    deposits: invoice.deposits.map((deposit) => ({
+      customer_deposit_id: deposit.customer_deposit_id,
+      amount: formatAmount(deposit.amount, invoice.currency.minor_unit),
     })),
   };
 }
@@ -128,6 +159,14 @@ export function salesInvoiceInput(
       ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
       ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
     })),
+    ...(values.deposits.length === 0
+      ? {}
+      : {
+          deposits: values.deposits.map((deposit) => ({
+            customer_deposit_id: deposit.customer_deposit_id,
+            amount: parseAmount(deposit.amount) ?? deposit.amount,
+          })),
+        }),
   };
 }
 
@@ -240,6 +279,8 @@ export function salesInvoiceCopy(
       invoice_date: day,
       customer_reference: '',
       lines,
+      // A copy deducts nothing until the User chooses what it deducts.
+      deposits: [],
     },
     changes,
     emptied,

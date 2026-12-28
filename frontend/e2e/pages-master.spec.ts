@@ -196,10 +196,6 @@ test.describe('master', () => {
         });
         await expect(edit).toHaveCount(3);
         for (const button of await edit.all()) {
-          // Down to its row only: a scroll sideways would hide what this looks for.
-          await button.evaluate((element) => {
-            window.scrollBy(0, element.getBoundingClientRect().top - window.innerHeight / 2);
-          });
           await expect(button).toBeInViewport({ ratio: 1 });
         }
       });
@@ -288,10 +284,10 @@ test.describe('master', () => {
   });
 
   for (const { path, text } of masters) {
-    test(`baris ${text.title} setinggi 49px`, async ({ page }) => {
+    test(`baris ${text.title} setinggi 44px`, async ({ page }) => {
       await openMaster(page, path, 1440, answers(short));
       const box = await rowsIn(page).first().boundingBox();
-      expect(Math.round(box?.height ?? 0)).toBe(49);
+      expect(Math.round(box?.height ?? 0)).toBe(44);
     });
   }
 

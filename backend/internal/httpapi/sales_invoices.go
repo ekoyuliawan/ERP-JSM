@@ -47,7 +47,7 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 	body := request.Body
 	draft := salesInvoiceDraftOf(gen.SalesInvoiceInput{
 		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate,
-		CustomerReference: body.CustomerReference, Notes: body.Notes, Lines: body.Lines,
+		CustomerReference: body.CustomerReference, Notes: body.Notes, Lines: body.Lines, Deposits: body.Deposits,
 	})
 	updated, err := s.sales.SalesInvoices().Update(ctx, user.ID, request.SalesInvoiceId, draft, body.Version)
 	if err != nil {
@@ -68,7 +68,14 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) sales.SalesInvoiceDraft {
 			CostCenterID: l.CostCenterId,
 		})
 	}
+	var deposits []sales.CustomerDepositInput
+	if body.Deposits != nil {
+		deposits = mapSlice(*body.Deposits, func(d gen.CustomerDepositDeductionInput) sales.CustomerDepositInput {
+			return sales.CustomerDepositInput{CustomerDepositID: d.CustomerDepositId, Amount: d.Amount}
+		})
+	}
 	return sales.SalesInvoiceDraft{
+		Deposits:          deposits,
 		CustomerID:        body.CustomerId,
 		InvoiceDate:       body.InvoiceDate.Time,
 		DueDate:           body.DueDate.Time,
@@ -130,7 +137,36 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		Trail:             toDocumentTrail(i.Trail),
 
 		TotalAfterCreditNotes: i.TotalAfterCreditNotes,
+
+		Deposits: mapSlice(i.Deposits, func(d sales.SalesInvoiceDeposit) gen.CustomerDepositDeduction {
+			return gen.CustomerDepositDeduction{
+				CustomerDepositId: d.CustomerDepositID, Number: d.Number, Amount: d.Amount,
+				PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
+			}
+		}),
+		TotalDeposit:    i.TotalDeposit,
+		TotalDepositPpn: i.TotalDepositPPN,
+		NetTotal:        i.NetTotal,
 	}
+}
+
+func (s *Server) ListOpenCustomerDeposits(ctx context.Context, request gen.ListOpenCustomerDepositsRequestObject) (gen.ListOpenCustomerDepositsResponseObject, error) {
+	deposits, err := s.sales.OpenCustomerDeposits(ctx, request.Params.CustomerId)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(deposits, func(d sales.OpenCustomerDeposit) gen.OpenCustomerDeposit {
+		out := gen.OpenCustomerDeposit{
+			Id: d.ID, Number: d.Number, Description: d.Description, InvoiceDate: openapi_types.Date{Time: d.InvoiceDate},
+			Amount: d.Amount, PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
+			Remaining: d.Remaining, RemainingPpn: d.RemainingPPN, RemainingPph23: d.RemainingPPh23,
+		}
+		if d.PaidOn != nil {
+			out.PaidOn = &openapi_types.Date{Time: *d.PaidOn}
+		}
+		return out
+	})
+	return gen.ListOpenCustomerDeposits200JSONResponse{Items: items}, nil
 }
 
 // toInvoiceCustomer is a Customer as a document form previews it.

@@ -3,7 +3,6 @@ import { useQueries } from '@tanstack/react-query';
 import type { Me } from '../lib/api/client';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { pageIcon } from '../lib/navigation';
 import { can } from '../lib/permissions';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -130,6 +129,6 @@ export function usePendingWork(me: Me) {
   });
   return work.flatMap((each, index) => {
     const query = queries[index];
-    return query === undefined ? [] : [{ ...each, query, Icon: pageIcon(each.to.to) }];
+    return query === undefined ? [] : [{ ...each, query }];
   });
 }

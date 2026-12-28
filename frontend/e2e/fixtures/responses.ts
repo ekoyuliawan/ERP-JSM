@@ -150,6 +150,8 @@ export const responses: Record<string, unknown> = {
   '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
   '/api/v1/sales-invoices/form-options': formOptions,
+  // The fixtures' Pelanggan has no Uang Muka.
+  '/api/v1/sales-invoices/open-deposits': { items: [] },
   [`/api/v1/sales-invoices/${posted.id}`]: posted,
   [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
   [`/api/v1/sales-invoices/${long.id}`]: long,

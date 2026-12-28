@@ -119,3 +119,32 @@ describe('Detail Uang Muka Pelanggan', () => {
     });
   });
 });
+
+describe('Sisa uang muka di Detail Uang Muka Pelanggan', () => {
+  it('menampilkan sisanya dan faktur yang memotongnya', async () => {
+    const invoiceId = '0190f1d2-0000-7000-8000-00000000f001';
+    open(
+      customerDeposit.posted({
+        settlement: received,
+        balance: {
+          remaining: '7000000',
+          uses: [
+            {
+              sales_invoice_id: invoiceId,
+              number: 'INV/2026/03/0001',
+              invoice_date: '2026-03-25',
+              amount: '5000000',
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(await screen.findByRole('link', { name: /INV\/2026\/03\/0001/ })).toHaveAttribute(
+      'href',
+      `/sales/invoices/${invoiceId}`,
+    );
+    expect(figure(text.depositRemainingLabel)).toHaveTextContent('7.000.000,00');
+    expect(screen.getByRole('heading', { name: text.usesTitle })).toBeInTheDocument();
+  });
+});

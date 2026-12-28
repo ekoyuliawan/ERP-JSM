@@ -1,4 +1,3 @@
-import { HandCoinsIcon } from '@phosphor-icons/react/dist/csr/HandCoins';
 import { useMe } from '../hooks/useAuth';
 import type { CustomerDeposit, SalesInvoice } from '../lib/api/client';
 import { stillOwed } from '../lib/customerPaymentForm';
@@ -28,7 +27,6 @@ export function CreateReceiptButton(bill: Bill) {
           : { customer_deposit_id: bill.deposit.id }
       }
       primary
-      icon={<HandCoinsIcon aria-hidden />}
     >
       {messages.customerPayments.createFromInvoice}
     </ButtonLink>

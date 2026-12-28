@@ -185,6 +185,16 @@ func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
 		Settlement:     toSettlement(i.Settlement),
 		Trail:          toDocumentTrail(i.Trail),
 	}
+	if i.Balance != nil {
+		deposit.Balance = &gen.CustomerDepositBalance{
+			Remaining: i.Balance.Remaining,
+			Uses: mapSlice(i.Balance.Uses, func(u sales.DepositUse) gen.CustomerDepositUse {
+				return gen.CustomerDepositUse{
+					SalesInvoiceId: u.SalesInvoiceID, Number: u.Number, InvoiceDate: openapi_types.Date{Time: u.InvoiceDate}, Amount: u.Amount,
+				}
+			}),
+		}
+	}
 	if line.TaxCode != nil {
 		ref := toTaxCodeRef(*line.TaxCode)
 		deposit.TaxCode = &ref

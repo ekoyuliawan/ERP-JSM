@@ -153,7 +153,7 @@ WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 -- The Sales Invoices a payment names, in id order, held until its tx ends so that none is voided or
 -- settled by another payment meanwhile. FOR NO KEY UPDATE conflicts with the FOR UPDATE a void takes
 -- and with itself, but not with the FOR KEY SHARE that saving another draft naming the invoice takes.
-SELECT id, kind, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
+SELECT id, kind, number, status, customer_id, invoice_date, due_date, net_total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY(@ids::uuid[])
 ORDER BY id
@@ -190,7 +190,7 @@ WHERE c.is_active OR EXISTS (
     SELECT 1
     FROM sls_sales_invoices i
     WHERE i.customer_id = c.id AND i.status = 'POSTED'
-      AND i.total
+      AND i.net_total
           > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                       WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))
    OR EXISTS (
@@ -212,8 +212,8 @@ ORDER BY lower(c.code), c.id;
 -- term_discount_percent and term_discount_days are the early payment discount the Sales Invoice froze
 -- when it was submitted; an old invoice has none.
 SELECT * FROM (
-    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
-           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.net_total AS total,
+           (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            (COALESCE((SELECT sum(a.pph23_withheld)
@@ -222,7 +222,7 @@ SELECT * FROM (
                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
             - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS withheld,
-           i.term_discount_percent, i.term_discount_days
+           i.term_discount_percent, i.term_discount_days, i.total_deposit_pph23 AS deposit_pph23
     FROM sls_sales_invoices i
     WHERE i.status = 'POSTED' AND i.customer_id = @customer_id AND i.invoice_date <= @as_of
     UNION ALL
@@ -234,7 +234,7 @@ SELECT * FROM (
                      FROM sls_customer_payment_allocations a
                      JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                      WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0)::numeric,
-           NULL::numeric, NULL::integer
+           NULL::numeric, NULL::integer, 0::numeric
     FROM sls_opening_receivable_lines l
     JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
     WHERE r.status = 'POSTED' AND l.customer_id = @customer_id AND r.document_date <= @as_of

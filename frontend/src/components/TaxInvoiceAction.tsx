@@ -1,4 +1,3 @@
-import { NotePencilIcon } from '@phosphor-icons/react/dist/csr/NotePencil';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, theme } from 'antd';
 import { type ReactNode, useState } from 'react';
@@ -131,9 +130,7 @@ function TaxInvoiceButton({ label, onClick }: { label: string; onClick: () => vo
   return (
     // Around the button: AntD's ref does not run a ref's cleanup.
     <span ref={keepFocus} style={{ display: 'contents' }}>
-      <Button icon={<NotePencilIcon aria-hidden />} onClick={onClick}>
-        {label}
-      </Button>
+      <Button onClick={onClick}>{label}</Button>
     </span>
   );
 }

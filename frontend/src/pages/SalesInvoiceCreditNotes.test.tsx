@@ -162,6 +162,7 @@ const options: CreditNoteFormOptions = {
       total: '13320000',
       outstanding: '13320000',
       pph23_withheld_left: '0',
+      total_deposit_pph23: '0',
       tax: { total_ppn: '1320000' },
     },
   ],

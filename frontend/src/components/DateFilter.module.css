@@ -21,23 +21,22 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
-/* One box around both inputs, which marks the range as hovered, focused or wrong. */
+/* One line under both inputs, which marks the range as hovered, focused or wrong. */
 .ends {
   height: var(--ant-control-height);
-  border: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
-  border-radius: var(--ant-border-radius);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
 }
 
 .ends:hover {
-  border-color: var(--ant-color-text-secondary);
+  border-bottom-color: var(--ant-color-text-secondary);
 }
 
 .ends:focus-within {
-  border-color: var(--ant-color-primary);
+  border-bottom-color: var(--ant-color-primary);
 }
 
 .ends[data-invalid='true'] {
-  border-color: var(--ant-color-error);
+  border-bottom-color: var(--ant-color-error);
 }
 
 .end {

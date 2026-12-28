@@ -128,9 +128,10 @@ export function InvoiceHandoverForm({
                     ? text.noInvoices
                     : undefined
               }
-              options={invoices?.map(({ id, number, invoice_date, total }) => ({
+              options={invoices?.map(({ id, kind, number, invoice_date, total }) => ({
                 value: id,
                 label: text.invoiceOption(
+                  text.kind[kind],
                   number,
                   formatDate(invoice_date),
                   formatAmount(total, minorUnit),
