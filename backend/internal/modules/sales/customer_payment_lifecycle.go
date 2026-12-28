@@ -360,10 +360,10 @@ func allocationViolation(i int, a store.ListCustomerPaymentAllocationsRow, invoi
 	case invoice.customerID != header.CustomerID:
 		return finance.PostingViolation{Field: at("invoice_id"), Message: fmt.Sprintf("%s %s milik Pelanggan lain", noun, a.InvoiceNumber)}, true
 	case invoice.bookedOn.After(header.DocumentDate):
-		received := header.DocumentDate.Format(time.DateOnly)
-		message := fmt.Sprintf("%s %s bertanggal %s, sesudah tanggal penerimaan %s", noun, a.InvoiceNumber, invoice.bookedOn.Format(time.DateOnly), received)
+		received := core.FormatDate(header.DocumentDate)
+		message := fmt.Sprintf("%s %s bertanggal %s, sesudah tanggal penerimaan %s", noun, a.InvoiceNumber, core.FormatDate(invoice.bookedOn), received)
 		if invoice.openingNumber != "" {
-			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, invoice.bookedOn.Format(time.DateOnly), received)
+			message = fmt.Sprintf("faktur lama %s tercatat di Saldo Awal Piutang %s bertanggal %s, sesudah tanggal penerimaan %s", a.InvoiceNumber, invoice.openingNumber, core.FormatDate(invoice.bookedOn), received)
 		}
 		return finance.PostingViolation{Field: at("invoice_id"), Message: message}, true
 	case a.Settled.GreaterThan(invoice.outstanding):

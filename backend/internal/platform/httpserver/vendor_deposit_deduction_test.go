@@ -223,9 +223,9 @@ func TestAnAPBillRefusesAVendorDepositNotPaidByItsPostingDate(t *testing.T) {
 	wantRefusal(t, res, "deposits.0.vendor_deposit_id: uang muka "+valueOf(unpaid.Number)+" belum lunas")
 	wantRefusal(t, res, "deposits.1.vendor_deposit_id: uang muka "+valueOf(partly.Number)+" belum lunas")
 	wantRefusal(t, res, "deposits.2.vendor_deposit_id: uang muka "+valueOf(late.Number)+
-		" baru lunas 2026-03-25, sesudah tanggal pembukuan 2026-03-20")
+		" baru lunas 25 Mar 2026, sesudah tanggal pembukuan 20 Mar 2026")
 	wantRefusal(t, res, "deposits.3.vendor_deposit_id: uang muka "+valueOf(later.Number)+
-		" dibukukan 2026-03-21, sesudah tanggal pembukuan 2026-03-20")
+		" dibukukan 21 Mar 2026, sesudah tanggal pembukuan 20 Mar 2026")
 	// Paid on the posting date itself is paid.
 	p.postedAPBill(t, withDeposits(p.bareBill("INV-2", "2026-03-25", "10000"), deduct(late, "100")))
 }
@@ -280,8 +280,8 @@ func TestVoidingAnAPBillReturnsTheRestOfItsVendorDeposit(t *testing.T) {
 	vendorPayments.mustRefuseVoid(t, p.srv.URL, p.admin, payment.ID, payment.Version,
 		voidRefusal{date: "2026-03-27", reason: "x", code: "VENDOR_DEPOSIT_USED", fields: []string{"void_date VENDOR_DEPOSIT_USED"}})
 	wantRefusal(t, p.refusedAPBillSubmit(t, withDeposits(p.bareBill("INV-2", "2026-03-22", "10000"), deduct(deposit, "500"))),
-		"posting_date: tanggal pembukuan 2026-03-22 membuat sisa uang muka "+valueOf(deposit.Number)+
-			" minus, karena Tagihan Vendor "+valueOf(bill.Number)+" baru dibatalkan 2026-03-28; pakai tanggal 2026-03-28 atau sesudahnya")
+		"posting_date: tanggal pembukuan 22 Mar 2026 membuat sisa uang muka "+valueOf(deposit.Number)+
+			" minus, karena Tagihan Vendor "+valueOf(bill.Number)+" baru dibatalkan 28 Mar 2026; pakai tanggal 28 Mar 2026 atau sesudahnya")
 	// What the voided bill did not take is free on any date.
 	p.postedAPBill(t, withDeposits(p.bareBill("INV-3", "2026-03-22", "10000"), deduct(deposit, "400")))
 	p.postedAPBill(t, withDeposits(p.bareBill("INV-4", "2026-03-28", "10000"), deduct(deposit, "600")))

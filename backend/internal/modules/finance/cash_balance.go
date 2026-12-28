@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
 )
 
@@ -66,7 +67,7 @@ func (s *service) cashBalanceViolations(ctx context.Context, tx pgx.Tx, cash Cas
 			return []PostingViolation{{
 				Code: PostingCashBalanceNegative, Field: "cash_account_id",
 				Message: fmt.Sprintf("saldo Rekening Kas/Bank %s menjadi negatif mulai tanggal %s, kurang %s",
-					cash.Code, m.EntryDate.Format(dateLayout), running.Neg().String()),
+					cash.Code, core.FormatDate(m.EntryDate), running.Neg().String()),
 			}}, nil
 		}
 	}

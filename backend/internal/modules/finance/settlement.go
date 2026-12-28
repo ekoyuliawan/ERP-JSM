@@ -10,6 +10,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/shopspring/decimal"
+
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
 // SettlementStatus is how far payments have settled a posted document that is owed. It is worked
@@ -112,14 +114,14 @@ func (p SettlingPayments) voidedRefusal(what string, voided []Reduction, voidDat
 		if mixed {
 			name = r.Kind + " " + r.Number
 		}
-		named = append(named, name+" dibatalkan "+r.VoidDate.Format(time.DateOnly))
+		named = append(named, name+" dibatalkan "+core.FormatDate(*r.VoidDate))
 	}
 	if mixed {
 		return fmt.Sprintf("tanggal void %s %s lebih awal daripada void dokumen yang menguranginya (%s); pakai tanggal %s atau sesudahnya",
-			what, voidDate.Format(time.DateOnly), strings.Join(named, ", "), voided[len(voided)-1].VoidDate.Format(time.DateOnly))
+			what, core.FormatDate(voidDate), strings.Join(named, ", "), core.FormatDate(*voided[len(voided)-1].VoidDate))
 	}
 	return fmt.Sprintf("tanggal void %s %s lebih awal daripada void %s yang melunasinya (%s); pakai tanggal yang sama atau sesudahnya",
-		what, voidDate.Format(time.DateOnly), p.Kind, strings.Join(named, ", "))
+		what, core.FormatDate(voidDate), p.Kind, strings.Join(named, ", "))
 }
 
 // voidBlockers splits what reduces a document, or the rows of one, into what a Void dated voidDate
@@ -205,7 +207,7 @@ func BackdatedViolation(dateName string, date time.Time, takes []PendingReductio
 		}
 		inTheWay := make([]string, 0, len(voided))
 		for _, r := range voided {
-			inTheWay = append(inTheWay, r.Kind+" "+r.Number+" baru dibatalkan "+r.VoidDate.Format(time.DateOnly))
+			inTheWay = append(inTheWay, r.Kind+" "+r.Number+" baru dibatalkan "+core.FormatDate(*r.VoidDate))
 		}
 		refused = append(refused, "membuat sisa "+take.Owing+" minus, karena "+strings.Join(inTheWay, " dan "))
 	}
@@ -216,7 +218,7 @@ func BackdatedViolation(dateName string, date time.Time, takes []PendingReductio
 	return PostingViolation{
 		Field: "document_date",
 		Message: fmt.Sprintf("%s %s %s; pakai tanggal %s atau sesudahnya",
-			dateName, date.Format(time.DateOnly), strings.Join(refused, ", dan "), earliest.Format(time.DateOnly)),
+			dateName, core.FormatDate(date), strings.Join(refused, ", dan "), core.FormatDate(earliest)),
 	}, true
 }
 

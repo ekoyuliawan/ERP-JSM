@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -93,7 +92,7 @@ func (s *service) reverseJournal(ctx context.Context, tx pgx.Tx, req reverseJour
 	}
 	if req.Date.Before(original.EntryDate) {
 		fields = append(fields, core.FieldError{
-			Field: "void_date", Message: "tidak boleh sebelum tanggal jurnal " + original.EntryDate.Format(time.DateOnly),
+			Field: "void_date", Message: "tidak boleh sebelum tanggal jurnal " + core.FormatDate(original.EntryDate),
 		})
 	}
 	if len(fields) > 0 {
