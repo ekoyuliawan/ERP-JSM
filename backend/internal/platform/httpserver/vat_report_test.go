@@ -245,6 +245,43 @@ func TestVATReportTakesThePPNOfADeductedUangMukaOffTheBillsAndAgreesWithTheLedge
 	wantLedger(t, "output", march.OutputLedger, "1320000", "0")
 }
 
+func TestVATReportGivesTheDeductionThatUsesUpAUangMukaTheRestOfItsDPP(t *testing.T) {
+	p := newPaying(t)
+	body := depositBody(p.v, "DP-1", "2026-03-10", "30000000", &p.ppn)
+	deposit := p.postedVendorDeposit(t, withTaxInvoice(body, fakturNumber(1), "2026-03-10"))
+	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-12", depositAllocation(deposit.ID, deposit.NetPayable)))
+	var bills []apBill
+	for i := 1; i <= 3; i++ {
+		bills = append(bills, p.postedAPBill(t, withDeposits(
+			withTaxInvoice(p.taxedBillOf(fmt.Sprintf("INV-%d", i), "2026-04-10", "12000000"), fakturNumber(i+1), "2026-04-10"),
+			deduct(deposit, "10000000"))))
+	}
+
+	// 27.500.000 in three: 9.166.667 twice, and 9.166.666 to the deduction that uses it up.
+	april := p.vatReportOf(t, "2026-04")
+	wantSection(t, "input", april.Input, "5500000", "660000",
+		*bills[0].Number+" 1833333 220000", *bills[1].Number+" 1833333 220000", *bills[2].Number+" 1833334 220000")
+}
+
+func TestVATReportTakesBackTheClaimedPPNOfAUangMukaDeductedByAnUncreditableBill(t *testing.T) {
+	p := newPaying(t)
+	body := depositBody(p.v, "DP-1", "2026-03-10", "30000000", &p.ppn)
+	deposit := p.postedVendorDeposit(t, withTaxInvoice(body, fakturNumber(1), "2026-03-10"))
+	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-12", depositAllocation(deposit.ID, deposit.NetPayable)))
+	// No line of it is credited, so no Faktur Pajak is recorded.
+	bill := p.taxedBillOf("INV-1", "2026-04-20", "100000000")
+	for _, line := range bill["lines"].([]map[string]any) {
+		line["ppn_creditable"] = false
+	}
+	posted := p.postedAPBill(t, withDeposits(bill, deduct(deposit, "30000000")))
+
+	april := p.vatReportOf(t, "2026-04")
+	wantSection(t, "input", april.Input, "-27500000", "-3300000", *posted.Number+" -27500000 -3300000")
+	wantSection(t, "without faktur", april.InputWithoutTaxInvoice, "0", "0")
+	wantSection(t, "not creditable", april.InputNotCreditable, "91666667", "11000000", *posted.Number+" 91666667 11000000")
+	wantLedger(t, "input", april.InputLedger, "-3300000", "0")
+}
+
 func TestVATReportLeavesOutVoidedDocumentsAndListsThoseVoidedAfterTheMasa(t *testing.T) {
 	w := newWorld(t)
 	v := w.pkpVendor(t)
@@ -309,6 +346,11 @@ func TestVATReportExportCarriesTheFiguresOfTheScreen(t *testing.T) {
 	invoice := w.taxedInvoice(t, "2026-03-10", "12000000", 1, "2026-03-10")
 	bare := w.taxedInvoice(t, "2026-03-20", "6000000", 0, "")
 	bill := w.vatBill(t, v, "A", "2026-03-12", "2026-03-12", 2, "2026-03-12", nil)
+	// Claimed five months after its Faktur Pajak, and voided in April.
+	gone := w.vatBill(t, v, "B", "2026-03-13", "2026-03-13", 3, "2025-10-15", nil)
+	apBills.mustVoid(t, w.srv.URL, w.admin, gone.ID, gone.Version, "2026-04-06", "Salah tagihan")
+	ledger := w.vatReportOf(t, "2026-03")
+	out, in := ledger.OutputLedger.Account, ledger.InputLedger.Account
 
 	book := mustExport(t, w.srv.URL, w.admin, "vat/export?period=2026-03")
 	if book.filename != "Laporan-PPN_2026-03.xlsx" {
@@ -329,6 +371,19 @@ func TestVATReportExportCarriesTheFiguresOfTheScreen(t *testing.T) {
 		"12-03-2026|" + fakturNumber(2) + "|" + *bill.Number + "|12-03-2026|" + v.Name + "|" + *v.NPWP + "|11,000,000.00|1,320,000.00",
 		"Jumlah PPN Masukan||||||11,000,000.00|1,320,000.00",
 		"Kurang bayar|||||||660,000.00",
+		"Dibatalkan sesudah masa ini",
+		"Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan.",
+		"15-10-2025|" + fakturNumber(3) + "|" + *gone.Number + "|13-03-2026|" + v.Name + "|" + *v.NPWP + "|11,000,000.00|1,320,000.00|Dibatalkan 6 April 2026, dikreditkan lewat 3 masa",
+		"Pembanding buku besar",
+		"PPN Keluaran — " + out.Code + " " + out.Name,
+		"Mutasi buku besar PPN Keluaran|||||||1,980,000.00",
+		"Di laporan PPN Keluaran|||||||1,980,000.00",
+		"Selisih PPN Keluaran|||||||0.00",
+		"PPN Masukan — " + in.Code + " " + in.Name,
+		"Mutasi buku besar PPN Masukan|||||||2,640,000.00",
+		"Di laporan PPN Masukan|||||||1,320,000.00",
+		"Selisih PPN Masukan|||||||1,320,000.00",
+		"Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, atau dokumen di-void di bulan lain.",
 		"Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan.",
 	} {
 		if !slices.Contains(text, want) {

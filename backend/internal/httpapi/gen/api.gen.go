@@ -5765,11 +5765,14 @@ type UserWithTemporaryPassword struct {
 // VATDocumentKind defines model for VATDocumentKind.
 type VATDocumentKind string
 
-// VATLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+// VATLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
 type VATLedger struct {
 	Account    *AccountRef `json:"account"`
 	Difference *Decimal4   `json:"difference"`
 	Movement   *Decimal4   `json:"movement"`
+
+	// Reported Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan)
+	Reported Decimal4 `json:"reported"`
 }
 
 // VATReport defines model for VATReport.
@@ -5788,7 +5791,7 @@ type VATReport struct {
 	// Input PPN Masukan yang dikreditkan
 	Input VATSection `json:"input"`
 
-	// InputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+	// InputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
 	InputLedger VATLedger `json:"input_ledger"`
 
 	// InputNotCreditable PPN yang tidak dapat dikreditkan, tidak dijumlahkan
@@ -5800,7 +5803,7 @@ type VATReport struct {
 	// Output PPN Keluaran
 	Output VATSection `json:"output"`
 
-	// OutputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+	// OutputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
 	OutputLedger VATLedger `json:"output_ledger"`
 
 	// Period Masa Pajak, `YYYY-MM`

@@ -16,8 +16,8 @@ export const emptyVatReport: VATReport = {
   input_not_creditable: nothing,
   voided_later: [],
   balance: '0',
-  output_ledger: { account: receivables, movement: '0', difference: '0' },
-  input_ledger: { account: null, movement: null, difference: null },
+  output_ledger: { account: receivables, reported: '0', movement: '0', difference: '0' },
+  input_ledger: { account: null, reported: '0', movement: null, difference: null },
 };
 
 /** A Faktur Penjualan of 12.000.000 as the Laporan PPN lists it. */

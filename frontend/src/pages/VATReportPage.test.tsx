@@ -58,8 +58,13 @@ const march: VATReport = {
     },
   ],
   balance: '1320000',
-  output_ledger: { ...emptyVatReport.output_ledger, movement: '1980000', difference: '0' },
-  input_ledger: { account: null, movement: null, difference: null },
+  output_ledger: {
+    ...emptyVatReport.output_ledger,
+    reported: '1980000',
+    movement: '1980000',
+    difference: '0',
+  },
+  input_ledger: { account: null, reported: '660000', movement: null, difference: null },
 };
 
 function serveVatReport(report: VATReport) {

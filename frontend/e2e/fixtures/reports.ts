@@ -209,6 +209,7 @@ const vatSection = (kind: (typeof vatKinds)[number], count: number): Schemas['VA
 });
 const vatLedger: Schemas['VATLedger'] = {
   account: account('2103', 'PPN Keluaran'),
+  reported: big,
   movement: big,
   difference: big,
 };

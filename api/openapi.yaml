@@ -14781,11 +14781,17 @@ components:
       description: >
         Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit,
         PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi
-        jumlah di laporan). Null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+        jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di
+        Pemetaan Akun.
       type: object
       additionalProperties: false
-      required: [account, movement, difference]
+      required: [account, reported, movement, difference]
       properties:
+        reported:
+          description: Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan)
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+
         account:
           nullable: true
           allOf:

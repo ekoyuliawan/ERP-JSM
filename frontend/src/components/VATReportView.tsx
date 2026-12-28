@@ -2,58 +2,18 @@ import { Link } from '@tanstack/react-router';
 import { Alert, Table, theme, Typography, type TableColumnsType } from 'antd';
 
 import { useMe } from '../hooks/useAuth';
-import type { Permission, VATLedger, VATReport, VATRow, VATSection } from '../lib/api/client';
+import type { VATLedger, VATReport, VATRow, VATSection } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatStatementAmount, subtractAmounts } from '../lib/money';
+import { formatStatementAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { FigureList } from './FigureList';
 import { wholeClass } from './pageTable';
 import { ReportName, ReportTable } from './ReportTable';
 import { RowsTitle } from './RowsTitle';
 
 const text = messages.vatReport;
-
-const readPermissions: Record<VATRow['kind'], Permission> = {
-  SALES_INVOICE: 'sales_invoice.read',
-  CREDIT_NOTE: 'credit_note.read',
-  AP_BILL: 'ap_bill.read',
-  VENDOR_DEPOSIT: 'vendor_deposit.read',
-};
-
-/** The document number, opening the document it names. */
-function DocumentLink({ row }: { row: VATRow }) {
-  const label = row.document_number;
-  switch (row.kind) {
-    case 'SALES_INVOICE':
-      return (
-        <Link to="/sales/invoices/$salesInvoiceId" params={{ salesInvoiceId: row.document_id }}>
-          {label}
-        </Link>
-      );
-    case 'CREDIT_NOTE':
-      return (
-        <Link to="/sales/credit-notes/$creditNoteId" params={{ creditNoteId: row.document_id }}>
-          {label}
-        </Link>
-      );
-    case 'AP_BILL':
-      return (
-        <Link to="/purchasing/bills/$apBillId" params={{ apBillId: row.document_id }}>
-          {label}
-        </Link>
-      );
-    case 'VENDOR_DEPOSIT':
-      return (
-        <Link
-          to="/purchasing/deposits/$vendorDepositId"
-          params={{ vendorDepositId: row.document_id }}
-        >
-          {label}
-        </Link>
-      );
-  }
-}
 
 interface VATViewProps {
   /** Undefined while there is no report to show. */
@@ -120,7 +80,8 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
               <VATTable
                 title={title}
                 party={party}
-                section={section}
+                rows={section?.rows}
+                totals={section}
                 minorUnit={minorUnit}
                 loading={loading}
                 printed={printed}
@@ -140,11 +101,10 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
           <VATTable
             title={text.voidedLater}
             party={text.partyColumn}
-            section={{ rows: data.voided_later, total_dpp: '0', total_ppn: '0' }}
+            rows={data.voided_later}
             minorUnit={minorUnit}
             loading={loading}
             printed={printed}
-            unsummed
           />
         </section>
       )}
@@ -177,27 +137,21 @@ interface VATTableProps {
   title: string;
   party: string;
   /** Undefined while there is no report to show. */
-  section: VATSection | undefined;
+  rows: VATRow[] | undefined;
+  /** What the Jumlah row says; absent where the rows are no part of the sum. */
+  totals?: Pick<VATSection, 'total_dpp' | 'total_ppn'> | undefined;
   minorUnit: number;
   loading: boolean;
   printed: boolean;
-  /** No Jumlah row: its rows are no part of the sum. */
-  unsummed?: boolean;
 }
 
-function VATTable({
-  title,
-  party,
-  section,
-  minorUnit,
-  loading,
-  printed,
-  unsummed = false,
-}: VATTableProps) {
+function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: VATTableProps) {
   const me = useMe();
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   const linked = (row: VATRow) =>
-    !printed && me.data !== undefined && can(me.data, readPermissions[row.kind]);
+    !printed &&
+    me.data !== undefined &&
+    can(me.data, documentPermission(sourceDocuments[row.kind], 'read'));
   const columns: TableColumnsType<VATRow> = [
     {
       title: text.taxInvoiceColumn,
@@ -224,7 +178,13 @@ function VATTable({
       render: (_, row) => (
         <>
           <span className={wholeClass}>
-            {linked(row) ? <DocumentLink row={row} /> : row.document_number}
+            {linked(row) ? (
+              <Link {...sourceDocuments[row.kind].routes.detail(row.document_id)}>
+                {row.document_number}
+              </Link>
+            ) : (
+              row.document_number
+            )}
           </span>
           <Sub printed={printed}>{formatDate(row.document_date)}</Sub>
           {row.void_date != null && (
@@ -263,20 +223,20 @@ function VATTable({
       rowKey="document_id"
       paper={{ bordered: true, size: 'small' }}
       columns={columns}
-      dataSource={section?.rows}
+      dataSource={rows}
       loading={loading}
       emptyText={text.empty(title)}
       summary={() =>
-        unsummed || section === undefined || section.rows.length === 0 ? null : (
+        totals === undefined || rows === undefined || rows.length === 0 ? null : (
           <Table.Summary.Row>
             <Table.Summary.Cell index={0} colSpan={3}>
               <strong>{text.subtotal}</strong>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={3} align="right">
-              <strong>{money(section.total_dpp)}</strong>
+              <strong>{money(totals.total_dpp)}</strong>
             </Table.Summary.Cell>
             <Table.Summary.Cell index={4} align="right">
-              <strong>{money(section.total_ppn)}</strong>
+              <strong>{money(totals.total_ppn)}</strong>
             </Table.Summary.Cell>
           </Table.Summary.Row>
         )
@@ -288,8 +248,6 @@ function VATTable({
 interface LedgerRow {
   name: string;
   ledger: VATLedger;
-  /** What the report sums for the Account. */
-  reported: string;
 }
 
 function LedgerTable({
@@ -304,12 +262,8 @@ function LedgerTable({
   const money = (amount: string | null) =>
     amount === null ? '' : formatStatementAmount(amount, minorUnit);
   const rows: LedgerRow[] = [
-    {
-      name: text.output,
-      ledger: data.output_ledger,
-      reported: subtractAmounts(data.output.total_ppn, data.credit_notes.total_ppn),
-    },
-    { name: text.input, ledger: data.input_ledger, reported: data.input.total_ppn },
+    { name: text.output, ledger: data.output_ledger },
+    { name: text.input, ledger: data.input_ledger },
   ];
   return (
     <ReportTable<LedgerRow>
@@ -321,12 +275,15 @@ function LedgerTable({
         {
           title: text.ledgerAccountColumn,
           key: 'account',
-          render: (_, { name, ledger }) =>
-            `${name} — ${
-              ledger.account === null
-                ? text.ledgerUnmapped
-                : `${ledger.account.code} ${ledger.account.name}`
-            }`,
+          render: (_, { name, ledger }) => (
+            <ReportName>
+              {`${name} — ${
+                ledger.account === null
+                  ? text.ledgerUnmapped
+                  : `${ledger.account.code} ${ledger.account.name}`
+              }`}
+            </ReportName>
+          ),
         },
         {
           title: text.ledgerMovementColumn,
@@ -338,7 +295,7 @@ function LedgerTable({
           title: text.ledgerReportColumn,
           key: 'reported',
           align: 'right',
-          render: (_, { reported }) => money(reported),
+          render: (_, { ledger }) => money(ledger.reported),
         },
         {
           title: text.ledgerDifferenceColumn,

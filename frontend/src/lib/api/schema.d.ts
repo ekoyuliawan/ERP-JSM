@@ -7283,8 +7283,10 @@ export interface components {
       total_dpp: components['schemas']['Decimal4'];
       total_ppn: components['schemas']['Decimal4'];
     };
-    /** @description Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Null selagi Akunnya belum ditunjuk di Pemetaan Akun. */
+    /** @description Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun. */
     VATLedger: {
+      /** @description Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan) */
+      reported: components['schemas']['Decimal4'];
       account: components['schemas']['AccountRef'] | null;
       movement: components['schemas']['Decimal4'] | null;
       difference: components['schemas']['Decimal4'] | null;

@@ -50,11 +50,11 @@ type VATDocument struct {
 	TaxInvoiceNumber string
 	TaxInvoiceDate   *time.Time
 	VoidDate         *time.Time
-	// DPP and PPN are what counts: PPN Keluaran, or the PPN Masukan that can be credited. A Nota
-	// Kredit's are positive. Net of the Uang Muka Vendor a bill deducted, so either may be negative.
-	DPP, PPN decimal.Decimal
-	// NotCreditableDPP and NotCreditablePPN are the PPN Masukan that cannot be credited.
-	NotCreditableDPP, NotCreditablePPN decimal.Decimal
+	// Counted is what counts: PPN Keluaran, or the PPN Masukan that can be credited. A Nota
+	// Kredit's is positive. Net of the Uang Muka Vendor a bill deducted, so it may be negative.
+	Counted VATAmounts
+	// NotCreditable is the PPN Masukan that cannot be credited.
+	NotCreditable VATAmounts
 }
 
 // VATSource lists, inside the snapshot's tx, the POSTED and VOIDED Source Documents of one module
@@ -100,9 +100,11 @@ type VATSection struct {
 // the Account Mapping is not made.
 type VATLedger struct {
 	Account *AccountRef
+	// Reported is what the report sums for the Account.
+	Reported decimal.Decimal
 	// Movement is Kredit less Debit of PPN Keluaran, Debit less Kredit of PPN Masukan.
 	Movement decimal.Decimal
-	// Difference is Movement less what the report sums for the Account.
+	// Difference is Movement less Reported.
 	Difference decimal.Decimal
 }
 
@@ -131,16 +133,22 @@ func monthOf(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
 }
 
+// masaOf is the Masa Pajak that is the month starting at month.
+func masaOf(month time.Time) ReportRange {
+	return ReportRange{From: month, To: month.AddDate(0, 1, -1)}
+}
+
 func monthsBetween(from, to time.Time) int {
 	return (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
 }
 
 // claimMonth is the Masa Pajak d counts in, false when it counts in none yet: a PPN Masukan needs its
-// Faktur Pajak, and takes the later of its Masa Pajak and that of the booking.
+// Faktur Pajak, and takes the later of its Masa Pajak and that of the booking. A negative one takes
+// back what was claimed for a Uang Muka Vendor, in the month of the booking, with no Faktur Pajak.
 func (d VATDocument) claimMonth() (time.Time, bool) {
 	booked := monthOf(d.Date)
 	switch {
-	case d.Kind == VATCreditNote:
+	case d.Kind == VATCreditNote, d.Kind.input() && d.Counted.PPN.IsNegative():
 		return booked, true
 	case d.TaxInvoiceDate == nil:
 		return booked, !d.Kind.input()
@@ -160,37 +168,37 @@ func (s *VATSection) add(d VATDocument, amounts VATAmounts, late bool) {
 
 // vatReportOf sorts documents into the sections of the Masa Pajak month.
 func vatReportOf(month time.Time, documents []VATDocument) VATReport {
-	report := VATReport{Masa: ReportRange{From: month, To: month.AddDate(0, 1, -1)}}
+	report := VATReport{Masa: masaOf(month)}
 	slices.SortStableFunc(documents, func(a, b VATDocument) int {
 		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.Number, b.Number))
 	})
 	for _, d := range documents {
 		booked := monthOf(d.Date).Equal(month)
-		counted := VATAmounts{DPP: d.DPP, PPN: d.PPN}
 		claimed, ok := d.claimMonth()
-		if ok && claimed.Equal(month) && !d.PPN.IsZero() {
-			late := d.Kind.input() && monthsBetween(monthOf(*d.TaxInvoiceDate), month) > lateCreditMonths
+		if ok && claimed.Equal(month) && !d.Counted.PPN.IsZero() {
+			late := d.Kind.input() && d.TaxInvoiceDate != nil &&
+				monthsBetween(monthOf(*d.TaxInvoiceDate), month) > lateCreditMonths
 			switch {
 			case d.VoidDate != nil:
 				if d.VoidDate.After(report.Masa.To) {
-					report.VoidedLater = append(report.VoidedLater, VATRow{VATDocument: d, Amounts: counted, LateCredit: late})
+					report.VoidedLater = append(report.VoidedLater, VATRow{VATDocument: d, Amounts: d.Counted, LateCredit: late})
 				}
 			case d.Kind == VATSalesInvoice:
-				report.Output.add(d, counted, late)
+				report.Output.add(d, d.Counted, late)
 			case d.Kind == VATCreditNote:
-				report.CreditNotes.add(d, counted, late)
+				report.CreditNotes.add(d, d.Counted, late)
 			default:
-				report.Input.add(d, counted, late)
+				report.Input.add(d, d.Counted, late)
 			}
 		}
 		if d.VoidDate != nil || !booked {
 			continue
 		}
-		if !ok && !d.PPN.IsZero() {
-			report.InputWithoutTaxInvoice.add(d, counted, false)
+		if !ok && !d.Counted.PPN.IsZero() {
+			report.InputWithoutTaxInvoice.add(d, d.Counted, false)
 		}
-		if !d.NotCreditablePPN.IsZero() {
-			report.InputNotCreditable.add(d, VATAmounts{DPP: d.NotCreditableDPP, PPN: d.NotCreditablePPN}, false)
+		if !d.NotCreditable.PPN.IsZero() {
+			report.InputNotCreditable.add(d, d.NotCreditable, false)
 		}
 	}
 	report.Balance = report.Output.Totals.PPN.Sub(report.CreditNotes.Totals.PPN).Sub(report.Input.Totals.PPN)
@@ -202,7 +210,7 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 func vatLedgerOf(ctx context.Context, q *store.Queries, code AccountMappingCode, r ReportRange, credit bool, reported decimal.Decimal) (VATLedger, error) {
 	mapped, err := q.MappedAccount(ctx, string(code))
 	if errors.Is(err, pgx.ErrNoRows) {
-		return VATLedger{}, nil
+		return VATLedger{Reported: reported}, nil
 	}
 	if err != nil {
 		return VATLedger{}, fmt.Errorf("find account of %s: %w", code, err)
@@ -217,7 +225,7 @@ func vatLedgerOf(ctx context.Context, q *store.Queries, code AccountMappingCode,
 	}
 	return VATLedger{
 		Account:  &AccountRef{ID: mapped.ID, Code: mapped.Code, Name: mapped.Name},
-		Movement: movement, Difference: movement.Sub(reported),
+		Reported: reported, Movement: movement, Difference: movement.Sub(reported),
 	}, nil
 }
 
@@ -228,7 +236,7 @@ func (s *service) VATReport(ctx context.Context, month time.Time) (VATReport, er
 	}
 	month = monthOf(month)
 	return inSnapshotWith(ctx, s, func(q *store.Queries, tx pgx.Tx) (VATReport, error) {
-		documents, err := s.vat(ctx, tx, ReportRange{From: month, To: month.AddDate(0, 1, -1)})
+		documents, err := s.vat(ctx, tx, masaOf(month))
 		if err != nil {
 			return VATReport{}, fmt.Errorf("list the documents with PPN: %w", err)
 		}

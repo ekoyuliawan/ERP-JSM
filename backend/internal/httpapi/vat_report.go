@@ -16,9 +16,15 @@ import (
 // vatPeriodLayout is how a Masa Pajak is asked for.
 const vatPeriodLayout = "2006-01"
 
-// vatNote states what the report leaves out, as the screen and the print do (lib/messages.ts).
-const vatNote = "Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. " +
-	"PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan."
+// The words the screen and the print say too (lib/messages.ts).
+const (
+	vatNote = "Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. " +
+		"PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan."
+	vatVoidedWarning = "Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan."
+	vatLedgerNote    = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
+		"Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, " +
+		"atau dokumen di-void di bulan lain."
+)
 
 func (s *Server) vatReport(ctx context.Context, period string) (finance.VATReport, error) {
 	month, err := time.Parse(vatPeriodLayout, period)
@@ -86,10 +92,11 @@ func toVATSection(s finance.VATSection) gen.VATSection {
 
 func toVATLedger(l finance.VATLedger) gen.VATLedger {
 	if l.Account == nil {
-		return gen.VATLedger{}
+		return gen.VATLedger{Reported: l.Reported}
 	}
 	return gen.VATLedger{
 		Account:    &gen.AccountRef{Id: l.Account.ID, Code: l.Account.Code, Name: l.Account.Name},
+		Reported:   l.Reported,
 		Movement:   &l.Movement,
 		Difference: &l.Difference,
 	}
@@ -148,8 +155,15 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		if err := sheet.write([]any{"Dibatalkan sesudah masa ini"}, excelize.RowOpts{StyleID: sheet.bold}); err != nil {
 			return nil, err
 		}
+		if err := sheet.write([]any{vatVoidedWarning}); err != nil {
+			return nil, err
+		}
 		for _, r := range report.VoidedLater {
-			if err := sheet.vatRow(r, "Dibatalkan "+dateLabel(*r.VoidDate)); err != nil {
+			note := "Dibatalkan " + dateLabel(*r.VoidDate)
+			if r.LateCredit {
+				note += ", dikreditkan lewat 3 masa"
+			}
+			if err := sheet.vatRow(r, note); err != nil {
 				return nil, err
 			}
 		}
@@ -171,22 +185,19 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 			return nil, err
 		}
 	}
-	for _, ledger := range []struct {
-		name string
-		l    finance.VATLedger
-	}{{"PPN Keluaran", report.OutputLedger}, {"PPN Masukan", report.InputLedger}} {
-		if ledger.l.Account == nil {
-			continue
-		}
-		if err := sheet.vatAmount("Mutasi buku besar "+ledger.name, ledger.l.Movement, excelize.RowOpts{}); err != nil {
-			return nil, err
-		}
-		if err := sheet.vatAmount("Selisih "+ledger.name, ledger.l.Difference, excelize.RowOpts{}); err != nil {
-			return nil, err
-		}
-	}
-	if err := sheet.write([]any{vatNote}); err != nil {
+	if err := sheet.write([]any{"Pembanding buku besar"}, excelize.RowOpts{StyleID: sheet.bold}); err != nil {
 		return nil, err
+	}
+	if err := sheet.vatLedger("PPN Keluaran", report.OutputLedger); err != nil {
+		return nil, err
+	}
+	if err := sheet.vatLedger("PPN Masukan", report.InputLedger); err != nil {
+		return nil, err
+	}
+	for _, note := range []string{vatLedgerNote, vatNote} {
+		if err := sheet.write([]any{note}); err != nil {
+			return nil, err
+		}
 	}
 	file, err := sheet.finish("Laporan-PPN_" + month.Format(vatPeriodLayout) + ".xlsx")
 	if err != nil {
@@ -244,6 +255,29 @@ func (s *reportSheet) vatRow(r finance.VATRow, note string) error {
 		return err
 	}
 	return s.write([]any{fakturDate, fakturNumber, r.Number, s.dateCell(r.Date), r.PartyName, npwp, dpp, ppn, keterangan})
+}
+
+// vatLedger writes the comparison of one section with its Account.
+func (s *reportSheet) vatLedger(name string, l finance.VATLedger) error {
+	account := "Belum ditunjuk di Pemetaan Akun"
+	if l.Account != nil {
+		account = l.Account.Code + " " + l.Account.Name
+	}
+	if err := s.write([]any{name + " — " + account}); err != nil {
+		return err
+	}
+	if l.Account != nil {
+		if err := s.vatAmount("Mutasi buku besar "+name, l.Movement, excelize.RowOpts{}); err != nil {
+			return err
+		}
+	}
+	if err := s.vatAmount("Di laporan "+name, l.Reported, excelize.RowOpts{}); err != nil {
+		return err
+	}
+	if l.Account == nil {
+		return nil
+	}
+	return s.vatAmount("Selisih "+name, l.Difference, excelize.RowOpts{})
 }
 
 // vatAmount writes a label with its amount in the PPN column.
