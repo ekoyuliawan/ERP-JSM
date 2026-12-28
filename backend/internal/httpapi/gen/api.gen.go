@@ -656,134 +656,128 @@ func (e PendingDocumentDocumentType) Valid() bool {
 
 // Defines values for Permission.
 const (
-	CashTransferPost                             Permission = "cash_transfer.post"
-	CashTransferVoid                             Permission = "cash_transfer.void"
-	FakturPajakUpdate                            Permission = "faktur_pajak.update"
-	PermissionAPBillCreate                       Permission = "sales_invoice.read"
-	PermissionAPBillPost                         Permission = "sales_invoice.void"
-	PermissionAPBillRead                         Permission = "sales_invoice.submit"
-	PermissionAPBillSubmit                       Permission = "sales_invoice.post"
-	PermissionAPBillVoid                         Permission = "ap_bill.create"
+	PermissionAPBillCreate                       Permission = "ap_bill.create"
+	PermissionAPBillPost                         Permission = "ap_bill.post"
+	PermissionAPBillRead                         Permission = "ap_bill.read"
+	PermissionAPBillSubmit                       Permission = "ap_bill.submit"
+	PermissionAPBillVoid                         Permission = "ap_bill.void"
 	PermissionAccountCreate                      Permission = "account.create"
 	PermissionAccountMappingRead                 Permission = "account_mapping.read"
 	PermissionAccountMappingUpdate               Permission = "account_mapping.update"
 	PermissionAccountRead                        Permission = "account.read"
 	PermissionAccountUpdate                      Permission = "account.update"
-	PermissionBankReconciliationCreate           Permission = "invoice_handover.create"
-	PermissionBankReconciliationPost             Permission = "invoice_handover.update"
-	PermissionBankReconciliationRead             Permission = "invoice_handover.read"
-	PermissionBankReconciliationVoid             Permission = "invoice_handover.void"
+	PermissionBankReconciliationCreate           Permission = "bank_reconciliation.create"
+	PermissionBankReconciliationPost             Permission = "bank_reconciliation.post"
+	PermissionBankReconciliationRead             Permission = "bank_reconciliation.read"
+	PermissionBankReconciliationVoid             Permission = "bank_reconciliation.void"
 	PermissionCashAccountCreate                  Permission = "cash_account.create"
 	PermissionCashAccountRead                    Permission = "cash_account.read"
 	PermissionCashAccountUpdate                  Permission = "cash_account.update"
-	PermissionCashDisbursementCreate             Permission = "credit_note.read"
-	PermissionCashDisbursementPost               Permission = "credit_note.void"
-	PermissionCashDisbursementRead               Permission = "credit_note.submit"
-	PermissionCashDisbursementSubmit             Permission = "credit_note.post"
-	PermissionCashDisbursementVoid               Permission = "customer_refund.create"
-	PermissionCashReceiptCreate                  Permission = "customer_refund.read"
-	PermissionCashReceiptPost                    Permission = "customer_refund.void"
-	PermissionCashReceiptRead                    Permission = "customer_refund.submit"
-	PermissionCashReceiptSubmit                  Permission = "customer_refund.post"
-	PermissionCashReceiptVoid                    Permission = "withholding_certificate.read"
-	PermissionCashTransferCreate                 Permission = "withholding_certificate.update"
-	PermissionCashTransferPost                   Permission = "cash_disbursement.submit"
-	PermissionCashTransferRead                   Permission = "cash_disbursement.create"
-	PermissionCashTransferSubmit                 Permission = "cash_disbursement.read"
-	PermissionCashTransferVoid                   Permission = "cash_disbursement.post"
+	PermissionCashDisbursementCreate             Permission = "cash_disbursement.create"
+	PermissionCashDisbursementPost               Permission = "cash_disbursement.post"
+	PermissionCashDisbursementRead               Permission = "cash_disbursement.read"
+	PermissionCashDisbursementSubmit             Permission = "cash_disbursement.submit"
+	PermissionCashDisbursementVoid               Permission = "cash_disbursement.void"
+	PermissionCashReceiptCreate                  Permission = "cash_receipt.create"
+	PermissionCashReceiptPost                    Permission = "cash_receipt.post"
+	PermissionCashReceiptRead                    Permission = "cash_receipt.read"
+	PermissionCashReceiptSubmit                  Permission = "cash_receipt.submit"
+	PermissionCashReceiptVoid                    Permission = "cash_receipt.void"
+	PermissionCashTransferCreate                 Permission = "cash_transfer.create"
+	PermissionCashTransferPost                   Permission = "cash_transfer.post"
+	PermissionCashTransferRead                   Permission = "cash_transfer.read"
+	PermissionCashTransferSubmit                 Permission = "cash_transfer.submit"
+	PermissionCashTransferVoid                   Permission = "cash_transfer.void"
 	PermissionCompanySettingsRead                Permission = "company_settings.read"
 	PermissionCompanySettingsUpdate              Permission = "company_settings.update"
 	PermissionCostCenterCreate                   Permission = "cost_center.create"
 	PermissionCostCenterRead                     Permission = "cost_center.read"
 	PermissionCostCenterUpdate                   Permission = "cost_center.update"
-	PermissionCreditNoteCreate                   Permission = "opening_payable.read"
-	PermissionCreditNotePost                     Permission = "opening_payable.void"
-	PermissionCreditNoteRead                     Permission = "opening_payable.submit"
-	PermissionCreditNoteSubmit                   Permission = "opening_payable.post"
-	PermissionCreditNoteVoid                     Permission = "customer_payment.create"
-	PermissionCustomerCreate                     Permission = "bank_reconciliation.create"
-	PermissionCustomerPaymentCreate              Permission = "opening_receivable.read"
-	PermissionCustomerPaymentPost                Permission = "opening_receivable.void"
-	PermissionCustomerPaymentRead                Permission = "opening_receivable.submit"
-	PermissionCustomerPaymentSubmit              Permission = "opening_receivable.post"
-	PermissionCustomerPaymentVoid                Permission = "opening_payable.create"
-	PermissionCustomerRead                       Permission = "bank_reconciliation.read"
-	PermissionCustomerRefundCreate               Permission = "customer_payment.read"
-	PermissionCustomerRefundPost                 Permission = "customer_payment.void"
-	PermissionCustomerRefundRead                 Permission = "customer_payment.submit"
-	PermissionCustomerRefundSubmit               Permission = "customer_payment.post"
-	PermissionCustomerRefundVoid                 Permission = "credit_note.create"
-	PermissionCustomerUpdate                     Permission = "bank_reconciliation.post"
-	PermissionFakturPajakUpdate                  Permission = "cash_disbursement.void"
+	PermissionCreditNoteCreate                   Permission = "credit_note.create"
+	PermissionCreditNotePost                     Permission = "credit_note.post"
+	PermissionCreditNoteRead                     Permission = "credit_note.read"
+	PermissionCreditNoteSubmit                   Permission = "credit_note.submit"
+	PermissionCreditNoteVoid                     Permission = "credit_note.void"
+	PermissionCustomerCreate                     Permission = "customer.create"
+	PermissionCustomerPaymentCreate              Permission = "customer_payment.create"
+	PermissionCustomerPaymentPost                Permission = "customer_payment.post"
+	PermissionCustomerPaymentRead                Permission = "customer_payment.read"
+	PermissionCustomerPaymentSubmit              Permission = "customer_payment.submit"
+	PermissionCustomerPaymentVoid                Permission = "customer_payment.void"
+	PermissionCustomerRead                       Permission = "customer.read"
+	PermissionCustomerRefundCreate               Permission = "customer_refund.create"
+	PermissionCustomerRefundPost                 Permission = "customer_refund.post"
+	PermissionCustomerRefundRead                 Permission = "customer_refund.read"
+	PermissionCustomerRefundSubmit               Permission = "customer_refund.submit"
+	PermissionCustomerRefundVoid                 Permission = "customer_refund.void"
+	PermissionCustomerUpdate                     Permission = "customer.update"
+	PermissionFakturPajakUpdate                  Permission = "faktur_pajak.update"
 	PermissionFinancialReportRead                Permission = "financial_report.read"
 	PermissionFiscalPeriodCreate                 Permission = "fiscal_period.create"
 	PermissionFiscalPeriodRead                   Permission = "fiscal_period.read"
 	PermissionFiscalPeriodUpdate                 Permission = "fiscal_period.update"
-	PermissionItemCreate                         Permission = "vendor.update"
-	PermissionItemRead                           Permission = "payment_term.create"
-	PermissionItemUpdate                         Permission = "payment_term.read"
+	PermissionInvoiceHandoverCreate              Permission = "invoice_handover.create"
+	PermissionInvoiceHandoverRead                Permission = "invoice_handover.read"
+	PermissionInvoiceHandoverUpdate              Permission = "invoice_handover.update"
+	PermissionInvoiceHandoverVoid                Permission = "invoice_handover.void"
+	PermissionItemCreate                         Permission = "item.create"
+	PermissionItemRead                           Permission = "item.read"
+	PermissionItemUpdate                         Permission = "item.update"
 	PermissionJournalEntryRead                   Permission = "journal_entry.read"
 	PermissionManualJournalCreate                Permission = "manual_journal.create"
 	PermissionManualJournalPost                  Permission = "manual_journal.post"
 	PermissionManualJournalRead                  Permission = "manual_journal.read"
 	PermissionManualJournalSubmit                Permission = "manual_journal.submit"
 	PermissionManualJournalVoid                  Permission = "manual_journal.void"
-	PermissionOpeningPayableCreate               Permission = "vendor_payment.read"
-	PermissionOpeningPayablePost                 Permission = "vendor_payment.void"
-	PermissionOpeningPayableRead                 Permission = "vendor_payment.submit"
-	PermissionOpeningPayableSubmit               Permission = "vendor_payment.post"
-	PermissionOpeningPayableVoid                 Permission = "opening_receivable.create"
-	PermissionOpeningReceivableCreate            Permission = "vendor_deposit.read"
-	PermissionOpeningReceivablePost              Permission = "vendor_deposit.void"
-	PermissionOpeningReceivableRead              Permission = "vendor_deposit.submit"
-	PermissionOpeningReceivableSubmit            Permission = "vendor_deposit.post"
-	PermissionOpeningReceivableVoid              Permission = "vendor_payment.create"
-	PermissionPaymentTermCreate                  Permission = "customer.update"
-	PermissionPaymentTermRead                    Permission = "vendor.create"
-	PermissionPaymentTermUpdate                  Permission = "vendor.read"
-	PermissionRoleCreate                         Permission = "cash_receipt.submit"
-	PermissionRoleRead                           Permission = "cash_receipt.post"
-	PermissionRoleUpdate                         Permission = "cash_receipt.void"
-	PermissionSalesInvoiceCreate                 Permission = "payment_term.update"
-	PermissionSalesInvoicePost                   Permission = "item.update"
-	PermissionSalesInvoiceRead                   Permission = "item.create"
-	PermissionSalesInvoiceSubmit                 Permission = "item.read"
-	PermissionSalesInvoiceVoid                   Permission = "sales_invoice.create"
+	PermissionOpeningPayableCreate               Permission = "opening_payable.create"
+	PermissionOpeningPayablePost                 Permission = "opening_payable.post"
+	PermissionOpeningPayableRead                 Permission = "opening_payable.read"
+	PermissionOpeningPayableSubmit               Permission = "opening_payable.submit"
+	PermissionOpeningPayableVoid                 Permission = "opening_payable.void"
+	PermissionOpeningReceivableCreate            Permission = "opening_receivable.create"
+	PermissionOpeningReceivablePost              Permission = "opening_receivable.post"
+	PermissionOpeningReceivableRead              Permission = "opening_receivable.read"
+	PermissionOpeningReceivableSubmit            Permission = "opening_receivable.submit"
+	PermissionOpeningReceivableVoid              Permission = "opening_receivable.void"
+	PermissionPaymentTermCreate                  Permission = "payment_term.create"
+	PermissionPaymentTermRead                    Permission = "payment_term.read"
+	PermissionPaymentTermUpdate                  Permission = "payment_term.update"
+	PermissionRoleCreate                         Permission = "role.create"
+	PermissionRoleRead                           Permission = "role.read"
+	PermissionRoleUpdate                         Permission = "role.update"
+	PermissionSalesInvoiceCreate                 Permission = "sales_invoice.create"
+	PermissionSalesInvoicePost                   Permission = "sales_invoice.post"
+	PermissionSalesInvoiceRead                   Permission = "sales_invoice.read"
+	PermissionSalesInvoiceSubmit                 Permission = "sales_invoice.submit"
+	PermissionSalesInvoiceVoid                   Permission = "sales_invoice.void"
 	PermissionTaxCodeCreate                      Permission = "tax_code.create"
 	PermissionTaxCodeRead                        Permission = "tax_code.read"
 	PermissionTaxCodeUpdate                      Permission = "tax_code.update"
-	PermissionUserCreate                         Permission = "cash_transfer.create"
-	PermissionUserRead                           Permission = "cash_transfer.read"
-	PermissionUserUpdate                         Permission = "cash_transfer.submit"
-	PermissionVendorCreate                       Permission = "bank_reconciliation.void"
-	PermissionVendorDepositCreate                Permission = "ap_bill.read"
-	PermissionVendorDepositPost                  Permission = "ap_bill.void"
-	PermissionVendorDepositRead                  Permission = "ap_bill.submit"
-	PermissionVendorDepositSubmit                Permission = "ap_bill.post"
-	PermissionVendorDepositVoid                  Permission = "vendor_deposit.create"
-	PermissionVendorRead                         Permission = "customer.create"
-	PermissionVendorTaxInvoiceUpdate             Permission = "cash_receipt.create"
-	PermissionVendorUpdate                       Permission = "customer.read"
-	PermissionVendorWithholdingCertificateUpdate Permission = "cash_receipt.read"
-	RoleCreate                                   Permission = "role.create"
-	RoleRead                                     Permission = "role.read"
-	RoleUpdate                                   Permission = "role.update"
-	UserCreate                                   Permission = "user.create"
-	UserRead                                     Permission = "user.read"
-	UserUpdate                                   Permission = "user.update"
-	VendorTaxInvoiceUpdate                       Permission = "vendor_tax_invoice.update"
-	VendorWithholdingCertificateUpdate           Permission = "vendor_withholding_certificate.update"
+	PermissionUserCreate                         Permission = "user.create"
+	PermissionUserRead                           Permission = "user.read"
+	PermissionUserUpdate                         Permission = "user.update"
+	PermissionVendorCreate                       Permission = "vendor.create"
+	PermissionVendorDepositCreate                Permission = "vendor_deposit.create"
+	PermissionVendorDepositPost                  Permission = "vendor_deposit.post"
+	PermissionVendorDepositRead                  Permission = "vendor_deposit.read"
+	PermissionVendorDepositSubmit                Permission = "vendor_deposit.submit"
+	PermissionVendorDepositVoid                  Permission = "vendor_deposit.void"
+	PermissionVendorPaymentCreate                Permission = "vendor_payment.create"
+	PermissionVendorPaymentPost                  Permission = "vendor_payment.post"
+	PermissionVendorPaymentRead                  Permission = "vendor_payment.read"
+	PermissionVendorPaymentSubmit                Permission = "vendor_payment.submit"
+	PermissionVendorPaymentVoid                  Permission = "vendor_payment.void"
+	PermissionVendorRead                         Permission = "vendor.read"
+	PermissionVendorTaxInvoiceUpdate             Permission = "vendor_tax_invoice.update"
+	PermissionVendorUpdate                       Permission = "vendor.update"
+	PermissionVendorWithholdingCertificateUpdate Permission = "vendor_withholding_certificate.update"
+	PermissionWithholdingCertificateRead         Permission = "withholding_certificate.read"
+	PermissionWithholdingCertificateUpdate       Permission = "withholding_certificate.update"
 )
 
 // Valid indicates whether the value is a known member of the Permission enum.
 func (e Permission) Valid() bool {
 	switch e {
-	case CashTransferPost:
-		return true
-	case CashTransferVoid:
-		return true
-	case FakturPajakUpdate:
-		return true
 	case PermissionAPBillCreate:
 		return true
 	case PermissionAPBillPost:
@@ -904,6 +898,14 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionFiscalPeriodUpdate:
 		return true
+	case PermissionInvoiceHandoverCreate:
+		return true
+	case PermissionInvoiceHandoverRead:
+		return true
+	case PermissionInvoiceHandoverUpdate:
+		return true
+	case PermissionInvoiceHandoverVoid:
+		return true
 	case PermissionItemCreate:
 		return true
 	case PermissionItemRead:
@@ -988,6 +990,16 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorDepositVoid:
 		return true
+	case PermissionVendorPaymentCreate:
+		return true
+	case PermissionVendorPaymentPost:
+		return true
+	case PermissionVendorPaymentRead:
+		return true
+	case PermissionVendorPaymentSubmit:
+		return true
+	case PermissionVendorPaymentVoid:
+		return true
 	case PermissionVendorRead:
 		return true
 	case PermissionVendorTaxInvoiceUpdate:
@@ -996,21 +1008,9 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionVendorWithholdingCertificateUpdate:
 		return true
-	case RoleCreate:
+	case PermissionWithholdingCertificateRead:
 		return true
-	case RoleRead:
-		return true
-	case RoleUpdate:
-		return true
-	case UserCreate:
-		return true
-	case UserRead:
-		return true
-	case UserUpdate:
-		return true
-	case VendorTaxInvoiceUpdate:
-		return true
-	case VendorWithholdingCertificateUpdate:
+	case PermissionWithholdingCertificateUpdate:
 		return true
 	default:
 		return false

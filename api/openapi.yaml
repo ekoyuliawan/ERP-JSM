@@ -8030,6 +8030,10 @@ components:
         - PermissionCashAccountCreate
         - PermissionCashAccountRead
         - PermissionCashAccountUpdate
+        - PermissionInvoiceHandoverCreate
+        - PermissionInvoiceHandoverRead
+        - PermissionInvoiceHandoverUpdate
+        - PermissionInvoiceHandoverVoid
         - PermissionBankReconciliationCreate
         - PermissionBankReconciliationRead
         - PermissionBankReconciliationPost
@@ -8061,6 +8065,11 @@ components:
         - PermissionVendorDepositSubmit
         - PermissionVendorDepositPost
         - PermissionVendorDepositVoid
+        - PermissionVendorPaymentCreate
+        - PermissionVendorPaymentRead
+        - PermissionVendorPaymentSubmit
+        - PermissionVendorPaymentPost
+        - PermissionVendorPaymentVoid
         - PermissionOpeningReceivableCreate
         - PermissionOpeningReceivableRead
         - PermissionOpeningReceivableSubmit
@@ -8086,6 +8095,8 @@ components:
         - PermissionCustomerRefundSubmit
         - PermissionCustomerRefundPost
         - PermissionCustomerRefundVoid
+        - PermissionWithholdingCertificateRead
+        - PermissionWithholdingCertificateUpdate
         - PermissionCashDisbursementCreate
         - PermissionCashDisbursementRead
         - PermissionCashDisbursementSubmit
