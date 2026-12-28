@@ -358,6 +358,7 @@ type salesInvoiceSummary struct {
 	TaxInvoiceNumber *string `json:"tax_invoice_number"`
 	// AwaitingTaxInvoice is a pointer so a row that leaves it out fails: the contract requires it.
 	AwaitingTaxInvoice *bool `json:"awaiting_tax_invoice"`
+	rowSettlement
 }
 
 type salesInvoicePage struct {

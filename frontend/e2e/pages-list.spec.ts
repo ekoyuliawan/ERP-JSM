@@ -7,6 +7,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages.ts';
 import { clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
 import { longName, posted } from './fixtures.ts';
+import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 
@@ -286,6 +287,39 @@ test.describe('daftar dokumen', () => {
     }
   });
 
+  // Filtered to the longest choice of the status filter, which also offers the Pelunasan.
+  for (const [width, most] of [
+    [1440, 1],
+    [1200, 2],
+  ] as const) {
+    test(`filter Status memuat semua pilihannya utuh pada ${String(width)}px`, async ({ page }) => {
+      await openList(page, width, `${filtered}&settlement_status=PARTIAL`);
+      expect(await filterRows(page)).toBeLessThanOrEqual(most);
+      expect(await clippedText(page)).toEqual([]);
+
+      // Unfiltered, the last filter stands in the same row as the first.
+      await openList(page, width);
+      const status = page.getByRole('combobox', { name: messages.statusFilter.label });
+      const checkbox = page.getByRole('checkbox', {
+        name: messages.salesInvoices.taxInvoiceMissingLabel,
+      });
+      const middle = async (part: Locator) => {
+        const { y, height } = await box(part);
+        return y + height / 2;
+      };
+      expect(Math.abs((await middle(checkbox)) - (await middle(status)))).toBeLessThanOrEqual(20);
+      await status.click();
+      const popup = page.locator('.ant-select-dropdown');
+      for (const choice of [
+        ...Object.values(messages.settlement.status),
+        ...Object.values(messages.documentStatus),
+      ]) {
+        await expect(popup.getByTitle(choice, { exact: true })).toBeVisible();
+      }
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
   test('label filter berada di atas isiannya', async ({ page }) => {
     await openList(page, 1440);
     const text = messages.salesInvoices;
@@ -460,17 +494,39 @@ test.describe('daftar dokumen', () => {
     const posted = row('INV/2026/03/0003');
     const voided = row('INV/2026/03/0004');
 
-    const status = posted.getByText(messages.documentStatus.POSTED, { exact: true });
+    // A posted invoice shows its Pelunasan where Diposting stood (ADR 0019).
+    const status = posted.getByText(messages.settlement.status.PARTIAL, { exact: true });
     await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await expect(status).toHaveCSS('border-top-width', '0px');
-    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
     await expect(status.locator('svg')).toBeVisible();
+    const submitted = row('DRAFT-0002').getByText(messages.documentStatus.SUBMITTED, {
+      exact: true,
+    });
+    await expect(submitted).toHaveCSS('color', 'rgb(138, 75, 8)');
 
     await expect(posted.getByRole('link')).toHaveCSS('font-weight', '600');
-    await expect(posted.getByText(',00', { exact: true })).toHaveCSS('color', muted);
+    await expect(posted.getByText(',00', { exact: true }).first()).toHaveCSS('color', muted);
     await expect(voided.getByRole('cell').nth(1)).toHaveCSS('color', muted);
     await expect(voided.getByRole('deletion')).toHaveCSS('text-decoration-line', 'line-through');
     await expect(posted.getByRole('deletion')).toHaveCount(0);
+  });
+
+  // A list of documents that nobody owes still says Diposting, in its own color.
+  test('status Diposting di daftar berwarna hijau', async ({ page }) => {
+    const [journal] = manualJournals;
+    const link = page.getByRole('link', { name: 'JU/2026/03/0001' });
+    await openAt(page, '/finance/manual-journals', link, {
+      '/api/v1/manual-journals': {
+        items: [{ ...journal, status: 'POSTED', number: 'JU/2026/03/0001' }],
+        total: 1,
+      },
+    });
+
+    const status = page
+      .getByRole('row')
+      .filter({ has: link })
+      .getByText(messages.documentStatus.POSTED, { exact: true });
+    await expect(status).toHaveCSS('color', 'rgb(46, 98, 54)');
   });
 
   test('status di detail juga tanpa latar', async ({ page }) => {

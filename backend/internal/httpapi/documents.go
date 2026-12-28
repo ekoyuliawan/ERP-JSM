@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -69,6 +70,24 @@ func toDocumentTrail(t finance.DocumentTrail) gen.DocumentTrail {
 		VoidReason:           optionalString(t.VoidReason),
 		ReversalJournalEntry: optionalJournalEntry(t.ReversalJournalEntry),
 	}
+}
+
+func settlementStatusOf(status *gen.SettlementStatus) *finance.SettlementStatus {
+	if status == nil {
+		return nil
+	}
+	s := finance.SettlementStatus(*status)
+	return &s
+}
+
+// standingFields are a list row's outstanding and settlement_status, both absent for a document
+// that is not POSTED.
+func standingFields(standing *finance.SettlementStanding) (*decimal.Decimal, *gen.SettlementStatus) {
+	if standing == nil {
+		return nil, nil
+	}
+	status := gen.SettlementStatus(standing.Status)
+	return &standing.Outstanding, &status
 }
 
 // documentStatusOf is a document list's status filter as the request gives it.

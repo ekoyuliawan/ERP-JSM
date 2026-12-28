@@ -5,6 +5,9 @@ import { Amount } from './Amount';
 import styles from './listColumns.module.css';
 import { codeClass } from './pageTable';
 
+/** The row of a list of documents that are owed, which has a Sisa to make room for. */
+export const owedRowClass = styles.owed ?? '';
+
 // The columns of a list that hold words of the User's own: a long one turns to a second line
 // instead of widening the table.
 
@@ -56,3 +59,17 @@ export function amountColumn<
     ),
   };
 }
+
+/** The Sisa of a list: what is left of a posted document, and nothing for any other. */
+export const outstandingColumn = {
+  title: messages.settlement.outstandingColumn,
+  key: 'outstanding',
+  align: 'right' as const,
+  render: (
+    _: unknown,
+    row: { outstanding?: string | undefined; currency: { minor_unit: number } },
+  ) =>
+    row.outstanding !== undefined && (
+      <Amount shown={formatAmount(row.outstanding, row.currency.minor_unit)} />
+    ),
+};

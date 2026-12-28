@@ -34,6 +34,22 @@ func SettlementStatusOf(outstanding decimal.Decimal, settled bool) SettlementSta
 	return SettlementUnpaid
 }
 
+// SettlementStanding is what is left of a posted document and how far it is settled, as the row of
+// its list shows it.
+type SettlementStanding struct {
+	Outstanding decimal.Decimal
+	Status      SettlementStatus
+}
+
+// StandingOf is the SettlementStanding of a document in status; nil unless it is POSTED, since only
+// a posted document is owed.
+func StandingOf(status DocumentStatus, outstanding decimal.Decimal, settled bool) *SettlementStanding {
+	if status != DocumentPosted {
+		return nil
+	}
+	return &SettlementStanding{Outstanding: outstanding, Status: SettlementStatusOf(outstanding, settled)}
+}
+
 // SettlingPayments is a kind of payment document, as the refusal of a Void of what it settled names it.
 type SettlingPayments struct {
 	// Field is where the refusal of a document still settled points.
