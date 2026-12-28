@@ -144,11 +144,14 @@ type cashFlowClassifier struct {
 	openingBalance uuid.UUID
 }
 
-func (c cashFlowClassifier) lineOf(source JournalSourceType, account uuid.UUID, reportLine *string) CashFlowLine {
+// hasOpeningLine says the line's Journal Entry has a line on the opening balance Account.
+func (c cashFlowClassifier) lineOf(source JournalSourceType, hasOpeningLine bool, account uuid.UUID, reportLine *string) CashFlowLine {
 	if line, ok := c.bySource[source]; ok {
 		return line
 	}
-	if account == c.openingBalance {
+	// A Jurnal Umum of opening balances may carry them all at once, so its equipment or loan is not
+	// read as bought or borrowed for cash.
+	if account == c.openingBalance || (hasOpeningLine && source == JournalSourceManualJournal) {
 		return cashFlowOpeningBalance
 	}
 	if reportLine != nil {
@@ -211,6 +214,9 @@ func cashFlowOf(ctx context.Context, q *store.Queries, classifier cashFlowClassi
 		totals.CompareFrom, totals.CompareTo = &earlier.From, &earlier.To
 		balances.CompareFrom, balances.CompareTo = &earlier.From, &earlier.To
 	}
+	if classifier.openingBalance != uuid.Nil {
+		totals.OpeningAccountID = &classifier.openingBalance
+	}
 	rows, err := q.CashFlowTotals(ctx, totals)
 	if err != nil {
 		return CashFlow{}, fmt.Errorf("sum cash flow: %w", err)
@@ -222,7 +228,7 @@ func cashFlowOf(ctx context.Context, q *store.Queries, classifier cashFlowClassi
 
 	current, comparative := newBalanceColumn(), newBalanceColumn()
 	for _, row := range rows {
-		line := string(classifier.lineOf(JournalSourceType(row.SourceType), row.ID, row.ReportLine))
+		line := string(classifier.lineOf(JournalSourceType(row.SourceType), row.HasOpeningLine, row.ID, row.ReportLine))
 		ref := AccountRef{ID: row.ID, Code: row.Code, Name: row.Name}
 		current.add(line, ref, row.Current)
 		comparative.add(line, ref, row.Comparative)

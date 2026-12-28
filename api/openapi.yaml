@@ -7120,7 +7120,8 @@ paths:
         Penerimaan Pelanggan dan Pengembalian Dana Pelanggan seluruhnya masuk `FROM_CUSTOMERS`,
         Pembayaran Vendor seluruhnya masuk `TO_VENDORS`; jurnal lain digolongkan menurut Pos
         Laporan Akun lawannya. Akun yang dipetakan ke `OPENING_BALANCE_EQUITY` masuk
-        `OPENING_BALANCE`, Akun tanpa Pos Laporan masuk `UNMAPPED`. Baris berurutan: tiap
+        `OPENING_BALANCE` (Jurnal Umum yang punya baris di Akun itu seluruhnya masuk ke sana),
+        Akun tanpa Pos Laporan masuk `UNMAPPED`. Baris berurutan: tiap
         aktivitas (judul, baris, jumlahnya), `UNMAPPED`, `OPENING_BALANCE`, `NET_CHANGE`,
         `OPENING_CASH`, dan `CLOSING_CASH`. Baris dan Akun yang nol di semua kolom tidak dikirim;
         judul dan jumlah selalu dikirim. Kas masuk positif, kas keluar negatif.

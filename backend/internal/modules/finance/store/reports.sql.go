@@ -133,7 +133,10 @@ func (q *Queries) CashBalances(ctx context.Context, arg CashBalancesParams) (Cas
 
 const cashFlowTotals = `-- name: CashFlowTotals :many
 WITH cash_entries AS (
-    SELECT e.id, e.entry_date, e.source_type
+    SELECT e.id, e.entry_date, e.source_type,
+           EXISTS (SELECT 1 FROM fin_journal_entry_lines o
+                   WHERE o.journal_entry_id = e.id
+                     AND o.account_id = $6::uuid) AS has_opening_line
     FROM fin_journal_entries e
     WHERE (e.entry_date BETWEEN $1 AND $2
            OR e.entry_date BETWEEN $3 AND $4)
@@ -142,7 +145,7 @@ WITH cash_entries AS (
                   JOIN fin_accounts ca ON ca.id = c.account_id
                   WHERE c.journal_entry_id = e.id AND ca.report_line = $5::text)
 )
-SELECT a.id, a.code, a.name, a.report_line, e.source_type,
+SELECT a.id, a.code, a.name, a.report_line, e.source_type, e.has_opening_line,
        coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
                     FILTER (WHERE e.entry_date BETWEEN $1 AND $2), 0)::numeric AS current,
        coalesce(sum(CASE WHEN l.side = 'CREDIT' THEN l.amount_base ELSE -l.amount_base END)
@@ -151,31 +154,34 @@ FROM cash_entries e
 JOIN fin_journal_entry_lines l ON l.journal_entry_id = e.id
 JOIN fin_accounts a ON a.id = l.account_id
 WHERE a.report_line IS DISTINCT FROM $5::text
-GROUP BY a.id, e.source_type
+GROUP BY a.id, e.source_type, e.has_opening_line
 `
 
 type CashFlowTotalsParams struct {
-	DateFrom    time.Time
-	DateTo      time.Time
-	CompareFrom *time.Time
-	CompareTo   *time.Time
-	CashLine    string
+	DateFrom         time.Time
+	DateTo           time.Time
+	CompareFrom      *time.Time
+	CompareTo        *time.Time
+	CashLine         string
+	OpeningAccountID *uuid.UUID
 }
 
 type CashFlowTotalsRow struct {
-	ID          uuid.UUID
-	Code        string
-	Name        string
-	ReportLine  *string
-	SourceType  string
-	Current     decimal.Decimal
-	Comparative decimal.Decimal
+	ID             uuid.UUID
+	Code           string
+	Name           string
+	ReportLine     *string
+	SourceType     string
+	HasOpeningLine bool
+	Current        decimal.Decimal
+	Comparative    decimal.Decimal
 }
 
 // The Laporan Arus Kas by the direct method: only Journal Entries with a line on a cash Account
 // are read, and of those only the other lines. What each brought in is its Kredit less its Debit,
-// so the lines of one entry always add up to the change in its cash. Per counterpart Account and
-// source type, in the range and in the comparative range, which is zero when there is none.
+// so the lines of one entry always add up to the change in its cash. Per counterpart Account,
+// source type and whether the entry has a line on the opening balance Account, in the range and in
+// the comparative range, which is zero when there is none.
 func (q *Queries) CashFlowTotals(ctx context.Context, arg CashFlowTotalsParams) ([]CashFlowTotalsRow, error) {
 	rows, err := q.db.Query(ctx, cashFlowTotals,
 		arg.DateFrom,
@@ -183,6 +189,7 @@ func (q *Queries) CashFlowTotals(ctx context.Context, arg CashFlowTotalsParams) 
 		arg.CompareFrom,
 		arg.CompareTo,
 		arg.CashLine,
+		arg.OpeningAccountID,
 	)
 	if err != nil {
 		return nil, err
@@ -197,6 +204,7 @@ func (q *Queries) CashFlowTotals(ctx context.Context, arg CashFlowTotalsParams) 
 			&i.Name,
 			&i.ReportLine,
 			&i.SourceType,
+			&i.HasOpeningLine,
 			&i.Current,
 			&i.Comparative,
 		); err != nil {

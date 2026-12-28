@@ -459,3 +459,30 @@ func TestTheCashFlowExportCarriesTheScreensFigures(t *testing.T) {
 		t.Errorf("table =\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
 	}
 }
+
+// The opening balances of a whole chart may be keyed as one Jurnal Umum. Its equipment and loan
+// were there before the books began: none of it was bought or borrowed for cash.
+func TestTheCashFlowStatementCountsAJurnalUmumOfOpeningBalancesAsOpeningBalanceOnly(t *testing.T) {
+	b := newCashFlowBooks(t)
+	b.journal(t, "2026-01-02",
+		line(b.world.cash, "DEBIT", "1000000"), line(b.equipment, "DEBIT", "5000000"),
+		line(b.loan, "CREDIT", "2000000"), line(b.openingEquity, "CREDIT", "4000000"))
+
+	report := mustCashFlow(t, b.srv.URL, b.admin, "date_from=2026-01-01&date_to=2026-01-31")
+
+	checkCashFlowLines(t, report, []string{
+		"HEADING · OPERATING · Arus Kas dari Aktivitas Operasi",
+		"SUBTOTAL · NET_OPERATING · Kas bersih dari aktivitas operasi · 0",
+		"HEADING · INVESTING · Arus Kas dari Aktivitas Investasi",
+		"SUBTOTAL · NET_INVESTING · Kas bersih dari aktivitas investasi · 0",
+		"HEADING · FINANCING · Arus Kas dari Aktivitas Pendanaan",
+		"SUBTOTAL · NET_FINANCING · Kas bersih dari aktivitas pendanaan · 0",
+		"LINE · OPENING_BALANCE · Saldo awal (mulai memakai aplikasi) · 1000000",
+		"  1501 Peralatan · -5000000",
+		"  2501 Pinjaman Bank · 2000000",
+		"  3901 Ekuitas Saldo Awal Go-Live · 4000000",
+		"SUBTOTAL · NET_CHANGE · Kenaikan (penurunan) kas · 1000000",
+		"SUBTOTAL · OPENING_CASH · Saldo awal kas · 0",
+		"TOTAL · CLOSING_CASH · Saldo akhir kas · 1000000",
+	})
+}
