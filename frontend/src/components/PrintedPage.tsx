@@ -17,6 +17,9 @@ interface PrintedPageProps {
   children: ReactNode;
 }
 
+/** A document sets its lines close, so that an ordinary one and its signatures fit one sheet. */
+const closeLines = '.printed-report, .printed-report .ant-table { line-height: 1.35; }';
+
 /** Nothing on paper is there to be clicked, such as Coba lagi. */
 const noButtonsOnPaper = (root: string) =>
   `@media print { .${root} button { display: none !important; } }`;
@@ -49,6 +52,7 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
     }
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}
+    ${company === undefined ? '' : closeLines}
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
@@ -86,7 +90,15 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
         </ConfigProvider>
       </Flex>
       {/* Paper holds more of a page when its tables sit tight. */}
-      <ConfigProvider componentSize="small" theme={{ token: { fontSize: token.fontSizeSM } }}>
+      <ConfigProvider
+        componentSize="small"
+        theme={{
+          token: { fontSize: token.fontSizeSM },
+          ...(company && {
+            components: { Table: { cellPaddingBlockSM: token.paddingXXS } },
+          }),
+        }}
+      >
         {company !== undefined && (
           <CompanyLetterhead company={company} onLogoSettled={setSettledLogo} />
         )}

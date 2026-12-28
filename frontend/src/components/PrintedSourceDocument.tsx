@@ -15,6 +15,7 @@ import {
   documentPermission,
   isPrintable,
 } from '../lib/sourceDocuments';
+import { SIGNING_ROOM } from './CompanySignature';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Forbidden } from './Forbidden';
 import { LoadFailed } from './LoadFailed';
@@ -91,7 +92,7 @@ export function VoucherHeading({ items }: { items: readonly { label: string; val
         display: 'grid',
         gridTemplateColumns: 'auto 1fr',
         columnGap: token.marginSM,
-        margin: `${String(token.marginMD)}px 0`,
+        margin: `${String(token.marginSM)}px 0`,
       }}
     >
       {items.map(({ label, value }) => (
@@ -108,12 +109,17 @@ export function VoucherHeading({ items }: { items: readonly { label: string; val
 export function SignatureRow({ signers }: { signers: readonly string[] }) {
   const { token } = theme.useToken();
   return (
-    <Flex justify="space-between" gap={token.marginLG} style={{ marginTop: token.marginLG }}>
+    <Flex
+      justify="space-between"
+      gap={token.marginLG}
+      // Its labels and its lines are never parted by a page break.
+      style={{ marginTop: token.margin, breakInside: 'avoid' }}
+    >
       {signers.map((role) => (
         <div key={role} style={{ flex: 1, textAlign: 'center' }}>
           <div>{role}</div>
           {/* Room for the signature. */}
-          <div style={{ height: 80 }} />
+          <div style={{ height: SIGNING_ROOM }} />
           <div style={{ borderTop: `1px solid ${token.colorText}` }} />
         </div>
       ))}
@@ -134,11 +140,11 @@ export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps
   const { token } = theme.useToken();
   return (
     <Flex justify="end">
-      <section aria-labelledby={id} style={{ marginTop: token.marginMD }}>
+      <section aria-labelledby={id} style={{ marginTop: token.marginSM }}>
         <h2 id={id} style={{ position: 'absolute', left: -10000 }}>
           {title}
         </h2>
-        <table>
+        <table style={{ borderCollapse: 'collapse' }}>
           <tbody>
             {rows.map(({ label, amount }) => (
               <tr key={label}>

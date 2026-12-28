@@ -104,7 +104,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
         columns={lineColumns(minorUnit)}
         dataSource={invoice.lines}
         pagination={false}
-        style={{ marginTop: token.marginLG }}
+        style={{ marginTop: token.margin }}
       />
     </PrintedBill>
   );

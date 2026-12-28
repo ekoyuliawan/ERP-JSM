@@ -28,7 +28,7 @@ export function CompanyLetterhead({ company, onLogoSettled }: CompanyLetterheadP
     </>
   );
   if (version === undefined) {
-    return <header style={{ marginBottom: token.marginLG }}>{lines}</header>;
+    return <header style={{ marginBottom: token.margin }}>{lines}</header>;
   }
   return (
     <header
@@ -36,7 +36,7 @@ export function CompanyLetterhead({ company, onLogoSettled }: CompanyLetterheadP
         display: 'flex',
         alignItems: 'center',
         gap: token.margin,
-        marginBottom: token.marginLG,
+        marginBottom: token.margin,
       }}
     >
       <img
