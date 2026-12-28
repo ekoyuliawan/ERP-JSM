@@ -7,6 +7,8 @@ Cloud threads see only what is in this repository, so the skills its workflow us
 | `ask-matt`, `code-review`, `codebase-design`, `diagnosing-bugs`, `domain-modeling`, `grill-with-docs`, `grilling`, `handoff`, `implement`, `improve-codebase-architecture`, `pr`, `prototype`, `research`, `retro`, `tdd`, `to-spec`, `to-tickets`, `triage`, `wayfinder`, `writing-for-agents` | https://github.com/mattpocock/skills | MIT |
 | `pr`, derived from `show-me` | https://github.com/humanlayer/skills | MIT |
 | `break-ui` | https://github.com/emilkowalski/skills | MIT |
+| `ui-research`, `emil-design-eng`, `learn-taste`, at commit `3ee2f06` | https://github.com/emilkowalski/skills | MIT |
+| `frontend-design`, at commit `c9308d8` (`plugins/frontend-design/skills/`) | https://github.com/anthropics/claude-plugins-official | Apache-2.0, `frontend-design/LICENSE.txt` |
 | `impeccable` 4.13.20, `SKILL.md` and `reference/` only | https://github.com/pbakaus/impeccable | Apache-2.0, `impeccable/LICENSE` and `impeccable/NOTICE.md` |
 | `impeccable/reference/ios.md` and `android.md`, distilled from `platform-design-skills` | https://github.com/ehmo/platform-design-skills | MIT |
 

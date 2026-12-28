@@ -8,6 +8,15 @@
 - **Values**: `frontend/src/theme.ts` holds the tokens; what a token cannot say (status without a background, the double rule under a final total, row heights) is in the comment on #263, `gh api repos/{owner}/{repo}/issues/263/comments --jq '.[].body'`.
 - **Prototype F2**, which the tickets of #262 name as "Acuan susunan", was written into them before the user chose. Where the two differ, Klasik wins. For a screen Klasik does not show (master, report, Beranda), take the arrangement from F2's README and the look from the Klasik picture nearest to it. F2's style sheets and components are long and their code is not copied, so leave them unread.
 
+## Design skills copied from others
+
+`ui-research`, `emil-design-eng`, `learn-taste` and `frontend-design` help, and lose wherever they differ from this file, `GLOSSARY.md` or `coding-standards.md`:
+
+- `frontend-design` asks for a distinctive palette and typeface and for aesthetic risk. Here the look is Klasik; it applies only where the user asks for a new look.
+- `emil-design-eng` writes CSS or a motion library. Here use Ant Design's components and tokens first, and add no library for motion.
+- `learn-taste` (runs only when the user types `/learn-taste`) writes `DESIGN.md`. Here its approved rules go in this file or `coding-standards.md`.
+- Some name sibling skills that are not copied (`choreograph`, `gestures`, `improve-animations`, `pick-ui-library`, `animate-expo`, `animation-vocabulary`); go on without them.
+
 ## Beside the steps of `/implement`
 
 1. **Before the first test**, open the picture. Something the ticket asks for that the picture has no place for (#271: the month buttons) is a question for the user (**Seams** in `docs/agents/implement.md`), with where you would put it in the picture.
