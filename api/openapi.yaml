@@ -13263,7 +13263,7 @@ components:
       description: Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
-      required: [id, number, invoice_date, customer, total, outstanding, pph23_withheld_left, tax]
+      required: [id, number, invoice_date, customer, total, outstanding, pph23_withheld_left, total_deposit_pph23, tax]
       properties:
         id:
           type: string
@@ -13283,6 +13283,10 @@ components:
             - $ref: "#/components/schemas/Decimal4"
         pph23_withheld_left:
           description: PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        total_deposit_pph23:
+          description: Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax:

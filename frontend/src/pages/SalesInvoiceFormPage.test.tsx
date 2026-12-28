@@ -1427,6 +1427,22 @@ describe('Potong uang muka di Form Faktur Penjualan', () => {
     expect(bodies[0]?.deposits).toEqual([{ customer_deposit_id: deposit.id, amount: '10000000' }]);
   });
 
+  it('melepas uang muka yang dipilih saat Pelanggan diganti', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]));
+    const user = await openNew();
+    await billService(user, '10/3/2026');
+    await screen.findByRole('group', { name: text.depositsTitle });
+    await user.click(deductBox(deposit.number));
+    expect(deductedAmount()).toHaveValue('30.000.000,00');
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(deductBox(deposit.number)).not.toBeChecked();
+    expect(screen.queryByLabelText(text.netTotalLabel)).not.toBeInTheDocument();
+  });
+
   it('tidak menawarkan yang belum lunas pada tanggal faktur', async () => {
     server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]));
     const user = await openNew();

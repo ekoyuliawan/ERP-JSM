@@ -117,6 +117,7 @@ export const instead = {
         total: big,
         outstanding: big,
         pph23_withheld_left: '0',
+        total_deposit_pph23: '0',
         tax: note.invoice_tax,
       },
     ],

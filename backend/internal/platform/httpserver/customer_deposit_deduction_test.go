@@ -165,6 +165,28 @@ func TestASalesInvoiceDeductsACustomerDepositWithItsPPNAndTheCustomerOwesTheRest
 	}
 }
 
+func TestASalesInvoiceWhollyCoveredByACustomerDepositOwesNothing(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	deposit, _ := w.paidDeposit(t, bank, "2026-03-10", "100000000")
+
+	invoice := w.postedDeducting(t, w.deductingBody("2026-04-10", "100000000", fromDeposit(deposit, "100000000")))
+
+	wantLines := "2130 DEBIT IDR@1 100000000=100000000 - " + *deposit.Number + "; " +
+		"2101 DEBIT IDR@1 11000000=11000000 - -; " +
+		"4101 CREDIT IDR@1 100000000=100000000 - " + w.jasa.Name + "; " +
+		"2101 CREDIT IDR@1 11000000=11000000 - -; "
+	if lines := entryLineSummary(invoice.Trail.JournalEntry.Lines); lines != wantLines {
+		t.Errorf("journal lines =\n%s\nwant\n%s", lines, wantLines)
+	}
+	if invoice.NetTotal != "0" || invoice.Settlement == nil || invoice.Settlement.summary() != "0 PAID " {
+		t.Errorf("net total = %s, settlement = %+v, want nothing owed", invoice.NetTotal, invoice.Settlement)
+	}
+	if open := w.openInvoices(t, w.sinar, "2026-04-30"); len(open) != 0 {
+		t.Errorf("open invoices = %+v, want none", open)
+	}
+}
+
 func TestEveryReportOfAReceivableUsesTheNetTotalOfAnInvoiceDeductingADeposit(t *testing.T) {
 	w := newWorld(t)
 	markWithholder(t, w, true)
@@ -368,7 +390,17 @@ func TestACreditNoteCorrectsOnlyThePPh23AboveWhatStaysAfterTheDeposit(t *testing
 
 	// Half is cancelled: 50000000 stays, of which 30000000 was already billed as uang muka, so 2% of the
 	// other 20000000 stays withheld.
-	note := w.postedNoteWithBuyerNote(t, w.withTaxInvoice(t, invoice.submittedInvoice), "2026-04-20", "50000000")
+	taxed := w.withTaxInvoice(t, invoice.submittedInvoice)
+	// The form previews the correction with the PPh 23 of the uang muka off the estimate.
+	options := decodeInto[struct {
+		Invoices []struct {
+			TotalDepositPPh23 *string `json:"total_deposit_pph23"`
+		} `json:"invoices"`
+	}](t, call(t, http.MethodGet, w.srv.URL+string(creditNotes)+"/form-options", nil, w.admin))
+	if len(options.Invoices) != 1 || valueOf(options.Invoices[0].TotalDepositPPh23) != "600000" {
+		t.Errorf("form options = %+v, want the invoice with total_deposit_pph23 600000", options.Invoices)
+	}
+	note := w.postedNoteWithBuyerNote(t, taxed, "2026-04-20", "50000000")
 
 	if got := valueOf(note.PPh23Correction); got != "1000000" {
 		t.Errorf("Koreksi PPh 23 = %s, want 1000000", got)

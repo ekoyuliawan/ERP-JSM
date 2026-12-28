@@ -2059,6 +2059,9 @@ type CancellableInvoice struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
+
+	// TotalDepositPph23 Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung
+	TotalDepositPph23 Decimal4 `json:"total_deposit_pph23"`
 }
 
 // CancellableLine Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED

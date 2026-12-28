@@ -146,7 +146,9 @@ type CancellableInvoice struct {
 	Outstanding decimal.Decimal
 	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: what a new one corrects above the Estimated PPh 23 of the services that stay, which the form needs to show the correction the server will make.
 	PPh23WithheldLeft decimal.Decimal
-	Tax               CreditNoteInvoiceTax
+	// DepositPPh23 is the Estimated PPh 23 the deducted Uang Muka Pelanggan already carried, which comes off the estimate of the services that stay.
+	DepositPPh23 decimal.Decimal
+	Tax          CreditNoteInvoiceTax
 }
 
 // CreditNoteFormOptions is what a Credit Note form may choose: the Base Currency and the invoices to cancel.
@@ -552,7 +554,7 @@ func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOpti
 	for _, r := range rows {
 		options.Invoices = append(options.Invoices, CancellableInvoice{
 			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
-			Total: r.Total, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
+			Total: r.Total, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, DepositPPh23: r.TotalDepositPph23, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
 		})
 	}
 	return options, nil

@@ -119,6 +119,10 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           required
           width="100%"
           offered={options.customers}
+          onChosen={() => {
+            // The deposits chosen are the old Pelanggan's.
+            form.setValue('deposits', [], { shouldDirty: true });
+          }}
         />
       </Col>
       <Col span={6}>
