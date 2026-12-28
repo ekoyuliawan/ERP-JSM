@@ -100,6 +100,29 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
   },
 });
 
+export const customerDeposits = adapter('/api/v1/customer-deposits', {
+  type: 'CUSTOMER_DEPOSIT',
+  label: 'Uang Muka Pelanggan',
+  entity: 'customerDeposits',
+  permissions: 'customer_deposit',
+  routes: {
+    list: linkOptions({ to: '/sales/deposits' }),
+    create: linkOptions({ to: '/sales/deposits/new' }),
+    detail: (id) =>
+      linkOptions({ to: '/sales/deposits/$customerDepositId', params: { customerDepositId: id } }),
+    edit: (id) =>
+      linkOptions({
+        to: '/sales/deposits/$customerDepositId/edit',
+        params: { customerDepositId: id },
+      }),
+    submittedBetween: (from, to) =>
+      linkOptions({
+        to: '/sales/deposits',
+        search: { page: 1, status: 'SUBMITTED', invoice_date_from: from, invoice_date_to: to },
+      }),
+  },
+});
+
 export const apBills = adapter('/api/v1/ap-bills', {
   type: 'AP_BILL',
   label: 'Tagihan Vendor',
@@ -299,7 +322,7 @@ export const customerPayments = adapter('/api/v1/customer-payments', {
   label: 'Penerimaan Pelanggan',
   entity: 'customerPayments',
   permissions: 'customer_payment',
-  settles: ['salesInvoices', 'openingReceivables'],
+  settles: ['salesInvoices', 'customerDeposits', 'openingReceivables'],
   routes: {
     list: linkOptions({ to: '/sales/customer-payments' }),
     create: linkOptions({ to: '/sales/customer-payments/new' }),
@@ -373,6 +396,7 @@ export const customerRefunds = adapter('/api/v1/customer-refunds', {
 export const sourceDocuments: Readonly<Record<SourceDocumentType, SourceDocumentAdapter>> = {
   MANUAL_JOURNAL: manualJournals,
   SALES_INVOICE: salesInvoices,
+  CUSTOMER_DEPOSIT: customerDeposits,
   OPENING_RECEIVABLE: openingReceivables,
   CASH_DISBURSEMENT: cashDisbursements,
   CASH_RECEIPT: cashReceipts,

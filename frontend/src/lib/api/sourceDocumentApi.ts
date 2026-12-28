@@ -6,6 +6,7 @@ import type { paths } from './schema';
 export type SourceDocumentPath =
   | '/api/v1/manual-journals'
   | '/api/v1/sales-invoices'
+  | '/api/v1/customer-deposits'
   | '/api/v1/opening-payables'
   | '/api/v1/opening-receivables'
   | '/api/v1/cash-disbursements'

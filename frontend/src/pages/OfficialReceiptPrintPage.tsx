@@ -3,7 +3,12 @@ import { Alert } from 'antd';
 
 import { OfficialReceipt } from '../components/OfficialReceipt';
 import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
-import type { CustomerPayment, Me, SalesInvoice } from '../lib/api/client';
+import type {
+  CustomerPayment,
+  CustomerPaymentAllocation,
+  Me,
+  SalesInvoice,
+} from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
 import { hasInvoiceReceipt, hasPaymentReceipt } from '../lib/officialReceipt';
@@ -61,6 +66,13 @@ function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: 
   );
 }
 
+/** The numbers a Penerimaan received, of its Uang Muka Pelanggan or of everything else. */
+function numbersOf(allocations: readonly CustomerPaymentAllocation[], deposits: boolean): string[] {
+  return allocations
+    .filter(({ invoice }) => (invoice.kind === 'CUSTOMER_DEPOSIT') === deposits)
+    .map(({ invoice }) => invoice.number);
+}
+
 function PaymentReceipt({
   payment,
   company,
@@ -84,7 +96,7 @@ function PaymentReceipt({
       currency={currency}
       amount={payment.cash_received}
       purpose={[
-        text.paymentPurpose(allocations.map(({ invoice }) => invoice.number)),
+        text.paymentPurpose(numbersOf(allocations, false), numbersOf(allocations, true)),
         ...(isPositive(withheld)
           ? [text.withheld(text.amount(currency.code, formatAmount(withheld, currency.minor_unit)))]
           : []),

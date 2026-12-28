@@ -139,7 +139,7 @@ export function salesInvoiceInput(
 export function invoiceDueDate(
   { customer_id, invoice_date }: Pick<SalesInvoiceValues, 'customer_id' | 'invoice_date'>,
   customer: InvoiceCustomer | undefined,
-  saved: SalesInvoice | undefined,
+  saved: Pick<SalesInvoice, 'customer' | 'due_date'> | undefined,
 ): string | undefined {
   if (customer_id === '' || !isDate(invoice_date)) {
     return undefined;

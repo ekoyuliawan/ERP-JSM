@@ -12,7 +12,7 @@ import (
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
-// VATDocuments lists the Faktur Penjualan and Nota Kredit with PPN for finance's Laporan PPN; the
+// VATDocuments lists the Faktur Penjualan, Uang Muka Pelanggan and Nota Kredit with PPN for finance's Laporan PPN; the
 // composition root hands it to finance.New (ADR 0012).
 func VATDocuments(pool *pgxpool.Pool) finance.VATSource {
 	q := store.New(pool)
@@ -23,12 +23,16 @@ func VATDocuments(pool *pgxpool.Pool) finance.VATSource {
 		}
 		documents := make([]finance.VATDocument, 0, len(rows))
 		for _, row := range rows {
-			documents = append(documents, finance.VATDocument{
+			document := finance.VATDocument{
 				Kind: finance.VATDocumentKind(row.Kind), ID: row.ID, Number: row.Number, Date: row.DocumentDate,
 				PartyName: db.TextOf(row.CustomerName), PartyNPWP: db.TextOf(row.CustomerNpwp),
 				TaxInvoiceNumber: db.TextOf(row.TaxInvoiceNumber), TaxInvoiceDate: row.TaxInvoiceDate,
 				VoidDate: row.VoidDate, Counted: finance.VATAmounts{DPP: row.Dpp, PPN: row.Ppn},
-			})
+			}
+			if len(row.ReceivedDates) > 0 {
+				document.ReceivedDate = &row.ReceivedDates[0]
+			}
+			documents = append(documents, document)
 		}
 		return documents, nil
 	}

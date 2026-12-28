@@ -90,6 +90,19 @@ export const apBills: Schemas['APBillSummary'][] = [
   },
 ];
 
+export const customerDeposits: Schemas['SalesInvoiceSummary'][] = [
+  {
+    ...listed,
+    customer,
+    invoice_date: '2026-03-10',
+    due_date: '2026-04-09',
+    total: '13320000',
+    awaiting_tax_invoice: true,
+    outstanding: '13320000',
+    settlement_status: 'UNPAID',
+  },
+];
+
 export const vendorDeposits: Schemas['APBillSummary'][] = [
   {
     ...listed,
@@ -470,6 +483,27 @@ export const vendorDeposit: Schemas['VendorDeposit'] = {
   net_payable: '10900000',
   billed_vendor: apBill.billed_vendor,
   duplicates: [],
+};
+
+export const customerDeposit: Schemas['CustomerDeposit'] = {
+  ...numbered('a903', 'UMP/2026/03/0001'),
+  customer,
+  invoice_date: '2026-03-10',
+  due_date: '2026-04-09',
+  notes: 'Uang muka kontrak tahun 2026',
+  description: 'Uang muka jasa pemeliharaan gudang',
+  amount: '12000000',
+  tax_code: line.tax_code,
+  dpp_amount: '11000000',
+  ppn_amount: '1320000',
+  total: '13320000',
+  estimated_pph23: '240000',
+  billed_customer: {
+    name: customer.name,
+    npwp: '0012345678901000',
+    billing_address: 'Jl. Gatot Subroto 1, Jakarta',
+  },
+  settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
 };
 
 export const vendorPayment: Schemas['VendorPayment'] = {

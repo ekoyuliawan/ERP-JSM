@@ -107,7 +107,7 @@ func TestATaxInvoiceIsRefusedPerFieldForWhatCoretaxNeverIssues(t *testing.T) {
 	mustRecordTaxInvoice(t, srv.URL, admin, w.secondPostedInvoice(t), otherTaxInvoiceNumber, "2026-03-14")
 
 	cases := []struct{ name, number, date, field, message string }{
-		{"already on another invoice", otherTaxInvoiceNumber, "2026-03-12", "number", "sudah dicatat pada faktur penjualan lain"},
+		{"already on another invoice", otherTaxInvoiceNumber, "2026-03-12", "number", "sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain"},
 		{"letters", "0400260000001234A", "2026-03-12", "number", "harus 17 digit angka"},
 		{"separators", "040.00.26.00000012345", "2026-03-12", "number", "harus 17 digit angka"},
 		{"16 digits of the old e-Faktur", "0400260000001234", "2026-03-12", "number", "harus 17 digit angka"},

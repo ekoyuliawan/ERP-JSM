@@ -866,6 +866,177 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-deposits': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Daftar Uang Muka Pelanggan berhalaman, tanggal terbaru lebih dulu */
+    get: operations['listCustomerDeposits'];
+    put?: never;
+    /**
+     * Membuat Uang Muka Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
+     * @description Kepala yang sama dengan Faktur Penjualan dan satu nilai, tanpa baris (ADR 0023). Mata uangnya Base Currency dengan kurs 1. DPP Nilai Lain dan PPN dihitung server. Error memakai field `description`, `amount`, dan `tax_code_id`.
+     */
+    post: operations['createCustomerDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/form-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan untuk form Uang Muka Pelanggan (mata uang, Pelanggan, Kode Pajak) */
+    get: operations['getCustomerDepositFormOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/filter-options': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Pilihan filter daftar Uang Muka Pelanggan (semua Pelanggan, aktif atau tidak) */
+    get: operations['getCustomerDepositFilterOptions'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /** Detail satu Uang Muka Pelanggan */
+    get: operations['getCustomerDeposit'];
+    /** Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking */
+    put: operations['updateCustomerDeposit'];
+    post?: never;
+    /** Menghapus Uang Muka Pelanggan DRAFT, dengan optimistic locking */
+    delete: operations['deleteCustomerDeposit'];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}/submit': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mengajukan Uang Muka Pelanggan DRAFT untuk diperiksa
+     * @description Sama seperti Faktur Penjualan: Pelanggan dan Termin dibekukan, lalu diperiksa Pelanggan aktif, Kode Pajak aktif, nominal > 0, pemetaan yang dibutuhkan (Piutang Usaha, Uang Muka Penjualan, dan PPN Keluaran bila ber-PPN), dan seluruh aturan Posting Engine.
+     */
+    post: operations['submitCustomerDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}/return-to-draft': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /** Mengembalikan Uang Muka Pelanggan SUBMITTED ke DRAFT */
+    post: operations['returnCustomerDepositToDraft'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}/post': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Memposting Uang Muka Pelanggan SUBMITTED ke buku besar
+     * @description Uang muka mendapat nomor `UMP/{YYYY}/{MM}/{SEQ:4}` menurut tanggalnya, lalu Entri Jurnal: Debit Piutang Usaha sebesar Total, Kredit Uang Muka Penjualan sebesar Nominal, dan Kredit PPN Keluaran sebesar PPN.
+     */
+    post: operations['postCustomerDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}/void': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Mem-void Uang Muka Pelanggan POSTED dengan Jurnal Pembalik
+     * @description Ditolak `DOCUMENT_SETTLED` selama diterima oleh Penerimaan Pelanggan POSTED. Selebihnya sama seperti Faktur Penjualan.
+     */
+    post: operations['voidCustomerDeposit'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-deposits/{customerDepositId}/tax-invoice': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Mencatat atau mengganti Faktur Pajak pada Uang Muka Pelanggan POSTED
+     * @description Sama seperti pada Faktur Penjualan, dan butuh `customer_deposit.read` juga. Nomornya unik di antara Faktur Penjualan dan Uang Muka Pelanggan.
+     */
+    put: operations['recordCustomerDepositTaxInvoice'];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices': {
     parameters: {
       query?: never;
@@ -3734,6 +3905,11 @@ export interface components {
       | 'sales_invoice.submit'
       | 'sales_invoice.post'
       | 'sales_invoice.void'
+      | 'customer_deposit.create'
+      | 'customer_deposit.read'
+      | 'customer_deposit.submit'
+      | 'customer_deposit.post'
+      | 'customer_deposit.void'
       | 'ap_bill.create'
       | 'ap_bill.read'
       | 'ap_bill.submit'
@@ -3870,7 +4046,7 @@ export interface components {
       items: components['schemas']['ReportLine'][];
     };
     /**
-     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
+     * @description Kode kejadian yang diposting aplikasi ke Akun pilihan klien. `RETAINED_EARNINGS` (Laba Ditahan) menerima Akun Detail aktif bertipe EQUITY dengan Pos `RETAINED_EARNINGS`. `AR_TRADE` (Piutang Usaha) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia akun kontrol yang tertutup bagi Jurnal Umum (ADR 0013). `PPN_OUT` (PPN Keluaran) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya. `OPENING_BALANCE_EQUITY` (Ekuitas Saldo Awal) menerima Akun Detail aktif bertipe EQUITY tanpa kewajiban Pusat Biaya; ia lawan jurnal Saldo Awal Piutang. `PPH23_PREPAID` (PPh 23 Dibayar Dimuka) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh PPh 23 yang dipotong Pelanggan pada Penerimaan Pelanggan. `SALES_DISCOUNT` (Diskon Penjualan) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya, sesuai Pos Laporan pilihan klien; ia didebit oleh Diskon pelunasan pada Penerimaan Pelanggan, tanpa koreksi PPN. `AP_TRADE` (Utang Usaha) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia akun kontrol seperti `AR_TRADE` (ADR 0021). `PPN_IN` (PPN Masukan) menerima Akun Detail aktif bertipe ASSET, dan `PPH23_PAYABLE` (Utang PPh 23) bertipe LIABILITY, keduanya tanpa kewajiban Pusat Biaya. `PURCHASE_DISCOUNT` (Potongan Pembelian) menerima Akun Detail aktif bertipe REVENUE atau EXPENSE tanpa kewajiban Pusat Biaya; ia dikredit oleh Potongan pada Pembayaran Vendor. `PURCHASE_DEPOSIT` (Uang Muka Pembelian) menerima Akun Detail aktif bertipe ASSET tanpa kewajiban Pusat Biaya; ia didebit oleh Uang Muka Vendor. `SALES_DEPOSIT` (Uang Muka Penjualan) menerima Akun Detail aktif bertipe LIABILITY tanpa kewajiban Pusat Biaya; ia dikredit oleh Uang Muka Pelanggan. Akun yang dipetakan ke akun kontrol tidak dapat dipakai pemetaan lain.
      * @enum {string}
      */
     AccountMappingCode:
@@ -3884,7 +4060,8 @@ export interface components {
       | 'PPN_IN'
       | 'PPH23_PAYABLE'
       | 'PURCHASE_DISCOUNT'
-      | 'PURCHASE_DEPOSIT';
+      | 'PURCHASE_DEPOSIT'
+      | 'SALES_DEPOSIT';
     AccountMapping: {
       code: components['schemas']['AccountMappingCode'];
       /** @description Akun yang dipetakan; null selama belum dipetakan */
@@ -5272,6 +5449,78 @@ export interface components {
       version: number;
       trail: components['schemas']['DocumentTrail'];
     };
+    /** @description Kepala yang sama dengan Faktur Penjualan dan satu nilai (ADR 0023). Akunnya dari Pemetaan Akun Uang Muka Penjualan. */
+    CustomerDepositInput: {
+      /** Format: uuid */
+      customer_id: string;
+      /**
+       * Format: date
+       * @description Tanggal uang muka ditagih
+       */
+      invoice_date: string;
+      /**
+       * Format: date
+       * @description Tidak boleh lebih awal dari invoice_date
+       */
+      due_date: string;
+      customer_reference?: string;
+      notes?: string;
+      /** @description Keterangan */
+      description: string;
+      /** @description Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan */
+      amount: components['schemas']['Decimal4'];
+      /**
+       * Format: uuid
+       * @description Kosong untuk uang muka tanpa PPN
+       */
+      tax_code_id?: string;
+    };
+    UpdateCustomerDepositRequest: components['schemas']['CustomerDepositInput'] & {
+      /** @description `version` dari Uang Muka Pelanggan yang sedang diubah */
+      version: number;
+    };
+    CustomerDeposit: {
+      /** Format: uuid */
+      id: string;
+      /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
+      draft_code: string;
+      /** @description Nomor resmi; baru ada setelah POSTED */
+      number?: string;
+      status: components['schemas']['DocumentStatus'];
+      customer: components['schemas']['CustomerRef'];
+      /** Format: date */
+      invoice_date: string;
+      /** Format: date */
+      due_date: string;
+      customer_reference?: string;
+      notes?: string;
+      currency: components['schemas']['Currency'];
+      exchange_rate: components['schemas']['Decimal6'];
+      description: string;
+      /** @description Nominal uang muka sebelum PPN */
+      amount: components['schemas']['Decimal4'];
+      tax_code?: components['schemas']['TaxCodeRef'];
+      dpp_amount: components['schemas']['Decimal4'];
+      ppn_amount: components['schemas']['Decimal4'];
+      /** @description Nominal + PPN */
+      total: components['schemas']['Decimal4'];
+      /** @description Perkiraan PPh 23 yang dipotong Pelanggan; tidak ada bila bukan Pemotong PPh 23 */
+      estimated_pph23?: components['schemas']['Decimal4'];
+      billed_customer?: components['schemas']['BilledCustomer'];
+      payment_term?: components['schemas']['InvoicePaymentTerm'];
+      tax_invoice?: components['schemas']['TaxInvoice'];
+      /** @description Sisa, status pelunasan, dan Penerimaan Pelanggan yang menerimanya; baru ada setelah POSTED */
+      settlement?: components['schemas']['Settlement'];
+      version: number;
+      trail: components['schemas']['DocumentTrail'];
+    };
+    CustomerDepositFormOptions: {
+      currency: components['schemas']['Currency'];
+      /** @description Pelanggan aktif, urut kode */
+      customers: components['schemas']['InvoiceCustomer'][];
+      /** @description Kode Pajak aktif, urut kode */
+      tax_codes: components['schemas']['InvoiceTaxCode'][];
+    };
     SalesInvoiceLineInput: {
       /** Format: uuid */
       item_id: string;
@@ -5738,7 +5987,7 @@ export interface components {
      * @description Jenis faktur terbuka yang dilunasi sebuah alokasi
      * @enum {string}
      */
-    InvoiceKind: 'SALES_INVOICE' | 'OPENING_RECEIVABLE';
+    InvoiceKind: 'SALES_INVOICE' | 'OPENING_RECEIVABLE' | 'CUSTOMER_DEPOSIT';
     /** @description Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa */
     OpenInvoice: {
       kind: components['schemas']['InvoiceKind'];
@@ -6681,7 +6930,8 @@ export interface components {
         | 'AP_BILL'
         | 'VENDOR_PAYMENT'
         | 'OPENING_PAYABLE'
-        | 'VENDOR_DEPOSIT';
+        | 'VENDOR_DEPOSIT'
+        | 'CUSTOMER_DEPOSIT';
       /** Format: int64 */
       count: number;
     };
@@ -7249,7 +7499,8 @@ export interface components {
       rows: components['schemas']['CashFlowRow'][];
     };
     /** @enum {string} */
-    VATDocumentKind: 'SALES_INVOICE' | 'CREDIT_NOTE' | 'AP_BILL' | 'VENDOR_DEPOSIT';
+    VATDocumentKind:
+      'SALES_INVOICE' | 'CREDIT_NOTE' | 'AP_BILL' | 'VENDOR_DEPOSIT' | 'CUSTOMER_DEPOSIT';
     VATRow: {
       kind: components['schemas']['VATDocumentKind'];
       /** Format: uuid */
@@ -7308,6 +7559,8 @@ export interface components {
       input: components['schemas']['VATSection'];
       /** @description PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan */
       input_without_tax_invoice: components['schemas']['VATSection'];
+      /** @description PPN Uang Muka Pelanggan yang belum punya Faktur Pajak dan uangnya belum diterima, tidak dijumlahkan */
+      output_not_received: components['schemas']['VATSection'];
       /** @description PPN yang tidak dapat dikreditkan, tidak dijumlahkan */
       input_not_creditable: components['schemas']['VATSection'];
       /** @description Dokumen yang akan dijumlahkan di masa ini tetapi di-void sesudah bulan itu berakhir; SPT masa ini mungkin perlu dibetulkan */
@@ -7533,6 +7786,7 @@ export interface components {
     ReportDateTo: string;
     VendorDepositId: string;
     APBillId: string;
+    CustomerDepositId: string;
     SalesInvoiceId: string;
     OpeningPayableId: string;
     OpeningReceivableId: string;
@@ -9433,6 +9687,369 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  listCustomerDeposits: {
+    parameters: {
+      query?: {
+        /** @description Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`. */
+        page?: components['parameters']['Page'];
+        /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
+        page_size?: components['parameters']['PageSize'];
+        /** @description Hanya Uang Muka Pelanggan Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya Uang Muka Pelanggan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal paling awal yang ikut (inklusif) */
+        invoice_date_from?: string;
+        /** @description Tanggal paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422) */
+        invoice_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
+        /** @description `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu halaman Uang Muka Pelanggan beserta jumlah seluruh yang cocok dengan filter */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoicePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  createCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['CustomerDepositInput'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan DRAFT yang baru dibuat */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCustomerDepositFormOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan yang dapat dipakai di Uang Muka Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDepositFormOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCustomerDepositFilterOptions: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pilihan filter daftar Uang Muka Pelanggan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoiceFilterOptions'];
+        };
+      };
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
+  getCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Uang Muka Pelanggan yang diminta */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
+  updateCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['UpdateCustomerDepositRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan setelah diganti */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  deleteCustomerDeposit: {
+    parameters: {
+      query: {
+        /** @description `version` dari Uang Muka Pelanggan yang sedang dihapus */
+        version: number;
+      };
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Uang Muka Pelanggan sudah dihapus */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  submitCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan yang sudah SUBMITTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  returnCustomerDepositToDraft: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan yang kembali DRAFT */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  postCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentTransitionRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan yang sudah POSTED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  voidCustomerDeposit: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['DocumentVoidRequest'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan yang sudah VOIDED */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  recordCustomerDepositTaxInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': components['schemas']['TaxInvoiceInput'];
+      };
+    };
+    responses: {
+      /** @description Uang Muka Pelanggan beserta Faktur Pajak yang kini tercatat */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CustomerDeposit'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
       422: components['responses']['ValidationFailed'];
     };
   };

@@ -12,6 +12,7 @@ export const emptyVatReport: VATReport = {
   output: nothing,
   credit_notes: nothing,
   input: nothing,
+  output_not_received: nothing,
   input_without_tax_invoice: nothing,
   input_not_creditable: nothing,
   voided_later: [],

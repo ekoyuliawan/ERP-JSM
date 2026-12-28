@@ -320,6 +320,25 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     expect(asked.map((query) => query.get('page_size'))).toEqual(['1', '1']);
   });
 
+  it('menghitung Uang Muka Pelanggan tanpa Faktur Pajak dan membuka daftarnya yang disaring', async () => {
+    server.use(
+      signedInAs(holding('customer_deposit.read')),
+      http.get('/api/v1/customer-deposits', ({ request, response }) => {
+        const missing = new URL(request.url).searchParams.get('tax_invoice_recorded') === 'false';
+        return response(200).json({ items: [], total: missing ? 5 : 0 });
+      }),
+    );
+
+    renderApp('/');
+
+    const todo = await section(text.todo);
+    expect(
+      await within(todo).findByRole('link', {
+        name: new RegExp(`5.*${text.missingDepositTaxInvoice}`),
+      }),
+    ).toHaveAttribute('href', '/sales/deposits?tax_invoice_recorded=missing');
+  });
+
   it('menyebut bahwa tidak ada yang menunggu', async () => {
     server.use(
       signedInAs(holding('sales_invoice.read', 'withholding_certificate.read')),

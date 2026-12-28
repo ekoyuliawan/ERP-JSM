@@ -19,9 +19,10 @@ import (
 type DocumentType string
 
 const (
-	DocumentTypeManualJournal DocumentType = "MANUAL_JOURNAL"
-	DocumentTypeClosingEntry  DocumentType = "CLOSING_ENTRY"
-	DocumentTypeSalesInvoice  DocumentType = "SALES_INVOICE"
+	DocumentTypeManualJournal   DocumentType = "MANUAL_JOURNAL"
+	DocumentTypeClosingEntry    DocumentType = "CLOSING_ENTRY"
+	DocumentTypeSalesInvoice    DocumentType = "SALES_INVOICE"
+	DocumentTypeCustomerDeposit DocumentType = "CUSTOMER_DEPOSIT"
 	// DocumentTypeOpeningReceivable is numbered by a global sequence of its own, counted again
 	// every year, not that of the Sales Invoice.
 	DocumentTypeOpeningReceivable DocumentType = "OPENING_RECEIVABLE"

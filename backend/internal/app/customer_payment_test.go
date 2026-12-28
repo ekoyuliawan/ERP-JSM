@@ -122,7 +122,7 @@ func TestTwoCustomerPaymentsPostedTogetherThatExceedTheRemainderOfAnInvoiceSettl
 	if got, want := rejectedFields(t, refused), []string{"allocations.0.cash "}; !slices.Equal(got, want) {
 		t.Errorf("the refused Posting named %v, want %v", got, want)
 	}
-	settled, err := in.Sales.SalesInvoice(context.Background(), invoice.ID)
+	settled, err := in.Sales.SalesInvoices().Get(context.Background(), invoice.ID)
 	if err != nil {
 		t.Fatalf("read the invoice: %v", err)
 	}
@@ -357,4 +357,40 @@ func mustPayment(t *testing.T, in instance, id uuid.UUID) sales.CustomerPayment 
 		t.Fatalf("read customer payment: %v", err)
 	}
 	return payment
+}
+
+// A Uang Muka Pelanggan is settled under the same lock as a Faktur Penjualan: of two Penerimaan
+// Pelanggan posted together that exceed what is left of it, one is refused.
+func TestTwoCustomerPaymentsPostedTogetherThatExceedACustomerDepositSettleItOnlyOnce(t *testing.T) {
+	in := newInstance(t)
+	deposit := inStatusOn(t, in, customerDeposit, "POSTED", date(time.March, 10))
+	submitted := func() documentState {
+		draft := in.paymentDraft(in.cashAccount(t).ID, date(time.March, 15), deposit.ID, decimal.NewFromInt(600))
+		draft.Allocations[0].InvoiceKind = sales.InvoiceKindDeposit
+		payment, err := in.Sales.CreateCustomerPayment(context.Background(), in.By(), draft)
+		if err != nil {
+			t.Fatalf("create customer payment: %v", err)
+		}
+		state := customerPaymentState(payment)
+		if err := submit(in)(ref(customerPayment, state.ID, state.Version)); err != nil {
+			t.Fatalf("submit customer payment: %v", err)
+		}
+		return customerPayment.read(t, in, state.ID)
+	}
+	first, second := submitted(), submitted()
+
+	r := race(t, in, customerPayment.table,
+		func() error { return post(in)(ref(customerPayment, first.ID, first.Version)) },
+		func() error { return post(in)(ref(customerPayment, second.ID, second.Version)) })
+
+	if (r.action == nil) == (r.contender == nil) {
+		t.Fatalf("the first answered %v, the second %v, want exactly one refused", r.action, r.contender)
+	}
+	settled, err := in.Sales.CustomerDeposits().Get(context.Background(), deposit.ID)
+	if err != nil {
+		t.Fatalf("read the deposit: %v", err)
+	}
+	if got := settled.Settlement; got == nil || !got.Outstanding.Equal(decimal.NewFromInt(400)) || got.Status != finance.SettlementPartial {
+		t.Errorf("the deposit's settlement is %+v, want 400 left, partly settled", got)
+	}
 }

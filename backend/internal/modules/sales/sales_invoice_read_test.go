@@ -32,7 +32,7 @@ func TestASalesInvoiceIsAlwaysReadWholeWhileItsLinesAreBeingRewritten(t *testing
 		}
 		return d
 	}
-	invoice, err := w.Sales.CreateSalesInvoice(ctx, w.By(), draftOf(1))
+	invoice, err := w.Sales.SalesInvoices().Create(ctx, w.By(), draftOf(1))
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
@@ -47,7 +47,7 @@ func TestASalesInvoiceIsAlwaysReadWholeWhileItsLinesAreBeingRewritten(t *testing
 				return
 			default:
 			}
-			saved, err := w.Sales.UpdateSalesInvoice(ctx, w.By(), invoice.ID, draftOf(1+2*(i%2)), version)
+			saved, err := w.Sales.SalesInvoices().Update(ctx, w.By(), invoice.ID, draftOf(1+2*(i%2)), version)
 			if err != nil {
 				t.Errorf("rewrite the invoice: %v", err)
 				return
@@ -57,7 +57,7 @@ func TestASalesInvoiceIsAlwaysReadWholeWhileItsLinesAreBeingRewritten(t *testing
 	})
 
 	for range 300 {
-		read, err := w.Sales.SalesInvoice(ctx, invoice.ID)
+		read, err := w.Sales.SalesInvoices().Get(ctx, invoice.ID)
 		if err != nil {
 			t.Errorf("read the invoice: %v", err)
 			break

@@ -284,7 +284,7 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 
 	var invoiceLines map[int32]store.ListInvoiceLinesToCancelRow
 	var customerID uuid.UUID
-	invoice, err := q.GetSalesInvoice(ctx, draft.SalesInvoiceID)
+	invoice, err := q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: draft.SalesInvoiceID, Kind: salesInvoiceDocument.kind()})
 	switch {
 	case draft.SalesInvoiceID == uuid.Nil:
 		fields = append(fields, core.FieldError{Field: "sales_invoice_id", Message: "wajib diisi"})
@@ -456,7 +456,7 @@ func nullableDecimal(d decimal.NullDecimal) *decimal.Decimal {
 func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCreditNoteLinesRow) ([]CreditNoteLine, error) {
 	var ids lineRefIDs
 	for _, row := range rows {
-		ids.add(row.ItemID, row.RevenueAccountID, row.TaxCodeID, row.CostCenterID)
+		ids.add(valueOfID(row.ItemID), valueOfID(row.RevenueAccountID), row.TaxCodeID, row.CostCenterID)
 	}
 	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
@@ -465,9 +465,9 @@ func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCredit
 	lines := make([]CreditNoteLine, 0, len(rows))
 	for _, row := range rows {
 		l := CreditNoteLine{
-			LineNo: row.LineNo, InvoiceLineNo: row.InvoiceLineNo, Item: refs.items[row.ItemID], Description: row.Description,
+			LineNo: row.LineNo, InvoiceLineNo: row.InvoiceLineNo, Item: refs.items[valueOfID(row.ItemID)], Description: row.Description,
 			InvoiceLineAmount: row.InvoiceLineAmount, Amount: row.Amount, DPPAmount: row.DppAmount, PPNAmount: row.PpnAmount,
-			RevenueAccount: refs.accounts[row.RevenueAccountID].AccountRef,
+			RevenueAccount: refs.accounts[valueOfID(row.RevenueAccountID)].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
 		lines = append(lines, l)
@@ -562,7 +562,7 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 	var rows []store.ListInvoiceLinesToCancelRow
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
-		invoice, err := q.GetSalesInvoice(ctx, salesInvoiceID)
+		invoice, err := q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: salesInvoiceID, Kind: salesInvoiceDocument.kind()})
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrSalesInvoiceNotFound
 		}
@@ -582,7 +582,7 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 	}
 	var ids lineRefIDs
 	for _, r := range rows {
-		ids.add(r.ItemID, r.RevenueAccountID, r.TaxCodeID, r.CostCenterID)
+		ids.add(valueOfID(r.ItemID), valueOfID(r.RevenueAccountID), r.TaxCodeID, r.CostCenterID)
 	}
 	refs, err := s.resolveLineRefs(ctx, ids)
 	if err != nil {
@@ -591,8 +591,8 @@ func (s *service) CancellableLines(ctx context.Context, salesInvoiceID uuid.UUID
 	lines := make([]CancellableLine, 0, len(rows))
 	for _, r := range rows {
 		l := CancellableLine{
-			InvoiceLineNo: r.LineNo, Item: refs.items[r.ItemID], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled, DPPLeft: r.DppLeft, PPNLeft: r.PpnLeft,
-			RevenueAccount: refs.accounts[r.RevenueAccountID].AccountRef,
+			InvoiceLineNo: r.LineNo, Item: refs.items[valueOfID(r.ItemID)], Description: r.Description, Amount: r.Amount, Cancelled: r.Cancelled, DPPLeft: r.DppLeft, PPNLeft: r.PpnLeft,
+			RevenueAccount: refs.accounts[valueOfID(r.RevenueAccountID)].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(r.TaxCodeID), refs.costCenter(r.CostCenterID)
 		lines = append(lines, l)

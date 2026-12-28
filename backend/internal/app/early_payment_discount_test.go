@@ -32,17 +32,17 @@ func TestTheEarlyPaymentDiscountOfAnOpenInvoiceRoundsHalfUpAndEndsOnTheLastDisco
 		t.Fatalf("create customer: %v", err)
 	}
 	// 1% of 100.50 is 1.005, which half up makes 1.01 (rounding half to even would make 1.00).
-	invoice, err := in.Sales.CreateSalesInvoice(ctx, in.By(), sales.SalesInvoiceDraft{
+	invoice, err := in.Sales.SalesInvoices().Create(ctx, in.By(), sales.SalesInvoiceDraft{
 		CustomerID: customer.ID, InvoiceDate: date(time.March, 10), DueDate: date(time.April, 9),
 		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.RequireFromString("100.50")}},
 	})
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)
 	}
-	if invoice, err = in.Sales.SubmitSalesInvoice(ctx, in.By(), invoice.ID, int(invoice.Version)); err != nil {
+	if invoice, err = in.Sales.SalesInvoices().Submit(ctx, in.By(), invoice.ID, int(invoice.Version)); err != nil {
 		t.Fatalf("submit sales invoice: %v", err)
 	}
-	if _, err = in.Sales.PostSalesInvoice(ctx, in.By(), invoice.ID, int(invoice.Version)); err != nil {
+	if _, err = in.Sales.SalesInvoices().Post(ctx, in.By(), invoice.ID, int(invoice.Version)); err != nil {
 		t.Fatalf("post sales invoice: %v", err)
 	}
 

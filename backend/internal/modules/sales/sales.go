@@ -34,49 +34,10 @@ type Service interface {
 	// ItemFormOptions lists what an Item form may choose: active Revenue Akun Detail and
 	// active Tax Codes.
 	ItemFormOptions(ctx context.Context) (ItemFormOptions, error)
-	// CreateSalesInvoice saves draft as a new DRAFT Sales Invoice with a temporary DRAFT-xxxx
-	// code, in the Base Currency at rate 1, its amounts worked out by the server.
-	CreateSalesInvoice(ctx context.Context, by uuid.UUID, draft SalesInvoiceDraft) (SalesInvoice, error)
-	// SalesInvoices lists the Sales Invoices matching filter, latest invoice date first, one
-	// page at a time.
-	SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error)
-	// SalesInvoice reads one Sales Invoice with its lines; ErrSalesInvoiceNotFound if none.
-	SalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoice, error)
-	// UpdateSalesInvoice replaces the header and every line of a DRAFT Sales Invoice, copying
-	// each Item's unit and Revenue Account again, provided version is still current;
-	// otherwise it fails with ErrVersionConflict, before draft is validated.
-	UpdateSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, draft SalesInvoiceDraft, version int) (SalesInvoice, error)
-	// DeleteSalesInvoice removes a DRAFT Sales Invoice with its lines at the request of the User
-	// by, provided version is still current; otherwise it fails with ErrVersionConflict.
-	DeleteSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error
-	// SubmitSalesInvoice moves a DRAFT to SUBMITTED in one transaction once its Customer, Items,
-	// Tax Codes and Cost Centers are active, it has a line and a Total above zero, AR_TRADE (and
-	// PPN_OUT when PPN is due) is mapped, and its journal passes every Posting Engine rule; nothing
-	// is written to the ledger. The Customer is frozen on it and each line takes its Item's
-	// Revenue Account again. Any failure is one *finance.PostingRejectedError naming them all.
-	SubmitSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// PostSalesInvoice moves a SUBMITTED invoice to POSTED in one transaction: every submit check
-	// runs again, the invoice takes its gapless INV/{YYYY}/{MM}/{SEQ:4} number by its invoice
-	// date, and the Posting Engine writes its Journal Entry (spec #54). On any failure it stays
-	// SUBMITTED and no number is used.
-	PostSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// VoidSalesInvoice voids a POSTED invoice in one transaction: the Posting Engine writes the
-	// Reversing Journal Entry of its Journal Entry on void.Date, and the invoice becomes VOIDED
-	// with its number kept. A void the ledger refuses leaves it POSTED: a *core.ValidationError
-	// for a missing reason or a date before the invoice, a *finance.PostingRejectedError for a
-	// date outside an OPEN Fiscal Period. Inactive references do not matter.
-	VoidSalesInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (SalesInvoice, error)
-	// RecordTaxInvoice records, or replaces, the Faktur Pajak number and date Coretax issued for a
-	// POSTED invoice, at the request of the User by: a number of 17 digits that no other invoice
-	// holds. It journals nothing and leaves the invoice's Document Status, version and trail as they
-	// are; the User and time are kept on the Faktur Pajak. ErrSalesInvoiceNotFound if none; otherwise a
-	// *core.ValidationError names every field refused, and "status" when the invoice is not POSTED.
-	RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uuid.UUID, in finance.TaxInvoiceInput) (SalesInvoice, error)
-	// ReturnSalesInvoiceToDraft sends a SUBMITTED invoice back to DRAFT, withdrawn by its
-	// submitter or rejected by its reviewer, dropping the frozen Customer.
-	ReturnSalesInvoiceToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
-	// SalesInvoiceFormOptions lists what a Sales Invoice form may choose.
-	SalesInvoiceFormOptions(ctx context.Context) (SalesInvoiceFormOptions, error)
+	// SalesInvoices are the Faktur Penjualan, and CustomerDeposits the Uang Muka Pelanggan, one shape
+	// run by one implementation (ADR 0023).
+	SalesInvoices() InvoiceDocuments
+	CustomerDeposits() InvoiceDocuments
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)

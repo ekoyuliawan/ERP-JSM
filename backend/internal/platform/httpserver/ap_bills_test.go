@@ -336,8 +336,9 @@ func TestAnAPBillLineRefusesAnAccountSomethingElseClaims(t *testing.T) {
 	for _, a := range options.Accounts {
 		codes = append(codes, a.Code)
 	}
-	// 1301 PPh 23 Dibayar Dimuka and 2101 PPN Keluaran are claimed by nothing a bill fills.
-	if want := []string{"1301", "2101", "6101", "6201"}; !slices.Equal(codes, want) {
+	// 1301 PPh 23 Dibayar Dimuka, 2101 PPN Keluaran, and 2130 Uang Muka Penjualan are claimed by
+	// nothing a bill fills.
+	if want := []string{"1301", "2101", "2130", "6101", "6201"}; !slices.Equal(codes, want) {
 		t.Errorf("accounts offered = %v, want %v", codes, want)
 	}
 }

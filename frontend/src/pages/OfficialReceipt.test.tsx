@@ -141,6 +141,22 @@ if (first === undefined || second === undefined) {
 }
 
 describe('Cetak Kuitansi dari Penerimaan Pelanggan', () => {
+  it('menyebut Uang Muka Pelanggan yang diterima sebagai uang muka, bukan faktur', async () => {
+    openPaymentReceipt({
+      ...received,
+      allocations: [
+        first,
+        {
+          ...second,
+          invoice: { ...second.invoice, kind: 'CUSTOMER_DEPOSIT', number: 'UMP/2026/12/0001' },
+        },
+      ],
+    });
+    await printButton();
+
+    expect(valueOf(text.purposeLabel)).toBe('Faktur INV/2026/12/0001, Uang Muka UMP/2026/12/0001');
+  });
+
   it('dua faktur dengan PPh 23: Tunai diterima, semua nomor faktur, dan PPh 23 sebagai keterangan', async () => {
     openPaymentReceipt({
       ...received,

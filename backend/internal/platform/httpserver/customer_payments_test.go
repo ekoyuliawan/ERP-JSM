@@ -310,7 +310,7 @@ func TestACustomerPaymentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *test
 		fields []string
 		note   string
 	}{
-		{"no allocation", paymentBody(w.sinar, bank, "2026-03-31", "0"), []string{"allocations "}, "Uang Muka Penjualan"},
+		{"no allocation", paymentBody(w.sinar, bank, "2026-03-31", "0"), []string{"allocations "}, "Uang Muka Pelanggan"},
 		{"more than the invoice owes", paymentBody(w.sinar, bank, "2026-03-31", "10000001", invoiceAllocation(invoice, "10000001")), []string{"allocations.0.cash "}, "sisa"},
 		{"an invoice of another Customer", paymentBody(w.sinar, bank, "2026-03-31", "500000", invoiceAllocation(otherInvoice, "500000")), []string{"allocations.0.invoice_id "}, "Pelanggan"},
 		{"an invoice dated after the receipt", paymentBody(w.sinar, bank, "2026-03-31", "1000", invoiceAllocation(later, "1000")), []string{"allocations.0.invoice_id "}, "tanggal"},

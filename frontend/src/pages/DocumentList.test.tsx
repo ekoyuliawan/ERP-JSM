@@ -25,6 +25,7 @@ import {
   cashReceipt,
   cashTransfer,
   creditNote,
+  customerDeposit,
   customerPayment,
   apBill,
   vendorDeposit,
@@ -317,6 +318,7 @@ interface Listed {
 const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
   MANUAL_JOURNAL: { text: messages.manualJournals, fixtures: manualJournal },
   SALES_INVOICE: { text: messages.salesInvoices, fixtures: salesInvoice },
+  CUSTOMER_DEPOSIT: { text: messages.customerDeposits, fixtures: customerDeposit },
   OPENING_RECEIVABLE: { text: messages.openingReceivables, fixtures: openingReceivable },
   CASH_DISBURSEMENT: { text: messages.cashDisbursements, fixtures: cashDisbursement },
   CASH_RECEIPT: { text: messages.cashReceipts, fixtures: cashReceipt },

@@ -138,7 +138,7 @@ func TestACreditNoteAndAPaymentPostedTogetherKeepThePPh23AndTheReceivableConsist
 func (in instance) wantReceivable(t *testing.T, invoiceID uuid.UUID, want int64) {
 	t.Helper()
 	ctx := context.Background()
-	invoice, err := in.Sales.SalesInvoice(ctx, invoiceID)
+	invoice, err := in.Sales.SalesInvoices().Get(ctx, invoiceID)
 	if err != nil || invoice.Settlement == nil || !invoice.Settlement.Outstanding.Equal(decimal.NewFromInt(want)) {
 		t.Errorf("the invoice's settlement is %+v (%v), want %d left", invoice.Settlement, err, want)
 	}
@@ -184,7 +184,7 @@ func (in instance) twoServicesInvoice(t *testing.T) documentState {
 	draft := in.invoiceDraft(date(time.March, 10), decimal.NewFromInt(5))
 	draft.Lines[0].TaxCodeID = &services.ID
 	draft.Lines = append(draft.Lines, draft.Lines[0])
-	created, err := in.Sales.CreateSalesInvoice(ctx, in.By(), draft)
+	created, err := in.Sales.SalesInvoices().Create(ctx, in.By(), draft)
 	if err != nil {
 		t.Fatalf("create the invoice: %v", err)
 	}

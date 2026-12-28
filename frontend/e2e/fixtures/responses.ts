@@ -16,6 +16,7 @@ import { long, longDraft, unposted, worst, worstDraft, worstUnposted } from './i
 import { certificates, customers, unreceived } from './records.ts';
 import {
   apBills,
+  customerDeposits,
   vendorDeposits,
   vendorWithholdings,
   vendorPayment,
@@ -133,6 +134,8 @@ export const responses: Record<string, unknown> = {
   '/api/v1/cash-transfers/filter-options': noFilters,
   '/api/v1/ap-bills': oneRow(apBills),
   '/api/v1/ap-bills/filter-options': { vendors: [] },
+  '/api/v1/customer-deposits': oneRow(customerDeposits),
+  '/api/v1/customer-deposits/filter-options': { customers: [customer] },
   '/api/v1/vendor-deposits': oneRow(vendorDeposits),
   '/api/v1/vendor-deposits/filter-options': { vendors: [] },
   '/api/v1/vendor-withholding-certificates': vendorWithholdings,

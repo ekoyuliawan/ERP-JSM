@@ -12,6 +12,7 @@ import {
   cashReceipts,
   cashTransfers,
   creditNotes,
+  customerDeposits,
   customerPayments,
   vendorPayments,
   customerRefunds,
@@ -74,6 +75,7 @@ export const navModules: readonly NavModule[] = [
     label: nav.sales,
     pages: [
       documentPage(salesInvoices, nav.salesInvoices, messages.salesInvoices.create),
+      documentPage(customerDeposits, nav.customerDeposits, messages.customerDeposits.create),
       {
         ...page(
           'document',

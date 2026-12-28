@@ -45,6 +45,7 @@ type vatReport struct {
 	Output                 vatSection `json:"output"`
 	CreditNotes            vatSection `json:"credit_notes"`
 	Input                  vatSection `json:"input"`
+	OutputNotReceived      vatSection `json:"output_not_received"`
 	InputWithoutTaxInvoice vatSection `json:"input_without_tax_invoice"`
 	InputNotCreditable     vatSection `json:"input_not_creditable"`
 	VoidedLater            []vatRow   `json:"voided_later"`
@@ -383,8 +384,8 @@ func TestVATReportExportCarriesTheFiguresOfTheScreen(t *testing.T) {
 		"Mutasi buku besar PPN Masukan|||||||2,640,000.00",
 		"Di laporan PPN Masukan|||||||1,320,000.00",
 		"Selisih PPN Masukan|||||||1,320,000.00",
-		"Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, atau dokumen di-void di bulan lain.",
-		"Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. PPN Masukan tanpa Faktur Pajak dan PPN yang tidak dapat dikreditkan tidak dijumlahkan.",
+		"Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, uang muka belum diterima atau diterima di bulan lain, atau dokumen di-void di bulan lain.",
+		"Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. PPN Masukan tanpa Faktur Pajak, PPN yang tidak dapat dikreditkan, dan PPN uang muka yang belum diterima tidak dijumlahkan.",
 	} {
 		if !slices.Contains(text, want) {
 			t.Errorf("export lacks row %q in\n%s", want, strings.Join(text, "\n"))

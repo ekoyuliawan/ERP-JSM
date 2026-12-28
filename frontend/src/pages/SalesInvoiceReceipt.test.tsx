@@ -13,7 +13,7 @@ import type {
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
-import { customerPayment, salesInvoice } from '../test/documents';
+import { customerDeposit, customerPayment, salesInvoice } from '../test/documents';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
 import { bcaRef, idr, sinar } from '../test/fixtures';
@@ -593,5 +593,38 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(screen.queryByText(text.sourceLoadFailed)).not.toBeInTheDocument();
     again.resolve();
     expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
+  });
+});
+
+describe('Form Penerimaan Pelanggan yang dibuka dari Uang Muka Pelanggan', () => {
+  it('terisi Pelanggan dan uang muka itu, tanpa diskon pelunasan', async () => {
+    const posted = customerDeposit.posted({ settlement: unpaid });
+    const bill: OpenInvoice = {
+      ...source,
+      kind: 'CUSTOMER_DEPOSIT',
+      id: posted.id,
+      number: 'UMP/2026/03/0001',
+      discount: '0',
+    };
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customer-deposits/{customerDepositId}', ({ response }) =>
+        response(200).json(posted),
+      ),
+      ...serveReceiptForm([bill]),
+    );
+    renderApp(`/sales/customer-payments/new?customer_deposit_id=${posted.id}`);
+    await screen.findByRole('form', { name: text.newTitle });
+
+    const fromDeposit = text.fromCustomerDeposit;
+    expect(
+      await screen.findByText(fromDeposit.sourceFilled(bill.number, '13.080.000,00')),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: fromDeposit.openSource })).toHaveAttribute(
+      'href',
+      `/sales/deposits/${posted.id}`,
+    );
+    expect(invoiceOf(1)).toHaveTextContent(bill.number);
+    expect(lineField(text.pph23Label, 1)).toHaveValue('240.000,00');
   });
 });
