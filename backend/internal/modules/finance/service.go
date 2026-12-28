@@ -20,6 +20,8 @@ type service struct {
 	receivables ReceivableSubledger
 	// termReferenced answers whether another module holds a Payment Term.
 	termReferenced PaymentTermReferenced
+	// vat lists the documents of other modules that carry PPN, for the Laporan PPN.
+	vat VATSource
 	// documents are the registered Source Documents: those of finance first, then those of the
 	// other modules in the order New was given them.
 	documents []SourceDocument
@@ -35,7 +37,7 @@ type service struct {
 // another module holds a Payment Term, whose numbers are then fixed; it is an error to lack it too.
 func New(
 	pool *pgxpool.Pool, coreService core.Service, now func() time.Time, receivables ReceivableSubledger,
-	termReferenced PaymentTermReferenced, adapters ...DocumentAdapter,
+	termReferenced PaymentTermReferenced, vat VATSource, adapters ...DocumentAdapter,
 ) (Service, error) {
 	if receivables == nil {
 		return nil, errors.New("assemble finance: missing receivable subledger")
@@ -43,8 +45,11 @@ func New(
 	if termReferenced == nil {
 		return nil, errors.New("assemble finance: missing the check of Payment Term references")
 	}
+	if vat == nil {
+		return nil, errors.New("assemble finance: missing the source of documents with PPN")
+	}
 	q := store.New(pool)
-	s := &service{pool: pool, q: q, core: coreService, now: now, receivables: receivables, termReferenced: termReferenced}
+	s := &service{pool: pool, q: q, core: coreService, now: now, receivables: receivables, termReferenced: termReferenced, vat: vat}
 	documents := []SourceDocument{
 		manualJournalDocument(q), cashMovementDocument(s, cashDisbursementKind), cashMovementDocument(s, cashReceiptKind),
 		cashTransferDocument(s),

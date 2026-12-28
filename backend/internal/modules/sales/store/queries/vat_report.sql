@@ -1,0 +1,23 @@
+-- name: ListVATSalesDocuments :many
+-- The POSTED and VOIDED Faktur Penjualan and Nota Kredit with PPN dated between date_from and
+-- date_to, by their own date or by the Faktur Pajak's: finance says which Masa Pajak each counts in
+-- (spec #488). The DPP is that of the lines that bear PPN, as a Faktur Pajak states it. A Nota Kredit
+-- is dated as the buyer's cancellation note and carries the Faktur Pajak of its invoice.
+SELECT 'SALES_INVOICE'::text AS kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
+       i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, i.void_date,
+       COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l
+                 WHERE l.sales_invoice_id = i.id AND l.ppn_amount <> 0), 0)::numeric AS dpp,
+       i.total_ppn AS ppn
+FROM sls_sales_invoices i
+WHERE i.status IN ('POSTED', 'VOIDED') AND i.total_ppn <> 0
+  AND (i.invoice_date BETWEEN @date_from AND @date_to OR i.tax_invoice_date BETWEEN @date_from AND @date_to)
+UNION ALL
+SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, COALESCE(n.buyer_note_date, n.document_date),
+       i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, n.void_date,
+       COALESCE((SELECT sum(l.dpp_amount) FROM sls_credit_note_lines l
+                 WHERE l.credit_note_id = n.id AND l.ppn_amount <> 0), 0)::numeric,
+       n.total_ppn
+FROM sls_credit_notes n
+JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
+WHERE n.status IN ('POSTED', 'VOIDED') AND n.total_ppn <> 0
+  AND COALESCE(n.buyer_note_date, n.document_date) BETWEEN @date_from AND @date_to;

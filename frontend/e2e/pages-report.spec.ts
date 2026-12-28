@@ -11,7 +11,7 @@ import { aging, certificates, unreceived } from './fixtures/records.ts';
 import { cashAccounts, holding, homePayables, owed } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
 
-// The seven reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
+// The eight reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
 // Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
 test.describe('laporan', () => {
   const {
@@ -24,6 +24,7 @@ test.describe('laporan', () => {
     receivablesAging,
     reports,
     trialBalance,
+    vatReport,
   } = reportData;
 
   const text = messages.reports;
@@ -82,6 +83,10 @@ test.describe('laporan', () => {
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       });
 
+      // Laporan PPN is several tables, each keeping its own heads: checked below.
+      if (report.name === 'Laporan PPN') {
+        continue;
+      }
       test(`${report.name} menjaga kepala kolom di atas saat digulir pada ${String(width)}px`, async ({
         page,
       }) => {
@@ -96,6 +101,26 @@ test.describe('laporan', () => {
         expect((await head.boundingBox())?.y).toBeLessThan(2);
       });
     }
+  }
+
+  for (const width of widths) {
+    test(`Laporan PPN menjaga kepala kolom tiap bagian di atas pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const report = reportNamed('Laporan PPN');
+      await openReport(page, report, width);
+      const section = page.getByRole('region', { name: messages.vatReport.output, exact: true });
+      await section
+        .getByRole('row')
+        .nth(10)
+        .evaluate((row) => {
+          row.scrollIntoView();
+        });
+
+      const head = section.getByRole('columnheader', { name: report.column, exact: true }).first();
+      await expect(head).toBeInViewport({ ratio: 1 });
+      expect((await head.boundingBox())?.y).toBeLessThan(2);
+    });
   }
 
   // Columns that do not fit are reached by scrolling inside the card, also with the keyboard. The
@@ -281,6 +306,15 @@ test.describe('laporan', () => {
         '/api/v1/reports/general-ledger': { ...generalLedger, items: [], total: 0 },
         '/api/v1/reports/receivables-aging': { ...receivablesAging, customers: [] },
         '/api/v1/reports/payables-aging': { ...payablesAging, vendors: [] },
+        '/api/v1/reports/vat': {
+          ...vatReport,
+          output: { ...vatReport.output, rows: [] },
+          credit_notes: { ...vatReport.credit_notes, rows: [] },
+          input: { ...vatReport.input, rows: [] },
+          input_without_tax_invoice: { ...vatReport.input_without_tax_invoice, rows: [] },
+          input_not_creditable: { ...vatReport.input_not_creditable, rows: [] },
+          voided_later: [],
+        },
       };
       await page.setViewportSize({ width: 1024, height: 800 });
       await openAt(page, report.path, column(page, report.column), { ...answers, ...nothing });

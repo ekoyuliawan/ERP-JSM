@@ -1,4 +1,4 @@
-// What the six reports share (#284): a title that stays, a failed load that offers Coba lagi,
+// What the reports share (#284): a title that stays, a failed load that offers Coba lagi,
 // and no table claiming there is nothing where nothing was asked.
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -12,6 +12,7 @@ import { account, cash, idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
+import { emptyVatReport, vatRow } from '../test/vat';
 
 const text = messages.reports;
 const aging = messages.receivablesAging;
@@ -97,6 +98,19 @@ const reports: Report[] = [
       }),
     ),
     loaded: statementRow.label,
+  },
+  {
+    name: 'Laporan PPN',
+    path: '/finance/vat-report?period=2026-03',
+    title: messages.vatReport.title,
+    fails: http.get('/api/v1/reports/vat', ({ response }) => response.untyped(serverError())),
+    loads: http.get('/api/v1/reports/vat', ({ response }) =>
+      response(200).json({
+        ...emptyVatReport,
+        output: { rows: [vatRow], total_dpp: vatRow.dpp, total_ppn: vatRow.ppn },
+      }),
+    ),
+    loaded: vatRow.document_number,
   },
   {
     name: 'Neraca Saldo',

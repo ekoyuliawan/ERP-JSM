@@ -26,11 +26,13 @@ type Modules struct {
 // another module owns is registered with finance here (ADR 0015), so a Fiscal Period never closes
 // over one still SUBMITTED, without finance importing its module (ADR 0012), and so does the subledger
 // of receivables the Neraca reconciles AR_TRADE with (ADR 0016), and the answer to whether a Payment
-// Term is in use, which finance needs before it changes its numbers.
+// Term is in use, which finance needs before it changes its numbers, and the documents with PPN the
+// Laporan PPN counts.
 func New(pool *pgxpool.Pool, now func() time.Time) (Modules, error) {
 	coreService := core.New(pool, now)
 	financeService, err := finance.New(pool, coreService, now, sales.ReceivableSubledger(pool),
 		finance.AnyPaymentTermReferenced(sales.PaymentTermReferenced(pool), procurement.PaymentTermReferenced(pool)),
+		finance.AllVATSources(sales.VATDocuments(pool), procurement.VATDocuments(pool)),
 		sales.SalesInvoiceDocument(pool, coreService), sales.OpeningReceivableDocument(pool), sales.CustomerPaymentDocument(pool), sales.CreditNoteDocument(pool), sales.CustomerRefundDocument(pool),
 		procurement.APBillDocument(pool, coreService), procurement.VendorDepositDocument(pool, coreService), procurement.VendorPaymentDocument(pool), procurement.OpeningPayableDocument(pool))
 	if err != nil {

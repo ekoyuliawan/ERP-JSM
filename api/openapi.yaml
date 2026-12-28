@@ -7431,6 +7431,68 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/vat/export:
+    get:
+      operationId: exportVATReport
+      summary: Laporan PPN satu Masa Pajak sebagai file Excel
+      description: Parameter dan izin sama seperti Laporan PPN, dengan angka yang sama.
+      x-required-permission: financial_report.read
+      parameters:
+        - name: period
+          in: query
+          required: true
+          description: Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422)
+          schema:
+            type: string
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/vat:
+    get:
+      operationId: getVATReport
+      summary: Laporan PPN satu Masa Pajak
+      description: >
+        Bahan mengisi SPT Masa PPN. PPN Keluaran: Faktur Penjualan `POSTED` ber-PPN pada bulan
+        tanggal Faktur Pajaknya, atau bulan tanggal fakturnya bila Faktur Pajaknya belum dicatat.
+        Nota Kredit `POSTED` mengurangi pada bulan tanggal nota pembeli. PPN Masukan: Tagihan
+        Vendor dan Uang Muka Vendor `POSTED` yang PPN-nya dapat dikreditkan dan ber-Faktur Pajak,
+        pada bulan yang lebih akhir antara tanggal Faktur Pajak dan tanggal pembukuan; PPN tagihan
+        sesudah dikurangi PPN uang muka yang dipotong. PPN Masukan tanpa Faktur Pajak dan yang
+        tidak dapat dikreditkan (menurut tanggal pembukuan) ditampilkan terpisah dan tidak
+        dijumlahkan. Dokumen `VOIDED` tidak dihitung; yang di-void sesudah masa ini berakhir
+        ada di `voided_later`. Kompensasi lebih bayar masa lalu tidak dihitung. Baris urut
+        tanggal dokumen lalu nomor.
+      x-required-permission: financial_report.read
+      parameters:
+        - name: period
+          in: query
+          required: true
+          description: Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422)
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Laporan PPN masa itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VATReport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/reports/balance-sheet:
     get:
       operationId: getBalanceSheet
@@ -14653,6 +14715,151 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CashFlowRow"
+    VATDocumentKind:
+      type: string
+      enum: [SALES_INVOICE, CREDIT_NOTE, AP_BILL, VENDOR_DEPOSIT]
+    VATRow:
+      type: object
+      additionalProperties: false
+      required:
+        [kind, document_id, document_number, document_date, tax_invoice_number, tax_invoice_date, party_name, party_npwp, dpp, ppn, late_credit, void_date]
+      properties:
+        kind:
+          $ref: "#/components/schemas/VATDocumentKind"
+        document_id:
+          type: string
+          format: uuid
+        document_number:
+          type: string
+        document_date:
+          description: Tanggal dokumen; Tanggal pembukuan bagi Tagihan Vendor dan Uang Muka Vendor
+          type: string
+          format: date
+        tax_invoice_number:
+          description: Nomor Faktur Pajak; bagi Nota Kredit milik fakturnya; null bila belum dicatat
+          nullable: true
+          type: string
+        tax_invoice_date:
+          nullable: true
+          type: string
+          format: date
+        party_name:
+          type: string
+        party_npwp:
+          nullable: true
+          type: string
+        dpp:
+          description: Dasar yang dipakai Faktur Pajak, termasuk DPP Nilai Lain
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        ppn:
+          description: Positif, juga bagi Nota Kredit
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        late_credit:
+          description: Masa pengkreditan lebih dari 3 bulan sesudah bulan Faktur Pajaknya
+          type: boolean
+        void_date:
+          description: Terisi hanya di `voided_later`
+          nullable: true
+          type: string
+          format: date
+    VATSection:
+      type: object
+      additionalProperties: false
+      required: [rows, total_dpp, total_ppn]
+      properties:
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/VATRow"
+        total_dpp:
+          $ref: "#/components/schemas/Decimal4"
+        total_ppn:
+          $ref: "#/components/schemas/Decimal4"
+    VATLedger:
+      description: >
+        Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit,
+        PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi
+        jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di
+        Pemetaan Akun.
+      type: object
+      additionalProperties: false
+      required: [account, reported, movement, difference]
+      properties:
+        reported:
+          description: Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan)
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+
+        account:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/AccountRef"
+        movement:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        difference:
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+    VATReport:
+      type: object
+      additionalProperties: false
+      required:
+        [currency, period, date_from, date_to, output, credit_notes, input, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
+      properties:
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        period:
+          description: Masa Pajak, `YYYY-MM`
+          type: string
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        output:
+          description: PPN Keluaran
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        credit_notes:
+          description: Nota Kredit, pengurang PPN Keluaran
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        input:
+          description: PPN Masukan yang dikreditkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        input_without_tax_invoice:
+          description: PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        input_not_creditable:
+          description: PPN yang tidak dapat dikreditkan, tidak dijumlahkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        voided_later:
+          description: >
+            Dokumen yang akan dijumlahkan di masa ini tetapi di-void sesudah bulan itu berakhir;
+            SPT masa ini mungkin perlu dibetulkan
+          type: array
+          items:
+            $ref: "#/components/schemas/VATRow"
+        balance:
+          description: >
+            PPN Keluaran dikurangi Nota Kredit dikurangi PPN Masukan; positif berarti Kurang bayar,
+            negatif Lebih bayar
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        output_ledger:
+          $ref: "#/components/schemas/VATLedger"
+        input_ledger:
+          $ref: "#/components/schemas/VATLedger"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah

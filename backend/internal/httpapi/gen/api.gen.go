@@ -605,49 +605,49 @@ func (e JournalSide) Valid() bool {
 
 // Defines values for PendingDocumentDocumentType.
 const (
-	PendingDocumentTypeAPBill            PendingDocumentDocumentType = "AP_BILL"
-	PendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
-	PendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
-	PendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
-	PendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
-	PendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
-	PendingDocumentTypeCustomerRefund    PendingDocumentDocumentType = "CUSTOMER_REFUND"
-	PendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
-	PendingDocumentTypeOpeningPayable    PendingDocumentDocumentType = "OPENING_PAYABLE"
-	PendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
-	PendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
-	PendingDocumentTypeVendorPayment     PendingDocumentDocumentType = "VENDOR_PAYMENT"
-	VENDORDEPOSIT                        PendingDocumentDocumentType = "VENDOR_DEPOSIT"
+	PendingDocumentDocumentTypePendingDocumentTypeAPBill            PendingDocumentDocumentType = "AP_BILL"
+	PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement  PendingDocumentDocumentType = "CASH_DISBURSEMENT"
+	PendingDocumentDocumentTypePendingDocumentTypeCashReceipt       PendingDocumentDocumentType = "CASH_RECEIPT"
+	PendingDocumentDocumentTypePendingDocumentTypeCashTransfer      PendingDocumentDocumentType = "CASH_TRANSFER"
+	PendingDocumentDocumentTypePendingDocumentTypeCreditNote        PendingDocumentDocumentType = "CREDIT_NOTE"
+	PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment   PendingDocumentDocumentType = "CUSTOMER_PAYMENT"
+	PendingDocumentDocumentTypePendingDocumentTypeCustomerRefund    PendingDocumentDocumentType = "CUSTOMER_REFUND"
+	PendingDocumentDocumentTypePendingDocumentTypeManualJournal     PendingDocumentDocumentType = "MANUAL_JOURNAL"
+	PendingDocumentDocumentTypePendingDocumentTypeOpeningPayable    PendingDocumentDocumentType = "OPENING_PAYABLE"
+	PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable PendingDocumentDocumentType = "OPENING_RECEIVABLE"
+	PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice      PendingDocumentDocumentType = "SALES_INVOICE"
+	PendingDocumentDocumentTypePendingDocumentTypeVendorPayment     PendingDocumentDocumentType = "VENDOR_PAYMENT"
+	PendingDocumentDocumentTypeVENDORDEPOSIT                        PendingDocumentDocumentType = "VENDOR_DEPOSIT"
 )
 
 // Valid indicates whether the value is a known member of the PendingDocumentDocumentType enum.
 func (e PendingDocumentDocumentType) Valid() bool {
 	switch e {
-	case PendingDocumentTypeAPBill:
+	case PendingDocumentDocumentTypePendingDocumentTypeAPBill:
 		return true
-	case PendingDocumentTypeCashDisbursement:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashDisbursement:
 		return true
-	case PendingDocumentTypeCashReceipt:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashReceipt:
 		return true
-	case PendingDocumentTypeCashTransfer:
+	case PendingDocumentDocumentTypePendingDocumentTypeCashTransfer:
 		return true
-	case PendingDocumentTypeCreditNote:
+	case PendingDocumentDocumentTypePendingDocumentTypeCreditNote:
 		return true
-	case PendingDocumentTypeCustomerPayment:
+	case PendingDocumentDocumentTypePendingDocumentTypeCustomerPayment:
 		return true
-	case PendingDocumentTypeCustomerRefund:
+	case PendingDocumentDocumentTypePendingDocumentTypeCustomerRefund:
 		return true
-	case PendingDocumentTypeManualJournal:
+	case PendingDocumentDocumentTypePendingDocumentTypeManualJournal:
 		return true
-	case PendingDocumentTypeOpeningPayable:
+	case PendingDocumentDocumentTypePendingDocumentTypeOpeningPayable:
 		return true
-	case PendingDocumentTypeOpeningReceivable:
+	case PendingDocumentDocumentTypePendingDocumentTypeOpeningReceivable:
 		return true
-	case PendingDocumentTypeSalesInvoice:
+	case PendingDocumentDocumentTypePendingDocumentTypeSalesInvoice:
 		return true
-	case PendingDocumentTypeVendorPayment:
+	case PendingDocumentDocumentTypePendingDocumentTypeVendorPayment:
 		return true
-	case VENDORDEPOSIT:
+	case PendingDocumentDocumentTypeVENDORDEPOSIT:
 		return true
 	default:
 		return false
@@ -1203,6 +1203,30 @@ func (e SettlementStatus) Valid() bool {
 	case SettlementStatusPartial:
 		return true
 	case SettlementStatusUnpaid:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for VATDocumentKind.
+const (
+	VATDocumentKindAPBILL        VATDocumentKind = "AP_BILL"
+	VATDocumentKindCREDITNOTE    VATDocumentKind = "CREDIT_NOTE"
+	VATDocumentKindSALESINVOICE  VATDocumentKind = "SALES_INVOICE"
+	VATDocumentKindVENDORDEPOSIT VATDocumentKind = "VENDOR_DEPOSIT"
+)
+
+// Valid indicates whether the value is a known member of the VATDocumentKind enum.
+func (e VATDocumentKind) Valid() bool {
+	switch e {
+	case VATDocumentKindAPBILL:
+		return true
+	case VATDocumentKindCREDITNOTE:
+		return true
+	case VATDocumentKindSALESINVOICE:
+		return true
+	case VATDocumentKindVENDORDEPOSIT:
 		return true
 	default:
 		return false
@@ -5738,6 +5762,101 @@ type UserWithTemporaryPassword struct {
 	Version           int       `json:"version"`
 }
 
+// VATDocumentKind defines model for VATDocumentKind.
+type VATDocumentKind string
+
+// VATLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+type VATLedger struct {
+	Account    *AccountRef `json:"account"`
+	Difference *Decimal4   `json:"difference"`
+	Movement   *Decimal4   `json:"movement"`
+
+	// Reported Jumlah di laporan untuk Akun ini (PPN Keluaran dikurangi Nota Kredit, atau PPN Masukan)
+	Reported Decimal4 `json:"reported"`
+}
+
+// VATReport defines model for VATReport.
+type VATReport struct {
+	// Balance PPN Keluaran dikurangi Nota Kredit dikurangi PPN Masukan; positif berarti Kurang bayar, negatif Lebih bayar
+	Balance Decimal4 `json:"balance"`
+
+	// CreditNotes Nota Kredit, pengurang PPN Keluaran
+	CreditNotes VATSection `json:"credit_notes"`
+
+	// Currency Base Currency, mata uang seluruh nominal laporan
+	Currency Currency           `json:"currency"`
+	DateFrom openapi_types.Date `json:"date_from"`
+	DateTo   openapi_types.Date `json:"date_to"`
+
+	// Input PPN Masukan yang dikreditkan
+	Input VATSection `json:"input"`
+
+	// InputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+	InputLedger VATLedger `json:"input_ledger"`
+
+	// InputNotCreditable PPN yang tidak dapat dikreditkan, tidak dijumlahkan
+	InputNotCreditable VATSection `json:"input_not_creditable"`
+
+	// InputWithoutTaxInvoice PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan
+	InputWithoutTaxInvoice VATSection `json:"input_without_tax_invoice"`
+
+	// Output PPN Keluaran
+	Output VATSection `json:"output"`
+
+	// OutputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
+	OutputLedger VATLedger `json:"output_ledger"`
+
+	// Period Masa Pajak, `YYYY-MM`
+	Period string `json:"period"`
+
+	// VoidedLater Dokumen yang akan dijumlahkan di masa ini tetapi di-void sesudah bulan itu berakhir; SPT masa ini mungkin perlu dibetulkan
+	VoidedLater []VATRow `json:"voided_later"`
+}
+
+// VATRow defines model for VATRow.
+type VATRow struct {
+	// DocumentDate Tanggal dokumen; Tanggal pembukuan bagi Tagihan Vendor dan Uang Muka Vendor
+	DocumentDate   openapi_types.Date `json:"document_date"`
+	DocumentId     openapi_types.UUID `json:"document_id"`
+	DocumentNumber string             `json:"document_number"`
+
+	// Dpp Dasar yang dipakai Faktur Pajak, termasuk DPP Nilai Lain
+	Dpp  Decimal4        `json:"dpp"`
+	Kind VATDocumentKind `json:"kind"`
+
+	// LateCredit Masa pengkreditan lebih dari 3 bulan sesudah bulan Faktur Pajaknya
+	LateCredit bool    `json:"late_credit"`
+	PartyName  string  `json:"party_name"`
+	PartyNpwp  *string `json:"party_npwp"`
+
+	// Ppn Positif, juga bagi Nota Kredit
+	Ppn            Decimal4            `json:"ppn"`
+	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date"`
+
+	// TaxInvoiceNumber Nomor Faktur Pajak; bagi Nota Kredit milik fakturnya; null bila belum dicatat
+	TaxInvoiceNumber *string `json:"tax_invoice_number"`
+
+	// VoidDate Terisi hanya di `voided_later`
+	VoidDate *openapi_types.Date `json:"void_date"`
+}
+
+// VATSection defines model for VATSection.
+type VATSection struct {
+	Rows []VATRow `json:"rows"`
+
+	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalDpp Decimal4 `json:"total_dpp"`
+
+	// TotalPpn Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	TotalPpn Decimal4 `json:"total_ppn"`
+}
+
 // Vendor Vendor (GLOSSARY: Vendor). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah.
 type Vendor struct {
 	Address           *string `json:"address,omitempty"`
@@ -6969,6 +7088,18 @@ type ExportUnreceivedWithholdingCertificatesParams struct {
 	AsOf openapi_types.Date `form:"as_of" json:"as_of"`
 }
 
+// GetVATReportParams defines parameters for GetVATReport.
+type GetVATReportParams struct {
+	// Period Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422)
+	Period string `form:"period" json:"period"`
+}
+
+// ExportVATReportParams defines parameters for ExportVATReport.
+type ExportVATReportParams struct {
+	// Period Masa Pajak sebagai `YYYY-MM`; bentuk lain ditolak (422)
+	Period string `form:"period" json:"period"`
+}
+
 // ExportVendorWithholdingsParams defines parameters for ExportVendorWithholdings.
 type ExportVendorWithholdingsParams struct {
 	// VendorId Hanya tagihan Vendor ini
@@ -8095,6 +8226,12 @@ type ServerInterface interface {
 	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
 	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
 	ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams)
+	// GetVATReport Laporan PPN satu Masa Pajak
+	// (GET /api/v1/reports/vat)
+	GetVATReport(w http.ResponseWriter, r *http.Request, params GetVATReportParams)
+	// ExportVATReport Laporan PPN satu Masa Pajak sebagai file Excel
+	// (GET /api/v1/reports/vat/export)
+	ExportVATReport(w http.ResponseWriter, r *http.Request, params ExportVATReportParams)
 	// ExportVendorWithholdings PPh 23 yang dipotong dari Vendor sebagai file Excel
 	// (GET /api/v1/reports/vendor-withholding-certificates/export)
 	ExportVendorWithholdings(w http.ResponseWriter, r *http.Request, params ExportVendorWithholdingsParams)
@@ -9363,6 +9500,18 @@ func (_ Unimplemented) GetUnreceivedWithholdingCertificates(w http.ResponseWrite
 // ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
 // (GET /api/v1/reports/unreceived-withholding-certificates/export)
 func (_ Unimplemented) ExportUnreceivedWithholdingCertificates(w http.ResponseWriter, r *http.Request, params ExportUnreceivedWithholdingCertificatesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVATReport Laporan PPN satu Masa Pajak
+// (GET /api/v1/reports/vat)
+func (_ Unimplemented) GetVATReport(w http.ResponseWriter, r *http.Request, params GetVATReportParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportVATReport Laporan PPN satu Masa Pajak sebagai file Excel
+// (GET /api/v1/reports/vat/export)
+func (_ Unimplemented) ExportVATReport(w http.ResponseWriter, r *http.Request, params ExportVATReportParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -15527,6 +15676,72 @@ func (siw *ServerInterfaceWrapper) ExportUnreceivedWithholdingCertificates(w htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetVATReport operation middleware
+func (siw *ServerInterfaceWrapper) GetVATReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetVATReportParams
+
+	// ------------- Required query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVATReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportVATReport operation middleware
+func (siw *ServerInterfaceWrapper) ExportVATReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportVATReportParams
+
+	// ------------- Required query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportVATReport(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportVendorWithholdings operation middleware
 func (siw *ServerInterfaceWrapper) ExportVendorWithholdings(w http.ResponseWriter, r *http.Request) {
 
@@ -18443,6 +18658,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/cash-flow", wrapper.GetCashFlow)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/vat/export", wrapper.ExportVATReport)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/vat", wrapper.GetVATReport)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/balance-sheet", wrapper.GetBalanceSheet)
@@ -35315,6 +35536,190 @@ func (response ExportUnreceivedWithholdingCertificates422ApplicationProblemPlusJ
 	return err
 }
 
+type GetVATReportRequestObject struct {
+	Params GetVATReportParams
+}
+
+type GetVATReportResponseObject interface {
+	VisitGetVATReportResponse(w http.ResponseWriter) error
+}
+
+type GetVATReport200JSONResponse VATReport
+
+func (response GetVATReport200JSONResponse) VisitGetVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVATReport400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVATReport400ApplicationProblemPlusJSONResponse) VisitGetVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVATReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVATReport401ApplicationProblemPlusJSONResponse) VisitGetVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVATReport403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVATReport403ApplicationProblemPlusJSONResponse) VisitGetVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVATReport422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVATReport422ApplicationProblemPlusJSONResponse) VisitGetVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVATReportRequestObject struct {
+	Params ExportVATReportParams
+}
+
+type ExportVATReportResponseObject interface {
+	VisitExportVATReportResponse(w http.ResponseWriter) error
+}
+
+type ExportVATReport200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportVATReport200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportVATReportResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportVATReport400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVATReport400ApplicationProblemPlusJSONResponse) VisitExportVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVATReport401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVATReport401ApplicationProblemPlusJSONResponse) VisitExportVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVATReport403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVATReport403ApplicationProblemPlusJSONResponse) VisitExportVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVATReport422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVATReport422ApplicationProblemPlusJSONResponse) VisitExportVATReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ExportVendorWithholdingsRequestObject struct {
 	Params ExportVendorWithholdingsParams
 }
@@ -41685,6 +42090,12 @@ type StrictServerInterface interface {
 	// ExportUnreceivedWithholdingCertificates Bukti Potong belum diterima sebagai file Excel
 	// (GET /api/v1/reports/unreceived-withholding-certificates/export)
 	ExportUnreceivedWithholdingCertificates(ctx context.Context, request ExportUnreceivedWithholdingCertificatesRequestObject) (ExportUnreceivedWithholdingCertificatesResponseObject, error)
+	// GetVATReport Laporan PPN satu Masa Pajak
+	// (GET /api/v1/reports/vat)
+	GetVATReport(ctx context.Context, request GetVATReportRequestObject) (GetVATReportResponseObject, error)
+	// ExportVATReport Laporan PPN satu Masa Pajak sebagai file Excel
+	// (GET /api/v1/reports/vat/export)
+	ExportVATReport(ctx context.Context, request ExportVATReportRequestObject) (ExportVATReportResponseObject, error)
 	// ExportVendorWithholdings PPh 23 yang dipotong dari Vendor sebagai file Excel
 	// (GET /api/v1/reports/vendor-withholding-certificates/export)
 	ExportVendorWithholdings(ctx context.Context, request ExportVendorWithholdingsRequestObject) (ExportVendorWithholdingsResponseObject, error)
@@ -47104,6 +47515,58 @@ func (sh *strictHandler) ExportUnreceivedWithholdingCertificates(w http.Response
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportUnreceivedWithholdingCertificatesResponseObject); ok {
 		if err := validResponse.VisitExportUnreceivedWithholdingCertificatesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVATReport operation middleware
+func (sh *strictHandler) GetVATReport(w http.ResponseWriter, r *http.Request, params GetVATReportParams) {
+	var request GetVATReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVATReport(ctx, request.(GetVATReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVATReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVATReportResponseObject); ok {
+		if err := validResponse.VisitGetVATReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportVATReport operation middleware
+func (sh *strictHandler) ExportVATReport(w http.ResponseWriter, r *http.Request, params ExportVATReportParams) {
+	var request ExportVATReportRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportVATReport(ctx, request.(ExportVATReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportVATReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportVATReportResponseObject); ok {
+		if err := validResponse.VisitExportVATReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
