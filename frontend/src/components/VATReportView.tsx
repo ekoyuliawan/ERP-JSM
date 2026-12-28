@@ -39,6 +39,12 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
     { title: text.creditNotes, party: text.customerColumn, section: data?.credit_notes },
     { title: text.input, party: text.vendorColumn, section: data?.input },
     {
+      title: text.outputNotReceived,
+      party: text.customerColumn,
+      section: data?.output_not_received,
+      optional: true,
+    },
+    {
       title: text.inputWithoutTaxInvoice,
       party: text.vendorColumn,
       section: data?.input_without_tax_invoice,

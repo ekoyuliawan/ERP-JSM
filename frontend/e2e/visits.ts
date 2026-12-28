@@ -17,6 +17,7 @@ import {
 import {
   apBill,
   costCenter,
+  customerDeposit,
   disbursement,
   journal,
   longAccount,
@@ -77,6 +78,8 @@ const everything: Schemas['Me'] = {
     'vendor_payment.create',
     'vendor_payment.submit',
     'sales_invoice.submit',
+    'customer_deposit.create',
+    'customer_deposit.submit',
     'cash_receipt.create',
     'cash_receipt.submit',
     'cash_disbursement.create',
@@ -123,6 +126,11 @@ const formAnswers = {
   },
   '/api/v1/credit-notes/form-options': { currency: idr, invoices: [] },
   '/api/v1/credit-notes/invoice-lines': cancellable(note),
+  '/api/v1/customer-deposits/form-options': {
+    currency: idr,
+    customers: formOptions.customers,
+    tax_codes: formOptions.tax_codes,
+  },
   '/api/v1/vendor-deposits/form-options': {
     currency: idr,
     vendors: [
@@ -191,6 +199,12 @@ const documents = [
     document: draft,
     // Its detail on an ordinary day is a posted Faktur; `document` is a Draf.
     shown: posted,
+  },
+  {
+    at: '/sales/deposits',
+    api: 'customer-deposits',
+    param: 'customerDepositId',
+    document: customerDeposit,
   },
   {
     at: '/sales/opening-receivables',

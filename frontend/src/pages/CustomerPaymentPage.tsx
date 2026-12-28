@@ -18,7 +18,12 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { hasPaymentReceipt } from '../lib/officialReceipt';
 import { formatAmount, isPositive } from '../lib/money';
-import { customerPayments, isPrintable, salesInvoices } from '../lib/sourceDocuments';
+import {
+  customerDeposits,
+  customerPayments,
+  isPrintable,
+  salesInvoices,
+} from '../lib/sourceDocuments';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -133,15 +138,17 @@ function PaymentSheet({ payment }: { payment: CustomerPayment }) {
   );
 }
 
+const billDocuments = { SALES_INVOICE: salesInvoices, CUSTOMER_DEPOSIT: customerDeposits };
+
 /** Which invoice a line settles: its number, a link where it has a page of its own, and its dates. */
 function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoice'] }) {
   return (
     <LineName>
       <Typography.Text strong>
-        {invoice.kind === 'SALES_INVOICE' ? (
-          <Link {...salesInvoices.routes.detail(invoice.id)}>{invoice.number}</Link>
-        ) : (
+        {invoice.kind === 'OPENING_RECEIVABLE' ? (
           invoice.number
+        ) : (
+          <Link {...billDocuments[invoice.kind].routes.detail(invoice.id)}>{invoice.number}</Link>
         )}
       </Typography.Text>
       <div>{text.invoiceKind[invoice.kind]}</div>

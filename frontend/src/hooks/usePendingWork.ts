@@ -37,18 +37,19 @@ interface Work {
 // new kind of document does not compile until it has a place here.
 const menuPlace: Record<SourceDocumentType, number> = {
   SALES_INVOICE: 1,
-  CUSTOMER_PAYMENT: 2,
-  CREDIT_NOTE: 3,
-  CUSTOMER_REFUND: 4,
-  OPENING_RECEIVABLE: 5,
-  AP_BILL: 6,
-  VENDOR_DEPOSIT: 7,
-  VENDOR_PAYMENT: 8,
-  OPENING_PAYABLE: 9,
-  CASH_RECEIPT: 10,
-  CASH_DISBURSEMENT: 11,
-  CASH_TRANSFER: 12,
-  MANUAL_JOURNAL: 13,
+  CUSTOMER_DEPOSIT: 2,
+  CUSTOMER_PAYMENT: 3,
+  CREDIT_NOTE: 4,
+  CUSTOMER_REFUND: 5,
+  OPENING_RECEIVABLE: 6,
+  AP_BILL: 7,
+  VENDOR_DEPOSIT: 8,
+  VENDOR_PAYMENT: 9,
+  OPENING_PAYABLE: 10,
+  CASH_RECEIPT: 11,
+  CASH_DISBURSEMENT: 12,
+  CASH_TRANSFER: 13,
+  MANUAL_JOURNAL: 14,
 };
 
 const waitingDocuments = Object.values(sourceDocuments).sort(
