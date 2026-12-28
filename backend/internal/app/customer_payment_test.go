@@ -57,8 +57,9 @@ var customerPayment = sourceDocument{
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
 		t.Helper()
-		customer := in.setCustomerActive(t, in.Customer, false)
-		return []string{"customer_id "}, func(t *testing.T) { in.setCustomerActive(t, customer, true) }
+		// Not the Customer: a deactivated one still pays what it owes.
+		in.setCashAccountActive(t, in.cashAccount(t), false)
+		return []string{"cash_account_id "}, func(t *testing.T) { in.setCashAccountActive(t, in.cashAccount(t), true) }
 	},
 	retire: func(t *testing.T, in instance) {
 		t.Helper()

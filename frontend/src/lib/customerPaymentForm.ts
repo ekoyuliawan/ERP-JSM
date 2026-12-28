@@ -175,7 +175,7 @@ export function customerPaymentFrom(
     },
     notice:
       chosen === undefined
-        ? { filled: false, message: whyLeftOut(invoice, known, today) }
+        ? { filled: false, message: whyLeftOut(invoice, today) }
         : {
             filled: true,
             message: text.sourceFilled(
@@ -187,7 +187,7 @@ export function customerPaymentFrom(
 }
 
 /** Why a Faktur Penjualan cannot go on a Penerimaan Pelanggan dated `today`. */
-function whyLeftOut(invoice: SalesInvoice, known: boolean, today: string): string {
+function whyLeftOut(invoice: SalesInvoice, today: string): string {
   const number = invoice.number ?? invoice.draft_code;
   if (invoice.status === 'VOIDED') {
     return text.sourceVoided(number);
@@ -195,13 +195,8 @@ function whyLeftOut(invoice: SalesInvoice, known: boolean, today: string): strin
   if (invoice.status !== 'POSTED') {
     return text.sourceNotPosted(number);
   }
-  if (stillOwed(invoice)) {
-    if (!known) {
-      return text.sourceInactiveCustomer(number, invoice.customer.name);
-    }
-    if (invoice.invoice_date > today) {
-      return text.sourceDatedAhead(number, formatDate(invoice.invoice_date));
-    }
+  if (stillOwed(invoice) && invoice.invoice_date > today) {
+    return text.sourceDatedAhead(number, formatDate(invoice.invoice_date));
   }
   // Also one paid off between the two reads, which still says it is owed.
   return text.sourcePaid(number);

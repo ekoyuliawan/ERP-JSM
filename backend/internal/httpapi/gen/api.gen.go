@@ -2991,7 +2991,7 @@ type CustomerPaymentFormOptions struct {
 	CashAccounts []CashMovementCashAccount `json:"cash_accounts"`
 	Currency     Currency                  `json:"currency"`
 
-	// Customers Pelanggan aktif, urut kode
+	// Customers Pelanggan aktif, atau yang masih punya faktur belum lunas, urut kode
 	Customers []CustomerRef `json:"customers"`
 }
 
@@ -7429,7 +7429,7 @@ type ServerInterface interface {
 	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-payments/filter-options)
 	GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request)
-	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan, Rekening Kas/Bank aktif)
 	// (GET /api/v1/customer-payments/form-options)
 	GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request)
 	// ListOpenInvoices Faktur terbuka seorang Pelanggan pada suatu tanggal
@@ -8376,7 +8376,7 @@ func (_ Unimplemented) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan, Rekening Kas/Bank aktif)
 // (GET /api/v1/customer-payments/form-options)
 func (_ Unimplemented) GetCustomerPaymentFormOptions(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -39416,7 +39416,7 @@ type StrictServerInterface interface {
 	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-payments/filter-options)
 	GetCustomerPaymentFilterOptions(ctx context.Context, request GetCustomerPaymentFilterOptionsRequestObject) (GetCustomerPaymentFilterOptionsResponseObject, error)
-	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif)
+	// GetCustomerPaymentFormOptions Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan, Rekening Kas/Bank aktif)
 	// (GET /api/v1/customer-payments/form-options)
 	GetCustomerPaymentFormOptions(ctx context.Context, request GetCustomerPaymentFormOptionsRequestObject) (GetCustomerPaymentFormOptionsResponseObject, error)
 	// ListOpenInvoices Faktur terbuka seorang Pelanggan pada suatu tanggal

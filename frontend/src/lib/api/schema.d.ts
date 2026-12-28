@@ -1579,7 +1579,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan aktif, Rekening Kas/Bank aktif) */
+    /**
+     * Pilihan untuk form Penerimaan Pelanggan (mata uang, Pelanggan, Rekening Kas/Bank aktif)
+     * @description Pelanggan yang ditawarkan adalah yang aktif, atau yang masih punya faktur belum lunas.
+     */
     get: operations['getCustomerPaymentFormOptions'];
     put?: never;
     post?: never;
@@ -1656,7 +1659,7 @@ export interface paths {
     put?: never;
     /**
      * Mengajukan Penerimaan Pelanggan DRAFT untuk diperiksa
-     * @description Dalam satu transaksi memeriksa Pelanggan dan Rekening Kas/Bank aktif, minimal satu alokasi (tanpa alokasi, uang itu Uang Muka Penjualan), setiap faktur: POSTED, milik Pelanggan itu, sudah masuk buku besar paling lambat tanggal penerimaan (faktur lama sejak tanggal dokumen Saldo Awal Piutangnya, bukan tanggal faktur lamanya), dan Dilunasi tidak melebihi sisanya; jumlah Tunai alokasi sama dengan Tunai diterima; pemetaan `AR_TRADE`; lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
+     * @description Dalam satu transaksi memeriksa Rekening Kas/Bank aktif (Pelanggan boleh nonaktif, sebab piutangnya tetap dapat diterima), minimal satu alokasi (tanpa alokasi, uang itu Uang Muka Penjualan), setiap faktur: POSTED, milik Pelanggan itu, sudah masuk buku besar paling lambat tanggal penerimaan (faktur lama sejak tanggal dokumen Saldo Awal Piutangnya, bukan tanggal faktur lamanya), dan Dilunasi tidak melebihi sisanya; jumlah Tunai alokasi sama dengan Tunai diterima; pemetaan `AR_TRADE`; lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT.
      */
     post: operations['submitCustomerPayment'];
     delete?: never;
@@ -5497,7 +5500,7 @@ export interface components {
     };
     CustomerPaymentFormOptions: {
       currency: components['schemas']['Currency'];
-      /** @description Pelanggan aktif, urut kode */
+      /** @description Pelanggan aktif, atau yang masih punya faktur belum lunas, urut kode */
       customers: components['schemas']['CustomerRef'][];
       /** @description Rekening Kas/Bank aktif, urut kode */
       cash_accounts: components['schemas']['CashMovementCashAccount'][];

@@ -1932,8 +1932,6 @@ export const messages = {
       `Faktur Penjualan ${number} belum diposting, jadi tidak diisikan ke alokasi.`,
     sourceDatedAhead: (number: string, date: string) =>
       `Faktur Penjualan ${number} bertanggal ${date}, sesudah hari ini, jadi tidak diisikan ke alokasi. Ganti Tanggal penerimaan, lalu pilih fakturnya.`,
-    sourceInactiveCustomer: (number: string, name: string) =>
-      `Pelanggan ${name} sudah nonaktif, jadi Faktur Penjualan ${number} tidak diisikan ke alokasi. Aktifkan Pelanggan itu lebih dulu.`,
     newTitle: 'Penerimaan Pelanggan baru',
     editTitle: (code: string) => `Ubah Penerimaan Pelanggan ${code}`,
     customerLabel: 'Pelanggan',

@@ -801,6 +801,55 @@ func (q *Queries) ListOpenInvoices(ctx context.Context, arg ListOpenInvoicesPara
 	return items, nil
 }
 
+const listReceivableCustomerRefs = `-- name: ListReceivableCustomerRefs :many
+SELECT c.id, c.code, c.name
+FROM sls_customers c
+WHERE c.is_active OR EXISTS (
+    SELECT 1
+    FROM sls_sales_invoices i
+    WHERE i.customer_id = c.id AND i.status = 'POSTED'
+      AND i.total
+          > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                      WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))
+   OR EXISTS (
+    SELECT 1
+    FROM sls_opening_receivable_lines l
+    JOIN sls_opening_receivables o ON o.id = l.opening_receivable_id
+    WHERE l.customer_id = c.id AND o.status = 'POSTED'
+      AND l.outstanding_amount
+          > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                      WHERE r.invoice_id = l.id AND r.void_date IS NULL), 0))
+ORDER BY lower(c.code), c.id
+`
+
+type ListReceivableCustomerRefsRow struct {
+	ID   uuid.UUID
+	Code string
+	Name string
+}
+
+// The Customers a new payment may choose: the active ones, and a deactivated one that still owes
+// something.
+func (q *Queries) ListReceivableCustomerRefs(ctx context.Context) ([]ListReceivableCustomerRefsRow, error) {
+	rows, err := q.db.Query(ctx, listReceivableCustomerRefs)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListReceivableCustomerRefsRow
+	for rows.Next() {
+		var i ListReceivableCustomerRefsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSalesInvoiceCreditNotes = `-- name: ListSalesInvoiceCreditNotes :many
 SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
