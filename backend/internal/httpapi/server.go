@@ -184,30 +184,16 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 	change := core.CompanySettingsChange{
 		LegalName:            request.Body.LegalName,
 		NPWP:                 request.Body.Npwp,
+		NITKU:                valueOr(request.Body.Nitku),
 		Address:              request.Body.Address,
+		PaymentInstructions:  valueOr(request.Body.PaymentInstructions),
+		SignatoryName:        valueOr(request.Body.SignatoryName),
+		SignatoryTitle:       valueOr(request.Body.SignatoryTitle),
+		SigningCity:          valueOr(request.Body.SigningCity),
+		Phone:                valueOr(request.Body.Phone),
+		Email:                valueOr(request.Body.Email),
 		FiscalYearStartMonth: time.Month(request.Body.FiscalYearStartMonth),
 		Version:              request.Body.Version,
-	}
-	if request.Body.Nitku != nil {
-		change.NITKU = *request.Body.Nitku
-	}
-	if request.Body.PaymentInstructions != nil {
-		change.PaymentInstructions = *request.Body.PaymentInstructions
-	}
-	if request.Body.SignatoryName != nil {
-		change.SignatoryName = *request.Body.SignatoryName
-	}
-	if request.Body.SignatoryTitle != nil {
-		change.SignatoryTitle = *request.Body.SignatoryTitle
-	}
-	if request.Body.SigningCity != nil {
-		change.SigningCity = *request.Body.SigningCity
-	}
-	if request.Body.Phone != nil {
-		change.Phone = *request.Body.Phone
-	}
-	if request.Body.Email != nil {
-		change.Email = *request.Body.Email
 	}
 	settings, err := s.core.UpdateCompanySettings(ctx, user.ID, change)
 	if err != nil {

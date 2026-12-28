@@ -1,7 +1,7 @@
 import { getRouteApi } from '@tanstack/react-router';
 import { Table, type TableColumnsType, theme } from 'antd';
 
-import { CompanySignature, hasSignatory } from '../components/CompanySignature';
+import { CompanySignature, hasSignatureDetails } from '../components/CompanySignature';
 import { PrintedName, PrintedPage } from '../components/PrintedPage';
 import {
   PrintedSourceDocument,
@@ -96,7 +96,7 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
           {text.inWords(terbilangRupiah(note.total))}
         </p>
       )}
-      {hasSignatory(company) ? (
+      {hasSignatureDetails(company) ? (
         <CompanySignature company={company} date={note.document_date} />
       ) : (
         <SignatureRow signers={signers} />

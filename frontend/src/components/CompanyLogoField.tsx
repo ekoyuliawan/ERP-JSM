@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useRemoveCompanyLogo, useSaveCompanyLogo } from '../hooks/useCompanySettings';
-import { ServerValidationError } from '../lib/api/errors';
+import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { companyLogoUrl, LOGO_HEIGHT, MAX_LOGO_BYTES } from '../lib/companyLogo';
 import { messages } from '../lib/messages';
 import { ConfirmButton } from './ConfirmButton';
@@ -131,6 +131,9 @@ export function CompanyLogoField({ version, editable }: CompanyLogoFieldProps) {
 function failureText(failure: Error, removing: boolean): string {
   if (failure instanceof LogoTooLarge) {
     return text.logoTooLarge;
+  }
+  if (failure instanceof PermissionDeniedError) {
+    return messages.noPermission;
   }
   if (removing) {
     return text.logoRemoveFailed;

@@ -52,7 +52,8 @@ export function CompanyLetterhead({ company, onLogoSettled }: CompanyLetterheadP
         // A very wide logo is scaled down rather than crowding the name off the page.
         style={{ height: LOGO_HEIGHT, maxWidth: '40%', objectFit: 'contain' }}
       />
-      <div>{lines}</div>
+      {/* A long unbroken name or email wraps instead of running off the paper. */}
+      <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{lines}</div>
     </header>
   );
 }

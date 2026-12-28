@@ -7,8 +7,8 @@ import { messages } from '../lib/messages';
 
 const text = messages.companySignature;
 
-/** Whether Company Settings say who signs, or where. */
-export function hasSignatory(company: Me['company']): boolean {
+/** Whether Company Settings hold anything of a signature block: a signatory or the signing city. */
+export function hasSignatureDetails(company: Me['company']): boolean {
   return (
     company.signatory_name !== undefined ||
     company.signatory_title !== undefined ||
@@ -29,7 +29,7 @@ interface CompanySignatureProps {
 export function CompanySignature({ company, date }: CompanySignatureProps) {
   const { token } = theme.useToken();
   const id = useId();
-  const signed = hasSignatory(company);
+  const signed = hasSignatureDetails(company);
   const strong = { fontWeight: token.fontWeightStrong };
   // Room for the signature and stamp.
   const room = <div style={{ height: 80 }} />;

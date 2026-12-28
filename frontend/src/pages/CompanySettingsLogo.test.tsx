@@ -145,6 +145,25 @@ describe('Logo di Pengaturan Perusahaan', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(text.logoSaveFailed);
   });
 
+  it('mengatakan izinnya sudah tidak ada, bukan menyuruh mencoba lagi', async () => {
+    logoServer(admin);
+    server.use(
+      http.put('/api/v1/company-settings/logo', ({ response }) =>
+        response(403).json({
+          type: 'about:blank',
+          title: 'Forbidden',
+          status: 403,
+          code: 'PERMISSION_DENIED',
+        }),
+      ),
+    );
+    const user = await open();
+
+    await user.upload(fileInput(), pngFile());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(messages.noPermission);
+  });
+
   it('menghapus logo setelah dikonfirmasi', async () => {
     const logo = logoServer(admin, 'v-7');
     const user = await open();
