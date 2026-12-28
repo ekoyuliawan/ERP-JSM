@@ -150,6 +150,15 @@ func (q *Queries) CreateDocumentSequence(ctx context.Context, arg CreateDocument
 	return err
 }
 
+const deleteCompanyLogo = `-- name: DeleteCompanyLogo :exec
+DELETE FROM core_company_logo
+`
+
+func (q *Queries) DeleteCompanyLogo(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deleteCompanyLogo)
+	return err
+}
+
 const deleteRole = `-- name: DeleteRole :exec
 DELETE FROM core_roles WHERE id = $1
 `
@@ -170,12 +179,31 @@ func (q *Queries) GetBaseCurrencyCode(ctx context.Context) (string, error) {
 	return base_currency_code, err
 }
 
+const getCompanyLogo = `-- name: GetCompanyLogo :one
+SELECT content_type, content FROM core_company_logo
+`
+
+type GetCompanyLogoRow struct {
+	ContentType string
+	Content     []byte
+}
+
+func (q *Queries) GetCompanyLogo(ctx context.Context) (GetCompanyLogoRow, error) {
+	row := q.db.QueryRow(ctx, getCompanyLogo)
+	var i GetCompanyLogoRow
+	err := row.Scan(&i.ContentType, &i.Content)
+	return i, err
+}
+
 const getCompanySettings = `-- name: GetCompanySettings :one
 SELECT cs.legal_name, cs.npwp, cs.nitku, cs.address, cs.payment_instructions, cs.base_currency_code,
+       cs.signatory_name, cs.signatory_title, cs.signing_city, cs.phone, cs.email,
+       l.version AS logo_version,
        cs.fiscal_year_start_month, cs.fiscal_year_start_month_locked, cs.version, cs.updated_at,
        u.id AS updated_by_id, u.email AS updated_by_email, u.name AS updated_by_name
 FROM core_company_settings cs
 LEFT JOIN core_users u ON u.id = cs.updated_by_user_id
+LEFT JOIN core_company_logo l ON true
 `
 
 type GetCompanySettingsRow struct {
@@ -185,6 +213,12 @@ type GetCompanySettingsRow struct {
 	Address                    string
 	PaymentInstructions        *string
 	BaseCurrencyCode           string
+	SignatoryName              *string
+	SignatoryTitle             *string
+	SigningCity                *string
+	Phone                      *string
+	Email                      *string
+	LogoVersion                *uuid.UUID
 	FiscalYearStartMonth       int16
 	FiscalYearStartMonthLocked bool
 	Version                    int32
@@ -204,6 +238,12 @@ func (q *Queries) GetCompanySettings(ctx context.Context) (GetCompanySettingsRow
 		&i.Address,
 		&i.PaymentInstructions,
 		&i.BaseCurrencyCode,
+		&i.SignatoryName,
+		&i.SignatoryTitle,
+		&i.SigningCity,
+		&i.Phone,
+		&i.Email,
+		&i.LogoVersion,
 		&i.FiscalYearStartMonth,
 		&i.FiscalYearStartMonthLocked,
 		&i.Version,
@@ -1701,6 +1741,34 @@ func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) er
 	return err
 }
 
+const saveCompanyLogo = `-- name: SaveCompanyLogo :exec
+INSERT INTO core_company_logo (content_type, content, updated_at, updated_by_user_id)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (singleton) DO UPDATE SET
+    content_type       = excluded.content_type,
+    content            = excluded.content,
+    version            = excluded.version,
+    updated_at         = excluded.updated_at,
+    updated_by_user_id = excluded.updated_by_user_id
+`
+
+type SaveCompanyLogoParams struct {
+	ContentType     string
+	Content         []byte
+	UpdatedAt       time.Time
+	UpdatedByUserID uuid.UUID
+}
+
+func (q *Queries) SaveCompanyLogo(ctx context.Context, arg SaveCompanyLogoParams) error {
+	_, err := q.db.Exec(ctx, saveCompanyLogo,
+		arg.ContentType,
+		arg.Content,
+		arg.UpdatedAt,
+		arg.UpdatedByUserID,
+	)
+	return err
+}
+
 const setTemporaryPassword = `-- name: SetTemporaryPassword :exec
 UPDATE core_users
 SET password_hash = $1, must_change_password = true, failed_login_count = 0, locked_until = NULL
@@ -1799,11 +1867,16 @@ UPDATE core_company_settings SET
     nitku              = $3,
     address            = $4,
     payment_instructions = $5,
-    fiscal_year_start_month = $6,
+    signatory_name     = $6,
+    signatory_title    = $7,
+    signing_city       = $8,
+    phone              = $9,
+    email              = $10,
+    fiscal_year_start_month = $11,
     version            = version + 1,
-    updated_at         = $7,
-    updated_by_user_id = $8
-WHERE version = $9
+    updated_at         = $12,
+    updated_by_user_id = $13
+WHERE version = $14
 `
 
 type UpdateCompanySettingsParams struct {
@@ -1812,6 +1885,11 @@ type UpdateCompanySettingsParams struct {
 	Nitku                *string
 	Address              string
 	PaymentInstructions  *string
+	SignatoryName        *string
+	SignatoryTitle       *string
+	SigningCity          *string
+	Phone                *string
+	Email                *string
 	FiscalYearStartMonth int16
 	UpdatedAt            time.Time
 	UpdatedByUserID      *uuid.UUID
@@ -1826,6 +1904,11 @@ func (q *Queries) UpdateCompanySettings(ctx context.Context, arg UpdateCompanySe
 		arg.Nitku,
 		arg.Address,
 		arg.PaymentInstructions,
+		arg.SignatoryName,
+		arg.SignatoryTitle,
+		arg.SigningCity,
+		arg.Phone,
+		arg.Email,
 		arg.FiscalYearStartMonth,
 		arg.UpdatedAt,
 		arg.UpdatedByUserID,

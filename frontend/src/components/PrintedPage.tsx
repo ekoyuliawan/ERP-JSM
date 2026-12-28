@@ -1,15 +1,19 @@
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Button, ConfigProvider, Flex, Spin, theme } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
+import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { contentTheme } from '../theme';
+import { CompanyLetterhead } from './CompanyLetterhead';
 import { nameClass } from './pageTable';
 
 const text = messages.reports;
 
 interface PrintedPageProps {
   orientation: 'portrait' | 'landscape';
+  /** Heads a document with the company's kop; Cetak then waits for its logo. */
+  company?: Me['company'];
   children: ReactNode;
 }
 
@@ -22,8 +26,11 @@ const noButtonsOnPaper = (root: string) =>
  * numbered in their margin, a Cetak button that is not printed, and nothing of the
  * application around it.
  */
-export function PrintedPage({ orientation, children }: PrintedPageProps) {
+export function PrintedPage({ orientation, company, children }: PrintedPageProps) {
   const { token } = theme.useToken();
+  // The logo version that has finished loading, or failed to: printing sooner would miss it.
+  const [settledLogo, setSettledLogo] = useState<string>();
+  const awaitsLogo = company?.logo_version !== undefined && settledLogo !== company.logo_version;
   const page = `
     /* Paper does not scroll, and a browser shrinks a page only so far before it cuts the columns
        at the right. So text turns to the next line wherever it must; figures, dates and numbers
@@ -68,6 +75,7 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
         <ConfigProvider theme={contentTheme}>
           <Button
             type="primary"
+            loading={awaitsLogo}
             icon={<PrinterIcon aria-hidden />}
             onClick={() => {
               window.print();
@@ -79,6 +87,9 @@ export function PrintedPage({ orientation, children }: PrintedPageProps) {
       </Flex>
       {/* Paper holds more of a page when its tables sit tight. */}
       <ConfigProvider componentSize="small" theme={{ token: { fontSize: token.fontSizeSM } }}>
+        {company !== undefined && (
+          <CompanyLetterhead company={company} onLogoSettled={setSettledLogo} />
+        )}
         {children}
       </ConfigProvider>
     </div>

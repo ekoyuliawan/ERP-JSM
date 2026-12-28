@@ -74,6 +74,11 @@ type companySettings struct {
 	NITKU                      *string `json:"nitku"`
 	Address                    string  `json:"address"`
 	PaymentInstructions        *string `json:"payment_instructions"`
+	SignatoryName              *string `json:"signatory_name"`
+	SignatoryTitle             *string `json:"signatory_title"`
+	SigningCity                *string `json:"signing_city"`
+	Phone                      *string `json:"phone"`
+	Email                      *string `json:"email"`
 	BaseCurrencyCode           string  `json:"base_currency_code"`
 	FiscalYearStartMonth       int     `json:"fiscal_year_start_month"`
 	FiscalYearStartMonthLocked bool    `json:"fiscal_year_start_month_locked"`

@@ -3,6 +3,7 @@ import { Button, Form, Input, Typography } from 'antd';
 import { useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
+import { CompanyLogoField } from '../components/CompanyLogoField';
 import { Forbidden } from '../components/Forbidden';
 import { FormColumn } from '../components/FormColumn';
 import { LoadedData } from '../components/LoadedContent';
@@ -89,6 +90,10 @@ function CompanySettingsContent() {
         <LoadedData message={text.loadFailed} query={query}>
           {(settings) => (
             <>
+              <CompanyLogoField
+                version={me.data.company.logo_version}
+                editable={can(me.data, 'company_settings.update')}
+              />
               <CompanySettingsForm
                 key={reloads}
                 settings={settings}
@@ -195,12 +200,32 @@ function CompanySettingsForm({
           label={text.addressLabel}
           multiline
         />
+        <TextField control={control} idPrefix="company" name="phone" label={text.phoneLabel} />
+        <TextField control={control} idPrefix="company" name="email" label={text.emailLabel} />
         <TextField
           control={control}
           idPrefix="company"
           name="payment_instructions"
           label={text.paymentInstructionsLabel}
           multiline
+        />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="signatory_name"
+          label={text.signatoryNameLabel}
+        />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="signatory_title"
+          label={text.signatoryTitleLabel}
+        />
+        <TextField
+          control={control}
+          idPrefix="company"
+          name="signing_city"
+          label={text.signingCityLabel}
         />
         <Form.Item
           label={text.baseCurrencyLabel}

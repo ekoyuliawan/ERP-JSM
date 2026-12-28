@@ -14,6 +14,11 @@ type companySettingsUpdate struct {
 	NITKU                string `json:"nitku,omitempty"`
 	Address              string `json:"address"`
 	PaymentInstructions  string `json:"payment_instructions,omitempty"`
+	SignatoryName        string `json:"signatory_name,omitempty"`
+	SignatoryTitle       string `json:"signatory_title,omitempty"`
+	SigningCity          string `json:"signing_city,omitempty"`
+	Phone                string `json:"phone,omitempty"`
+	Email                string `json:"email,omitempty"`
 	FiscalYearStartMonth int    `json:"fiscal_year_start_month"`
 	Version              int    `json:"version"`
 }

@@ -184,15 +184,16 @@ func (s *Server) UpdateCompanySettings(ctx context.Context, request gen.UpdateCo
 	change := core.CompanySettingsChange{
 		LegalName:            request.Body.LegalName,
 		NPWP:                 request.Body.Npwp,
+		NITKU:                valueOr(request.Body.Nitku),
 		Address:              request.Body.Address,
+		PaymentInstructions:  valueOr(request.Body.PaymentInstructions),
+		SignatoryName:        valueOr(request.Body.SignatoryName),
+		SignatoryTitle:       valueOr(request.Body.SignatoryTitle),
+		SigningCity:          valueOr(request.Body.SigningCity),
+		Phone:                valueOr(request.Body.Phone),
+		Email:                valueOr(request.Body.Email),
 		FiscalYearStartMonth: time.Month(request.Body.FiscalYearStartMonth),
 		Version:              request.Body.Version,
-	}
-	if request.Body.Nitku != nil {
-		change.NITKU = *request.Body.Nitku
-	}
-	if request.Body.PaymentInstructions != nil {
-		change.PaymentInstructions = *request.Body.PaymentInstructions
 	}
 	settings, err := s.core.UpdateCompanySettings(ctx, user.ID, change)
 	if err != nil {
@@ -208,6 +209,11 @@ func toCompanySettings(settings core.CompanySettings) gen.CompanySettings {
 		Nitku:                      settings.NITKU,
 		Address:                    settings.Address,
 		PaymentInstructions:        settings.PaymentInstructions,
+		SignatoryName:              settings.SignatoryName,
+		SignatoryTitle:             settings.SignatoryTitle,
+		SigningCity:                settings.SigningCity,
+		Phone:                      settings.Phone,
+		Email:                      settings.Email,
 		BaseCurrencyCode:           settings.BaseCurrencyCode,
 		FiscalYearStartMonth:       int(settings.FiscalYearStartMonth),
 		FiscalYearStartMonthLocked: settings.FiscalYearStartMonthLocked,
@@ -238,14 +244,20 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, fmt.Errorf("read cost centers: %w", err)
 	}
+	company := gen.CompanyHeading{
+		LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,
+		PaymentInstructions: settings.PaymentInstructions,
+		SignatoryName:       settings.SignatoryName, SignatoryTitle: settings.SignatoryTitle,
+		SigningCity: settings.SigningCity, Phone: settings.Phone, Email: settings.Email,
+	}
+	if settings.LogoVersion != nil {
+		company.LogoVersion = new(settings.LogoVersion.String())
+	}
 	return gen.Me{
 		Id: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions,
 		MustChangePassword:   user.MustChangePassword,
 		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),
-		Company: gen.CompanyHeading{
-			LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,
-			PaymentInstructions: settings.PaymentInstructions,
-		},
+		Company:              company,
 	}, nil
 }
