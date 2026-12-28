@@ -28,7 +28,7 @@ test.describe('detail dokumen', () => {
     title(page),
     page.getByRole('button', { name: cycle.moreActions }),
     page.getByRole('button', { name: messages.salesInvoices.recordTaxInvoice }),
-    page.getByRole('link', { name: messages.reports.print }),
+    page.getByRole('link', { name: messages.reports.print, exact: true }),
     page.getByRole('link', { name: messages.customerPayments.createFromInvoice }),
   ];
   /** Opens Aksi lain by mouse, and waits for the menu to stop moving. */
@@ -81,7 +81,7 @@ test.describe('detail dokumen', () => {
       await openInvoice(page, worst, width);
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-      await onScreen(page.getByRole('link', { name: messages.reports.print }));
+      await onScreen(page.getByRole('link', { name: messages.reports.print, exact: true }));
       // A name with no space turns to the next line instead of pushing the columns out of sight.
       await expect(
         page.getByRole('columnheader', { name: messages.salesInvoices.quantityLabel }),
@@ -421,7 +421,7 @@ test.describe('detail dokumen lain', () => {
         const parts = [
           title(page),
           page.getByRole('button', { name: cycle.moreActions }),
-          ...(print ? [page.getByRole('link', { name: messages.reports.print })] : []),
+          ...(print ? [page.getByRole('link', { name: messages.reports.print, exact: true })] : []),
         ];
         for (const part of parts) {
           await expect(part).toBeInViewport({ ratio: 1 });
