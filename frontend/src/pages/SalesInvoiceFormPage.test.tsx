@@ -1,9 +1,10 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   ErrorCode,
+  OpenCustomerDeposit,
   SalesInvoice,
   SalesInvoiceFormOptions,
   SalesInvoiceInput,
@@ -72,10 +73,19 @@ const serveOptions = http.get('/api/v1/sales-invoices/form-options', ({ response
 );
 
 function serveInvoice(current: SalesInvoice) {
-  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
-    response(200).json(current),
+  return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
+    // The path also matches the open deposits, which another handler answers.
+    params.salesInvoiceId === 'open-deposits' ? undefined : response(200).json(current),
   );
 }
+
+const serveDeposits = (items: OpenCustomerDeposit[]) =>
+  http.get('/api/v1/sales-invoices/open-deposits', ({ response }) => response(200).json({ items }));
+
+// A Pelanggan has none unless a test says so.
+beforeEach(() => {
+  server.use(serveDeposits([]));
+});
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -1328,5 +1338,119 @@ describe('Hasil simpan di halaman Faktur Penjualan', () => {
 
     expect(await screen.findByText(cycle.submitRejected)).toBeInTheDocument();
     expect(screen.queryByText(saved)).not.toBeInTheDocument();
+  });
+});
+
+const deposit: OpenCustomerDeposit = {
+  id: '0190f1d2-0000-7000-8000-00000000c401',
+  number: 'UMP/2026/03/0001',
+  description: 'Uang muka jasa outsourcing',
+  invoice_date: '2026-03-01',
+  amount: '30000000',
+  ppn_amount: '3300000',
+  pph23_amount: '600000',
+  remaining: '30000000',
+  remaining_ppn: '3300000',
+  remaining_pph23: '600000',
+  paid_on: '2026-03-05',
+};
+const unpaid: OpenCustomerDeposit = {
+  id: '0190f1d2-0000-7000-8000-00000000c402',
+  number: 'UMP/2026/03/0002',
+  description: 'Uang muka jasa tambahan',
+  invoice_date: '2026-03-02',
+  amount: '5000000',
+  ppn_amount: '0',
+  pph23_amount: '0',
+  remaining: '5000000',
+  remaining_ppn: '0',
+  remaining_pph23: '0',
+};
+
+const deductBox = (number: string) =>
+  screen.getByRole('checkbox', { name: text.deductDeposit(number) });
+const deductedAmount = () =>
+  screen.getByRole('textbox', { name: text.depositAmountOf(deposit.number) });
+
+/** A service of 100.000.000 to the Pelanggan who withholds, dated `date`. */
+async function billService(user: User, date: string) {
+  await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), date);
+  await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+  await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel('JASA', 'Jasa Outsourcing'));
+  await user.type(field(text.quantityLabel, 1), '1');
+  await user.type(field(text.unitPriceLabel, 1), '100000000');
+}
+
+describe('Potong uang muka di Form Faktur Penjualan', () => {
+  it('memilih uang muka Pelanggan, mengubah nilainya, meringkasnya, dan mengirimnya', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveDeposits([deposit, unpaid]),
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(salesInvoice.draft());
+      }),
+      serveInvoice(salesInvoice.draft()),
+    );
+    const user = await openNew();
+    await billService(user, '10/3/2026');
+
+    // The Pelanggan's deposits show with what is left, and a warning while none is deducted.
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(screen.getByText(text.depositsUndeducted)).toBeInTheDocument();
+    expect(deductBox(unpaid.number)).toBeDisabled();
+    expect(screen.getByText(text.depositUnpaid)).toBeInTheDocument();
+    expect(screen.queryByLabelText(text.netTotalLabel)).not.toBeInTheDocument();
+
+    await user.click(deductBox(deposit.number));
+    expect(deductedAmount()).toHaveValue('30.000.000,00');
+    expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+    // 111.000.000 − 30.000.000 − 3.300.000
+    expect(total(text.netTotalLabel)).toBe('77.700.000,00');
+    expect(total(text.estimatedPph23Label)).toBe('1.400.000,00');
+
+    await user.clear(deductedAmount());
+    await user.type(deductedAmount(), '10000000');
+    await user.tab();
+    expect(total(text.totalDepositLabel)).toBe('10.000.000,00');
+    expect(total(text.totalDepositPpnLabel)).toBe('1.100.000,00');
+    expect(total(text.netTotalLabel)).toBe('99.900.000,00');
+    expect(total(text.estimatedPph23Label)).toBe('1.800.000,00');
+    expect(total(text.totalLabel)).toBe('111.000.000,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]?.deposits).toEqual([{ customer_deposit_id: deposit.id, amount: '10000000' }]);
+  });
+
+  it('melepas uang muka yang dipilih saat Pelanggan diganti', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]));
+    const user = await openNew();
+    await billService(user, '10/3/2026');
+    await screen.findByRole('group', { name: text.depositsTitle });
+    await user.click(deductBox(deposit.number));
+    expect(deductedAmount()).toHaveValue('30.000.000,00');
+
+    await choose(user, text.customerLabel, shared.refLabel('BUDI', 'CV Budi'));
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(deductBox(deposit.number)).not.toBeChecked();
+    expect(screen.queryByLabelText(text.netTotalLabel)).not.toBeInTheDocument();
+  });
+
+  it('tidak menawarkan yang belum lunas pada tanggal faktur', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]));
+    const user = await openNew();
+    await billService(user, '3/3/2026');
+    await screen.findByRole('group', { name: text.depositsTitle });
+    // Dated 3 March, before the deposit was paid.
+    expect(deductBox(deposit.number)).toBeDisabled();
+    expect(screen.getByText(text.depositPaidAfter('5 Mar 2026'))).toBeInTheDocument();
+    expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
   });
 });

@@ -45,6 +45,7 @@ func creditNotesBlockingVoid(ctx context.Context, tx pgx.Tx, q *store.Queries, f
 	if err != nil {
 		return nil, err
 	}
+	estimate = afterDeposit(estimate, figures.DepositPph23)
 	rounding := decimal.New(int64(len(invoiceLines)), -currency.TaxDecimals())
 	if decimal.Min(figures.Withheld, estimate).Sub(figures.WithheldLeft).LessThanOrEqual(rounding) {
 		return nil, nil

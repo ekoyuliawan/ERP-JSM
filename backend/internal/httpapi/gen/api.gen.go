@@ -329,6 +329,7 @@ const (
 	ErrorCodeCurrencyNotSupported            ErrorCode = "CURRENCY_NOT_SUPPORTED"
 	ErrorCodeCustomerCreditInsufficient      ErrorCode = "CUSTOMER_CREDIT_INSUFFICIENT"
 	ErrorCodeCustomerCreditUsed              ErrorCode = "CUSTOMER_CREDIT_USED"
+	ErrorCodeCustomerDepositUsed             ErrorCode = "CUSTOMER_DEPOSIT_USED"
 	ErrorCodeDimensionRequired               ErrorCode = "DIMENSION_REQUIRED"
 	ErrorCodeDocumentReconciled              ErrorCode = "DOCUMENT_RECONCILED"
 	ErrorCodeDocumentSettled                 ErrorCode = "DOCUMENT_SETTLED"
@@ -381,6 +382,8 @@ func (e ErrorCode) Valid() bool {
 	case ErrorCodeCustomerCreditInsufficient:
 		return true
 	case ErrorCodeCustomerCreditUsed:
+		return true
+	case ErrorCodeCustomerDepositUsed:
 		return true
 	case ErrorCodeDimensionRequired:
 		return true
@@ -2056,6 +2059,9 @@ type CancellableInvoice struct {
 	//
 	// Example: 1250000.5000
 	Total Decimal4 `json:"total"`
+
+	// TotalDepositPph23 Perkiraan PPh 23 yang sudah dibawa uang muka yang dipotong faktur ini; dikurangkan dari Perkiraan PPh 23 jasa yang tersisa sebelum Koreksi PPh 23 dihitung
+	TotalDepositPph23 Decimal4 `json:"total_deposit_pph23"`
 }
 
 // CancellableLine Baris Faktur Penjualan POSTED dengan bagian yang sudah dibatalkan Nota Kredit POSTED
@@ -3072,6 +3078,9 @@ type CustomerDeposit struct {
 	// Amount Nominal uang muka sebelum PPN
 	Amount Decimal4 `json:"amount"`
 
+	// Balance Sisa uang muka dan faktur yang memotongnya; baru ada setelah POSTED
+	Balance *CustomerDepositBalance `json:"balance,omitempty"`
+
 	// BilledCustomer Identitas Pelanggan yang dibekukan pada Faktur Penjualan saat diajukan; tidak ada selama DRAFT. Perubahan Pelanggan sesudahnya tidak mengubah faktur.
 	BilledCustomer    *BilledCustomer `json:"billed_customer,omitempty"`
 	Currency          Currency        `json:"currency"`
@@ -3131,6 +3140,49 @@ type CustomerDeposit struct {
 	Version int           `json:"version"`
 }
 
+// CustomerDepositBalance Sisa uang muka dan Faktur Penjualan POSTED yang memotongnya
+type CustomerDepositBalance struct {
+	// Remaining Nominal dikurangi yang dipotong Faktur Penjualan POSTED
+	Remaining Decimal4 `json:"remaining"`
+
+	// Uses Menurut urutan posting
+	Uses []CustomerDepositUse `json:"uses"`
+}
+
+// CustomerDepositDeduction Satu Uang Muka Pelanggan yang dipotong faktur, beserta PPN dan perkiraan PPh 23 sebandingnya
+type CustomerDepositDeduction struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount            Decimal4           `json:"amount"`
+	CustomerDepositId openapi_types.UUID `json:"customer_deposit_id"`
+
+	// Number Nomor Uang Muka Pelanggan
+	Number string `json:"number"`
+
+	// Pph23Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount Decimal4 `json:"ppn_amount"`
+}
+
+// CustomerDepositDeductionInput defines model for CustomerDepositDeductionInput.
+type CustomerDepositDeductionInput struct {
+	// Amount Nilai dipotong sebelum PPN; lebih dari 0 dan paling banyak Sisa uang muka
+	Amount Decimal4 `json:"amount"`
+
+	// CustomerDepositId Uang Muka Pelanggan POSTED milik Pelanggan faktur ini
+	CustomerDepositId openapi_types.UUID `json:"customer_deposit_id"`
+}
+
 // CustomerDepositFormOptions defines model for CustomerDepositFormOptions.
 type CustomerDepositFormOptions struct {
 	Currency Currency `json:"currency"`
@@ -3161,6 +3213,18 @@ type CustomerDepositInput struct {
 
 	// TaxCodeId Kosong untuk uang muka tanpa PPN
 	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
+}
+
+// CustomerDepositUse Pemotongan satu Faktur Penjualan atas uang muka
+type CustomerDepositUse struct {
+	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Amount         Decimal4           `json:"amount"`
+	InvoiceDate    openapi_types.Date `json:"invoice_date"`
+	Number         string             `json:"number"`
+	SalesInvoiceId openapi_types.UUID `json:"sales_invoice_id"`
 }
 
 // CustomerFields Data Pelanggan yang diisi User, sama saat membuat dan mengubah.
@@ -4154,6 +4218,45 @@ type OpenBillPage struct {
 	Items []OpenBill `json:"items"`
 }
 
+// OpenCustomerDeposit Uang Muka Pelanggan POSTED yang masih bersisa
+type OpenCustomerDeposit struct {
+	// Amount Nominal
+	Amount      Decimal4           `json:"amount"`
+	Description string             `json:"description"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
+	Number      string             `json:"number"`
+
+	// PaidOn Tanggal uang muka menjadi lunas; kosong bila belum lunas
+	PaidOn *openapi_types.Date `json:"paid_on,omitempty"`
+
+	// Pph23Amount Perkiraan PPh 23 atas Nominal
+	Pph23Amount Decimal4 `json:"pph23_amount"`
+
+	// PpnAmount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// Remaining Sisa uang muka, sebelum PPN
+	Remaining Decimal4 `json:"remaining"`
+
+	// RemainingPph23 Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	RemainingPph23 Decimal4 `json:"remaining_pph23"`
+
+	// RemainingPpn PPN yang belum dipotong; dipakai pemotongan terakhir
+	RemainingPpn Decimal4 `json:"remaining_ppn"`
+}
+
+// OpenCustomerDepositPage defines model for OpenCustomerDepositPage.
+type OpenCustomerDepositPage struct {
+	Items []OpenCustomerDeposit `json:"items"`
+}
+
 // OpenInvoice Faktur terbuka seorang Pelanggan, yaitu Faktur Penjualan atau satu baris Saldo Awal Piutang yang POSTED dan masih bersisa
 type OpenInvoice struct {
 	// Discount Diskon pelunasan yang berlaku pada tanggal yang diminta: persen diskon termin yang dibekukan faktur dikali sisa faktur, dibulatkan ke satuan terkecil mata uang, selama tanggal itu tidak melewati tanggal faktur ditambah batas hari diskon. 0 di luar batas itu, untuk faktur tanpa diskon, dan untuk faktur lama Saldo Awal Piutang.
@@ -4838,11 +4941,14 @@ type SalesInvoice struct {
 	Customer          CustomerRef     `json:"customer"`
 	CustomerReference *string         `json:"customer_reference,omitempty"`
 
+	// Deposits Uang Muka Pelanggan yang dipotong, urut baris
+	Deposits []CustomerDepositDeduction `json:"deposits"`
+
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string             `json:"draft_code"`
 	DueDate   openapi_types.Date `json:"due_date"`
 
-	// EstimatedPph23 Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris). Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23.
+	// EstimatedPph23 Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris), dikurangi perkiraan PPh 23 uang muka yang dipotong. Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23.
 	EstimatedPph23 *Decimal4 `json:"estimated_pph23,omitempty"`
 
 	// ExchangeRate Kurs ke Base Currency; selalu 1 karena Slice 3 hanya menerima Base Currency
@@ -4850,7 +4956,10 @@ type SalesInvoice struct {
 	Id           openapi_types.UUID `json:"id"`
 	InvoiceDate  openapi_types.Date `json:"invoice_date"`
 	Lines        []SalesInvoiceLine `json:"lines"`
-	Notes        *string            `json:"notes,omitempty"`
+
+	// NetTotal Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya
+	NetTotal Decimal4 `json:"net_total"`
+	Notes    *string  `json:"notes,omitempty"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
@@ -4873,8 +4982,14 @@ type SalesInvoice struct {
 	// Total Subtotal + Total PPN
 	Total Decimal4 `json:"total"`
 
-	// TotalAfterCreditNotes Total dikurangi Σ Total Nota Kredit POSTED atas faktur, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
+	// TotalAfterCreditNotes Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
 	TotalAfterCreditNotes *Decimal4 `json:"total_after_credit_notes,omitempty"`
+
+	// TotalDeposit Σ nilai uang muka yang dipotong, sebelum PPN
+	TotalDeposit Decimal4 `json:"total_deposit"`
+
+	// TotalDepositPpn Σ PPN uang muka yang dipotong
+	TotalDepositPpn Decimal4 `json:"total_deposit_ppn"`
 
 	// TotalDpp Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -4921,6 +5036,9 @@ type SalesInvoiceInput struct {
 
 	// CustomerReference Referensi pelanggan, misal nomor PO pelanggan
 	CustomerReference *string `json:"customer_reference,omitempty"`
+
+	// Deposits Uang Muka Pelanggan yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0
+	Deposits *[]CustomerDepositDeductionInput `json:"deposits,omitempty"`
 
 	// DueDate Tidak boleh lebih awal dari invoice_date
 	DueDate     openapi_types.Date      `json:"due_date"`
@@ -5685,6 +5803,9 @@ type UpdateSalesInvoiceRequest struct {
 
 	// CustomerReference Referensi pelanggan, misal nomor PO pelanggan
 	CustomerReference *string `json:"customer_reference,omitempty"`
+
+	// Deposits Uang Muka Pelanggan yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0
+	Deposits *[]CustomerDepositDeductionInput `json:"deposits,omitempty"`
 
 	// DueDate Tidak boleh lebih awal dari invoice_date
 	DueDate     openapi_types.Date      `json:"due_date"`
@@ -7346,6 +7467,11 @@ type ListSalesInvoicesParams struct {
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
 }
 
+// ListOpenCustomerDepositsParams defines parameters for ListOpenCustomerDeposits.
+type ListOpenCustomerDepositsParams struct {
+	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
+}
+
 // DeleteSalesInvoiceParams defines parameters for DeleteSalesInvoice.
 type DeleteSalesInvoiceParams struct {
 	// Version `version` dari Faktur Penjualan yang sedang dihapus
@@ -8511,6 +8637,9 @@ type ServerInterface interface {
 	// GetSalesInvoiceFormOptions Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
 	// (GET /api/v1/sales-invoices/form-options)
 	GetSalesInvoiceFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
+	// (GET /api/v1/sales-invoices/open-deposits)
+	ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams)
 	// DeleteSalesInvoice Menghapus Faktur Penjualan DRAFT beserta barisnya, dengan optimistic locking
 	// (DELETE /api/v1/sales-invoices/{salesInvoiceId})
 	DeleteSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId, params DeleteSalesInvoiceParams)
@@ -9893,6 +10022,12 @@ func (_ Unimplemented) GetSalesInvoiceFilterOptions(w http.ResponseWriter, r *ht
 // GetSalesInvoiceFormOptions Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
 // (GET /api/v1/sales-invoices/form-options)
 func (_ Unimplemented) GetSalesInvoiceFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
+// (GET /api/v1/sales-invoices/open-deposits)
+func (_ Unimplemented) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -16865,6 +17000,39 @@ func (siw *ServerInterfaceWrapper) GetSalesInvoiceFormOptions(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// ListOpenCustomerDeposits operation middleware
+func (siw *ServerInterfaceWrapper) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListOpenCustomerDepositsParams
+
+	// ------------- Required query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListOpenCustomerDeposits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteSalesInvoice operation middleware
 func (siw *ServerInterfaceWrapper) DeleteSalesInvoice(w http.ResponseWriter, r *http.Request) {
 
@@ -18912,6 +19080,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/form-options", wrapper.GetSalesInvoiceFormOptions)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sales-invoices/open-deposits", wrapper.ListOpenCustomerDeposits)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/filter-options", wrapper.GetSalesInvoiceFilterOptions)
@@ -38501,6 +38672,76 @@ func (response GetSalesInvoiceFormOptions403ApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type ListOpenCustomerDepositsRequestObject struct {
+	Params ListOpenCustomerDepositsParams
+}
+
+type ListOpenCustomerDepositsResponseObject interface {
+	VisitListOpenCustomerDepositsResponse(w http.ResponseWriter) error
+}
+
+type ListOpenCustomerDeposits200JSONResponse OpenCustomerDepositPage
+
+func (response ListOpenCustomerDeposits200JSONResponse) VisitListOpenCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenCustomerDeposits400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenCustomerDeposits400ApplicationProblemPlusJSONResponse) VisitListOpenCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenCustomerDeposits401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenCustomerDeposits401ApplicationProblemPlusJSONResponse) VisitListOpenCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListOpenCustomerDeposits403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListOpenCustomerDeposits403ApplicationProblemPlusJSONResponse) VisitListOpenCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteSalesInvoiceRequestObject struct {
 	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
 	Params         DeleteSalesInvoiceParams
@@ -44110,6 +44351,9 @@ type StrictServerInterface interface {
 	// GetSalesInvoiceFormOptions Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
 	// (GET /api/v1/sales-invoices/form-options)
 	GetSalesInvoiceFormOptions(ctx context.Context, request GetSalesInvoiceFormOptionsRequestObject) (GetSalesInvoiceFormOptionsResponseObject, error)
+	// ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
+	// (GET /api/v1/sales-invoices/open-deposits)
+	ListOpenCustomerDeposits(ctx context.Context, request ListOpenCustomerDepositsRequestObject) (ListOpenCustomerDepositsResponseObject, error)
 	// DeleteSalesInvoice Menghapus Faktur Penjualan DRAFT beserta barisnya, dengan optimistic locking
 	// (DELETE /api/v1/sales-invoices/{salesInvoiceId})
 	DeleteSalesInvoice(ctx context.Context, request DeleteSalesInvoiceRequestObject) (DeleteSalesInvoiceResponseObject, error)
@@ -50179,6 +50423,32 @@ func (sh *strictHandler) GetSalesInvoiceFormOptions(w http.ResponseWriter, r *ht
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetSalesInvoiceFormOptionsResponseObject); ok {
 		if err := validResponse.VisitGetSalesInvoiceFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListOpenCustomerDeposits operation middleware
+func (sh *strictHandler) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams) {
+	var request ListOpenCustomerDepositsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListOpenCustomerDeposits(ctx, request.(ListOpenCustomerDepositsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListOpenCustomerDeposits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListOpenCustomerDepositsResponseObject); ok {
+		if err := validResponse.VisitListOpenCustomerDepositsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

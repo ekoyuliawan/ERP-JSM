@@ -127,6 +127,13 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
     { label: text.totalDppLabel, amount: invoice.total_dpp },
     { label: text.totalPpnLabel, amount: invoice.total_ppn },
     { label: text.totalLabel, amount: invoice.total },
+    ...invoice.deposits.flatMap((deposit) => [
+      { label: text.depositDeducted(deposit.number), amount: deposit.amount },
+      { label: text.depositPpnDeducted(deposit.number), amount: deposit.ppn_amount },
+    ]),
+    ...(invoice.deposits.length === 0
+      ? []
+      : [{ label: text.netTotalLabel, amount: invoice.net_total }]),
   ];
   return (
     <PrintedPage orientation="portrait" company={company}>
@@ -179,7 +186,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       />
       {spellsRupiah(invoice) && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
-          {text.inWords(terbilangRupiah(invoice.total))}
+          {text.inWords(terbilangRupiah(invoice.net_total))}
         </p>
       )}
       {company.payment_instructions !== undefined && (

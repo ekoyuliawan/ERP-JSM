@@ -46,7 +46,7 @@ WHERE i.kind = $1
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
   AND ($9::text IS NULL
        OR (i.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
            FROM sls_invoice_reductions r
@@ -183,7 +183,8 @@ func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCust
 const getSalesInvoice = `-- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name, c.withholds_pph23 AS customer_withholds_pph23,
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
-       i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.version,
+       i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.total_deposit, i.total_deposit_ppn,
+       i.total_deposit_pph23, i.net_total, i.version,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address,
@@ -221,6 +222,10 @@ type GetSalesInvoiceRow struct {
 	TotalDpp                   decimal.Decimal
 	TotalPpn                   decimal.Decimal
 	Total                      decimal.Decimal
+	TotalDeposit               decimal.Decimal
+	TotalDepositPpn            decimal.Decimal
+	TotalDepositPph23          decimal.Decimal
+	NetTotal                   decimal.Decimal
 	Version                    int32
 	CreatedAt                  time.Time
 	CreatedByUserID            uuid.UUID
@@ -271,6 +276,10 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 		&i.TotalDpp,
 		&i.TotalPpn,
 		&i.Total,
+		&i.TotalDeposit,
+		&i.TotalDepositPpn,
+		&i.TotalDepositPph23,
+		&i.NetTotal,
 		&i.Version,
 		&i.CreatedAt,
 		&i.CreatedByUserID,
@@ -507,7 +516,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        -- The same rule as tax_invoice_recorded = false below.
        (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
        -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
-       (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+       (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                             WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
        EXISTS (SELECT 1 FROM sls_invoice_reductions r
                WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
@@ -529,7 +538,7 @@ WHERE i.kind = $1
   -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
   AND ($9::text IS NULL
        OR (i.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
                        WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
                        ELSE 'UNPAID' END
            FROM sls_invoice_reductions r

@@ -187,3 +187,38 @@ describe('Cetak Faktur Penjualan', () => {
     expect(screen.queryByText(/^Terbilang:/)).not.toBeInTheDocument();
   });
 });
+
+describe('Cetak Faktur Penjualan yang memotong uang muka', () => {
+  it('mencetak nomor uang muka, potongannya, PPN-nya, dan Tagihan bersih yang dieja', async () => {
+    await openPrint(
+      salesInvoice.posted({
+        ...printed,
+        deposits: [
+          {
+            customer_deposit_id: '0190f1d2-0000-7000-8000-00000000c401',
+            number: 'UMP/2026/03/0001',
+            amount: '6000000',
+            ppn_amount: '660000',
+            pph23_amount: '120000',
+          },
+        ],
+        total_deposit: '6000000',
+        total_deposit_ppn: '660000',
+        net_total: '6660000',
+      }),
+    );
+
+    const totals = screen.getByRole('region', { name: text.totalsTitle });
+    const row = (label: string) =>
+      within(totals).getByRole('rowheader', { name: label }).nextElementSibling?.textContent;
+    expect(row(text.totalLabel)).toBe('13.320.000,00');
+    expect(row(text.depositDeducted('UMP/2026/03/0001'))).toBe('6.000.000,00');
+    expect(row(text.depositPpnDeducted('UMP/2026/03/0001'))).toBe('660.000,00');
+    expect(row(text.netTotalLabel)).toBe('6.660.000,00');
+    expect(
+      screen.getByText(text.inWords('Enam juta enam ratus enam puluh ribu rupiah'), {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+  });
+});

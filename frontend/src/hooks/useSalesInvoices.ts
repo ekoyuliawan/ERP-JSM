@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import {
   api,
+  type OpenCustomerDeposit,
   type SalesInvoice,
   type SalesInvoiceFilterOptions,
   type SalesInvoiceFormOptions,
@@ -90,3 +91,26 @@ export const salesInvoiceFormApi = {
     );
   },
 };
+
+async function fetchOpenCustomerDeposits(customerId: string): Promise<OpenCustomerDeposit[]> {
+  const page = unwrap(
+    await api.GET('/api/v1/sales-invoices/open-deposits', {
+      params: { query: { customer_id: customerId } },
+    }),
+    'uang muka Pelanggan',
+  );
+  return page.items;
+}
+
+/**
+ * The Uang Muka Pelanggan with something left of a Pelanggan; nothing is asked until one is
+ * chosen.
+ */
+export function useOpenCustomerDeposits(customerId: string) {
+  return useQuery({
+    queryKey: queryKeys.salesInvoices.openDepositsOf(customerId),
+    queryFn: () => fetchOpenCustomerDeposits(customerId),
+    enabled: customerId !== '',
+    retry: false,
+  });
+}

@@ -13,7 +13,7 @@ WITH settled AS (
 SELECT * FROM (
     SELECT c.id AS customer_id, c.code AS customer_code, c.name AS customer_name,
            i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date,
-           (i.total - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.invoice_id = i.id), 0))::numeric AS outstanding
+           (i.net_total - COALESCE((SELECT sum(s.amount) FROM settled s WHERE s.invoice_id = i.id), 0))::numeric AS outstanding
     FROM sls_sales_invoices i
     JOIN sls_customers c ON c.id = i.customer_id
     WHERE i.invoice_date <= @as_of::date AND (i.status = 'POSTED' OR (i.status = 'VOIDED' AND i.void_date > @as_of::date))

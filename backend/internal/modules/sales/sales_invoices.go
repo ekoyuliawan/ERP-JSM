@@ -35,6 +35,8 @@ type SalesInvoiceDraft struct {
 	CustomerReference string
 	Notes             string
 	Lines             []SalesInvoiceLineInput
+	// Deposits are the Uang Muka Pelanggan a Faktur Penjualan deducts; a Uang Muka Pelanggan takes none.
+	Deposits []CustomerDepositInput
 }
 
 type SalesInvoiceLineInput struct {
@@ -70,6 +72,14 @@ type SalesInvoice struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
+	// Deposits are what a Faktur Penjualan deducts of Uang Muka Pelanggan, TotalDeposit their value,
+	// TotalDepositPPN their PPN, and NetTotal (Tagihan bersih) is Total less both: what the Customer owes.
+	Deposits        []SalesInvoiceDeposit
+	TotalDeposit    decimal.Decimal
+	TotalDepositPPN decimal.Decimal
+	NetTotal        decimal.Decimal
+	// Balance is what is left of a POSTED Uang Muka Pelanggan; nil for anything else.
+	Balance *DepositBalance
 	// EstimatedPPh23 is the PPh 23 the Customer may withhold when paying: Σ of each line's
 	// Amount × its Tax Code's PPh 23 rate, rounded per line. Information only, it is not in Total
 	// and not journalled. Nil unless the Customer withholds PPh 23.
@@ -80,8 +90,8 @@ type SalesInvoice struct {
 	TaxInvoice     *finance.TaxInvoice
 	// Settlement is what is left of the invoice and who settled the rest; nil until it is POSTED.
 	Settlement *Settlement
-	// TotalAfterCreditNotes is Total less the Total of every POSTED Credit Note over the invoice, what a
-	// Kuitansi (GLOSSARY: Official Receipt) printed from it states; nil until it is POSTED.
+	// TotalAfterCreditNotes is NetTotal less the Total of every POSTED Credit Note over the invoice, never
+	// below zero, what a Kuitansi (GLOSSARY: Official Receipt) printed from it states; nil until it is POSTED.
 	TotalAfterCreditNotes *decimal.Decimal
 	Version               int32
 	Trail                 finance.DocumentTrail
@@ -160,7 +170,10 @@ func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesI
 		if err != nil {
 			return fmt.Errorf("insert sales invoice: %w", err)
 		}
-		return insertInvoiceLines(ctx, q, id, priced.lines)
+		if err := insertInvoiceLines(ctx, q, id, priced.lines); err != nil {
+			return err
+		}
+		return s.saveDeposits(ctx, q, id, priced)
 	})
 	if err != nil {
 		return SalesInvoice{}, fmt.Errorf("create %s: %w", s.doc.noun, err)
@@ -205,7 +218,10 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 		if err := q.DeleteSalesInvoiceLines(ctx, id); err != nil {
 			return 0, fmt.Errorf("delete sales invoice lines: %w", err)
 		}
-		return rows, insertInvoiceLines(ctx, q, id, priced.lines)
+		if err := insertInvoiceLines(ctx, q, id, priced.lines); err != nil {
+			return 0, err
+		}
+		return rows, s.saveDeposits(ctx, q, id, priced)
 	})
 	return s.after(ctx, id, err)
 }
@@ -220,10 +236,18 @@ func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lin
 	return nil
 }
 
-// pricedDraft is a draft as it is stored: its lines, and the totals its header carries.
+// pricedDraft is a draft as it is stored: its lines and deductions, and the totals its header carries.
 type pricedDraft struct {
-	lines  []store.InsertSalesInvoiceLineParams
-	totals finance.DocumentTotals
+	lines    []store.InsertSalesInvoiceLineParams
+	totals   finance.DocumentTotals
+	deposits pricedDeposits
+}
+
+func (s invoiceDocuments) saveDeposits(ctx context.Context, q *store.Queries, id uuid.UUID, priced pricedDraft) error {
+	if s.doc.deposit {
+		return nil
+	}
+	return writeDeposits(ctx, q, id, priced.deposits)
 }
 
 // priceDraft trims draft, rejects what no draft may hold with every problem at once, and works
@@ -302,6 +326,13 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 		}
 		out.lines = append(out.lines, params)
 	}
+	if !s.doc.deposit {
+		deposits, violations, err := s.priceDeposits(ctx, q, draft.CustomerID, draft.Deposits, currency)
+		if err != nil {
+			return pricedDraft{}, err
+		}
+		out.deposits, fields = deposits, append(fields, violations...)
+	}
 	if len(fields) > 0 {
 		return pricedDraft{}, &core.ValidationError{Fields: fields}
 	}
@@ -378,6 +409,8 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		reduced  map[uuid.UUID][]finance.Reduction
 		cuts     []store.ListSalesInvoiceCreditNotesRow
 		toCancel []store.ListInvoiceLinesToCancelRow
+		deposits []store.ListSalesInvoiceDepositsRow
+		balance  *DepositBalance
 	)
 	trail, err := s.readWithTrail(ctx, s.doc.noun, func(q *store.Queries) (finance.DocumentTrailRecord, error) {
 		var err error
@@ -390,6 +423,16 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		}
 		if rows, err = q.ListSalesInvoiceLines(ctx, id); err != nil {
 			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		if deposits, err = q.ListSalesInvoiceDeposits(ctx, id); err != nil {
+			return finance.DocumentTrailRecord{}, fmt.Errorf("read sales invoice deposits: %w", err)
+		}
+		if s.doc.deposit && row.Status == string(finance.DocumentPosted) {
+			left, err := depositBalanceOf(ctx, q, id, row.Subtotal)
+			if err != nil {
+				return finance.DocumentTrailRecord{}, err
+			}
+			balance = &left
 		}
 		if row.Status == string(finance.DocumentPosted) {
 			if reduced, err = invoiceReductions(ctx, q, uuid.Nil, id); err != nil {
@@ -427,6 +470,10 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		return SalesInvoice{}, err
 	}
 	settlement := invoiceSettlement(row, reduced[id], cuts)
+	estimated := invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency)
+	if estimated != nil {
+		estimated = new(afterDeposit(*estimated, row.TotalDepositPph23))
+	}
 	return SalesInvoice{
 		ID:                    row.ID,
 		DraftCode:             row.DraftCode,
@@ -444,13 +491,18 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		TotalDPP:              row.TotalDpp,
 		TotalPPN:              row.TotalPpn,
 		Total:                 row.Total,
-		EstimatedPPh23:        invoiceEstimatedPPh23(row.CustomerWithholdsPph23, lines, currency),
+		Deposits:              toSalesInvoiceDeposits(deposits),
+		TotalDeposit:          row.TotalDeposit,
+		TotalDepositPPN:       row.TotalDepositPpn,
+		NetTotal:              row.NetTotal,
+		Balance:               balance,
+		EstimatedPPh23:        estimated,
 		Version:               row.Version,
 		BilledCustomer:        billedCustomerOf(row),
 		PaymentTerm:           invoiceTermOf(row),
 		TaxInvoice:            taxInvoice,
 		Settlement:            settlement,
-		TotalAfterCreditNotes: totalAfterCreditNotes(row.Total, settlement),
+		TotalAfterCreditNotes: totalAfterCreditNotes(row.NetTotal, settlement),
 		Trail:                 trail,
 	}, nil
 }
@@ -461,12 +513,13 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, reductions []finance.Reduct
 	if row.Status != string(finance.DocumentPosted) {
 		return nil
 	}
-	settlement := settlementOf(row.Total, reductions)
+	settlement := settlementOf(row.NetTotal, reductions)
 	settlement.CreditNotes = creditNotesOf(cuts)
 	return &settlement
 }
 
-// totalAfterCreditNotes is total less the Total of each Credit Note of settlement, or nil without one.
+// totalAfterCreditNotes is total less the Total of each Credit Note of settlement, never below zero, or nil
+// without one.
 func totalAfterCreditNotes(total decimal.Decimal, settlement *Settlement) *decimal.Decimal {
 	if settlement == nil {
 		return nil
@@ -474,7 +527,18 @@ func totalAfterCreditNotes(total decimal.Decimal, settlement *Settlement) *decim
 	for _, note := range settlement.CreditNotes {
 		total = total.Sub(note.Total)
 	}
-	return &total
+	return new(decimal.Max(total, decimal.Zero))
+}
+
+func toSalesInvoiceDeposits(rows []store.ListSalesInvoiceDepositsRow) []SalesInvoiceDeposit {
+	deposits := make([]SalesInvoiceDeposit, 0, len(rows))
+	for _, r := range rows {
+		deposits = append(deposits, SalesInvoiceDeposit{
+			LineNo: r.LineNo, CustomerDepositID: r.CustomerDepositID, Number: r.Number,
+			Amount: r.Amount, PPNAmount: r.PpnAmount, PPh23Amount: r.Pph23Amount,
+		})
+	}
+	return deposits
 }
 
 // invoiceEstimatedPPh23 is what lines, as stored, estimate a Customer may withhold, or nil when the

@@ -210,8 +210,8 @@ ORDER BY n.number;
 -- The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
 -- name.
 SELECT * FROM (
-    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.tax_invoice_number,
-           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.total_deposit_pph23, i.tax_invoice_number,
+           (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)
                       FROM sls_customer_payment_allocations a
@@ -239,7 +239,9 @@ ORDER BY invoice_date DESC, number DESC, id;
 SELECT w.withheld::numeric AS withheld,
        (w.withheld - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
                                WHERE n.status = 'POSTED' AND n.sales_invoice_id = sqlc.arg(sales_invoice_id)::uuid
-                                 AND n.id <> sqlc.arg(excluded_credit_note_id)::uuid), 0))::numeric AS withheld_left
+                                 AND n.id <> sqlc.arg(excluded_credit_note_id)::uuid), 0))::numeric AS withheld_left,
+       -- The Estimated PPh 23 the deducted Uang Muka Pelanggan already carried.
+       (SELECT total_deposit_pph23 FROM sls_sales_invoices WHERE id = sqlc.arg(sales_invoice_id)::uuid)::numeric AS deposit_pph23
 FROM (SELECT COALESCE((SELECT sum(a.pph23_withheld)
                        FROM sls_customer_payment_allocations a
                        JOIN sls_customer_payments p ON p.id = a.customer_payment_id

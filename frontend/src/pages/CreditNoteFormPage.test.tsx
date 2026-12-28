@@ -46,6 +46,7 @@ function optionsOf(
   outstanding: string,
   tax: CreditNoteInvoiceTax,
   pph23WithheldLeft = '0',
+  depositPph23 = '0',
 ): CreditNoteFormOptions {
   return {
     currency: idr,
@@ -58,6 +59,7 @@ function optionsOf(
         total: '13000000',
         outstanding,
         pph23_withheld_left: pph23WithheldLeft,
+        total_deposit_pph23: depositPph23,
         tax,
       },
     ],
@@ -577,6 +579,32 @@ describe('Form Nota Kredit', () => {
       expect(figure(text.pph23CorrectionLabel)).toBe(correction);
     }
     expect(figure(text.creditMadeLabel)).toBe(credit);
+  });
+
+  it('mengurangi taksiran jasa yang tersisa dengan PPh 23 uang muka yang dipotong faktur itu', async () => {
+    server.use(
+      signedInAs(admin),
+      // 100.000 of the 240.000 was withheld on the Uang Muka, so 140.000 was on the invoice.
+      http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+        response(200).json(optionsOf('0', recorded, '140000', '100000')),
+      ),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [serviceWithPph23] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('12.000.000,00');
+    });
+    await user.clear(amountOf(1));
+    await user.type(amountOf(1), '6000000');
+
+    // What stays is estimated at 120.000 less the deposit's 100.000: only 20.000 stays withheld.
+    await waitFor(() => {
+      expect(figure(text.pph23CorrectionLabel)).toBe('120.000,00');
+    });
   });
 
   it('mengoreksi sisa PPh 23 dipotong atas separuh jasa yang tersisa sesudah Nota Kredit lain diposting', async () => {

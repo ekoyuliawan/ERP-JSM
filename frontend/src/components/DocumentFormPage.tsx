@@ -547,6 +547,8 @@ function DocumentForm<
   // The columns of the line grid, on a form that has one.
   const gridColumns = emptyLine === undefined ? undefined : framed.columns;
   const { Total, Aside, Note, Section } = framed;
+  // Something stands under the line grid, so the grid ends where it ends and the sums come last.
+  const gridGoesOn = more !== undefined || Section !== undefined;
   const hasGrid = gridColumns !== undefined;
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
@@ -743,7 +745,7 @@ function DocumentForm<
           )}
           {gridColumns !== undefined ? (
             <Card styles={{ body: { padding: token.paddingSM } }}>
-              <div data-own-end={more === undefined ? undefined : true}>
+              <div data-own-end={gridGoesOn ? true : undefined}>
                 <LineGrid
                   columns={gridColumns}
                   shared={parts}
@@ -771,40 +773,42 @@ function DocumentForm<
                   </Button>
                   <KeyHints hints={shortcuts.lineHints} />
                 </Flex>
-                {more === undefined && Totals !== undefined && <Totals {...parts} />}
+                {!gridGoesOn && Totals !== undefined && <Totals {...parts} />}
               </div>
               {more !== undefined && (
+                <div data-more-rows role="group" aria-label={more.title}>
+                  {moreRows.fields.length > 0 && (
+                    <>
+                      <RowsTitle>{more.title}</RowsTitle>
+                      <LineGrid
+                        label={more.title}
+                        removeLabel={more.removeLabel}
+                        columns={more.columns}
+                        shared={parts}
+                        ids={moreRows.fields.map(({ id }) => id)}
+                        onRemove={removeMore}
+                        onEmptied={focusAddMoreButton}
+                      />
+                    </>
+                  )}
+                  {removedStatus(true, more.removed)}
+                  <Button
+                    ref={addMoreButton}
+                    type="link"
+                    icon={<PlusIcon aria-hidden />}
+                    onClick={(event) => {
+                      const formElement = event.currentTarget.closest('form');
+                      if (formElement !== null) {
+                        appendMore(formElement);
+                      }
+                    }}
+                  >
+                    {more.addLabel}
+                  </Button>
+                </div>
+              )}
+              {gridGoesOn && (
                 <>
-                  <div data-more-rows role="group" aria-label={more.title}>
-                    {moreRows.fields.length > 0 && (
-                      <>
-                        <RowsTitle>{more.title}</RowsTitle>
-                        <LineGrid
-                          label={more.title}
-                          removeLabel={more.removeLabel}
-                          columns={more.columns}
-                          shared={parts}
-                          ids={moreRows.fields.map(({ id }) => id)}
-                          onRemove={removeMore}
-                          onEmptied={focusAddMoreButton}
-                        />
-                      </>
-                    )}
-                    {removedStatus(true, more.removed)}
-                    <Button
-                      ref={addMoreButton}
-                      type="link"
-                      icon={<PlusIcon aria-hidden />}
-                      onClick={(event) => {
-                        const formElement = event.currentTarget.closest('form');
-                        if (formElement !== null) {
-                          appendMore(formElement);
-                        }
-                      }}
-                    >
-                      {more.addLabel}
-                    </Button>
-                  </div>
                   {Section !== undefined && <Section {...parts} />}
                   {Totals !== undefined && (
                     <div className={styles.underLines}>

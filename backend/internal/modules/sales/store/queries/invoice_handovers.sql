@@ -34,7 +34,7 @@ JOIN sls_customers c ON c.id = h.customer_id
 WHERE h.id = @id;
 
 -- name: ListInvoiceHandoverInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.total,
+SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
        i.currency_code
 FROM sls_invoice_handover_invoices l
 JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
@@ -78,7 +78,7 @@ SELECT h.id, h.number, h.status, h.customer_id, c.code AS customer_code, h.custo
 FROM sls_invoice_handovers h
 JOIN sls_customers c ON c.id = h.customer_id
 CROSS JOIN LATERAL (
-    SELECT sum(i.total) FILTER (WHERE i.status <> 'VOIDED') AS total, min(i.currency_code) AS currency_code
+    SELECT sum(i.net_total) FILTER (WHERE i.status <> 'VOIDED') AS total, min(i.currency_code) AS currency_code
     FROM sls_invoice_handover_invoices l
     JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
     WHERE l.handover_id = h.id
@@ -118,7 +118,7 @@ WHERE EXISTS (
 ORDER BY lower(c.code);
 
 -- name: ListHandoverOpenInvoices :many
-SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.total,
+SELECT i.id, i.number, i.draft_code, i.status, i.invoice_date, i.due_date, i.tax_invoice_number, i.net_total AS total,
        i.currency_code
 FROM sls_sales_invoices i
 WHERE i.customer_id = @customer_id AND i.status = 'POSTED' AND i.kind = 'SALES_INVOICE'

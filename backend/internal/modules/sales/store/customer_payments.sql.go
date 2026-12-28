@@ -719,9 +719,9 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 }
 
 const listOpenInvoices = `-- name: ListOpenInvoices :many
-SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, withheld, term_discount_percent, term_discount_days FROM (
-    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.total AS total,
-           (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_pph23, withheld, term_discount_percent, term_discount_days, deposit_pph23 FROM (
+    SELECT i.kind, i.id, i.number::text AS number, i.invoice_date, i.due_date, i.net_total AS total,
+           (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            0::numeric AS estimated_pph23,
            (COALESCE((SELECT sum(a.pph23_withheld)
@@ -730,7 +730,7 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
                       WHERE p.status = 'POSTED' AND a.sales_invoice_id = i.id), 0)
             - COALESCE((SELECT sum(n.pph23_correction) FROM sls_credit_notes n
                         WHERE n.status = 'POSTED' AND n.sales_invoice_id = i.id), 0))::numeric AS withheld,
-           i.term_discount_percent, i.term_discount_days
+           i.term_discount_percent, i.term_discount_days, i.total_deposit_pph23 AS deposit_pph23
     FROM sls_sales_invoices i
     WHERE i.status = 'POSTED' AND i.customer_id = $1 AND i.invoice_date <= $2
     UNION ALL
@@ -742,7 +742,7 @@ SELECT kind, id, number, invoice_date, due_date, total, outstanding, estimated_p
                      FROM sls_customer_payment_allocations a
                      JOIN sls_customer_payments p ON p.id = a.customer_payment_id
                      WHERE p.status = 'POSTED' AND a.opening_receivable_line_id = l.id), 0)::numeric,
-           NULL::numeric, NULL::integer
+           NULL::numeric, NULL::integer, 0::numeric
     FROM sls_opening_receivable_lines l
     JOIN sls_opening_receivables r ON r.id = l.opening_receivable_id
     WHERE r.status = 'POSTED' AND l.customer_id = $1 AND r.document_date <= $2
@@ -768,6 +768,7 @@ type ListOpenInvoicesRow struct {
 	Withheld            decimal.Decimal
 	TermDiscountPercent decimal.NullDecimal
 	TermDiscountDays    pgtype.Int4
+	DepositPph23        decimal.Decimal
 }
 
 // The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
@@ -798,6 +799,7 @@ func (q *Queries) ListOpenInvoices(ctx context.Context, arg ListOpenInvoicesPara
 			&i.Withheld,
 			&i.TermDiscountPercent,
 			&i.TermDiscountDays,
+			&i.DepositPph23,
 		); err != nil {
 			return nil, err
 		}
@@ -816,7 +818,7 @@ WHERE c.is_active OR EXISTS (
     SELECT 1
     FROM sls_sales_invoices i
     WHERE i.customer_id = c.id AND i.status = 'POSTED'
-      AND i.total
+      AND i.net_total
           > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                       WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))
    OR EXISTS (
@@ -1008,7 +1010,7 @@ func (q *Queries) LockPostedPayments(ctx context.Context, ids []uuid.UUID) error
 }
 
 const lockSalesInvoicesToSettle = `-- name: LockSalesInvoicesToSettle :many
-SELECT id, kind, number, status, customer_id, invoice_date, due_date, total, total_ppn, tax_invoice_number
+SELECT id, kind, number, status, customer_id, invoice_date, due_date, net_total, total_ppn, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = ANY($1::uuid[])
 ORDER BY id
@@ -1023,7 +1025,7 @@ type LockSalesInvoicesToSettleRow struct {
 	CustomerID       uuid.UUID
 	InvoiceDate      time.Time
 	DueDate          time.Time
-	Total            decimal.Decimal
+	NetTotal         decimal.Decimal
 	TotalPpn         decimal.Decimal
 	TaxInvoiceNumber *string
 }
@@ -1048,7 +1050,7 @@ func (q *Queries) LockSalesInvoicesToSettle(ctx context.Context, ids []uuid.UUID
 			&i.CustomerID,
 			&i.InvoiceDate,
 			&i.DueDate,
-			&i.Total,
+			&i.NetTotal,
 			&i.TotalPpn,
 			&i.TaxInvoiceNumber,
 		); err != nil {

@@ -410,7 +410,11 @@ function PreviewSummary(props: PartProps) {
     invoice === undefined
       ? '0'
       : pph23Correction(
-          remainingEstimatedPph23(invoiceLines, lines, currency),
+          // What the deducted Uang Muka already carried is no longer part of the estimate.
+          subtractAmounts(
+            remainingEstimatedPph23(invoiceLines, lines, currency),
+            invoice.total_deposit_pph23,
+          ),
           invoice.pph23_withheld_left,
           currency,
         );
