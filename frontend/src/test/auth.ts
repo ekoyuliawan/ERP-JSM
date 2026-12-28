@@ -367,6 +367,12 @@ export const financialReportReader: Me = {
   must_change_password: false,
 };
 
+/** Reads the financial statements and the Buku Besar their Accounts link to. */
+export const ledgerAndReportReader: Me = {
+  ...reportReader,
+  permissions: [...reportReader.permissions, 'financial_report.read'],
+};
+
 export const itemReader: Me = {
   id: '0190f1d2-7a3b-7c4d-8e5f-6a7b8c9d0e32',
   email: 'katalog@jsm.co.id',

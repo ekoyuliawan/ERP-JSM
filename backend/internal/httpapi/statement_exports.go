@@ -93,6 +93,49 @@ func (s *Server) ExportBalanceSheet(ctx context.Context, request gen.ExportBalan
 	}, nil
 }
 
+func (s *Server) ExportCashFlow(ctx context.Context, request gen.ExportCashFlowRequestObject) (gen.ExportCashFlowResponseObject, error) {
+	params := request.Params
+	report, err := s.finance.CashFlow(ctx, finance.CashFlowFilter{
+		Range:   finance.ReportRange{From: params.DateFrom.Time, To: params.DateTo.Time},
+		Compare: requested(params.Compare),
+	})
+	if err != nil {
+		return nil, err
+	}
+	header, err := s.newReportHeader(ctx, "Laporan Arus Kas", rangeLabel(report.Range), nil)
+	if err != nil {
+		return nil, err
+	}
+	periods := []string{rangeLabel(report.Range)}
+	if report.Comparative != nil {
+		periods = append(periods, rangeLabel(*report.Comparative))
+	}
+	sheet, err := newStatementSheet("Laporan Arus Kas", header, periods)
+	if err != nil {
+		return nil, err
+	}
+	for _, row := range report.Rows {
+		switch row.Kind {
+		case finance.CashFlowHeading:
+			err = sheet.write([]any{row.Label}, excelize.RowOpts{StyleID: sheet.bold})
+		case finance.CashFlowSubtotal, finance.CashFlowTotal:
+			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, excelize.RowOpts{StyleID: sheet.bold})
+		default:
+			err = sheet.reportLine(row.Label, row.ReportAmounts, row.Accounts, excelize.RowOpts{})
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	file, err := sheet.finish(rangeFilename("Laporan-Arus-Kas", report.Range))
+	if err != nil {
+		return nil, err
+	}
+	return gen.ExportCashFlow200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse{
+		ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse: file,
+	}, nil
+}
+
 // statementSheet is a financial statement's table: a Pos or Akun, then one figure for each
 // period, the second being the comparative one when there is one.
 type statementSheet struct {

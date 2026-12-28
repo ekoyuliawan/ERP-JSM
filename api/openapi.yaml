@@ -6934,6 +6934,34 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/cash-flow/export:
+    get:
+      operationId: exportCashFlow
+      summary: Laporan Arus Kas sebagai file Excel
+      description: >
+        Parameter dan izin sama seperti Laporan Arus Kas. Baris Akun lawan berada satu level
+        outline di bawah barisnya sehingga dapat dilipat menjadi ringkasan.
+      x-required-permission: financial_report.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: compare
+          in: query
+          description: Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/reports/balance-sheet/export:
     get:
       operationId: exportBalanceSheet
@@ -7139,6 +7167,49 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ProfitAndLoss"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/reports/cash-flow:
+    get:
+      operationId: getCashFlow
+      summary: Laporan Arus Kas metode langsung untuk rentang tanggal
+      description: >
+        Kas adalah semua Akun ber-Pos Laporan `CASH_AND_CASH_EQUIVALENTS`, sehingga Saldo akhir
+        kas sama dengan baris itu di Neraca pada `date_to`. Hanya Entri Jurnal yang punya baris
+        kas yang dibaca, dan yang dihitung adalah Akun lawannya (kredit dikurangi debit).
+        Penerimaan Pelanggan dan Pengembalian Dana Pelanggan seluruhnya masuk `FROM_CUSTOMERS`,
+        Pembayaran Vendor seluruhnya masuk `TO_VENDORS`; jurnal lain digolongkan menurut Pos
+        Laporan Akun lawannya. Akun yang dipetakan ke `OPENING_BALANCE_EQUITY` masuk
+        `OPENING_BALANCE` (Jurnal Umum yang punya baris di Akun itu seluruhnya masuk ke sana),
+        Akun tanpa Pos Laporan masuk `UNMAPPED`. Baris berurutan: tiap
+        aktivitas (judul, baris, jumlahnya), `UNMAPPED`, `OPENING_BALANCE`, `NET_CHANGE`,
+        `OPENING_CASH`, dan `CLOSING_CASH`. Baris dan Akun yang nol di semua kolom tidak dikirim;
+        judul dan jumlah selalu dikirim. Kas masuk positif, kas keluar negatif.
+      x-required-permission: financial_report.read
+      parameters:
+        - $ref: "#/components/parameters/ReportDateFrom"
+        - $ref: "#/components/parameters/ReportDateTo"
+        - name: compare
+          in: query
+          description: >
+            Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya
+            (29 Februari menjadi 28 Februari)
+          schema:
+            type: boolean
+            default: false
+      responses:
+        "200":
+          description: Laporan Arus Kas rentang itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CashFlow"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -14069,6 +14140,67 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/BalanceSheetRow"
+    CashFlowRowKind:
+      type: string
+      enum: [HEADING, LINE, UNMAPPED, SUBTOTAL, TOTAL]
+    CashFlowRow:
+      type: object
+      additionalProperties: false
+      required: [kind, code, label, amount, comparative_amount, accounts]
+      properties:
+        kind:
+          $ref: "#/components/schemas/CashFlowRowKind"
+        code:
+          description: >
+            `OPERATING`, `INVESTING`, `FINANCING` untuk `HEADING`; `FROM_CUSTOMERS`, `TO_VENDORS`
+            dan seterusnya untuk `LINE`; `UNMAPPED`; `NET_OPERATING`, `NET_CHANGE`,
+            `OPENING_CASH`, `CLOSING_CASH` dan seterusnya untuk jumlah dan saldo
+          type: string
+        label:
+          type: string
+        amount:
+          description: Kas masuk positif, kas keluar negatif; null untuk `HEADING`
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        comparative_amount:
+          description: Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        accounts:
+          description: Akun lawan pembentuk baris, urut kode; kosong selain `LINE` dan `UNMAPPED`
+          type: array
+          items:
+            $ref: "#/components/schemas/ReportAccount"
+    CashFlow:
+      type: object
+      additionalProperties: false
+      required: [currency, date_from, date_to, comparative, has_unmapped, rows]
+      properties:
+        currency:
+          description: Base Currency, mata uang seluruh nominal laporan
+          allOf:
+            - $ref: "#/components/schemas/Currency"
+        date_from:
+          type: string
+          format: date
+        date_to:
+          type: string
+          format: date
+        comparative:
+          description: Rentang pembanding; null bila tanpa pembanding
+          nullable: true
+          allOf:
+            - $ref: "#/components/schemas/ReportRange"
+        has_unmapped:
+          description: Ada baris `UNMAPPED`, yaitu kas yang Akun lawannya belum punya Pos Laporan
+          type: boolean
+        rows:
+          description: Baris dalam urutan tampilan Laporan Arus Kas
+          type: array
+          items:
+            $ref: "#/components/schemas/CashFlowRow"
     Decimal4:
       description: >
         Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah

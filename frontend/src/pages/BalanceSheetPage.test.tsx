@@ -326,6 +326,7 @@ describe('Neraca', () => {
     ).toEqual([
       messages.nav.profitAndLoss,
       messages.nav.balanceSheet,
+      messages.nav.cashFlow,
       messages.nav.trialBalance,
       messages.nav.generalLedger,
       messages.nav.receivablesAging,
