@@ -190,7 +190,7 @@ func invoiceStates(ctx context.Context, q *store.Queries, paymentID uuid.UUID, a
 }
 
 // check builds the journal of the payment id and names every violation the Posting Engine cannot
-// see: a Cash Account or Customer no longer active, an invoice that is not an open one of the
+// see: a Cash Account no longer active, an invoice that is not an open one of the
 // Customer's dated by the receipt, more settled than what is left now or on any date from the receipt date
 // on (finance.BackdatedViolation), no invoice at all, cash
 // received below the cash allocated, and more Kredit dipakai than the Customer has available. Submit
@@ -220,8 +220,8 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if err != nil {
 		return finance.DocumentCheck{}, err
 	}
-	customerActive, err := lockCreditCustomer(ctx, q, header.CustomerID, stage == finance.CheckPost && totalCredit.IsPositive())
-	if err != nil {
+	// A deactivated Customer still pays what it owes, so only the lock is wanted here.
+	if _, err := lockCreditCustomer(ctx, q, header.CustomerID, stage == finance.CheckPost && totalCredit.IsPositive()); err != nil {
 		return finance.DocumentCheck{}, err
 	}
 	states, err := invoiceStates(ctx, q, id, allocations)
@@ -232,9 +232,6 @@ func (c paymentChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	var violations []finance.PostingViolation
 	if !cash.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cash.Code)})
-	}
-	if !customerActive {
-		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: fmt.Sprintf("Pelanggan %s nonaktif", header.CustomerCode)})
 	}
 	totalSettled, totalCash, totalPPh23, totalDiscount := decimal.Zero, decimal.Zero, decimal.Zero, decimal.Zero
 	var takes []finance.PendingReduction

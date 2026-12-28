@@ -165,7 +165,7 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 	} else if !draft.Amount.IsPositive() {
 		fields = append(fields, core.FieldError{Field: "amount", Message: "harus lebih dari 0"})
 	}
-	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID)
+	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID, true)
 	if err != nil {
 		return err
 	}
@@ -177,8 +177,8 @@ func (s *service) validateCustomerRefundDraft(ctx context.Context, tx pgx.Tx, dr
 }
 
 // customerFieldErrors is what refuses the Customer id of a draft: none given, not a registered Customer,
-// or not an active one. The Customer stays as it is until tx ends.
-func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.UUID) ([]core.FieldError, error) {
+// or, where activeCustomer asks, not an active one. The Customer stays as it is until tx ends.
+func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.UUID, activeCustomer bool) ([]core.FieldError, error) {
 	if customerID == uuid.Nil {
 		return []core.FieldError{{Field: "customer_id", Message: "wajib diisi"}}, nil
 	}
@@ -189,7 +189,7 @@ func customerFieldErrors(ctx context.Context, q *store.Queries, customerID uuid.
 	switch {
 	case len(customers) == 0:
 		return []core.FieldError{{Field: "customer_id", Message: "harus Pelanggan yang terdaftar"}}, nil
-	case !customers[0].IsActive:
+	case activeCustomer && !customers[0].IsActive:
 		return []core.FieldError{{Field: "customer_id", Message: "harus Pelanggan yang aktif"}}, nil
 	}
 	return nil, nil

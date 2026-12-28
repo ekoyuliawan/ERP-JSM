@@ -334,11 +334,11 @@ func TestACustomerPaymentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *test
 		draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin, paymentBody(w.sinar, bank, "2026-03-31", "1000", invoiceAllocation(invoice, "1000"))))
 		submitted := decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
 		setCashAccountActive(t, w.served, bank, false)
-		mustUpdate(t, w.srv.URL, w.admin, "/api/v1/customers/"+w.sinar.ID, customerChange(w.sinar, map[string]any{"is_active": false}))
+		w.deactivateCustomer(t, w.sinar)
 
 		problem := customerPayments.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version).postingProblem(t)
 
-		if want := []string{"cash_account_id ", "customer_id "}; !slices.Equal(problem.fields, want) {
+		if want := []string{"cash_account_id "}; !slices.Equal(problem.fields, want) {
 			t.Errorf("fields = %v, want %v", problem.fields, want)
 		}
 		after := decodeInto[customerPayment](t, customerPayments.mustGet(t, w.srv.URL, w.admin, draft.ID))
@@ -346,6 +346,90 @@ func TestACustomerPaymentIsRefusedAtSubmitForWhatItsRulesDemandAllAtOnce(t *test
 			t.Errorf("after the refused post: %s %v, want it SUBMITTED without a number", after.Status, after.Number)
 		}
 	})
+}
+
+// deactivateCustomer switches c off, as an Administrator does once nothing more is sold to it.
+func (w world) deactivateCustomer(t *testing.T, c customer) {
+	t.Helper()
+	mustUpdate(t, w.srv.URL, w.admin, "/api/v1/customers/"+c.ID, customerChange(c, map[string]any{"is_active": false}))
+}
+
+// offeredPaymentCustomers are the ids of the Customers the form of a new Penerimaan Pelanggan offers.
+func (w world) offeredPaymentCustomers(t *testing.T) []string {
+	t.Helper()
+	res := call(t, http.MethodGet, w.srv.URL+string(customerPayments)+"/form-options", nil, w.admin)
+	offered := decodeInto[struct {
+		Customers []ref `json:"customers"`
+	}](t, res).Customers
+	ids := make([]string, 0, len(offered))
+	for _, c := range offered {
+		ids = append(ids, c.ID)
+	}
+	return ids
+}
+
+func TestAnInactiveCustomerStillOwingAnInvoiceIsOfferedAndItsReceiptPosted(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	invoice := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	draft := decodeInto[customerPayment](t, customerPayments.mustCreate(t, w.srv.URL, w.admin,
+		paymentBody(w.sinar, bank, "2026-03-31", "400000", invoiceAllocation(invoice, "400000"))))
+	submitted := decodeInto[customerPayment](t, customerPayments.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
+	w.deactivateCustomer(t, w.sinar)
+
+	if offered := w.offeredPaymentCustomers(t); !slices.Contains(offered, w.sinar.ID) {
+		t.Errorf("customers offered = %v, want the deactivated one still owing", offered)
+	}
+	// The one waiting when it was deactivated posts, and a new one is submitted and posted after.
+	customerPayments.mustTransition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version)
+	if posted := w.postedReceipt(t, bank, "2026-03-31", "600000", invoiceAllocation(invoice, "600000")); posted.Status != "POSTED" {
+		t.Errorf("status = %s, want POSTED", posted.Status)
+	}
+}
+
+func TestADeactivatedCustomerOwingOnlyAnOldInvoiceIsStillOfferedAndPaid(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	old := w.postedOldInvoices(t, openingLine(w.sinar, "FP-OLD", "2025-12-10", "2026-01-09", "1000", "0"))
+	w.deactivateCustomer(t, w.sinar)
+
+	if offered := w.offeredPaymentCustomers(t); !slices.Contains(offered, w.sinar.ID) {
+		t.Errorf("customers offered = %v, want the deactivated one still owing an old invoice", offered)
+	}
+	posted := w.postedReceipt(t, bank, "2026-03-15", "1000", paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "1000"))
+	if posted.Status != "POSTED" {
+		t.Errorf("status = %s, want POSTED", posted.Status)
+	}
+}
+
+func TestADeactivatedCustomerOwingNothingIsNotOfferedToPay(t *testing.T) {
+	cases := []struct {
+		name   string
+		settle func(t *testing.T, w world, bank cashAccount)
+	}{
+		{"its invoice paid", func(t *testing.T, w world, bank cashAccount) {
+			w.paidInvoice(t, bank, "2026-03-10", "1000000", "2026-03-15", "1000000")
+		}},
+		{"its invoice cancelled by a Nota Kredit", func(t *testing.T, w world, _ cashAccount) {
+			w.postedCreditNote(t, w.postedPlainInvoice(t, "2026-03-10", "1000000"), "2026-03-15", "1000000")
+		}},
+		{"its old invoice paid", func(t *testing.T, w world, bank cashAccount) {
+			old := w.postedOldInvoices(t, openingLine(w.sinar, "FP-OLD", "2025-12-10", "2026-01-09", "1000", "0"))
+			w.postedReceipt(t, bank, "2026-03-15", "1000", paymentAllocation("OPENING_RECEIVABLE", old.Lines[0].ID, "1000"))
+		}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			w := newWorld(t)
+			bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+			tc.settle(t, w, bank)
+			w.deactivateCustomer(t, w.sinar)
+
+			if offered := w.offeredPaymentCustomers(t); slices.Contains(offered, w.sinar.ID) {
+				t.Errorf("customers offered = %v, want the deactivated one owing nothing left out", offered)
+			}
+		})
+	}
 }
 
 func TestPostingCannotSettleMoreThanWhatIsLeftOfAnInvoiceAfterAnotherPaymentPosted(t *testing.T) {

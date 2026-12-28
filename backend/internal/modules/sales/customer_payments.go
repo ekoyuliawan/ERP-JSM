@@ -251,10 +251,11 @@ func insertAllocations(ctx context.Context, q *store.Queries, id uuid.UUID, allo
 	return nil
 }
 
-// partyFieldErrors is what refuses the Customer and the Cash Account of a draft of money in or out. Both
+// partyFieldErrors is what refuses the Customer and the Cash Account of a draft of money in or out; an
+// inactive Customer only where activeCustomer asks for an active one, as money paid back does. Both
 // stay as they are until tx ends. The account is locked first, as posting and voiding lock it before the
 // Customer: a save that held the Customer and waited for the account would deadlock with one of them.
-func (s *service) partyFieldErrors(ctx context.Context, tx pgx.Tx, customerID, cashAccountID uuid.UUID) ([]core.FieldError, error) {
+func (s *service) partyFieldErrors(ctx context.Context, tx pgx.Tx, customerID, cashAccountID uuid.UUID, activeCustomer bool) ([]core.FieldError, error) {
 	var cashFields []core.FieldError
 	if cashAccountID == uuid.Nil {
 		cashFields = []core.FieldError{{Field: "cash_account_id", Message: "wajib diisi"}}
@@ -267,7 +268,7 @@ func (s *service) partyFieldErrors(ctx context.Context, tx pgx.Tx, customerID, c
 			cashFields = []core.FieldError{{Field: "cash_account_id", Message: finance.ErrCashAccountNotFound.Error()}}
 		}
 	}
-	fields, err := customerFieldErrors(ctx, s.q.WithTx(tx), customerID)
+	fields, err := customerFieldErrors(ctx, s.q.WithTx(tx), customerID, activeCustomer)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +290,7 @@ func (s *service) validateCustomerPaymentDraft(ctx context.Context, tx pgx.Tx, d
 		fields = append(fields, core.FieldError{Field: "document_date", Message: "wajib diisi"})
 	}
 	fields = append(fields, finance.AmountFieldErrors("cash_received", draft.CashReceived, currency)...)
-	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID)
+	partyFields, err := s.partyFieldErrors(ctx, tx, draft.CustomerID, draft.CashAccountID, false)
 	if err != nil {
 		return err
 	}
@@ -491,7 +492,7 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 func (s *service) CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error) {
 	var (
 		currency  finance.Currency
-		customers []store.ListActiveCustomerRefsRow
+		customers []store.ListReceivableCustomerRefsRow
 	)
 	// One snapshot, so the currency and the Customers on offer are of the same moment.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
@@ -500,8 +501,8 @@ func (s *service) CustomerPaymentFormOptions(ctx context.Context) (CustomerPayme
 			return fmt.Errorf("customer payment currency: %w", err)
 		}
 		currency = documentCurrency.Currency
-		if customers, err = s.q.WithTx(tx).ListActiveCustomerRefs(ctx); err != nil {
-			return fmt.Errorf("list active customers: %w", err)
+		if customers, err = s.q.WithTx(tx).ListReceivableCustomerRefs(ctx); err != nil {
+			return fmt.Errorf("list receivable customers: %w", err)
 		}
 		return nil
 	})

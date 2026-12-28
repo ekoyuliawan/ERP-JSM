@@ -180,6 +180,28 @@ FROM sls_invoice_reductions
 WHERE invoice_id = ANY(@ids::uuid[]) AND document_id <> @excluded_document_id
 ORDER BY posted_at, document_id;
 
+-- name: ListReceivableCustomerRefs :many
+-- The Customers a new payment may choose: the active ones, and a deactivated one that still owes
+-- something.
+SELECT c.id, c.code, c.name
+FROM sls_customers c
+WHERE c.is_active OR EXISTS (
+    SELECT 1
+    FROM sls_sales_invoices i
+    WHERE i.customer_id = c.id AND i.status = 'POSTED'
+      AND i.total
+          > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                      WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))
+   OR EXISTS (
+    SELECT 1
+    FROM sls_opening_receivable_lines l
+    JOIN sls_opening_receivables o ON o.id = l.opening_receivable_id
+    WHERE l.customer_id = c.id AND o.status = 'POSTED'
+      AND l.outstanding_amount
+          > COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                      WHERE r.invoice_id = l.id AND r.void_date IS NULL), 0))
+ORDER BY lower(c.code), c.id;
+
 -- name: ListOpenInvoices :many
 -- The POSTED Sales Invoices and old invoices of a Customer in the books on or before a date (a Sales
 -- Invoice from its invoice date, an old invoice from the date of its Opening Receivable, which is the date

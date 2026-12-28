@@ -336,3 +336,18 @@ func TestCustomerRefundsNeedTheirPermissionsAndTheAdministratorHasThemAll(t *tes
 		t.Errorf("void by the administrator: status %d body %s, want 200", res.status, res.body)
 	}
 }
+
+func TestACustomerRefundIsStillRefusedForADeactivatedCustomer(t *testing.T) {
+	w := newWorld(t)
+	bank := w.fundedBank(t)
+	paid := w.postedPlainInvoice(t, "2026-03-10", "1000000")
+	w.postedOverpayment(t, bank, "2026-03-31", paid, "1400000", "1000000")
+	draft := decodeInto[customerRefund](t, customerRefunds.mustCreate(t, w.srv.URL, w.admin, refundBody(w.sinar, bank, "2026-04-05", "1000")))
+	w.deactivateCustomer(t, w.sinar)
+
+	problem := customerRefunds.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t)
+
+	if want := []string{"customer_id "}; !slices.Equal(problem.fields, want) {
+		t.Errorf("fields = %v, want %v", problem.fields, want)
+	}
+}

@@ -114,14 +114,17 @@ const other: OpenInvoice = {
   discount: '0',
 };
 
-function serveReceiptForm(open: readonly OpenInvoice[] = [other, source]) {
+function serveReceiptForm(
+  open: readonly OpenInvoice[] = [other, source],
+  payer: typeof sinar = sinar,
+) {
   return [
     http.get('/api/v1/customer-payments/form-options', ({ response }) =>
-      response(200).json(formOptions),
+      response(200).json({ ...formOptions, customers: [payer] }),
     ),
     http.get('/api/v1/customer-payments/open-invoices', ({ request, response }) => {
       const customerId = new URL(request.url).searchParams.get('customer_id');
-      return response(200).json({ items: customerId === sinar.id ? [...open] : [] });
+      return response(200).json({ items: customerId === payer.id ? [...open] : [] });
     }),
     http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
       response(200).json({ currency: idr, available: '0', sources: [] }),
@@ -129,8 +132,12 @@ function serveReceiptForm(open: readonly OpenInvoice[] = [other, source]) {
   ];
 }
 
-async function openFromInvoice(invoice: SalesInvoice, open?: readonly OpenInvoice[]) {
-  server.use(signedInAs(admin), serveInvoice(invoice), ...serveReceiptForm(open));
+async function openFromInvoice(
+  invoice: SalesInvoice,
+  open?: readonly OpenInvoice[],
+  payer?: typeof sinar,
+) {
+  server.use(signedInAs(admin), serveInvoice(invoice), ...serveReceiptForm(open, payer));
   const user = userEvent.setup();
   renderApp(`/sales/customer-payments/new?sales_invoice_id=${invoiceId}`);
   await screen.findByRole('form', { name: text.newTitle });
@@ -418,19 +425,17 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('tidak mengisi Pelanggan yang sudah nonaktif, dan menjelaskannya', async () => {
+  it('mengisi Pelanggan nonaktif yang masih ditawarkan beserta fakturnya', async () => {
+    // Deactivated but still owing, so the server offers it like any other (issue 481).
     const retired = { ...sinar, id: '0190f1d2-0000-7000-8000-00000000c999', name: 'PT Lama' };
-    await openFromInvoice(salesInvoice.posted({ customer: retired, settlement: unpaid }));
+    await openFromInvoice(
+      salesInvoice.posted({ customer: retired, settlement: unpaid }),
+      undefined,
+      retired,
+    );
 
-    expect(
-      screen.getByText(text.sourceInactiveCustomer('INV/2026/03/0001', 'PT Lama')),
-    ).toBeInTheDocument();
-    expect(
-      screen.queryByTitle(shared.refLabel(retired.code, retired.name)),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('textbox', { name: shared.inLine(text.cashLabel, 1) }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByTitle(shared.refLabel(retired.code, retired.name))).toBeInTheDocument();
+    expect(lineField(text.cashLabel, 1)).toBeInTheDocument();
   });
 
   it('masih bisa ditambah faktur lain dari Pelanggan yang sama', async () => {
