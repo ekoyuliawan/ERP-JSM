@@ -85,7 +85,7 @@
 }
 
 /* A narrow window keeps every column in sight. */
-@media (max-width: 1199.98px) {
+@media (max-width: 1439.98px) {
   .table .headCell:not(:first-child, :last-child),
   .table .cell:not(:first-child, :last-child) {
     padding-inline: var(--ant-padding-xs);
