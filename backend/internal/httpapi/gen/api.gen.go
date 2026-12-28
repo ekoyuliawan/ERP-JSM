@@ -207,6 +207,33 @@ func (e CashAccountKind) Valid() bool {
 	}
 }
 
+// Defines values for CashFlowRowKind.
+const (
+	HEADING  CashFlowRowKind = "HEADING"
+	LINE     CashFlowRowKind = "LINE"
+	SUBTOTAL CashFlowRowKind = "SUBTOTAL"
+	TOTAL    CashFlowRowKind = "TOTAL"
+	UNMAPPED CashFlowRowKind = "UNMAPPED"
+)
+
+// Valid indicates whether the value is a known member of the CashFlowRowKind enum.
+func (e CashFlowRowKind) Valid() bool {
+	switch e {
+	case HEADING:
+		return true
+	case LINE:
+		return true
+	case SUBTOTAL:
+		return true
+	case TOTAL:
+		return true
+	case UNMAPPED:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CashTransferFeeBearer.
 const (
 	CashTransferFeeBearerDestination CashTransferFeeBearer = "DESTINATION"
@@ -2074,6 +2101,43 @@ type CashDisbursementSummary struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 }
+
+// CashFlow defines model for CashFlow.
+type CashFlow struct {
+	// Comparative Rentang pembanding; null bila tanpa pembanding
+	Comparative *ReportRange `json:"comparative"`
+
+	// Currency Base Currency, mata uang seluruh nominal laporan
+	Currency Currency           `json:"currency"`
+	DateFrom openapi_types.Date `json:"date_from"`
+	DateTo   openapi_types.Date `json:"date_to"`
+
+	// HasUnmapped Ada baris `UNMAPPED`, yaitu kas yang Akun lawannya belum punya Pos Laporan
+	HasUnmapped bool `json:"has_unmapped"`
+
+	// Rows Baris dalam urutan tampilan Laporan Arus Kas
+	Rows []CashFlowRow `json:"rows"`
+}
+
+// CashFlowRow defines model for CashFlowRow.
+type CashFlowRow struct {
+	// Accounts Akun lawan pembentuk baris, urut kode; kosong selain `LINE` dan `UNMAPPED`
+	Accounts []ReportAccount `json:"accounts"`
+
+	// Amount Kas masuk positif, kas keluar negatif; null untuk `HEADING`
+	Amount *Decimal4 `json:"amount"`
+
+	// Code `OPERATING`, `INVESTING`, `FINANCING` untuk `HEADING`; `FROM_CUSTOMERS`, `TO_VENDORS` dan seterusnya untuk `LINE`; `UNMAPPED`; `NET_OPERATING`, `NET_CHANGE`, `OPENING_CASH`, `CLOSING_CASH` dan seterusnya untuk jumlah dan saldo
+	Code string `json:"code"`
+
+	// ComparativeAmount Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding
+	ComparativeAmount *Decimal4       `json:"comparative_amount"`
+	Kind              CashFlowRowKind `json:"kind"`
+	Label             string          `json:"label"`
+}
+
+// CashFlowRowKind defines model for CashFlowRowKind.
+type CashFlowRowKind string
 
 // CashMovementCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 type CashMovementCashAccount struct {
@@ -6488,6 +6552,30 @@ type ExportBalanceSheetParams struct {
 	Compare *bool `form:"compare,omitempty" json:"compare,omitempty"`
 }
 
+// GetCashFlowParams defines parameters for GetCashFlow.
+type GetCashFlowParams struct {
+	// DateFrom Tanggal awal laporan (inklusif)
+	DateFrom ReportDateFrom `form:"date_from" json:"date_from"`
+
+	// DateTo Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422)
+	DateTo ReportDateTo `form:"date_to" json:"date_to"`
+
+	// Compare Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya (29 Februari menjadi 28 Februari)
+	Compare *bool `form:"compare,omitempty" json:"compare,omitempty"`
+}
+
+// ExportCashFlowParams defines parameters for ExportCashFlow.
+type ExportCashFlowParams struct {
+	// DateFrom Tanggal awal laporan (inklusif)
+	DateFrom ReportDateFrom `form:"date_from" json:"date_from"`
+
+	// DateTo Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422)
+	DateTo ReportDateTo `form:"date_to" json:"date_to"`
+
+	// Compare Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya
+	Compare *bool `form:"compare,omitempty" json:"compare,omitempty"`
+}
+
 // GetGeneralLedgerParams defines parameters for GetGeneralLedger.
 type GetGeneralLedgerParams struct {
 	AccountId openapi_types.UUID `form:"account_id" json:"account_id"`
@@ -7642,6 +7730,12 @@ type ServerInterface interface {
 	// ExportBalanceSheet Neraca sebagai file Excel
 	// (GET /api/v1/reports/balance-sheet/export)
 	ExportBalanceSheet(w http.ResponseWriter, r *http.Request, params ExportBalanceSheetParams)
+	// GetCashFlow Laporan Arus Kas metode langsung untuk rentang tanggal
+	// (GET /api/v1/reports/cash-flow)
+	GetCashFlow(w http.ResponseWriter, r *http.Request, params GetCashFlowParams)
+	// ExportCashFlow Laporan Arus Kas sebagai file Excel
+	// (GET /api/v1/reports/cash-flow/export)
+	ExportCashFlow(w http.ResponseWriter, r *http.Request, params ExportCashFlowParams)
 	// GetGeneralLedger Buku Besar satu Akun dalam rentang tanggal, dengan saldo berjalan
 	// (GET /api/v1/reports/general-ledger)
 	GetGeneralLedger(w http.ResponseWriter, r *http.Request, params GetGeneralLedgerParams)
@@ -8799,6 +8893,18 @@ func (_ Unimplemented) GetBalanceSheet(w http.ResponseWriter, r *http.Request, p
 // ExportBalanceSheet Neraca sebagai file Excel
 // (GET /api/v1/reports/balance-sheet/export)
 func (_ Unimplemented) ExportBalanceSheet(w http.ResponseWriter, r *http.Request, params ExportBalanceSheetParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCashFlow Laporan Arus Kas metode langsung untuk rentang tanggal
+// (GET /api/v1/reports/cash-flow)
+func (_ Unimplemented) GetCashFlow(w http.ResponseWriter, r *http.Request, params GetCashFlowParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCashFlow Laporan Arus Kas sebagai file Excel
+// (GET /api/v1/reports/cash-flow/export)
+func (_ Unimplemented) ExportCashFlow(w http.ResponseWriter, r *http.Request, params ExportCashFlowParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -13987,6 +14093,124 @@ func (siw *ServerInterfaceWrapper) ExportBalanceSheet(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetCashFlow operation middleware
+func (siw *ServerInterfaceWrapper) GetCashFlow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCashFlowParams
+
+	// ------------- Required query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "compare" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "compare", r.URL.Query(), &params.Compare, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "compare"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "compare", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCashFlow(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCashFlow operation middleware
+func (siw *ServerInterfaceWrapper) ExportCashFlow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCashFlowParams
+
+	// ------------- Required query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "compare" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "compare", r.URL.Query(), &params.Compare, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "compare"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "compare", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCashFlow(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetGeneralLedger operation middleware
 func (siw *ServerInterfaceWrapper) GetGeneralLedger(w http.ResponseWriter, r *http.Request) {
 
@@ -17443,6 +17667,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/reports/profit-and-loss/export", wrapper.ExportProfitAndLoss)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/cash-flow/export", wrapper.ExportCashFlow)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/balance-sheet/export", wrapper.ExportBalanceSheet)
 	})
 	r.Group(func(r chi.Router) {
@@ -17459,6 +17686,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/profit-and-loss", wrapper.GetProfitAndLoss)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/reports/cash-flow", wrapper.GetCashFlow)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/reports/balance-sheet", wrapper.GetBalanceSheet)
@@ -32177,6 +32407,190 @@ func (response ExportBalanceSheet422ApplicationProblemPlusJSONResponse) VisitExp
 	return err
 }
 
+type GetCashFlowRequestObject struct {
+	Params GetCashFlowParams
+}
+
+type GetCashFlowResponseObject interface {
+	VisitGetCashFlowResponse(w http.ResponseWriter) error
+}
+
+type GetCashFlow200JSONResponse CashFlow
+
+func (response GetCashFlow200JSONResponse) VisitGetCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashFlow400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashFlow400ApplicationProblemPlusJSONResponse) VisitGetCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashFlow401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashFlow401ApplicationProblemPlusJSONResponse) VisitGetCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashFlow403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashFlow403ApplicationProblemPlusJSONResponse) VisitGetCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCashFlow422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCashFlow422ApplicationProblemPlusJSONResponse) VisitGetCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashFlowRequestObject struct {
+	Params ExportCashFlowParams
+}
+
+type ExportCashFlowResponseObject interface {
+	VisitExportCashFlowResponse(w http.ResponseWriter) error
+}
+
+type ExportCashFlow200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCashFlow200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCashFlowResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCashFlow400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashFlow400ApplicationProblemPlusJSONResponse) VisitExportCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashFlow401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashFlow401ApplicationProblemPlusJSONResponse) VisitExportCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashFlow403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashFlow403ApplicationProblemPlusJSONResponse) VisitExportCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashFlow422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashFlow422ApplicationProblemPlusJSONResponse) VisitExportCashFlowResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetGeneralLedgerRequestObject struct {
 	Params GetGeneralLedgerParams
 }
@@ -39629,6 +40043,12 @@ type StrictServerInterface interface {
 	// ExportBalanceSheet Neraca sebagai file Excel
 	// (GET /api/v1/reports/balance-sheet/export)
 	ExportBalanceSheet(ctx context.Context, request ExportBalanceSheetRequestObject) (ExportBalanceSheetResponseObject, error)
+	// GetCashFlow Laporan Arus Kas metode langsung untuk rentang tanggal
+	// (GET /api/v1/reports/cash-flow)
+	GetCashFlow(ctx context.Context, request GetCashFlowRequestObject) (GetCashFlowResponseObject, error)
+	// ExportCashFlow Laporan Arus Kas sebagai file Excel
+	// (GET /api/v1/reports/cash-flow/export)
+	ExportCashFlow(ctx context.Context, request ExportCashFlowRequestObject) (ExportCashFlowResponseObject, error)
 	// GetGeneralLedger Buku Besar satu Akun dalam rentang tanggal, dengan saldo berjalan
 	// (GET /api/v1/reports/general-ledger)
 	GetGeneralLedger(ctx context.Context, request GetGeneralLedgerRequestObject) (GetGeneralLedgerResponseObject, error)
@@ -44426,6 +44846,58 @@ func (sh *strictHandler) ExportBalanceSheet(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ExportBalanceSheetResponseObject); ok {
 		if err := validResponse.VisitExportBalanceSheetResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCashFlow operation middleware
+func (sh *strictHandler) GetCashFlow(w http.ResponseWriter, r *http.Request, params GetCashFlowParams) {
+	var request GetCashFlowRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCashFlow(ctx, request.(GetCashFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCashFlow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCashFlowResponseObject); ok {
+		if err := validResponse.VisitGetCashFlowResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportCashFlow operation middleware
+func (sh *strictHandler) ExportCashFlow(w http.ResponseWriter, r *http.Request, params ExportCashFlowParams) {
+	var request ExportCashFlowRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCashFlow(ctx, request.(ExportCashFlowRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCashFlow")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCashFlowResponseObject); ok {
+		if err := validResponse.VisitExportCashFlowResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

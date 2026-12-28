@@ -3221,6 +3221,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/reports/cash-flow/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan Arus Kas sebagai file Excel
+     * @description Parameter dan izin sama seperti Laporan Arus Kas. Baris Akun lawan berada satu level outline di bawah barisnya sehingga dapat dilipat menjadi ringkasan.
+     */
+    get: operations['exportCashFlow'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/reports/balance-sheet/export': {
     parameters: {
       query?: never;
@@ -3333,6 +3353,26 @@ export interface paths {
      * @description Baris berurutan: Pos Laporan Laba Rugi beserta Akun Detail-nya, baris "belum dipetakan" per tipe, dan empat subtotal (Laba (Rugi) Bruto, Usaha, Sebelum Pajak, Bersih). Pendapatan positif bila bersaldo Kredit, Beban positif bila bersaldo Debit, subtotal positif bila laba. Rentang boleh melewati batas Tahun Fiskal. Pos dan Akun yang nol di semua kolom tidak dikirim; subtotal selalu dikirim.
      */
     get: operations['getProfitAndLoss'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/reports/cash-flow': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Laporan Arus Kas metode langsung untuk rentang tanggal
+     * @description Kas adalah semua Akun ber-Pos Laporan `CASH_AND_CASH_EQUIVALENTS`, sehingga Saldo akhir kas sama dengan baris itu di Neraca pada `date_to`. Hanya Entri Jurnal yang punya baris kas yang dibaca, dan yang dihitung adalah Akun lawannya (kredit dikurangi debit). Penerimaan Pelanggan dan Pengembalian Dana Pelanggan seluruhnya masuk `FROM_CUSTOMERS`, Pembayaran Vendor seluruhnya masuk `TO_VENDORS`; jurnal lain digolongkan menurut Pos Laporan Akun lawannya. Akun yang dipetakan ke `OPENING_BALANCE_EQUITY` masuk `OPENING_BALANCE`, Akun tanpa Pos Laporan masuk `UNMAPPED`. Baris berurutan: tiap aktivitas (judul, baris, jumlahnya), `UNMAPPED`, `OPENING_BALANCE`, `NET_CHANGE`, `OPENING_CASH`, dan `CLOSING_CASH`. Baris dan Akun yang nol di semua kolom tidak dikirim; judul dan jumlah selalu dikirim. Kas masuk positif, kas keluar negatif.
+     */
+    get: operations['getCashFlow'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6865,6 +6905,34 @@ export interface components {
       has_unmapped: boolean;
       /** @description Baris dalam urutan tampilan Neraca */
       rows: components['schemas']['BalanceSheetRow'][];
+    };
+    /** @enum {string} */
+    CashFlowRowKind: 'HEADING' | 'LINE' | 'UNMAPPED' | 'SUBTOTAL' | 'TOTAL';
+    CashFlowRow: {
+      kind: components['schemas']['CashFlowRowKind'];
+      /** @description `OPERATING`, `INVESTING`, `FINANCING` untuk `HEADING`; `FROM_CUSTOMERS`, `TO_VENDORS` dan seterusnya untuk `LINE`; `UNMAPPED`; `NET_OPERATING`, `NET_CHANGE`, `OPENING_CASH`, `CLOSING_CASH` dan seterusnya untuk jumlah dan saldo */
+      code: string;
+      label: string;
+      /** @description Kas masuk positif, kas keluar negatif; null untuk `HEADING` */
+      amount: components['schemas']['Decimal4'] | null;
+      /** @description Nilai pembanding; null untuk `HEADING` dan bila tanpa pembanding */
+      comparative_amount: components['schemas']['Decimal4'] | null;
+      /** @description Akun lawan pembentuk baris, urut kode; kosong selain `LINE` dan `UNMAPPED` */
+      accounts: components['schemas']['ReportAccount'][];
+    };
+    CashFlow: {
+      /** @description Base Currency, mata uang seluruh nominal laporan */
+      currency: components['schemas']['Currency'];
+      /** Format: date */
+      date_from: string;
+      /** Format: date */
+      date_to: string;
+      /** @description Rentang pembanding; null bila tanpa pembanding */
+      comparative: components['schemas']['ReportRange'] | null;
+      /** @description Ada baris `UNMAPPED`, yaitu kas yang Akun lawannya belum punya Pos Laporan */
+      has_unmapped: boolean;
+      /** @description Baris dalam urutan tampilan Laporan Arus Kas */
+      rows: components['schemas']['CashFlowRow'][];
     };
     /**
      * @description Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
@@ -13655,6 +13723,29 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportCashFlow: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   exportBalanceSheet: {
     parameters: {
       query: {
@@ -13802,6 +13893,37 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['ProfitAndLoss'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  getCashFlow: {
+    parameters: {
+      query: {
+        /** @description Tanggal awal laporan (inklusif) */
+        date_from: components['parameters']['ReportDateFrom'];
+        /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
+        date_to: components['parameters']['ReportDateTo'];
+        /** @description Tambahkan kolom pembanding untuk rentang yang sama satu tahun sebelumnya (29 Februari menjadi 28 Februari) */
+        compare?: boolean;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Laporan Arus Kas rentang itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['CashFlow'];
         };
       };
       400: components['responses']['InvalidRequest'];

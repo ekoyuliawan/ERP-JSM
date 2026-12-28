@@ -67,6 +67,7 @@ func CustomerPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			Type:            JournalSourceCustomerPayment,
 			Label:           "Penerimaan Pelanggan",
 			ControlAccounts: []finance.AccountMappingCode{finance.AccountMappingARTrade},
+			CashFlowLine:    finance.CashFlowFromCustomers,
 			Sequence:        core.DocumentTypeCustomerPayment,
 			ScopedSequence:  &customerPaymentNumbering,
 			ErrNotFound:     ErrCustomerPaymentNotFound,

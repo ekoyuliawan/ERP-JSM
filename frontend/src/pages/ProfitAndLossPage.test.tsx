@@ -2,9 +2,16 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Me, ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
+import type { ProfitAndLoss, ProfitAndLossRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, company, financialReportReader, reportReader, signedInAs } from '../test/auth';
+import {
+  admin,
+  company,
+  financialReportReader,
+  ledgerAndReportReader,
+  reportReader,
+  signedInAs,
+} from '../test/auth';
 import { account, idr, revenue, salaries } from '../test/fixtures';
 import { menuEntry, openModule } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -110,11 +117,6 @@ async function openReportAs(
   return { user, queries: served.queries };
 }
 
-const ledgerAndReportReader: Me = {
-  ...reportReader,
-  permissions: [...reportReader.permissions, 'financial_report.read'],
-};
-
 const q1 = '/finance/profit-and-loss?date_from=2026-01-01&date_to=2026-03-31';
 
 describe('Laporan Laba Rugi', () => {
@@ -214,6 +216,7 @@ describe('Laporan Laba Rugi', () => {
     ).toEqual([
       messages.nav.profitAndLoss,
       messages.nav.balanceSheet,
+      messages.nav.cashFlow,
       messages.nav.trialBalance,
       messages.nav.generalLedger,
       messages.nav.receivablesAging,

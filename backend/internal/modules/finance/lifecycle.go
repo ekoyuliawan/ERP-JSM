@@ -171,6 +171,10 @@ type SourceDocument struct {
 	// ControlAccounts are the control account mappings the document may post to (ADR 0013), e.g.
 	// AR_TRADE for a receivables document; a control account it does not name is closed to it.
 	ControlAccounts []AccountMappingCode
+	// CashFlowLine, when set, is the Laporan Arus Kas line that the whole of the document's cash
+	// counts on (CashFlowFromCustomers or CashFlowToVendors). Without it each counterpart line
+	// counts by its Account's Report Line.
+	CashFlowLine CashFlowLine
 	// Sequence is the Document Sequence numbering the document when it is posted.
 	Sequence core.DocumentType
 	// ScopedSequence, when set, says the document is numbered per scope (e.g. per Cash Account)
