@@ -625,6 +625,8 @@ type SalesInvoiceFilter struct {
 	// TaxInvoiceRecorded keeps the invoices whose Faktur Pajak is recorded (true) or still due
 	// (false: POSTED and bearing PPN, without one).
 	TaxInvoiceRecorded *bool
+	// SettlementStatus keeps the POSTED invoices settled that far.
+	SettlementStatus *finance.SettlementStatus
 }
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
@@ -641,6 +643,8 @@ type SalesInvoiceSummary struct {
 	TaxInvoiceNumber *string
 	// AwaitingTaxInvoice marks the rows the filter TaxInvoiceRecorded = false keeps.
 	AwaitingTaxInvoice bool
+	// Settlement is nil unless the invoice is POSTED.
+	Settlement *finance.SettlementStanding
 }
 
 // Total counts every match of the filter, not just this page.
@@ -656,6 +660,9 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 	); err != nil {
 		return SalesInvoicePage{}, err
 	}
+	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
+		return SalesInvoicePage{}, err
+	}
 	params := store.CountSalesInvoicesParams{
 		CustomerID:         filter.CustomerID,
 		InvoiceDateFrom:    filter.InvoiceDateFrom,
@@ -667,6 +674,10 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 	if filter.Status != nil {
 		status := string(*filter.Status)
 		params.Status = &status
+	}
+	if filter.SettlementStatus != nil {
+		settlementStatus := string(*filter.SettlementStatus)
+		params.SettlementStatus = &settlementStatus
 	}
 	var (
 		rows  []store.ListSalesInvoicesRow
@@ -684,6 +695,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			DueDateFrom:        params.DueDateFrom,
 			DueDateTo:          params.DueDateTo,
 			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+			SettlementStatus:   params.SettlementStatus,
 			PageOffset:         page.Offset(),
 			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
@@ -716,6 +728,7 @@ func (s *service) SalesInvoices(ctx context.Context, filter SalesInvoiceFilter, 
 			Total:              row.Total,
 			TaxInvoiceNumber:   row.TaxInvoiceNumber,
 			AwaitingTaxInvoice: row.AwaitingTaxInvoice,
+			Settlement:         finance.StandingOf(finance.DocumentStatus(row.Status), row.Outstanding, row.Settled),
 		})
 	}
 	return SalesInvoicePage{Items: items, Total: total}, nil

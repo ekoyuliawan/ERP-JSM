@@ -71,3 +71,11 @@ describe('Kredit Pelanggan mengikuti Penerimaan Pelanggan', () => {
     ).toBe(true);
   });
 });
+
+describe('Sisa dan status pelunasan di daftar', () => {
+  it('Posting atau Void memuat ulang daftar Faktur Penjualan, Tagihan Vendor, dan Uang Muka Vendor', async () => {
+    for (const list of [queryKeys.salesInvoices, queryKeys.apBills, queryKeys.vendorDeposits]) {
+      expect(await reaches(invalidateLedger, list.list({ page: 1 }))).toBe(true);
+    }
+  });
+});

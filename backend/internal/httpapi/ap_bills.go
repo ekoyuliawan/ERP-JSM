@@ -152,11 +152,13 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 		DueDateTo:       dateOf(params.DueDateTo),
 
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
 	}, window)
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
 	items := mapSlice(page.Items, func(b procurement.APBillSummary) gen.APBillSummary {
+		outstanding, settlementStatus := standingFields(b.Settlement)
 		return gen.APBillSummary{
 			Id:               b.ID,
 			DraftCode:        b.DraftCode,
@@ -172,6 +174,8 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 
 			TaxInvoiceNumber:   b.TaxInvoiceNumber,
 			AwaitingTaxInvoice: b.AwaitingTaxInvoice,
+			Outstanding:        outstanding,
+			SettlementStatus:   settlementStatus,
 		}
 	})
 	return gen.APBillPage{Items: items, Total: int(page.Total)}, nil

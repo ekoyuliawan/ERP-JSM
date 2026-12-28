@@ -7,7 +7,7 @@ import { filterChange } from '../lib/documentSearch';
 import type { messages } from '../lib/messages';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
 import type { DocumentFiltersProps, DocumentListDeclaration } from './DocumentListPage';
-import { amountColumn, refColumn, textColumn } from './listColumns';
+import { amountColumn, outstandingColumn, refColumn, textColumn } from './listColumns';
 import { RefFilterSelect } from './RefFilterSelect';
 import { taxInvoiceColumn, taxInvoiceFilter } from './TaxInvoiceList';
 
@@ -66,7 +66,7 @@ export function billList({
       },
       taxInvoiceColumn(text),
     ],
-    amounts: [amountColumn('total', text.totalLabel, (bill) => bill.total)],
+    amounts: [amountColumn('total', text.totalLabel, (bill) => bill.total), outstandingColumn],
     dateRanges: [
       {
         ...postingDateRange,
@@ -82,6 +82,7 @@ export function billList({
       },
     ],
     Filters: VendorFilter,
+    settles: true,
     LastFilters: taxInvoiceFilter<APBillSearch>(text, (value) =>
       filterChange<APBillSearch>('tax_invoice_recorded', value),
     ),

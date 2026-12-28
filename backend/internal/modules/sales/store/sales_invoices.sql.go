@@ -42,6 +42,14 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
        OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
            AND i.status = 'POSTED' AND i.total_ppn > 0))
+  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+  AND ($8::text IS NULL
+       OR (i.status = 'POSTED' AND $8::text = (
+           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM sls_invoice_reductions r
+           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
 `
 
 type CountSalesInvoicesParams struct {
@@ -52,6 +60,7 @@ type CountSalesInvoicesParams struct {
 	DueDateFrom        *time.Time
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
 }
 
 func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoicesParams) (int64, error) {
@@ -63,6 +72,7 @@ func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoices
 		arg.DueDateFrom,
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -481,7 +491,12 @@ const listSalesInvoices = `-- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
        -- The same rule as tax_invoice_recorded = false below.
-       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice
+       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
+       -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
+       (i.total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
+                            WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
+       EXISTS (SELECT 1 FROM sls_invoice_reductions r
+               WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
@@ -496,8 +511,16 @@ WHERE ($1::uuid IS NULL OR i.customer_id = $1::uuid)
        OR ($7::boolean AND i.tax_invoice_number IS NOT NULL)
        OR (NOT $7::boolean AND i.tax_invoice_number IS NULL
            AND i.status = 'POSTED' AND i.total_ppn > 0))
+  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+  AND ($8::text IS NULL
+       OR (i.status = 'POSTED' AND $8::text = (
+           SELECT CASE WHEN i.total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM sls_invoice_reductions r
+           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
 ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $9::integer OFFSET $8::bigint
+LIMIT $10::integer OFFSET $9::bigint
 `
 
 type ListSalesInvoicesParams struct {
@@ -508,6 +531,7 @@ type ListSalesInvoicesParams struct {
 	DueDateFrom        *time.Time
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
 	PageOffset         int64
 	PageSize           int32
 }
@@ -526,6 +550,8 @@ type ListSalesInvoicesRow struct {
 	Total              decimal.Decimal
 	TaxInvoiceNumber   *string
 	AwaitingTaxInvoice bool
+	Outstanding        decimal.Decimal
+	Settled            bool
 }
 
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
@@ -537,6 +563,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 		arg.DueDateFrom,
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -561,6 +588,8 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.Total,
 			&i.TaxInvoiceNumber,
 			&i.AwaitingTaxInvoice,
+			&i.Outstanding,
+			&i.Settled,
 		); err != nil {
 			return nil, err
 		}

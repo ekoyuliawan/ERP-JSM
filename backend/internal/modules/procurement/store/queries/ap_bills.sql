@@ -146,7 +146,11 @@ WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total, b.tax_invoice_number,
        -- The same rule as tax_invoice_recorded = false below.
-       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice
+       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice,
+       -- The Settlement as procurement.settlementOf works it out; read of a POSTED bill only.
+       (b.net_payable - COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                                  WHERE r.bill_id = b.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
+       EXISTS (SELECT 1 FROM prc_bill_reductions r WHERE r.bill_id = b.id AND r.void_date IS NULL) AS settled
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.kind = @kind
@@ -160,6 +164,14 @@ WHERE b.kind = @kind
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NULL
            AND b.status = 'POSTED' AND b.total_ppn > 0))
+  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
+  AND (sqlc.narg(settlement_status)::text IS NULL
+       OR (b.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
+           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN count(*) > 0 THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM prc_bill_reductions r
+           WHERE r.bill_id = b.id AND r.void_date IS NULL)))
 ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
@@ -176,7 +188,15 @@ WHERE b.kind = @kind
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NOT NULL)
        OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND b.tax_invoice_number IS NULL
-           AND b.status = 'POSTED' AND b.total_ppn > 0));
+           AND b.status = 'POSTED' AND b.total_ppn > 0))
+  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
+  AND (sqlc.narg(settlement_status)::text IS NULL
+       OR (b.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
+           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN count(*) > 0 THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM prc_bill_reductions r
+           WHERE r.bill_id = b.id AND r.void_date IS NULL)));
 
 -- name: SetAPBillLinePPh23 :exec
 -- The submit works out PPh 23 again from the Vendor it freezes, on the lines the User left to it.

@@ -28,6 +28,14 @@ WHERE b.kind = $1
        OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
        OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
            AND b.status = 'POSTED' AND b.total_ppn > 0))
+  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
+  AND ($9::text IS NULL
+       OR (b.status = 'POSTED' AND $9::text = (
+           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN count(*) > 0 THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM prc_bill_reductions r
+           WHERE r.bill_id = b.id AND r.void_date IS NULL)))
 `
 
 type CountAPBillsParams struct {
@@ -39,6 +47,7 @@ type CountAPBillsParams struct {
 	DueDateFrom        *time.Time
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
 }
 
 func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int64, error) {
@@ -51,6 +60,7 @@ func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int
 		arg.DueDateFrom,
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
 	)
 	var count int64
 	err := row.Scan(&count)
@@ -578,7 +588,11 @@ const listAPBills = `-- name: ListAPBills :many
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total, b.tax_invoice_number,
        -- The same rule as tax_invoice_recorded = false below.
-       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice
+       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice,
+       -- The Settlement as procurement.settlementOf works it out; read of a POSTED bill only.
+       (b.net_payable - COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
+                                  WHERE r.bill_id = b.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
+       EXISTS (SELECT 1 FROM prc_bill_reductions r WHERE r.bill_id = b.id AND r.void_date IS NULL) AS settled
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.kind = $1
@@ -592,8 +606,16 @@ WHERE b.kind = $1
        OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
        OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
            AND b.status = 'POSTED' AND b.total_ppn > 0))
+  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
+  AND ($9::text IS NULL
+       OR (b.status = 'POSTED' AND $9::text = (
+           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
+                       WHEN count(*) > 0 THEN 'PARTIAL'
+                       ELSE 'UNPAID' END
+           FROM prc_bill_reductions r
+           WHERE r.bill_id = b.id AND r.void_date IS NULL)))
 ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
-LIMIT $10::integer OFFSET $9::bigint
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListAPBillsParams struct {
@@ -605,6 +627,7 @@ type ListAPBillsParams struct {
 	DueDateFrom        *time.Time
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
 	PageOffset         int64
 	PageSize           int32
 }
@@ -625,6 +648,8 @@ type ListAPBillsRow struct {
 	Total              decimal.Decimal
 	TaxInvoiceNumber   *string
 	AwaitingTaxInvoice bool
+	Outstanding        decimal.Decimal
+	Settled            bool
 }
 
 func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]ListAPBillsRow, error) {
@@ -637,6 +662,7 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 		arg.DueDateFrom,
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -663,6 +689,8 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 			&i.Total,
 			&i.TaxInvoiceNumber,
 			&i.AwaitingTaxInvoice,
+			&i.Outstanding,
+			&i.Settled,
 		); err != nil {
 			return nil, err
 		}

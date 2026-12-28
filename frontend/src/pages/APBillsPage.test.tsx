@@ -99,4 +99,45 @@ describe('Daftar Tagihan Vendor', () => {
     await expect.poll(() => recorded.at(-1)).toBe('false');
     expect(window.location.search).toContain('tax_invoice_recorded=missing');
   });
+
+  it('menampilkan status pelunasan dan Sisa tagihan yang diposting, dan menyaring menurut Pelunasan', async () => {
+    const asked: (string | null)[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/ap-bills', ({ request, response }) => {
+        asked.push(new URL(request.url).searchParams.get('settlement_status'));
+        return response(200).json({
+          items: [
+            {
+              ...summary(),
+              status: 'POSTED',
+              number: 'TV/2026/03/0001',
+              outstanding: '100000',
+              settlement_status: 'PARTIAL',
+            },
+          ],
+          total: 1,
+        });
+      }),
+      http.get('/api/v1/ap-bills/filter-options', () => HttpResponse.json({ vendors: [mitra] })),
+    );
+    const user = userEvent.setup();
+    renderApp('/purchasing/bills');
+
+    const row = (await screen.findByText('TV/2026/03/0001')).closest('tr');
+    if (row === null) {
+      throw new Error('no row of the bill');
+    }
+    expect(within(row).getByText(messages.settlement.status.PARTIAL)).toBeInTheDocument();
+    expect(within(row).getByText(amountText('100.000,00'))).toBeInTheDocument();
+
+    await chooseOption(
+      user,
+      document.body,
+      messages.statusFilter.label,
+      messages.settlement.status.UNPAID,
+    );
+
+    await expect.poll(() => asked.at(-1)).toBe('UNPAID');
+  });
 });

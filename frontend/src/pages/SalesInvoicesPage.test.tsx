@@ -11,6 +11,7 @@ import { resultAnnouncement } from '../test/resultCount';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
+import { chooseOption, chosenIn } from '../test/select';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
@@ -321,5 +322,99 @@ describe('Daftar Faktur Penjualan', () => {
     expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
       tax_invoice_recorded: 'missing',
     });
+  });
+});
+
+describe('Pelunasan di Daftar Faktur Penjualan', () => {
+  const posted = (
+    draft_code: string,
+    number: string,
+    fields: Partial<SalesInvoiceSummary>,
+  ): SalesInvoiceSummary =>
+    summary({ id: `${march.id.slice(0, -4)}${number.slice(-4)}`, draft_code, number, ...fields });
+  const unpaid = posted('DRAFT-0003', 'INV/2026/03/0001', {
+    status: 'POSTED',
+    outstanding: '13320000',
+    settlement_status: 'UNPAID',
+  });
+  const partial = posted('DRAFT-0004', 'INV/2026/03/0002', {
+    status: 'POSTED',
+    outstanding: '320000',
+    settlement_status: 'PARTIAL',
+  });
+  const paid = posted('DRAFT-0005', 'INV/2026/03/0003', {
+    status: 'POSTED',
+    outstanding: '0',
+    settlement_status: 'PAID',
+  });
+  const items = [unpaid, partial, paid, march];
+  const settlement = messages.settlement;
+
+  async function openPosted(path = '/sales/invoices') {
+    const list = serveList(items);
+    server.use(signedInAs(admin), filterOptions, list.handler);
+    const user = userEvent.setup();
+    renderApp(path);
+    await screen.findByText('INV/2026/03/0001');
+    return { user, queries: list.queries };
+  }
+
+  it('menampilkan status pelunasan menggantikan Diposting, dengan Sisa hanya pada faktur yang diposting', async () => {
+    await openPosted();
+
+    for (const [number, status, outstanding] of [
+      ['INV/2026/03/0001', settlement.status.UNPAID, '13.320.000,00'],
+      ['INV/2026/03/0002', settlement.status.PARTIAL, '320.000,00'],
+      ['INV/2026/03/0003', settlement.status.PAID, '0,00'],
+    ] as const) {
+      const cells = within(row(number));
+      expect(cells.getByText(status)).toBeInTheDocument();
+      expect(cells.getAllByRole('cell').at(-1)).toHaveTextContent(outstanding);
+      expect(cells.queryByText(messages.documentStatus.POSTED)).not.toBeInTheDocument();
+    }
+    const draft = within(row('DRAFT-0002'));
+    expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
+    expect(draft.getAllByRole('cell').at(-1)).toHaveTextContent(/^$/);
+    expect(
+      screen.getByRole('columnheader', { name: settlement.outstandingColumn }),
+    ).toBeInTheDocument();
+  });
+
+  it('menyaring menurut Pelunasan lewat filter Status, menyimpannya di URL, dan mencabutnya', async () => {
+    const { user, queries } = await openPosted('/sales/invoices?status=DRAFT');
+
+    await chooseOption(user, document.body, cycle.statusLabel, settlement.status.PARTIAL);
+
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({
+        page: '1',
+        page_size: '50',
+        settlement_status: 'PARTIAL',
+      });
+    });
+    expect(window.location.search).toContain('settlement_status=PARTIAL');
+    expect(chosenIn(cycle.statusLabel)).toHaveTextContent(settlement.status.PARTIAL);
+
+    // Diposting takes every Pelunasan back.
+    await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
+    await waitFor(() => {
+      expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', status: 'POSTED' });
+    });
+    await chooseOption(user, document.body, cycle.statusLabel, settlement.status.UNPAID);
+    await waitFor(() => {
+      expect(window.location.search).toContain('settlement_status=UNPAID');
+    });
+
+    await user.click(screen.getByRole('button', { name: messages.documentForm.clearFilters }));
+    await waitFor(() => {
+      expect(window.location.search).not.toContain('settlement_status');
+    });
+  });
+
+  it('membuka ulang alamat yang menyimpan saringan Pelunasan, dan mengabaikan nilai yang tidak dikenal', async () => {
+    const { queries } = await openPosted('/sales/invoices?settlement_status=PAID');
+
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', settlement_status: 'PAID' });
+    expect(chosenIn(cycle.statusLabel)).toHaveTextContent(settlement.status.PAID);
   });
 });

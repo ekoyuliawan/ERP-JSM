@@ -20,10 +20,21 @@ const icons = {
   PARTIAL: CircleHalfIcon,
   PAID: CheckCircleIcon,
 } satisfies Record<SettlementStatus, unknown>;
+// Paid is as done as Diposting; not yet paid stays plain, since most invoices start there.
+const tones = {
+  UNPAID: undefined,
+  PARTIAL: 'info',
+  PAID: 'posted',
+} as const satisfies Record<SettlementStatus, unknown>;
 
 /** Where a posted invoice stands: an icon and its name. */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
-  return <StatusLabel Icon={icons[status]}>{text.status[status]}</StatusLabel>;
+  const tone = tones[status];
+  return (
+    <StatusLabel Icon={icons[status]} {...(tone !== undefined && { tone })}>
+      {text.status[status]}
+    </StatusLabel>
+  );
 }
 
 /**

@@ -11,3 +11,8 @@
     max-width: calc(var(--ant-list-text-width) * 0.7);
   }
 }
+
+/* A list of documents that are owed has Sisa too, so its names give up room sooner. */
+.owed .text {
+  max-width: min(var(--ant-list-text-width), 16vw);
+}
