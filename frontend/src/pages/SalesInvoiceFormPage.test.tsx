@@ -10,7 +10,7 @@ import type {
   SalesInvoiceInput,
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { listenToRegions } from '../test/announced';
+import { listenToRegions, pastTypingPause } from '../test/announced';
 import { typeDate } from '../test/date';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { salesInvoice } from '../test/documents';
@@ -1511,6 +1511,8 @@ describe('Form Faktur Penjualan: pesan atas isian yang diisi form', () => {
     await choose(user, item, shared.refLabel(reimb.code, reimb.name));
 
     expect(field(text.descriptionLabel, 1)).toHaveValue(reimb.name);
+    // A check of the field would answer later, not while the Barang/Jasa is chosen.
+    await pastTypingPause();
     expect(screen.getByText(message)).toBeInTheDocument();
   });
 });
