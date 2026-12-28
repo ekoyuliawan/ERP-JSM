@@ -229,6 +229,11 @@ var monthNames = [...]string{
 	"Juli", "Agustus", "September", "Oktober", "November", "Desember",
 }
 
+// monthLabel is "Maret 2026".
+func monthLabel(t time.Time) string {
+	return fmt.Sprintf("%s %d", monthNames[t.Month()-1], t.Year())
+}
+
 // dateLabel is "1 Maret 2026".
 func dateLabel(t time.Time) string {
 	return fmt.Sprintf("%d %s %d", t.Day(), monthNames[t.Month()-1], t.Year())

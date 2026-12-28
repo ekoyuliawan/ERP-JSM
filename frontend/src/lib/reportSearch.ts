@@ -166,6 +166,25 @@ function asOfOrToday(asOf: string, today: Date): string {
   return asOf === '' ? isoDate(today.getFullYear(), today.getMonth() + 1, today.getDate()) : asOf;
 }
 
+/** The Laporan PPN is asked for by Masa Pajak, `YYYY-MM`. */
+export const vatSearchSchema = z.object({
+  period: z
+    .union([z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/), z.literal('')])
+    .default('')
+    .catch(''),
+});
+
+export type VATSearch = z.infer<typeof vatSearchSchema>;
+
+export const vatSearchDefaults: VATSearch = { period: '' };
+
+export type VATReportQuery = operations['getVATReport']['parameters']['query'];
+
+/** The Masa Pajak in the URL, or else today's month in the User's own calendar. */
+export function vatQuery(search: VATSearch, today: Date): VATReportQuery {
+  return { period: search.period === '' ? asOfOrToday('', today).slice(0, 7) : search.period };
+}
+
 export const balanceSheetSearchSchema = z.object({
   as_of: dateBound,
   compare: z.boolean().default(false).catch(false),

@@ -269,6 +269,8 @@ type Service interface {
 	// CashFlow is the Laporan Arus Kas by the direct method, ending on the Neraca's Kas dan setara
 	// kas of the last date of the range.
 	CashFlow(ctx context.Context, filter CashFlowFilter) (CashFlow, error)
+	// VATReport is the Laporan PPN of the Masa Pajak month falls in.
+	VATReport(ctx context.Context, month time.Time) (VATReport, error)
 }
 
 // AccountType decides an Account's normal balance. A child always has its parent's type.

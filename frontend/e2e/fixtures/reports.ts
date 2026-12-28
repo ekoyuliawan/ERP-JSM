@@ -1,4 +1,4 @@
-// The seven reports: figures of 13 digits and names with no space to turn at are what an Akun or
+// The eight reports: figures of 13 digits and names with no space to turn at are what an Akun or
 // a Pelanggan can hold.
 import { type Schemas, account, idr, longName, me, unbroken } from '../fixtures.ts';
 import { costCenter, journal } from './documents.ts';
@@ -188,6 +188,49 @@ export const payablesWithLongNumber: Schemas['PayablesAging'] = {
   })),
 };
 
+const vatKinds = ['SALES_INVOICE', 'CREDIT_NOTE', 'AP_BILL', 'VENDOR_DEPOSIT'] as const;
+const vatSection = (kind: (typeof vatKinds)[number], count: number): Schemas['VATSection'] => ({
+  rows: Array.from({ length: count }, (_, index) => ({
+    kind,
+    document_id: `0190f1d2-0000-7000-8000-0000${String(vatKinds.indexOf(kind))}a${String(100000 + index)}`,
+    document_number: `INV/2026/04/${String(1000 + index)}`,
+    document_date: '2026-04-10',
+    party_name: index === 0 ? unbroken : longName,
+    party_npwp: '01.234.567.8-901.000',
+    tax_invoice_number: '010.000-26.00000001',
+    tax_invoice_date: index === 1 ? null : '2026-04-10',
+    void_date: null,
+    dpp: big,
+    ppn: big,
+    late_credit: index === 2,
+  })),
+  total_dpp: big,
+  total_ppn: big,
+});
+const vatLedger: Schemas['VATLedger'] = {
+  account: account('2103', 'PPN Keluaran'),
+  movement: big,
+  difference: big,
+};
+export const vatReport: Schemas['VATReport'] = {
+  currency: idr,
+  period: '2026-04',
+  date_from: '2026-04-01',
+  date_to: '2026-04-30',
+  output: vatSection('SALES_INVOICE', 12),
+  credit_notes: vatSection('CREDIT_NOTE', 3),
+  input: vatSection('AP_BILL', 12),
+  input_without_tax_invoice: vatSection('AP_BILL', 3),
+  input_not_creditable: vatSection('VENDOR_DEPOSIT', 3),
+  voided_later: vatSection('SALES_INVOICE', 2).rows.map((row) => ({
+    ...row,
+    void_date: '2026-05-03',
+  })),
+  balance: `-${big}`,
+  output_ledger: vatLedger,
+  input_ledger: { ...vatLedger, account: account('1105', 'PPN Masukan') },
+};
+
 export const answers = {
   '/api/v1/me': { ...me, permissions: [...me.permissions, 'journal_entry.read'] },
   '/api/v1/reports/general-ledger/options': {
@@ -201,6 +244,7 @@ export const answers = {
   '/api/v1/reports/general-ledger': generalLedger,
   '/api/v1/reports/receivables-aging': receivablesAging,
   '/api/v1/reports/payables-aging': payablesAging,
+  '/api/v1/reports/vat': vatReport,
 };
 
 const text = messages.reports;
@@ -228,6 +272,14 @@ export const reports = [
     title: text.cashFlowTitle,
     column: '1 Jan 2026 – 15 Apr 2026',
     last: 'Saldo akhir kas',
+    print: true,
+  },
+  {
+    name: 'Laporan PPN',
+    path: '/finance/vat-report?period=2026-04',
+    title: messages.vatReport.title,
+    column: messages.vatReport.dppColumn,
+    last: messages.vatReport.input,
     print: true,
   },
   {

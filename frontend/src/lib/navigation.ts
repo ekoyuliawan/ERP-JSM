@@ -192,6 +192,12 @@ export const navModules: readonly NavModule[] = [
       ),
       page(
         'document',
+        nav.vatReport,
+        linkOptions({ to: '/finance/vat-report' }),
+        'financial_report.read',
+      ),
+      page(
+        'document',
         nav.trialBalance,
         linkOptions({ to: '/finance/trial-balance' }),
         'journal_entry.read',

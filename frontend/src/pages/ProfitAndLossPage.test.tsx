@@ -217,6 +217,7 @@ describe('Laporan Laba Rugi', () => {
       messages.nav.profitAndLoss,
       messages.nav.balanceSheet,
       messages.nav.cashFlow,
+      messages.nav.vatReport,
       messages.nav.trialBalance,
       messages.nav.generalLedger,
       messages.nav.receivablesAging,
