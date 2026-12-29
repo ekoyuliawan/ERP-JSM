@@ -2,13 +2,13 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import {
   Alert,
   Button,
   Flex,
   Form,
   InputNumber,
-  Pagination,
   Table,
   Typography,
   theme,
@@ -19,14 +19,20 @@ import { type CSSProperties, type ReactNode, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
+import { CenteredNotice } from '../components/CenteredNotice';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { FailureMessage } from '../components/FailureMessage';
 import { Forbidden } from '../components/Forbidden';
 import { FormDialog } from '../components/FormDialog';
-import { LoadedData } from '../components/LoadedContent';
+import { ListFoot } from '../components/ListFoot';
+import { ContentOutline } from '../components/LoadOutline';
+import { LoadedContent } from '../components/LoadedContent';
+import { ListNotices } from '../components/MasterList';
 import { requiredMark } from '../components/RequiredMark';
-import { NoData, Page } from '../components/Page';
-import { nameClass, pageTableLook, rowActionClass } from '../components/pageTable';
+import { Page } from '../components/Page';
+import { pageTableLook, rowActionClass } from '../components/pageTable';
+import { ReportName } from '../components/ReportTable';
+import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
 import { refusalAlert } from '../components/RefusalAlert';
 import { SaveErrors } from '../components/SaveErrors';
@@ -41,7 +47,6 @@ import {
   useFiscalYears,
   useTransitionFiscalPeriod,
 } from '../hooks/useFiscalYears';
-import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { FiscalPeriod, FiscalYear, PendingDocument } from '../lib/api/client';
 import {
@@ -62,6 +67,7 @@ import { messages } from '../lib/messages';
 import { cycleText, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
+import styles from './FiscalYearsPage.module.css';
 
 const text = messages.fiscalPeriods;
 const route = getRouteApi('/shell/finance/fiscal-years');
@@ -133,6 +139,7 @@ function FiscalYearsContent() {
 
   return (
     <Page
+      fill
       title={text.title}
       actions={
         query.data !== undefined &&
@@ -150,18 +157,27 @@ function FiscalYearsContent() {
         )
       }
     >
-      {notice !== null && <SuccessMessage message={notice} />}
-      <FailureMessage failure={transition.error ?? undefined} mayFocus={mayFocus}>
-        {transition.isError && (
-          <TransitionFailure
-            error={transition.error}
-            transition={transition.variables}
-            style={alertStyle}
-          />
-        )}
-      </FailureMessage>
-      <LoadedData message={text.loadFailed} query={query}>
-        {(years) => {
+      <ListNotices>
+        {notice !== null && <SuccessMessage message={notice} />}
+        <FailureMessage failure={transition.error ?? undefined} mayFocus={mayFocus}>
+          {transition.isError && (
+            <TransitionFailure
+              error={transition.error}
+              transition={transition.variables}
+              style={alertStyle}
+            />
+          )}
+        </FailureMessage>
+      </ListNotices>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {() => {
+          const years = query.data;
+          if (years === undefined) {
+            return <ContentOutline />;
+          }
+          if (years.items.length === 0) {
+            return <CenteredNotice Icon={TrayIcon}>{text.empty}</CenteredNotice>;
+          }
           // The server knows these across every page; this page may hold neither.
           const changeable: ChangeablePeriods = {
             close: years.closable_period_id,
@@ -169,10 +185,8 @@ function FiscalYearsContent() {
           };
           return (
             <>
-              {years.items.length === 0 ? (
-                <NoData filtered={false}>{text.empty}</NoData>
-              ) : (
-                years.items.map((year) => (
+              <ReportSheet label={text.title}>
+                {years.items.map((year) => (
                   <FiscalYearSection
                     key={year.id}
                     year={year}
@@ -183,24 +197,22 @@ function FiscalYearsContent() {
                     }
                     onChange={change}
                   />
-                ))
-              )}
-              <Flex justify="end">
-                <Pagination
-                  current={search.page}
-                  pageSize={fiscalYearPageSize}
-                  total={years.total}
-                  showSizeChanger={false}
-                  showTotal={(total) => text.total(total)}
-                  onChange={(page) => {
-                    void navigate({ search: (prev) => ({ ...prev, page }) });
-                  }}
-                />
-              </Flex>
+                ))}
+              </ReportSheet>
+              <ListFoot
+                keys={false}
+                page={search.page}
+                pageSize={fiscalYearPageSize}
+                total={years.total}
+                totalText={text.total}
+                onPage={(page) => {
+                  void navigate({ search: (prev) => ({ ...prev, page }) });
+                }}
+              />
             </>
           );
         }}
-      </LoadedData>
+      </LoadedContent>
       {creating && query.data !== undefined && (
         <FiscalYearCreator
           // The first Fiscal Year may start in any year; this one is a sensible start.
@@ -304,8 +316,6 @@ function FiscalYearSection({
   pendingPeriodId,
   onChange,
 }: FiscalYearSectionProps) {
-  const { token } = theme.useToken();
-  const scrollRegion = useScrollRegion(year.name);
   const columns: TableColumnsType<FiscalPeriod> = [
     { title: text.periodLabel, key: 'period', render: (_, period) => periodName(period) },
     {
@@ -330,6 +340,7 @@ function FiscalYearSection({
     {
       title: text.historyLabel,
       key: 'history',
+      className: growClass,
       render: (_, period) => <History period={period} />,
     },
   ];
@@ -363,28 +374,24 @@ function FiscalYearSection({
     });
   }
   return (
-    <section style={{ marginBottom: token.marginLG }}>
-      <Flex wrap align="baseline" gap={token.marginSM}>
-        <Typography.Title level={2} style={{ fontSize: token.fontSizeHeading5 }}>
-          {year.name}
-        </Typography.Title>
+    <section>
+      <div className={styles.head}>
+        <Typography.Title level={2}>{year.name}</Typography.Title>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
         {year.closing_entry_numbers.length > 0 && (
           <Typography.Text type="secondary">
             {text.closingEntries(year.closing_entry_numbers)}
           </Typography.Text>
         )}
-      </Flex>
-      <div ref={scrollRegion}>
-        <Table<FiscalPeriod>
-          rowKey="id"
-          columns={columns}
-          dataSource={year.periods}
-          pagination={false}
-          scroll={{ x: 'max-content' }}
-          {...pageTableLook}
-        />
       </div>
+      <Table<FiscalPeriod>
+        rowKey="id"
+        columns={columns}
+        dataSource={year.periods}
+        pagination={false}
+        scroll={{ x: true }}
+        {...pageTableLook}
+      />
     </section>
   );
 }
@@ -399,13 +406,14 @@ function History({ period }: { period: FiscalPeriod }) {
     lines.push(text.reopenedBy(formatDateTime(period.reopened_at), period.reopened_by.name));
   }
   return (
-    <Flex vertical className={nameClass}>
-      {lines.map((line) => (
+    <ReportName whole={lines.join(' · ')}>
+      {lines.map((line, at) => (
         <Typography.Text key={line} type="secondary">
+          {at > 0 && ' · '}
           {line}
         </Typography.Text>
       ))}
-    </Flex>
+    </ReportName>
   );
 }
 

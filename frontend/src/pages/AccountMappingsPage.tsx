@@ -1,13 +1,16 @@
 import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
+import { Alert, Button, ConfigProvider, Form, theme } from 'antd';
 import { useState } from 'react';
 
+import { CutText } from '../components/CutText';
 import { Forbidden } from '../components/Forbidden';
-import { FormColumn } from '../components/FormColumn';
-import { LoadedData } from '../components/LoadedContent';
+import { LoadedContent } from '../components/LoadedContent';
+import { ContentOutline } from '../components/LoadOutline';
+import { ListNotices } from '../components/MasterList';
 import { Page } from '../components/Page';
 import { ReloadableConflict } from '../components/ReloadableConflict';
+import { ReportSheet } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
 import { FailureMessage } from '../components/FailureMessage';
 import { SaveErrors } from '../components/SaveErrors';
@@ -26,6 +29,8 @@ import {
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { SelectInput } from '../components/SelectInput';
+import { listBarTheme } from '../theme';
+import styles from './AccountMappingsPage.module.css';
 
 const text = messages.accountMappings;
 const codeText: Record<AccountMappingCode, { label: string; hint: string }> = text.codes;
@@ -105,68 +110,81 @@ function AccountMappingsContent() {
   };
 
   return (
-    <Page title={text.title}>
+    <Page fill title={text.title}>
       <UnsavedChangesDialog changes={unsaved} />
-      {mutation.isSuccess && <SuccessMessage message={text.saved} />}
-      {failure instanceof VersionConflictError && mutation.variables !== undefined ? (
-        <ReloadableConflict
-          failure={failure}
-          message={text.conflict}
-          reloading={query.isFetching}
-          onReload={() => void reload(failure, mutation.variables.code)}
-        />
-      ) : failure instanceof AccountMappingLockedError && mutation.variables !== undefined ? (
-        <FailureMessage failure={failure}>
-          <Alert
-            type="error"
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={text.lockedError(codeText[mutation.variables.code].label)}
+      <ListNotices>
+        {mutation.isSuccess && <SuccessMessage message={text.saved} />}
+        {failure instanceof VersionConflictError && mutation.variables !== undefined ? (
+          <ReloadableConflict
+            failure={failure}
+            message={text.conflict}
+            reloading={query.isFetching}
+            onReload={() => void reload(failure, mutation.variables.code)}
           />
-        </FailureMessage>
-      ) : (
-        <SaveErrors
-          error={failure}
-          fields={[]}
-          conflictMessage={text.conflict}
-          failedMessage={text.saveFailed}
-        />
-      )}
-      <FormColumn>
-        <LoadedData message={text.loadFailed} query={query}>
-          {(mappings) =>
-            mappings.map((mapping) =>
-              editable(mapping) ? (
-                <MappingEditor
-                  key={mapping.code}
-                  mapping={mapping}
-                  chosen={chosenFor(mapping)}
-                  onChoose={(accountId) => {
-                    setChoices((current) =>
-                      new Map(current).set(mapping.code, {
-                        accountId,
-                        version: current.get(mapping.code)?.version ?? mapping.version,
-                      }),
-                    );
-                  }}
-                  saving={mutation.isPending}
-                  onSave={(accountId) => {
-                    mutation.mutate({
-                      code: mapping.code,
-                      body: {
-                        account_id: accountId,
-                        version: choices.get(mapping.code)?.version ?? mapping.version,
-                      },
-                    });
-                  }}
-                />
-              ) : (
-                <MappingView key={mapping.code} mapping={mapping} />
-              ),
-            )
-          }
-        </LoadedData>
-      </FormColumn>
+        ) : failure instanceof AccountMappingLockedError && mutation.variables !== undefined ? (
+          <FailureMessage failure={failure}>
+            <Alert
+              type="error"
+              showIcon
+              style={{ marginBottom: token.marginMD }}
+              title={text.lockedError(codeText[mutation.variables.code].label)}
+            />
+          </FailureMessage>
+        ) : (
+          <SaveErrors
+            error={failure}
+            fields={[]}
+            conflictMessage={text.conflict}
+            failedMessage={text.saveFailed}
+          />
+        )}
+      </ListNotices>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {() =>
+          query.data === undefined ? (
+            <ContentOutline />
+          ) : (
+            <ReportSheet label={text.title}>
+              <div className={styles.head} aria-hidden>
+                <span>{text.mappingColumn}</span>
+                <span>{text.accountColumn}</span>
+                <span>{text.noteColumn}</span>
+              </div>
+              <ConfigProvider theme={listBarTheme}>
+                {query.data.map((mapping) =>
+                  editable(mapping) ? (
+                    <MappingEditor
+                      key={mapping.code}
+                      mapping={mapping}
+                      chosen={chosenFor(mapping)}
+                      onChoose={(accountId) => {
+                        setChoices((current) =>
+                          new Map(current).set(mapping.code, {
+                            accountId,
+                            version: current.get(mapping.code)?.version ?? mapping.version,
+                          }),
+                        );
+                      }}
+                      saving={mutation.isPending}
+                      onSave={(accountId) => {
+                        mutation.mutate({
+                          code: mapping.code,
+                          body: {
+                            account_id: accountId,
+                            version: choices.get(mapping.code)?.version ?? mapping.version,
+                          },
+                        });
+                      }}
+                    />
+                  ) : (
+                    <MappingView key={mapping.code} mapping={mapping} />
+                  ),
+                )}
+              </ConfigProvider>
+            </ReportSheet>
+          )
+        }
+      </LoadedContent>
     </Page>
   );
 }
@@ -202,21 +220,21 @@ function Unmapped({ mapping }: { mapping: AccountMapping }) {
 function MappingView({ mapping }: { mapping: AccountMapping }) {
   const { label, hint } = codeText[mapping.code];
   return (
-    <Form layout="vertical" aria-label={label}>
-      <Form.Item label={label} extra={mapping.locked ? text.lockedHint(label) : hint}>
+    <Form aria-label={label} className={styles.row}>
+      <div className={styles.name}>{label}</div>
+      <div className={styles.value}>
         {mapping.account === null ? (
           <Unmapped mapping={mapping} />
         ) : (
-          <Flex gap="small" align="center">
-            <Typography.Text>{accountLabel(mapping.account)}</Typography.Text>
-            {mapping.locked && (
-              <StatusLabel Icon={LockSimpleIcon} tone="voided">
-                {text.locked}
-              </StatusLabel>
-            )}
-          </Flex>
+          <CutText whole={accountLabel(mapping.account)}>{accountLabel(mapping.account)}</CutText>
         )}
-      </Form.Item>
+        {mapping.account !== null && mapping.locked && (
+          <StatusLabel Icon={LockSimpleIcon} tone="voided">
+            {text.locked}
+          </StatusLabel>
+        )}
+      </div>
+      <div className={styles.note}>{mapping.locked ? text.lockedHint(label) : hint}</div>
     </Form>
   );
 }
@@ -234,47 +252,43 @@ function MappingEditor({ mapping, chosen, onChoose, saving, onSave }: MappingEdi
   const id = `account-mapping-${mapping.code}`;
   return (
     <Form
-      layout="vertical"
       aria-label={label}
+      className={styles.row}
       onFinish={() => {
         if (chosen !== null) {
           onSave(chosen);
         }
       }}
     >
-      <Form.Item
-        label={label}
-        htmlFor={id}
-        extra={
-          <>
-            <Unmapped mapping={mapping} /> {hint}
-          </>
-        }
+      <label className={styles.name} htmlFor={id}>
+        {label}
+      </label>
+      <SelectInput
+        id={id}
+        className={styles.choice ?? ''}
+        placeholder={text.placeholder}
+        value={chosen}
+        onChange={onChoose}
+        notFoundContent={text.noCandidates}
+        options={mapping.candidates.map((account) => ({
+          value: account.id,
+          label: accountLabel(account),
+        }))}
+      />
+      <div className={styles.note}>
+        <Unmapped mapping={mapping} />
+        <span>{hint}</span>
+      </div>
+      {/* One per mapping, so none is the page's primary action. */}
+      <Button
+        className={styles.action ?? ''}
+        htmlType="submit"
+        aria-label={text.submitRow(label)}
+        loading={saving}
+        disabled={chosen === null || chosen === mapping.account?.id}
       >
-        <Flex gap="small">
-          <SelectInput
-            id={id}
-            style={{ minWidth: 320 }}
-            placeholder={text.placeholder}
-            value={chosen}
-            onChange={onChoose}
-            notFoundContent={text.noCandidates}
-            options={mapping.candidates.map((account) => ({
-              value: account.id,
-              label: accountLabel(account),
-            }))}
-          />
-          {/* One per mapping, so none is the page's primary action. */}
-          <Button
-            htmlType="submit"
-            aria-label={text.submitRow(label)}
-            loading={saving}
-            disabled={chosen === null || chosen === mapping.account?.id}
-          >
-            {text.submit}
-          </Button>
-        </Flex>
-      </Form.Item>
+        {text.submit}
+      </Button>
     </Form>
   );
 }

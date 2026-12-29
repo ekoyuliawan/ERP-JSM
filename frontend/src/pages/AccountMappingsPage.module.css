@@ -1,0 +1,74 @@
+/* Each mapping is a row of its own form, under column heads that stay, as in a report. */
+.head,
+.row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) minmax(280px, 1.5fr) minmax(200px, 2fr) 96px;
+  align-items: center;
+  column-gap: var(--ant-margin);
+  padding-inline: var(--ant-page-padding);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.head {
+  min-height: var(--ant-list-head-height);
+  background: var(--ant-color-bg-layout);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.row {
+  min-height: calc(var(--ant-control-height) + var(--ant-padding-xs));
+  padding-block: var(--ant-padding-xxs);
+}
+
+.name {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.value {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  min-width: 0;
+}
+
+.choice {
+  width: 100%;
+}
+
+/* What a mapping is for, which may take more than one line. */
+.note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xxs) var(--ant-margin-xs);
+  color: var(--ant-color-text-secondary);
+}
+
+.action {
+  justify-self: end;
+}
+
+@media screen and (min-width: 1024px) {
+  .head {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
+  }
+}
+
+@media screen and (max-width: 1023.98px) {
+  .head {
+    display: none;
+  }
+
+  .row {
+    grid-template-columns: 1fr;
+    row-gap: var(--ant-margin-xxs);
+  }
+
+  .action {
+    justify-self: start;
+  }
+}

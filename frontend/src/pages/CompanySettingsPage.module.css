@@ -1,0 +1,24 @@
+/* The parts of the form one under another, each on its card. */
+.sections,
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-md);
+}
+
+.heading {
+  margin: 0 0 var(--ant-margin-sm);
+  font-size: var(--ant-font-size-heading-5);
+}
+
+/* Two short numbers beside each other, one under the other where the card is narrow. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ant-margin-sm);
+}
+
+.pair > * {
+  flex: 1 1 var(--ant-side-column-width);
+  min-width: 0;
+}

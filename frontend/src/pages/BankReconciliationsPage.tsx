@@ -1,15 +1,21 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
+import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Button, Form, Table, type TableColumnsType } from 'antd';
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
+import { Button, ConfigProvider } from 'antd';
 import { useState } from 'react';
 
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
-import { FilterRow } from '../components/FilterRow';
+import { Amount } from '../components/Amount';
+import { CenteredNotice } from '../components/CenteredNotice';
+import { CutText } from '../components/CutText';
+import { type ListColumn, nameColumn } from '../components/documentColumns';
 import { Forbidden } from '../components/Forbidden';
-import { ListContent } from '../components/ListContent';
-import { tableContent } from '../components/LoadOutline';
-import { NoData, Page } from '../components/Page';
-import { codeClass, nameClass, pageTableLook, wholeClass } from '../components/pageTable';
+import bar from '../components/ListBar.module.css';
+import { ListFoot } from '../components/ListFoot';
+import { ListTable, RowLink } from '../components/ListTable';
+import { LoadedContent } from '../components/LoadedContent';
+import { Page } from '../components/Page';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
@@ -25,56 +31,63 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import { listRows } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
+import { listBarTheme } from '../theme';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations');
 
-function columns(minorUnit: number): TableColumnsType<BankReconciliationSummary> {
+function columns(minorUnit: number): ListColumn<BankReconciliationSummary>[] {
   return [
     {
-      title: text.cashAccountLabel,
       key: 'cash-account',
-      render: (_, { cash_account }) => cash_account.code,
-    },
-    {
-      title: text.statementDateLabel,
-      key: 'date',
-      className: wholeClass,
-      render: (_, { statement_date }) => formatDate(statement_date),
-    },
-    {
-      title: text.statementBalanceLabel,
-      key: 'balance',
-      align: 'end',
-      render: (_, { statement_balance }) => formatAmount(statement_balance, minorUnit),
-    },
-    {
-      title: text.statusLabel,
-      key: 'status',
-      render: (_, { status }) => <BankReconciliationStatusLabel status={status} />,
-    },
-    {
-      title: text.completedByLabel,
-      key: 'completed-by',
-      render: (_, { completed_by }) => <div className={nameClass}>{completed_by?.name}</div>,
-    },
-    {
-      title: text.actionsLabel,
-      key: 'actions',
-      render: (_, { id, cash_account, statement_date }) => (
-        <Link
-          className={codeClass}
-          to="/cash-bank/reconciliations/$bankReconciliationId"
-          params={{ bankReconciliationId: id }}
-          aria-label={text.openLabel(cash_account.code, formatDate(statement_date))}
+      title: text.cashAccountLabel,
+      width: 'name',
+      render: ({ id, cash_account, statement_date }) => (
+        <RowLink
+          id={id}
+          to={detail({ id })}
+          label={text.openLabel(cash_account.code, formatDate(statement_date))}
         >
-          {text.open}
-        </Link>
+          <CutText whole={messages.documentForm.refLabel(cash_account.code, cash_account.name)}>
+            {cash_account.code}
+          </CutText>
+        </RowLink>
       ),
     },
+    {
+      key: 'date',
+      title: text.statementDateLabel,
+      width: 'moment',
+      render: ({ statement_date }) => formatDate(statement_date),
+    },
+    {
+      key: 'balance',
+      title: text.statementBalanceLabel,
+      width: 'amount',
+      align: 'right',
+      render: ({ statement_balance }) => (
+        <Amount shown={formatAmount(statement_balance, minorUnit)} />
+      ),
+    },
+    {
+      key: 'status',
+      title: text.statusLabel,
+      width: 'status',
+      render: ({ status }) => <BankReconciliationStatusLabel status={status} />,
+    },
+    nameColumn('completed-by', text.completedByLabel, ({ completed_by }) => completed_by?.name),
   ];
 }
+
+const detail = ({ id }: { id: string }) =>
+  ({
+    to: '/cash-bank/reconciliations/$bankReconciliationId',
+    params: { bankReconciliationId: id },
+  }) as const;
+
+const never = () => false;
 
 export function BankReconciliationsPage() {
   return (
@@ -104,6 +117,7 @@ function BankReconciliationList() {
   const emptyText = filtered ? text.emptyFiltered : text.empty;
   return (
     <Page
+      fill
       title={text.title}
       actions={
         can(me.data, 'bank_reconciliation.create') && (
@@ -119,10 +133,11 @@ function BankReconciliationList() {
         )
       }
     >
-      <FilterRow>
-        <Form.Item label={text.cashAccountLabel} htmlFor="bank-reconciliation-filter">
+      <ConfigProvider theme={listBarTheme}>
+        <div className={bar.bar}>
           <SelectInput
-            id="bank-reconciliation-filter"
+            // Its own, since in the tests rc gives every id it makes up the same one, the dialog's.
+            id="cash-account-filter"
             aria-label={text.cashAccountLabel}
             allowClear
             showSearch={{ optionFilterProp: 'label' }}
@@ -136,29 +151,42 @@ function BankReconciliationList() {
               void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
             }}
           />
-        </Form.Item>
-      </FilterRow>
-      <ListContent message={text.loadFailed} query={query}>
-        {(shown) => (
-          <Table<BankReconciliationSummary>
-            {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
-            rowKey="id"
-            columns={columns(minorUnit)}
-            scroll={{ x: 'max-content' }}
-            {...pageTableLook}
-            pagination={{
-              current: search.page,
-              pageSize: bankReconciliationPageSize,
-              total: query.data?.total ?? 0,
-              showSizeChanger: false,
-              showTotal: (total) => text.total(total),
-              onChange: (page) => {
-                void navigate({ search: (prev) => ({ ...prev, page }) });
-              },
-            }}
-          />
-        )}
-      </ListContent>
+        </div>
+      </ConfigProvider>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {(loading) => {
+          const rows = listRows(query);
+          if (rows?.length === 0 && !loading) {
+            return (
+              <CenteredNotice Icon={filtered ? FunnelIcon : TrayIcon}>{emptyText}</CenteredNotice>
+            );
+          }
+          return (
+            <>
+              <ListTable
+                label={text.title}
+                rows={rows}
+                loading={loading}
+                columns={columns(minorUnit)}
+                rowHeight="medium"
+                detail={detail}
+                muted={never}
+              />
+              {(query.data?.total ?? 0) > 0 && (
+                <ListFoot
+                  page={search.page}
+                  pageSize={bankReconciliationPageSize}
+                  total={query.data?.total ?? 0}
+                  totalText={text.total}
+                  onPage={(page) => {
+                    void navigate({ search: (prev) => ({ ...prev, page }) });
+                  }}
+                />
+              )}
+            </>
+          );
+        }}
+      </LoadedContent>
       <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
       {starting && (
         <StartBankReconciliationDialog

@@ -1,36 +1,41 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Alert, Button, Form, Table, theme, type TableColumnsType } from 'antd';
+import { Alert, Button, Form, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
 import { CancelOutcome } from '../components/CancelOutcome';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { DateRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
-import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
-import { ListContent } from '../components/ListContent';
+import { ListFoot } from '../components/ListFoot';
+import { LoadedContent } from '../components/LoadedContent';
 import { tableContent } from '../components/LoadOutline';
-import { NoData, Page } from '../components/Page';
-import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
+import { ListNotices } from '../components/MasterList';
+import { NoData } from '../components/Page';
+import { pageTableLook, wholeClass } from '../components/pageTable';
 import { RecordVendorWithholdingDialog } from '../components/RecordVendorWithholdingDialog';
+import { ReportPage } from '../components/ReportPage';
+import { ReportSheet, growClass } from '../components/ReportSheet';
+import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SelectInput } from '../components/SelectInput';
+import styles from '../components/SheetWorkspace.module.css';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { useAPBillFilterOptions } from '../hooks/useAPBills';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { exportVendorWithholdings } from '../hooks/useReportExports';
-import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useCancelVendorWithholding, useVendorWithholdings } from '../hooks/useVendorWithholdings';
 import type { VendorWithholding, VendorWithholdingPage } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { listRows } from '../lib/queryState';
 import { emptiesLastPage } from '../lib/pagination';
 import { can } from '../lib/permissions';
 import { sourceDocuments } from '../lib/sourceDocuments';
@@ -61,9 +66,8 @@ function columns(minorUnit: number): TableColumnsType<VendorWithholding> {
     {
       title: text.vendorLabel,
       key: 'vendor',
-      render: (_, { vendor }) => (
-        <div className={nameClass}>{refLabel(vendor.code, vendor.name)}</div>
-      ),
+      className: growClass,
+      render: (_, { vendor }) => <ReportName>{refLabel(vendor.code, vendor.name)}</ReportName>,
     },
     {
       title: text.npwpLabel,
@@ -154,7 +158,6 @@ export function VendorWithholdingsPage() {
 }
 
 function VendorWithholdings() {
-  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -167,7 +170,6 @@ function VendorWithholdings() {
   const options = useAPBillFilterOptions();
   const cancel = useCancelVendorWithholding();
   const { sentFrom, mayFocus } = useActionFocus();
-  const scrollRegion = useScrollRegion(text.title);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -261,125 +263,138 @@ function VendorWithholdings() {
 
   return (
     <>
-      <Page title={text.title} actions={actions}>
-        <FilterRow>
-          <Form.Item label={text.vendorLabel} htmlFor={`${idPrefix}-vendor-filter`}>
-            <SelectInput
-              id={`${idPrefix}-vendor-filter`}
-              aria-label={text.vendorLabel}
-              style={{ minWidth: 240 }}
-              showSearch={{ optionFilterProp: 'label' }}
-              value={search.vendor_id}
-              options={[
-                { value: '', label: text.allVendors },
-                ...(options.data?.vendors ?? []).map(({ id, code, name }) => ({
-                  value: id,
-                  label: refLabel(code, name),
-                })),
-              ]}
-              onChange={(vendorId: string) => {
-                onFilter({ vendor_id: vendorId });
-              }}
-            />
-          </Form.Item>
-          <Form.Item label={text.stateLabel} htmlFor={`${idPrefix}-state-filter`}>
-            <SelectInput
-              id={`${idPrefix}-state-filter`}
-              aria-label={text.stateLabel}
-              style={{ minWidth: 160 }}
-              value={search.state}
-              options={stateOptions}
-              onChange={(state: VendorWithholdingSearch['state']) => {
-                onFilter({ state });
-              }}
-            />
-          </Form.Item>
-          <DateRangeFilter
-            label={text.postingDateLabel}
-            resetKey=""
-            from={{
-              id: `${idPrefix}-date-from`,
-              label: text.postingDateFromLabel,
-              placeholder: messages.documentForm.rangeFrom,
-              value: range.posting_date_from,
-              onChange: (date) => {
-                onFilter({ posting_date_from: date });
-              },
-            }}
-            to={{
-              id: `${idPrefix}-date-to`,
-              label: text.postingDateToLabel,
-              placeholder: messages.documentForm.rangeTo,
-              value: range.posting_date_to,
-              onChange: (date) => {
-                onFilter({ posting_date_to: date });
-              },
-            }}
-            onRange={(from, to) => {
-              onFilter({ posting_date_from: from, posting_date_to: to });
-            }}
-          />
-        </FilterRow>
-        {!rangeValid && (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={text.invalidRange}
-          />
-        )}
-        {recordedCount > 0 && <SuccessMessage message={text.recordSucceeded(recordedCount)} />}
-        <CancelOutcome
-          cancel={cancel}
-          success={text.cancelled}
-          conflictMessage={text.conflict}
-          failedMessage={text.cancelFailed}
-          mayFocus={mayFocus}
-        />
-        <ListContent message={text.loadFailed} query={query} asked={rangeValid}>
-          {(shown) => (
-            <div ref={scrollRegion}>
-              <Table<VendorWithholding>
-                {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
-                rowKey="ap_bill_id"
-                columns={columns(query.data?.currency.minor_unit ?? 0)}
-                scroll={{ x: true }}
-                {...pageTableLook}
-                {...(canUpdate && {
-                  rowSelection: {
-                    selectedRowKeys: selected,
-                    onChange: (keys: React.Key[]) => {
-                      setSelected(keys.map(String));
-                    },
-                    // AntD's own name is the same on every row.
-                    getCheckboxProps: ({ bill_number, vendor }: VendorWithholding) => ({
-                      'aria-label': text.selectRow(bill_number, vendor.name),
-                    }),
+      <ReportPage
+        title={text.title}
+        actions={actions}
+        filters={
+          <>
+            <Form.Item label={text.vendorLabel} htmlFor={`${idPrefix}-vendor-filter`}>
+              <SelectInput
+                id={`${idPrefix}-vendor-filter`}
+                aria-label={text.vendorLabel}
+                style={{ minWidth: 240 }}
+                showSearch={{ optionFilterProp: 'label' }}
+                value={search.vendor_id}
+                options={[
+                  { value: '', label: text.allVendors },
+                  ...(options.data?.vendors ?? []).map(({ id, code, name }) => ({
+                    value: id,
+                    label: refLabel(code, name),
+                  })),
+                ]}
+                onChange={(vendorId: string) => {
+                  onFilter({ vendor_id: vendorId });
+                }}
+              />
+            </Form.Item>
+            <Form.Item label={text.stateLabel} htmlFor={`${idPrefix}-state-filter`}>
+              <SelectInput
+                id={`${idPrefix}-state-filter`}
+                aria-label={text.stateLabel}
+                style={{ minWidth: 160 }}
+                value={search.state}
+                options={stateOptions}
+                onChange={(state: VendorWithholdingSearch['state']) => {
+                  onFilter({ state });
+                }}
+              />
+            </Form.Item>
+            <div className={styles.longRange}>
+              <DateRangeFilter
+                label={text.postingDateLabel}
+                resetKey=""
+                from={{
+                  id: `${idPrefix}-date-from`,
+                  label: text.postingDateFromLabel,
+                  placeholder: messages.documentForm.rangeFrom,
+                  value: range.posting_date_from,
+                  onChange: (date) => {
+                    onFilter({ posting_date_from: date });
                   },
-                })}
-                summary={() =>
-                  rangeValid && query.data !== undefined && query.data.items.length > 0 ? (
-                    <Table.Summary>
-                      <TotalsRow data={query.data} selectable={canUpdate} />
-                    </Table.Summary>
-                  ) : null
-                }
-                pagination={{
-                  current: search.page,
-                  pageSize: vendorWithholdingPageSize,
-                  total: rangeValid ? (query.data?.total ?? 0) : 0,
-                  showSizeChanger: false,
-                  showTotal: (total) => text.total(total),
-                  onChange: (page) => {
-                    onSearch({ page });
+                }}
+                to={{
+                  id: `${idPrefix}-date-to`,
+                  label: text.postingDateToLabel,
+                  placeholder: messages.documentForm.rangeTo,
+                  value: range.posting_date_to,
+                  onChange: (date) => {
+                    onFilter({ posting_date_to: date });
                   },
+                }}
+                onRange={(from, to) => {
+                  onFilter({ posting_date_from: from, posting_date_to: to });
                 }}
               />
             </div>
+          </>
+        }
+      >
+        <ListNotices>
+          {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
+          {recordedCount > 0 && <SuccessMessage message={text.recordSucceeded(recordedCount)} />}
+          <CancelOutcome
+            cancel={cancel}
+            success={text.cancelled}
+            conflictMessage={text.conflict}
+            failedMessage={text.cancelFailed}
+            mayFocus={mayFocus}
+          />
+        </ListNotices>
+        <LoadedContent fill message={text.loadFailed} query={query}>
+          {(loading) => (
+            <>
+              <ReportSheet label={text.title}>
+                <Table<VendorWithholding>
+                  {...tableContent(
+                    {
+                      dataSource: rangeValid ? listRows(query) : [],
+                      loading: rangeValid && loading,
+                    },
+                    <NoData filtered={filtered}>{emptyText}</NoData>,
+                  )}
+                  rowKey="ap_bill_id"
+                  columns={columns(query.data?.currency.minor_unit ?? 0)}
+                  scroll={{ x: true }}
+                  {...pageTableLook}
+                  {...(canUpdate && {
+                    rowSelection: {
+                      selectedRowKeys: selected,
+                      onChange: (keys: React.Key[]) => {
+                        setSelected(keys.map(String));
+                      },
+                      // AntD's own name is the same on every row.
+                      getCheckboxProps: ({ bill_number, vendor }: VendorWithholding) => ({
+                        'aria-label': text.selectRow(bill_number, vendor.name),
+                      }),
+                    },
+                  })}
+                  summary={() =>
+                    rangeValid && query.data !== undefined && query.data.items.length > 0 ? (
+                      <Table.Summary>
+                        <TotalsRow data={query.data} selectable={canUpdate} />
+                      </Table.Summary>
+                    ) : null
+                  }
+                  pagination={false}
+                />
+              </ReportSheet>
+              {rangeValid && (query.data?.total ?? 0) > 0 && (
+                <ListFoot
+                  page={search.page}
+                  pageSize={vendorWithholdingPageSize}
+                  total={query.data?.total ?? 0}
+                  totalText={text.total}
+                  onPage={(page) => {
+                    onSearch({ page });
+                  }}
+                  keys={false}
+                />
+              )}
+            </>
           )}
-        </ListContent>
+        </LoadedContent>
         <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
-      </Page>
+      </ReportPage>
       {recording && (
         <RecordVendorWithholdingDialog
           billIds={chosen.map(({ ap_bill_id }) => ap_bill_id)}

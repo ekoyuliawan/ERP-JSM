@@ -1,0 +1,38 @@
+/* The documents to choose from take what the fields over them leave, and alone scroll. */
+.documents {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.head {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ant-font-size-heading-5);
+}
+
+.required {
+  color: var(--ant-color-error);
+}
+
+.note {
+  padding-inline: var(--ant-page-padding);
+}
+
+/* Heads the column of checkboxes for a screen reader only. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+}

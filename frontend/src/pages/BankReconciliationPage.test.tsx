@@ -140,7 +140,7 @@ describe('Rekonsiliasi Bank', () => {
     expect(screen.getByRole('button', { name: text.complete })).toBeDisabled();
   });
 
-  it('membawa Selisih, saldo rekening koran, dan saldo buku di kepala halaman', async () => {
+  it('memperbarui Selisih dan kedua saldo begitu centang atau saldo diubah', async () => {
     const { user } = await openReconciliationAs();
     const head = (label: string) => screen.getByRole('group', { name: label });
 
@@ -156,6 +156,21 @@ describe('Rekonsiliasi Bank', () => {
     await user.type(balance, '2500000');
     expect(head(text.statementBalanceLabel)).toHaveTextContent('2.500.000,00');
     expect(head(text.differenceLabel)).toHaveTextContent('500.000,00');
+  });
+
+  it('menyimpan Selisih dan kedua saldo di bilah bawah, dengan Selesai menonjol hanya saat selisih 0', async () => {
+    const { user } = await openReconciliationAs();
+    const bar = within(screen.getByRole('group', { name: messages.documentForm.barLabel }));
+    const complete = () => bar.getByRole('button', { name: text.complete });
+
+    for (const label of [text.differenceLabel, text.statementBalanceLabel, text.bookBalanceLabel]) {
+      expect(bar.getByRole('group', { name: label })).toBeInTheDocument();
+    }
+    expect(complete()).not.toHaveClass('ant-btn-primary');
+
+    await user.click(tickBox('JV/2026/03/0001', '2.000.000,00'));
+    await user.click(tickBox('JV/2026/03/0002', '1.000.000,00'));
+    expect(complete()).toHaveClass('ant-btn-primary');
   });
 
   it('menghitung ulang selisih saat saldo rekening koran diubah', async () => {

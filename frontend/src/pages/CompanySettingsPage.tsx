@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Form, Input, Typography } from 'antd';
-import { useState } from 'react';
+import { Button, Card, ConfigProvider, Form, Input, Typography } from 'antd';
+import { type ReactNode, useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
+import formStyles from '../components/DocumentFormPage.module.css';
 import { Forbidden } from '../components/Forbidden';
-import { FormColumn } from '../components/FormColumn';
+import { FormBar } from '../components/FormBar';
 import { LoadedData } from '../components/LoadedContent';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
@@ -32,6 +33,7 @@ import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 import { SelectInput } from '../components/SelectInput';
+import styles from './CompanySettingsPage.module.css';
 
 const text = messages.companySettings;
 
@@ -69,7 +71,7 @@ function CompanySettingsContent() {
   };
 
   return (
-    <Page title={text.title}>
+    <Page title={text.title} paper={false}>
       {update.isSuccess && <SuccessMessage message={text.saved} />}
       {update.error instanceof VersionConflictError ? (
         <ReloadableConflict
@@ -86,27 +88,31 @@ function CompanySettingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      <FormColumn>
-        <LoadedData message={text.loadFailed} query={query}>
-          {(settings) => (
-            <>
-              <CompanyLogoField
-                version={me.data.company.logo_version}
-                editable={can(me.data, 'company_settings.update')}
-              />
-              <CompanySettingsForm
-                key={reloads}
-                settings={settings}
-                editable={can(me.data, 'company_settings.update')}
-                saving={update.isPending}
-                savedInPlace={update.isSuccess}
-                onSave={update.mutateAsync}
-              />
-              <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
-            </>
-          )}
-        </LoadedData>
-      </FormColumn>
+      <LoadedData message={text.loadFailed} query={query}>
+        {(settings) => (
+          <CompanySettingsForm
+            key={reloads}
+            settings={settings}
+            editable={can(me.data, 'company_settings.update')}
+            saving={update.isPending}
+            savedInPlace={update.isSuccess}
+            onSave={update.mutateAsync}
+            aside={
+              <>
+                <Card>
+                  <CompanyLogoField
+                    version={me.data.company.logo_version}
+                    editable={can(me.data, 'company_settings.update')}
+                  />
+                </Card>
+                <Card>
+                  <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
+                </Card>
+              </>
+            }
+          />
+        )}
+      </LoadedData>
     </Page>
   );
 }
@@ -125,6 +131,8 @@ interface CompanySettingsFormProps {
   saving: boolean;
   savedInPlace: boolean;
   onSave: (values: CompanySettingsFormValues) => Promise<CompanySettings>;
+  /** What stands beside the fields and is not saved with them. */
+  aside: ReactNode;
 }
 
 function CompanySettingsForm({
@@ -133,6 +141,7 @@ function CompanySettingsForm({
   saving,
   savedInPlace,
   onSave,
+  aside,
 }: CompanySettingsFormProps) {
   // What the input on screen started from, its version included. Newer data takes its place only
   // while nothing is unsaved: a save then sends the version the edit started from, so what someone
@@ -177,73 +186,130 @@ function CompanySettingsForm({
         aria-label={text.title}
         onFinish={() => void onSubmit()}
         noValidate
+        className={formStyles.form ?? ''}
       >
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="legal_name"
-          label={text.legalNameLabel}
-          required
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="npwp"
-          label={text.npwpLabel}
-          required
-        />
-        <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="address"
-          label={text.addressLabel}
-          multiline
-        />
-        <TextField control={control} idPrefix="company" name="phone" label={text.phoneLabel} />
-        <TextField control={control} idPrefix="company" name="email" label={text.emailLabel} />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="payment_instructions"
-          label={text.paymentInstructionsLabel}
-          multiline
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signatory_name"
-          label={text.signatoryNameLabel}
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signatory_title"
-          label={text.signatoryTitleLabel}
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signing_city"
-          label={text.signingCityLabel}
-        />
-        <Form.Item
-          label={text.baseCurrencyLabel}
-          htmlFor="company-base-currency"
-          extra={text.baseCurrencyHelp}
-        >
-          <Input id="company-base-currency" value={settings.base_currency_code} readOnly disabled />
-        </Form.Item>
-        <FiscalYearStartMonthField
-          control={control}
-          locked={settings.fiscal_year_start_month_locked}
-        />
+        <div className={formStyles.head}>
+          <div className={styles.sections}>
+            <Card>
+              <h2 className={styles.heading}>{text.identitySection}</h2>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="legal_name"
+                label={text.legalNameLabel}
+                required
+              />
+              <div className={styles.pair}>
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="npwp"
+                  label={text.npwpLabel}
+                  required
+                />
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="nitku"
+                  label={text.nitkuLabel}
+                />
+              </div>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="address"
+                label={text.addressLabel}
+                multiline
+              />
+              <div className={styles.pair}>
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="phone"
+                  label={text.phoneLabel}
+                />
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="email"
+                  label={text.emailLabel}
+                />
+              </div>
+            </Card>
+            <Card>
+              <h2 className={styles.heading}>{text.printSection}</h2>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="payment_instructions"
+                label={text.paymentInstructionsLabel}
+                multiline
+              />
+              <div className={styles.pair}>
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="signatory_name"
+                  label={text.signatoryNameLabel}
+                />
+                <TextField
+                  control={control}
+                  idPrefix="company"
+                  name="signatory_title"
+                  label={text.signatoryTitleLabel}
+                />
+              </div>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="signing_city"
+                label={text.signingCityLabel}
+              />
+            </Card>
+            <Card>
+              <h2 className={styles.heading}>{text.accountingSection}</h2>
+              <Form.Item
+                label={text.baseCurrencyLabel}
+                htmlFor="company-base-currency"
+                extra={text.baseCurrencyHelp}
+              >
+                <Input
+                  id="company-base-currency"
+                  value={settings.base_currency_code}
+                  readOnly
+                  disabled
+                />
+              </Form.Item>
+              <FiscalYearStartMonthField
+                control={control}
+                locked={settings.fiscal_year_start_month_locked}
+              />
+            </Card>
+          </div>
+          {/* Its buttons stay the User's own while the fields are locked. */}
+          <div className={styles.aside}>
+            <ConfigProvider componentDisabled={false}>{aside}</ConfigProvider>
+          </div>
+        </div>
         {editable && (
-          <Form.Item>
-            <Button type="primary" htmlType="submit" loading={saving}>
+          <FormBar
+            errorCount={Object.keys(formState.errors).length}
+            submitCount={formState.submitCount}
+            hints={
+              <Typography.Text type="secondary">
+                {formState.isDirty ? messages.masterPage.changed : messages.masterPage.unchanged}
+              </Typography.Text>
+            }
+            total={null}
+          >
+            <Button
+              type={formState.isDirty ? 'primary' : 'default'}
+              htmlType="submit"
+              loading={saving}
+            >
               {text.submit}
             </Button>
-          </Form.Item>
+          </FormBar>
         )}
       </Form>
     </>

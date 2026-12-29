@@ -1,0 +1,13 @@
+/* A year is named over its own months, which keep their column heads while they are read. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  padding: var(--ant-padding-sm) var(--ant-page-padding) var(--ant-padding-xxs);
+}
+
+.head > h2 {
+  margin: 0;
+  font-size: var(--ant-font-size-heading-5);
+}

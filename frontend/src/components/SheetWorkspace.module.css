@@ -1,0 +1,155 @@
+/* A page as tall as the window that is worked in: what it is filled in with stands over its table,
+   which alone scrolls, and its bar stays at the foot (spec #518). */
+.strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ant-margin-xs) var(--ant-margin-xl);
+  padding: var(--ant-margin-xs) var(--ant-page-padding);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+/* Figures that belong together, under one small heading. */
+.group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+}
+
+.groupTitle {
+  width: 100%;
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+}
+
+/* One figure, its name over it. */
+.figure {
+  margin: 0;
+  text-align: end;
+}
+
+.figure dt {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.figure dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--ant-font-weight-strong);
+  white-space: nowrap;
+}
+
+.success {
+  color: var(--ant-color-success-text);
+}
+
+.wrong {
+  color: var(--ant-color-error-text);
+}
+
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-margin-xxs) var(--ant-margin-lg);
+}
+
+/* At the foot of the window, under the table that scrolls; where the page itself scrolls, it stays
+   at the end of the window over it. */
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin);
+  margin-top: auto;
+  min-height: var(--ant-foot-height);
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  background: var(--ant-color-bg-container);
+}
+
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  margin-inline-start: auto;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+}
+
+/* Batal reads as the way out beside the button, not as a link in passing. */
+.actions a {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+@media screen and (max-width: 1023.98px) {
+  .bar {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+}
+
+/* On paper the bar stays behind. */
+@media print {
+  .bar {
+    display: none;
+  }
+}
+
+/* Where the subject stands, beside the title of a page worked in, as on a document. */
+.chip {
+  display: inline-block;
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  color: var(--ant-color-text);
+}
+
+/* A range whose label is long keeps room beside it for Bulan ini and Bulan lalu. */
+.longRange > * {
+  min-width: calc(2 * var(--ant-filter-date-width) + var(--ant-margin-xxl) * 2);
+}
+
+/* A view of a page that takes what the page leaves it, such as one of two tabs. */
+.view {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+/* The buttons of a view's own bar, at its end. */
+.tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ant-margin-xs);
+  margin-inline-start: auto;
+}
+
+.stripTitle {
+  align-self: center;
+  margin: 0;
+  font-size: var(--ant-font-size-heading-5);
+}
+
+/* How to read the figures, under what heads them. */
+.help {
+  width: 100%;
+  margin: 0;
+}

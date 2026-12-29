@@ -96,7 +96,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     ).toBeInTheDocument();
     const done = within(row('31 Mar 2026'));
     expect(done.getByText('KAS')).toBeInTheDocument();
-    expect(done.getByText('1.000.000,00')).toBeInTheDocument();
+    expect(done.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     expect(done.getByText(text.status.COMPLETED)).toBeInTheDocument();
     expect(done.getByText(admin.name)).toBeInTheDocument();
     expect(done.getByRole('link', { name: text.openLabel('KAS', '31 Mar 2026') })).toHaveAttribute(
@@ -104,7 +104,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
       `/cash-bank/reconciliations/${march.id}`,
     );
     const draft = within(row('30 Apr 2026'));
-    expect(draft.getByText('-250,50')).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '-250,50' })).toBeInTheDocument();
     expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
   });
 

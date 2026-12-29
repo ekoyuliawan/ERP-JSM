@@ -35,7 +35,7 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   };
   // Each with the heading of its last column, which has to be reachable.
   const pages = [
-    ['daftar Rekonsiliasi Bank', '/cash-bank/reconciliations', text.actionsLabel],
+    ['daftar Rekonsiliasi Bank', '/cash-bank/reconciliations', text.completedByLabel],
     [
       'detail Rekonsiliasi Bank',
       `/cash-bank/reconciliations/${reconciliation.id}`,
