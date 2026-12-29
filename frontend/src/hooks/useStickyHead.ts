@@ -38,3 +38,24 @@ export function useStickyHead(stays: boolean) {
   );
   return [ref, height] as const;
 }
+
+/**
+ * Measures the bar that stays at the foot of the page, which grows as its figures wrap: what takes
+ * the focus where the page scrolls under it is scrolled clear of it.
+ */
+export function useStickyFoot() {
+  return useCallback((element: HTMLElement | null) => {
+    const scroller = element?.closest<HTMLElement>(contentSelector);
+    if (element === null || scroller === null || scroller === undefined) {
+      return;
+    }
+    const observer = new ResizeObserver(() => {
+      scroller.style.setProperty('scroll-padding-bottom', `${String(element.offsetHeight)}px`);
+    });
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      scroller.style.removeProperty('scroll-padding-bottom');
+    };
+  }, []);
+}

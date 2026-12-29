@@ -1,11 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import { APBillDeposits } from '../components/APBillDeposits';
+import { APBillDeposits, APBillDepositsToggle } from '../components/APBillDeposits';
 import { BillHeaderFields, chosenVendor, VendorTermAside } from '../components/BillFormParts';
 import { LineText, NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
@@ -15,11 +14,12 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { openedFor } from '../components/openedFor';
-import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/DocumentTotals';
 import type { LineColumn } from '../components/LineGrid';
 import { LineTaxFields } from '../components/LineTaxFields';
 import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
+import { TaxLane, TaxMark } from '../components/TaxLane';
 import { apBillFormApi, useOpenDeposits } from '../hooks/useAPBills';
 import {
   type APBillValues,
@@ -33,11 +33,12 @@ import {
   newAPBillValues,
   totalDeductions,
 } from '../lib/apBillForm';
-import { chosenShare } from '../lib/apBillDeposits';
+import { chosenShare, depositRefusal } from '../lib/apBillDeposits';
 import type { APBill, APBillFormOptions, APBillInput, Currency } from '../lib/api/client';
 import {
   type TaxedForm,
   holdTax,
+  lineTaxes,
   previewTaxes,
   restoreTax,
   restoreTaxes,
@@ -53,7 +54,6 @@ import {
   compareAmounts,
   formatAmount,
   isPositive,
-  parseAmount,
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
@@ -141,6 +141,25 @@ function AmountCell({ form, options, currency, index }: LineCellProps) {
   );
 }
 
+/** A line's taxes, as its Kode Pajak and the chosen Vendor make them, and what the User made. */
+function useLineTaxes({ form, options, saved, currency, index }: LineCellProps) {
+  const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
+  const [vendorId, line] = useWatch({ control: form.control, name: ['vendor_id', lineAt(index)] });
+  const vendor = chosenVendor(options, saved, vendorId);
+  return { ...lineTaxes(line, rules, vendor, currency), line, vendor };
+}
+
+/** Beside the Kode Pajak of a line whose PPN or PPh 23 is not what is worked out. */
+function ChangedTaxMark(props: LineCellProps) {
+  const { differs } = useLineTaxes(props);
+  const no = props.index + 1;
+  const said = [
+    ...(differs.ppn ? [text.ppnDiffersOnLine(no)] : []),
+    ...(differs.pph23 ? [text.pph23DiffersOnLine(no)] : []),
+  ].join('; ');
+  return said === '' ? null : <TaxMark said={said} />;
+}
+
 const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
   first: {
     key: 'account',
@@ -152,37 +171,39 @@ const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
   onTaxCodeChosen: ({ form, index }) => {
     restoreTaxes(taxedLine(form, index));
   },
+  TaxMark: ChangedTaxMark,
 });
 
-/** Under a line with a Kode Pajak: its PPN and PPh 23, and whether the PPN can be credited. */
-function LineTaxes({ form, options, saved, currency, idPrefix, index }: LineCellProps) {
-  const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
-  const [vendorId, line] = useWatch({ control: form.control, name: ['vendor_id', lineAt(index)] });
-  const vendor = chosenVendor(options, saved, vendorId);
-  const rule = rules.get(line.tax_code_id);
-  const computed = rule === undefined ? null : previewTaxes(line, rules, vendor.hasNpwp, currency);
+/** In the lane: a line's PPN and PPh 23, and whether the PPN can be credited. */
+function LineTaxes(props: LineCellProps) {
+  const { form, currency, idPrefix, index } = props;
+  const { computed, bears, line, vendor } = useLineTaxes(props);
+  const bearsSome = bears.ppn || bears.pph23;
+  const none = bearsSome ? text.lineTaxNeedsAmount : text.noLineTax;
   return (
-    <LineTaxFields
-      control={taxControl(form.control)}
-      idPrefix={idPrefix}
-      index={index}
-      values={line}
-      computed={computed}
-      bears={{
-        ppn: vendor.isPkp && rule !== undefined && isPositive(rule.ppnRate),
-        pph23: rule !== undefined && isPositive(rule.pph23Rate),
-      }}
-      isIndividual={vendor.known?.vendor_type === 'INDIVIDUAL'}
-      minorUnit={currency.minor_unit}
-      onRestore={(field) => {
-        restoreTax(taxedLine(form, index), field);
-        form.setFocus(linePath(index, field));
-      }}
-      onType={(field) => {
-        holdTax(taxedLine(form, index), field);
-      }}
-      onRecheck={taxedLine(form, index).recheck}
-    />
+    <TaxLane
+      title={text.taxLane(index + 1)}
+      empty={bearsSome && computed !== null ? undefined : none}
+    >
+      <LineTaxFields
+        control={taxControl(form.control)}
+        idPrefix={idPrefix}
+        index={index}
+        values={line}
+        computed={computed}
+        bears={bears}
+        isIndividual={vendor.known?.vendor_type === 'INDIVIDUAL'}
+        minorUnit={currency.minor_unit}
+        onRestore={(field) => {
+          restoreTax(taxedLine(form, index), field);
+          form.setFocus(linePath(index, field));
+        }}
+        onType={(field) => {
+          holdTax(taxedLine(form, index), field);
+        }}
+        onRecheck={taxedLine(form, index).recheck}
+      />
+    </TaxLane>
   );
 }
 
@@ -300,56 +321,81 @@ function usePreview(
   };
 }
 
-function BillTotals({ form, options, saved, currency }: PartProps) {
+/** What the lines' taxes differ in from what is worked out, said under how the form stands. */
+function taxNotes(differing: readonly { line: number; ppn: boolean; pph23: boolean }[]) {
+  const said = (
+    lines: readonly { line: number }[],
+    one: (line: number) => string,
+    many: (count: number) => string,
+  ) => {
+    const [first, ...rest] = lines;
+    if (first === undefined) {
+      return [];
+    }
+    return [rest.length === 0 ? one(first.line) : many(lines.length)];
+  };
+  return [
+    ...said(
+      differing.filter(({ ppn }) => ppn),
+      text.ppnDiffersOnLine,
+      text.ppnDiffersOnLines,
+    ),
+    ...said(
+      differing.filter(({ pph23 }) => pph23),
+      text.pph23DiffersOnLine,
+      text.pph23DiffersOnLines,
+    ),
+  ];
+}
+
+/** The figures of the bar: what is used, and the Utang ke Vendor they come to. */
+function BillTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
+  const taken = totals.deposits;
+  const deducted = totalDeductions(totals.deductions);
+  const less = (amount: string) => subtractAmounts('0', amount);
+  const used = (amount: string) => compareAmounts(amount, '0') !== 0;
+  // Net of what the deposits already withheld, so every figure after the Total comes off it.
+  const withheld = subtractAmounts(totals.estimatedPph23, taken?.pph23 ?? '0');
   return (
-    <DocumentTotals
-      minorUnit={currency.minor_unit}
-      rows={[
+    <TotalFigure
+      before={[
         { id: 'ap-bill-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
-        { id: 'ap-bill-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-        { id: 'ap-bill-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+        ...(used(totals.totalPpn)
+          ? [{ id: 'ap-bill-total-ppn', label: text.ppnLabel, amount: totals.totalPpn }]
+          : []),
         { id: 'ap-bill-total', label: text.totalLabel, amount: totals.total },
-        {
-          id: 'ap-bill-total-pph23',
-          label: text.totalPph23Label,
-          // Net of what the deposits already withheld, so every row under the Total comes off it.
-          amount: subtractAmounts(totals.estimatedPph23, totals.deposits?.pph23 ?? '0'),
-        },
-        ...totals.deductions.map((deduction, index) => ({
-          id: `ap-bill-deduction-${String(index)}`,
-          label:
-            deduction.description.trim() === ''
-              ? text.deductionNumber(index + 1)
-              : deduction.description,
-          amount: parseAmount(deduction.amount) ?? '0',
-        })),
-        ...(totals.deposits === undefined
-          ? []
-          : [
+        ...(used(withheld)
+          ? [{ id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: less(withheld) }]
+          : []),
+        ...(used(deducted)
+          ? [
+              {
+                id: 'ap-bill-total-deductions',
+                label: text.totalDeductionsLabel,
+                amount: less(deducted),
+              },
+            ]
+          : []),
+        ...(taken !== undefined && used(taken.amount)
+          ? [
               {
                 id: 'ap-bill-total-deposit',
                 label: text.totalDepositLabel,
-                amount: totals.deposits.amount,
+                amount: less(taken.amount),
               },
+            ]
+          : []),
+        ...(taken !== undefined && used(taken.ppn)
+          ? [
               {
                 id: 'ap-bill-total-deposit-ppn',
                 label: text.totalDepositPpnLabel,
-                amount: totals.deposits.ppn,
+                amount: less(taken.ppn),
               },
-            ]),
+            ]
+          : []),
       ]}
-    >
-      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
-    </DocumentTotals>
-  );
-}
-
-/** The Utang ke Vendor, in the bar; the saved bill shows the server's own number. */
-function BillNetPayable({ form, options, saved, currency }: PartProps) {
-  const totals = usePreview(form.control, options, saved, currency);
-  return (
-    <TotalFigure
       id="ap-bill-net-payable"
       label={text.netPayableLabel}
       amount={totals.netPayable}
@@ -358,10 +404,30 @@ function BillNetPayable({ form, options, saved, currency }: PartProps) {
   );
 }
 
-/** A Total that is not above 0, or an Utang ke Vendor below it, is refused by Ajukan. */
+/**
+ * A Total that is not above 0, or an Utang ke Vendor below it, is refused by Ajukan. A tax changed
+ * or a Uang Muka left over is only said.
+ */
 function useBillStanding({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
-  return { blocks: !isPositive(totals.total) || compareAmounts(totals.netPayable, '0') < 0 };
+  const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
+  const [vendorId, lines, deposits, postingDate] = useWatch({
+    control: form.control,
+    name: ['vendor_id', 'lines', 'deposits', 'posting_date'],
+  });
+  const open = useOpenDeposits(vendorId).data;
+  const vendor = chosenVendor(options, saved, vendorId);
+  const differing = lines.map((line, index) => ({
+    line: index + 1,
+    ...lineTaxes(line, rules, vendor, currency).differs,
+  }));
+  const undeducted =
+    deposits.length === 0 &&
+    (open ?? []).some((deposit) => depositRefusal(deposit, postingDate) === undefined);
+  return {
+    blocks: !isPositive(totals.total) || compareAmounts(totals.netPayable, '0') < 0,
+    notes: [...taxNotes(differing), ...(undeducted ? [text.depositsUndeductedShort] : [])],
+  };
 }
 
 const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValues, APBillInput> = {
@@ -387,6 +453,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
   framed: {
     columns: lineColumns,
     Note: LineTaxes,
+    lane: true,
     more: {
       name: 'deductions',
       title: text.deductionsTitle,
@@ -397,10 +464,10 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
       emptyRow: emptyDeduction,
     },
     Section: APBillDeposits,
+    SectionToggle: APBillDepositsToggle,
     Aside: BillAside,
-    Total: BillNetPayable,
+    Total: BillTotal,
   },
-  Totals: BillTotals,
 };
 
 export function NewAPBillPage() {

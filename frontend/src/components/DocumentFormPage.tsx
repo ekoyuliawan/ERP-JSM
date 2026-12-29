@@ -68,7 +68,6 @@ import type { LineActions } from './LineMenu';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
-import { RowsTitle } from './RowsTitle';
 import { SaveErrors } from './SaveErrors';
 import type { CycleDocument } from './SourceDocumentPage';
 import { Loading, Unavailable } from './Unavailable';
@@ -125,10 +124,21 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
   /** What is said under a line of the grid, across its columns; nothing for most lines. */
   Note?: FunctionComponent<DocumentLineProps<Document, Options, Values>>;
-  /** A second grid under the lines, on rows of its own that stay closed while there are none. */
+  /**
+   * Note stands in a lane of its own under the grid, for one line at a time, such as the taxes of
+   * the line being typed in.
+   */
+  lane?: true;
+  /** A second set of rows under the lines, in the same grid, closed while there are none. */
   more?: MoreRows<Document, Options, Values>;
-  /** A part of its own under the grids, e.g. the Uang Muka Vendor a Tagihan Vendor deducts. */
-  Section?: ComponentType<DocumentPartProps<Document, Options, Values>>;
+  /** A part of its own under the grid, e.g. the Uang Muka Vendor a Tagihan Vendor deducts. */
+  Section?: ComponentType<
+    DocumentPartProps<Document, Options, Values> & { isOpen: boolean; onOpen: () => void }
+  >;
+  /** Beside Tambah baris: the button that opens Section, when it starts closed. */
+  SectionToggle?: ComponentType<
+    DocumentPartProps<Document, Options, Values> & { isOpen: boolean; onToggle: () => void }
+  >;
   /**
    * Each line names something no other line may, such as the invoice it settles, so a line is not
    * offered to be copied.
@@ -140,7 +150,7 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
-/** The second grid of a form, e.g. the Baris pengurang of a Tagihan Vendor. */
+/** The second set of rows of a form, e.g. the Baris pengurang of a Tagihan Vendor. */
 export interface MoreRows<Document, Options, Values extends FieldValues> {
   /** The form value the rows are held in, which server errors name too. */
   name: string;
@@ -160,6 +170,8 @@ export interface Standing {
   said?: string;
   /** Keeps the form from being ready. */
   blocks: boolean;
+  /** Said under that, each on its own: what the User may want to look at. */
+  notes?: readonly string[];
 }
 
 /**
@@ -471,6 +483,7 @@ function DocumentForm<
   const focusAddMoreButton = useCallback(() => {
     addMoreButton.current?.focus();
   }, []);
+  const [isSectionOpen, setSectionOpen] = useState(false);
   const serverError = submit.error ?? save.error;
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
@@ -560,10 +573,22 @@ function DocumentForm<
 
   // The columns of the line grid, on a form that has one.
   const gridColumns = emptyLine === undefined ? undefined : framed.columns;
-  const { Aside, Note, Section } = framed;
-  // Something stands under the line grid, so the grid ends where it ends and the sums come last.
+  const { Aside, Note, Section, SectionToggle } = framed;
+  // Something stands under the lines, so they end where they end and the sums come last.
   const gridGoesOn = more !== undefined || Section !== undefined;
   const hasGrid = gridColumns !== undefined;
+  const moreGrid = useMemo(
+    () =>
+      more && {
+        title: more.title,
+        columns: more.columns,
+        ids: edits.moreIds,
+        onRemove: removeMore,
+        onEmptied: focusAddMoreButton,
+        removeLabel: more.removeLabel,
+      },
+    [more, edits.moreIds, removeMore, focusAddMoreButton],
+  );
   const shortcuts = useMemo(
     () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
     [hasGrid, canSubmit],
@@ -765,9 +790,13 @@ function DocumentForm<
               <Header {...parts} />
               {Aside !== undefined && <Aside {...parts} />}
             </div>
-            <div id={workScrollerId} className={styles.work}>
-              {gridColumns !== undefined && (
-                <div data-own-end={gridGoesOn ? true : undefined}>
+            <div className={framed.lane ? styles.area : styles.through}>
+              <div
+                id={workScrollerId}
+                className={styles.work}
+                data-lane={framed.lane ? true : undefined}
+              >
+                {gridColumns !== undefined && (
                   <LineGrid
                     columns={gridColumns}
                     shared={parts}
@@ -776,46 +805,30 @@ function DocumentForm<
                     actions={lineActions}
                     onEmptied={focusAddButton}
                     Note={Note}
+                    lane={framed.lane === true}
+                    more={moreGrid}
+                    ownEnd={gridGoesOn}
                   />
-                </div>
-              )}
-              {more !== undefined && (
-                <div data-more-rows role="group" aria-label={more.title} className={styles.under}>
-                  {edits.moreIds.length > 0 && (
-                    <>
-                      <RowsTitle>{more.title}</RowsTitle>
-                      <LineGrid
-                        label={more.title}
-                        removeLabel={more.removeLabel}
-                        columns={more.columns}
-                        shared={parts}
-                        ids={edits.moreIds}
-                        onRemove={removeMore}
-                        onEmptied={focusAddMoreButton}
-                      />
-                    </>
-                  )}
-                  {editStatus(true)}
-                  <Button
-                    ref={addMoreButton}
-                    type="link"
-                    icon={<PlusIcon aria-hidden />}
-                    onClick={inForm(appendMore)}
-                  >
-                    {more.addLabel}
-                  </Button>
-                </div>
-              )}
-              {Section !== undefined && (
-                <div className={styles.under}>
-                  <Section {...parts} />
-                </div>
-              )}
-              {Totals !== undefined && (
-                <div className={styles.under}>
-                  <Totals {...parts} />
-                </div>
-              )}
+                )}
+                {Section !== undefined && (
+                  <div className={styles.under} data-section>
+                    <Section
+                      {...parts}
+                      isOpen={isSectionOpen}
+                      onOpen={() => {
+                        setSectionOpen(true);
+                      }}
+                    />
+                  </div>
+                )}
+                {Totals !== undefined && (
+                  <div className={styles.under}>
+                    <Totals {...parts} />
+                  </div>
+                )}
+              </div>
+              {/* What the lane says of a line is drawn over this, its height held by it. */}
+              {framed.lane === true && <div className={styles.lanePlace} aria-hidden />}
             </div>
             {(hasGrid || isWrong) && (
               <div className={styles.strip}>
@@ -829,10 +842,30 @@ function DocumentForm<
                     >
                       {text.addLine}
                     </Button>
+                    {more !== undefined && (
+                      <Button
+                        ref={addMoreButton}
+                        type="link"
+                        icon={<PlusIcon aria-hidden />}
+                        onClick={inForm(appendMore)}
+                      >
+                        {more.addLabel}
+                      </Button>
+                    )}
+                    {SectionToggle !== undefined && (
+                      <SectionToggle
+                        {...parts}
+                        isOpen={isSectionOpen}
+                        onToggle={() => {
+                          setSectionOpen((open) => !open);
+                        }}
+                      />
+                    )}
                     <Typography.Text type="secondary">
                       {text.lineCount(edits.lineIds.length)}
                     </Typography.Text>
                     {editStatus(false)}
+                    {more !== undefined && editStatus(true)}
                   </>
                 )}
                 <div className={styles.stripEnd}>
@@ -927,7 +960,7 @@ function DocumentBar<
       errorCount={errorCount}
       submitCount={submitCount}
       total={<Total {...parts} />}
-      standing={{ isReady, said }}
+      standing={{ isReady, said, notes: standing?.notes }}
       hints={hints}
     >
       {actions(isReady)}

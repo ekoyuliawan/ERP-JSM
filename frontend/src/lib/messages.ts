@@ -195,6 +195,7 @@ const vendorBillText = {
   priceInvalid: 'Tulis harga seperti 1.500.000,50',
   tooManyDecimals: (decimals: number) => `Paling banyak ${String(decimals)} desimal`,
   duplicateTitle: 'Vendor ini sudah punya tagihan dengan nomor yang sama',
+  duplicateUnderField: 'Nomor ini juga ada di:',
   duplicateItem: (code: string, status: string) => `${code} (${status})`,
   billedVendorLabel: 'Vendor',
   billedNpwpLabel: 'NPWP',
@@ -205,7 +206,7 @@ const vendorBillText = {
   ...taxInvoiceText,
   taxInvoiceHelp:
     'Salin nomor dan tanggal dari Faktur Pajak Vendor. Mencatat ini tidak menjurnal dan tidak mengubah status tagihan; mencatat lagi mengganti yang sebelumnya.',
-  taxInvoiceFormHelp: 'Boleh dikosongkan dan dicatat sesudah tagihan diposting.',
+  taxInvoiceFormHelp: 'Boleh dicatat belakangan.',
   taxInvoiceMissing: 'Belum diterima',
 };
 
@@ -2020,6 +2021,16 @@ export const messages = {
     noPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan ini.',
     voidPaidTitle: 'Tagihan ini belum bisa dibatalkan',
     taxInvoiceConflict: 'Tagihan Vendor berubah. Muat ulang halaman ini.',
+    taxLane: (line: number) => `Pajak baris ${String(line)}`,
+    noLineTax: 'Tidak ada pajak pada baris ini.',
+    lineTaxNeedsAmount: 'Isi Kuantitas dan Harga satuan untuk menghitung pajaknya.',
+    ppnDiffersOnLine: (line: number) => `PPN baris ${String(line)} berbeda dari hitungan`,
+    ppnDiffersOnLines: (lines: number) => `PPN ${String(lines)} baris berbeda dari hitungan`,
+    pph23DiffersOnLine: (line: number) => `PPh 23 baris ${String(line)} berbeda dari hitungan`,
+    pph23DiffersOnLines: (lines: number) => `PPh 23 ${String(lines)} baris berbeda dari hitungan`,
+    totalDeductionsLabel: 'Pengurang',
+    openDeposits: (available: string) => `Potong uang muka, tersedia ${available}`,
+    depositsUndeductedShort: 'Uang muka Vendor belum dipotong',
     depositsTitle: 'Potong uang muka',
     deductColumnLabel: 'Potong',
     deductDeposit: (number: string) => `Potong ${number}`,

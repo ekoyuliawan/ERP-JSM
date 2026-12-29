@@ -1,4 +1,5 @@
 import { Form, Input } from 'antd';
+import type { ReactNode } from 'react';
 import {
   type Control,
   Controller,
@@ -23,7 +24,7 @@ interface TextFieldProps<
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
   /** Said under the input, whether or not it has an error. */
-  extra?: string | undefined;
+  extra?: ReactNode;
   /**
    * Fields checked again when this one changes: those showing an error of a rule that reads it,
    * which would otherwise stay after the User has put it right.

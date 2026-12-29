@@ -8,6 +8,7 @@ import {
   type ReactNode,
   memo,
   useCallback,
+  useId,
   useMemo,
   useRef,
 } from 'react';
@@ -68,6 +69,25 @@ interface LineGridProps<Shared> {
   removeLabel?: (no: number) => string;
   /** What is said under a line, across its columns; a line with nothing to say gets no room. */
   Note?: FunctionComponent<Shared & { index: number }> | undefined;
+  /**
+   * Note is shown in a place of its own under the lines, for one line at a time: the one last in
+   * use. The place is the nearest positioned box around the grid, its foot.
+   */
+  lane?: boolean;
+  /** A second set of rows under the lines, in the same columns, under a heading of their own. */
+  more?: MoreGridRows<Shared> | undefined;
+  /** Enter past the last isian of the lines adds a line, though the form goes on under them. */
+  ownEnd?: boolean;
+}
+
+export interface MoreGridRows<Shared> {
+  title: string;
+  /** Each stands in the column of the same key; the others stay empty. */
+  columns: readonly LineColumn<Shared & { index: number }>[];
+  ids: readonly string[];
+  onRemove: (index: number) => void;
+  onEmptied: () => void;
+  removeLabel: (no: number) => string;
 }
 
 /**
@@ -84,9 +104,173 @@ export function LineGrid<Shared extends object>({
   actions,
   onEmptied,
   Note,
+  lane = false,
+  more,
+  ownEnd,
   label = text.linesTitle,
   removeLabel = text.removeLine,
 }: LineGridProps<Shared>) {
+  const cells = useCallback(
+    (index: number) =>
+      columns.map(({ key, align, muted, reads, Cell }) => (
+        <td
+          key={key}
+          className={styles.cell}
+          data-align={align}
+          data-muted={muted}
+          data-reads={reads}
+        >
+          <Cell {...shared} index={index} />
+        </td>
+      )),
+    [columns, shared],
+  );
+  const moreColumns = more?.columns;
+  const moreCells = useCallback(
+    (index: number) =>
+      columns.map((column) => {
+        const own = moreColumns?.find(({ key }) => key === column.key);
+        if (own === undefined) {
+          return <td key={column.key} className={styles.dead} />;
+        }
+        const { key, align, Cell } = own;
+        return (
+          <td key={key} className={styles.cell} data-align={align}>
+            <Cell {...shared} index={index} />
+          </td>
+        );
+      }),
+    [columns, moreColumns, shared],
+  );
+  const note = useCallback(
+    (index: number) => (Note === undefined ? null : <Note {...shared} index={index} />),
+    [Note, shared],
+  );
+  const headingId = useId();
+  // Its name across the columns it calls as the lines do, then the names of those it does not.
+  const heading = ({ title, columns: own }: MoreGridRows<Shared>) => {
+    const named = columns.map((column) => {
+      const mine = own.find(({ key }) => key === column.key);
+      return mine === undefined || mine.title === column.title ? undefined : mine;
+    });
+    const first = named.findIndex((column) => column !== undefined);
+    const span = first === -1 ? columns.length + 1 : first;
+    return (
+      <>
+        <td />
+        <th id={headingId} scope="colgroup" colSpan={span}>
+          {title}
+        </th>
+        {first !== -1 &&
+          columns.slice(first).map((column, at) => {
+            const mine = named[first + at];
+            return mine === undefined ? (
+              <td key={column.key} />
+            ) : (
+              <th key={column.key} scope="col" data-align={mine.align}>
+                {mine.title}
+                {mine.required === true && <RequiredMark />}
+              </th>
+            );
+          })}
+        {first !== -1 && <td />}
+      </>
+    );
+  };
+  return (
+    <ConfigProvider theme={useLineGridTheme()} variant="borderless">
+      <InGrid value>
+        <table
+          className={styles.grid}
+          aria-label={label}
+          onFocus={showWhole}
+          // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
+          data-marks-invalid
+          data-lane={lane ? true : undefined}
+        >
+          <colgroup>
+            <col className={styles.numberColumn} />
+            {columns.map(({ key, width, holds }) => (
+              <col
+                key={key}
+                className={holds === undefined ? undefined : heldWidths[holds]}
+                style={width === undefined ? {} : { width }}
+              />
+            ))}
+            <col className={actions === undefined ? styles.removeColumn : styles.menuColumn} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col">{text.lineNumberLabel}</th>
+              {columns.map(({ key, title, required, align, muted }) => (
+                <th key={key} scope="col" data-align={align} data-muted={muted}>
+                  {title}
+                  {required === true && <RequiredMark />}
+                </th>
+              ))}
+              <td />
+            </tr>
+          </thead>
+          <Rows
+            ids={ids}
+            cells={cells}
+            note={Note === undefined ? undefined : note}
+            noteSpan={columns.length + 1}
+            removeLabel={removeLabel}
+            onRemove={onRemove}
+            onEmptied={onEmptied}
+            actions={actions}
+            lane={lane}
+            ownEnd={ownEnd}
+          />
+          {more !== undefined && more.ids.length > 0 && (
+            <Rows
+              ids={more.ids}
+              cells={moreCells}
+              note={undefined}
+              noteSpan={columns.length + 1}
+              removeLabel={more.removeLabel}
+              onRemove={more.onRemove}
+              onEmptied={more.onEmptied}
+              actions={undefined}
+              heading={{ id: headingId, cells: heading(more) }}
+            />
+          )}
+        </table>
+      </InGrid>
+    </ConfigProvider>
+  );
+}
+
+interface RowsProps {
+  ids: readonly string[];
+  cells: (index: number) => ReactNode;
+  note: ((index: number) => ReactNode) | undefined;
+  noteSpan: number;
+  removeLabel: (no: number) => string;
+  onRemove: (index: number) => void;
+  onEmptied: () => void;
+  actions: LineActions | undefined;
+  lane?: boolean;
+  ownEnd?: boolean | undefined;
+  /** For the rows of a second set: the cells of the row above them, and the id that names them. */
+  heading?: { id: string; cells: ReactNode };
+}
+
+/** One set of rows of the grid, with the keys that move between them and remove them. */
+function Rows({
+  ids,
+  cells,
+  note,
+  noteSpan,
+  removeLabel,
+  onRemove,
+  onEmptied,
+  actions,
+  lane = false,
+  ownEnd,
+  heading,
+}: RowsProps) {
   const body = useRef<HTMLTableSectionElement>(null);
   // The rows of the lines, not the notes under them.
   const lineRows = useCallback(
@@ -147,7 +331,7 @@ export function LineGrid<Shared extends object>({
       },
     [actions, focusCell, lineRows],
   );
-  const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
     const { target, key } = event;
     if (key === 'F10' && event.shiftKey && target instanceof Element) {
       const menu = target.closest('tr[data-line]')?.querySelector<HTMLElement>('[data-menu]');
@@ -192,77 +376,47 @@ export function LineGrid<Shared extends object>({
       focusCell(Math.min(index, left - 1), cell.cellIndex);
     }
   };
-  const cells = useCallback(
-    (index: number) =>
-      columns.map(({ key, align, muted, reads, Cell }) => (
-        <td
-          key={key}
-          className={styles.cell}
-          data-align={align}
-          data-muted={muted}
-          data-reads={reads}
-        >
-          <Cell {...shared} index={index} />
-        </td>
-      )),
-    [columns, shared],
-  );
-  const note = useCallback(
-    (index: number) => (Note === undefined ? null : <Note {...shared} index={index} />),
-    [Note, shared],
-  );
+  // The line whose isian, or whose note's, took the focus is the one the lane shows.
+  const onFocus = (event: FocusEvent<HTMLTableSectionElement>) => {
+    const row = event.target.closest('tr');
+    const isNote = row?.dataset.note !== undefined;
+    const line = isNote ? row.previousElementSibling : row;
+    if (!(line instanceof HTMLTableRowElement) || line.dataset.line === undefined) {
+      return;
+    }
+    for (const each of lineRows()) {
+      delete each.dataset.active;
+    }
+    line.dataset.active = '';
+    if (isNote) {
+      line.scrollIntoView({ block: 'nearest' });
+    }
+  };
   return (
-    <ConfigProvider theme={useLineGridTheme()} variant="borderless">
-      <InGrid value>
-        <table
-          className={styles.grid}
-          aria-label={label}
-          onKeyDownCapture={onKeyDown}
-          onFocus={showWhole}
-          // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
-          data-marks-invalid
-        >
-          <colgroup>
-            <col className={styles.numberColumn} />
-            {columns.map(({ key, width, holds }) => (
-              <col
-                key={key}
-                className={holds === undefined ? undefined : heldWidths[holds]}
-                style={width === undefined ? {} : { width }}
-              />
-            ))}
-            <col className={actions === undefined ? styles.removeColumn : styles.menuColumn} />
-          </colgroup>
-          <thead>
-            <tr>
-              <th scope="col">{text.lineNumberLabel}</th>
-              {columns.map(({ key, title, required, align, muted }) => (
-                <th key={key} scope="col" data-align={align} data-muted={muted}>
-                  {title}
-                  {required === true && <RequiredMark />}
-                </th>
-              ))}
-              <td />
-            </tr>
-          </thead>
-          <tbody ref={body}>
-            {ids.map((id, index) => (
-              <Row
-                key={id}
-                index={index}
-                cells={cells}
-                note={Note === undefined ? undefined : note}
-                removeLabel={removeLabel}
-                noteSpan={columns.length + 1}
-                onRemove={remove}
-                actions={menuActions}
-                isLast={index === ids.length - 1}
-              />
-            ))}
-          </tbody>
-        </table>
-      </InGrid>
-    </ConfigProvider>
+    <tbody
+      ref={body}
+      onKeyDownCapture={onKeyDown}
+      {...(lane && { onFocus })}
+      {...(heading !== undefined && { 'aria-labelledby': heading.id })}
+      data-own-end={ownEnd === true ? true : undefined}
+      data-more-rows={heading === undefined ? undefined : true}
+    >
+      {heading !== undefined && <tr className={styles.heading}>{heading.cells}</tr>}
+      {ids.map((id, index) => (
+        <Row
+          key={id}
+          index={index}
+          cells={cells}
+          note={note}
+          removeLabel={removeLabel}
+          noteSpan={noteSpan}
+          lane={lane}
+          onRemove={remove}
+          actions={menuActions}
+          isLast={index === ids.length - 1}
+        />
+      ))}
+    </tbody>
   );
 }
 
@@ -286,6 +440,7 @@ interface RowProps {
   note: ((index: number) => ReactNode) | undefined;
   /** How many columns a note runs across. */
   noteSpan: number;
+  lane: boolean;
   onRemove: (index: number) => void;
   removeLabel: (no: number) => string;
   actions: LineActions | undefined;
@@ -297,6 +452,7 @@ const Row = memo(function Row({
   cells,
   note,
   noteSpan,
+  lane,
   onRemove,
   removeLabel,
   actions,
@@ -340,7 +496,7 @@ const Row = memo(function Row({
       <tr className={styles.note} role="none" data-note={index}>
         <td role="none" />
         <td role="none" colSpan={noteSpan}>
-          {note(index)}
+          {lane ? <div className={styles.lane}>{note(index)}</div> : note(index)}
         </td>
       </tr>
     </>
