@@ -1,27 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { createContext, useContext, useMemo, useState } from 'react';
-import { type Control, useWatch } from 'react-hook-form';
+import { Button, Typography } from 'antd';
+import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
+import { openDocumentColumns } from '../components/openDocumentColumns';
+import { ColumnSum } from '../components/ColumnSum';
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
+  type PickPartProps,
 } from '../components/DocumentFormPage';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/DocumentTotals';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
-import type { LineColumn } from '../components/LineGrid';
 import { LineWarnings } from '../components/LineWarnings';
 import { LoadFailed } from '../components/LoadFailed';
-import { LoadLines } from '../components/LoadLines';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { PickAmount } from '../components/PickAmount';
+import { type PickColumn, PickGrid } from '../components/PickGrid';
+import { PickSearch } from '../components/PickSearch';
+import { ReadValue } from '../components/ReadValue';
 import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
@@ -30,8 +35,10 @@ import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useFollowingCash } from '../hooks/useFollowingCash';
+import { usePickRows } from '../hooks/usePickRows';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
+  Currency,
   CustomerDeposit,
   CustomerPayment,
   CustomerPaymentFormOptions,
@@ -60,6 +67,9 @@ import {
   leftAfterDeductions,
   linesForOpenInvoices,
   newCustomerPaymentValues,
+  pickedLine,
+  settledOf,
+  settledTotal,
   withheldOf,
   withheldTotal,
 } from '../lib/customerPaymentForm';
@@ -72,7 +82,9 @@ import {
   isPositive,
   parseAmount,
   subtractAmounts,
+  sumAmounts,
 } from '../lib/money';
+import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   customerDeposits,
   customerPayments,
@@ -84,6 +96,9 @@ import {
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
 const newRoute = getRouteApi('/shell/sales/customer-payments/new');
+
+/** A longer list than this is searched rather than looked through. */
+const searchFrom = 10;
 
 type PartProps = DocumentPartProps<
   CustomerPayment,
@@ -129,38 +144,6 @@ function FollowingCash({ form, currency }: PartProps) {
     stop,
   );
   return null;
-}
-
-/** Fills the lines with the invoices the Pelanggan has open on the date, in due-date order. */
-function LoadOpenInvoices({ form, currency, onLinesReplaced }: PartProps) {
-  const { control, getValues } = form;
-  const customerId = useWatch({ control, name: 'customer_id' });
-  const date = useWatch({ control, name: 'document_date' });
-  const open = useOpenInvoices(customerId, date);
-  return (
-    <LoadLines
-      helpId="customer-payment-load-help"
-      label={text.loadOpenInvoices}
-      help={customerId === '' || !isDate(date) ? text.chooseCustomerAndDate : undefined}
-      query={open}
-      failedText={text.openInvoicesFailed}
-      emptyText={text.noOpenInvoices}
-      onLoad={(invoices) => {
-        const lines = linesForOpenInvoices(
-          invoices,
-          getValues('cash_received'),
-          currency.minor_unit,
-        );
-        fillValue(form, 'lines', lines);
-        onLinesReplaced();
-        if (parseAmount(getValues('cash_received')) === null) {
-          fillValue(form, 'cash_received', formatAmount(allocatedCash(lines), currency.minor_unit));
-        }
-      }}
-    >
-      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp, text.loadOpenInvoicesHelp]} />
-    </LoadLines>
-  );
 }
 
 function DocumentHeader(props: PartProps) {
@@ -218,153 +201,231 @@ function DocumentHeader(props: PartProps) {
           }
         />
       </HeaderFields>
-      <LoadOpenInvoices {...props} />
       <FollowingCash {...props} />
     </>
   );
 }
 
-type LineCellProps = DocumentLineProps<
-  CustomerPayment,
-  CustomerPaymentFormOptions,
-  CustomerPaymentValues
->;
+type PickProps = PickPartProps<CustomerPayment, CustomerPaymentFormOptions, CustomerPaymentValues>;
 
-/**
- * A line beside the invoice it settles, as the list of the date filled in has it: what the row
- * holds is what is saved, so nothing read from the list is kept in it. Unknown while the invoice
- * is not among the open ones on this date, or the list is not in.
- */
-function useLineInvoice({ form, index }: LineCellProps) {
-  const { control } = form;
-  const customerId = useWatch({ control, name: 'customer_id' });
-  const date = useWatch({ control, name: 'document_date' });
-  const line = useWatch({ control, name: lineAt(index) });
-  const open = useOpenInvoices(customerId, date);
-  return { line, open, invoice: open.data?.find(({ id }) => id === line.invoice_id) };
+type Line = CustomerPaymentValues['lines'][number];
+
+/** An invoice open on the date, as a row of the form lists it. */
+interface InvoiceCandidate extends Pickable {
+  invoice: OpenInvoice;
 }
 
-/** The invoice of a line: chosen among those still open, then shown by its number. */
-function InvoiceCell(props: LineCellProps) {
-  const { form, currency, idPrefix, index } = props;
-  const { control, setValue } = form;
-  const { line, open } = useLineInvoice(props);
-  const due = line.due_date === '' ? '' : `, ${text.dueDateLabel} ${formatDate(line.due_date)}`;
-  const taken = new Set(
-    useWatch({
-      control,
-      name: 'lines',
-      compute: (lines: CustomerPaymentValues['lines']) => lines.map(({ invoice_id }) => invoice_id),
-    }),
+type InvoiceRow = PickRow<InvoiceCandidate, Pickable>;
+
+/** The invoices open on the date filled in, in the order of the rows: the oldest due date first. */
+function useInvoiceCandidates(control: Control<CustomerPaymentValues>) {
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const open = useOpenInvoices(customerId, date);
+  const candidates = useMemo(
+    () =>
+      (open.data ?? []).map((invoice) => ({
+        id: invoice.id,
+        order: invoice.due_date,
+        invoice,
+      })),
+    [open.data],
   );
+  return { open, candidates, isAsked: customerId !== '' && isDate(date) };
+}
+
+/** Names a line as its row does. */
+function invoiceName(line: object): string {
+  return 'number' in line && typeof line.number === 'string' ? line.number : '';
+}
+
+interface CellShared {
+  form: UseFormReturn<CustomerPaymentValues>;
+  currency: Currency;
+  idPrefix: string;
+  /** Whether the list is in: without it there is no sum of it. */
+  isListed: boolean;
+  candidates: readonly InvoiceCandidate[];
+  /** Checks a row with what was typed in it. */
+  start: (row: InvoiceRow, typed: Partial<Line>) => void;
+}
+
+type CellProps = CellShared & { row: InvoiceRow; no: number };
+
+/** The line of a checked row. */
+function useLine(control: Control<CustomerPaymentValues>, index: number) {
+  return useWatch({ control, name: lineAt(index) });
+}
+
+function invoiceDetails(kind: Line['invoice_kind'], dueDate: string): string {
+  const due = dueDate === '' ? '' : `, ${text.dueDateLabel} ${formatDate(dueDate)}`;
+  return `${text.invoiceKind[kind]}${due}`;
+}
+
+function InvoiceNameOf({
+  no,
+  idPrefix,
+  number,
+  kind,
+  dueDate,
+  control,
+  name,
+}: {
+  no: number;
+  idPrefix: string;
+  number: string;
+  kind: Line['invoice_kind'];
+  dueDate: string;
+  control: Control<CustomerPaymentValues>;
+  name: `lines.${number}.invoice_id` | undefined;
+}) {
+  const details = invoiceDetails(kind, dueDate);
+  const due = details.slice(text.invoiceKind[kind].length);
   return (
     <LineDocumentCell
       control={control}
-      name={linePath(index, 'invoice_id')}
+      name={name}
       idPrefix={idPrefix}
       label={text.invoiceLabel}
-      line={index + 1}
-      placeholder={text.chooseInvoice}
-      options={() =>
-        (open.data ?? []).map((invoice) => ({
-          value: invoice.id,
-          label: text.openInvoiceOption(
-            invoice.number,
-            text.invoiceKind[invoice.kind],
-            formatAmount(invoice.outstanding, currency.minor_unit),
-          ),
-        }))
-      }
-      taken={taken}
-      onChoose={(id) => {
-        const chosen = open.data?.find((invoice) => invoice.id === id);
-        if (chosen !== undefined) {
-          const made = chosenLine(chosen, currency.minor_unit);
-          setValue(linePath(index, 'invoice_kind'), made.invoice_kind);
-          setValue(linePath(index, 'number'), made.number);
-          setValue(linePath(index, 'due_date'), made.due_date);
-          fillValue(form, linePath(index, 'discount'), made.discount);
-          fillValue(form, linePath(index, 'pph23_withheld'), made.pph23_withheld);
-        }
-      }}
-      shown={line.number}
-      title={`${line.number} (${text.invoiceKind[line.invoice_kind]})${due}`}
-      details={{
-        id: `${idPrefix}-invoice-${String(index)}-details`,
-        text: `${text.invoiceKind[line.invoice_kind]}${due}`,
-      }}
+      line={no}
+      shown={number}
+      title={`${number} (${text.invoiceKind[kind]})${due}`}
+      details={{ id: `${idPrefix}-invoice-${String(no)}-details`, text: details }}
     />
   );
 }
 
-function OutstandingCell(props: LineCellProps) {
-  const { invoice } = useLineInvoice(props);
+function PickedInvoiceName({ form, idPrefix, no, index }: CellProps & { index: number }) {
+  const line = useLine(form.control, index);
+  return (
+    <InvoiceNameOf
+      no={no}
+      idPrefix={idPrefix}
+      number={line.number}
+      kind={line.invoice_kind}
+      dueDate={line.due_date}
+      control={form.control}
+      name={linePath(index, 'invoice_id')}
+    />
+  );
+}
+
+function InvoiceNameCell(props: CellProps) {
+  const { row, no, idPrefix, form } = props;
+  if (row.line !== undefined) {
+    return <PickedInvoiceName {...props} index={row.line} />;
+  }
+  const invoice = row.candidate?.invoice;
+  return invoice === undefined ? null : (
+    <InvoiceNameOf
+      no={no}
+      idPrefix={idPrefix}
+      number={invoice.number}
+      kind={invoice.kind}
+      dueDate={invoice.due_date}
+      control={form.control}
+      name={undefined}
+    />
+  );
+}
+
+function DueDateCell({ row }: CellProps) {
+  const due = row.candidate?.invoice.due_date ?? row.held?.order ?? '';
+  return due === '' ? null : formatDate(due);
+}
+
+function OutstandingCell({ row, no, currency }: CellProps) {
   return (
     <LineAmount
       label={text.outstandingLabel}
-      line={props.index + 1}
-      amount={invoice?.outstanding}
-      currency={props.currency}
+      line={no}
+      amount={row.candidate?.invoice.outstanding}
+      currency={currency}
     />
   );
 }
 
-/** One of the amounts typed on a line. */
+/** One of the amounts typed on a row. */
 function AmountCell({
   form,
   currency,
   idPrefix,
-  index,
+  row,
+  no,
+  start,
   name,
   label,
   required = false,
-}: LineCellProps & {
+}: CellProps & {
   name: 'cash' | 'discount' | 'pph23_withheld' | 'credit_used';
   label: string;
   required?: boolean;
 }) {
   const { stop } = useContext(CashFollows);
   return (
-    <NumberInput
+    <PickAmount
       control={form.control}
       idPrefix={idPrefix}
-      name={linePath(index, name)}
+      name={row.line === undefined ? undefined : linePath(row.line, name)}
       label={label}
-      line={index + 1}
+      no={no}
       required={required}
-      width="100%"
-      format={(amount) => formatAmount(amount, currency.minor_unit)}
-      // An empty potongan counts as none; its column is too narrow to repeat its name.
-      {...(name === 'cash' ? { onTyped: stop } : { placeholder: '0' })}
+      minorUnit={currency.minor_unit}
+      onStart={(typed) => {
+        start(row, { [name]: typed });
+      }}
+      onTyped={name === 'cash' ? stop : undefined}
     />
   );
 }
 
 /** What `line` leaves of its invoice; less than 0 when it settles more, which Ajukan refuses. */
-function remainingOf(invoice: OpenInvoice, line: CustomerPaymentValues['lines'][number]) {
+function remainingOf(invoice: OpenInvoice, line: Line) {
   return subtractAmounts(
     leftAfterDeductions(invoice.outstanding, line),
     parseAmount(line.cash) ?? '0',
   );
 }
 
-function RemainingCell(props: LineCellProps) {
-  const { line, invoice } = useLineInvoice(props);
+function PickedRemaining({ form, currency, row, no, index }: CellProps & { index: number }) {
+  const line = useLine(form.control, index);
+  const invoice = row.candidate?.invoice;
   return (
     <RemainingFigure
       label={text.remainingAfterLabel}
-      line={props.index + 1}
+      line={no}
       remaining={invoice && remainingOf(invoice, line)}
-      currency={props.currency}
+      currency={currency}
     />
   );
 }
 
+/** A row not checked keeps all that is left of its invoice. */
+function RemainingCell(props: CellProps) {
+  const { row, no, currency } = props;
+  return row.line === undefined ? (
+    <RemainingFigure
+      label={text.remainingAfterLabel}
+      line={no}
+      remaining={row.candidate?.invoice.outstanding}
+      currency={currency}
+    />
+  ) : (
+    <PickedRemaining {...props} index={row.line} />
+  );
+}
+
 /** A figure of a row that differs from what was expected of it: told, never refused. */
-function CustomerLineWarnings(props: LineCellProps) {
-  const { line, invoice } = useLineInvoice(props);
-  const format = (amount: string) => formatAmount(amount, props.currency.minor_unit);
-  // What loading the invoice on this date would fill in.
+function CustomerLineWarnings({
+  form,
+  currency,
+  row,
+  index,
+}: CellShared & { row: InvoiceRow; index: number }) {
+  const line = useLine(form.control, index);
+  const invoice = row.candidate?.invoice;
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  // What checking the invoice on this date would fill in.
   const termDiscount = invoice && expectedDeductions(invoice).discount;
   return (
     <LineWarnings
@@ -380,107 +441,218 @@ function CustomerLineWarnings(props: LineCellProps) {
   );
 }
 
-const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'invoice', title: text.invoiceLabel, required: true, Cell: InvoiceCell },
-  {
-    key: 'outstanding',
-    title: text.outstandingLabel,
-    align: 'end',
-    holds: 'figure',
-    reads: true,
-    Cell: OutstandingCell,
-  },
-  {
-    key: 'cash',
-    title: text.cashLabel,
-    required: true,
-    align: 'end',
-    holds: 'figure',
-    Cell: (props) => <AmountCell {...props} name="cash" label={text.cashLabel} required />,
-  },
-  {
-    key: 'discount',
-    title: text.discountLabel,
-    align: 'end',
-    holds: 'deduction',
-    Cell: (props) => <AmountCell {...props} name="discount" label={text.discountLabel} />,
-  },
-  {
-    key: 'pph23',
-    title: text.pph23Label,
-    align: 'end',
-    holds: 'deduction',
-    Cell: (props) => <AmountCell {...props} name="pph23_withheld" label={text.pph23Label} />,
-  },
-  {
-    key: 'credit-used',
-    title: text.creditUsedLabel,
-    align: 'end',
-    holds: 'deduction',
-    Cell: (props) => <AmountCell {...props} name="credit_used" label={text.creditUsedLabel} />,
-  },
+function useLines(control: Control<CustomerPaymentValues>) {
+  return useWatch({ control, name: 'lines' });
+}
+
+function outstandingTotal(candidates: readonly InvoiceCandidate[]): string {
+  return sumAmounts(candidates.map(({ invoice }) => invoice.outstanding));
+}
+
+/** The sum of one of the amounts typed on the rows. */
+function TypedSum({
+  form,
+  currency,
+  label,
+  total,
+}: CellShared & { label: string; total: (lines: readonly Line[]) => string }) {
+  return <ColumnSum label={label} amount={total(useLines(form.control))} currency={currency} />;
+}
+
+function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
+  const lines = useLines(form.control);
+  // Of the invoices open on the date: a row not checked keeps all of its own.
+  const settled = sumAmounts(
+    lines.filter(({ invoice_id }) => candidates.some(({ id }) => id === invoice_id)).map(settledOf),
+  );
+  return !isListed ? null : (
+    <ColumnSum
+      label={text.remainingTotalLabel}
+      amount={subtractAmounts(outstandingTotal(candidates), settled)}
+      currency={currency}
+    />
+  );
+}
+
+/** A column of amounts typed on the rows, with their sum under it. */
+function typedColumn(
+  name: 'cash' | 'discount' | 'pph23_withheld' | 'credit_used',
+  title: string,
+  sumLabel: string,
+  total: (lines: readonly Line[]) => string,
+  required = false,
+): PickColumn<CellShared, InvoiceRow> {
+  return {
+    key: name,
+    title,
+    holds: 'amount',
+    Cell: (props) => <AmountCell {...props} name={name} label={title} required={required} />,
+    Foot: (props) => <TypedSum {...props} label={sumLabel} total={total} />,
+  };
+}
+
+const invoiceColumns: readonly PickColumn<CellShared, InvoiceRow>[] = [
+  ...openDocumentColumns<InvoiceCandidate, CellShared, InvoiceRow>({
+    name: { title: text.invoiceLabel, Cell: InvoiceNameCell, count: text.openCount },
+    due: { title: text.dueDateLabel, Cell: DueDateCell },
+    outstanding: {
+      title: text.outstandingLabel,
+      Cell: OutstandingCell,
+      sumLabel: text.outstandingTotalLabel,
+      total: outstandingTotal,
+    },
+  }),
+  typedColumn('discount', text.discountLabel, text.discountTotalLabel, discountTotal),
+  typedColumn('pph23_withheld', text.pph23Label, text.pph23TotalLabel, withheldTotal),
+  typedColumn('credit_used', text.creditUsedLabel, text.creditUsedTotalLabel, creditUsedTotal),
+  typedColumn('cash', text.cashLabel, text.allocatedLabel, allocatedCash, true),
   {
     key: 'remaining',
     title: text.remainingAfterLabel,
-    align: 'end',
-    holds: 'figure',
+    holds: 'amount',
     reads: true,
     Cell: RemainingCell,
+    Foot: RemainingSum,
   },
 ];
 
-interface TotalProps {
-  control: Control<CustomerPaymentValues>;
-  minorUnit: number;
+/** What stands in the table while there is no row: the strip says a list that came empty. */
+function NoInvoices({ isAsked, isFetching }: { isAsked: boolean; isFetching: boolean }) {
+  if (!isAsked) {
+    return text.chooseCustomerAndDate;
+  }
+  return isFetching ? text.loadingOpenInvoices : null;
+}
+
+/** What the rows need of a line: which invoice it settles, and where it sorts. */
+function heldInvoice({ invoice_id, due_date }: Line): Pickable {
+  return { id: invoice_id, order: due_date };
+}
+
+function heldInvoices(lines: readonly Line[]): Pickable[] {
+  return lines.map(heldInvoice);
+}
+
+/** Every invoice the Pelanggan has open on the date, checked where the payment settles it. */
+function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
+  const { control, getValues } = form;
+  const { open, candidates, isAsked } = useInvoiceCandidates(control);
+  // Drawn again when what the rows are made of changes. Read from the form itself, which is ahead
+  // of this subscription just after a row is checked, when its isian has to be there already.
+  useWatch({ control, name: 'lines', compute: heldInvoices });
+  const { rows, start, pick, unpick, pickAll, unpickAll } = usePickRows({
+    candidates,
+    lines: useCallback(() => getValues('lines'), [getValues]),
+    held: heldInvoice,
+    started: useCallback(
+      ({ invoice }: InvoiceCandidate) => chosenLine(invoice, currency.minor_unit),
+      [currency.minor_unit],
+    ),
+    checked: useCallback(
+      ({ invoice }: InvoiceCandidate) => pickedLine(invoice, currency.minor_unit),
+      [currency.minor_unit],
+    ),
+    picks,
+  });
+  const isListed = open.data !== undefined;
+  const shared = useMemo(
+    () => ({ form, currency, idPrefix, isListed, candidates, start }),
+    [form, currency, idPrefix, isListed, candidates, start],
+  );
+  const note = useCallback(
+    (row: InvoiceRow, index: number) => (
+      <CustomerLineWarnings {...shared} row={row} index={index} />
+    ),
+    [shared],
+  );
+  const nameOf = (row: InvoiceRow) =>
+    row.candidate?.invoice.number ?? getValues(linePath(row.line ?? 0, 'number'));
+  // A short list has no search box, so what was typed for another list hides none of its rows.
+  const sought = candidates.length > searchFrom ? search : '';
+  return (
+    <PickGrid
+      columns={invoiceColumns}
+      shared={shared}
+      rows={rows}
+      largest={formatAmount(outstandingTotal(candidates), currency.minor_unit)}
+      isFound={(row) =>
+        row.candidate !== undefined &&
+        isSought(
+          `${row.candidate.invoice.number} ${text.invoiceKind[row.candidate.invoice.kind]}`,
+          sought,
+        )
+      }
+      canPick={(row) => row.candidate !== undefined}
+      pickLabel={(row) => text.pickLabel(nameOf(row))}
+      allLabel={text.pickAllLabel}
+      onPick={pick}
+      onPickAll={pickAll}
+      onUnpick={unpick}
+      onUnpickAll={unpickAll}
+      note={note}
+      empty={<NoInvoices isAsked={isAsked} isFetching={open.isFetching} />}
+    />
+  );
 }
 
 /**
- * What the rows typed so far add up to against the Tunai received: Ajukan needs the Tunai received
- * to reach the Tunai of the rows, and what it exceeds them by is the Lebih bayar, which becomes
- * Kredit Pelanggan. The Kredit Pelanggan the Pelanggan has available is shown beside the Kredit
- * dipakai, which may not exceed it.
+ * Under the table: what fills it from the oldest, its search, what the Pelanggan has as credit,
+ * and what is wrong with the figures.
  */
-function PreviewTotals({ control, minorUnit }: TotalProps) {
-  const lines = useWatch({ control, name: 'lines' });
+function InvoiceStrip({ form, currency, picks, search, onSearch }: PickProps) {
+  const { control, getValues } = form;
+  const { open, candidates } = useInvoiceCandidates(control);
+  const lines = useLines(control);
   const received = useWatch({ control, name: 'cash_received' });
   const customerId = useWatch({ control, name: 'customer_id' });
   const date = useWatch({ control, name: 'document_date' });
   const credit = useCustomerCredit(customerId, date);
   // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
+  const openFailure = useLoadFailure(open);
   const creditFailure = useLoadFailure(credit);
-  const allocated = allocatedCash(lines);
   const difference = cashDifference(received, lines);
-  const overpayment = isPositive(difference) ? difference : '0';
   const creditUsed = creditUsedTotal(lines);
   const available = credit.data?.available;
-  const format = (amount: string) => formatAmount(amount, minorUnit);
-  const rows = [
-    { id: 'customer-payment-allocated', label: text.allocatedLabel, amount: allocated },
-    {
-      id: 'customer-payment-discount',
-      label: text.discountTotalLabel,
-      amount: discountTotal(lines),
-    },
-    { id: 'customer-payment-pph23', label: text.pph23TotalLabel, amount: withheldTotal(lines) },
-    { id: 'customer-payment-credit-used', label: text.creditUsedTotalLabel, amount: creditUsed },
-    { id: 'customer-payment-difference', label: text.differenceLabel, amount: difference },
-    { id: 'customer-payment-overpayment', label: text.overpaymentLabel, amount: overpayment },
-    ...(available === undefined
-      ? []
-      : [
-          {
-            id: 'customer-payment-credit-available',
-            label: text.creditAvailableLabel,
-            amount: available,
-          },
-        ]),
-  ];
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  // Fills the rows the Tunai diterima reaches, the oldest due date first.
+  const fill = () => {
+    if (open.data === undefined) {
+      return;
+    }
+    const filled = linesForOpenInvoices(open.data, getValues('cash_received'), currency.minor_unit);
+    picks.replace(filled);
+    if (parseAmount(getValues('cash_received')) === null) {
+      fillValue(form, 'cash_received', format(allocatedCash(filled)));
+    }
+  };
   return (
-    <DocumentTotals rows={rows} minorUnit={minorUnit}>
+    <>
+      <Button type="link" disabled={open.data === undefined || open.isFetching} onClick={fill}>
+        {text.fillFromOldest}
+      </Button>
+      {candidates.length > searchFrom && (
+        <PickSearch label={text.searchLabel} value={search} onChange={onSearch} />
+      )}
+      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp, text.fillFromOldestHelp]} />
+      {openFailure === null && open.data?.length === 0 && (
+        <Typography.Text type="warning" role="status">
+          {text.noOpenInvoices}
+        </Typography.Text>
+      )}
+      {openFailure !== null && <LoadFailed message={text.openInvoicesFailed} retry={[open]} />}
       {creditFailure !== null && <LoadFailed message={text.creditFailed} retry={[credit]} />}
+      {available !== undefined && (
+        <Typography.Text>
+          {text.creditAvailableLabel}{' '}
+          <ReadValue aria-label={text.creditAvailableLabel}>{format(available)}</ReadValue>
+          {isPositive(available) && compareAmounts(creditUsed, available) === 0
+            ? `, ${text.creditAllUsed}`
+            : ''}
+        </Typography.Text>
+      )}
       <SettledWarning
         type="warning"
-        message={isPositive(overpayment) ? text.overpaymentWarning(format(overpayment)) : null}
+        message={isPositive(difference) ? text.overpaymentWarning(format(difference)) : null}
       />
       <SettledWarning
         type="danger"
@@ -498,28 +670,43 @@ function PreviewTotals({ control, minorUnit }: TotalProps) {
             : null
         }
       />
-    </DocumentTotals>
+    </>
   );
 }
 
-function DocumentSummary({ form, currency }: PartProps) {
-  return <PreviewTotals control={form.control} minorUnit={currency.minor_unit} />;
-}
-
-/** The Tunai diterima as the Total in the bar, as the payment's page leads with it. */
+/**
+ * The Lebih bayar as the Total in the bar, beside the Tunai diterima it comes from and what the
+ * checked rows settle.
+ */
 function DocumentTotal({ form, currency }: PartProps) {
-  const received = useWatch({ control: form.control, name: 'cash_received' });
+  const [received, lines] = useWatch({ control: form.control, name: ['cash_received', 'lines'] });
+  const difference = cashDifference(received, lines);
   return (
     <TotalFigure
-      id="customer-payment-total"
-      label={text.cashReceivedLabel}
-      amount={parseAmount(received) ?? '0'}
+      before={[
+        {
+          id: 'customer-payment-received',
+          label: text.cashReceivedLabel,
+          amount: parseAmount(received) ?? '0',
+        },
+        {
+          id: 'customer-payment-settled',
+          label: text.settledTotalLabel,
+          amount: settledTotal(lines),
+        },
+      ]}
+      id="customer-payment-overpayment"
+      label={text.overpaymentLabel}
+      amount={isPositive(difference) ? difference : '0'}
       minorUnit={currency.minor_unit}
     />
   );
 }
 
-/** Refused by Ajukan, and said in red under the lines or in the Sisa of a line. */
+/**
+ * Refused by Ajukan, and said in red under the table or in the Sisa of a row. What it does not
+ * refuse is what the payment does: whether the Tunai are all on rows, and how many it pays off.
+ */
 function usePaymentStanding({ form }: PartProps) {
   const { control } = form;
   const [customerId, date, received, lines] = useWatch({
@@ -528,14 +715,22 @@ function usePaymentStanding({ form }: PartProps) {
   });
   const available = useCustomerCredit(customerId, date).data?.available;
   const open = useOpenInvoices(customerId, date).data;
+  const remaining = lines.flatMap((line) => {
+    const invoice = open?.find(({ id }) => id === line.invoice_id);
+    return invoice === undefined ? [] : [remainingOf(invoice, line)];
+  });
+  const difference = cashDifference(received, lines);
+  const blocks =
+    compareAmounts(difference, '0') < 0 ||
+    (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
+    remaining.some((left) => compareAmounts(left, '0') < 0);
+  const allAllocated =
+    !blocks && lines.length > 0 && parseAmount(received) !== null && !isPositive(difference);
+  const paidOff = remaining.filter((left) => compareAmounts(left, '0') === 0).length;
   return {
-    blocks:
-      compareAmounts(cashDifference(received, lines), '0') < 0 ||
-      (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
-      lines.some((line) => {
-        const invoice = open?.find(({ id }) => id === line.invoice_id);
-        return invoice !== undefined && compareAmounts(remainingOf(invoice, line), '0') < 0;
-      }),
+    blocks,
+    ...(allAllocated && { said: text.allocatedAll }),
+    ...(paidOff > 0 && { notes: [text.paidOff(paidOff)] }),
   };
 }
 
@@ -562,12 +757,9 @@ const customerPaymentForm: DocumentFormDeclaration<
   useStanding: usePaymentStanding,
   Header: DocumentHeader,
   framed: {
-    columns: lineColumns,
-    namesOnce: true,
-    Note: CustomerLineWarnings,
+    pick: { Grid: InvoiceGrid, Strip: InvoiceStrip, lineName: invoiceName },
     Total: DocumentTotal,
   },
-  Totals: DocumentSummary,
 };
 
 /** A document a Penerimaan Pelanggan can be opened from, and what the form says about it. */

@@ -1,0 +1,129 @@
+/* A grid of every candidate with a checkbox: the look of LineGrid, with the checkbox and the
+   document frozen at the left and the sums at the foot. */
+.checkColumn {
+  width: var(--ant-line-number-width);
+}
+
+.nameColumn {
+  width: auto;
+}
+
+.dateColumn {
+  width: var(--ant-due-date-column-width);
+}
+
+.amountColumn {
+  width: var(--ant-amount-column-width);
+}
+
+.grid .check {
+  text-align: center;
+}
+
+/* A checked row is told apart by its colour and the bar at its start. */
+.grid tbody tr[data-picked] > td {
+  background: var(--ant-color-primary-bg);
+}
+
+.grid tbody tr[data-picked] > td.check {
+  box-shadow: inset var(--ant-line-width-bold) 0 0 var(--ant-color-primary);
+}
+
+.grid tbody tr[data-line] > td.date {
+  padding: 0 var(--ant-grid-cell-padding);
+  white-space: nowrap;
+}
+
+/* What each row is about is read first. */
+.grid tbody tr[data-line] > td.name {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+/* The checkbox and what the row is about stay while the rest is scrolled sideways. */
+.grid tbody tr[data-line] > td.check,
+.grid tbody tr[data-line] > td.name {
+  position: sticky;
+  z-index: 3;
+}
+
+.grid tbody tr[data-line] > td.check,
+.grid tfoot td.check {
+  left: 0;
+}
+
+.grid tbody tr[data-line] > td.name,
+.grid tfoot td.name {
+  left: var(--ant-line-number-width);
+}
+
+.grid tbody tr[data-line] > td.check,
+.grid tbody tr[data-line] > td.name {
+  background: var(--ant-color-bg-container);
+}
+
+.grid tbody tr[data-picked] > td.check,
+.grid tbody tr[data-picked] > td.name {
+  background: var(--ant-color-primary-bg);
+}
+
+.grid thead th {
+  z-index: 4;
+}
+
+.grid thead th.check,
+.grid thead th.name {
+  z-index: 5;
+}
+
+.grid thead th.check {
+  left: 0;
+}
+
+.grid thead th.name {
+  left: var(--ant-line-number-width);
+}
+
+/* The sums stay at the foot of what scrolls. */
+.grid tfoot td {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  height: var(--ant-grid-row-height);
+  padding: 0;
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  background: var(--ant-color-info-bg);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-strong);
+  white-space: nowrap;
+}
+
+.grid tfoot td.check,
+.grid tfoot td.name {
+  z-index: 5;
+}
+
+.grid tfoot td.name {
+  padding-inline: var(--ant-grid-cell-padding);
+}
+
+.grid .empty > td {
+  padding: var(--ant-padding) var(--ant-page-padding);
+  color: var(--ant-color-text-secondary);
+}
+
+/* What takes the focus is brought out from under the frozen columns and the sums. */
+.grid tbody td :is(input) {
+  scroll-margin-inline-start: calc(
+    var(--ant-line-number-width) + var(--ant-pick-name-column-width)
+  );
+  scroll-margin-block-end: var(--ant-grid-row-height);
+}
+
+.grid tbody td.check input {
+  scroll-margin-inline-start: 0;
+}
+
+.search.search {
+  width: calc(var(--ant-amount-column-width) * 1.5);
+}

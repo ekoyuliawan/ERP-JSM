@@ -146,7 +146,7 @@ const headerFields = [
   'fee_amount',
   'fee_cost_center_id',
 ] as const;
-const lineFields = ['bill_id', 'cash', 'discount'] as const;
+const lineFields = ['bill_id', 'discount', 'cash'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function vendorPaymentFields(lineCount: number) {
@@ -292,14 +292,21 @@ export function vendorPaymentValues(document: VendorPayment): VendorPaymentValue
     fee_amount:
       document.fee_amount === undefined ? '' : formatAmount(document.fee_amount, minorUnit),
     fee_cost_center_id: document.fee_cost_center?.id ?? '',
-    lines: document.allocations.map(({ bill, cash, discount }) => ({
-      bill_kind: bill.kind,
-      bill_id: bill.id,
-      number: billName(bill),
-      due_date: bill.due_date,
-      cash: formatAmount(cash, minorUnit),
-      discount: optionalAmount(discount, minorUnit),
-    })),
+    // In the order of the form's rows, which is the server's: the oldest due date first.
+    lines: document.allocations
+      .toSorted(
+        (a, b) =>
+          a.bill.due_date.localeCompare(b.bill.due_date) ||
+          a.bill.number.localeCompare(b.bill.number),
+      )
+      .map(({ bill, cash, discount }) => ({
+        bill_kind: bill.kind,
+        bill_id: bill.id,
+        number: billName(bill),
+        due_date: bill.due_date,
+        cash: formatAmount(cash, minorUnit),
+        discount: optionalAmount(discount, minorUnit),
+      })),
   };
 }
 

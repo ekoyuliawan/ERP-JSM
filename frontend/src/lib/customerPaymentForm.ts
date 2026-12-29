@@ -115,7 +115,7 @@ const headerFields = [
   'reference',
   'notes',
 ] as const;
-const lineFields = ['invoice_id', 'cash', 'discount', 'pph23_withheld', 'credit_used'] as const;
+const lineFields = ['invoice_id', 'discount', 'pph23_withheld', 'credit_used', 'cash'] as const;
 
 /** Every field the form shows a server error on, for a form with `lineCount` lines. */
 export function customerPaymentFields(lineCount: number) {
@@ -221,16 +221,23 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
     cash_received: formatAmount(document.cash_received, minorUnit),
     reference: document.reference ?? '',
     notes: document.notes ?? '',
-    lines: document.allocations.map(({ invoice, cash, discount, pph23_withheld, credit_used }) => ({
-      invoice_kind: invoice.kind,
-      invoice_id: invoice.id,
-      number: invoice.number,
-      due_date: invoice.due_date,
-      cash: formatAmount(cash, minorUnit),
-      discount: optionalAmount(discount, minorUnit),
-      pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
-      credit_used: optionalAmount(credit_used, minorUnit),
-    })),
+    // In the order of the form's rows, which is the server's: the oldest due date first.
+    lines: document.allocations
+      .toSorted(
+        (a, b) =>
+          a.invoice.due_date.localeCompare(b.invoice.due_date) ||
+          a.invoice.number.localeCompare(b.invoice.number),
+      )
+      .map(({ invoice, cash, discount, pph23_withheld, credit_used }) => ({
+        invoice_kind: invoice.kind,
+        invoice_id: invoice.id,
+        number: invoice.number,
+        due_date: invoice.due_date,
+        cash: formatAmount(cash, minorUnit),
+        discount: optionalAmount(discount, minorUnit),
+        pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
+        credit_used: optionalAmount(credit_used, minorUnit),
+      })),
   };
 }
 
@@ -296,6 +303,20 @@ export function chosenLine(invoice: OpenInvoice, minorUnit: number): CustomerPay
     // Credit is drawn on purpose, never offered: it starts at none.
     credit_used: '',
   };
+}
+
+/** The line of an invoice as checking it makes it: chosen, with all that is left of it as Tunai. */
+export function pickedLine(invoice: OpenInvoice, minorUnit: number): CustomerPaymentLineValues {
+  const line = chosenLine(invoice, minorUnit);
+  return {
+    ...line,
+    cash: formatAmount(leftAfterDeductions(invoice.outstanding, line), minorUnit),
+  };
+}
+
+/** What a line settles of its invoice: its Tunai, potongan and Kredit dipakai. */
+export function settledOf(line: CustomerPaymentLineValues): string {
+  return sumAmounts([amountOf(line.cash), discountOf(line), withheldOf(line), creditUsedOf(line)]);
 }
 
 /** What the line's potongan and Kredit dipakai leave of `outstanding`; less than 0 when they exceed it. */
@@ -418,6 +439,11 @@ export function withheldTotal(lines: readonly CustomerPaymentLineValues[]): stri
 /** Σ Kredit dipakai of the lines typed so far; a line not yet a valid amount counts as nothing. */
 export function creditUsedTotal(lines: readonly CustomerPaymentLineValues[]): string {
   return sumAmounts(lines.map(creditUsedOf));
+}
+
+/** Σ of what the lines typed so far settle. */
+export function settledTotal(lines: readonly CustomerPaymentLineValues[]): string {
+  return sumAmounts(lines.map(settledOf));
 }
 
 /**

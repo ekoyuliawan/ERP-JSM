@@ -11,8 +11,8 @@ import { useInvoiceLines } from '../hooks/useCreditNotes';
 import { useOpenInvoices } from '../hooks/useCustomerPayments';
 
 /**
- * What the buttons that fill a document's lines (LoadLines) read from their queries: no data is
- * not zero rows, so a button that waits for data never replaces lines for lack of an answer.
+ * What the grids that list what a document's lines are picked from read from their queries: no
+ * data is not zero rows, so a list still loading or failed is never shown as nothing to pick.
  */
 describe.each([
   {

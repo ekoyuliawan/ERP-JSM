@@ -16,6 +16,7 @@ import {
   scrolledDown,
 } from './browser.ts';
 import {
+  customer,
   type Schemas,
   draft,
   draftLines,
@@ -894,15 +895,15 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   });
 });
 
-// The two forms whose lines come from invoices (#280): many columns of figures, the Faktur they
-// settle or cancel beside them, and what differs from expected said under the line.
-test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
+// The forms whose lines are picked from invoices and bills (#280, #524): a checkbox per row, many
+// columns of figures with their sums at the foot, and what differs from expected said under the line.
+test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', () => {
   const shared = messages.documentForm;
   const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
   const lines = (page: Page) => page.getByRole('table', { name: shared.linesTitle });
   // The rows of the lines, not the notes under them.
   const rows = (page: Page) => lines(page).locator('tbody tr[data-line]');
-  const { instead, open, worstNote, worstPayment } = invoiceForms;
+  const { instead, open, worstNote, worstPayment, worstVendorPayment } = invoiceForms;
   const openForm = async (page: Page, width: number, path: string) => {
     await page.setViewportSize({ width, height: 900 });
     await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
@@ -912,7 +913,19 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
   const forms = [
     ['Penerimaan Pelanggan', `/sales/customer-payments/${worstPayment.id}/edit`],
     ['Nota Kredit', `/sales/credit-notes/${worstNote.id}/edit`],
+    ['Pembayaran Vendor', `/purchasing/payments/${worstVendorPayment.id}/edit`],
   ] as const;
+  /** The amounts and names of the rows and of the sums at the foot that are not read whole. */
+  const cutFigures = (page: Page) =>
+    lines(page)
+      .locator('tbody tr[data-line] :is(input[inputmode="decimal"], output), tfoot output')
+      .evaluateAll((all) =>
+        all
+          .filter((each) => each.scrollWidth > each.clientWidth)
+          // A description as long as they come ends in an ellipsis, said whole on hover.
+          .filter((each) => !each.getAttribute('title')?.includes('Sinarjaya'))
+          .map((each) => each.getAttribute('title') ?? each.textContent),
+      );
 
   const deductionLabels = [
     messages.customerPayments.discountLabel,
@@ -1002,19 +1015,121 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
         .locator('thead th')
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
       expect(spilled).toBe(0);
-      // Every amount, and the number of the invoice, is read whole.
-      const cut = await rows(page)
-        .locator('input[inputmode="decimal"], output')
-        .evaluateAll((all) =>
-          all
-            .filter((each) => each.scrollWidth > each.clientWidth)
-            // A description as long as they come ends in an ellipsis, said whole on hover.
-            .filter((each) => !each.getAttribute('title')?.includes('Sinarjaya'))
-            .map((each) => each.getAttribute('title')),
-        );
-      expect(cut).toEqual([]);
+      // Every amount and sum, and the number of the invoice, is read whole, once the list is in:
+      // the columns take the width its sums need.
+      await expect.poll(() => cutFigures(page)).toEqual([]);
+    });
+
+    test(`${kind} pada 1280 × 600 membaca utuh angka 13 digit, dengan nama baris tetap terlihat saat digulir ke samping`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 600 });
+      await openAt(page, path, page.getByText(shared.save, { exact: true }), instead);
+      await expect(rows(page)).toHaveCount(60);
+      const name = rows(page).first().locator('td').nth(1);
+      const before = (await name.boundingBox())?.x;
+
+      await rows(page).first().locator('td').last().scrollIntoViewIfNeeded();
+
+      expect((await name.boundingBox())?.x).toBe(before);
+      await expect.poll(() => cutFigures(page)).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await expect(bar(page).getByRole('button', { name: shared.saveAndSubmit })).toBeInViewport({
+        ratio: 1,
+      });
     });
   }
+
+  test('penerimaan untuk 4 faktur diisi dan disimpan hanya dengan papan ketik', async ({
+    page,
+  }) => {
+    const four = open.slice(0, 4).map((each) => ({ ...each, outstanding: '1000000' }));
+    let sent: unknown;
+    page.on('request', (request) => {
+      if (request.method() === 'POST') {
+        sent = request.postDataJSON();
+      }
+    });
+    await openAt(
+      page,
+      '/sales/customer-payments/new',
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...instead,
+        '/api/v1/customer-payments/open-invoices': { items: four },
+        '/api/v1/customer-payments': worstPayment,
+      },
+    );
+    await page.clock.runFor(1_000);
+    const text = messages.customerPayments;
+    const press = (key: string) => page.keyboard.press(key);
+    await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
+    await page.keyboard.type(customer.name);
+    await press('Enter');
+    await expect(page.getByRole('combobox', { name: text.cashAccountLabel })).toBeFocused();
+    await page.keyboard.type(bankAccount.name);
+    await press('Enter');
+    await expect(rows(page)).toHaveCount(4);
+    const first = page.getByRole('checkbox', { name: text.pickLabel(four[0].number) });
+    for (let step = 0; step < 10; step += 1) {
+      if (await first.evaluate((each) => each === document.activeElement)) {
+        break;
+      }
+      await press('Tab');
+    }
+    await expect(first).toBeFocused();
+    for (let line = 0; line < 4; line += 1) {
+      await press('Space');
+      if (line < 3) {
+        await press('Alt+ArrowDown');
+      }
+    }
+    await page.getByRole('textbox', { name: text.cashReceivedLabel }).focus();
+    await page.keyboard.type('4000000');
+    await press('Control+s');
+
+    await expect
+      .poll(() => sent)
+      .toMatchObject({
+        cash_received: '4000000',
+        allocations: four.map(({ id }) => ({ invoice_id: id, cash: '1000000' })),
+      });
+  });
+
+  test('lebih dari 100 faktur terbuka bisa dicari di dalam tabel, dan Kredit tersedia satu baris', async ({
+    page,
+  }) => {
+    const many = Array.from({ length: 130 }, (_, index) => ({
+      ...open[0],
+      id: invoiceForms.invoiceId(index),
+      number: `INV/2026/12/${String(1000 + index)}`,
+    }));
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openAt(
+      page,
+      '/sales/customer-payments/new',
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...instead,
+        '/api/v1/customer-payments/open-invoices': { items: many },
+      },
+    );
+    const text = messages.customerPayments;
+    await page.getByRole('combobox', { name: text.customerLabel }).click();
+    await page.keyboard.press('Enter');
+    await expect(rows(page)).toHaveCount(130);
+    const credit = page.getByRole('status', { name: text.creditAvailableLabel });
+    expect((await credit.boundingBox())?.height).toBeLessThanOrEqual(24);
+    // A sum of more digits than a column usually holds widens the columns instead of being cut.
+    await expect.poll(() => cutFigures(page)).toEqual([]);
+
+    await page.getByRole('searchbox', { name: text.searchLabel }).fill('1129');
+
+    await expect(rows(page)).toHaveCount(1);
+    await expect(
+      rows(page).getByRole('checkbox', { name: text.pickLabel(many[129].number) }),
+    ).toBeInViewport();
+  });
 });
 
 // An isian that is wrong has the same red edge with and without the focus (#324).

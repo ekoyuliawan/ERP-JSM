@@ -1,29 +1,43 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { useWatch } from 'react-hook-form';
+import { Typography } from 'antd';
+import { useCallback, useMemo } from 'react';
+import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
-import { DateField, NumberInput } from '../components/DocumentFormFields';
+import { ColumnSum } from '../components/ColumnSum';
+import { DateField } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
+  type PickPartProps,
 } from '../components/DocumentFormPage';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
-import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
+import { FoldedHelp } from '../components/FoldedHelp';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
-import type { LineColumn } from '../components/LineGrid';
-import { LoadLines } from '../components/LoadLines';
+import { LoadFailed } from '../components/LoadFailed';
 import { NotesField } from '../components/NotesField';
+import { PickAmount } from '../components/PickAmount';
+import { type PickColumn, PickGrid } from '../components/PickGrid';
+import { PickSearch } from '../components/PickSearch';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
 import { creditNoteFormApi, useInvoiceLines } from '../hooks/useCreditNotes';
-import type { CreditNote, CreditNoteFormOptions, CreditNoteInput } from '../lib/api/client';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePickRows } from '../hooks/usePickRows';
+import type {
+  CancellableLine,
+  CreditNote,
+  CreditNoteFormOptions,
+  CreditNoteInput,
+  Currency,
+} from '../lib/api/client';
 import {
   type CreditNoteValues,
   buyerNoteGaps,
@@ -34,17 +48,15 @@ import {
   invoiceAllocation,
   creditNoteValues,
   emptyLine,
-  invoiceLineNo,
   invoiceLineOf,
   leftOf,
-  linesForInvoiceLines,
   newCreditNoteValues,
   newCreditNoteValuesFor,
   pph23Correction,
   remainingEstimatedPph23,
   pricedLine,
 } from '../lib/creditNoteForm';
-import { emptyLines, fillValue, lineAt, linePath } from '../lib/documentForm';
+import { emptyLines, lineAt, linePath } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -52,13 +64,18 @@ import {
   isPositive,
   parseAmount,
   subtractAmounts,
+  sumAmounts,
 } from '../lib/money';
+import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import { creditNotes, documentPermission } from '../lib/sourceDocuments';
 import { SelectInput } from '../components/SelectInput';
 
 const text = messages.creditNotes;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
 const newRoute = getRouteApi('/shell/sales/credit-notes/new');
+
+/** A longer list than this is searched rather than looked through. */
+const searchFrom = 10;
 
 type PartProps = DocumentPartProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
 
@@ -73,27 +90,6 @@ function offeredInvoices({ options, saved, currency }: PartProps) {
   return held === undefined || offered.some(({ value }) => value === held.id)
     ? offered
     : [...offered, { value: held.id, label: `${held.number} - ${saved?.customer.name ?? ''}` }];
-}
-
-/** Fills the lines with all that is left of each line of the chosen Faktur Penjualan. */
-function LoadInvoiceLines({ form, currency, onLinesReplaced }: PartProps) {
-  const { control } = form;
-  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
-  const invoiceLines = useInvoiceLines(invoiceId);
-  return (
-    <LoadLines
-      helpId="credit-note-load-help"
-      label={text.loadInvoiceLines}
-      help={invoiceId === '' ? text.chooseInvoiceFirst : text.loadInvoiceLinesHelp}
-      query={invoiceLines}
-      failedText={text.invoiceLinesFailed}
-      emptyText={text.noInvoiceLines}
-      onLoad={(loaded) => {
-        fillValue(form, 'lines', linesForInvoiceLines(loaded, currency.minor_unit));
-        onLinesReplaced();
-      }}
-    />
-  );
 }
 
 /** What the chosen invoice's tax still asks of the buyer's note, as typed so far. */
@@ -191,167 +187,346 @@ function DocumentHeader(props: PartProps) {
         <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
       </HeaderFields>
       <BuyerNoteGaps {...props} />
-      <HeaderNote>{text.linesHelp}</HeaderNote>
-      <LoadInvoiceLines {...props} />
     </>
   );
 }
 
-type LineCellProps = DocumentLineProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
+type PickProps = PickPartProps<CreditNote, CreditNoteFormOptions, CreditNoteValues>;
 
-/** A line beside the invoice line it cancels, unknown while the invoice's lines are not in. */
-function useCancelledLine({ form, currency, index }: LineCellProps) {
-  const { control } = form;
-  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
-  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
-  const line = useWatch({ control, name: lineAt(index) });
-  const chosen = invoiceLineOf(invoiceLines, line);
-  return { line, invoiceLines, chosen, priced: pricedLine(chosen, line, currency) };
+type Line = CreditNoteValues['lines'][number];
+
+/** A line of the invoice, as a row of the form lists it. */
+interface InvoiceLineCandidate extends Pickable {
+  invoiceLine: CancellableLine;
 }
 
-/** The invoice line of a line: chosen among those with something left, then shown. */
-function InvoiceLineCell(props: LineCellProps) {
-  const { form, currency, idPrefix, index } = props;
-  const { control } = form;
-  const { line, invoiceLines, chosen } = useCancelledLine(props);
-  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
-  const shown =
-    chosen === undefined
-      ? `${text.invoiceLineLabel} ${line.invoice_line_no}`
-      : text.invoiceLineText(chosen.invoice_line_no, chosen.description);
-  const taken = new Set(
-    useWatch({
-      control,
-      name: 'lines',
-      compute: (lines: CreditNoteValues['lines']) =>
-        lines.map(({ invoice_line_no }) => invoice_line_no),
-    }),
+type NoteRow = PickRow<InvoiceLineCandidate, Pickable>;
+
+/** Where an invoice line sorts: by its number, which "10" after "9" would not do as text. */
+function lineOrder(no: string): string {
+  return no.padStart(6, '0');
+}
+
+/** The lines of the chosen invoice, in its own order. */
+function useInvoiceLineCandidates(control: Control<CreditNoteValues>) {
+  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
+  const loaded = useInvoiceLines(invoiceId);
+  const candidates = useMemo(
+    () =>
+      (loaded.data ?? []).map((invoiceLine) => {
+        const id = String(invoiceLine.invoice_line_no);
+        return { id, order: lineOrder(id), invoiceLine };
+      }),
+    [loaded.data],
   );
+  return { loaded, candidates, isAsked: invoiceId !== '' };
+}
+
+/** What the rows need of a line: which invoice line it cancels, and where it sorts. */
+function heldLine({ invoice_line_no }: Line): Pickable {
+  return { id: invoice_line_no, order: lineOrder(invoice_line_no) };
+}
+
+function heldLines(lines: readonly Line[]): Pickable[] {
+  return lines.map(heldLine);
+}
+
+/** Names a line as its undo does. */
+function cancelledName(line: object): string {
+  return 'invoice_line_no' in line ? text.lineName(String(line.invoice_line_no)) : '';
+}
+
+function hasLeft({ invoiceLine }: InvoiceLineCandidate): boolean {
+  return isPositive(leftOf(invoiceLine));
+}
+
+/** What a row is called: the invoice line's number and description, once the lines are in. */
+function rowName(row: NoteRow): string {
+  const invoiceLine = row.candidate?.invoiceLine;
+  return invoiceLine === undefined
+    ? text.lineName(row.held?.id ?? '')
+    : text.invoiceLineText(invoiceLine.invoice_line_no, invoiceLine.description);
+}
+
+interface CellShared {
+  form: UseFormReturn<CreditNoteValues>;
+  currency: Currency;
+  idPrefix: string;
+  /** Whether the list is in: without it there is no sum of it. */
+  isListed: boolean;
+  candidates: readonly InvoiceLineCandidate[];
+  /** Checks a row with what was typed in it. */
+  start: (row: NoteRow, typed: Partial<Line>) => void;
+}
+
+type CellProps = CellShared & { row: NoteRow; no: number };
+
+/** The line of a checked row. */
+function useLine(control: Control<CreditNoteValues>, index: number) {
+  return useWatch({ control, name: lineAt(index) });
+}
+
+function InvoiceLineNameCell({ form, idPrefix, row, no }: CellProps) {
+  const name = rowName(row);
   return (
     <LineDocumentCell
-      control={control}
-      name={linePath(index, 'invoice_line_no')}
+      control={form.control}
+      name={row.line === undefined ? undefined : linePath(row.line, 'invoice_line_no')}
       idPrefix={idPrefix}
       label={text.invoiceLineLabel}
-      line={index + 1}
-      placeholder={text.chooseInvoiceLine}
-      options={() =>
-        invoiceLines
-          .filter((candidate) => isPositive(leftOf(candidate)))
-          .map((candidate) => ({
-            value: String(candidate.invoice_line_no),
-            label: text.invoiceLineOption(
-              candidate.invoice_line_no,
-              candidate.description,
-              format(leftOf(candidate)),
-            ),
-          }))
-      }
-      taken={taken}
-      onChoose={(value) => {
-        const picked = invoiceLineNo(invoiceLines, value);
-        if (picked !== undefined) {
-          fillValue(form, linePath(index, 'amount'), format(leftOf(picked)));
-        }
-      }}
-      shown={shown}
-      title={shown}
+      line={no}
+      shown={name}
+      title={name}
     />
   );
 }
 
-function LeftCell(props: LineCellProps) {
-  const { chosen } = useCancelledLine(props);
+function LeftCell({ row, no, currency }: CellProps) {
+  const invoiceLine = row.candidate?.invoiceLine;
   return (
     <LineAmount
       label={text.lineLeftLabel}
-      line={props.index + 1}
-      amount={chosen && leftOf(chosen)}
-      currency={props.currency}
+      line={no}
+      amount={invoiceLine && leftOf(invoiceLine)}
+      currency={currency}
     />
   );
 }
 
-function AmountCell({ form, currency, idPrefix, index }: LineCellProps) {
+function AmountCell({ form, currency, idPrefix, row, no, start }: CellProps) {
   return (
-    <NumberInput
+    <PickAmount
       control={form.control}
       idPrefix={idPrefix}
-      name={linePath(index, 'amount')}
+      name={row.line === undefined ? undefined : linePath(row.line, 'amount')}
       label={text.amountLabel}
-      line={index + 1}
+      no={no}
       required
-      width="100%"
-      format={(amount) => formatAmount(amount, currency.minor_unit)}
+      minorUnit={currency.minor_unit}
+      // All of it has been cancelled already.
+      disabled={row.candidate !== undefined && !hasLeft(row.candidate)}
+      onStart={(typed) => {
+        start(row, { amount: typed });
+      }}
     />
   );
 }
 
-function DppCell(props: LineCellProps) {
-  const { priced } = useCancelledLine(props);
+/** The DPP or PPN a checked row cancels, as the server will price it. */
+function PricedFigure({
+  form,
+  currency,
+  row,
+  no,
+  index,
+  part,
+}: CellProps & { index: number; part: 'dpp' | 'ppn' }) {
+  const line = useLine(form.control, index);
   return (
     <LineAmount
-      label={text.dppLabel}
-      line={props.index + 1}
-      amount={priced?.dpp}
-      currency={props.currency}
+      label={part === 'dpp' ? text.dppLabel : text.ppnLabel}
+      line={no}
+      amount={pricedLine(row.candidate?.invoiceLine, line, currency)?.[part]}
+      currency={currency}
     />
   );
 }
 
-function PpnCell(props: LineCellProps) {
-  const { priced } = useCancelledLine(props);
-  return (
-    <LineAmount
-      label={text.ppnLabel}
-      line={props.index + 1}
-      amount={priced?.ppn}
-      currency={props.currency}
-    />
-  );
+function DppCell(props: CellProps) {
+  const { line } = props.row;
+  return line === undefined ? null : <PricedFigure {...props} index={line} part="dpp" />;
+}
+
+function PpnCell(props: CellProps) {
+  const { line } = props.row;
+  return line === undefined ? null : <PricedFigure {...props} index={line} part="ppn" />;
 }
 
 /** Whether a line cancels more than is left of its invoice line, which Ajukan refuses. */
-function exceedsLeft(line: CreditNoteValues['lines'][number], left: string) {
+function exceedsLeft(line: Line, left: string) {
   return compareAmounts(parseAmount(line.amount) ?? '0', left) > 0;
 }
 
 /** A Nilai dibatalkan above what is left of its invoice line: told before the server refuses it. */
-function LineWarnings(props: LineCellProps) {
-  const { line, chosen } = useCancelledLine(props);
+function LineWarnings({
+  form,
+  currency,
+  row,
+  index,
+}: CellShared & { row: NoteRow; index: number }) {
+  const line = useLine(form.control, index);
+  const invoiceLine = row.candidate?.invoiceLine;
   return (
     <SettledWarning
       type="danger"
       message={
-        chosen === undefined || !exceedsLeft(line, leftOf(chosen))
+        invoiceLine === undefined || !exceedsLeft(line, leftOf(invoiceLine))
           ? null
-          : text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))
+          : text.exceedsLine(formatAmount(leftOf(invoiceLine), currency.minor_unit))
       }
     />
   );
 }
 
-const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'invoice-line', title: text.invoiceLineLabel, required: true, Cell: InvoiceLineCell },
+function LineCount({ candidates, isListed }: CellShared) {
+  return isListed ? text.openCount(candidates.length) : null;
+}
+
+/** What is left to cancel of all the invoice lines. */
+function leftTotal(candidates: readonly InvoiceLineCandidate[]): string {
+  return sumAmounts(candidates.map(({ invoiceLine }) => leftOf(invoiceLine)));
+}
+
+function LeftSum({ candidates, currency, isListed }: CellShared) {
+  return !isListed ? null : (
+    <ColumnSum label={text.leftTotalLabel} amount={leftTotal(candidates)} currency={currency} />
+  );
+}
+
+/** What the checked rows add up to, of one of the columns. */
+function CancelledSum({
+  form,
+  currency,
+  candidates,
+  isListed,
+  label,
+  total,
+}: CellShared & { label: string; total: 'subtotal' | 'totalDpp' | 'totalPpn' }) {
+  const lines = useWatch({ control: form.control, name: 'lines' });
+  const totals = creditNoteTotals(
+    candidates.map(({ invoiceLine }) => invoiceLine),
+    lines,
+    currency,
+  );
+  return isListed ? <ColumnSum label={label} amount={totals[total]} currency={currency} /> : null;
+}
+
+const noteColumns: readonly PickColumn<CellShared, NoteRow>[] = [
+  {
+    key: 'invoice-line',
+    title: text.invoiceLineLabel,
+    holds: 'name',
+    Cell: InvoiceLineNameCell,
+    Foot: LineCount,
+  },
   {
     key: 'left',
     title: text.lineLeftLabel,
-    align: 'end',
-    holds: 'figure',
+    holds: 'amount',
     reads: true,
     Cell: LeftCell,
+    Foot: LeftSum,
   },
   {
     key: 'amount',
     title: text.amountLabel,
-    required: true,
-    align: 'end',
-    holds: 'figure',
+    holds: 'amount',
     Cell: AmountCell,
+    Foot: (props) => <CancelledSum {...props} label={text.subtotalLabel} total="subtotal" />,
   },
-  { key: 'dpp', title: text.dppLabel, align: 'end', holds: 'figure', reads: true, Cell: DppCell },
-  { key: 'ppn', title: text.ppnLabel, align: 'end', holds: 'figure', reads: true, Cell: PpnCell },
+  {
+    key: 'dpp',
+    title: text.dppLabel,
+    holds: 'amount',
+    reads: true,
+    Cell: DppCell,
+    Foot: (props) => <CancelledSum {...props} label={text.dppLabel} total="totalDpp" />,
+  },
+  {
+    key: 'ppn',
+    title: text.ppnLabel,
+    holds: 'amount',
+    reads: true,
+    Cell: PpnCell,
+    Foot: (props) => <CancelledSum {...props} label={text.ppnLabel} total="totalPpn" />,
+  },
 ];
+
+/** What stands in the table while there is no row: the strip says a list that came empty. */
+function NoInvoiceLines({ isAsked, isFetching }: { isAsked: boolean; isFetching: boolean }) {
+  if (!isAsked) {
+    return text.chooseInvoiceFirst;
+  }
+  return isFetching ? text.loadingInvoiceLines : null;
+}
+
+/** Every line of the invoice, checked where the Nota Kredit cancels it. */
+function InvoiceLineGrid({ form, currency, idPrefix, picks, search }: PickProps) {
+  const { control, getValues } = form;
+  const { loaded, candidates, isAsked } = useInvoiceLineCandidates(control);
+  // Drawn again when what the rows are made of changes. Read from the form itself, which is ahead
+  // of this subscription just after a row is checked, when its isian has to be there already.
+  useWatch({ control, name: 'lines', compute: heldLines });
+  const { rows, start, pick, unpick, pickAll, unpickAll } = usePickRows({
+    candidates,
+    lines: useCallback(() => getValues('lines'), [getValues]),
+    held: heldLine,
+    started: useCallback(
+      ({ id }: InvoiceLineCandidate) => ({ invoice_line_no: id, amount: '' }),
+      [],
+    ),
+    // Checking a row cancels all that is left of its invoice line.
+    checked: useCallback(
+      ({ id, invoiceLine }: InvoiceLineCandidate) => ({
+        invoice_line_no: id,
+        amount: formatAmount(leftOf(invoiceLine), currency.minor_unit),
+      }),
+      [currency.minor_unit],
+    ),
+    canPick: hasLeft,
+    picks,
+  });
+  const isListed = loaded.data !== undefined;
+  const shared = useMemo(
+    () => ({ form, currency, idPrefix, isListed, candidates, start }),
+    [form, currency, idPrefix, isListed, candidates, start],
+  );
+  const note = useCallback(
+    (row: NoteRow, index: number) => <LineWarnings {...shared} row={row} index={index} />,
+    [shared],
+  );
+  // A short list has no search box, so what was typed for another list hides none of its rows.
+  const sought = candidates.length > searchFrom ? search : '';
+  return (
+    <PickGrid
+      columns={noteColumns}
+      shared={shared}
+      rows={rows}
+      largest={formatAmount(leftTotal(candidates), currency.minor_unit)}
+      isFound={(row) => isSought(rowName(row), sought)}
+      canPick={(row) => row.candidate !== undefined && hasLeft(row.candidate)}
+      pickLabel={(row) => text.pickLabel(rowName(row))}
+      allLabel={text.pickAllLabel}
+      onPick={pick}
+      onPickAll={pickAll}
+      onUnpick={unpick}
+      onUnpickAll={unpickAll}
+      note={note}
+      empty={<NoInvoiceLines isAsked={isAsked} isFetching={loaded.isFetching} />}
+    />
+  );
+}
+
+/** Under the table: the search of a long invoice, and why its lines could not be loaded. */
+function InvoiceLineStrip({ form, search, onSearch }: PickProps) {
+  const { loaded, candidates } = useInvoiceLineCandidates(form.control);
+  // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
+  const failure = useLoadFailure(loaded);
+  return (
+    <>
+      {candidates.length > searchFrom && (
+        <PickSearch label={text.searchLabel} value={search} onChange={onSearch} />
+      )}
+      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp]} />
+      {failure === null && loaded.data?.length === 0 && (
+        <Typography.Text type="warning" role="status">
+          {text.noInvoiceLines}
+        </Typography.Text>
+      )}
+      {failure !== null && <LoadFailed message={text.invoiceLinesFailed} retry={[loaded]} />}
+    </>
+  );
+}
 
 /** The totals of the lines typed so far; unknown while the chosen invoice's lines are not in. */
 function usePreviewTotals({ form, currency }: PartProps) {
@@ -384,20 +559,11 @@ function useNoteStanding({ form }: PartProps) {
   };
 }
 
-/** The Nota Kredit's Total, in the bar. */
+/**
+ * The Nota Kredit's Total, in the bar, beside what becomes of it: what the invoice still owes, the
+ * PPh 23 corrected, how much of the Total reduces the invoice and how much is Kredit Pelanggan.
+ */
 function NoteTotal(props: PartProps) {
-  const preview = usePreviewTotals(props);
-  return preview === undefined ? null : (
-    <TotalFigure
-      id="credit-note-total"
-      label={text.totalLabel}
-      amount={preview.totals.total}
-      minorUnit={props.currency.minor_unit}
-    />
-  );
-}
-
-function PreviewSummary(props: PartProps) {
   const { form, options, currency } = props;
   const preview = usePreviewTotals(props);
   const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
@@ -434,22 +600,34 @@ function PreviewSummary(props: PartProps) {
     invoice === undefined
       ? undefined
       : invoiceAllocation(subtractAmounts(totals.total, correction), invoice.outstanding);
-  const rows = [
-    { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
-    { id: 'credit-note-dpp', label: text.dppLabel, amount: totals.totalDpp },
-    { id: 'credit-note-ppn', label: text.ppnLabel, amount: totals.totalPpn },
-    ...(isPositive(correction)
-      ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
-      : []),
-    ...outstandingRows,
-    ...(allocation === undefined
-      ? []
-      : [
-          { id: 'credit-note-reduction', label: text.reductionLabel, amount: allocation.reduction },
-          { id: 'credit-note-credit', label: text.creditMadeLabel, amount: allocation.credit },
-        ]),
-  ];
-  return <DocumentTotals rows={rows} minorUnit={currency.minor_unit} />;
+  return (
+    <TotalFigure
+      before={[
+        ...outstandingRows,
+        ...(isPositive(correction)
+          ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
+          : []),
+        ...(allocation === undefined
+          ? []
+          : [
+              {
+                id: 'credit-note-reduction',
+                label: text.reductionLabel,
+                amount: allocation.reduction,
+              },
+              {
+                id: 'credit-note-credit',
+                label: text.creditMadeLabel,
+                amount: allocation.credit,
+              },
+            ]),
+      ]}
+      id="credit-note-total"
+      label={text.totalLabel}
+      amount={totals.total}
+      minorUnit={currency.minor_unit}
+    />
+  );
 }
 
 const creditNoteForm: DocumentFormDeclaration<
@@ -474,14 +652,16 @@ const creditNoteForm: DocumentFormDeclaration<
   focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
   useStanding: useNoteStanding,
   Header: DocumentHeader,
-  framed: { columns: lineColumns, namesOnce: true, Note: LineWarnings, Total: NoteTotal },
-  Totals: PreviewSummary,
+  framed: {
+    pick: { Grid: InvoiceLineGrid, Strip: InvoiceLineStrip, lineName: cancelledName },
+    Total: NoteTotal,
+  },
 };
 
 /**
  * The form of a Nota Kredit opened from a Faktur Penjualan: it starts with what is left of the
- * invoice's lines now. If the lines cannot be read, the invoice is chosen and its lines are left to
- * the Muat baris faktur button.
+ * invoice's lines now, checked. If the lines cannot be read, the invoice is chosen and its lines are
+ * left to be checked once they are.
  */
 function NewCreditNoteFrom({ invoiceId }: { invoiceId: string }) {
   const invoiceLines = useInvoiceLines(invoiceId);
