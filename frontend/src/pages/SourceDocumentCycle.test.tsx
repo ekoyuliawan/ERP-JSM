@@ -675,7 +675,9 @@ describe('Siklus Source Document', () => {
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     // A refused return keeps its dialog open over the button that opened it: both carry the name.
-    expect(await screen.findAllByRole('button', { name: label })).not.toHaveLength(0);
+    expect(await screen.findAllByRole('button', { name: label })).toHaveLength(
+      action === 'return-to-draft' ? 2 : 1,
+    );
   });
 
   it.each([

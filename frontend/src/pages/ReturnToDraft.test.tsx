@@ -146,6 +146,36 @@ describe('Alasan dikembalikan', () => {
     expect(sent).toEqual([{ version: 4 }]);
   });
 
+  it('tidak mengubah isi dialog saat dokumennya sudah dikembalikan orang lain', async () => {
+    let current: SalesInvoice = submitted;
+    const { user } = await openAs(reviewer);
+    server.use(
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(current),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/return-to-draft', ({ response }) => {
+        current = returnedBy(admin);
+        return response(409).json({
+          type: 'about:blank',
+          title: 'Conflict',
+          status: 409,
+          code: 'VERSION_CONFLICT',
+        });
+      }),
+    );
+    const { dialog, element, confirm } = await openDialog(user);
+
+    await user.click(confirm);
+
+    // The page behind it has read the Draf again.
+    await waitFor(() => {
+      expect(banner()).toBe(cycle.returnedBy(admin.name));
+    });
+    expect(dialog.getByText(cycle.conflict)).toBeInTheDocument();
+    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
+    expectRequired(element, [reasonLabel]);
+  });
+
   it('menolak alasan lebih dari 500 karakter tanpa mengirim apa pun', async () => {
     const { user, sent } = await openAs(reviewer);
     const { field, confirm } = await openDialog(user);

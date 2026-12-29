@@ -1,11 +1,10 @@
 import { z } from 'zod';
 
 import { messages } from './messages';
+// As long as the reason of a void may be.
+import { maxReasonLength } from './voidForm';
 
 const text = messages.returnForm;
-
-// As long as the reason of a void may be.
-const maxReasonLength = 500;
 
 /**
  * Why a document is returned to Draf. The server says whether it may be left empty, which turns on

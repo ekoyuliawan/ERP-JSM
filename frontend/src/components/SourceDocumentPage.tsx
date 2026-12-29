@@ -212,7 +212,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
-  const [returning, setReturning] = useState(false);
+  // The return dialog, holding who had submitted the document when it opened: the reload after a
+  // conflict takes that off, and the dialog must not change what it says under the User.
+  const [returning, setReturning] = useState<{
+    submitter: CycleDocument['trail']['submitted_by'];
+  }>();
   const { sentFrom, mayFocus } = useActionFocus();
   const arrival = useSaveOutcome();
   const postedBefore = useQueueNotice();
@@ -255,7 +259,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   // A dialog is still open when its request succeeds, and holds the focus until then.
   const saveDone = { saved: text.draftSaved, submitted: text.submitted };
   const done =
-    voiding || returning || movingOn
+    voiding || returning !== undefined || movingOn
       ? undefined
       : (finished ??
         outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
@@ -327,7 +331,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
 
   const startReturn = () => {
     start();
-    setReturning(true);
+    setReturning({ submitter: current.trail.submitted_by });
   };
   const startVoid = () => {
     start();
@@ -477,9 +481,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     ));
 
   // One's own submission may be withdrawn without a reason; the server holds others to one.
-  const submitter = current.trail.submitted_by;
+  const submitter = returning?.submitter;
   const withdrawing = submitter?.id === props.userId;
-  const returnDialog = returning && (
+  const returnDialog = returning !== undefined && (
     <ReturnDialog
       title={text.returnTitle(current.draft_code)}
       help={
@@ -497,7 +501,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       pending={returnToDraft.isPending}
       error={returnToDraft.error}
       onClose={() => {
-        setReturning(false);
+        setReturning(undefined);
       }}
     />
   );
