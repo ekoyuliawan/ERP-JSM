@@ -1102,6 +1102,19 @@ test.describe('form Tagihan Vendor', () => {
     }
   });
 
+  test('hanya baris yang dibicarakan jalur yang ditandai di nomornya', async ({ page }) => {
+    await openForm(page, 1440);
+
+    const marked = await page
+      .getByRole('table', { name: shared.linesTitle })
+      .locator('tbody > tr > td:first-child')
+      .evaluateAll(
+        (cells) => cells.filter((cell) => getComputedStyle(cell).boxShadow !== 'none').length,
+      );
+
+    expect(marked).toBe(1);
+  });
+
   test('isian pajak dicapai dari barisnya dengan papan ketik, dan kembali lagi', async ({
     page,
   }) => {

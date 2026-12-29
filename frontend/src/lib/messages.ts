@@ -1993,6 +1993,7 @@ export const messages = {
     taxInvoiceConflict: 'Tagihan Vendor berubah. Muat ulang halaman ini.',
     taxLane: (line: number) => `Pajak baris ${String(line)}`,
     noLineTax: 'Tidak ada pajak pada baris ini.',
+    lineTaxNeedsAmount: 'Isi Kuantitas dan Harga satuan untuk menghitung pajaknya.',
     ppnDiffersOnLine: (line: number) => `PPN baris ${String(line)} berbeda dari hitungan`,
     ppnDiffersOnLines: (lines: number) => `PPN ${String(lines)} baris berbeda dari hitungan`,
     pph23DiffersOnLine: (line: number) => `PPh 23 baris ${String(line)} berbeda dari hitungan`,

@@ -681,6 +681,9 @@ describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
     await user.click(screen.getByRole('button', { name: text.addDeduction }));
 
     const rows = within(linesTable()).getByRole('rowgroup', { name: text.deductionsTitle });
+    expect(
+      within(rows).getByRole('columnheader', { name: new RegExp(text.deductionAmountLabel) }),
+    ).toBeInTheDocument();
     expect(within(rows).getAllByRole('button', { name: /Hapus baris pengurang/ })).toHaveLength(2);
     const amount = (no: number) =>
       screen.getByRole('textbox', { name: shared.inLine(text.deductionAmountLabel, no) });
@@ -735,7 +738,8 @@ describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
       signedInAs(admin),
       serveOptions,
       serveBill(draft),
-      http.put('/api/v1/ap-bills/{apBillId}', ({ response }) =>
+      http.put('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(draft)),
+      http.post('/api/v1/ap-bills/{apBillId}/submit', ({ response }) =>
         response(422).json(
           {
             type: 'about:blank',
@@ -750,7 +754,7 @@ describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
     );
     const user = userEvent.setup();
     renderApp(`/purchasing/bills/${draft.id}/edit`);
-    await user.click(await screen.findByRole('button', { name: shared.save }));
+    await user.click(await screen.findByRole('button', { name: shared.saveAndSubmit }));
 
     const number = screen.getByRole('textbox', { name: text.billNumberLabel });
     await waitFor(() => {
@@ -882,6 +886,77 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     await chooseVendor(user, mitra);
     await screen.findByRole('group', { name: text.depositsTitle });
     expect(deductBox(deposit.number)).not.toBeChecked();
+  });
+});
+
+describe('Form Tagihan Vendor: bagian uang muka dan jalur pajak pada Draf', () => {
+  it('tetap terbuka, dengan fokus di kotaknya, saat uang muka terakhir Draf dilepas', async () => {
+    const draft = apBill.draft({
+      deposits: [
+        {
+          vendor_deposit_id: deposit.id,
+          number: deposit.number,
+          vendor_bill_number: deposit.vendor_bill_number,
+          amount: '1000000',
+          ppn_amount: '110000',
+          pph23_amount: '20000',
+        },
+      ],
+    });
+    server.use(signedInAs(admin), serveOptions, serveDeposits([deposit]), serveBill(draft));
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+    await screen.findByRole('group', { name: text.depositsTitle });
+
+    await user.click(deductBox(deposit.number));
+
+    expect(screen.getByRole('group', { name: text.depositsTitle })).toBeInTheDocument();
+    expect(deductBox(deposit.number)).toHaveFocus();
+  });
+
+  it('membawa fokus ke uang muka yang sudah terpilih saat tombolnya ditekan lagi', async () => {
+    server.use(signedInAs(admin), serveOptions, serveDeposits([unpaid, deposit]));
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await chooseVendor(user, mitra);
+    await openDeposits(user, '30.000.000,00');
+    await user.click(deductBox(deposit.number));
+
+    await openDeposits(user, '30.000.000,00');
+
+    expect(screen.getByRole('group', { name: text.depositsTitle })).toContainElement(
+      document.activeElement instanceof HTMLElement ? document.activeElement : null,
+    );
+  });
+
+  it('tidak menampilkan angka uang muka yang nol di bilah', async () => {
+    const paid = { ...unpaid, paid_on: '2026-03-05' };
+    server.use(signedInAs(admin), serveOptions, serveDeposits([paid]));
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await chooseVendor(user, mitra);
+    await openDeposits(user, '5.000.000,00');
+    await user.click(deductBox(paid.number));
+
+    expect(inBar(text.totalDepositLabel)).toBeInTheDocument();
+    expect(inBar(text.totalDepositPpnLabel)).not.toBeInTheDocument();
+  });
+
+  it('meminta Kuantitas dan Harga satuan, bukan menyebut tanpa pajak, selagi pajaknya belum bisa dihitung', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    expect(within(taxLane(1)).getByText(text.noLineTax)).toBeInTheDocument();
+
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.taxCodeLabel, 1),
+      shared.refLabel(ppn12.code, ppn12.name),
+    );
+
+    expect(within(taxLane(1)).getByText(text.lineTaxNeedsAmount)).toBeVisible();
+    expect(within(taxLane(1)).queryByText(text.noLineTax)).not.toBeInTheDocument();
   });
 });
 

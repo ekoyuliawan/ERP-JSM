@@ -132,7 +132,9 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   /** A second set of rows under the lines, in the same grid, closed while there are none. */
   more?: MoreRows<Document, Options, Values>;
   /** A part of its own under the grid, e.g. the Uang Muka Vendor a Tagihan Vendor deducts. */
-  Section?: ComponentType<DocumentPartProps<Document, Options, Values> & { isOpen: boolean }>;
+  Section?: ComponentType<
+    DocumentPartProps<Document, Options, Values> & { isOpen: boolean; onOpen: () => void }
+  >;
   /** Beside Tambah baris: the button that opens Section, when it starts closed. */
   SectionToggle?: ComponentType<
     DocumentPartProps<Document, Options, Values> & { isOpen: boolean; onToggle: () => void }
@@ -810,7 +812,13 @@ function DocumentForm<
                 )}
                 {Section !== undefined && (
                   <div className={styles.under} data-section>
-                    <Section {...parts} isOpen={isSectionOpen} />
+                    <Section
+                      {...parts}
+                      isOpen={isSectionOpen}
+                      onOpen={() => {
+                        setSectionOpen(true);
+                      }}
+                    />
                   </div>
                 )}
                 {Totals !== undefined && (

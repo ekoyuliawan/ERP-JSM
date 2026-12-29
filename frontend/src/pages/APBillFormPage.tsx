@@ -54,7 +54,6 @@ import {
   compareAmounts,
   formatAmount,
   isPositive,
-  parseAmount,
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
@@ -179,9 +178,13 @@ const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
 function LineTaxes(props: LineCellProps) {
   const { form, currency, idPrefix, index } = props;
   const { computed, bears, line, vendor } = useLineTaxes(props);
-  const bearsSome = computed !== null && (bears.ppn || bears.pph23);
+  const bearsSome = bears.ppn || bears.pph23;
+  const none = bearsSome ? text.lineTaxNeedsAmount : text.noLineTax;
   return (
-    <TaxLane title={text.taxLane(index + 1)} empty={bearsSome ? undefined : text.noLineTax}>
+    <TaxLane
+      title={text.taxLane(index + 1)}
+      empty={bearsSome && computed !== null ? undefined : none}
+    >
       <LineTaxFields
         control={taxControl(form.control)}
         idPrefix={idPrefix}
@@ -349,7 +352,7 @@ function taxNotes(differing: readonly { line: number; ppn: boolean; pph23: boole
 function BillTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
   const taken = totals.deposits;
-  const deducted = sumAmounts(totals.deductions.map(({ amount }) => parseAmount(amount) ?? '0'));
+  const deducted = totalDeductions(totals.deductions);
   const less = (amount: string) => subtractAmounts('0', amount);
   const used = (amount: string) => compareAmounts(amount, '0') !== 0;
   // Net of what the deposits already withheld, so every figure after the Total comes off it.
@@ -374,20 +377,24 @@ function BillTotal({ form, options, saved, currency }: PartProps) {
               },
             ]
           : []),
-        ...(taken === undefined
-          ? []
-          : [
+        ...(taken !== undefined && used(taken.amount)
+          ? [
               {
                 id: 'ap-bill-total-deposit',
                 label: text.totalDepositLabel,
                 amount: less(taken.amount),
               },
+            ]
+          : []),
+        ...(taken !== undefined && used(taken.ppn)
+          ? [
               {
                 id: 'ap-bill-total-deposit-ppn',
                 label: text.totalDepositPpnLabel,
                 amount: less(taken.ppn),
               },
-            ]),
+            ]
+          : []),
       ]}
       id="ap-bill-net-payable"
       label={text.netPayableLabel}

@@ -22,11 +22,7 @@ export function TaxLane({
       <Typography.Text strong aria-hidden>
         {title}
       </Typography.Text>
-      {empty !== undefined && (
-        <Typography.Text type="secondary" aria-hidden>
-          {empty}
-        </Typography.Text>
-      )}
+      {empty !== undefined && <Typography.Text type="secondary">{empty}</Typography.Text>}
       {children}
     </div>
   );

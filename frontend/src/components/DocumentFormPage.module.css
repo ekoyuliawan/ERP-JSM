@@ -64,8 +64,7 @@
 }
 
 .lanePlace {
-  flex: none;
-  height: var(--ant-lane-height);
+  display: none;
 }
 
 .work[data-lane] {
@@ -131,6 +130,12 @@
 @media screen and (min-width: 1024px) {
   .sheet {
     min-height: 0;
+  }
+
+  .lanePlace {
+    display: block;
+    flex: none;
+    height: var(--ant-lane-height);
   }
 
   /* As the lines do, never so low that the lane covers them. */

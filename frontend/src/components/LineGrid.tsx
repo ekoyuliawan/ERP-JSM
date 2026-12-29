@@ -147,6 +147,36 @@ export function LineGrid<Shared extends object>({
     [Note, shared],
   );
   const headingId = useId();
+  // Its name across the columns it calls as the lines do, then the names of those it does not.
+  const heading = ({ title, columns: own }: MoreGridRows<Shared>) => {
+    const named = columns.map((column) => {
+      const mine = own.find(({ key }) => key === column.key);
+      return mine === undefined || mine.title === column.title ? undefined : mine;
+    });
+    const first = named.findIndex((column) => column !== undefined);
+    const span = first === -1 ? columns.length + 1 : first;
+    return (
+      <>
+        <td />
+        <th id={headingId} scope="colgroup" colSpan={span}>
+          {title}
+        </th>
+        {first !== -1 &&
+          columns.slice(first).map((column, at) => {
+            const mine = named[first + at];
+            return mine === undefined ? (
+              <td key={column.key} />
+            ) : (
+              <th key={column.key} scope="col" data-align={mine.align}>
+                {mine.title}
+                {mine.required === true && <RequiredMark />}
+              </th>
+            );
+          })}
+        {first !== -1 && <td />}
+      </>
+    );
+  };
   return (
     <ConfigProvider theme={useLineGridTheme()} variant="borderless">
       <InGrid value>
@@ -203,8 +233,7 @@ export function LineGrid<Shared extends object>({
               onRemove={more.onRemove}
               onEmptied={more.onEmptied}
               actions={undefined}
-              heading={{ id: headingId, title: more.title, span: columns.length + 1 }}
-              isMore
+              heading={{ id: headingId, cells: heading(more) }}
             />
           )}
         </table>
@@ -224,9 +253,8 @@ interface RowsProps {
   actions: LineActions | undefined;
   lane?: boolean;
   ownEnd?: boolean | undefined;
-  /** The rows of a second set, under this name. */
-  heading?: { id: string; title: string; span: number };
-  isMore?: true;
+  /** For the rows of a second set: the cells of the row above them, and the id that names them. */
+  heading?: { id: string; cells: ReactNode };
 }
 
 /** One set of rows of the grid, with the keys that move between them and remove them. */
@@ -242,7 +270,6 @@ function Rows({
   lane = false,
   ownEnd,
   heading,
-  isMore,
 }: RowsProps) {
   const body = useRef<HTMLTableSectionElement>(null);
   // The rows of the lines, not the notes under them.
@@ -372,16 +399,9 @@ function Rows({
       {...(lane && { onFocus })}
       {...(heading !== undefined && { 'aria-labelledby': heading.id })}
       data-own-end={ownEnd === true ? true : undefined}
-      data-more-rows={isMore}
+      data-more-rows={heading === undefined ? undefined : true}
     >
-      {heading !== undefined && (
-        <tr className={styles.heading}>
-          <td />
-          <th id={heading.id} scope="colgroup" colSpan={heading.span}>
-            {heading.title}
-          </th>
-        </tr>
-      )}
+      {heading !== undefined && <tr className={styles.heading}>{heading.cells}</tr>}
       {ids.map((id, index) => (
         <Row
           key={id}

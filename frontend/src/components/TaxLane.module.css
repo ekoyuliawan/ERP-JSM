@@ -20,3 +20,10 @@
   padding-inline-end: var(--ant-padding-xxs);
   color: var(--ant-color-warning);
 }
+
+@media screen and (max-width: 1023.98px) {
+  .lane {
+    flex-wrap: wrap;
+    row-gap: var(--ant-margin-xxs);
+  }
+}

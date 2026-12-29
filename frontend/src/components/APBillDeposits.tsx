@@ -50,10 +50,14 @@ export function APBillDepositsToggle({
       aria-expanded={open}
       onClick={(event) => {
         const formElement = event.currentTarget.closest('form');
-        flushSync(onToggle);
+        // Open with a deposit deducted, it stays open: the button only leads to it.
+        const closes = isOpen && chosen.length === 0;
+        if (chosen.length === 0) {
+          flushSync(onToggle);
+        }
         // What opens takes the focus, as a line added does.
-        if (!open) {
-          formElement?.querySelector<HTMLElement>('[data-section] input')?.focus();
+        if (!closes) {
+          formElement?.querySelector<HTMLElement>('[data-section] input:not(:disabled)')?.focus();
         }
       }}
     >
@@ -73,7 +77,8 @@ export function APBillDeposits({
   currency,
   idPrefix,
   isOpen,
-}: PartProps & { isOpen: boolean }) {
+  onOpen,
+}: PartProps & { isOpen: boolean; onOpen: () => void }) {
   const [vendorId, postingDate, chosen, lines] = useWatch({
     control: form.control,
     name: ['vendor_id', 'posting_date', 'deposits', 'lines'],
@@ -122,7 +127,11 @@ export function APBillDeposits({
       onDeduct={(id, amount) => {
         append({ vendor_deposit_id: id, amount }, { shouldFocus: false });
       }}
-      onRemove={remove}
+      onRemove={(index) => {
+        // The last one unticked must not take the section, and the focus in it, away.
+        onOpen();
+        remove(index);
+      }}
     />
   );
 }
