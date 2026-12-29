@@ -2338,6 +2338,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-deposits/{customerDepositId}/journal-preview:
+    get:
+      operationId: previewCustomerDepositJournal
+      summary: Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: customer_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerDepositId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/customer-deposits/{customerDepositId}/void:
     post:
       operationId: voidCustomerDeposit
@@ -2780,6 +2809,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/journal-preview:
+    get:
+      operationId: previewSalesInvoiceJournal
+      summary: Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: sales_invoice.read
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -3288,6 +3346,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/ap-bills/{apBillId}/journal-preview:
+    get:
+      operationId: previewAPBillJournal
+      summary: Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: ap_bill.read
+      parameters:
+        - $ref: "#/components/parameters/APBillId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/ap-bills/{apBillId}/void:
     post:
       operationId: voidAPBill
@@ -3751,6 +3838,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-deposits/{vendorDepositId}/journal-preview:
+    get:
+      operationId: previewVendorDepositJournal
+      summary: Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: vendor_deposit.read
+      parameters:
+        - $ref: "#/components/parameters/VendorDepositId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/vendor-deposits/{vendorDepositId}/void:
     post:
       operationId: voidVendorDeposit
@@ -4140,6 +4256,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-receivables/{openingReceivableId}/journal-preview:
+    get:
+      operationId: previewOpeningReceivableJournal
+      summary: Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: opening_receivable.read
+      parameters:
+        - $ref: "#/components/parameters/OpeningReceivableId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/opening-receivables/{openingReceivableId}/void:
     post:
       operationId: voidOpeningReceivable
@@ -4487,6 +4632,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/opening-payables/{openingPayableId}/journal-preview:
+    get:
+      operationId: previewOpeningPayableJournal
+      summary: Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: opening_payable.read
+      parameters:
+        - $ref: "#/components/parameters/OpeningPayableId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -4933,6 +5107,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-payments/{customerPaymentId}/journal-preview:
+    get:
+      operationId: previewCustomerPaymentJournal
+      summary: Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: customer_payment.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerPaymentId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -5393,6 +5596,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/vendor-payments/{vendorPaymentId}/journal-preview:
+    get:
+      operationId: previewVendorPaymentJournal
+      summary: Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: vendor_payment.read
+      parameters:
+        - $ref: "#/components/parameters/VendorPaymentId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/vendor-payments/{vendorPaymentId}/void:
     post:
       operationId: voidVendorPayment
@@ -5782,6 +6014,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerRefund"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/customer-refunds/{customerRefundId}/journal-preview:
+    get:
+      operationId: previewCustomerRefundJournal
+      summary: Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: customer_refund.read
+      parameters:
+        - $ref: "#/components/parameters/CustomerRefundId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -6214,6 +6475,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/credit-notes/{creditNoteId}/journal-preview:
+    get:
+      operationId: previewCreditNoteJournal
+      summary: Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: credit_note.read
+      parameters:
+        - $ref: "#/components/parameters/CreditNoteId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -6933,6 +7223,35 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview:
+    get:
+      operationId: previewCashDisbursementJournal
+      summary: Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: cash_disbursement.read
+      parameters:
+        - $ref: "#/components/parameters/CashDisbursementId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
   /api/v1/cash-disbursements/{cashDisbursementId}/void:
     post:
       operationId: voidCashDisbursement
@@ -7304,6 +7623,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-receipts/{cashReceiptId}/journal-preview:
+    get:
+      operationId: previewCashReceiptJournal
+      summary: Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: cash_receipt.read
+      parameters:
+        - $ref: "#/components/parameters/CashReceiptId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -7691,6 +8039,35 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/cash-transfers/{cashTransferId}/journal-preview:
+    get:
+      operationId: previewCashTransferJournal
+      summary: Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: cash_transfer.read
+      parameters:
+        - $ref: "#/components/parameters/CashTransferId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -8218,6 +8595,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/ManualJournalConflict"
+        "422":
+          $ref: "#/components/responses/PostingRejected"
+  /api/v1/manual-journals/{manualJournalId}/journal-preview:
+    get:
+      operationId: previewManualJournalJournal
+      summary: Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
+      description: >
+        Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
+        tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+      x-required-permission: manual_journal.read
+      parameters:
+        - $ref: "#/components/parameters/ManualJournalId"
+      responses:
+        "200":
+          description: Tanggal dan baris Entri Jurnal yang akan ditulis
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/JournalPreview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
   /api/v1/manual-journals/{manualJournalId}/void:
@@ -16103,6 +16509,20 @@ components:
           description: Entri Jurnal yang dibalik; hanya ada pada `REVERSAL`
           type: string
           format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/JournalEntryLine"
+    JournalPreview:
+      description: >
+        Entri Jurnal yang akan ditulis Posting sebuah Source Document: belum ada nomor, penulis, atau waktu.
+      type: object
+      additionalProperties: false
+      required: [entry_date, lines]
+      properties:
+        entry_date:
+          type: string
+          format: date
         lines:
           type: array
           items:

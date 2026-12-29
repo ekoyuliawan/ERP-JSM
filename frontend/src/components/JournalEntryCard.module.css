@@ -20,9 +20,14 @@
   font-size: var(--ant-font-size-lg);
 }
 
-.help {
+.help,
+.endHelp {
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
+}
+
+.endHelp {
+  margin-inline-start: auto;
 }
 
 .ledger {
@@ -59,13 +64,11 @@ a.name:focus-visible {
 }
 
 .centre {
-  width: var(--ant-short-name-width);
   overflow-wrap: anywhere;
 }
 
-/* Holds 13 digits and the sen. */
+/* Never broken: its column holds 13 digits and the sen. */
 .amount {
-  width: var(--ant-amount-column-width);
   white-space: nowrap;
 }
 

@@ -658,8 +658,9 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
 // since paper has one width. The pages and their answers are in visits.ts, and the last test holds
 // that list to the router.
 test.describe('setiap halaman', () => {
-  for (const { route, path, instead, worst, checkedWorst } of visits) {
-    test(`${route} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
+  for (const { route, path, state, instead, worst, checkedWorst } of visits) {
+    const name = state === undefined ? route : `${route} (${state})`;
+    test(`${name} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
       // axe reads a form of 60 lines twice, some 13 seconds each time on a busy machine.
       test.slow(route.endsWith('/edit'));
       const unanswered: string[] = [];

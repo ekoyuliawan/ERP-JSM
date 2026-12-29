@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // SourceDocumentLifecycle runs every Document Status action of a registered Source Document
@@ -35,6 +36,12 @@ type SourceDocumentLifecycle interface {
 	// the document's Posting effect runs (DocumentCheck.AfterPost). A document failing anywhere
 	// stays SUBMITTED and its number is given back.
 	PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
+	// PreviewDocument answers the Journal Entry PostDocument would write for the SUBMITTED document
+	// id of type t, running the same post check and Posting Engine rules in a transaction that is
+	// always rolled back: it takes no number, writes nothing, and runs no Posting effect. A
+	// document PostDocument would reject is the same *PostingRejectedError, and one that is not
+	// SUBMITTED is ErrVersionConflict.
+	PreviewDocument(ctx context.Context, t JournalSourceType, id uuid.UUID) (JournalPreview, error)
 	// VoidDocument voids a POSTED document: its void check runs (SourceDocument.CheckVoid),
 	// the Posting Engine writes the Reversing Journal Entry of its Journal Entry on void.Date, with the
 	// same refusals, the document's Void effect runs, and the document becomes VOIDED. The void
@@ -45,6 +52,13 @@ type SourceDocumentLifecycle interface {
 	UpdateDraft(ctx context.Context, by uuid.UUID, ref DocumentRef, write func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)) error
 	// DeleteDraft deletes a DRAFT.
 	DeleteDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error
+}
+
+// JournalPreview is a Journal Entry before its document is posted: it has no number, and no one
+// has written it.
+type JournalPreview struct {
+	EntryDate time.Time
+	Lines     []JournalEntryLine
 }
 
 // DocumentRef names a Source Document at the version its caller read.
@@ -313,7 +327,7 @@ func changedOne(rows int64, err error, what string) error {
 
 func (s *service) SubmitDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentDraft, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
-		if _, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckSubmit); err != nil {
+		if _, _, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckSubmit); err != nil {
 			return err
 		}
 		rows, err := doc.MarkSubmitted(ctx, tx, w)
@@ -330,7 +344,7 @@ func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref D
 
 func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
 	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
-		check, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckPost)
+		check, _, err := s.checkDocument(ctx, tx, doc, ref.ID, CheckPost)
 		if err != nil {
 			return err
 		}
@@ -354,6 +368,76 @@ func (s *service) PostDocument(ctx context.Context, by uuid.UUID, ref DocumentRe
 		rows, err := doc.MarkPosted(ctx, tx, PostedWrite{DocumentWrite: w, Number: number, JournalEntryID: entryID})
 		return changedOne(rows, err, fmt.Sprintf("mark %s posted", doc.Type))
 	})
+}
+
+func (s *service) PreviewDocument(ctx context.Context, t JournalSourceType, id uuid.UUID) (JournalPreview, error) {
+	doc, err := s.document(t)
+	if err != nil {
+		return JournalPreview{}, err
+	}
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return JournalPreview{}, fmt.Errorf("begin preview of %s: %w", t, err)
+	}
+	// Never committed: it takes the locks a Posting takes, in the same order, and keeps nothing.
+	defer func() { _ = tx.Rollback(ctx) }()
+	locked, err := doc.Lock(ctx, tx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return JournalPreview{}, doc.ErrNotFound
+	}
+	if err != nil {
+		return JournalPreview{}, fmt.Errorf("lock %s: %w", t, err)
+	}
+	if locked.Status != DocumentSubmitted {
+		return JournalPreview{}, ErrVersionConflict
+	}
+	check, lines, err := s.checkDocument(ctx, tx, doc, id, CheckPost)
+	if err != nil {
+		return JournalPreview{}, err
+	}
+	if fields := lineErrors(check.Journal); len(fields) > 0 {
+		return JournalPreview{}, &core.ValidationError{Fields: fields}
+	}
+	return s.previewOf(ctx, tx, check.Journal, lines)
+}
+
+// previewOf is req, whose lines the Posting Engine resolved as lines, as the Journal Entry it
+// would write, naming the Accounts and Cost Centers inside tx.
+func (s *service) previewOf(ctx context.Context, tx pgx.Tx, req JournalRequest, lines []JournalRequestLine) (JournalPreview, error) {
+	accountIDs := make([]uuid.UUID, 0, len(lines))
+	var costCenterIDs []uuid.UUID
+	for _, l := range lines {
+		accountIDs = append(accountIDs, l.AccountID)
+		if l.CostCenterID != nil {
+			costCenterIDs = append(costCenterIDs, *l.CostCenterID)
+		}
+	}
+	rows, err := s.q.WithTx(tx).ListAccountRefs(ctx, accountIDs)
+	if err != nil {
+		return JournalPreview{}, fmt.Errorf("name the accounts of the journal preview: %w", err)
+	}
+	accounts := make(map[uuid.UUID]AccountRef, len(rows))
+	for _, row := range rows {
+		accounts[row.ID] = AccountRef(row)
+	}
+	costCenters, err := s.core.CostCenterRefsIn(ctx, tx, costCenterIDs)
+	if err != nil {
+		return JournalPreview{}, fmt.Errorf("look up cost centers of the journal preview: %w", err)
+	}
+	preview := JournalPreview{EntryDate: req.Date, Lines: make([]JournalEntryLine, 0, len(lines))}
+	for _, l := range lines {
+		line := JournalEntryLine{
+			Account: accounts[l.AccountID], Side: l.Side, CurrencyCode: req.CurrencyCode, ExchangeRate: req.ExchangeRate,
+			AmountTx: l.AmountTx, AmountBase: amountBase(l.AmountTx, req.ExchangeRate),
+			Memo: db.TextOf(core.OptionalText(l.Memo)),
+		}
+		if l.CostCenterID != nil {
+			ref := costCenters[*l.CostCenterID]
+			line.CostCenter = &ref
+		}
+		preview.Lines = append(preview.Lines, line)
+	}
+	return preview, nil
 }
 
 // numberDocument numbers doc by its one sequence, or by that of the scope its post check names
@@ -464,13 +548,14 @@ func withViolations(own []PostingViolation, err error) error {
 
 // checkDocument runs the document's own check for stage and then every Posting Engine rule on its
 // journal, holding its Fiscal Period FOR SHARE, and rejects with both sets of violations at once.
-func (s *service) checkDocument(ctx context.Context, tx pgx.Tx, doc SourceDocument, id uuid.UUID, stage CheckStage) (DocumentCheck, error) {
+// Lines are the journal's, each Account Mapping resolved, as the Posting Engine would write them.
+func (s *service) checkDocument(ctx context.Context, tx pgx.Tx, doc SourceDocument, id uuid.UUID, stage CheckStage) (DocumentCheck, []JournalRequestLine, error) {
 	check, err := doc.Check(ctx, tx, id, stage)
 	if err != nil {
-		return DocumentCheck{}, err
+		return DocumentCheck{}, nil, err
 	}
 	violations := slices.Clone(check.Violations)
-	_, err = s.checkJournal(ctx, tx, doc.Type, check.Journal)
+	lines, err := s.checkJournal(ctx, tx, doc.Type, check.Journal)
 	if rejected, ok := errors.AsType[*PostingRejectedError](err); ok {
 		for _, v := range rejected.Violations {
 			if !check.JournalIncomplete || v.Code != PostingJournalUnbalanced {
@@ -478,13 +563,13 @@ func (s *service) checkDocument(ctx context.Context, tx pgx.Tx, doc SourceDocume
 			}
 		}
 	} else if err != nil {
-		return DocumentCheck{}, fmt.Errorf("check %s journal: %w", doc.Type, err)
+		return DocumentCheck{}, nil, fmt.Errorf("check %s journal: %w", doc.Type, err)
 	}
 	if violations = withoutRepeats(violations); len(violations) > 0 {
-		return DocumentCheck{}, &PostingRejectedError{Violations: violations}
+		return DocumentCheck{}, nil, &PostingRejectedError{Violations: violations}
 	}
 	if check.Describe == nil {
-		return DocumentCheck{}, fmt.Errorf("check of %s %s describes no Journal Entry", doc.Type, id)
+		return DocumentCheck{}, nil, fmt.Errorf("check of %s %s describes no Journal Entry", doc.Type, id)
 	}
-	return check, nil
+	return check, lines, nil
 }

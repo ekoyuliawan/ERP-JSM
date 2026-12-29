@@ -48,7 +48,10 @@ function visitOf({ pathname }: URL): Visit {
     );
   });
   // A fixed segment wins over a parameter: /sales/invoices/new is not the Faktur "new".
-  const found = fits.find(({ route }) => route === pathname) ?? fits.at(0);
+  const found =
+    fits.find(({ path }) => path === pathname) ??
+    fits.find(({ route }) => route === pathname) ??
+    fits.at(0);
   if (found === undefined) {
     const routes = [...new Set(visits.map(({ route }) => route))].sort();
     throw new Refusal(
