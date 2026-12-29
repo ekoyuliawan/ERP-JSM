@@ -3,14 +3,17 @@
 # that failed. It asks the REST API only: `gh pr checks` needs GraphQL, which a Claude Code cloud
 # session refuses. It waits on workflow runs rather than check runs, because the `backend`,
 # `frontend` and `e2e` jobs get a check run only once the jobs they need have ended.
-# Exit 0 when every workflow passed (the merge takes the commit printed), 1 when one did not,
-# 3 when CI has not ended after 30 minutes.
+# A PR that changes the reference image of a page type must also name both checks of step 3 in
+# docs/agents/ui-ticket.md, break-ui and Tinjauan Tampilan, each with its result or why it was
+# skipped: PR 542 was merged without either, and nobody could see it.
+# Exit 0 when every workflow passed (the merge takes the commit printed), 1 when one did not or
+# the PR leaves out one of those checks, 3 when CI has not ended after 30 minutes.
 #
 #   scripts/ci-status.sh 357
 set -euo pipefail
 
 [[ $# -eq 1 && "$1" =~ ^[0-9]+$ ]] || {
-  sed -n '2,9p' "$0" >&2
+  sed -n '2,12p' "$0" >&2
   exit 2
 }
 pr="$1"
@@ -47,5 +50,25 @@ while IFS=$'\t' read -r name _ conclusion id; do
     --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")
       | "   " + .name + ": " + (.conclusion // "-") + " (log: gh api repos/{owner}/{repo}/actions/jobs/" + (.id | tostring) + "/logs)"'
 done <<<"$result"
+
+# The images of page types the PR changes; menu-*.png also changes when a ticket only adds an entry.
+page_images() {
+  local page names
+  for ((page = 1; page <= 30; page++)); do
+    names=$(gh api "repos/{owner}/{repo}/pulls/$pr/files?per_page=100&page=$page" --jq '.[].filename')
+    [[ -n "$names" ]] || break
+    printf '%s\n' "$names"
+  done | grep '^frontend/e2e/reference-images/' | grep -v '/menu-' || true
+}
+
+if [[ -n "$(page_images)" ]]; then
+  body=$(gh api "repos/{owner}/{repo}/pulls/$pr" --jq '.body // ""')
+  for check in "break-ui" "Tinjauan Tampilan"; do
+    grep -qi -- "$check" <<<"$body" && continue
+    failed=1
+    echo "== The PR changes a page's reference image and does not name \"$check\": run it" \
+      "(docs/agents/ui-ticket.md, step 3), then write its result, or why it was skipped, in the PR."
+  done
+fi
 echo "== #$pr at $sha: $([[ $failed -eq 0 ]] && echo passed || echo FAILED)"
 exit "$failed"
