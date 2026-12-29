@@ -123,6 +123,7 @@ describe('Form Uang Muka Pelanggan', () => {
     expect(bar.getByText(shared.draftStillSaves)).toBeInTheDocument();
     // The Nominal counts once the value has its Keterangan too.
     expect(figure(shared.provisionalTotalLabel)).toContain('0,00');
+    expect(bar.queryByRole('status', { name: text.amountLabel })).not.toBeInTheDocument();
     expect(bar.getByRole('button', { name: shared.saveAndSubmit })).not.toHaveClass(
       'ant-btn-primary',
     );

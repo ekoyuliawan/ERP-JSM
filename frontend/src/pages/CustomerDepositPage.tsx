@@ -228,8 +228,6 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
     },
     ...closingFacts(text, customerDeposits.label, deposit),
   ];
-  // A provisional one has no complete line, so nothing counts into its figures yet.
-  const counted = (amount: string | undefined) => (deposit.provisional ? '0' : (amount ?? '0'));
   return (
     <>
       <SheetLines<CustomerDeposit>
@@ -251,20 +249,26 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[
-            {
-              id: 'customer-deposit-amount',
-              label: text.amountLabel,
-              amount: counted(deposit.amount),
-            },
+            // A provisional one counts nothing yet, and a Nominal of 0 beside the one typed would
+            // read as lost.
+            ...(deposit.provisional
+              ? []
+              : [
+                  {
+                    id: 'customer-deposit-amount',
+                    label: text.amountLabel,
+                    amount: deposit.amount ?? '0',
+                  },
+                ]),
             {
               id: 'customer-deposit-dpp',
               label: text.totalDppLabel,
-              amount: counted(deposit.dpp_amount),
+              amount: deposit.dpp_amount ?? '0',
             },
             {
               id: 'customer-deposit-ppn',
               label: text.totalPpnLabel,
-              amount: counted(deposit.ppn_amount),
+              amount: deposit.ppn_amount ?? '0',
             },
             {
               id: 'customer-deposit-total',

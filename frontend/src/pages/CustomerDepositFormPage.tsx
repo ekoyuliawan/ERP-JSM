@@ -209,7 +209,10 @@ function DepositTotal({ form, options, saved, currency }: PartProps) {
   return (
     <TotalFigure
       before={[
-        { id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
+        // Left out while provisional: a 0 under the Nominal just typed would read as lost.
+        ...(provisional
+          ? []
+          : [{ id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal }]),
         { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
         { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
       ]}
