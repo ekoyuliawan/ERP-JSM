@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -15,7 +14,7 @@ import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
@@ -170,7 +169,7 @@ function DocumentHeader(props: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="name">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -186,8 +185,8 @@ function DocumentHeader(props: PartProps) {
               onLinesReplaced();
             }}
           />
-        </Col>
-        <Col span={12}>
+        </HeaderField>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -198,24 +197,25 @@ function DocumentHeader(props: PartProps) {
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <NumberInput
-              control={control}
-              idPrefix={idPrefix}
-              name="cash_received"
-              label={text.cashReceivedLabel}
-              id="customer-payment-cash-received"
-              required
-              width="100%"
-              format={(amount) => formatAmount(amount, currency.minor_unit)}
-            />
+            <HeaderField holds="amount">
+              <NumberInput
+                control={control}
+                idPrefix={idPrefix}
+                name="cash_received"
+                label={text.cashReceivedLabel}
+                id="customer-payment-cash-received"
+                required
+                width="100%"
+                format={(amount) => formatAmount(amount, currency.minor_unit)}
+              />
+            </HeaderField>
           }
-          notesSpan={6}
         />
       </HeaderFields>
       <LoadOpenInvoices {...props} />
@@ -340,19 +340,21 @@ function AmountCell({
   );
 }
 
+/** What `line` leaves of its invoice; less than 0 when it settles more, which Ajukan refuses. */
+function remainingOf(invoice: OpenInvoice, line: CustomerPaymentValues['lines'][number]) {
+  return subtractAmounts(
+    leftAfterDeductions(invoice.outstanding, line),
+    parseAmount(line.cash) ?? '0',
+  );
+}
+
 function RemainingCell(props: LineCellProps) {
   const { line, invoice } = useLineInvoice(props);
   return (
     <RemainingFigure
       label={text.remainingAfterLabel}
       line={props.index + 1}
-      remaining={
-        invoice &&
-        subtractAmounts(
-          leftAfterDeductions(invoice.outstanding, line),
-          parseAmount(line.cash) ?? '0',
-        )
-      }
+      remaining={invoice && remainingOf(invoice, line)}
       currency={props.currency}
     />
   );
@@ -385,6 +387,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.outstandingLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: OutstandingCell,
   },
   {
@@ -421,6 +424,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.remainingAfterLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: RemainingCell,
   },
 ];
@@ -515,6 +519,26 @@ function DocumentTotal({ form, currency }: PartProps) {
   );
 }
 
+/** Refused by Ajukan, and said in red under the lines or in the Sisa of a line. */
+function usePaymentStanding({ form }: PartProps) {
+  const { control } = form;
+  const [customerId, date, received, lines] = useWatch({
+    control,
+    name: ['customer_id', 'document_date', 'cash_received', 'lines'],
+  });
+  const available = useCustomerCredit(customerId, date).data?.available;
+  const open = useOpenInvoices(customerId, date).data;
+  return {
+    blocks:
+      compareAmounts(cashDifference(received, lines), '0') < 0 ||
+      (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
+      lines.some((line) => {
+        const invoice = open?.find(({ id }) => id === line.invoice_id);
+        return invoice !== undefined && compareAmounts(remainingOf(invoice, line), '0') < 0;
+      }),
+  };
+}
+
 const customerPaymentForm: DocumentFormDeclaration<
   CustomerPayment,
   CustomerPaymentFormOptions,
@@ -535,8 +559,14 @@ const customerPaymentForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
+  useStanding: usePaymentStanding,
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: CustomerLineWarnings, Total: DocumentTotal },
+  framed: {
+    columns: lineColumns,
+    namesOnce: true,
+    Note: CustomerLineWarnings,
+    Total: DocumentTotal,
+  },
   Totals: DocumentSummary,
 };
 

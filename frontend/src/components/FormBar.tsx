@@ -1,3 +1,6 @@
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { Typography } from 'antd';
 import type { ReactNode } from 'react';
 
@@ -7,32 +10,77 @@ import styles from './FormBar.module.css';
 
 const text = messages.documentForm;
 
+const marks = {
+  ready: CheckCircleIcon,
+  open: CircleDashedIcon,
+  wrong: WarningCircleIcon,
+};
+
+/** How a document's form stands, while a save has nothing against it. */
+export interface FormStanding {
+  isReady: boolean;
+  /** Each said apart, such as "Seimbang" and "Siap diajukan". */
+  said: readonly string[];
+}
+
 interface FormBarProps {
   /** How many mistakes the save just refused still has; 0 for none. */
   errorCount: number;
   /** How many saves were asked for: each one that is refused says its count at once. */
   submitCount: number;
   total: ReactNode;
+  /** Said at the start of the bar, with a mark; left out on a form that does not tell. */
+  standing?: FormStanding;
   /** The keys that save, at the start of the bar. */
   hints: ReactNode;
   children: ReactNode;
 }
 
 /** The bar at the foot of a document's form: its Total and the ways to save it, always in sight. */
-export function FormBar({ errorCount, submitCount, total, hints, children }: FormBarProps) {
+export function FormBar({
+  errorCount,
+  submitCount,
+  total,
+  standing,
+  hints,
+  children,
+}: FormBarProps) {
   // While the User puts the fields right, a lower count waits for the typing to stop.
   const counted = useSettled(errorCount > 0 ? errorCount : null, {
     firstAtOnce: true,
     atOnceOnChangeOf: submitCount,
   });
+  const count = (
+    <Typography.Text type="danger" role="alert">
+      {counted === null ? null : text.errorCount(counted)}
+    </Typography.Text>
+  );
+  const mark = counted !== null ? 'wrong' : standing?.isReady === true ? 'ready' : 'open';
+  const Mark = marks[mark];
   return (
     <div role="group" aria-label={text.barLabel} className={styles.bar}>
-      <div className={styles.start}>
-        {hints}
-        <Typography.Text type="danger" role="alert">
-          {counted === null ? null : text.errorCount(counted)}
-        </Typography.Text>
-      </div>
+      {standing === undefined ? (
+        <div className={styles.start}>
+          {hints}
+          {count}
+        </div>
+      ) : (
+        <div className={styles.standing}>
+          <Mark
+            aria-hidden
+            weight={mark === 'open' ? 'regular' : 'fill'}
+            className={styles.mark}
+            data-mark={mark}
+          />
+          <div>
+            <div className={styles.said}>
+              {count}
+              {counted === null && standing.said.map((part) => <span key={part}>{part}</span>)}
+            </div>
+            <div className={styles.keys}>{hints}</div>
+          </div>
+        </div>
+      )}
       <div className={styles.end}>
         {total}
         <div className={styles.actions}>{children}</div>

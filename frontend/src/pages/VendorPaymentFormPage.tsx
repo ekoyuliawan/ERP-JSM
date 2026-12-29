@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col } from 'antd';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
@@ -15,7 +14,7 @@ import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
@@ -87,7 +86,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
   const charged = hasFee({ fee_account_id, fee_amount, fee_cost_center_id });
   return (
     <>
-      <Col span={12}>
+      <HeaderField holds="account">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -99,8 +98,8 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           offered={options.fee_accounts}
           clearable
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="amount">
         <NumberInput
           control={control}
           idPrefix={idPrefix}
@@ -111,8 +110,8 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           width="100%"
           format={(amount) => formatAmount(amount, currency.minor_unit)}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="account">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -123,7 +122,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           offered={options.cost_centers}
           clearable
         />
-      </Col>
+      </HeaderField>
     </>
   );
 }
@@ -159,7 +158,7 @@ function DocumentHeader(props: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="name">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -175,24 +174,25 @@ function DocumentHeader(props: PartProps) {
               onLinesReplaced();
             }}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <RefSelect
-              control={control}
-              idPrefix={idPrefix}
-              name="cash_account_id"
-              label={text.cashAccountLabel}
-              id="vendor-payment-cash-account"
-              required
-              width="100%"
-              offered={options.cash_accounts}
-            />
+            <HeaderField holds="account">
+              <RefSelect
+                control={control}
+                idPrefix={idPrefix}
+                name="cash_account_id"
+                label={text.cashAccountLabel}
+                id="vendor-payment-cash-account"
+                required
+                width="100%"
+                offered={options.cash_accounts}
+              />
+            </HeaderField>
           }
-          notesSpan={12}
         />
         <TransferFeeFields {...props} />
       </HeaderFields>
@@ -314,19 +314,36 @@ function DiscountCell({ form, currency, idPrefix, index }: LineCellProps) {
   );
 }
 
+/** What `line` leaves of its bill; less than 0 when it pays more, which Ajukan refuses. */
+function remainingOf(bill: OpenBill, line: VendorPaymentValues['lines'][number]) {
+  return subtractAmounts(
+    subtractAmounts(bill.outstanding, discountOf(line)),
+    parseAmount(line.cash) ?? '0',
+  );
+}
+
+function usePaymentStanding({ form }: PartProps) {
+  const { control } = form;
+  const [vendorId, date, lines] = useWatch({
+    control,
+    name: ['vendor_id', 'document_date', 'lines'],
+  });
+  const open = useOpenBills(vendorId, date).data;
+  return {
+    blocks: lines.some((line) => {
+      const bill = open?.find(({ id }) => id === line.bill_id);
+      return bill !== undefined && compareAmounts(remainingOf(bill, line), '0') < 0;
+    }),
+  };
+}
+
 function RemainingCell(props: LineCellProps) {
   const { line, bill } = useLineBill(props);
   return (
     <RemainingFigure
       label={text.remainingAfterLabel}
       line={props.index + 1}
-      remaining={
-        bill &&
-        subtractAmounts(
-          subtractAmounts(bill.outstanding, discountOf(line)),
-          parseAmount(line.cash) ?? '0',
-        )
-      }
+      remaining={bill && remainingOf(bill, line)}
       currency={props.currency}
     />
   );
@@ -353,6 +370,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.outstandingLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: OutstandingCell,
   },
   {
@@ -375,6 +393,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.remainingAfterLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: RemainingCell,
   },
 ];
@@ -442,8 +461,9 @@ const vendorPaymentForm: DocumentFormDeclaration<
     document.fee_cost_center,
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
+  useStanding: usePaymentStanding,
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: VendorLineWarnings, Total: DocumentTotal },
+  framed: { columns: lineColumns, namesOnce: true, Note: VendorLineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,
 };
 

@@ -215,6 +215,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       title: text.amountLabel,
       align: 'end',
       width: 'var(--ant-amount-column-width)',
+      reads: true,
       Cell: Amount,
     },
   ];

@@ -1,76 +1,182 @@
 .grid {
   width: 100%;
+  min-width: var(--ant-line-grid-min-width);
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
   font-size: var(--ant-grid-font-size);
 }
 
-/* The names of the columns stay at the top of the window while the lines scroll under them. */
+/* The names of the columns stay in sight while the lines scroll under them. */
 .grid thead :is(th, td) {
   position: sticky;
   top: 0;
-  z-index: 1;
-  padding: var(--ant-padding-xs) var(--ant-grid-cell-padding);
-  border-bottom: var(--ant-line-width) solid var(--ant-color-border);
-  background: var(--ant-color-bg-container);
+  z-index: 3;
+  height: var(--ant-list-head-height);
+  padding: 0 var(--ant-grid-cell-padding);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  background: var(--ant-color-info-bg);
   color: var(--ant-color-text-secondary);
-  font-weight: inherit;
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+  line-height: var(--ant-head-line-height);
   text-align: start;
-  /* A name longer than its column takes a second line, above the others' first. */
-  vertical-align: bottom;
 }
 
-.grid td {
-  padding: var(--ant-padding-xxs) 0;
+/* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
+.grid tbody tr[data-line] > td {
+  position: relative;
+  height: var(--ant-grid-row-height);
+  padding: 0;
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  vertical-align: top;
+  border-inline-end: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  vertical-align: middle;
+}
+
+.grid tbody tr[data-line] > td:last-child {
+  border-inline-end: 0;
+}
+
+/* The unit belongs to the quantity before it. */
+.grid tbody tr[data-line] > td:has(+ [data-muted]) {
+  border-inline-end-color: transparent;
 }
 
 .grid [data-align='end'] {
   text-align: end;
 }
 
-/* The cell stands for its isian, which has no box of its own. */
-.cell:focus-within {
-  box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-primary);
+/* What a line only shows stands on the colour of the heads. */
+.grid tbody tr[data-line] > :is(.number, .remove, [data-reads]) {
+  background: var(--ant-color-info-bg);
 }
 
-.cell:has([aria-invalid='true']) {
-  box-shadow: inset 0 0 0 var(--ant-line-width-focus) var(--ant-color-error);
+/* The cell stands for its isian, which has no box of its own. */
+.cell:focus-within {
+  z-index: 2;
+}
+
+.cell:focus-within::before,
+.cell:has([aria-invalid='true'])::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  inset: calc(-1 * var(--ant-line-width));
+  border: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  pointer-events: none;
+}
+
+.cell:has([aria-invalid='true'])::before {
+  inset: 0;
+  border-color: var(--ant-color-error);
+}
+
+.grid .cell:has([aria-invalid='true']) {
+  background: var(--ant-color-error-bg);
+}
+
+.cell [aria-invalid='true'],
+.cell [aria-invalid='true']::placeholder,
+.cell :global(.ant-select):has([aria-invalid='true']) :global(.ant-select-placeholder) {
+  color: var(--ant-color-error);
+  font-weight: var(--ant-font-weight-medium);
 }
 
 /* What does not fit its column ends in an ellipsis until the isian is typed in. */
 .cell input {
   text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Text runs on over the lines below while it is typed in, and is one line of it otherwise. */
+.grid .cell textarea {
+  display: block;
+  height: calc(var(--ant-grid-row-height) - var(--ant-line-width));
+  min-height: 0;
+  overflow: hidden;
+  resize: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.grid .cell textarea:focus {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  min-height: 100%;
+  background: var(--ant-color-bg-container);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .cell[data-muted] output {
+  padding-inline-start: 0;
   color: var(--ant-color-text-secondary);
 }
 
-/* A mistake is said under its isian, lined up with what is typed there. */
+/* A mistake is said whole under its cell while that has the focus or the pointer, and a choice cut
+   short by its column is. Over the lines below, which stay where they are. */
+.grid .cell :global(.ant-form-item-additional) {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: var(--ant-notes-width);
+  margin-top: var(--ant-line-width);
+  padding: 0;
+  border: var(--ant-line-width) solid var(--ant-color-error);
+  background: var(--ant-color-bg-container);
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+
+.cell[data-align='end'] :global(.ant-form-item-additional) {
+  inset-inline: auto 0;
+}
+
+.cell:not(:focus-within, :hover) :global(.ant-form-item-additional),
+.cell:has([aria-expanded='true']) :global(.ant-form-item-additional) {
+  clip-path: inset(50%);
+}
+
 .cell [id$='-help'] {
   display: block;
-  padding-inline: var(--ant-grid-cell-padding);
+  padding: var(--ant-padding-xxs) var(--ant-grid-cell-padding);
+}
+
+.cell[data-whole]:focus-within:not(:has([aria-expanded='true'], [aria-invalid='true']))::after {
+  content: attr(data-whole);
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  inset-inline-start: 0;
+  width: max-content;
+  max-width: var(--ant-notes-width);
+  padding: var(--ant-padding-xxs) var(--ant-grid-cell-padding);
+  border: var(--ant-line-width) solid var(--ant-color-primary);
+  background: var(--ant-color-bg-container);
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 /* A Form gives every output a block and a size of text of its own, unlike the isian beside it. */
 .grid td output {
   display: block;
   overflow: hidden;
-  min-height: var(--ant-control-height);
+  min-height: 0;
   padding: 0 var(--ant-grid-cell-padding);
   font-size: inherit;
-  line-height: var(--ant-control-height);
+  line-height: calc(var(--ant-grid-row-height) - var(--ant-line-width));
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* What is said under a line, such as a warning about a figure; a line that speaks shares its rule
-   with what is said. */
+/* What is said under a line, such as a warning about a figure. */
 .grid .note > td {
   padding: 0 var(--ant-grid-cell-padding) var(--ant-padding-xxs);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
 /* A line with nothing to say has a second row of no height: it keeps the warnings' regions on the
@@ -80,24 +186,45 @@
   border-bottom: none;
 }
 
-.grid tr:has(+ .note :is(input, [role='status']:not(:empty))) > td {
-  border-bottom: none;
-}
-
-/* The number of the line and its Hapus button, level with the isian. */
+/* The number of the line, or the mark that a cell of it is wrong. */
 .grid .number {
-  padding-inline: var(--ant-grid-cell-padding);
   color: var(--ant-color-text-secondary);
-  line-height: var(--ant-control-height);
+  text-align: center;
 }
 
-.remove {
+.wrong {
+  display: none;
+  color: var(--ant-color-error);
+  vertical-align: middle;
+}
+
+.grid tr:has([aria-invalid='true']) > .number > span {
+  display: none;
+}
+
+.grid tr:has([aria-invalid='true']) > .number > .wrong {
+  display: inline-block;
+}
+
+.grid .remove {
   text-align: end;
+  white-space: nowrap;
 }
 
-/* On the line's baseline the button would push the row taller than its isian. */
-.remove button {
-  vertical-align: top;
+.grid .remove button {
+  width: var(--ant-line-button-width);
+  height: var(--ant-line-button-width);
+  color: var(--ant-color-text-secondary);
+  vertical-align: middle;
+}
+
+/* The menu of a line has Hapus too, so its own button shows only on the line in use. */
+.remove:has([data-menu]) [data-remove] {
+  opacity: 0;
+}
+
+.grid tr:is(:hover, :focus-within) .remove [data-remove] {
+  opacity: 1;
 }
 
 .numberColumn {
@@ -105,7 +232,11 @@
 }
 
 .removeColumn {
-  width: var(--ant-control-height);
+  width: calc(var(--ant-line-button-width) + var(--ant-padding-xs));
+}
+
+.menuColumn {
+  width: calc(2 * var(--ant-line-button-width) + var(--ant-padding-xs));
 }
 
 .figureColumn {
@@ -117,10 +248,6 @@
 }
 
 @media (min-width: 1200px) {
-  .nameColumn {
-    width: var(--ant-name-column-width);
-  }
-
   .figureColumn {
     width: var(--ant-amount-column-width);
   }

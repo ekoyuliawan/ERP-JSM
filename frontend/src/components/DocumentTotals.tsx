@@ -38,40 +38,22 @@ export function DocumentTotals({
 /** One amount of a form's bar, labelled by its caption. */
 type Figure = Omit<DocumentTotal, 'final'>;
 
-/** The document's Total as a form's bar shows it: large, over a double rule. */
-export function TotalFigure(total: Figure & { minorUnit: number }) {
-  return (
-    <div className={styles.figure}>
-      <TotalRow {...total} />
-    </div>
-  );
-}
-
 /**
- * The figures in the bar of a document whose two sides have to come out equal: each side, their
- * difference as large as a Total, and under it whether they balance.
+ * The figures of a document as the bar of its form shows them, each under its caption: `before`
+ * are what it is worked out from, ahead of the document's Total, which is larger.
  */
-export function BalanceFigures({
-  sides,
-  difference,
-  status,
+export function TotalFigure({
+  before = [],
   minorUnit,
-}: {
-  sides: readonly Figure[];
-  difference: Figure;
-  status: React.ReactNode;
-  minorUnit: number;
-}) {
+  ...total
+}: Figure & { before?: readonly Figure[]; minorUnit: number }) {
   return (
-    <div className={styles.balance}>
-      <div className={styles.sides}>
-        {sides.map((side) => (
-          <TotalRow key={side.id} {...side} minorUnit={minorUnit} />
-        ))}
-      </div>
-      <div className={styles.difference}>
-        <TotalFigure {...difference} minorUnit={minorUnit} />
-        {status}
+    <div className={styles.figures}>
+      {before.map((figure) => (
+        <TotalRow key={figure.id} {...figure} minorUnit={minorUnit} />
+      ))}
+      <div className={styles.lead}>
+        <TotalRow {...total} minorUnit={minorUnit} />
       </div>
     </div>
   );

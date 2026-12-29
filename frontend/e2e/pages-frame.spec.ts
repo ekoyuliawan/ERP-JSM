@@ -660,6 +660,8 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
 test.describe('setiap halaman', () => {
   for (const { route, path, instead, worst, checkedWorst } of visits) {
     test(`${route} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
+      // axe reads a form of 60 lines twice, some 13 seconds each time on a busy machine.
+      test.slow(route.endsWith('/edit'));
       const unanswered: string[] = [];
       page.on('response', (response) => {
         if (response.status() === 500) {

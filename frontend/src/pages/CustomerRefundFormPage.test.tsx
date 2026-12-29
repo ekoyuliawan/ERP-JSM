@@ -227,6 +227,9 @@ describe('Form Pengembalian Dana Pelanggan', () => {
     expect(said()).toEqual([]);
     expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
     expect(said()).toEqual([text.creditExceeds('400.000,00')]);
+    // Nor does the bar call it ready, once the rest is filled in.
+    await choose(user, text.cashAccountLabel, shared.refLabel(bcaRef.code, bcaRef.name));
+    expect(await screen.findByText(shared.notSubmittable)).toBeInTheDocument();
 
     await typeInto(user, text.amountLabel, '300000');
     expect(screen.queryByText(text.creditExceeds('400.000,00'))).not.toBeInTheDocument();
