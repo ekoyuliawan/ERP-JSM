@@ -26,6 +26,12 @@
   overflow-wrap: anywhere;
 }
 
+/* The title and its search, which turns under it where both do not fit. */
+.searched {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 /* Takes back the space the head keeps below itself. */
 .band {
   margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) var(--ant-page-gap);

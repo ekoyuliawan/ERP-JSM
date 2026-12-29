@@ -466,9 +466,24 @@ export const messages = {
   /** The list of documents every document module shows alike (4B). */
   documentList: {
     queues: 'Antrean',
+    count,
     allQueue: 'Semua',
     submittedQueue: 'Menunggu Posting',
     missingTaxInvoiceQueue: 'Tanpa Faktur Pajak',
+    openQueue: 'Belum lunas',
+    overdueQueue: 'Lewat jatuh tempo',
+    /** The name of the search, after the list it searches, and what stands in it while empty. */
+    searchLabel: (list: string) => `Cari ${list}`,
+    searchPlaceholder: 'Cari di semua tanggal',
+    noMatch: (word: string) => `Tidak ada yang cocok dengan “${word}”.`,
+    noMatchHint: 'Nomor dokumen dan jumlah juga sudah dicari.',
+    noMatchNarrowedHint: 'Antrean atau saringan masih dipakai.',
+    widenSearch: 'Cari tanpa antrean dan saringan',
+    clearSearch: 'Hapus pencarian',
+    datesIgnored: 'Rentang tanggal tidak dipakai selama mencari.',
+    overdueColumn: 'Lewat',
+    days: (days: number) => `${count(days)} hari`,
+    totals: 'Total',
     allDates: 'Semua tanggal',
     emptyPage: 'Halaman ini sudah kosong.',
     lastPage: 'Buka halaman terakhir',
@@ -509,6 +524,7 @@ export const messages = {
     none: (query: string) => `Tidak ada halaman atau aksi yang cocok dengan “${query}”.`,
   },
   shortcuts: {
+    listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },
     title: 'Pintasan papan ketik',
     anywhere: 'Di mana saja',
     search: 'Cari halaman atau buat dokumen baru',
@@ -2027,6 +2043,7 @@ export const messages = {
     empty: 'Belum ada Uang Muka Pelanggan.',
     emptyFiltered: 'Tidak ada Uang Muka Pelanggan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Uang Muka Pelanggan`,
+    posted: (posted: number) => `${count(posted)} uang muka diposting`,
     create: 'Buat Uang Muka Pelanggan',
     newTitle: 'Uang Muka Pelanggan baru',
     editTitle: (code: string) => `Ubah Uang Muka Pelanggan ${code}`,
@@ -2091,6 +2108,7 @@ export const messages = {
     empty: 'Belum ada Faktur Penjualan.',
     emptyFiltered: 'Tidak ada Faktur Penjualan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Faktur Penjualan`,
+    posted: (posted: number) => `${count(posted)} faktur diposting`,
     create: 'Buat Faktur Penjualan',
     voidPaidTitle: 'Faktur ini belum bisa dibatalkan',
     voidPaidHelp:
@@ -2124,6 +2142,8 @@ export const messages = {
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua',
     invoiceDateLabel: 'Tanggal faktur',
+    // The list's heading, as short as its column (board Daftar).
+    dateColumn: 'Tanggal',
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
     termTitle: 'Termin pembayaran',

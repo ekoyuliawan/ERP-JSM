@@ -96,17 +96,11 @@ DELETE FROM sls_sales_invoices
 WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 
 -- name: ListSalesInvoices :many
-SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
-       -- The same rule as tax_invoice_recorded = false below.
-       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
-       -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
-       (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
-                            WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
-       EXISTS (SELECT 1 FROM sls_invoice_reductions r
-               WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
-FROM sls_sales_invoices i
-JOIN sls_customers c ON c.id = i.customer_id
+-- The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
+SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
+       i.outstanding, i.settled
+FROM sls_invoice_list i
 WHERE i.kind = @kind
   AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
@@ -114,26 +108,63 @@ WHERE i.kind = @kind
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
-  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
-  -- that still wait for theirs.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
-           AND i.status = 'POSTED' AND i.total_ppn > 0))
-  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED invoices only.
   AND (sqlc.narg(settlement_status)::text IS NULL
-       OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
-           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM sls_invoice_reductions r
-           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
-ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
+       OR (i.status = 'POSTED' AND i.settlement_status = sqlc.narg(settlement_status)::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR i.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR i.total = sqlc.narg(search_amount)::numeric)
+  AND CASE sqlc.arg(queue)::text
+          WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
+          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date
+          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+          WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
+          ELSE true
+      END
+-- Each way of sorting is a pair of keys of which the others are all null; equal ones keep the default
+-- order, newest first. What has no Sisa stands last either way.
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN i.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN i.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'customer' THEN lower(i.customer_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-customer' THEN lower(i.customer_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN i.invoice_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'due_date' THEN i.due_date END,
+    CASE WHEN sqlc.arg(sort)::text = '-due_date' THEN i.due_date END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN i.total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN i.total END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort)::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
+    i.invoice_date DESC, i.created_at DESC, i.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountSalesInvoices :one
-SELECT count(*)
-FROM sls_sales_invoices i
+-- name: SummarizeSalesInvoices :one
+-- The documents in each queue of the list, and the posted ones of the queue shown added up, on every
+-- page. The filters are those of ListSalesInvoices: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0) AS open_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date)
+           AS overdue_count,
+       count(*) FILTER (WHERE i.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE i.awaiting_tax_invoice) AS no_tax_invoice_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND q.shown) AS posted_count,
+       COALESCE(sum(i.total) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
+       COALESCE(sum(i.outstanding) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
+FROM sls_invoice_list i
+CROSS JOIN LATERAL (
+    SELECT (CASE sqlc.arg(queue)::text
+                WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
+                WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date
+                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+                WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
+                ELSE true
+            END)::boolean AS shown
+) q
 WHERE i.kind = @kind
   AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(status)::text IS NULL OR i.status = sqlc.narg(status)::text)
@@ -141,20 +172,17 @@ WHERE i.kind = @kind
   AND (sqlc.narg(invoice_date_to)::date IS NULL OR i.invoice_date <= sqlc.narg(invoice_date_to)::date)
   AND (sqlc.narg(due_date_from)::date IS NULL OR i.due_date >= sqlc.narg(due_date_from)::date)
   AND (sqlc.narg(due_date_to)::date IS NULL OR i.due_date <= sqlc.narg(due_date_to)::date)
-  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
-  -- that still wait for theirs.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
   AND (sqlc.narg(tax_invoice_recorded)::boolean IS NULL
        OR (sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.tax_invoice_number IS NULL
-           AND i.status = 'POSTED' AND i.total_ppn > 0))
-  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+       OR (NOT sqlc.narg(tax_invoice_recorded)::boolean AND i.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED invoices only.
   AND (sqlc.narg(settlement_status)::text IS NULL
-       OR (i.status = 'POSTED' AND sqlc.narg(settlement_status)::text = (
-           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM sls_invoice_reductions r
-           WHERE r.invoice_id = i.id AND r.void_date IS NULL)));
+       OR (i.status = 'POSTED' AND i.settlement_status = sqlc.narg(settlement_status)::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR i.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR i.total = sqlc.narg(search_amount)::numeric);
 
 -- name: CopyRevenueAccountsToInvoiceLines :exec
 -- Every line takes its Item's Revenue Account again, as on every save of a draft.

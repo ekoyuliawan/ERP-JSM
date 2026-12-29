@@ -292,13 +292,13 @@ describe.each(cases)(
         user,
         window.document.body,
         cycle.statusLabel,
-        messages.documentStatus.SUBMITTED,
+        messages.documentStatus.DRAFT,
       );
       await openDates(user, range.label);
       await typeDate(user, screen.getByLabelText(range.fromLabel), '1/12/2026');
       await typeDate(user, screen.getByLabelText(range.toLabel), '31/12/2026');
 
-      const filters = { status: 'SUBMITTED', [range.from]: '2026-12-01', [range.to]: '2026-12-31' };
+      const filters = { status: 'DRAFT', [range.from]: '2026-12-01', [range.to]: '2026-12-31' };
       await waitFor(() => {
         expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', ...filters });
       });
@@ -704,7 +704,8 @@ describe('Daftar Faktur Penjualan', () => {
     await user.click(screen.getByRole('button', { name: messages.documentList.lastPage }));
 
     await waitFor(() => {
-      expect(queries.at(-1)).toEqual({ page: '2', page_size: '50', status: 'SUBMITTED' });
+      // Alamat lama menyebut antrean lewat status; yang diminta antreannya.
+      expect(queries.at(-1)).toEqual({ page: '2', page_size: '50', queue: 'SUBMITTED' });
     });
   });
 
@@ -722,20 +723,29 @@ describe('Daftar Faktur Penjualan', () => {
         page: '1',
         page_size: '50',
         customer_id: sinar.id,
-        status: 'SUBMITTED',
+        settlement_status: 'PAID',
+        queue: 'SUBMITTED',
       });
     });
     expect(queue(messages.documentList.submittedQueue)).toBeChecked();
-    expect(chips()).toEqual([`Pelanggan: ${sinar.name}`]);
+    // Saringan lain tetap, karena jumlah di tiap antrean mengikutinya, dan antrean bukan keping.
+    expect(chips()).toEqual([
+      `Pelanggan: ${sinar.name}`,
+      `Status: ${messages.settlement.status.PAID}`,
+    ]);
 
     await chooseQueue(user, messages.documentList.missingTaxInvoiceQueue);
     await waitFor(() => {
-      expect(address()).toEqual({ customer_id: sinar.id, tax_invoice_recorded: 'missing' });
+      expect(address()).toEqual({
+        customer_id: sinar.id,
+        settlement_status: 'PAID',
+        queue: 'NO_TAX_INVOICE',
+      });
     });
 
     await chooseQueue(user, messages.documentList.allQueue);
     await waitFor(() => {
-      expect(address()).toEqual({ customer_id: sinar.id });
+      expect(address()).toEqual({ customer_id: sinar.id, settlement_status: 'PAID' });
     });
   });
 
@@ -848,7 +858,8 @@ describe('Daftar Faktur Penjualan', () => {
     renderApp(page);
     await screen.findByText('DRAFT-0010');
 
-    screen.getByRole('button', { name: messages.documentList.view }).focus();
+    // Sesudah kepala kolom terakhir yang mengurutkan, satu Tab masuk ke baris.
+    screen.getByRole('columnheader', { name: messages.settlement.outstandingColumn }).focus();
     await user.tab();
     expect(code('DRAFT-0010')).toHaveFocus();
     await user.keyboard('{ArrowDown}{ArrowDown}');

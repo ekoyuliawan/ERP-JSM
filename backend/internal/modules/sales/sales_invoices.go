@@ -718,7 +718,16 @@ type SalesInvoiceFilter struct {
 	TaxInvoiceRecorded *bool
 	// SettlementStatus keeps the POSTED invoices settled that far.
 	SettlementStatus *finance.SettlementStatus
+	// Search keeps those whose number, draft code, Customer, No. PO or Faktur Pajak number holds it,
+	// or whose Total it writes. While searching, the date ranges are not applied.
+	Search string
+	// Queue keeps the documents of one queue.
+	Queue *finance.DocumentQueue
+	// Sort is one of invoiceSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
+
+var invoiceSortKeys = []string{"code", "customer", "date", "due_date", "total", "outstanding"}
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
 type SalesInvoiceSummary struct {
@@ -736,15 +745,22 @@ type SalesInvoiceSummary struct {
 	AwaitingTaxInvoice bool
 	// Settlement is nil unless the invoice is POSTED.
 	Settlement *finance.SettlementStanding
+	// DaysOverdue is nil unless the invoice has a Sisa past its due date.
+	DaysOverdue *int
 }
 
 // Total counts every match of the filter, not just this page.
 type SalesInvoicePage struct {
-	Items []SalesInvoiceSummary
-	Total int64
+	Items   []SalesInvoiceSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, page core.Page) (SalesInvoicePage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.InvoiceDateFrom, filter.InvoiceDateTo, filter.DueDateFrom, filter.DueDateTo = nil, nil, nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "invoice_date_from", ToField: "invoice_date_to", From: filter.InvoiceDateFrom, To: filter.InvoiceDateTo},
 		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
@@ -754,7 +770,11 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
 		return SalesInvoicePage{}, err
 	}
-	params := store.CountSalesInvoicesParams{
+	if err := finance.CheckListOrder(filter.Queue, filter.Sort, invoiceSortKeys...); err != nil {
+		return SalesInvoicePage{}, err
+	}
+	today := core.Today(s.now())
+	params := store.SummarizeSalesInvoicesParams{
 		Kind:               s.doc.kind(),
 		CustomerID:         filter.CustomerID,
 		InvoiceDateFrom:    filter.InvoiceDateFrom,
@@ -762,6 +782,9 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		DueDateFrom:        filter.DueDateFrom,
 		DueDateTo:          filter.DueDateTo,
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
+		SearchPattern:      pattern,
+		SearchAmount:       amount,
+		Today:              today,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -771,11 +794,14 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		settlementStatus := string(*filter.SettlementStatus)
 		params.SettlementStatus = &settlementStatus
 	}
+	if filter.Queue != nil {
+		params.Queue = string(*filter.Queue)
+	}
 	var (
-		rows  []store.ListSalesInvoicesRow
-		total int64
+		rows    []store.ListSalesInvoicesRow
+		summary store.SummarizeSalesInvoicesRow
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
@@ -789,14 +815,19 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			DueDateTo:          params.DueDateTo,
 			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 			SettlementStatus:   params.SettlementStatus,
+			SearchPattern:      params.SearchPattern,
+			SearchAmount:       params.SearchAmount,
+			Queue:              params.Queue,
+			Today:              params.Today,
+			Sort:               filter.Sort,
 			PageOffset:         page.Offset(),
 			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list %s: %w", s.doc.noun, err)
 		}
-		if total, err = q.CountSalesInvoices(ctx, params); err != nil {
-			return fmt.Errorf("count sales invoices: %w", err)
+		if summary, err = q.SummarizeSalesInvoices(ctx, params); err != nil {
+			return fmt.Errorf("summarize %s: %w", s.doc.noun, err)
 		}
 		return nil
 	})
@@ -809,7 +840,14 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		if err != nil {
 			return SalesInvoicePage{}, err
 		}
+		var daysOverdue *int
+		if row.Status == string(finance.DocumentPosted) && row.Outstanding.IsPositive() {
+			if days, _ := finance.Age(row.DueDate, today); days > 0 {
+				daysOverdue = &days
+			}
+		}
 		items = append(items, SalesInvoiceSummary{
+			DaysOverdue:        daysOverdue,
 			ID:                 row.ID,
 			DraftCode:          row.DraftCode,
 			Number:             row.Number,
@@ -824,7 +862,12 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			Settlement:         finance.StandingOf(finance.DocumentStatus(row.Status), row.Outstanding, row.Settled),
 		})
 	}
-	return SalesInvoicePage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Open: summary.OpenCount, Overdue: summary.OverdueCount,
+		Submitted: summary.SubmittedCount, NoTaxInvoice: summary.NoTaxInvoiceCount,
+		Posted: summary.PostedCount, Total: summary.PostedTotal, Outstanding: summary.PostedOutstanding,
+	}
+	return SalesInvoicePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {

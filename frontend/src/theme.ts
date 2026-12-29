@@ -191,11 +191,16 @@ const statusColors = {
 // second for what is late.
 const marks = { colorPrimaryEdge: yellowEdge, colorMeter: purpleFaint, colorMeterLate: redBar };
 
+/** What a cell of a table keeps at its sides, which the sums under a list keep too. */
+export function cellPaddingInlineAt({ below1240 }: WindowSize): number {
+  return below1240 ? 8 : 10;
+}
+
 /** The whole application but the rail, in a window of `size`. */
 export function contentThemeAt(size: WindowSize): ThemeConfig {
   // A row of one line of text is 36px, or 30px in a short window, its rule included.
   const cellPaddingBlock = size.short ? 4.5 : 7.5;
-  const cellPaddingInline = size.below1240 ? 8 : 10;
+  const cellPaddingInline = cellPaddingInlineAt(size);
   return {
     // Nothing of the rail around the panel of a module reaches it.
     inherit: false,
@@ -286,6 +291,10 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
         cellPaddingBlockSM: cellPaddingBlock,
         cellPaddingInlineSM: cellPaddingInline,
         borderColor: hairline,
+        // A sorted column says so at its head alone (4B).
+        headerSortActiveBg: band,
+        headerSortHoverBg: band,
+        bodySortBg: 'transparent',
       },
       // The tags without a status colour, such as an inactive record's.
       Tag: { defaultBg: canvas, defaultColor: muted },
@@ -378,6 +387,8 @@ export function listWidthsAt({ below1240 }: WindowSize) {
     taxId: 176,
     // The buttons of a master's row, such as Kredit Pelanggan or Reset password.
     actions: 152,
+    // Days past due, such as "120 hari".
+    days: 96,
     amount: below1240 ? 164 : 172,
   } as const;
 }

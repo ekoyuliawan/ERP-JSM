@@ -358,12 +358,14 @@ type salesInvoiceSummary struct {
 	TaxInvoiceNumber *string `json:"tax_invoice_number"`
 	// AwaitingTaxInvoice is a pointer so a row that leaves it out fails: the contract requires it.
 	AwaitingTaxInvoice *bool `json:"awaiting_tax_invoice"`
+	DaysOverdue        *int  `json:"days_overdue"`
 	rowSettlement
 }
 
 type salesInvoicePage struct {
-	Items []salesInvoiceSummary `json:"items"`
-	Total int                   `json:"total"`
+	Items   []salesInvoiceSummary `json:"items"`
+	Total   int                   `json:"total"`
+	Summary listSummary           `json:"summary"`
 }
 
 func listSalesInvoices(t *testing.T, baseURL string, cookie *http.Cookie, query string) salesInvoicePage {

@@ -1,6 +1,9 @@
+import { ArrowDownIcon } from '@phosphor-icons/react/dist/csr/ArrowDown';
+import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
+import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ConfigProvider, Skeleton, Table, type TableColumnsType } from 'antd';
-import { type MouseEvent, type ReactNode, useCallback, useMemo } from 'react';
+import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColumnType } from 'antd';
+import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 'react';
 
 import { useCompactRowsTheme, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
@@ -30,6 +33,44 @@ interface ListTableProps<Row extends { id: string }> {
   openable?: ((row: Row) => boolean) | undefined;
   /** A row that no longer counts, such as a Dibatalkan document. */
   muted: (row: Row) => boolean;
+  /** How the server sorts the rows, in a list it sorts: a `sortKey`, with "-" for downwards. */
+  sort?: ListSort | undefined;
+  /** The ref of the box the rows scroll in. */
+  boxRef?: Ref<HTMLDivElement>;
+}
+
+export interface ListSort {
+  value: string;
+  onChange: (value: string) => void;
+}
+
+/** The heading's mark: which way a column sorts, or that it can. */
+function SortMark({ order }: { order: 'ascend' | 'descend' | null | undefined }) {
+  const Icon =
+    order === 'ascend' ? ArrowUpIcon : order === 'descend' ? ArrowDownIcon : CaretUpDownIcon;
+  // As tall as the heading's letters, which keeps a date column as narrow as without it.
+  return (
+    <Icon aria-hidden size="1em" className={styles.sortMark ?? ''} data-sorting={order ?? ''} />
+  );
+}
+
+/** What a column of a sorted list adds to its heading. */
+function sorting<Row>(
+  { sortKey, sortsDownFirst }: ListColumn<Row>,
+  sort: ListSort | undefined,
+): TableColumnType<Row> {
+  if (sort === undefined || sortKey === undefined) {
+    return {};
+  }
+  return {
+    sorter: true,
+    sortOrder: sort.value === sortKey ? 'ascend' : sort.value === `-${sortKey}` ? 'descend' : null,
+    // Never back to unsorted: a second press turns it round.
+    sortDirections:
+      sortsDownFirst === true ? ['descend', 'ascend', 'descend'] : ['ascend', 'descend', 'ascend'],
+    sortIcon: ({ sortOrder }) => <SortMark order={sortOrder} />,
+    showSorterTooltip: false,
+  };
 }
 
 /** The Kode of a row, a link to its document and the row's one stop of the Tab key. */
@@ -118,6 +159,8 @@ export function ListTable<Row extends { id: string }>({
   open,
   openable,
   muted,
+  sort,
+  boxRef,
 }: ListTableProps<Row>) {
   const widths = useListWidths();
   const compact = useCompactRowsTheme();
@@ -131,8 +174,9 @@ export function ListTable<Row extends { id: string }>({
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {
-    const shown: TableColumnsType<Row> = columns.map(
-      ({ key, title, width, align, fixed, render }) => ({
+    const shown: TableColumnsType<Row> = columns.map((column) => {
+      const { key, title, width, align, fixed, render } = column;
+      return {
         key,
         title,
         ...(align !== undefined && { align }),
@@ -140,9 +184,10 @@ export function ListTable<Row extends { id: string }>({
         ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
         // A name takes what the others leave.
         ...(width !== 'name' && { width: widths[width] }),
+        ...sorting(column, sort),
         render: (_: unknown, row: Row) => render(row),
-      }),
-    );
+      };
+    });
     return (
       <Table<Row>
         aria-label={label}
@@ -177,13 +222,33 @@ export function ListTable<Row extends { id: string }>({
           },
         })}
         pagination={false}
+        onChange={(_pages, _filters, sorter, { action }) => {
+          const chosen = Array.isArray(sorter) ? sorter[0] : sorter;
+          const sortKey = columns.find(({ key }) => key === chosen?.columnKey)?.sortKey;
+          if (action === 'sort' && sortKey !== undefined && sort !== undefined) {
+            sort.onChange(chosen?.order === 'descend' ? `-${sortKey}` : sortKey);
+          }
+        }}
       />
     );
-  }, [columns, detail, label, loading, muted, navigate, open, opens, popupWasOpen, rows, widths]);
+  }, [
+    columns,
+    detail,
+    label,
+    loading,
+    muted,
+    navigate,
+    open,
+    opens,
+    popupWasOpen,
+    rows,
+    sort,
+    widths,
+  ]);
 
   return (
     // With no row to open, nothing inside carries the focus, so the box itself can be scrolled.
-    <WorkScroller {...stops} {...(stop === undefined && { scrollLabel: label })}>
+    <WorkScroller boxRef={boxRef} {...stops} {...(stop === undefined && { scrollLabel: label })}>
       <ConfigProvider theme={rowHeight === 'compact' ? compact : {}}>
         <RowStopContext value={stop}>{table}</RowStopContext>
       </ConfigProvider>
@@ -195,10 +260,16 @@ export function ListTable<Row extends { id: string }>({
 function WorkScroller({
   children,
   scrollLabel,
+  boxRef,
   ...stops
-}: Omit<ReturnType<typeof useRowStops>, 'stop'> & { children: ReactNode; scrollLabel?: string }) {
+}: Omit<ReturnType<typeof useRowStops>, 'stop'> & {
+  children: ReactNode;
+  scrollLabel?: string;
+  boxRef: Ref<HTMLDivElement> | undefined;
+}) {
   return (
     <div
+      ref={boxRef}
       id={workScrollerId}
       data-scroll-restoration-id={workScrollerId}
       tabIndex={scrollLabel === undefined ? -1 : 0}

@@ -10,6 +10,8 @@ interface PageProps {
   title: string;
   /** What is said of the subject beside its title, such as how many use it. */
   note?: string;
+  /** What searches the page's content, which stands beside the title. */
+  search?: ReactNode;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
   actions?: ReactNode;
   /**
@@ -35,12 +37,22 @@ interface PageProps {
 export function Page({
   title,
   note,
+  search,
   actions,
   paper = true,
   fill = false,
   band,
   children,
 }: PageProps) {
+  const heading =
+    note === undefined ? (
+      <h1 className={styles.title}>{title}</h1>
+    ) : (
+      <div className={styles.named}>
+        <h1 className={styles.title}>{title}</h1>
+        <span className={styles.note}>{note}</span>
+      </div>
+    );
   return (
     <>
       <Flex
@@ -50,13 +62,13 @@ export function Page({
         gap="middle"
         rootClassName={`${pageHead.head ?? ''} ${styles.head ?? ''}`}
       >
-        {note === undefined ? (
-          <h1 className={styles.title}>{title}</h1>
+        {search === undefined ? (
+          heading
         ) : (
-          <div className={styles.named}>
-            <h1 className={styles.title}>{title}</h1>
-            <span className={styles.note}>{note}</span>
-          </div>
+          <Flex wrap align="center" gap="large" className={styles.searched ?? ''}>
+            {heading}
+            {search}
+          </Flex>
         )}
         {actions !== undefined && (
           <Flex wrap align="center" gap="small" className={styles.actions ?? ''}>

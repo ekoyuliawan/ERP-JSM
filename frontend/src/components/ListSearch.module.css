@@ -1,0 +1,15 @@
+.search {
+  width: calc(var(--ant-control-height) * 9);
+  max-width: 100%;
+}
+
+/* The mark of its own that a browser puts in a search field is left to allowClear. */
+.search input::-webkit-search-cancel-button {
+  appearance: none;
+}
+
+@media print {
+  .search {
+    display: none;
+  }
+}

@@ -3,36 +3,45 @@ import { useMemo } from 'react';
 import { useMe } from '../hooks/useAuth';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
-import type { DocumentStatus, SettlementStatus } from '../lib/api/client';
+import type { DocumentListSummary, DocumentStatus, SettlementStatus } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
   activeFilterCount,
+  askedSearch,
   chosenStatus,
   clearedFilters,
+  widenedSearch,
   type DateRange,
   type DocumentSearch,
   documentPageSize,
   documentQueue,
   documentStatusFilters,
   filterChange,
+  listQueueChange,
   pageChange,
   queueChange,
+  queuedSearch,
   rangeChange,
   rangesValid,
+  searchChange,
+  shownSort,
+  sortChange,
   statusChange,
   type TextFilter,
 } from '../lib/documentSearch';
 import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { settlementStatuses } from '../lib/settlementSearch';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
 import type { ListColumnWidth } from '../theme';
 import { ChoiceFilter, type RefFilter, RefFilterSelect, refFilterValue } from './ChoiceFilter';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
-import type { ListColumn } from './documentColumns';
+import { type ListColumn, overdueColumn } from './documentColumns';
 import type { ActiveFilter } from './FilterChips';
 import { Forbidden } from './Forbidden';
+import type { ListQueueOption } from './ListBar';
 import { ListPage, type ListText } from './ListPage';
 import { type ListRange, ListRangeFilter } from './ListRange';
 import { RowLink } from './ListTable';
@@ -52,6 +61,8 @@ export interface DocumentSummary {
   currency: { minor_unit: number };
   /** Of a posted document that is owed, shown in place of its Document Status (ADR 0019). */
   settlement_status?: SettlementStatus | undefined;
+  /** How long past its due date, where the server says so. */
+  days_overdue?: number | undefined;
 }
 
 /** A date range the list filters on: what it is of, and the labels of its two inputs. */
@@ -73,7 +84,9 @@ export interface DocumentListDeclaration<
   text: ListText;
   /** Makes the filters' ids unique on the page, e.g. "sales-invoice". */
   idPrefix: string;
-  fetchList: (search: Search) => Promise<{ items: Summary[]; total: number }>;
+  fetchList: (
+    search: Search,
+  ) => Promise<{ items: Summary[]; total: number; summary?: DocumentListSummary }>;
   /** Its number names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011. */
   longCode?: boolean;
   /** Its own columns, between the code and the status: the party first, then the date. */
@@ -88,13 +101,21 @@ export interface DocumentListDeclaration<
   settles?: boolean;
   /** Its posted documents wait for their Faktur Pajak, which is a queue of its own. */
   awaitsTaxInvoice?: boolean;
+  /**
+   * The server searches, sorts and queues it, and adds it up over every page (#528): its search
+   * holds `listOrderFilters`, and its columns name what each sorts by.
+   */
+  worklist?: {
+    /** Says how many posted documents the sums are of. */
+    posted: (count: number) => string;
+  };
 }
 
 interface DocumentListPageProps<Summary extends DocumentSummary, Search extends DocumentSearch> {
   list: DocumentListDeclaration<Summary, Search>;
   search: Search;
-  /** Moves the list to another page or filter, kept in the URL. */
-  onSearch: (change: Partial<Search>) => void;
+  /** Moves the list to another page or filter, kept in the URL; `replace` adds no step to Back. */
+  onSearch: (change: Partial<Search>, replace?: boolean) => void;
 }
 
 /**
@@ -138,16 +159,41 @@ const taxInvoiceQueueOptions = [
   { value: 'missing', label: listText.missingTaxInvoiceQueue },
 ];
 
+/** The queues of a list the server queues, each with its count once the list is loaded. */
+function listQueueOptions(
+  counts: DocumentListSummary['queues'] | undefined,
+  awaitsTaxInvoice: boolean,
+): ListQueueOption[] {
+  return [
+    { value: 'all', label: listText.allQueue, count: counts?.all },
+    { value: 'OPEN', label: listText.openQueue, count: counts?.open },
+    { value: 'OVERDUE', label: listText.overdueQueue, count: counts?.overdue, alert: true },
+    { value: 'SUBMITTED', label: listText.submittedQueue, count: counts?.submitted },
+    ...(awaitsTaxInvoice
+      ? [
+          {
+            value: 'NO_TAX_INVOICE',
+            label: listText.missingTaxInvoiceQueue,
+            count: counts?.no_tax_invoice,
+          },
+        ]
+      : []),
+  ];
+}
+
 const noRefFilters = () => [];
 
 /** The columns of the list as its table takes them: the code first, the status before the amounts. */
-function listColumns<Summary extends DocumentSummary, Search extends DocumentSearch>({
-  document,
-  columns,
-  amounts,
-  longCode = false,
-  settles = false,
-}: DocumentListDeclaration<Summary, Search>): readonly ListColumn<Summary>[] {
+function listColumns<Summary extends DocumentSummary, Search extends DocumentSearch>(
+  {
+    document,
+    columns,
+    amounts,
+    longCode = false,
+    settles = false,
+  }: DocumentListDeclaration<Summary, Search>,
+  overdue: boolean,
+): readonly ListColumn<Summary>[] {
   const cycle = cycleText(document);
   const codeWidth: ListColumnWidth = longCode ? 'longCode' : 'code';
   return [
@@ -156,6 +202,7 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       title: cycle.codeLabel,
       width: codeWidth,
       always: true,
+      sortKey: 'code',
       render: ({ id, number, draft_code }) => (
         <RowLink id={id} to={document.routes.detail(id)}>
           {number ?? draft_code}
@@ -163,6 +210,7 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       ),
     },
     ...columns,
+    ...(overdue ? [overdueColumn] : []),
     {
       key: 'status',
       title: cycle.statusLabel,
@@ -182,7 +230,7 @@ const isVoided = ({ status }: DocumentSummary) => status === 'VOIDED';
 
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
-  search,
+  search: addressed,
   onSearch: moveList,
 }: DocumentListPageProps<Summary, Search>) {
   const {
@@ -191,25 +239,40 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     useRefFilters = noRefFilters,
     settles = false,
     awaitsTaxInvoice = false,
+    worklist,
   } = list;
+  const search = worklist === undefined ? addressed : queuedSearch(addressed);
+  const word = search.search?.trim() ?? '';
   const cycle = cycleText(document);
   const me = useMe();
   const refFilters = useRefFilters();
-  const columns = useMemo(() => listColumns(list), [list]);
+  const overdue = search.queue === 'OVERDUE';
+  const columns = useMemo(() => listColumns(list, overdue), [list, overdue]);
   const detail = useMemo(
     () =>
       ({ id }: Summary) =>
         document.routes.detail(id),
     [document],
   );
-  const valid = rangesValid(search, list.dateRanges);
-  const query = useDocumentList(document, search, list.fetchList, valid);
+  // A search looks over every date, so no range stands in its way.
+  const valid = word !== '' || rangesValid(search, list.dateRanges);
+  const query = useDocumentList(document, askedSearch(search), list.fetchList, valid);
   // What led here, such as a removed Draf, is said of the list as it was arrived at.
   const { notice, forget } = useArrivalNotice();
-  const onSearch = (change: Partial<Search>) => {
+  const onSearch = (change: Partial<Search>, replace?: boolean) => {
     forget();
-    moveList(change);
+    moveList(change, replace);
   };
+  const sortedBy = shownSort(search);
+  const sort =
+    worklist === undefined
+      ? undefined
+      : {
+          value: sortedBy,
+          onChange: (chosen: string) => {
+            onSearch(sortChange(search, chosen));
+          },
+        };
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -240,9 +303,20 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     return null;
   }
 
+  const widened = widenedSearch(addressed, list.dateRanges);
   const statuses = settles ? settlingStatusOptions : statusOptions;
   const status = chosenStatus(search);
-  const queue = documentQueue(search);
+  // Saring shows what the User or the address chose there, also where it is read as a queue.
+  const chosenInFilter = chosenStatus(addressed);
+  const queue =
+    worklist === undefined
+      ? documentQueue(search)
+      : search.queue === ''
+        ? 'all'
+        : (search.queue ?? 'all');
+  const summary = query.data?.summary;
+  // Only a list with rows has a foot, whose currency the sums are in.
+  const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
   const activeFilters: ActiveFilter[] = [
     ...refFilters.flatMap((ref) => {
       const id = valueOf(ref.field);
@@ -259,7 +333,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             },
           ];
     }),
-    // A queue says its status itself.
+    // A queue of a list the server does not queue says its status itself.
     ...(status === 'all' || queue === 'submitted'
       ? []
       : [
@@ -273,7 +347,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           },
         ]),
     ...otherRanges.flatMap(({ label, from, to, onChange }) =>
-      from.value === '' && to.value === ''
+      word !== '' || (from.value === '' && to.value === '')
         ? []
         : [
             {
@@ -303,11 +377,51 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       muted={isVoided}
       queue={{
         value: queue,
-        options: awaitsTaxInvoice ? taxInvoiceQueueOptions : queueOptions,
+        options:
+          worklist === undefined
+            ? awaitsTaxInvoice
+              ? taxInvoiceQueueOptions
+              : queueOptions
+            : listQueueOptions(summary?.queues, awaitsTaxInvoice),
         onChange: (chosen) => {
-          onSearch(queueChange(search, chosen));
+          onSearch(
+            worklist === undefined
+              ? queueChange(search, chosen)
+              : listQueueChange(addressed, chosen),
+          );
         },
       }}
+      search={
+        worklist === undefined
+          ? undefined
+          : {
+              word: search.search ?? '',
+              ...(widened !== undefined && {
+                onWiden: () => {
+                  onSearch(widened);
+                },
+              }),
+              // A search reads every date, which the screen says when the address still has some.
+              datesIgnored: list.dateRanges.some(
+                ({ from, to }) => valueOf(from) !== '' || valueOf(to) !== '',
+              ),
+              onSearch: (typed) => {
+                onSearch(searchChange<Search>(typed), true);
+              },
+            }
+      }
+      sort={sort}
+      sums={
+        worklist === undefined || summary === undefined
+          ? undefined
+          : {
+              counted: worklist.posted(summary.posted.count),
+              amounts: {
+                total: formatAmount(summary.posted.total, minorUnit),
+                outstanding: formatAmount(summary.posted.outstanding, minorUnit),
+              },
+            }
+      }
       range={range}
       valid={valid}
       filters={
@@ -325,7 +439,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           <ChoiceFilter
             id={`${idPrefix}-status-filter`}
             label={cycle.statusLabel}
-            value={status}
+            value={chosenInFilter}
             options={statuses}
             onChange={chooseStatus}
           />
@@ -337,7 +451,8 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       activeFilters={activeFilters}
       filtered={activeFilterCount(search, list.dateRanges) > 0}
       onClear={() => {
-        onSearch(clearedFilters(search));
+        // Of the address itself, which may name a queue by a status.
+        onSearch(clearedFilters(addressed));
       }}
       page={search.page}
       pageSize={documentPageSize}
