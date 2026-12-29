@@ -5,7 +5,7 @@ import {
   CashMovementHeader,
   CashMovementNetTotal,
   cashMovementColumns,
-  cashMovementStanding,
+  useCashMovementStanding,
 } from '../components/CashMovementFormParts';
 import {
   type DocumentFormDeclaration,
@@ -88,7 +88,7 @@ const cashDisbursementForm: DocumentFormDeclaration<
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
   focusFirstEmpty: ['cash_account_id', 'document_date'],
-  standing: (values) => cashMovementStanding(values, 'DEBIT', text),
+  useStanding: ({ form }) => useCashMovementStanding(form, 'DEBIT', text),
   Header: DisbursementHeader,
   framed: { columns, Total: NetTotal },
 };

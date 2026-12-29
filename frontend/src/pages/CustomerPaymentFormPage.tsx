@@ -339,19 +339,21 @@ function AmountCell({
   );
 }
 
+/** What `line` leaves of its invoice; less than 0 when it settles more, which Ajukan refuses. */
+function remainingOf(invoice: OpenInvoice, line: CustomerPaymentValues['lines'][number]) {
+  return subtractAmounts(
+    leftAfterDeductions(invoice.outstanding, line),
+    parseAmount(line.cash) ?? '0',
+  );
+}
+
 function RemainingCell(props: LineCellProps) {
   const { line, invoice } = useLineInvoice(props);
   return (
     <RemainingFigure
       label={text.remainingAfterLabel}
       line={props.index + 1}
-      remaining={
-        invoice &&
-        subtractAmounts(
-          leftAfterDeductions(invoice.outstanding, line),
-          parseAmount(line.cash) ?? '0',
-        )
-      }
+      remaining={invoice && remainingOf(invoice, line)}
       currency={props.currency}
     />
   );
@@ -516,6 +518,26 @@ function DocumentTotal({ form, currency }: PartProps) {
   );
 }
 
+/** Refused by Ajukan, and said in red under the lines or in the Sisa of a line. */
+function usePaymentStanding({ form }: PartProps) {
+  const { control } = form;
+  const [customerId, date, received, lines] = useWatch({
+    control,
+    name: ['customer_id', 'document_date', 'cash_received', 'lines'],
+  });
+  const available = useCustomerCredit(customerId, date).data?.available;
+  const open = useOpenInvoices(customerId, date).data;
+  return {
+    blocks:
+      compareAmounts(cashDifference(received, lines), '0') < 0 ||
+      (available !== undefined && compareAmounts(creditUsedTotal(lines), available) > 0) ||
+      lines.some((line) => {
+        const invoice = open?.find(({ id }) => id === line.invoice_id);
+        return invoice !== undefined && compareAmounts(remainingOf(invoice, line), '0') < 0;
+      }),
+  };
+}
+
 const customerPaymentForm: DocumentFormDeclaration<
   CustomerPayment,
   CustomerPaymentFormOptions,
@@ -536,15 +558,7 @@ const customerPaymentForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
-  // Tunai diterima below the Tunai of the lines, which the sums under them say.
-  standing: ({ cash_received, lines }) => ({
-    blocks: compareAmounts(cashDifference(cash_received, lines), '0') < 0,
-  }),
-  drawsCredit: (values) => ({
-    customerId: values.customer_id,
-    date: values.document_date,
-    used: creditUsedTotal(values.lines),
-  }),
+  useStanding: usePaymentStanding,
   Header: DocumentHeader,
   framed: {
     columns: lineColumns,

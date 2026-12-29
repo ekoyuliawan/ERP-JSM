@@ -46,7 +46,7 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
 }: LineDocumentCellProps<Values, Name>) {
   const named = messages.documentForm.inLine(label, line);
   return (
-    <FormField control={control} name={name} idPrefix={idPrefix} required>
+    <FormField control={control} name={name} idPrefix={idPrefix} required ownOnly>
       {(field, describedBy, isLeftWrong) => {
         if (field.value === '') {
           return (

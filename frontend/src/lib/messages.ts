@@ -455,6 +455,8 @@ export const messages = {
     showAllLines: (count: number) => `Tampilkan semua ${String(count)} baris`,
     lineNumberLabel: 'No.',
     inLine: (label: string, line: number) => `${label} baris ${String(line)}`,
+    errorInRow: (title: string, row: number, message: string) =>
+      `${title}, baris ${String(row)}: ${message}`,
     refLabel: (code: string, name: string) => `${code} — ${name}`,
     addLine: 'Tambah baris',
     removeLine: (line: number) => `Hapus baris ${String(line)}`,
@@ -480,6 +482,7 @@ export const messages = {
     readyToSave: 'Siap disimpan',
     incomplete: 'Belum lengkap',
     notSubmittable: 'Belum bisa diajukan',
+    noLines: 'Belum ada baris',
     errorsLabel: 'Yang perlu diperbaiki',
     errorPosition: (at: number, count: number) => `${String(at)} dari ${String(count)}`,
     previousError: 'Kesalahan sebelumnya',

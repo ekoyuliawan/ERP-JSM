@@ -70,7 +70,7 @@ function TaxField({
       <Typography.Text type="secondary" style={{ lineHeight: `${String(token.controlHeight)}px` }}>
         {label}
       </Typography.Text>
-      <FormField control={control} name={name} idPrefix={idPrefix}>
+      <FormField control={control} name={name} idPrefix={idPrefix} ownOnly>
         {(field, describedBy) => (
           <Input
             ref={field.ref}

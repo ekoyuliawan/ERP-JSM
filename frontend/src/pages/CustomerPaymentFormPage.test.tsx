@@ -826,12 +826,33 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(cashOf(2));
     await user.type(cashOf(2), '250000');
     expect(remaining(2)).toHaveTextContent('750.000,00');
+    expect(screen.getByText(shared.readyToSubmit)).toBeInTheDocument();
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '500000');
 
     expect(remaining(1)).toHaveTextContent('-100.000,00');
     expect(within(remaining(1)).getByText('-100.000,00')).toHaveClass('ant-typography-danger');
     expect(remaining(2)).not.toHaveTextContent('-');
+    // Ajukan refuses it, so the bar does not call it ready.
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+  });
+
+  it('tidak menyalin faktur baris di atasnya dengan Ctrl+D, karena satu faktur hanya satu baris', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const invoice = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 3) });
+    expect(invoice).toHaveFocus();
+
+    await user.keyboard('{Control>}d{/Control}');
+
+    expect(invoice).toBeInTheDocument();
+    expect(invoice).toHaveFocus();
   });
 
   it('mengosongkan baris bila Pelanggan diganti, dan tidak memuat bila Pelanggan belum dipilih', async () => {

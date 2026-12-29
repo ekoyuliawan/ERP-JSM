@@ -129,11 +129,12 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
 }
 
 /** That a Total bersih of 0 or less cannot be submitted; nothing for one above it. */
-export function cashMovementStanding(
-  { lines }: CashMovementFormValues,
+export function useCashMovementStanding<Values extends CashMovementFormValues>(
+  form: UseFormReturn<Values>,
   positiveSide: 'DEBIT' | 'CREDIT',
   text: { notPositive: string },
 ) {
+  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
   return isPositive(cashMovementNetTotal(lines, positiveSide))
     ? undefined
     : { said: text.notPositive, blocks: true };

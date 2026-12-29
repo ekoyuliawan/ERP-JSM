@@ -1,6 +1,6 @@
 import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { Button, Dropdown } from 'antd';
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 
 import { messages } from '../lib/messages';
 
@@ -27,6 +27,7 @@ export function LineMenu({
   onRemove: (index: number) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
+  const [isOpen, setOpen] = useState(false);
   const { copy, insert, move } = actions;
   const items = [
     ...(copy === undefined
@@ -78,6 +79,21 @@ export function LineMenu({
       autoFocus
       destroyOnHidden
       placement="bottomRight"
+      open={isOpen}
+      onOpenChange={setOpen}
+      popupRender={(menu) => (
+        <div
+          role="none"
+          onBlur={({ currentTarget, relatedTarget }) => {
+            // The focus went elsewhere, as to the field a refused save names.
+            if (relatedTarget !== null && !currentTarget.contains(relatedTarget)) {
+              setOpen(false);
+            }
+          }}
+        >
+          {menu}
+        </div>
+      )}
       menu={{
         items: items.map(({ act, ...item }) => ({
           ...item,

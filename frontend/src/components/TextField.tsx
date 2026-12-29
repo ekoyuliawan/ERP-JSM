@@ -7,7 +7,7 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 
-import { fold, unfold } from '../lib/foldedText';
+import { FoldedTextArea } from './FoldedTextArea';
 
 interface TextFieldProps<
   Values extends FieldValues,
@@ -75,21 +75,7 @@ export function TextField<
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
             {multiline === 'folded' ? (
-              <Input.TextArea
-                {...inputProps}
-                rows={1}
-                title={field.value}
-                onFocus={(event) => {
-                  unfold(event.currentTarget);
-                }}
-                onInput={(event) => {
-                  unfold(event.currentTarget);
-                }}
-                onBlur={(event) => {
-                  fold(event.currentTarget);
-                  field.onBlur();
-                }}
-              />
+              <FoldedTextArea {...inputProps} />
             ) : multiline ? (
               <Input.TextArea {...inputProps} autoSize />
             ) : (

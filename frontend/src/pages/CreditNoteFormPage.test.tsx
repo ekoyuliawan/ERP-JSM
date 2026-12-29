@@ -489,6 +489,7 @@ describe('Form Nota Kredit', () => {
     expect(said().filter((sentence) => sentence === text.exceedsLine('1.000.000,00'))).toHaveLength(
       1,
     );
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
 
     await user.clear(amountOf(2));
     expect(screen.queryByText(text.exceedsLine('1.000.000,00'))).not.toBeInTheDocument();

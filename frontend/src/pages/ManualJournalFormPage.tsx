@@ -140,7 +140,7 @@ const manualJournalForm: DocumentFormDeclaration<
   emptyLine: () => emptyLine(),
   held: (journal) => journal.lines.flatMap((line) => [line.account, line.cost_center]),
   focusFirstEmpty: ['journal_date', 'description'],
-  standing: balance,
+  useStanding: ({ form }) => useWatch({ control: form.control, compute: balance }),
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

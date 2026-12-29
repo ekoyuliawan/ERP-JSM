@@ -38,7 +38,13 @@ import { today } from '../lib/dates';
 import { fillValue, lineAt, linePath } from '../lib/documentForm';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { compareAmounts, formatAmount, subtractAmounts, sumAmounts } from '../lib/money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  subtractAmounts,
+  sumAmounts,
+} from '../lib/money';
 import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
 import {
   type SalesInvoiceLineValues,
@@ -333,6 +339,12 @@ function InvoiceTotal({ form, options, saved, currency }: PartProps) {
   );
 }
 
+/** A Total that is not above 0, or less than the Uang Muka deducted from it, is refused by Ajukan. */
+function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
+  const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
+  return { blocks: !isPositive(totals.total) || compareAmounts(totals.netTotal, '0') < 0 };
+}
+
 const salesInvoiceForm: DocumentFormDeclaration<
   SalesInvoice,
   SalesInvoiceFormOptions,
@@ -356,6 +368,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
     ...invoice.lines.flatMap((line) => [line.item, line.tax_code, line.cost_center]),
   ],
   focusFirstEmpty: ['customer_id', 'invoice_date'],
+  useStanding: useInvoiceStanding,
   Header: InvoiceHeader,
   framed: {
     columns: lineColumns,

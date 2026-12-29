@@ -401,6 +401,8 @@ test.describe('form dokumen', () => {
   for (const width of [1440, ...widths]) {
     test(`Catatan yang dibuka utuh di dalam jendela pada ${String(width)}px`, async ({ page }) => {
       await openForm(page, width, worstDraft.id);
+      // The form takes the focus as it opens, which a hand never outruns.
+      await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
       const folded = page.getByRole('button', { name: text.notesLabel });
       await folded.click();
 

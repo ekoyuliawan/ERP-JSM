@@ -311,15 +311,19 @@ function PpnCell(props: LineCellProps) {
   );
 }
 
+/** Whether a line cancels more than is left of its invoice line, which Ajukan refuses. */
+function exceedsLeft(line: CreditNoteValues['lines'][number], left: string) {
+  return compareAmounts(parseAmount(line.amount) ?? '0', left) > 0;
+}
+
 /** A Nilai dibatalkan above what is left of its invoice line: told before the server refuses it. */
 function LineWarnings(props: LineCellProps) {
   const { line, chosen } = useCancelledLine(props);
-  const amount = parseAmount(line.amount);
   return (
     <SettledWarning
       type="danger"
       message={
-        chosen === undefined || amount === null || compareAmounts(amount, leftOf(chosen)) <= 0
+        chosen === undefined || !exceedsLeft(line, leftOf(chosen))
           ? null
           : text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))
       }
@@ -364,6 +368,19 @@ function usePreviewTotals({ form, currency }: PartProps) {
     lines,
     invoiceLines,
     totals: creditNoteTotals(invoiceLines, lines, currency),
+  };
+}
+
+function useNoteStanding({ form }: PartProps) {
+  const { control } = form;
+  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
+  const lines = useWatch({ control, name: 'lines' });
+  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
+  return {
+    blocks: lines.some((line) => {
+      const chosen = invoiceLineOf(invoiceLines, line);
+      return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
+    }),
   };
 }
 
@@ -455,6 +472,7 @@ const creditNoteForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer],
   focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
+  useStanding: useNoteStanding,
   Header: DocumentHeader,
   framed: { columns: lineColumns, namesOnce: true, Note: LineWarnings, Total: NoteTotal },
   Totals: PreviewSummary,

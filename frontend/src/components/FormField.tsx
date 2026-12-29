@@ -34,6 +34,11 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   extra?: ReactNode;
   /** In a line grid: called once the field took what the cell above holds. */
   onCopied?: ((value: string) => void) | undefined;
+  /**
+   * In a line grid: Ctrl D brings nothing here from the cell above, as in a field that names what
+   * no other line may.
+   */
+  ownOnly?: boolean;
   children: (
     field: BoundField<Name>,
     describedBy: {
@@ -60,6 +65,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   required = false,
   extra,
   onCopied,
+  ownOnly = false,
   children,
 }: FormFieldProps<Values, Name>) {
   const inGrid = useContext(InGrid);
@@ -102,7 +108,7 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
                   setInUse(false);
                 }}
                 onKeyDown={(event) => {
-                  if (withCommand(event) && event.key.toLowerCase() === 'd') {
+                  if (!ownOnly && withCommand(event) && event.key.toLowerCase() === 'd') {
                     copyAbove(name, (copied) => {
                       field.onChange(copied);
                       onCopied?.(copied);

@@ -313,19 +313,36 @@ function DiscountCell({ form, currency, idPrefix, index }: LineCellProps) {
   );
 }
 
+/** What `line` leaves of its bill; less than 0 when it pays more, which Ajukan refuses. */
+function remainingOf(bill: OpenBill, line: VendorPaymentValues['lines'][number]) {
+  return subtractAmounts(
+    subtractAmounts(bill.outstanding, discountOf(line)),
+    parseAmount(line.cash) ?? '0',
+  );
+}
+
+function usePaymentStanding({ form }: PartProps) {
+  const { control } = form;
+  const [vendorId, date, lines] = useWatch({
+    control,
+    name: ['vendor_id', 'document_date', 'lines'],
+  });
+  const open = useOpenBills(vendorId, date).data;
+  return {
+    blocks: lines.some((line) => {
+      const bill = open?.find(({ id }) => id === line.bill_id);
+      return bill !== undefined && compareAmounts(remainingOf(bill, line), '0') < 0;
+    }),
+  };
+}
+
 function RemainingCell(props: LineCellProps) {
   const { line, bill } = useLineBill(props);
   return (
     <RemainingFigure
       label={text.remainingAfterLabel}
       line={props.index + 1}
-      remaining={
-        bill &&
-        subtractAmounts(
-          subtractAmounts(bill.outstanding, discountOf(line)),
-          parseAmount(line.cash) ?? '0',
-        )
-      }
+      remaining={bill && remainingOf(bill, line)}
       currency={props.currency}
     />
   );
@@ -443,6 +460,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
     document.fee_cost_center,
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
+  useStanding: usePaymentStanding,
   Header: DocumentHeader,
   framed: { columns: lineColumns, namesOnce: true, Note: VendorLineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,

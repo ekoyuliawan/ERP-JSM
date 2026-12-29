@@ -30,11 +30,13 @@ export function ErrorSteps({ mistakes, onGo }: ErrorStepsProps) {
   const found = mistakes.findIndex(({ name }) => name === shown.name);
   const at = found < 0 ? Math.min(shown.at, mistakes.length - 1) : found;
   const mistake = mistakes[at];
+  // The one shown now came in the place of one put right: the focus has not been on it yet.
+  const next = found < 0 ? at : at + 1;
   const go = (to: number) => {
-    const next = mistakes[to];
-    if (next !== undefined) {
-      setShown({ name: next.name, at: to });
-      onGo(next.name);
+    const chosen = mistakes[to];
+    if (chosen !== undefined) {
+      setShown({ name: chosen.name, at: to });
+      onGo(chosen.name);
     }
   };
   if (mistake === undefined) {
@@ -70,9 +72,9 @@ export function ErrorSteps({ mistakes, onGo }: ErrorStepsProps) {
         size="small"
         icon={<CaretRightIcon aria-hidden />}
         aria-label={text.nextError}
-        disabled={at === mistakes.length - 1}
+        disabled={next === mistakes.length}
         onClick={() => {
-          go(at + 1);
+          go(next);
         }}
       />
       {mistakes.length > 1 && (

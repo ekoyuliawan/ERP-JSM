@@ -5,13 +5,13 @@ import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-
 
 import { useLastFound } from '../hooks/useLastFound';
 import { type Ref, refChoices } from '../lib/documentForm';
-import { fold, unfold } from '../lib/foldedText';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
 import { filterPopupWidth } from '../theme';
 import { DateInput } from './DateInput';
 import styles from './DocumentFormFields.module.css';
+import { FoldedTextArea } from './FoldedTextArea';
 import { FormField } from './FormField';
 import { ReadValue } from './ReadValue';
 import { SelectInput } from './SelectInput';
@@ -406,12 +406,10 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
       {(field, describedBy, isLeftWrong) => (
-        <Input.TextArea
+        <FoldedTextArea
           ref={field.ref}
           aria-label={nameOf(label, line)}
           placeholder={emptyText(isLeftWrong, undefined, label)}
-          title={field.value}
-          rows={1}
           style={{ width }}
           // One the server holds with line breaks in it shows as one line too.
           value={field.value.replace(/[\r\n]+/g, ' ')}
@@ -420,10 +418,6 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
           // reach the one on screen.
           onInput={(event) => {
             joinLines(event.currentTarget);
-            unfold(event.currentTarget);
-          }}
-          onFocus={(event) => {
-            unfold(event.currentTarget);
           }}
           onChange={field.onChange}
           // Also Shift+Enter, which the form leaves to a text of several lines.
@@ -432,10 +426,7 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
               event.preventDefault();
             }
           }}
-          onBlur={(event) => {
-            fold(event.currentTarget);
-            field.onBlur();
-          }}
+          onBlur={field.onBlur}
           {...describedBy}
         />
       )}

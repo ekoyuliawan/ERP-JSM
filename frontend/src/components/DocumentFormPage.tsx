@@ -20,11 +20,9 @@ import {
   type UseFormReturn,
   get,
   useForm,
-  useWatch,
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
-import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -47,7 +45,6 @@ import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
 import { messages } from '../lib/messages';
-import { compareAmounts } from '../lib/money';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
@@ -157,6 +154,14 @@ export interface MoreRows<Document, Options, Values extends FieldValues> {
   emptyRow: () => object;
 }
 
+/** Whether a document can be submitted as it stands, by what its form knows. */
+export interface Standing {
+  /** Said in the bar. */
+  said?: string;
+  /** Keeps the form from being ready. */
+  blocks: boolean;
+}
+
 /**
  * What a document declares about its form; the module does the rest. A document with lines
  * declares `emptyLine` and `framed.columns`, and has a `lines` value; one without, such as a
@@ -208,15 +213,10 @@ export interface DocumentFormDeclaration<
   focusFirstEmpty: readonly [Path<Values>, ...Path<Values>[]];
   /**
    * What the form can tell about submitting it that its schema does not hold against a Draf, such
-   * as a journal that does not balance. Said in the bar; one that `blocks` keeps the form from
-   * being ready.
+   * as a journal that does not balance or a payment above what is owed. A document without its
+   * lines needs no telling.
    */
-  standing?: (values: Values) => { said?: string; blocks: boolean } | undefined;
-  /**
-   * The Kredit Pelanggan the document draws: more than the Pelanggan has on the date keeps the form
-   * from being ready.
-   */
-  drawsCredit?: (values: Values) => { customerId: string; date: string; used: string };
+  useStanding?: (parts: DocumentPartProps<Document, Options, Values>) => Standing | undefined;
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -493,20 +493,6 @@ function DocumentForm<
       form.setFocus(field);
     }
   };
-  // Whether the document can be submitted as it stands, by all the form knows.
-  const standing = useWatch({
-    control: form.control,
-    compute: (values: Values) => declaration.standing?.(values),
-  });
-  const drawn = useWatch({
-    control: form.control,
-    compute: (values: Values) => declaration.drawsCredit?.(values),
-  });
-  const available = useCustomerCredit(drawn?.customerId ?? '', drawn?.date).data?.available;
-  const blocks =
-    standing?.blocks === true ||
-    (drawn !== undefined && available !== undefined && compareAmounts(drawn.used, available) > 0);
-  const isReady = form.formState.isValid && mistakes.length === 0 && !blocks;
   // Nothing typed yet, but not saved either: what was filled in would be lost.
   const filled = saved === undefined && declaration.filled === true;
   const unsaved = useUnsavedChanges(form.formState.isDirty || filled);
@@ -574,7 +560,7 @@ function DocumentForm<
 
   // The columns of the line grid, on a form that has one.
   const gridColumns = emptyLine === undefined ? undefined : framed.columns;
-  const { Total, Aside, Note, Section } = framed;
+  const { Aside, Note, Section } = framed;
   // Something stands under the line grid, so the grid ends where it ends and the sums come last.
   const gridGoesOn = more !== undefined || Section !== undefined;
   const hasGrid = gridColumns !== undefined;
@@ -623,7 +609,7 @@ function DocumentForm<
       </FailureMessage>
     </>
   );
-  const actions = (
+  const actions = (isReady: boolean) => (
     <>
       <Link
         {...(current === undefined
@@ -680,12 +666,20 @@ function DocumentForm<
     (inMore ? appendMore : appendLine)(formElement);
   };
   // Taking back a removal puts the row back, with the focus; what had it otherwise keeps it, or
-  // the grid does, where the row that had it is gone.
+  // the line beside it does, where the row that had it is gone.
   const { last } = edits;
   const undoLast = (formElement: Element) => {
+    const column = window.document.activeElement?.closest('td')?.cellIndex;
     addAndFocus(formElement, edits.undo);
-    if (!formElement.contains(window.document.activeElement)) {
-      isianOf(formElement.querySelector('table') ?? formElement)[0]?.focus();
+    if (last !== undefined && !formElement.contains(window.document.activeElement)) {
+      // The line that was copied, or the one an empty line was put above, in the same column.
+      const at =
+        last.kind === 'copied' ? last.index - 1 : last.kind === 'moved' ? last.from : last.index;
+      const row = formElement.querySelector<HTMLTableRowElement>(`tr[data-line="${String(at)}"]`);
+      const cell = column === undefined ? undefined : row?.cells[column];
+      [cell, row, formElement]
+        .flatMap((place) => (place instanceof Element ? isianOf(place) : []))[0]
+        ?.focus();
     }
   };
   // Where what was done to a grid's rows is said, with the way back. The region stays while it says
@@ -855,27 +849,17 @@ function DocumentForm<
                 </div>
               </div>
             )}
-            <FormBar
+            <DocumentBar
+              declaration={declaration}
+              parts={parts}
               errorCount={mistakes.length}
               submitCount={form.formState.submitCount}
-              total={<Total {...parts} />}
-              standing={{
-                isReady,
-                said: [
-                  ...(standing?.said === undefined ? [] : [standing.said]),
-                  ...(isReady
-                    ? [canSubmit ? text.readyToSubmit : text.readyToSave]
-                    : !form.formState.isValid
-                      ? [text.incomplete]
-                      : standing?.said === undefined
-                        ? [text.notSubmittable]
-                        : []),
-                ],
-              }}
+              isValid={form.formState.isValid}
+              lacksLines={hasGrid && edits.lineIds.length === 0}
+              canSubmit={canSubmit}
               hints={<KeyHints hints={shortcuts.saveHints} />}
-            >
-              {actions}
-            </FormBar>
+              actions={actions}
+            />
           </Form>
         </CopyAbove.Provider>
       </HeldRefs.Provider>
@@ -883,8 +867,76 @@ function DocumentForm<
   );
 }
 
+interface DocumentBarProps<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends FieldValues,
+  Input,
+> {
+  declaration: DocumentFormDeclaration<Document, Options, Values, Input>;
+  parts: DocumentPartProps<Document, Options, Values>;
+  errorCount: number;
+  submitCount: number;
+  /** Whether the schema holds nothing against what is filled in. */
+  isValid: boolean;
+  /** Whether a document made of lines has none. */
+  lacksLines: boolean;
+  canSubmit: boolean;
+  hints: ReactNode;
+  actions: (isReady: boolean) => ReactNode;
+}
+
+const useNothingAgainst = () => undefined;
+
+/**
+ * The bar of a document's form, with whether it is ready. Apart from the form, so what is worked
+ * out from the lines on each keystroke draws no more than the bar again.
+ */
+function DocumentBar<
+  Document extends CycleDocument,
+  Options extends { currency: Currency },
+  Values extends FieldValues,
+  Input,
+>({
+  declaration,
+  parts,
+  errorCount,
+  submitCount,
+  isValid,
+  lacksLines,
+  canSubmit,
+  hints,
+  actions,
+}: DocumentBarProps<Document, Options, Values, Input>) {
+  const { Total } = declaration.framed;
+  const { useStanding = useNothingAgainst } = declaration;
+  const standing = useStanding(parts);
+  const isReady = isValid && errorCount === 0 && !lacksLines && standing?.blocks !== true;
+  const said = [
+    ...(standing?.said === undefined ? [] : [standing.said]),
+    ...(isReady
+      ? [canSubmit ? text.readyToSubmit : text.readyToSave]
+      : !isValid
+        ? [text.incomplete]
+        : standing?.said === undefined
+          ? [lacksLines ? text.noLines : text.notSubmittable]
+          : []),
+  ];
+  return (
+    <FormBar
+      errorCount={errorCount}
+      submitCount={submitCount}
+      total={<Total {...parts} />}
+      standing={{ isReady, said }}
+      hints={hints}
+    >
+      {actions(isReady)}
+    </FormBar>
+  );
+}
+
 /** Stands for the rows as a whole among the mistakes, which no field is. */
-const wholeLines = '';
+const wholeLines = 'lines';
 
 /** What is wrong with a field, after the row it stands in, if it stands in one. */
 function whereWrong(
@@ -893,13 +945,15 @@ function whereWrong(
   more: { name: string; title: string } | undefined,
 ) {
   const [, rows, at] = /^(\w+)\.(\d+)\./.exec(name) ?? [];
-  const line = Number(at) + 1;
+  const row = Number(at) + 1;
   if (rows === 'lines') {
-    return text.errorOnLine(line, message);
+    return text.errorOnLine(row, message);
   }
-  return rows !== undefined && rows === more?.name
-    ? `${more.title}, ${text.inLine('', line).trim()}: ${message}`
-    : text.errorInHeader(message);
+  if (rows === undefined) {
+    return text.errorInHeader(message);
+  }
+  // The rows of a `Section`, which have no number, say it all in their message.
+  return rows === more?.name ? text.errorInRow(more.title, row, message) : message;
 }
 
 /** What is said of the last thing done to the rows, by the numbers they have on the screen. */

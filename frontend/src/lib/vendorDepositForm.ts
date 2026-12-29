@@ -88,10 +88,11 @@ export function vendorDepositSchema(
 
 /** Every field the form shows a server error on. */
 export const vendorDepositFields = [
-  ...billHeaderFields,
+  ...billHeaderFields.filter((name) => name !== 'notes'),
   'description',
   'amount',
   'tax_code_id',
+  'notes',
   'ppn_amount',
   'pph23_amount',
 ] as const;

@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ErrorCode, SalesInvoice, SalesInvoiceFormOptions } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -149,6 +149,25 @@ describe('Ctrl+D di kisi baris', () => {
     expect(screen.getByLabelText(shared.inLine(text.unitLabel, 2))).toBeEmptyDOMElement();
   });
 
+  it('membuka seluruh Deskripsi yang baru disalin, dan sesudah diurungkan', async () => {
+    const user = await openDraft(draftOf('teks yang panjang', 'dua'));
+    // jsdom lays nothing out: a text is as tall here as it is long.
+    vi.spyOn(HTMLTextAreaElement.prototype, 'scrollHeight', 'get').mockImplementation(function (
+      this: HTMLTextAreaElement,
+    ) {
+      return this.value.length;
+    });
+    const description = field(text.descriptionLabel, 2);
+    description.focus();
+    expect(description).toHaveStyle({ height: '3px' });
+
+    await user.keyboard('{Control>}d{/Control}');
+    expect(description).toHaveStyle({ height: '17px' });
+
+    await undo(user);
+    expect(description).toHaveStyle({ height: '3px' });
+  });
+
   it('mencegah penanda buku peramban di mana pun di form, juga saat tidak ada yang disalin', async () => {
     await openDraft(draftOf('satu', 'dua'));
 
@@ -183,6 +202,34 @@ describe('Menu baris', () => {
 
     await undo(user);
     expect(descriptions()).toEqual(['satu', 'dua', 'tiga']);
+  });
+
+  it.each([
+    { action: shared.copyLine, line: 2 },
+    { action: shared.insertLine, line: 3 },
+  ])('$action yang diurungkan menaruh fokus di baris sekitarnya', async ({ action, line }) => {
+    const user = await openDraft(draftOf('satu', 'dua', 'tiga', 'empat'));
+    await fromMenu(user, line, action);
+
+    await undo(user);
+
+    expect(list(text.itemLabel, line)).toHaveFocus();
+  });
+
+  it('menutup saat penyimpanan yang ditolak memindahkan fokus ke isian yang salah', async () => {
+    const user = await openDraft(draftOf('satu', 'dua'));
+    await user.clear(field(text.quantityLabel, 1));
+    const trigger = screen.getByRole('button', { name: shared.lineMenu(2) });
+    await user.click(trigger);
+    await lastOpened(shared.copyLine);
+    expect(trigger).toHaveClass('ant-dropdown-open');
+
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(field(text.quantityLabel, 1)).toHaveFocus();
+    });
+    expect(trigger).not.toHaveClass('ant-dropdown-open');
   });
 
   it('mengurungkan beberapa tindakan satu per satu, dari yang terakhir', async () => {
@@ -248,6 +295,19 @@ describe('Kesalahan di form dokumen', () => {
       steps().getByRole('button', { name: shared.errorOnLine(1, text.quantityRequired) }),
     );
     expect(field(text.quantityLabel, 1)).toHaveFocus();
+  });
+
+  it('menuju kesalahan sesudahnya begitu yang ditunjuk sudah benar, tanpa melewatinya', async () => {
+    const user = await refused();
+    await user.type(field(text.quantityLabel, 1), '1');
+    await waitFor(() => {
+      expect(steps().getByText(shared.errorPosition(1, 1))).toBeInTheDocument();
+    });
+
+    await user.click(steps().getByRole('button', { name: shared.nextError }));
+
+    expect(field(text.unitPriceLabel, 3)).toHaveFocus();
+    expect(steps().getByRole('button', { name: shared.nextError })).toBeDisabled();
   });
 
   it('menyebut semuanya dari Lihat semua, dan memindahkan fokus ke yang dipilih', async () => {
@@ -326,6 +386,27 @@ describe('Satu tombol kuning di form dokumen', () => {
     await waitFor(() => {
       expect(field(text.quantityLabel, 1)).toHaveFocus();
     });
+  });
+
+  it('tetap netral selama dokumen tidak berisi satu baris pun', async () => {
+    const user = await openDraft(draftOf('satu'));
+    await waitFor(() => {
+      expect(yellow()).toEqual([shared.saveAndSubmit]);
+    });
+
+    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+
+    expect(yellow()).toEqual([]);
+    expect(within(bar()).getByText(shared.noLines)).toBeInTheDocument();
+  });
+
+  it('tetap netral selama Total 0', async () => {
+    const user = await openDraft(draftOf('satu'));
+    await user.clear(field(text.unitPriceLabel, 1));
+    await user.type(field(text.unitPriceLabel, 1), '0');
+
+    expect(await within(bar()).findByText(shared.notSubmittable)).toBeInTheDocument();
+    expect(yellow()).toEqual([]);
   });
 
   it('menjadi kuning pada Simpan draf bagi yang tidak boleh mengajukan', async () => {
