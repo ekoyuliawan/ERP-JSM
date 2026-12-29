@@ -88,6 +88,30 @@ function row(date: string): HTMLElement {
 }
 
 describe('Daftar Rekonsiliasi Bank', () => {
+  it('menawarkan halaman terakhir dari halaman yang sudah kosong', async () => {
+    server.use(signedInAs(admin));
+    const queries = serve([]);
+    server.use(
+      http.get('/api/v1/bank-reconciliations', ({ request, response }) => {
+        queries.push(new URL(request.url).searchParams);
+        return response(200).json({
+          items: [],
+          total: 51,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/reconciliations?page=9');
+
+    expect(await screen.findByText(messages.documentList.emptyPage)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: messages.documentList.lastPage }));
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('page')).toBe('2');
+    });
+  });
+
   it('menampilkan rekening, tanggal, saldo rekening koran, status, dan penyelesainya di grup Kas & Bank', async () => {
     await openListAs();
 
@@ -96,7 +120,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     ).toBeInTheDocument();
     const done = within(row('31 Mar 2026'));
     expect(done.getByText('KAS')).toBeInTheDocument();
-    expect(done.getByText('1.000.000,00')).toBeInTheDocument();
+    expect(done.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     expect(done.getByText(text.status.COMPLETED)).toBeInTheDocument();
     expect(done.getByText(admin.name)).toBeInTheDocument();
     expect(done.getByRole('link', { name: text.openLabel('KAS', '31 Mar 2026') })).toHaveAttribute(
@@ -104,7 +128,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
       `/cash-bank/reconciliations/${march.id}`,
     );
     const draft = within(row('30 Apr 2026'));
-    expect(draft.getByText('-250,50')).toBeInTheDocument();
+    expect(draft.getByRole('cell', { name: '-250,50' })).toBeInTheDocument();
     expect(draft.getByText(text.status.DRAFT)).toBeInTheDocument();
   });
 

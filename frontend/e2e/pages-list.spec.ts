@@ -6,16 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import {
-  busy,
-  onScreen,
-  openAt,
-  pageOverflow,
-  scrolledDown,
-  wcag,
-  widths,
-  worstOf,
-} from './browser.ts';
+import { busy, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
 import { huge, longName, posted, unbroken } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
@@ -35,13 +26,18 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   };
   // Each with the heading of its last column, which has to be reachable.
   const pages = [
-    ['daftar Rekonsiliasi Bank', '/cash-bank/reconciliations', text.actionsLabel],
+    ['daftar Rekonsiliasi Bank', '/cash-bank/reconciliations', text.completedByLabel],
     [
       'detail Rekonsiliasi Bank',
       `/cash-bank/reconciliations/${reconciliation.id}`,
       text.paymentColumn,
     ],
     ['Bukti Potong', '/sales/withholding-certificates', certificateText.receivedDateLabel],
+    [
+      'Bukti Potong belum diterima',
+      '/sales/withholding-certificates#belum-diterima',
+      certificateText.reportTotal,
+    ],
     ['Bukti Potong Vendor', '/purchasing/withholding-certificates', vendorText.dateLabel],
   ] as const;
 
@@ -71,11 +67,6 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
         await column.scrollIntoViewIfNeeded();
         // Not 1: the last pixel of a scrolled box is a fraction of one.
         await expect(column).toBeInViewport({ ratio: 0.99 });
-        if (kind === 'Bukti Potong') {
-          const total = page.getByRole('columnheader', { name: certificateText.reportTotal });
-          await total.scrollIntoViewIfNeeded();
-          await expect(total).toBeInViewport({ ratio: 0.99 });
-        }
         expect(await page.getByRole('main').evaluate((main) => main.scrollLeft)).toBe(0);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       });
@@ -99,6 +90,38 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
 
+    test(`cetak Ctrl P rekonsiliasi memuat Selisih dan kedua saldo, tanpa tombolnya, pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, `/cash-bank/reconciliations/${reconciliation.id}`, width);
+      await page.emulateMedia({ media: 'print' });
+
+      for (const name of [
+        text.differenceLabel,
+        text.statementBalanceLabel,
+        text.bookBalanceLabel,
+      ]) {
+        await expect(page.getByRole('group', { name, exact: true })).toBeVisible();
+      }
+      await expect(page.getByRole('button', { name: text.complete, exact: true })).toBeHidden();
+    });
+
+    test(`judul rekonsiliasi yang panjang tidak tertimpa isiannya pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const path = `/cash-bank/reconciliations/${reconciliation.id}`;
+      const heading = page.getByRole('heading', { level: 1 });
+      await openAt(page, path, heading, worstOf(reconciliationAnswers));
+
+      // The head keeps its height however many lines the account's name takes.
+      const print = page.getByRole('link', { name: messages.reports.print });
+      await print.click({ trial: true });
+      const balance = await page.getByLabel(text.statementBalanceLabel).first().boundingBox();
+      const button = await print.boundingBox();
+      expect(balance?.y ?? 0).toBeGreaterThanOrEqual((button?.y ?? 0) + (button?.height ?? 0));
+    });
+
     test(`Selisih dan kedua saldo tetap terlihat saat baris terbawah dicentang pada ${String(width)}px`, async ({
       page,
     }) => {
@@ -106,30 +129,23 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       const last = page.getByRole('checkbox').last();
       await last.check();
 
-      // The page is scrolled to the last line, and the head has not left it.
+      // Only the table scrolls to the last line: the page's head and bar have not moved.
       await expect(last).toBeInViewport();
-      expect(await scrolledDown(page)).toBeGreaterThan(500);
+      expect(await page.locator('#baris').evaluate((box) => box.scrollTop)).toBeGreaterThan(500);
+      expect(await page.getByRole('main').evaluate((main) => main.scrollTop)).toBe(0);
       for (const name of [
         text.differenceLabel,
         text.statementBalanceLabel,
         text.bookBalanceLabel,
       ]) {
-        await onScreen(page.getByRole('group', { name }));
+        await onScreen(page.getByRole('group', { name, exact: true }));
       }
-      // Below 1200px the side column stands under the sheet.
-      if (width >= 1200) {
-        await expect(page.getByRole('heading', { name: text.summaryTitle })).toBeInViewport({
-          ratio: 1,
-        });
-      }
+      await onScreen(page.getByRole('heading', { name: text.summaryTitle }));
       const column = page.getByRole('columnheader', { name: text.numberColumn });
       await expect(column).toBeInViewport({ ratio: 1 });
-      const head = await page
-        .getByRole('heading', { level: 1 })
-        .locator('xpath=ancestor::header')
-        .boundingBox();
+      const head = await page.getByRole('heading', { level: 1 }).boundingBox();
       const below = await column.boundingBox();
-      expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0) - 1);
+      expect(below?.y ?? 0).toBeGreaterThanOrEqual((head?.y ?? 0) + (head?.height ?? 0));
     });
   }
 });

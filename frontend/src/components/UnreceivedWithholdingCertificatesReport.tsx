@@ -1,16 +1,16 @@
-import { Flex, theme, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useId } from 'react';
 
-import { useOpenAt } from '../hooks/useOpenAt';
 import { exportUnreceivedWithholdingCertificates } from '../hooks/useReportExports';
 import { useUnreceivedWithholdingCertificates } from '../hooks/useWithholdingCertificates';
 import { messages } from '../lib/messages';
-import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
 import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
 import { FilterRow } from './FilterRow';
 import { LoadedContent } from './LoadedContent';
 import { PrintLink } from './PrintLink';
+import { ReportSheet } from './ReportSheet';
+import styles from './SheetWorkspace.module.css';
 import { UnreceivedWithholdingCertificatesTable } from './UnreceivedWithholdingCertificatesTable';
 
 const text = messages.withholdingCertificates;
@@ -20,39 +20,28 @@ interface UnreceivedWithholdingCertificatesReportProps {
   /** The date the ages are counted to, as an ISO date. */
   asOf: string;
   onAsOf: (asOf: string) => void;
-  /** Whether what stands above the report on its page has loaded. */
-  aboveLoaded: boolean;
 }
 
 /**
  * Bukti Potong not yet handed over, per Pelanggan, with the age of the money they came with: the
- * second part of the page's sheet, under a rule, with its own Excel and Cetak.
+ * second view of the page, with its own Excel and Cetak.
  */
 export function UnreceivedWithholdingCertificatesReport({
   asOf,
   onAsOf,
-  aboveLoaded,
 }: UnreceivedWithholdingCertificatesReportProps) {
-  const { token } = theme.useToken();
   const headingId = useId();
   const report = useUnreceivedWithholdingCertificates(asOf);
-  const open = useOpenAt(unreceivedReportAnchor, aboveLoaded && report.data !== undefined);
   return (
-    <section
-      ref={open}
-      id={unreceivedReportAnchor}
-      aria-labelledby={headingId}
-      style={{
-        marginTop: token.marginXL,
-        paddingTop: token.paddingLG,
-        borderTop: `${String(token.lineWidth)}px solid ${token.colorBorderSecondary}`,
-      }}
-    >
-      <Flex wrap justify="space-between" align="center" gap="middle">
-        <h2 id={headingId} style={{ fontSize: token.fontSizeHeading5, margin: 0 }}>
+    <section aria-labelledby={headingId} className={styles.view}>
+      <div className={styles.strip}>
+        <h2 id={headingId} className={styles.stripTitle}>
           {text.reportTitle}
         </h2>
-        <Flex wrap gap="small">
+        <FilterRow flush>
+          <DateFilter id={asOfId} label={text.reportAsOfLabel} value={asOf} onChange={onAsOf} />
+        </FilterRow>
+        <div className={styles.tools}>
           <ExcelExportButton
             download={() => exportUnreceivedWithholdingCertificates({ as_of: asOf })}
             disabled={report.data === undefined}
@@ -62,15 +51,16 @@ export function UnreceivedWithholdingCertificatesReport({
             search={{ as_of: asOf }}
             disabled={report.data === undefined}
           />
-        </Flex>
-      </Flex>
-      <Typography.Paragraph type="secondary">{text.reportHelp}</Typography.Paragraph>
-      <FilterRow>
-        <DateFilter id={asOfId} label={text.reportAsOfLabel} value={asOf} onChange={onAsOf} />
-      </FilterRow>
-      <LoadedContent message={text.reportLoadFailed} query={report}>
+        </div>
+        <Typography.Paragraph type="secondary" className={styles.help ?? ''}>
+          {text.reportHelp}
+        </Typography.Paragraph>
+      </div>
+      <LoadedContent fill message={text.reportLoadFailed} query={report}>
         {(loading) => (
-          <UnreceivedWithholdingCertificatesTable data={report.data} loading={loading} />
+          <ReportSheet label={text.reportTitle}>
+            <UnreceivedWithholdingCertificatesTable data={report.data} loading={loading} />
+          </ReportSheet>
         )}
       </LoadedContent>
     </section>

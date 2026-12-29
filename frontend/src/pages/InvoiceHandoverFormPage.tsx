@@ -11,7 +11,7 @@ export function NewInvoiceHandoverPage() {
   const start = route.useSearch();
   return (
     <RequirePermission permission="invoice_handover.create">
-      <Page title={messages.invoiceHandovers.newTitle} paper={false}>
+      <Page fill title={messages.invoiceHandovers.newTitle}>
         {/* Another starting invoice is another form. */}
         <InvoiceHandoverForm key={`${start.customer_id}-${start.invoice_id}`} start={start} />
       </Page>

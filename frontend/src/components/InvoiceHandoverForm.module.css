@@ -1,0 +1,46 @@
+/* The fields beside each other over the documents, turning to the next line where they must. */
+.fields {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--ant-margin);
+  padding: var(--ant-padding-xs) var(--ant-page-padding) 0;
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.fields > * {
+  min-width: 0;
+}
+
+.customer {
+  flex: 2 1 calc(var(--ant-control-height) * 7);
+}
+
+.date {
+  flex: 0 1 calc(var(--ant-control-height) * 5);
+}
+
+.words {
+  flex: 1 1 calc(var(--ant-control-height) * 5);
+}
+
+.enclosures {
+  flex: 0 0 100%;
+}
+
+.fields :global(.ant-form-item) {
+  margin-bottom: var(--ant-margin-sm);
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--ant-margin-xxs) var(--ant-margin-lg);
+}
+
+/* Nothing is kept under an isian for words it does not have. */
+.fields :global(.ant-form-item-extra) {
+  min-height: 0;
+}

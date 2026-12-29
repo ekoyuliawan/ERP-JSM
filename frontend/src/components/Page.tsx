@@ -8,8 +8,8 @@ import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
-  /** What is said of the subject beside its title, such as how many use it. */
-  note?: string;
+  /** What is said of the subject beside its title, such as how many use it or where it stands. */
+  note?: ReactNode;
   /** What searches the page's content, which stands beside the title. */
   search?: ReactNode;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */

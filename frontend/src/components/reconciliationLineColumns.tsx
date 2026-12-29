@@ -3,7 +3,8 @@ import type { TableColumnsType } from 'antd';
 import type { BankReconciliationLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { nameClass } from './pageTable';
+import { ReportName } from './ReportTable';
+import { growClass } from './ReportSheet';
 
 const text = messages.bankReconciliations;
 
@@ -24,10 +25,9 @@ export function reconciliationLineColumns(
     {
       title: text.descriptionColumn,
       key: 'description',
+      className: growClass,
       render: (_, { description, memo }) => (
-        <div className={nameClass}>
-          {memo === undefined ? description : `${description} - ${memo}`}
-        </div>
+        <ReportName>{memo === undefined ? description : `${description} - ${memo}`}</ReportName>
       ),
     },
     {

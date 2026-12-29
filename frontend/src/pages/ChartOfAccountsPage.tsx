@@ -12,20 +12,22 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import { AccountExpandIcon } from '../components/AccountExpandIcon';
+import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
-import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
-import { textColumn } from '../components/listColumns';
+import { PageBar } from '../components/PageBar';
 import { LoadFailed } from '../components/LoadFailed';
 import {
   type MasterFieldsProps,
   type MasterForm,
   MasterRecordDialog,
 } from '../components/MasterRecordDialog';
+import { ListNotices } from '../components/MasterList';
 import { tableContent } from '../components/LoadOutline';
 import { NoData, Page } from '../components/Page';
 import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../components/pageTable';
+import { ReportName } from '../components/ReportTable';
+import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessAnnouncement } from '../components/SuccessMessage';
@@ -33,7 +35,6 @@ import { TextField } from '../components/TextField';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
-import { useScrollRegion } from '../hooks/useScrollRegion';
 import {
   type AccountFormValues,
   accountFormFields,
@@ -97,7 +98,6 @@ function parentKeys(rows: AccountRow[]): string[] {
 }
 
 function ChartOfAccountsContent() {
-  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -105,7 +105,6 @@ function ChartOfAccountsContent() {
   const chart = useAccounts();
   const listed = useAccounts({ unmapped: search.unmapped });
   const catalog = useReportLines();
-  const scrollRegion = useScrollRegion(text.title);
   const loads = [
     { query: listed, failure: useLoadFailure(listed) },
     { query: chart, failure: useLoadFailure(chart) },
@@ -144,7 +143,12 @@ function ChartOfAccountsContent() {
       key: 'code',
       render: (_, { account }) => <span className={codeClass}>{account.code}</span>,
     },
-    textColumn<AccountRow>('name', text.nameLabel, ({ account }) => account.name),
+    {
+      title: text.nameLabel,
+      key: 'name',
+      className: growClass,
+      render: (_, { account }) => <ReportName>{account.name}</ReportName>,
+    },
     {
       title: text.typeLabel,
       key: 'type',
@@ -191,6 +195,7 @@ function ChartOfAccountsContent() {
 
   return (
     <Page
+      fill
       title={text.title}
       actions={
         canCreate && (
@@ -208,7 +213,7 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <FilterRow>
+      <PageBar choices={[search.unmapped && text.unmapped]}>
         <Checkbox
           checked={search.unmapped}
           onChange={(event) => {
@@ -217,16 +222,14 @@ function ChartOfAccountsContent() {
         >
           {text.unmapped}
         </Checkbox>
-      </FilterRow>
+      </PageBar>
       {failed.length > 0 && (
-        <LoadFailed
-          message={text.loadFailed}
-          retry={failed}
-          style={{ marginBottom: token.marginMD }}
-        />
+        <ListNotices>
+          <LoadFailed message={text.loadFailed} retry={failed} />
+        </ListNotices>
       )}
       {(complete || failed.length === 0) && (
-        <div ref={scrollRegion}>
+        <ReportSheet label={text.title}>
           <Table<AccountRow>
             columns={columns}
             {...tableContent(
@@ -235,8 +238,9 @@ function ChartOfAccountsContent() {
                 {search.unmapped ? text.emptyUnmapped : text.empty}
               </NoData>,
             )}
-            scroll={{ x: 'max-content' }}
+            scroll={{ x: true }}
             {...pageTableLook}
+            className={`${pageTableLook.className} ${accountTreeClass}`}
             components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
@@ -255,7 +259,7 @@ function ChartOfAccountsContent() {
             }}
             pagination={false}
           />
-        </div>
+        </ReportSheet>
       )}
       {editor !== null && catalog.data !== undefined && (
         <MasterRecordDialog

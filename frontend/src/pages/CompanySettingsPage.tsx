@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Form, Input, Typography } from 'antd';
-import { useState } from 'react';
+import { Button, Card, Form, Input, Typography } from 'antd';
+import { type ReactNode, useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
+import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
 import { Forbidden } from '../components/Forbidden';
-import { FormColumn } from '../components/FormColumn';
-import { LoadedData } from '../components/LoadedContent';
+import { FormBar } from '../components/FormBar';
+import { LoadedContent } from '../components/LoadedContent';
+import { ContentOutline } from '../components/LoadOutline';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
@@ -69,7 +71,7 @@ function CompanySettingsContent() {
   };
 
   return (
-    <Page title={text.title}>
+    <Page title={text.title} paper={false}>
       {update.isSuccess && <SuccessMessage message={text.saved} />}
       {update.error instanceof VersionConflictError ? (
         <ReloadableConflict
@@ -86,27 +88,35 @@ function CompanySettingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      <FormColumn>
-        <LoadedData message={text.loadFailed} query={query}>
-          {(settings) => (
-            <>
-              <CompanyLogoField
-                version={me.data.company.logo_version}
-                editable={can(me.data, 'company_settings.update')}
-              />
-              <CompanySettingsForm
-                key={reloads}
-                settings={settings}
-                editable={can(me.data, 'company_settings.update')}
-                saving={update.isPending}
-                savedInPlace={update.isSuccess}
-                onSave={update.mutateAsync}
-              />
-              <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
-            </>
-          )}
-        </LoadedData>
-      </FormColumn>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {() =>
+          query.data === undefined ? (
+            <ContentOutline />
+          ) : (
+            <CompanySettingsForm
+              key={reloads}
+              settings={query.data}
+              editable={can(me.data, 'company_settings.update')}
+              saving={update.isPending}
+              savedInPlace={update.isSuccess}
+              onSave={update.mutateAsync}
+              aside={
+                <>
+                  <Card>
+                    <CompanyLogoField
+                      version={me.data.company.logo_version}
+                      editable={can(me.data, 'company_settings.update')}
+                    />
+                  </Card>
+                  <Card>
+                    <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
+                  </Card>
+                </>
+              }
+            />
+          )
+        }
+      </LoadedContent>
     </Page>
   );
 }
@@ -125,6 +135,8 @@ interface CompanySettingsFormProps {
   saving: boolean;
   savedInPlace: boolean;
   onSave: (values: CompanySettingsFormValues) => Promise<CompanySettings>;
+  /** What stands beside the fields and is not saved with them. */
+  aside: ReactNode;
 }
 
 function CompanySettingsForm({
@@ -133,6 +145,7 @@ function CompanySettingsForm({
   saving,
   savedInPlace,
   onSave,
+  aside,
 }: CompanySettingsFormProps) {
   // What the input on screen started from, its version included. Newer data takes its place only
   // while nothing is unsaved: a save then sends the version the edit started from, so what someone
@@ -177,73 +190,121 @@ function CompanySettingsForm({
         aria-label={text.title}
         onFinish={() => void onSubmit()}
         noValidate
+        className={cardFormClass}
       >
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="legal_name"
-          label={text.legalNameLabel}
-          required
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="npwp"
-          label={text.npwpLabel}
-          required
-        />
-        <TextField control={control} idPrefix="company" name="nitku" label={text.nitkuLabel} />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="address"
-          label={text.addressLabel}
-          multiline
-        />
-        <TextField control={control} idPrefix="company" name="phone" label={text.phoneLabel} />
-        <TextField control={control} idPrefix="company" name="email" label={text.emailLabel} />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="payment_instructions"
-          label={text.paymentInstructionsLabel}
-          multiline
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signatory_name"
-          label={text.signatoryNameLabel}
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signatory_title"
-          label={text.signatoryTitleLabel}
-        />
-        <TextField
-          control={control}
-          idPrefix="company"
-          name="signing_city"
-          label={text.signingCityLabel}
-        />
-        <Form.Item
-          label={text.baseCurrencyLabel}
-          htmlFor="company-base-currency"
-          extra={text.baseCurrencyHelp}
-        >
-          <Input id="company-base-currency" value={settings.base_currency_code} readOnly disabled />
-        </Form.Item>
-        <FiscalYearStartMonthField
-          control={control}
-          locked={settings.fiscal_year_start_month_locked}
-        />
+        <CardColumns aside={aside}>
+          <CardSection title={text.identitySection}>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="legal_name"
+              label={text.legalNameLabel}
+              required
+            />
+            <FieldPair>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="npwp"
+                label={text.npwpLabel}
+                required
+              />
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="nitku"
+                label={text.nitkuLabel}
+              />
+            </FieldPair>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="address"
+              label={text.addressLabel}
+              multiline
+            />
+            <FieldPair>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="phone"
+                label={text.phoneLabel}
+              />
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="email"
+                label={text.emailLabel}
+              />
+            </FieldPair>
+          </CardSection>
+          <CardSection title={text.printSection}>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="payment_instructions"
+              label={text.paymentInstructionsLabel}
+              multiline
+            />
+            <FieldPair>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="signatory_name"
+                label={text.signatoryNameLabel}
+              />
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="signatory_title"
+                label={text.signatoryTitleLabel}
+              />
+            </FieldPair>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="signing_city"
+              label={text.signingCityLabel}
+            />
+          </CardSection>
+          <CardSection title={text.accountingSection}>
+            <Form.Item
+              label={text.baseCurrencyLabel}
+              htmlFor="company-base-currency"
+              extra={text.baseCurrencyHelp}
+            >
+              <Input
+                id="company-base-currency"
+                value={settings.base_currency_code}
+                readOnly
+                disabled
+              />
+            </Form.Item>
+            <FiscalYearStartMonthField
+              control={control}
+              locked={settings.fiscal_year_start_month_locked}
+            />
+          </CardSection>
+        </CardColumns>
         {editable && (
-          <Form.Item>
-            <Button type="primary" htmlType="submit" loading={saving}>
+          <FormBar
+            errorCount={Object.keys(formState.errors).length}
+            submitCount={formState.submitCount}
+            hints={
+              <Typography.Text type="secondary">
+                {formState.isDirty ? messages.masterPage.changed : messages.masterPage.unchanged}
+              </Typography.Text>
+            }
+            total={null}
+          >
+            <Button
+              type={formState.isDirty ? 'primary' : 'default'}
+              htmlType="submit"
+              loading={saving}
+            >
               {text.submit}
             </Button>
-          </Form.Item>
+          </FormBar>
         )}
       </Form>
     </>
