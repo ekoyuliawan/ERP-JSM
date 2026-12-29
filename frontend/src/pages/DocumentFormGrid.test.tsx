@@ -62,13 +62,16 @@ beforeEach(() => {
     http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
       response(200).json({ items: [] }),
     ),
+    http.get('/api/v1/sales-invoices/last-prices', ({ response }) =>
+      response(200).json({ items: [] }),
+    ),
   );
 });
 
 async function openDraft(draft: SalesInvoice) {
   server.use(
     http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
-      params.salesInvoiceId === 'open-deposits' || params.salesInvoiceId === 'form-options'
+      ['open-deposits', 'last-prices', 'form-options'].includes(params.salesInvoiceId)
         ? undefined
         : response(200).json(draft),
     ),

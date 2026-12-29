@@ -281,14 +281,19 @@ describe.each(cases)(
         actions.some((action) => permission === `${document.permissions}.${action}`),
       );
 
-    // A form with a Uang Muka to deduct asks for the open ones on a path `/:id` matches too.
-    const openDeposits = (params: { id?: unknown }) => params.id === 'open-deposits';
+    // A form of a Faktur Penjualan asks for the open Uang Muka and the last prices on paths `/:id`
+    // matches too.
+    const otherReads = (params: { id?: unknown }) =>
+      params.id === 'open-deposits' || params.id === 'last-prices';
     const serveDraft = http.get(url('/:id'), ({ params }) =>
-      openDeposits(params) ? undefined : HttpResponse.json(fixtures.draft()),
+      otherReads(params) ? undefined : HttpResponse.json(fixtures.draft()),
     );
 
     beforeEach(() => {
-      server.use(http.get(url('/open-deposits'), () => HttpResponse.json({ items: [] })));
+      server.use(
+        http.get(url('/open-deposits'), () => HttpResponse.json({ items: [] })),
+        http.get(url('/last-prices'), () => HttpResponse.json({ items: [] })),
+      );
     });
 
     async function openEdit() {
@@ -314,7 +319,7 @@ describe.each(cases)(
           return requests.options <= (fails.options ?? 0) ? broken() : HttpResponse.json(options);
         }),
         http.get(url('/:id'), async ({ params }) => {
-          if (openDeposits(params)) {
+          if (otherReads(params)) {
             return undefined;
           }
           requests.draft += 1;
@@ -419,7 +424,7 @@ describe.each(cases)(
       let failing = false;
       let failed = 0;
       const answered = (body: object) => (info: { params: { id?: unknown } }) => {
-        if (openDeposits(info.params)) {
+        if (otherReads(info.params)) {
           return undefined;
         }
         if (!failing) {

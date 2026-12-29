@@ -24,6 +24,21 @@ func (q *Queries) AccountHasJournalEntryLines(ctx context.Context, accountID uui
 	return exists, err
 }
 
+const fiscalPeriodOpenOn = `-- name: FiscalPeriodOpenOn :one
+SELECT EXISTS (
+    SELECT 1 FROM fin_fiscal_periods
+    WHERE $1::date BETWEEN start_date AND end_date AND status = 'OPEN'
+)::boolean
+`
+
+// Read in a snapshot, without the lock FiscalPeriodStatusOn takes for a Posting.
+func (q *Queries) FiscalPeriodOpenOn(ctx context.Context, journalDate time.Time) (bool, error) {
+	row := q.db.QueryRow(ctx, fiscalPeriodOpenOn, journalDate)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const fiscalPeriodStatusOn = `-- name: FiscalPeriodStatusOn :one
 SELECT status
 FROM fin_fiscal_periods

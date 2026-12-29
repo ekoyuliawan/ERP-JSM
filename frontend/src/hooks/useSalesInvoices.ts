@@ -2,12 +2,14 @@ import { useQuery } from '@tanstack/react-query';
 
 import {
   api,
+  type LastPrice,
   type OpenCustomerDeposit,
   type SalesInvoice,
   type SalesInvoiceFilterOptions,
   type SalesInvoiceFormOptions,
   type SalesInvoiceInput,
   type SalesInvoicePage,
+  type SalesInvoiceReview,
 } from '../lib/api/client';
 import { unwrap } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
@@ -127,6 +129,48 @@ export function useOpenCustomerDeposits(customerId: string) {
     queryKey: queryKeys.salesInvoices.openDepositsOf(customerId),
     queryFn: () => fetchOpenCustomerDeposits(customerId),
     enabled: customerId !== '',
+    retry: false,
+  });
+}
+
+async function fetchLastPrices(customerId: string): Promise<LastPrice[]> {
+  return unwrap(
+    await api.GET('/api/v1/sales-invoices/last-prices', {
+      params: { query: { customer_id: customerId } },
+    }),
+    'harga terakhir',
+  ).items;
+}
+
+/** What each Barang/Jasa was last billed to the Pelanggan at; nothing is asked before one is chosen. */
+export function useLastPrices(customerId: string) {
+  return useQuery({
+    queryKey: keys.lastPricesOf(customerId),
+    queryFn: () => fetchLastPrices(customerId),
+    enabled: customerId !== '',
+    // Each new line asks again, so one answer serves a form's lines for a little while.
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+async function fetchReview(id: string): Promise<SalesInvoiceReview> {
+  return unwrap(
+    await api.GET('/api/v1/sales-invoices/{salesInvoiceId}/review', {
+      params: { path: { salesInvoiceId: id } },
+    }),
+    'catatan pemeriksaan',
+  );
+}
+
+/** The notes of the server about a Diajukan invoice. */
+export function useSalesInvoiceReview(id: string, version: number, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.reviewOf(id, version),
+    queryFn: () => fetchReview(id),
+    enabled,
+    // Another invoice or a period may have moved since the last visit.
+    staleTime: 0,
     retry: false,
   });
 }

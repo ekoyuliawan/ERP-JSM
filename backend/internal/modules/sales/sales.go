@@ -46,6 +46,13 @@ type Service interface {
 	// OpenCustomerDeposits are the POSTED Uang Muka Pelanggan of the Customer with something left for a
 	// Faktur Penjualan to deduct, by date.
 	OpenCustomerDeposits(ctx context.Context, customerID uuid.UUID) ([]OpenCustomerDeposit, error)
+	// LastPrices are, for each Item and unit ever billed to the Customer, the unit price on the latest
+	// POSTED Faktur Penjualan that bills it (GLOSSARY: Last Price).
+	LastPrices(ctx context.Context, customerID uuid.UUID) ([]LastPrice, error)
+	// ReviewSalesInvoice is what whoever is about to post a SUBMITTED Faktur Penjualan should look at,
+	// and what is already in order; nothing of it holds the Posting back. Any other Document Status is
+	// ErrVersionConflict.
+	ReviewSalesInvoice(ctx context.Context, id uuid.UUID) (SalesInvoiceReview, error)
 	// AllCustomers lists every Customer, active or not, ordered by code, e.g. to filter Sales
 	// Invoices by one no longer active.
 	AllCustomers(ctx context.Context) ([]CustomerRef, error)

@@ -56,6 +56,7 @@ const worstText = new Set([
   'payee',
   'payer',
   'invoice_number',
+  'item_name',
 ]);
 const worstFigure = new Set([
   'amount',
@@ -69,6 +70,7 @@ const worstFigure = new Set([
   'difference',
   'dpp_amount',
   'estimated_pph23',
+  'last_price',
   'invoice_line_amount',
   'net_total',
   'outstanding',

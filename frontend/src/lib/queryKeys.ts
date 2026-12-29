@@ -71,6 +71,12 @@ export const queryKeys = {
     openDeposits: ['sales-invoices', 'open-deposits'] as const,
     openDepositsOf: (customerId: string) =>
       ['sales-invoices', 'open-deposits', customerId] as const,
+    /** What each Barang/Jasa was last billed to a Pelanggan at, which a posted or voided invoice changes. */
+    lastPrices: ['sales-invoices', 'last-prices'] as const,
+    lastPricesOf: (customerId: string) => ['sales-invoices', 'last-prices', customerId] as const,
+    /** The notes for whoever posts a Diajukan one, which other invoices and periods change. */
+    reviews: ['sales-invoices', 'review'] as const,
+    reviewOf: (id: string, version: number) => ['sales-invoices', 'review', id, version] as const,
   },
   customerDeposits: entityKeys('customer-deposits'),
   invoiceHandovers: {
@@ -295,6 +301,9 @@ const ledgerReaders: readonly QueryKey[] = [
   apBills.openDeposits,
   // ...and which Uang Muka Pelanggan a Faktur Penjualan can.
   salesInvoices.openDeposits,
+  // ...and what was last billed, and what a Diajukan one is compared with.
+  salesInvoices.lastPrices,
+  salesInvoices.reviews,
   // ...and which bills are open to pay, and which Vendors are still owed.
   vendorPayments.openBills,
   vendorPayments.formOptions,

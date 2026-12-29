@@ -214,3 +214,9 @@ export function today(now = new Date()): string {
 function pad(n: number): string {
   return String(n).padStart(2, '0');
 }
+
+/** "30 Mar" for a date of this year, and "30 Mar 2025" for another's. */
+export function shortDate(date: string): string {
+  const written = formatDate(date);
+  return date.slice(0, 4) === today().slice(0, 4) ? written.slice(0, -5) : written;
+}

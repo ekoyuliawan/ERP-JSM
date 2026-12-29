@@ -57,6 +57,8 @@ type Service interface {
 	// LockTaxCodeRefs is TaxCodeRefs inside the caller's tx, keeping each Tax Code as it is
 	// (FOR SHARE) until tx ends, so a check made on it cannot be undone meanwhile.
 	LockTaxCodeRefs(ctx context.Context, tx pgx.Tx, ids []uuid.UUID) (map[uuid.UUID]TaxCodeRef, error)
+	// PeriodOpenOn reports whether the Fiscal Period holding date takes postings, as read inside tx.
+	PeriodOpenOn(ctx context.Context, tx pgx.Tx, date time.Time) (bool, error)
 	// ActiveTaxCodes lists the Tax Codes a new line may still choose, ordered by code.
 	ActiveTaxCodes(ctx context.Context) ([]TaxCodeRef, error)
 	// PaymentTerms lists the Payment Terms matching filter, ordered by name, one page at a time.

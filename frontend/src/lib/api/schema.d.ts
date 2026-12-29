@@ -1177,6 +1177,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sales-invoices/last-prices': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Harga terakhir tiap Barang/Jasa bagi seorang Pelanggan
+     * @description Untuk setiap Barang/Jasa dan satuan yang pernah ditagih ke Pelanggan itu: Harga satuan pada Faktur Penjualan POSTED terbarunya (tanggal faktur terbaru; pada tanggal yang sama yang terakhir di-Posting), beserta nomor dan tanggal fakturnya. Faktur yang di-void, Draf, dan Diajukan tidak ikut. Hanya tawaran saat mengisi baris.
+     */
+    get: operations['listLastPrices'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/sales-invoices/filter-options': {
     parameters: {
       query?: never;
@@ -1268,6 +1288,26 @@ export interface paths {
      * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
      */
     get: operations['previewSalesInvoiceJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/{salesInvoiceId}/review': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Catatan pemeriksaan Faktur Penjualan SUBMITTED
+     * @description Yang janggal bagi pemeriksa sebelum Posting, dan yang sudah beres. Catatan tidak menghalangi Posting. Selain SUBMITTED dijawab 409.
+     */
+    get: operations['reviewSalesInvoice'];
     put?: never;
     post?: never;
     delete?: never;
@@ -6298,6 +6338,51 @@ export interface components {
        */
       paid_on?: string;
     };
+    LastPricePage: {
+      items: components['schemas']['LastPrice'][];
+    };
+    LastPrice: {
+      /** Format: uuid */
+      item_id: string;
+      unit: string;
+      unit_price: components['schemas']['Decimal4'];
+      /** Format: uuid */
+      invoice_id: string;
+      invoice_number: string;
+      /** Format: date */
+      invoice_date: string;
+    };
+    SalesInvoiceReview: {
+      /** @description Periode Fiskal tanggal faktur terbuka */
+      period_open: boolean;
+      /** @description NPWP Pelanggan yang dibekukan di faktur ini terisi */
+      customer_npwp_recorded: boolean;
+      /** @description No. PO kosong padahal tiga faktur POSTED terakhir Pelanggan itu semuanya ber-No. PO (asumsi, belum dikonfirmasi Finance JSM) */
+      po_missing_usual: boolean;
+      /** @description Baris yang harganya berbeda dari harga terakhir */
+      price_differences: components['schemas']['PriceDifference'][];
+      /** @description Faktur lain (Diajukan atau Diposting) Pelanggan itu dengan No. PO yang sama, selain yang di `duplicates` */
+      po_used: components['schemas']['ReviewedInvoice'][];
+      /** @description Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda */
+      duplicates: components['schemas']['ReviewedInvoice'][];
+    };
+    PriceDifference: {
+      line_no: number;
+      item_name: string;
+      unit_price: components['schemas']['Decimal4'];
+      last_price: components['schemas']['Decimal4'];
+      /** @description Selisih harga terhadap harga terakhir dalam persen, satu angka di belakang koma, negatif bila turun; tidak ada bila harga terakhirnya 0 */
+      percent?: components['schemas']['Decimal4'];
+      invoice: components['schemas']['ReviewedInvoice'];
+    };
+    ReviewedInvoice: {
+      /** Format: uuid */
+      id: string;
+      /** @description Nomor faktur, atau kode draf bila belum di-Posting */
+      code: string;
+      /** Format: date */
+      invoice_date: string;
+    };
     OpenCustomerDepositPage: {
       items: components['schemas']['OpenCustomerDeposit'][];
     };
@@ -11289,6 +11374,31 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
     };
   };
+  listLastPrices: {
+    parameters: {
+      query: {
+        customer_id: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Satu baris per Barang/Jasa dan satuan */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['LastPricePage'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+    };
+  };
   getSalesInvoiceFilterOptions: {
     parameters: {
       query?: never;
@@ -11488,6 +11598,33 @@ export interface operations {
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
+    };
+  };
+  reviewSalesInvoice: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Catatan pemeriksaan faktur itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SalesInvoiceReview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
     };
   };
   voidSalesInvoice: {

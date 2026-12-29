@@ -32,6 +32,49 @@ export const gridList = {
   suffix: <CaretDownIcon size={12} aria-hidden />,
 };
 
+/** A choice drawn as a table, such as Barang/Jasa with what each was last billed at. */
+export interface ChoiceTable {
+  /** Wider than the narrow column it opens from. */
+  width: number;
+  columns: readonly { title: string; track: string; align?: 'end' }[];
+  /** The cells of one choice, in the order of the columns; `label` is what the choice is found by. */
+  cells: (id: string, label: ReactNode) => readonly ReactNode[];
+  /** Under the choices: the keys that work there, and what else can be done. */
+  footer: ReactNode;
+}
+
+/** What a Select draws to be that table: its column names above the choices, its foot under them. */
+function tableProps({ width, columns, cells, footer }: ChoiceTable) {
+  const template = columns.map(({ track }) => track).join(' ');
+  const row = (contents: readonly ReactNode[], className: string | undefined) => (
+    <div className={className} style={{ gridTemplateColumns: template }}>
+      {contents.map((content, index) => (
+        <span key={columns[index]?.title} data-align={columns[index]?.align}>
+          {content}
+        </span>
+      ))}
+    </div>
+  );
+  return {
+    popupMatchSelectWidth: width,
+    optionRender: (option: { value?: string | number; label?: ReactNode }) =>
+      row(cells(String(option.value), option.label), styles.choice),
+    popupRender: (menu: ReactNode) => (
+      <>
+        {/* The names are for the eye: an option is read as its Barang/Jasa. */}
+        <div aria-hidden>
+          {row(
+            columns.map(({ title }) => title),
+            styles.choiceHead,
+          )}
+        </div>
+        {menu}
+        <div className={styles.choiceFoot}>{footer}</div>
+      </>
+    ),
+  };
+}
+
 /**
  * What an empty field shows: its label, or in a cell that is wrong a word that says so. The cell's
  * message is read once it is focused.
@@ -70,6 +113,8 @@ interface RefSelectProps<
    * out from, such as a Kode Pajak: they would leave out what the field still shows.
    */
   keepsChosen?: boolean;
+  /** Draws the choices as a table. */
+  table?: ChoiceTable;
   /** Called with the id chosen, after the field takes it. */
   onChosen?: (id: string) => void;
 }
@@ -92,6 +137,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
   required = false,
   shows,
   keepsChosen = false,
+  table,
   onChosen,
 }: RefSelectProps<Values, Name>) {
   const saved = useContext(HeldRefs);
@@ -117,6 +163,7 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
           isWrong={isLeftWrong}
           style={{ width }}
           {...(inGrid && gridList)}
+          {...(table !== undefined && tableProps(table))}
           {...(inGrid &&
             shows !== undefined && {
               // Text, not an element: AntD reads the chosen one out, and would read its id instead.

@@ -1,0 +1,34 @@
+/* The offer stands over the empty Harga satuan it is for, and only while the focus is in that cell:
+   above it, so the line filled in next and what is wrong with this one stay in sight below. No line
+   moves. Only its button takes the pointer, so a click on the rest reaches the line under it. */
+.offer {
+  position: absolute;
+  z-index: 3;
+  bottom: 100%;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+  width: max-content;
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  border: var(--ant-line-width) solid var(--ant-color-primary);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-elevated);
+  box-shadow: var(--ant-box-shadow-secondary);
+  text-align: start;
+  pointer-events: none;
+}
+
+.offer button {
+  pointer-events: auto;
+}
+
+/* Clipped, not taken away, so that Shift Tab from the isian after it still finds the button. */
+:global(td):not(:focus-within) > .offer {
+  clip-path: inset(50%);
+}
+
+/* Over the column names too, under which the cell of the first line otherwise keeps it. */
+:global(td):focus-within:has(> .offer) {
+  z-index: 4;
+}

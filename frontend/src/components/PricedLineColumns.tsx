@@ -140,6 +140,8 @@ interface OwnColumns<Props> {
   Amount: LineColumn<Props>['Cell'];
   /** Called once the User chooses or clears a line's Kode Pajak. */
   onTaxCodeChosen?: (props: Props) => void;
+  /** Under the Harga satuan, such as a price to be had for it. */
+  PriceOffer?: LineColumn<Props>['Cell'];
   /** Beside the Kode Pajak: a mark on the line's taxes, such as one the User changed. */
   TaxMark?: LineColumn<Props>['Cell'];
 }
@@ -155,6 +157,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
     afterQuantity = [],
     Amount,
     onTaxCodeChosen,
+    PriceOffer,
     TaxMark,
   }: OwnColumns<Props & PricedCellProps<Values>>,
 ): readonly LineColumn<Props & PricedCellProps<Values>>[] {
@@ -187,7 +190,12 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       required: true,
       align: 'end',
       width: 'var(--ant-amount-column-width)',
-      Cell: (props) => <PriceField {...cell(props)} currency={props.currency} />,
+      Cell: (props) => (
+        <>
+          <PriceField {...cell(props)} currency={props.currency} />
+          {PriceOffer !== undefined && <PriceOffer {...props} />}
+        </>
+      ),
     },
     {
       key: 'tax-code',

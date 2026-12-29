@@ -13,7 +13,16 @@ import {
   summaries,
   user,
 } from '../fixtures.ts';
-import { long, longDraft, unposted, worst, worstDraft, worstUnposted } from './invoices.ts';
+import {
+  lastPrices,
+  long,
+  longDraft,
+  review,
+  unposted,
+  worst,
+  worstDraft,
+  worstUnposted,
+} from './invoices.ts';
 import { certificates, customers, unreceived } from './records.ts';
 import {
   apBills,
@@ -236,6 +245,13 @@ export const responses: Record<string, unknown> = {
   '/api/v1/sales-invoices/form-options': formOptions,
   // The fixtures' Pelanggan has no Uang Muka.
   '/api/v1/sales-invoices/open-deposits': { items: [] },
+  '/api/v1/sales-invoices/last-prices': lastPrices,
+  ...Object.fromEntries(
+    [submitted, unposted, worstUnposted].map(({ id }) => [
+      `/api/v1/sales-invoices/${id}/review`,
+      review,
+    ]),
+  ),
   [`/api/v1/sales-invoices/${posted.id}`]: posted,
   [`/api/v1/sales-invoices/${submitted.id}`]: submitted,
   [`/api/v1/sales-invoices/${long.id}`]: long,
