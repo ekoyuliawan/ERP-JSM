@@ -21,8 +21,8 @@
   display: none;
 }
 
-/* What is wrong with the isian is said under it, so the offer goes above. */
+/* What is wrong with the isian is said right under it, in one line, so the offer goes below that.
+   Never above: the cell's own stacking keeps it under the column names. */
 :global(td):has([aria-invalid='true']) > .offer {
-  top: auto;
-  bottom: 100%;
+  top: calc(100% + var(--ant-control-height));
 }

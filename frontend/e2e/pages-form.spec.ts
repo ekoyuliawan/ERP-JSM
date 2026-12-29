@@ -701,9 +701,18 @@ test.describe('form dokumen', () => {
       exact: true,
     });
     await price.fill('');
+    // Left once and come back to, the empty price is also wrong, which is said under it.
+    await price.press('Tab');
+    await price.focus();
+    await expect(price).toHaveAttribute('aria-invalid', 'true');
 
     const use = page.getByRole('button', { name: messages.lastPrice.use('9.999.999.999.999,00') });
     await expect(use).toBeInViewport({ ratio: 1 });
+    // A click that lands proves nothing lies over it, such as the message or the column names.
+    await use.click({ trial: true });
+    const said = page.getByText('Harga satuan wajib diisi');
+    const [message, offer] = [await said.boundingBox(), await use.boundingBox()];
+    expect(offer?.y).toBeGreaterThanOrEqual((message?.y ?? 0) + (message?.height ?? 0));
     // The offer stands over the lines below, which do not move for it: 30px in a short window.
     expect(await rowHeights(rows(page))).toEqual([30]);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
