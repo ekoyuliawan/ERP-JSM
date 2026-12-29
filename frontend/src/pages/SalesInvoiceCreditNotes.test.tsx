@@ -332,7 +332,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     expect(await screen.findByText(text.chooseInvoice)).toBeInTheDocument();
   });
 
-  it('memilih fakturnya dan menyilakan memuat barisnya sendiri bila baris faktur tidak terbaca', async () => {
+  it('memilih fakturnya dan menampilkan barisnya untuk dicentang bila baris faktur baru terbaca kemudian', async () => {
     const user = userEvent.setup();
     server.use(
       signedInAs(admin),
@@ -355,7 +355,7 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     expect(
       screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 1) }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: text.loadInvoiceLines })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: text.pickAllLabel })).toBeDisabled();
 
     server.use(
       http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
@@ -364,9 +364,9 @@ describe('Form Nota Kredit yang dibuka dari Faktur Penjualan', () => {
     );
     await user.click(screen.getByRole('button', { name: messages.retry }));
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: text.loadInvoiceLines })).toBeEnabled();
+      expect(screen.getByRole('checkbox', { name: text.pickAllLabel })).toBeEnabled();
     });
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await user.click(screen.getByRole('checkbox', { name: text.pickAllLabel }));
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
   });

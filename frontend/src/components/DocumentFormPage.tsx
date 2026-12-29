@@ -40,7 +40,7 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
-import { type Ref, heldRefs } from '../lib/documentForm';
+import { type Ref, heldRefs, lineCopy } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
@@ -103,6 +103,41 @@ export interface DocumentPartProps<Document, Options, Values extends FieldValues
   onLinesReplaced: () => void;
 }
 
+/** The rows picked from a list, such as the invoices a Penerimaan settles. */
+export interface Picks {
+  /** Puts `line` among the lines, as line `at`. */
+  pick: (at: number, line: object) => void;
+  /** Takes line `index` out; Urungkan puts it back. */
+  unpick: (index: number) => void;
+  /** Puts `lines` in place of every line, such as those the Tunai diterima reaches. */
+  replace: (lines: readonly object[]) => void;
+}
+
+/** What the parts of a form whose lines are picked from a list are given. */
+export type PickPartProps<Document, Options, Values extends FieldValues> = DocumentPartProps<
+  Document,
+  Options,
+  Values
+> & {
+  picks: Picks;
+  /** What the rows not picked are narrowed to. */
+  search: string;
+  onSearch: (search: string) => void;
+};
+
+/**
+ * Lines picked from a list shown whole, each with a checkbox, instead of added one by one: such a
+ * form has `emptyLine` and no `columns`.
+ */
+export interface PickedRows<Document, Options, Values extends FieldValues> {
+  /** The table of every row, in place of the line grid: a PickGrid. */
+  Grid: ComponentType<PickPartProps<Document, Options, Values>>;
+  /** What stands under it: what fills it, its search, and what is wrong with its figures. */
+  Strip: ComponentType<PickPartProps<Document, Options, Values>>;
+  /** Names a line as its row does, such as by the number of its invoice. */
+  lineName: (line: object) => string;
+}
+
 export interface DocumentLineProps<
   Document,
   Options,
@@ -122,6 +157,8 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * document without lines.
    */
   columns?: readonly LineColumn<DocumentLineProps<Document, Options, Values>>[];
+  /** For lines picked from a list, in place of `columns`. */
+  pick?: PickedRows<Document, Options, Values>;
   /** What is said under a line of the grid, across its columns; nothing for most lines. */
   Note?: FunctionComponent<DocumentLineProps<Document, Options, Values>>;
   /**
@@ -434,7 +471,7 @@ function DocumentForm<
   const linesError =
     wholeLinesError(form.formState.errors) ??
     wholeLinesError(form.formState.errors, declaration.framed.more?.name);
-  const { more } = framed;
+  const { more, pick } = framed;
   const edits = useLineEdits(form, { emptyLine, moreName: more?.name });
   const title =
     current === undefined
@@ -454,7 +491,22 @@ function DocumentForm<
     () => heldRefs(saved === undefined ? [] : declaration.held(saved)),
     [saved, declaration],
   );
-  const { removeRow, copyLine, insertLine, moveLine } = edits;
+  const { removeRow, copyLine, insertLine, moveLine, pickLine, replaceLines } = edits;
+  const picks = useMemo<Picks>(
+    () => ({
+      pick: pickLine,
+      unpick: (index) => {
+        removeRow(false, index);
+      },
+      replace: replaceLines,
+    }),
+    [pickLine, removeRow, replaceLines],
+  );
+  const [search, setSearch] = useState('');
+  const pickParts = useMemo(
+    () => ({ ...parts, picks, search, onSearch: setSearch }),
+    [parts, picks, search],
+  );
   const removeLine = useCallback(
     (index: number) => {
       removeRow(false, index);
@@ -485,13 +537,20 @@ function DocumentForm<
   }, []);
   const [isSectionOpen, setSectionOpen] = useState(false);
   const serverError = submit.error ?? save.error;
+  // What a picked line is called, by its place among the lines; none where lines are numbered.
+  const lineNameOf =
+    pick === undefined
+      ? undefined
+      : (index: number) => pick.lineName(lineCopy(form.getValues(), 'lines', index));
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
   const mistakes: FormMistake[] = refused
     ? [
         ...fields.flatMap((name) => {
           const wrong: unknown = get(form.formState.errors, `${name}.message`);
-          return typeof wrong === 'string' ? [{ name, said: whereWrong(name, wrong, more) }] : [];
+          return typeof wrong === 'string'
+            ? [{ name, said: whereWrong(name, wrong, more, lineNameOf) }]
+            : [];
         }),
         ...(linesError === undefined
           ? []
@@ -576,7 +635,7 @@ function DocumentForm<
   const { Aside, Note, Section, SectionToggle } = framed;
   // Something stands under the lines, so they end where they end and the sums come last.
   const gridGoesOn = more !== undefined || Section !== undefined;
-  const hasGrid = gridColumns !== undefined;
+  const hasGrid = gridColumns !== undefined || pick !== undefined;
   const moreGrid = useMemo(
     () =>
       more && {
@@ -589,9 +648,10 @@ function DocumentForm<
       },
     [more, edits.moreIds, removeMore, focusAddMoreButton],
   );
+  const isPicked = pick !== undefined;
   const shortcuts = useMemo(
-    () => formShortcuts({ grid: hasGrid, submit: canSubmit }),
-    [hasGrid, canSubmit],
+    () => formShortcuts({ grid: hasGrid, picked: isPicked, submit: canSubmit }),
+    [hasGrid, isPicked, canSubmit],
   );
   useScreenShortcuts(shortcuts.list);
 
@@ -671,8 +731,9 @@ function DocumentForm<
       .find((element) => !before.has(element))
       ?.focus();
   };
+  // Picked lines are the rows of their list: there is none to add.
   const appendLine = (formElement: Element) => {
-    if (emptyLine !== undefined) {
+    if (emptyLine !== undefined && pick === undefined) {
       addAndFocus(formElement, () => {
         edits.append(emptyLine(), { shouldFocus: false });
       });
@@ -713,7 +774,11 @@ function DocumentForm<
     <Flex role="status" align="center">
       {last !== undefined && (last.kind === 'removed' && last.isMore) === isMore && (
         <>
-          <Typography.Text type="secondary">{editSaid(last, more)}</Typography.Text>
+          <Typography.Text type="secondary">
+            {pick !== undefined && last.kind === 'removed'
+              ? text.unpicked(pick.lineName(last.line))
+              : editSaid(last, more)}
+          </Typography.Text>
           {/* Only a removal: what was typed since would go with any other. */}
           {last.kind === 'removed' && (
             <>
@@ -750,7 +815,8 @@ function DocumentForm<
           submit button and no onFinish, which a browser still reaches by Enter in a form with a
           single text input. */}
       <HeldRefs.Provider value={held}>
-        <CopyAbove.Provider value={edits.copyAbove}>
+        {/* A picked line has nothing to take from the one above it. */}
+        <CopyAbove.Provider value={pick === undefined ? edits.copyAbove : copyNothing}>
           <Form
             layout="vertical"
             aria-label={title}
@@ -772,7 +838,13 @@ function DocumentForm<
                 appendWhere(event.currentTarget, event.target);
               });
             }}
-            onInputCapture={edits.noteTyping}
+            onInputCapture={(event) => {
+              // A checkbox picks its row, which Ctrl Z takes back: nothing is typed in it.
+              const { target } = event;
+              if (!(target instanceof HTMLInputElement) || target.type !== 'checkbox') {
+                edits.noteTyping();
+              }
+            }}
             onKeyDown={(event) => {
               const { currentTarget: formElement, target } = event;
               afterIsian(event, () => {
@@ -796,6 +868,7 @@ function DocumentForm<
                 className={styles.work}
                 data-lane={framed.lane ? true : undefined}
               >
+                {pick !== undefined && <pick.Grid {...pickParts} />}
                 {gridColumns !== undefined && (
                   <LineGrid
                     columns={gridColumns}
@@ -832,7 +905,13 @@ function DocumentForm<
             </div>
             {(hasGrid || isWrong) && (
               <div className={styles.strip}>
-                {hasGrid && (
+                {pick !== undefined && (
+                  <>
+                    <pick.Strip {...pickParts} />
+                    {editStatus(false)}
+                  </>
+                )}
+                {gridColumns !== undefined && (
                   <>
                     <Button
                       ref={addButton}
@@ -969,6 +1048,8 @@ function DocumentBar<
 }
 
 /** Stands for the rows as a whole among the mistakes, which no field is. */
+const copyNothing = () => undefined;
+
 const wholeLines = 'lines';
 
 /** What is wrong with a field, after the row it stands in, if it stands in one. */
@@ -976,11 +1057,14 @@ function whereWrong(
   name: string,
   message: string,
   more: { name: string; title: string } | undefined,
+  lineName: ((index: number) => string) | undefined,
 ) {
   const [, rows, at] = /^(\w+)\.(\d+)\./.exec(name) ?? [];
   const row = Number(at) + 1;
   if (rows === 'lines') {
-    return text.errorOnLine(row, message);
+    return lineName === undefined
+      ? text.errorOnLine(row, message)
+      : text.errorOnNamedLine(lineName(row - 1), message);
   }
   if (rows === undefined) {
     return text.errorInHeader(message);

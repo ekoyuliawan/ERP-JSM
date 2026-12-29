@@ -67,7 +67,7 @@ export function useLineEdits<Values extends FieldValues>(
     [getValues],
   );
 
-  const { append, insert, move, remove } = lines;
+  const { append, insert, move, remove, replace } = lines;
   const { append: appendMore, insert: insertMore, remove: removeMore } = moreRows;
   const removeRow = useCallback(
     (isMore: boolean, index: number) => {
@@ -99,6 +99,25 @@ export function useLineEdits<Values extends FieldValues>(
       note({ kind: 'moved', from, to });
     },
     [move, note],
+  );
+  /**
+   * A line picked from a list, at its place among the lines. What was done before is no longer
+   * offered back: putting a line back beside it could repeat one.
+   */
+  const pickLine = useCallback(
+    (index: number, line: object) => {
+      insert(index, line, { shouldFocus: false });
+      forget();
+    },
+    [forget, insert],
+  );
+  /** Every line put anew, such as those a Tunai diterima reaches. */
+  const replaceLines = useCallback(
+    (all: readonly object[]) => {
+      replace(all);
+      forget();
+    },
+    [forget, replace],
   );
   /**
    * Hands `take` what the line above holds of the field `name`, as if the User had put it there;
@@ -166,6 +185,8 @@ export function useLineEdits<Values extends FieldValues>(
     copyLine,
     insertLine,
     moveLine,
+    pickLine,
+    replaceLines,
     copyAbove,
     isUndoable,
     undo,

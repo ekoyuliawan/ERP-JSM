@@ -1,0 +1,319 @@
+import { Checkbox, ConfigProvider } from 'antd';
+import {
+  type FunctionComponent,
+  type KeyboardEvent,
+  type ReactNode,
+  memo,
+  useCallback,
+  useRef,
+  useState,
+} from 'react';
+import { flushSync } from 'react-dom';
+
+import { useLineGridTheme } from '../hooks/useContentTheme';
+import { InGrid } from '../lib/lineCells';
+import { messages } from '../lib/messages';
+import lineStyles from './LineGrid.module.css';
+import styles from './PickGrid.module.css';
+
+const text = messages.documentForm;
+
+/** As wide as its columns need: less than that, it is scrolled sideways. */
+function leastWidth(columns: readonly { holds: 'name' | 'date' | 'amount' }[]): string {
+  const widths = { name: 'pick-name-column', date: 'due-date-column', amount: 'amount-column' };
+  const each = columns.map(({ holds }) => `var(--ant-${widths[holds]}-width)`);
+  return `calc(var(--ant-line-number-width) + ${each.join(' + ')})`;
+}
+
+/** What the grid needs of a row, whatever else it holds. */
+export interface GridRow {
+  key: string;
+  line: number | undefined;
+  /** What the row is about, the same object until the list it comes from is loaded again. */
+  candidate: object | undefined;
+}
+
+export interface PickColumn<Shared, Row> {
+  key: string;
+  title: string;
+  /**
+   * What the column holds: the document the row is about, which stays in sight when the others are
+   * scrolled sideways, a date, or an amount.
+   */
+  holds: 'name' | 'date' | 'amount';
+  /** For what a row only shows: it stands on the colour of the heads. */
+  reads?: boolean;
+  Cell: FunctionComponent<Shared & { row: Row; no: number }>;
+  /** What stands under the column, such as its sum. */
+  Foot?: FunctionComponent<Shared>;
+}
+
+interface PickGridProps<Shared, Row extends GridRow> {
+  columns: readonly PickColumn<Shared, Row>[];
+  /** What every cell is given beside its row; the same object until it changes. */
+  shared: Shared;
+  /** Every row, in the order on screen; the same objects until a row is picked or unpicked. */
+  rows: readonly Row[];
+  /** Whether a row not picked is shown, such as one the search finds. Picked rows always are. */
+  isFound: (row: Row) => boolean;
+  /** Whether a row can be picked at all. */
+  canPick: (row: Row) => boolean;
+  /** Names a row's checkbox. */
+  pickLabel: (row: Row) => string;
+  /** Names the checkbox of the column head, which picks and unpicks every row. */
+  allLabel: string;
+  onPick: (row: Row) => void;
+  onPickAll: () => void;
+  onUnpick: (row: Row, line: number) => void;
+  onUnpickAll: () => void;
+  /** What is said under a picked row, across its columns. */
+  note?: ((row: Row, line: number) => ReactNode) | undefined;
+  /** What stands where there is no row, such as why. */
+  empty: ReactNode;
+}
+
+/**
+ * Whether a row can stay as drawn: a row is made anew whenever the lines are, and drawing every
+ * row again for one checkbox is slow on a long list.
+ */
+function isSameRow<Row extends GridRow>(before: RowProps<Row>, after: RowProps<Row>): boolean {
+  return (
+    before.row.key === after.row.key &&
+    before.row.line === after.row.line &&
+    before.row.candidate === after.row.candidate &&
+    before.no === after.no &&
+    before.cells === after.cells &&
+    before.note === after.note &&
+    before.canPick === after.canPick &&
+    before.label === after.label &&
+    before.onToggle === after.onToggle
+  );
+}
+
+/**
+ * Every candidate of a document with a checkbox, such as each open invoice of a Pelanggan: the
+ * lines saved are the rows checked. Alt with ↑ or ↓ moves between rows in the same column, and Alt
+ * Delete unchecks the row.
+ */
+export function PickGrid<Shared extends object, Row extends GridRow>({
+  columns,
+  shared,
+  rows,
+  isFound,
+  canPick,
+  pickLabel,
+  allLabel,
+  onPick,
+  onPickAll,
+  onUnpick,
+  onUnpickAll,
+  note,
+  empty,
+}: PickGridProps<Shared, Row>) {
+  // Made once for this grid's kind of row, which a memo of the module could not name.
+  const [RowView] = useState(() => memo(PickRowView<Row>, isSameRow<Row>));
+  const body = useRef<HTMLTableSectionElement>(null);
+  const pickable = rows.filter(canPick);
+  const picked = rows.filter((row) => row.line !== undefined);
+  const isAll = pickable.length > 0 && pickable.every((row) => row.line !== undefined);
+  const cells = useCallback(
+    (row: Row, no: number) =>
+      columns.map(({ key, holds, reads, Cell }) => (
+        <td
+          key={key}
+          className={`${lineStyles.cell ?? ''} ${styles[holds] ?? ''}`}
+          data-align={holds === 'amount' ? 'end' : undefined}
+          data-reads={reads}
+        >
+          <Cell {...shared} row={row} no={no} />
+        </td>
+      )),
+    [columns, shared],
+  );
+  const shown = rows.flatMap((row, at) =>
+    row.line !== undefined || isFound(row) ? [{ row, no: at + 1 }] : [],
+  );
+  const toggle = useCallback(
+    (row: Row) => {
+      if (row.line === undefined) {
+        onPick(row);
+      } else {
+        onUnpick(row, row.line);
+      }
+    },
+    [onPick, onUnpick],
+  );
+  const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
+    const { target, key } = event;
+    if (!event.altKey || event.ctrlKey || event.metaKey || !(target instanceof Element)) {
+      return;
+    }
+    const cell = target.closest('td');
+    const row = cell?.parentElement;
+    const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+    if (
+      !(row instanceof HTMLTableRowElement) ||
+      (row.dataset.line ?? row.dataset.note) === undefined ||
+      cell === null ||
+      (step === 0 && key !== 'Delete')
+    ) {
+      return;
+    }
+    // Ahead of the isian, which would delete a character.
+    event.preventDefault();
+    event.stopPropagation();
+    const lineRows = () => [
+      ...(body.current?.querySelectorAll<HTMLTableRowElement>(':scope > tr[data-line]') ?? []),
+    ];
+    const key_ = row.dataset.key ?? row.dataset.note;
+    const at = lineRows().findIndex((each) => each.dataset.key === key_);
+    const column = cell.cellIndex;
+    const focusCell = (index: number) => {
+      const next = lineRows()[index];
+      next?.cells[column]?.querySelector<HTMLElement>('input, textarea, output[tabindex]')?.focus();
+    };
+    if (step !== 0) {
+      focusCell(at + step);
+      return;
+    }
+    const own = rows.find((candidate) => candidate.key === key_);
+    if (own?.line !== undefined) {
+      const { line } = own;
+      flushSync(() => {
+        onUnpick(own, line);
+      });
+      // Its isian were drawn anew; a row that left the screen with its line passes the focus on.
+      focusCell(Math.min(at, lineRows().length - 1));
+    }
+  };
+  return (
+    <ConfigProvider theme={useLineGridTheme()} variant="borderless">
+      <InGrid value>
+        <table
+          className={`${lineStyles.grid ?? ''} ${styles.grid ?? ''}`}
+          aria-label={text.linesTitle}
+          data-marks-invalid
+          style={{ minWidth: leastWidth(columns) }}
+        >
+          <colgroup>
+            <col className={styles.checkColumn} />
+            {columns.map(({ key, holds }) => (
+              <col key={key} className={styles[`${holds}Column`]} />
+            ))}
+          </colgroup>
+          <thead>
+            <tr>
+              <th scope="col" className={styles.check}>
+                <Checkbox
+                  aria-label={allLabel}
+                  checked={isAll}
+                  indeterminate={!isAll && picked.length > 0}
+                  disabled={pickable.length === 0}
+                  onChange={isAll ? onUnpickAll : onPickAll}
+                />
+              </th>
+              {columns.map(({ key, title, holds }) => (
+                <th
+                  key={key}
+                  scope="col"
+                  className={styles[holds]}
+                  data-align={holds === 'amount' ? 'end' : undefined}
+                >
+                  {title}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody ref={body} onKeyDownCapture={onKeyDown}>
+            {shown.map(({ row, no }) => (
+              <RowView
+                key={row.key}
+                row={row}
+                no={no}
+                cells={cells}
+                note={note}
+                noteSpan={columns.length}
+                canPick={canPick(row)}
+                label={pickLabel(row)}
+                onToggle={toggle}
+              />
+            ))}
+            {shown.length === 0 && (
+              <tr className={styles.empty}>
+                <td colSpan={columns.length + 1}>{rows.length === 0 ? empty : text.noneFound}</td>
+              </tr>
+            )}
+          </tbody>
+          {rows.length > 0 && (
+            <tfoot>
+              <tr>
+                <td className={styles.check} />
+                {columns.map(({ key, holds, Foot }) => (
+                  <td
+                    key={key}
+                    className={styles[holds]}
+                    data-align={holds === 'amount' ? 'end' : undefined}
+                  >
+                    {Foot !== undefined && <Foot {...shared} />}
+                  </td>
+                ))}
+              </tr>
+            </tfoot>
+          )}
+        </table>
+      </InGrid>
+    </ConfigProvider>
+  );
+}
+
+interface RowProps<Row extends GridRow> {
+  row: Row;
+  no: number;
+  cells: (row: Row, no: number) => ReactNode;
+  note: ((row: Row, line: number) => ReactNode) | undefined;
+  noteSpan: number;
+  canPick: boolean;
+  label: string;
+  onToggle: (row: Row) => void;
+}
+
+function PickRowView<Row extends GridRow>({
+  row,
+  no,
+  cells,
+  note,
+  noteSpan,
+  canPick,
+  label,
+  onToggle,
+}: RowProps<Row>) {
+  const picked = row.line !== undefined;
+  return (
+    <>
+      <tr data-line={no - 1} data-key={row.key} data-picked={picked ? true : undefined}>
+        <td className={styles.check}>
+          <Checkbox
+            aria-label={label}
+            checked={picked}
+            disabled={!picked && !canPick}
+            aria-keyshortcuts={picked ? 'Alt+Delete' : undefined}
+            onChange={() => {
+              onToggle(row);
+            }}
+          />
+        </td>
+        {cells(row, no)}
+      </tr>
+      {/* Not a row to a screen reader. Also while it says nothing, so what it comes to say is read
+          out. */}
+      {note !== undefined && (
+        <tr className={lineStyles.note} role="none" data-note={row.key}>
+          <td role="none" />
+          <td role="none" colSpan={noteSpan}>
+            {row.line === undefined ? null : note(row, row.line)}
+          </td>
+        </tr>
+      )}
+    </>
+  );
+}

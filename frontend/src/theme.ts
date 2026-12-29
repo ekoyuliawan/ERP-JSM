@@ -116,6 +116,10 @@ const shape = {
   notesWidth: 360,
   // Not AntD tokens: the buttons at the end of a line.
   lineButtonWidth: 28,
+  // Not AntD tokens: on a grid of rows to check, the document a row is about, which stays in sight
+  // when the amounts are scrolled sideways, and its due date.
+  pickNameColumnWidth: 152,
+  dueDateColumnWidth: 100,
   // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, which
   // holds 11 digits and the sen, and the column of a deduction, which holds an amount under
   // 1.000.000.000 whole, and from 1440px one under 10.000.000.000.

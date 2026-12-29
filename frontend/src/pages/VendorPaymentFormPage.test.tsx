@@ -123,19 +123,27 @@ function outstandingOf(line: number): HTMLElement | null {
   return screen.queryByLabelText(shared.inLine(text.outstandingLabel, line));
 }
 
-/** The bills the open list of a line offers: AntD keeps every dropdown, the last is the one open. */
-async function offeredTo(user: User, line: number): Promise<(string | null)[]> {
-  await user.click(screen.getByRole('combobox', { name: shared.inLine(text.billLabel, line) }));
-  const listbox = (await screen.findAllByRole('listbox')).at(-1);
-  if (listbox === undefined) {
-    throw new Error('no dropdown opened');
-  }
-  return Array.from(
-    (listbox.parentElement ?? listbox).querySelectorAll('.ant-select-item-option'),
-  ).map((option) => option.getAttribute('title'));
+function checkOf(number: string): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.pickLabel(number) });
 }
 
-const loadButton = () => screen.getByRole('button', { name: text.loadOpenBills });
+function allBox(): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.pickAllLabel });
+}
+
+/** Checks every open bill, once the server has listed them. */
+async function checkAll(user: User): Promise<void> {
+  await waitFor(() => {
+    expect(allBox()).toBeEnabled();
+  });
+  await user.click(allBox());
+}
+
+/** The rows checked: the lines that are saved. */
+function checked(): number {
+  return screen.queryAllByRole('checkbox', { checked: true }).filter((box) => box !== allBox())
+    .length;
+}
 
 /** The saved Draf opened to be changed, once the open bills are in. */
 async function openDraft(bills: readonly OpenBill[] = [older, newer]) {
@@ -155,7 +163,7 @@ async function openDraft(bills: readonly OpenBill[] = [older, newer]) {
   renderApp(`/purchasing/payments/${documentId}/edit`);
   await screen.findByRole('button', { name: shared.save });
   await waitFor(() => {
-    expect(loadButton()).toBeEnabled();
+    expect(allBox()).toBeEnabled();
   });
   return { user, open };
 }
@@ -197,7 +205,7 @@ describe('Form Pembayaran Vendor', () => {
       serveDocument(vendorPayment.draft()),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
 
     // Its own number, not only the Saldo Awal Utang's, which many old bills share.
     expect(billOf(1)).toHaveTextContent(text.oldBillName('LAMA-0412', 'SAU/2026/0001'));
@@ -218,7 +226,7 @@ describe('Form Pembayaran Vendor', () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills(asked));
     const user = await startPayment();
 
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
 
     expect(billOf(1)).toHaveTextContent(older.number);
     expect(billOf(2)).toHaveTextContent(newer.number);
@@ -255,12 +263,7 @@ describe('Form Pembayaran Vendor', () => {
       }),
     );
     const user = await startPayment();
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await choose(
-      user,
-      shared.inLine(text.billLabel, 1),
-      `${older.number} (${older.vendor_bill_number}), sisa 400.000,00`,
-    );
+    await user.click(await screen.findByRole('checkbox', { name: text.pickLabel(older.number) }));
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '500.000');
 
@@ -295,7 +298,7 @@ describe('Form Pembayaran Vendor', () => {
       ),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -307,7 +310,7 @@ describe('Form Pembayaran Vendor', () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills([], [older, discounted]));
     const user = await startPayment();
 
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
 
     expect(discountOf(1)).toHaveValue('');
     expect(discountOf(2)).toHaveValue('218.000,00');
@@ -323,7 +326,7 @@ describe('Form Pembayaran Vendor', () => {
   it('memperingatkan Potongan yang berbeda dari diskon termin tanpa menolaknya', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills([], [discounted]));
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
 
     await user.clear(discountOf(1));
 
@@ -347,7 +350,7 @@ describe('Form Pembayaran Vendor', () => {
       serveDocument(vendorPayment.draft()),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
     await choose(user, text.feeAccountLabel, shared.refLabel(bankCharges.code, bankCharges.name));
     await user.type(screen.getByRole('textbox', { name: text.feeAmountLabel }), '6.500');
 
@@ -380,7 +383,7 @@ describe('Form Pembayaran Vendor', () => {
       }),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '0');
     await user.type(discountOf(1), '400.000');
@@ -396,7 +399,7 @@ describe('Form Pembayaran Vendor', () => {
   it('meminta Tunai lebih dari 0 hanya bila tagihan itu tanpa Potongan', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills([], [older]));
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '0');
     await user.type(discountOf(1), 'abc');
@@ -428,7 +431,7 @@ describe('Form Pembayaran Vendor', () => {
       serveDocument(vendorPayment.draft()),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '0');
     await user.type(discountOf(1), '400.000');
@@ -458,24 +461,23 @@ describe('Form Pembayaran Vendor', () => {
     expect(total()).toContain('10.900.000,00');
   });
 
-  it('tidak menawarkan tagihan yang sudah dipilih di baris lain, dan menyebut jatuh temponya di isian terpilih', async () => {
+  it('menampilkan semua tagihan terbuka belum dicentang dengan jatuh temponya, dan hanya yang dicentang yang menjadi baris', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills());
     const user = await startPayment();
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await screen.findByRole('checkbox', { name: text.pickLabel(older.number) });
+    expect(checked()).toBe(0);
+    expect(screen.queryByRole('button', { name: shared.addLine })).not.toBeInTheDocument();
+    expect(screen.getByText(text.openCount(2))).toBeInTheDocument();
 
-    await choose(
-      user,
-      shared.inLine(text.billLabel, 1),
-      text.openBillOption(older.number, older.vendor_bill_number, '400.000,00'),
-    );
+    await user.click(checkOf(older.number));
 
     const due = `${text.dueDateLabel} 12 Mar 2026`;
     expect(billOf(1)).toHaveAccessibleDescription(due);
     expect(billOf(1)).toHaveAttribute('title', `${older.number}, ${due}`);
-    expect(await offeredTo(user, 2)).toEqual([
-      text.openBillOption(newer.number, newer.vendor_bill_number, '10.900.000,00'),
-    ]);
+    expect(checked()).toBe(1);
+    expect(total()).toContain('400.000,00');
+    expect(summed(text.outstandingTotalLabel)).toContain('11.300.000,00');
+    expect(summed(text.remainingTotalLabel)).toContain('10.900.000,00');
   });
 
   it('mengambil sisa tagihan dari daftar tanggal yang sedang diisi, dan menyembunyikannya selama daftarnya belum datang', async () => {
@@ -494,7 +496,7 @@ describe('Form Pembayaran Vendor', () => {
       }),
     );
     const user = await startPayment();
-    await user.click(await screen.findByRole('button', { name: text.loadOpenBills }));
+    await checkAll(user);
     await user.clear(discountOf(1));
     expect(await screen.findByText(text.discountDiffers('218.000,00'))).toBeInTheDocument();
     expect(outstandingOf(1)).toHaveTextContent('10.900.000,00');
@@ -519,7 +521,7 @@ describe('Form Pembayaran Vendor', () => {
     expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 
-  it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau Vendor diganti', async () => {
+  it('tidak lagi menawarkan Urungkan sesudah baris dicentang lagi atau Vendor diganti', async () => {
     server.use(
       signedInAs(admin),
       http.get('/api/v1/vendor-payments/form-options', ({ response }) =>
@@ -528,22 +530,15 @@ describe('Form Pembayaran Vendor', () => {
       serveOpenBills(),
     );
     const user = await startPayment();
-    const load = async () => {
-      await waitFor(() => {
-        expect(loadButton()).toBeEnabled();
-      });
-      await user.click(loadButton());
-      expect(billOf(2)).toHaveTextContent(newer.number);
-    };
-    const removeFirst = () =>
-      user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    const removeFirst = () => user.click(checkOf(older.number));
     const offer = () => screen.queryByRole('button', { name: shared.undo });
-    await load();
+    await checkAll(user);
     await removeFirst();
     expect(offer()).toBeInTheDocument();
+    expect(screen.getByText(shared.unpicked(older.number))).toBeInTheDocument();
 
-    // Loading fills the lines again, the removed one included: putting it back would repeat it.
-    await load();
+    // Checking fills the row again: putting the old line back would repeat it.
+    await checkAll(user);
     expect(offer()).not.toBeInTheDocument();
 
     await removeFirst();
@@ -552,13 +547,14 @@ describe('Form Pembayaran Vendor', () => {
     expect(offer()).not.toBeInTheDocument();
   });
 
-  it('tidak bertanya saat meninggalkan Draf tersimpan sesudah Muat tagihan terbuka menghasilkan alokasi yang sama', async () => {
+  it('tidak bertanya saat meninggalkan Draf tersimpan yang barisnya dilepas lalu dicentang lagi dengan alokasi yang sama', async () => {
     const { user } = await openDraft([newer]);
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '1');
     expect(unloadPrevented()).toBe(true);
 
-    await user.click(loadButton());
+    await user.click(checkOf(newer.number));
+    await user.click(checkOf(newer.number));
 
     expect(cashOf(1)).toHaveValue('10.900.000,00');
     expect(unloadPrevented()).toBe(false);
@@ -571,15 +567,15 @@ describe('Form Pembayaran Vendor', () => {
     expectNoQuestion();
   });
 
-  it('mematikan Muat tagihan terbuka tanpa mengubah baris bila daftarnya gagal dimuat, dan Coba lagi hanya memuat datanya', async () => {
+  it('mempertahankan baris bila daftarnya gagal dimuat, dan Coba lagi hanya memuat datanya', async () => {
     const { user, open } = await openDraft();
     open.failing = true;
     await typeDate(user, screen.getByLabelText(text.dateLabel), '21/3/2026');
 
     expect(await screen.findByText(text.openBillsFailed)).toBeInTheDocument();
-    expect(loadButton()).toBeDisabled();
     expect(billOf(1)).toHaveTextContent(newer.number);
     expect(cashOf(1)).toHaveValue('10.900.000,00');
+    expect(checkOf(newer.number)).toBeChecked();
 
     const held = deferred();
     open.held = held.promise;
@@ -589,21 +585,17 @@ describe('Form Pembayaran Vendor', () => {
     expect(retryButton()).toHaveClass('ant-btn-loading');
     expect(retryButton()).toHaveFocus();
     expect(screen.getByText(text.openBillsFailed)).toBeInTheDocument();
-    expect(loadButton()).toBeDisabled();
     held.resolve();
 
-    await waitFor(() => {
-      expect(loadButton()).toBeEnabled();
-    });
+    await screen.findByRole('checkbox', { name: text.pickLabel(older.number) });
     expect(screen.queryByText(text.openBillsFailed)).not.toBeInTheDocument();
     // Coba lagi is gone: the focus stays in the page instead of going back to its start.
     expect(screen.getByRole('main')).toHaveFocus();
-    expect(billOf(1)).toHaveTextContent(newer.number);
-    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 2))).not.toBeInTheDocument();
+    expect(checked()).toBe(1);
+    expect(cashOf(2)).toHaveValue('10.900.000,00');
 
-    await user.click(loadButton());
+    await checkAll(user);
 
-    expect(billOf(1)).toHaveTextContent(older.number);
     expect(cashOf(1)).toHaveValue('400.000,00');
     expect(cashOf(2)).toHaveValue('10.900.000,00');
   });
@@ -643,7 +635,8 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
 
     expect(billOf(1)).toHaveTextContent('TV/2026/03/0001');
     expect(cashOf(1)).toHaveValue('10.900.000,00');
-    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 2))).not.toBeInTheDocument();
+    expect(checked()).toBe(1);
+    expect(checkOf(older.number)).not.toBeChecked();
     const alert = screen
       .getByText(text.sourceFilled('TV/2026/03/0001', '10.900.000,00'))
       .closest<HTMLElement>('[role="alert"]');
@@ -663,7 +656,7 @@ describe('Form Pembayaran Vendor dari Tagihan Vendor', () => {
     });
 
     expect(await screen.findByText(text.sourcePaid('TV/2026/03/0001'))).toBeInTheDocument();
-    expect(screen.queryByLabelText(shared.inLine(text.billLabel, 1))).not.toBeInTheDocument();
+    expect(checked()).toBe(0);
   });
 });
 
@@ -711,18 +704,18 @@ describe('Pembayaran Vendor dibuka dari Uang Muka Vendor', () => {
 });
 
 describe('Form Pembayaran Vendor: pesan atas isian yang diisi form', () => {
-  it('menghilangkan "Tunai wajib diisi" begitu tagihan yang dipilih mengisinya', async () => {
+  it('menghilangkan "Tunai wajib diisi" begitu barisnya dilepas lalu dicentang lagi', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenBills());
     const user = await startPayment();
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(cashOf(1));
+    await checkAll(user);
+    await user.clear(cashOf(1));
     await user.tab();
     expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.billLabel, 1) }));
-    await user.click(await screen.findByTitle(new RegExp(older.number)));
+    await user.click(checkOf(older.number));
+    await user.click(checkOf(older.number));
 
-    expect(cashOf(1)).not.toHaveValue('');
+    expect(cashOf(1)).toHaveValue('400.000,00');
     await waitFor(() => {
       expect(screen.queryByText(text.cashRequired)).not.toBeInTheDocument();
     });

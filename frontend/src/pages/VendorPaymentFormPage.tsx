@@ -1,39 +1,46 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { useState } from 'react';
-import { useWatch } from 'react-hook-form';
+import { Typography } from 'antd';
+import { useCallback, useMemo, useState } from 'react';
+import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
-  type DocumentLineProps,
   type DocumentPartProps,
   DocumentFormPage,
+  type PickPartProps,
 } from '../components/DocumentFormPage';
-import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
-import type { LineColumn } from '../components/LineGrid';
 import { LineWarnings } from '../components/LineWarnings';
-import { LoadLines } from '../components/LoadLines';
+import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
+import { PickAmount } from '../components/PickAmount';
+import { type PickColumn, PickGrid } from '../components/PickGrid';
+import { PickSearch } from '../components/PickSearch';
+import { ReadValue } from '../components/ReadValue';
 import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SourceNotice } from '../components/SourceNotice';
+import { useLoadFailure } from '../hooks/useLoadFailure';
+import { usePickRows } from '../hooks/usePickRows';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import { useOpenBills, vendorPaymentFormApi } from '../hooks/useVendorPayments';
 import type {
+  Currency,
   OpenBill,
   VendorPayment,
   VendorPaymentFormOptions,
   VendorPaymentInput,
 } from '../lib/api/client';
 import { formatDate, isDate, today } from '../lib/dates';
-import { emptyLines, fillValue, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
+import { emptyLines, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -42,6 +49,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
+import { type Pickable, type PickRow, isSought } from '../lib/pickRows';
 import {
   apBills,
   documentPermission,
@@ -70,6 +78,9 @@ import {
 const text = messages.vendorPayments;
 const editRoute = getRouteApi('/shell/purchasing/payments/$vendorPaymentId/edit');
 const newRoute = getRouteApi('/shell/purchasing/payments/new');
+
+/** A longer list than this is searched rather than looked through. */
+const searchFrom = 10;
 
 type PartProps = DocumentPartProps<VendorPayment, VendorPaymentFormOptions, VendorPaymentValues>;
 
@@ -127,31 +138,6 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
   );
 }
 
-/** Fills the lines with the bills the Vendor has open on the date, in due-date order. */
-function LoadOpenBills({ form, currency, onLinesReplaced }: PartProps) {
-  const { control } = form;
-  const vendorId = useWatch({ control, name: 'vendor_id' });
-  const date = useWatch({ control, name: 'document_date' });
-  const open = useOpenBills(vendorId, date);
-  return (
-    <LoadLines
-      helpId="vendor-payment-load-help"
-      label={text.loadOpenBills}
-      help={vendorId === '' || !isDate(date) ? text.chooseVendorAndDate : undefined}
-      query={open}
-      failedText={text.openBillsFailed}
-      emptyText={text.noOpenBills}
-      onLoad={(bills) => {
-        const lines = bills.map((bill) => billLine(bill, currency.minor_unit));
-        fillValue(form, 'lines', lines);
-        onLinesReplaced();
-      }}
-    >
-      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp, text.loadOpenBillsHelp]} />
-    </LoadLines>
-  );
-}
-
 function DocumentHeader(props: PartProps) {
   const { form, options, idPrefix, onLinesReplaced } = props;
   const { control } = form;
@@ -196,129 +182,380 @@ function DocumentHeader(props: PartProps) {
         />
         <TransferFeeFields {...props} />
       </HeaderFields>
-      <LoadOpenBills {...props} />
     </>
   );
 }
 
-type LineCellProps = DocumentLineProps<
-  VendorPayment,
-  VendorPaymentFormOptions,
-  VendorPaymentValues
->;
+type PickProps = PickPartProps<VendorPayment, VendorPaymentFormOptions, VendorPaymentValues>;
 
-/**
- * A line beside the bill it pays, as the list of the date filled in has it: what the row holds is
- * what is saved, so nothing read from the list is kept in it. Unknown while the bill is not among
- * the open ones on this date, or the list is not in.
- */
-function useLineBill({ form, index }: LineCellProps) {
-  const { control } = form;
-  const vendorId = useWatch({ control, name: 'vendor_id' });
-  const date = useWatch({ control, name: 'document_date' });
-  const line = useWatch({ control, name: lineAt(index) });
-  const open = useOpenBills(vendorId, date);
-  return { line, open, bill: open.data?.find(({ id }: OpenBill) => id === line.bill_id) };
+type Line = VendorPaymentValues['lines'][number];
+
+/** A bill open on the date, as a row of the form lists it. */
+interface BillCandidate extends Pickable {
+  bill: OpenBill;
 }
 
-/** The bill of a line: chosen among those still open, then shown by its number. */
-function BillCell(props: LineCellProps) {
-  const { form, currency, idPrefix, index } = props;
-  const { control, setValue } = form;
-  const { line, open } = useLineBill(props);
-  const due = line.due_date === '' ? '' : `${text.dueDateLabel} ${formatDate(line.due_date)}`;
-  const taken = new Set(
-    useWatch({
-      control,
-      name: 'lines',
-      compute: (lines: VendorPaymentValues['lines']) => lines.map(({ bill_id }) => bill_id),
-    }),
+type BillRow = PickRow<BillCandidate, Pickable>;
+
+/** The bills open on the date filled in, in the order of the rows: the oldest due date first. */
+function useBillCandidates(control: Control<VendorPaymentValues>) {
+  const vendorId = useWatch({ control, name: 'vendor_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const open = useOpenBills(vendorId, date);
+  const candidates = useMemo(
+    () => (open.data ?? []).map((bill) => ({ id: bill.id, order: bill.due_date, bill })),
+    [open.data],
   );
+  return { open, candidates, isAsked: vendorId !== '' && isDate(date) };
+}
+
+/** What the rows need of a line: which bill it pays, and where it sorts. */
+function heldBill({ bill_id, due_date }: Line): Pickable {
+  return { id: bill_id, order: due_date };
+}
+
+function heldBills(lines: readonly Line[]): Pickable[] {
+  return lines.map(heldBill);
+}
+
+/** Names a line as its row does. */
+function billNameOf(line: object): string {
+  return 'number' in line && typeof line.number === 'string' ? line.number : '';
+}
+
+interface CellShared {
+  form: UseFormReturn<VendorPaymentValues>;
+  currency: Currency;
+  idPrefix: string;
+  /** Whether the list is in: without it there is no sum of it. */
+  isListed: boolean;
+  candidates: readonly BillCandidate[];
+  /** Checks a row with what was typed in it. */
+  start: (row: BillRow, typed: Partial<Line>) => void;
+}
+
+type CellProps = CellShared & { row: BillRow; no: number };
+
+/** The line of a checked row. */
+function useLine(control: Control<VendorPaymentValues>, index: number) {
+  return useWatch({ control, name: lineAt(index) });
+}
+
+function BillNameOf({
+  form,
+  idPrefix,
+  no,
+  number,
+  dueDate,
+  index,
+}: CellProps & { number: string; dueDate: string; index: number | undefined }) {
+  const due = dueDate === '' ? '' : `${text.dueDateLabel} ${formatDate(dueDate)}`;
   return (
     <LineDocumentCell
-      control={control}
-      name={linePath(index, 'bill_id')}
+      control={form.control}
+      name={index === undefined ? undefined : linePath(index, 'bill_id')}
       idPrefix={idPrefix}
       label={text.billLabel}
-      line={index + 1}
-      placeholder={text.chooseBill}
-      options={() =>
-        (open.data ?? []).map((bill) => ({
-          value: bill.id,
-          label: text.openBillOption(
-            bill.number,
-            bill.vendor_bill_number,
-            formatAmount(bill.outstanding, currency.minor_unit),
-          ),
-        }))
-      }
-      taken={taken}
-      onChoose={(id) => {
-        const chosen = open.data?.find((bill) => bill.id === id);
-        if (chosen !== undefined) {
-          const made = billLine(chosen, currency.minor_unit);
-          setValue(linePath(index, 'bill_kind'), made.bill_kind);
-          setValue(linePath(index, 'number'), made.number);
-          setValue(linePath(index, 'due_date'), made.due_date);
-          fillValue(form, linePath(index, 'cash'), made.cash);
-          fillValue(form, linePath(index, 'discount'), made.discount);
-        }
-      }}
-      shown={line.number}
-      title={`${line.number}, ${due}`}
-      details={{ id: `${idPrefix}-bill-${String(index)}-details`, text: due }}
+      line={no}
+      shown={number}
+      title={`${number}, ${due}`}
+      details={{ id: `${idPrefix}-bill-${String(no)}-details`, text: due }}
     />
   );
 }
 
-function OutstandingCell(props: LineCellProps) {
-  const { bill } = useLineBill(props);
+function PickedBillName(props: CellProps & { index: number }) {
+  const line = useLine(props.form.control, props.index);
+  return <BillNameOf {...props} number={line.number} dueDate={line.due_date} />;
+}
+
+function BillNameCell(props: CellProps) {
+  const { row, currency } = props;
+  if (row.line !== undefined) {
+    return <PickedBillName {...props} index={row.line} />;
+  }
+  const bill = row.candidate?.bill;
+  return bill === undefined ? null : (
+    <BillNameOf
+      {...props}
+      number={billLine(bill, currency.minor_unit).number}
+      dueDate={bill.due_date}
+      index={undefined}
+    />
+  );
+}
+
+function DueDateCell({ row }: CellProps) {
+  const due = row.candidate?.bill.due_date ?? row.held?.order ?? '';
+  return due === '' ? null : formatDate(due);
+}
+
+function OutstandingCell({ row, no, currency }: CellProps) {
   return (
     <LineAmount
       label={text.outstandingLabel}
-      line={props.index + 1}
-      amount={bill?.outstanding}
-      currency={props.currency}
+      line={no}
+      amount={row.candidate?.bill.outstanding}
+      currency={currency}
     />
   );
 }
 
-function CashCell({ form, currency, idPrefix, index }: LineCellProps) {
+/** One of the amounts typed on a row. */
+function AmountCell({
+  form,
+  currency,
+  idPrefix,
+  row,
+  no,
+  start,
+  name,
+  label,
+  required = false,
+}: CellProps & { name: 'cash' | 'discount'; label: string; required?: boolean }) {
   return (
-    <NumberInput
+    <PickAmount
       control={form.control}
       idPrefix={idPrefix}
-      name={linePath(index, 'cash')}
-      label={text.cashLabel}
-      line={index + 1}
-      required
-      width="100%"
-      format={(amount) => formatAmount(amount, currency.minor_unit)}
-    />
-  );
-}
-
-function DiscountCell({ form, currency, idPrefix, index }: LineCellProps) {
-  return (
-    <NumberInput
-      control={form.control}
-      idPrefix={idPrefix}
-      name={linePath(index, 'discount')}
-      label={text.discountLabel}
-      line={index + 1}
-      width="100%"
-      format={(amount) => formatAmount(amount, currency.minor_unit)}
-      // An empty Potongan counts as none.
-      placeholder="0"
+      name={row.line === undefined ? undefined : linePath(row.line, name)}
+      label={label}
+      no={no}
+      required={required}
+      minorUnit={currency.minor_unit}
+      onStart={(typed) => {
+        start(row, { [name]: typed });
+      }}
     />
   );
 }
 
 /** What `line` leaves of its bill; less than 0 when it pays more, which Ajukan refuses. */
-function remainingOf(bill: OpenBill, line: VendorPaymentValues['lines'][number]) {
+function remainingOf(bill: OpenBill, line: Line) {
   return subtractAmounts(
     subtractAmounts(bill.outstanding, discountOf(line)),
     parseAmount(line.cash) ?? '0',
+  );
+}
+
+function PickedRemaining({ form, currency, row, no, index }: CellProps & { index: number }) {
+  const line = useLine(form.control, index);
+  const bill = row.candidate?.bill;
+  return (
+    <RemainingFigure
+      label={text.remainingAfterLabel}
+      line={no}
+      remaining={bill && remainingOf(bill, line)}
+      currency={currency}
+    />
+  );
+}
+
+/** A row not checked keeps all that is left of its bill. */
+function RemainingCell(props: CellProps) {
+  const { row, no, currency } = props;
+  return row.line === undefined ? (
+    <RemainingFigure
+      label={text.remainingAfterLabel}
+      line={no}
+      remaining={row.candidate?.bill.outstanding}
+      currency={currency}
+    />
+  ) : (
+    <PickedRemaining {...props} index={row.line} />
+  );
+}
+
+/** A Potongan that differs from what the Termin gives on this date: told, never refused. */
+function VendorLineWarnings({
+  form,
+  currency,
+  row,
+  index,
+}: CellShared & { row: BillRow; index: number }) {
+  const line = useLine(form.control, index);
+  const bill = row.candidate?.bill;
+  return (
+    <LineWarnings
+      warnings={[
+        bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
+          ? null
+          : text.discountDiffers(formatAmount(bill.discount, currency.minor_unit)),
+      ]}
+    />
+  );
+}
+
+/** The sum under a column. */
+function Sum({ label, amount, currency }: { label: string; amount: string; currency: Currency }) {
+  return <ReadValue aria-label={label}>{formatAmount(amount, currency.minor_unit)}</ReadValue>;
+}
+
+function useLines(control: Control<VendorPaymentValues>) {
+  return useWatch({ control, name: 'lines' });
+}
+
+function outstandingTotal(candidates: readonly BillCandidate[]): string {
+  return sumAmounts(candidates.map(({ bill }) => bill.outstanding));
+}
+
+function OpenCount({ candidates, isListed }: CellShared) {
+  return isListed ? text.openCount(candidates.length) : null;
+}
+
+function OutstandingSum({ candidates, currency, isListed }: CellShared) {
+  return !isListed ? null : (
+    <Sum
+      label={text.outstandingTotalLabel}
+      amount={outstandingTotal(candidates)}
+      currency={currency}
+    />
+  );
+}
+
+/** The sum of one of the amounts typed on the rows. */
+function TypedSum({
+  form,
+  currency,
+  label,
+  total,
+}: CellShared & { label: string; total: (lines: readonly Line[]) => string }) {
+  return <Sum label={label} amount={total(useLines(form.control))} currency={currency} />;
+}
+
+function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
+  const lines = useLines(form.control);
+  // Of the bills open on the date: a row not checked keeps all of its own.
+  const paid = lines.filter(({ bill_id }) => candidates.some(({ id }) => id === bill_id));
+  return !isListed ? null : (
+    <Sum
+      label={text.remainingTotalLabel}
+      amount={subtractAmounts(
+        outstandingTotal(candidates),
+        sumAmounts([totalCash(paid), totalDiscount(paid)]),
+      )}
+      currency={currency}
+    />
+  );
+}
+
+const billColumns: readonly PickColumn<CellShared, BillRow>[] = [
+  { key: 'bill', title: text.billLabel, holds: 'name', Cell: BillNameCell, Foot: OpenCount },
+  { key: 'due', title: text.dueDateLabel, holds: 'date', Cell: DueDateCell },
+  {
+    key: 'outstanding',
+    title: text.outstandingLabel,
+    holds: 'amount',
+    reads: true,
+    Cell: OutstandingCell,
+    Foot: OutstandingSum,
+  },
+  {
+    key: 'discount',
+    title: text.discountLabel,
+    holds: 'amount',
+    Cell: (props) => <AmountCell {...props} name="discount" label={text.discountLabel} />,
+    Foot: (props) => <TypedSum {...props} label={text.discountTotalLabel} total={totalDiscount} />,
+  },
+  {
+    key: 'cash',
+    title: text.cashLabel,
+    holds: 'amount',
+    Cell: (props) => <AmountCell {...props} name="cash" label={text.cashLabel} required />,
+    Foot: (props) => <TypedSum {...props} label={text.cashTotalLabel} total={totalCash} />,
+  },
+  {
+    key: 'remaining',
+    title: text.remainingAfterLabel,
+    holds: 'amount',
+    reads: true,
+    Cell: RemainingCell,
+    Foot: RemainingSum,
+  },
+];
+
+/** What stands in the table while there is no row: the strip says a list that came empty. */
+function NoBills({ isAsked, isFetching }: { isAsked: boolean; isFetching: boolean }) {
+  if (!isAsked) {
+    return text.chooseVendorAndDate;
+  }
+  return isFetching ? text.loadingOpenBills : null;
+}
+
+/** Every bill the Vendor has open on the date, checked where the payment pays it. */
+function BillGrid({ form, currency, idPrefix, picks, search }: PickProps) {
+  const { control, getValues } = form;
+  const { open, candidates, isAsked } = useBillCandidates(control);
+  // Drawn again when what the rows are made of changes. Read from the form itself, which is ahead
+  // of this subscription just after a row is checked, when its isian has to be there already.
+  useWatch({ control, name: 'lines', compute: heldBills });
+  const { rows, start, pick, unpick, pickAll, unpickAll } = usePickRows({
+    candidates,
+    lines: useCallback(() => getValues('lines'), [getValues]),
+    held: heldBill,
+    // A row started by typing has its Potongan from the Termin and no Tunai yet.
+    started: useCallback(
+      ({ bill }: BillCandidate) => ({ ...billLine(bill, currency.minor_unit), cash: '' }),
+      [currency.minor_unit],
+    ),
+    checked: useCallback(
+      ({ bill }: BillCandidate) => billLine(bill, currency.minor_unit),
+      [currency.minor_unit],
+    ),
+    picks,
+  });
+  const isListed = open.data !== undefined;
+  const shared = useMemo(
+    () => ({ form, currency, idPrefix, isListed, candidates, start }),
+    [form, currency, idPrefix, isListed, candidates, start],
+  );
+  const note = useCallback(
+    (row: BillRow, index: number) => <VendorLineWarnings {...shared} row={row} index={index} />,
+    [shared],
+  );
+  const nameOf = (row: BillRow) =>
+    row.candidate === undefined
+      ? getValues(linePath(row.line ?? 0, 'number'))
+      : billLine(row.candidate.bill, currency.minor_unit).number;
+  return (
+    <PickGrid
+      columns={billColumns}
+      shared={shared}
+      rows={rows}
+      isFound={(row) =>
+        row.candidate !== undefined &&
+        isSought(`${row.candidate.bill.number} ${row.candidate.bill.vendor_bill_number}`, search)
+      }
+      canPick={(row) => row.candidate !== undefined}
+      pickLabel={(row) => text.pickLabel(nameOf(row))}
+      allLabel={text.pickAllLabel}
+      onPick={pick}
+      onPickAll={pickAll}
+      onUnpick={unpick}
+      onUnpickAll={unpickAll}
+      note={note}
+      empty={<NoBills isAsked={isAsked} isFetching={open.isFetching} />}
+    />
+  );
+}
+
+/** Under the table: the search of a long list, and why the list could not be loaded. */
+function BillStrip({ form, search, onSearch }: PickProps) {
+  const { open, candidates } = useBillCandidates(form.control);
+  // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
+  const openFailure = useLoadFailure(open);
+  return (
+    <>
+      {candidates.length > searchFrom && (
+        <PickSearch label={text.searchLabel} value={search} onChange={onSearch} />
+      )}
+      <FoldedHelp label={text.linesHelpToggle} help={[text.linesHelp]} />
+      {openFailure === null && open.data?.length === 0 && (
+        <Typography.Text type="warning" role="status">
+          {text.noOpenBills}
+        </Typography.Text>
+      )}
+      {openFailure !== null && <LoadFailed message={text.openBillsFailed} retry={[open]} />}
+    </>
   );
 }
 
@@ -337,101 +574,29 @@ function usePaymentStanding({ form }: PartProps) {
   };
 }
 
-function RemainingCell(props: LineCellProps) {
-  const { line, bill } = useLineBill(props);
-  return (
-    <RemainingFigure
-      label={text.remainingAfterLabel}
-      line={props.index + 1}
-      remaining={bill && remainingOf(bill, line)}
-      currency={props.currency}
-    />
-  );
-}
-
-/** A Potongan that differs from what the Termin gives on this date: told, never refused. */
-function VendorLineWarnings(props: LineCellProps) {
-  const { line, bill } = useLineBill(props);
-  return (
-    <LineWarnings
-      warnings={[
-        bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
-          ? null
-          : text.discountDiffers(formatAmount(bill.discount, props.currency.minor_unit)),
-      ]}
-    />
-  );
-}
-
-const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'bill', title: text.billLabel, required: true, Cell: BillCell },
-  {
-    key: 'outstanding',
-    title: text.outstandingLabel,
-    align: 'end',
-    holds: 'figure',
-    reads: true,
-    Cell: OutstandingCell,
-  },
-  {
-    key: 'cash',
-    title: text.cashLabel,
-    required: true,
-    align: 'end',
-    holds: 'figure',
-    Cell: CashCell,
-  },
-  {
-    key: 'discount',
-    title: text.discountLabel,
-    align: 'end',
-    holds: 'deduction',
-    Cell: DiscountCell,
-  },
-  {
-    key: 'remaining',
-    title: text.remainingAfterLabel,
-    align: 'end',
-    holds: 'figure',
-    reads: true,
-    Cell: RemainingCell,
-  },
-];
-
-/** The Total Tunai the lines add up to, in the bar: it is computed, never typed. */
+/**
+ * The Total Tunai the lines add up to, in the bar: it is computed, never typed. Beside it what it
+ * settles with the Potongan, the Biaya transfer, and what leaves the Rekening.
+ */
 function DocumentTotal({ form, currency }: PartProps) {
-  const lines = useWatch({ control: form.control, name: 'lines' });
-  return (
-    <TotalFigure
-      id="vendor-payment-total"
-      label={text.totalCashLabel}
-      amount={totalCash(lines)}
-      minorUnit={currency.minor_unit}
-    />
-  );
-}
-
-/** What the lines and the Biaya transfer add up to: what is settled and what leaves the Rekening. */
-function DocumentSummary({ form, currency }: PartProps) {
-  const { control } = form;
-  const lines = useWatch({ control, name: 'lines' });
-  const feeAmount = useWatch({ control, name: 'fee_amount' });
+  const [lines, feeAmount] = useWatch({ control: form.control, name: ['lines', 'fee_amount'] });
   const cash = totalCash(lines);
-  const discount = totalDiscount(lines);
   const fee = parseAmount(feeAmount) ?? '0';
   return (
-    <DocumentTotals
-      minorUnit={currency.minor_unit}
-      rows={[
-        { id: 'vendor-payment-discount', label: text.discountTotalLabel, amount: discount },
+    <TotalFigure
+      before={[
         {
           id: 'vendor-payment-settled',
           label: text.settledTotalLabel,
-          amount: sumAmounts([cash, discount]),
+          amount: sumAmounts([cash, totalDiscount(lines)]),
         },
         { id: 'vendor-payment-fee', label: text.feeLabel, amount: fee },
         { id: 'vendor-payment-outflow', label: text.outflowLabel, amount: sumAmounts([cash, fee]) },
       ]}
+      id="vendor-payment-total"
+      label={text.totalCashLabel}
+      amount={cash}
+      minorUnit={currency.minor_unit}
     />
   );
 }
@@ -463,8 +628,10 @@ const vendorPaymentForm: DocumentFormDeclaration<
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
   useStanding: usePaymentStanding,
   Header: DocumentHeader,
-  framed: { columns: lineColumns, namesOnce: true, Note: VendorLineWarnings, Total: DocumentTotal },
-  Totals: DocumentSummary,
+  framed: {
+    pick: { Grid: BillGrid, Strip: BillStrip, lineName: billNameOf },
+    Total: DocumentTotal,
+  },
 };
 
 /** The form of a Pembayaran Vendor opened from a document of a Vendor's bill, filled from it. */

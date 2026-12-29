@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -24,7 +24,6 @@ import { reconnectAndSettle } from '../test/reconnect';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { vectors } from '../test/taxVectors';
-import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
 import { unloadPrevented, visitAmounts } from '../test/unsavedChanges';
 
@@ -175,6 +174,25 @@ function amountOf(line: number): HTMLElement {
   return screen.getByRole('textbox', { name: shared.inLine(text.amountLabel, line) });
 }
 
+function checkOf(name: string): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.pickLabel(name) });
+}
+
+function allBox(): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.pickAllLabel });
+}
+
+/** Checks every invoice line with something left, once the invoice's lines are listed. */
+async function checkAll(user: User): Promise<void> {
+  await waitFor(() => {
+    expect(allBox()).toBeEnabled();
+  });
+  await user.click(allBox());
+}
+
+const first = text.invoiceLineText(1, 'Jasa Outsourcing Maret');
+const second = text.invoiceLineText(2, 'Biaya administrasi');
+
 function figure(label: string): string | null {
   return screen.getByLabelText(label).textContent;
 }
@@ -241,7 +259,7 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
 
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
 
     await waitFor(() => {
       expect(amountOf(2)).toHaveValue('1.000.000,00');
@@ -274,20 +292,15 @@ describe('Form Nota Kredit', () => {
     expect(window.location.pathname).toBe(`/sales/credit-notes/${documentId}`);
   });
 
-  it('menawarkan baris faktur yang masih bersisa, mengisi sisanya, dan menghitung ulang ringkasan saat Nilai dibatalkan diubah', async () => {
+  it('mencentang satu baris faktur mengisi sisanya, dan menghitung ulang ringkasan saat Nilai dibatalkan diubah', async () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
 
-    await chooseOption(
-      user,
-      document.body,
-      shared.inLine(text.invoiceLineLabel, 1),
-      text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00'),
-    );
+    await user.click(await screen.findByRole('checkbox', { name: text.pickLabel(first) }));
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
+    expect(checkOf(second)).not.toBeChecked();
     await user.clear(amountOf(1));
     await user.type(amountOf(1), '5000000');
     expect(figure(text.subtotalLabel)).toBe('5.000.000,00');
@@ -297,6 +310,37 @@ describe('Form Nota Kredit', () => {
     expect(figure(shared.inLine(text.dppLabel, 1))).toBe('4.583.333,00');
     expect(figure(shared.inLine(text.ppnLabel, 1))).toBe('550.000,00');
     expect(figure(shared.inLine(text.lineLeftLabel, 1))).toBe('10.000.000,00');
+    expect(figure(text.leftTotalLabel)).toBe('11.000.000,00');
+  });
+
+  it('menampilkan baris faktur yang sudah dibatalkan seluruhnya tanpa bisa dicentang', async () => {
+    const bodies: CreditNoteInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [{ ...taxedLine, cancelled: '12000000' }, plainLine] }),
+      ),
+      http.post('/api/v1/credit-notes', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(creditNote.draft());
+      }),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+
+    await checkAll(user);
+
+    expect(checkOf(first)).toBeDisabled();
+    expect(checkOf(first)).not.toBeChecked();
+    expect(amountOf(1)).toBeDisabled();
+    expect(figure(shared.inLine(text.lineLeftLabel, 1))).toBe('0,00');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.at(0)?.lines).toEqual([{ invoice_line_no: 2, amount: '1000000' }]);
   });
 
   // Priced alone, 50 carries DPP 46 and PPN 6, and 45 carries DPP 41 and PPN 5 (api/tax-vectors.json's PPN12).
@@ -326,7 +370,7 @@ describe('Form Nota Kredit', () => {
     );
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('50,00');
     });
@@ -342,7 +386,7 @@ describe('Form Nota Kredit', () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(2)).toHaveValue('1.000.000,00');
     });
@@ -353,18 +397,19 @@ describe('Form Nota Kredit', () => {
         .getAllByRole('columnheader')
         .map((header) => header.textContent),
     ).toEqual([
-      shared.lineNumberLabel,
+      '',
       text.invoiceLineLabel,
       text.lineLeftLabel,
       text.amountLabel,
       text.dppLabel,
       text.ppnLabel,
     ]);
-    // The head and one row per line: the rows kept for the warnings are not rows of the table.
-    expect(within(grid).getAllByRole('row')).toHaveLength(3);
+    // The head, one row per invoice line and the sums: the rows kept for the warnings are not rows
+    // of the table.
+    expect(within(grid).getAllByRole('row')).toHaveLength(4);
     const chosen = screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1));
     expect(chosen).toHaveTextContent(text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
-    expect(chosen).toHaveAttribute('title', text.invoiceLineText(1, 'Jasa Outsourcing Maret'));
+    expect(chosen).toHaveAttribute('title', first);
     const bar = screen.getByRole('group', { name: shared.barLabel });
     expect(within(bar).getByLabelText(text.totalLabel)).toHaveTextContent('12.100.000,00');
 
@@ -377,57 +422,42 @@ describe('Form Nota Kredit', () => {
       'role',
       'status',
     );
-    expect(within(grid).getAllByRole('row')).toHaveLength(3);
+    expect(within(grid).getAllByRole('row')).toHaveLength(4);
   });
 
-  it('tidak menawarkan baris faktur yang baru dipilih di baris kosong lain', async () => {
+  it('mencentang baris dengan mengetik nilainya, dan melepasnya dengan Alt+Delete', async () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    const chosen = text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00');
-    await chooseOption(user, document.body, shared.inLine(text.invoiceLineLabel, 1), chosen);
+    await screen.findByRole('checkbox', { name: text.pickLabel(second) });
+    expect(screen.queryByRole('button', { name: shared.addLine })).not.toBeInTheDocument();
 
-    await user.click(
-      screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 2) }),
-    );
-    const listbox = (await screen.findAllByRole('listbox')).at(-1);
-    const offered = Array.from(
-      listbox?.parentElement?.querySelectorAll('.ant-select-item-option') ?? [],
-    ).map((option) => option.getAttribute('title'));
+    await user.type(amountOf(2), '250000');
 
-    expect(offered).toHaveLength(1);
-    expect(offered).not.toContain(chosen);
+    expect(checkOf(second)).toBeChecked();
+    expect(amountOf(2)).toHaveFocus();
+    expect(figure(text.totalLabel)).toBe('250.000,00');
+
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+
+    expect(checkOf(second)).not.toBeChecked();
+    expect(screen.getByText(shared.unpicked(text.lineName('2')))).toBeInTheDocument();
   });
 
-  it('memilih baris faktur dengan Enter lalu pindah ke Nilai dibatalkan', async () => {
+  it('mencentang dengan Spasi lalu pindah ke Nilai dibatalkan dengan Enter', async () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    (await screen.findByRole('checkbox', { name: text.pickLabel(first) })).focus();
 
-    const list = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 1) });
-    list.focus();
-    // Typing opens the list, with the first match highlighted.
-    await user.keyboard('Outsourcing');
-    await screen.findAllByTitle(
-      text.invoiceLineOption(1, 'Jasa Outsourcing Maret', '10.000.000,00'),
-    );
-    // AntD reads keyCode, which user-event does not send.
-    fireEvent.keyDown(list, { key: 'Enter', keyCode: 13 });
-    await waitFor(() => {
-      expect(screen.getByLabelText(shared.inLine(text.invoiceLineLabel, 1))).toHaveAttribute(
-        'title',
-      );
-    });
+    await user.keyboard(' ');
+    await user.keyboard('{Enter}');
 
-    await waitFor(() => {
-      expect(amountOf(1)).toHaveFocus();
-    });
+    expect(amountOf(1)).toHaveFocus();
+    expect(amountOf(1)).toHaveValue('10.000.000,00');
   });
 
-  it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau faktur diganti', async () => {
+  it('tidak lagi menawarkan Urungkan sesudah baris dicentang lagi atau faktur diganti', async () => {
     server.use(
       signedInAs(admin),
       http.get('/api/v1/credit-notes/form-options', ({ response }) => {
@@ -448,13 +478,12 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
     const load = async () => {
-      await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+      await checkAll(user);
       await waitFor(() => {
         expect(amountOf(2)).toHaveValue('1.000.000,00');
       });
     };
-    const removeFirst = () =>
-      user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
+    const removeFirst = () => user.click(checkOf(first));
     const offer = () => screen.queryByRole('button', { name: shared.undo });
     await load();
     await removeFirst();
@@ -473,7 +502,7 @@ describe('Form Nota Kredit', () => {
     server.use(signedInAs(admin), serveOptions('9000000'), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(2)).toHaveValue('1.000.000,00');
     });
@@ -519,7 +548,7 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
 
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
 
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('12.000.000,00');
@@ -562,7 +591,7 @@ describe('Form Nota Kredit', () => {
     );
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('12.000.000,00');
     });
@@ -595,7 +624,7 @@ describe('Form Nota Kredit', () => {
     );
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('12.000.000,00');
     });
@@ -624,7 +653,7 @@ describe('Form Nota Kredit', () => {
     const user = await openNew();
     await startNote(user);
 
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
 
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('6.000.000,00');
@@ -644,7 +673,7 @@ describe('Form Nota Kredit', () => {
     );
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(1)).toHaveValue('12.000.000,00');
     });
@@ -662,12 +691,7 @@ describe('Form Nota Kredit', () => {
       ),
     );
     const user = await openNew();
-    const zeroTotals = {
-      [text.subtotalLabel]: '0,00',
-      [text.dppLabel]: '0,00',
-      [text.ppnLabel]: '0,00',
-      [text.totalLabel]: '0,00',
-    };
+    const zeroTotals = { [text.totalLabel]: '0,00' };
     expect(summary()).toEqual(zeroTotals);
 
     await startNote(user);
@@ -723,7 +747,7 @@ describe('Form Nota Kredit', () => {
     );
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: text.loadInvoiceLines }));
+    await checkAll(user);
     await waitFor(() => {
       expect(amountOf(2)).toHaveValue('1.000.000,00');
     });
@@ -859,13 +883,13 @@ describe('Form Nota Kredit', () => {
     expect(unloadPrevented()).toBe(false);
   });
 
-  it('tidak menganggap berubah baris yang dihapus lalu dipilih lagi dengan nilai yang sama', async () => {
+  it('tidak menganggap berubah baris yang dilepas lalu dicentang lagi dengan nilai yang sama', async () => {
     const draft = creditNote.draft();
     const [first] = draft.lines;
     if (first === undefined) {
       throw new Error('the Draf has no line');
     }
-    // All that is left of the invoice line, which is what choosing it fills in.
+    // All that is left of the invoice line, which is what checking it fills in.
     const lines = [{ ...first, amount: '10000000' }];
     server.use(
       signedInAs(admin),
@@ -879,13 +903,17 @@ describe('Form Nota Kredit', () => {
     renderApp(`/sales/credit-notes/${documentId}/edit`);
     await screen.findByRole('button', { name: shared.save });
 
-    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
-    expect(unloadPrevented()).toBe(true);
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
     await user.click(
-      screen.getByRole('combobox', { name: shared.inLine(text.invoiceLineLabel, 1) }),
+      await screen.findByRole('checkbox', {
+        name: text.pickLabel(text.invoiceLineText(1, taxedLine.description)),
+      }),
     );
-    await user.click(await screen.findByTitle(new RegExp(taxedLine.description)));
+    expect(unloadPrevented()).toBe(true);
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: text.pickLabel(text.invoiceLineText(1, taxedLine.description)),
+      }),
+    );
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
     expect(unloadPrevented()).toBe(false);
@@ -893,8 +921,6 @@ describe('Form Nota Kredit', () => {
 });
 
 describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
-  const loadButton = () => screen.getByRole('button', { name: text.loadInvoiceLines });
-
   /** A Draf whose invoice lines answer 500 while `failing`, once `held` lets the answer go. */
   async function openDraft({
     failing,
@@ -922,17 +948,17 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
       ),
     );
     const user = userEvent.setup();
-    renderApp(`/sales/credit-notes/${documentId}/edit`);
+    const { queryClient } = renderApp(`/sales/credit-notes/${documentId}/edit`);
     await screen.findByRole('button', { name: shared.save });
-    return { user, lines };
+    return { user, lines, queryClient };
   }
 
-  it('mematikan Muat baris faktur tanpa membuang baris, dan Coba lagi hanya memuat datanya', async () => {
+  it('mempertahankan baris bila baris faktur gagal dimuat, dan Coba lagi hanya memuat datanya', async () => {
     const { user, lines } = await openDraft({ failing: true });
 
     expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
-    expect(loadButton()).toBeDisabled();
     expect(amountOf(1)).toHaveValue('5.000.000,00');
+    expect(checkOf(text.lineName('1'))).toBeChecked();
 
     const held = deferred();
     lines.held = held.promise;
@@ -942,40 +968,32 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
     expect(retryButton()).toHaveClass('ant-btn-loading');
     expect(retryButton()).toHaveFocus();
     expect(screen.getByText(text.invoiceLinesFailed)).toBeInTheDocument();
-    expect(loadButton()).toBeDisabled();
     held.resolve();
 
-    await waitFor(() => {
-      expect(loadButton()).toBeEnabled();
-    });
+    await screen.findByRole('checkbox', { name: text.pickLabel(second) });
     expect(screen.queryByText(text.invoiceLinesFailed)).not.toBeInTheDocument();
     // Coba lagi is gone: the focus stays in the page instead of going back to its start.
     expect(screen.getByRole('main')).toHaveFocus();
     expect(amountOf(1)).toHaveValue('5.000.000,00');
-    expect(
-      screen.queryByRole('textbox', { name: shared.inLine(text.amountLabel, 2) }),
-    ).not.toBeInTheDocument();
+    expect(checkOf(second)).not.toBeChecked();
 
-    await user.click(loadButton());
+    await checkAll(user);
 
-    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    expect(amountOf(1)).toHaveValue('5.000.000,00');
     expect(amountOf(2)).toHaveValue('1.000.000,00');
   });
 
   it('tetap memakai baris faktur yang sudah ada bila memuat ulangnya gagal', async () => {
-    const { user, lines } = await openDraft({ failing: false });
-    await waitFor(() => {
-      expect(loadButton()).toBeEnabled();
-    });
+    const { user, lines, queryClient } = await openDraft({ failing: false });
+    await screen.findByRole('checkbox', { name: text.pickLabel(second) });
 
     lines.failing = true;
-    // The new row asks for the invoice's lines again.
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await reconnectAndSettle(queryClient);
 
     expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
     expect(retryButton()).toBeInTheDocument();
-    await user.click(loadButton());
-    expect(amountOf(1)).toHaveValue('10.000.000,00');
+    await user.click(checkOf(second));
+    expect(amountOf(2)).toHaveValue('1.000.000,00');
   });
 
   /** The Draf cancels 5.000.000 of a service whose invoice had 240.000 of PPh 23 withheld. */
@@ -1010,21 +1028,20 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
   });
 
   it('tetap menghitung ringkasan dari baris faktur yang sudah ada bila memuat ulangnya gagal', async () => {
-    const { user, lines } = await openDraft({ failing: false, ...withheldService });
+    const { lines, queryClient } = await openDraft({ failing: false, ...withheldService });
     await waitFor(() => {
       expect(summary()).toEqual(wholeSummary);
     });
 
     lines.failing = true;
-    // The new row asks for the invoice's lines again.
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await reconnectAndSettle(queryClient);
     await screen.findByText(text.invoiceLinesFailed);
 
     expect(summary()).toEqual(wholeSummary);
   });
 
   it('tidak mengaku faktur tak punya baris selama muat ulangnya gagal', async () => {
-    const { user, lines } = await openDraft({ failing: true });
+    const { user, lines, queryClient } = await openDraft({ failing: true });
     await screen.findByText(text.invoiceLinesFailed);
     lines.failing = false;
     lines.items = [];
@@ -1032,7 +1049,7 @@ describe('Form Nota Kredit bila baris faktur gagal dimuat', () => {
     expect(await screen.findByText(text.noInvoiceLines)).toBeInTheDocument();
 
     lines.failing = true;
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await reconnectAndSettle(queryClient);
 
     expect(await screen.findByText(text.invoiceLinesFailed)).toBeInTheDocument();
     expect(screen.queryByText(text.noInvoiceLines)).not.toBeInTheDocument();
@@ -1073,21 +1090,17 @@ describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
 });
 
 describe('Form Nota Kredit: pesan atas isian yang diisi form', () => {
-  it('menghilangkan "Nilai dibatalkan wajib diisi" begitu baris faktur yang dipilih mengisinya', async () => {
+  it('menghilangkan "Nilai dibatalkan wajib diisi" begitu barisnya dilepas lalu dicentang lagi', async () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(amountOf(1));
+    await checkAll(user);
+    await user.clear(amountOf(1));
     await user.tab();
     expect(await screen.findByText(text.amountRequired)).toBeInTheDocument();
 
-    await chooseOption(
-      user,
-      document.body,
-      shared.inLine(text.invoiceLineLabel, 1),
-      text.invoiceLineOption(1, taxedLine.description, '10.000.000,00'),
-    );
+    await user.click(checkOf(first));
+    await user.click(checkOf(first));
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
     await waitFor(() => {
