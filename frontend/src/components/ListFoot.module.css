@@ -101,6 +101,13 @@
   }
 }
 
+/* The sums and the room past the checkboxes leave no line for a third hint, Spasi's. */
+@media screen and (max-width: 1279.98px) {
+  .summed .hints > * > :nth-child(3) {
+    display: none;
+  }
+}
+
 /* The page scrolls, and the foot stays at the end of the window over it. */
 @media screen and (max-width: 1023.98px) {
   .foot {
