@@ -271,7 +271,7 @@ describe('Form Faktur Penjualan', () => {
 
     expect(await screen.findByText(text.quantityPositive)).toBeInTheDocument();
     expect(screen.getByText(text.priceInvalid)).toBeInTheDocument();
-    expect(screen.queryByText(text.itemRequired)).not.toBeInTheDocument();
+    expect(screen.queryByText('Pilih Barang/Jasa')).not.toBeInTheDocument();
     expect(posts).toBe(0);
   });
 

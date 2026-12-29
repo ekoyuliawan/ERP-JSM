@@ -390,7 +390,9 @@ function usePreview(
   const hasPpn = isPositive(totals.totalPpn);
   const filled = filledVatCollected(collector, totals);
   const collected = hasPpn && (choice ?? filled);
-  const ppnCollected = collected ? subtractAmounts(totals.totalPpn, deducted.ppn) : '0';
+  // Never negative, as on the server: an incomplete invoice may bear less PPN than it deducts.
+  const notCarried = subtractAmounts(totals.totalPpn, deducted.ppn);
+  const ppnCollected = collected && compareAmounts(notCarried, '0') > 0 ? notCarried : '0';
   return {
     ...totals,
     incompleteAt,

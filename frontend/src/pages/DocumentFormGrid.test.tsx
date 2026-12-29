@@ -373,7 +373,7 @@ describe('Kesalahan di form dokumen', () => {
           errors: [
             // Takes the focus, so both cells are ones left.
             { field: 'customer_id', code: 'VALIDATION_FAILED', message: 'Pelanggan nonaktif' },
-            { field: 'lines.0.item_id', code: 'VALIDATION_FAILED', message: text.itemRequired },
+            { field: 'lines.0.item_id', code: 'VALIDATION_FAILED', message: 'Pilih Barang/Jasa' },
             {
               field: 'lines.0.quantity',
               code: 'VALIDATION_FAILED',
@@ -407,7 +407,7 @@ describe('Kesalahan di form dokumen', () => {
     expect(field(text.quantityLabel, 1)).toHaveAccessibleDescription(text.quantityRequired);
     expect(screen.getByText(shared.wrongUnchosen)).toBeInTheDocument();
     // Only the message is said of it, not the word drawn in its place.
-    expect(list(text.itemLabel, 1)).toHaveAccessibleDescription(text.itemRequired);
+    expect(list(text.itemLabel, 1)).toHaveAccessibleDescription('Pilih Barang/Jasa');
   });
 });
 

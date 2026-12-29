@@ -2478,7 +2478,6 @@ export const messages = {
       'Uang muka belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan.',
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
-    itemRequired: 'Pilih Barang/Jasa',
     descriptionRequired: 'Deskripsi wajib diisi',
     quantityRequired: 'Kuantitas wajib diisi',
     quantityInvalid: 'Tulis kuantitas seperti 2,5',

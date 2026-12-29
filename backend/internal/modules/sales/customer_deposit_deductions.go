@@ -320,7 +320,7 @@ func (d deductedDeposits) write(ctx context.Context, q *store.Queries, id uuid.U
 // stands in the ledger until its void date (#460). Together they may not take more than the value
 // before PPN or the PPN of the invoice.
 func (c invoiceChecker) checkDeposits(
-	ctx context.Context, q *store.Queries, header store.GetSalesInvoiceRow, currency finance.Currency,
+	ctx context.Context, q *store.Queries, header store.GetSalesInvoiceRow, currency finance.Currency, linesComplete bool,
 ) (deductedDeposits, []finance.PostingViolation, error) {
 	var out deductedDeposits
 	rows, err := q.ListSalesInvoiceDeposits(ctx, header.ID)
@@ -397,10 +397,11 @@ func (c invoiceChecker) checkDeposits(
 		violation.Field = "invoice_date"
 		violations = append(violations, violation)
 	}
-	if out.total.GreaterThan(header.Subtotal) {
+	// While a line lacks something, the invoice's own figures do not hold it yet.
+	if linesComplete && out.total.GreaterThan(header.Subtotal) {
 		violations = append(violations, finance.PostingViolation{Field: "total_deposit", Message: "Uang muka dipotong melebihi nilai faktur sebelum PPN"})
 	}
-	if out.ppn.GreaterThan(header.TotalPpn) {
+	if linesComplete && out.ppn.GreaterThan(header.TotalPpn) {
 		violations = append(violations, finance.PostingViolation{Field: "total_ppn", Message: "PPN uang muka dipotong melebihi PPN faktur"})
 	}
 	return out, violations, nil

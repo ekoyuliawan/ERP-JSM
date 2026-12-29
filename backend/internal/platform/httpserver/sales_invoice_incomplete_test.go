@@ -291,7 +291,13 @@ func TestAUangMukaDraftIsSavedWithoutItsDescriptionOrNominal(t *testing.T) {
 			if hasAmount := read.Amount != nil; hasAmount == slices.Contains(tc.missing, "amount") {
 				t.Errorf("amount = %s", orDash(read.Amount))
 			}
-			got := customerDeposits.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t)
+			res := customerDeposits.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
+			if slices.Contains(tc.missing, "description") {
+				if said := violation(t, res, "description"); said != "Keterangan wajib diisi" {
+					t.Errorf("description violation = %q", said)
+				}
+			}
+			got := res.postingProblem(t)
 			slices.Sort(got.fields)
 			if !slices.Equal(got.fields, tc.want) {
 				t.Errorf("violations = %q, want %q", got.fields, tc.want)
@@ -309,5 +315,53 @@ func TestAUangMukaNominalThatIsWrongIsStillRefused(t *testing.T) {
 
 	if got := res.invalidFields(t); !slices.Equal(got, []string{"amount"}) {
 		t.Errorf("invalid fields = %v, want [amount]; body %s", got, res.body)
+	}
+}
+
+// unpricedDeducting is a Draf whose one line lacks its price, deducting a received Uang Muka.
+func (w world) unpricedDeducting(t *testing.T, collected bool) provisionalInvoice {
+	t.Helper()
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	deposit, _ := w.paidDeposit(t, bank, "2026-03-10", "30000000")
+	body := w.deductingBody("2026-04-10", "100000000", fromDeposit(deposit, "30000000"))
+	body["lines"] = []map[string]any{without(invoiceLine(w.jasa, "1", "100000000", &w.ppn), "unit_price")}
+	body["ppn_collected_by_customer"] = collected
+	return decodeInto[provisionalInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, body))
+}
+
+func TestAnIncompleteDraftNeverHasANegativeCollectedPPN(t *testing.T) {
+	w := newWorld(t)
+
+	draft := w.unpricedDeducting(t, true)
+
+	got := decodeInto[deductingInvoice](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, draft.ID))
+	collected := decodeInto[struct {
+		PPNCollected string `json:"ppn_collected"`
+	}](t, salesInvoices.mustGet(t, w.srv.URL, w.admin, draft.ID))
+	// Total 0 less the Uang Muka of 30.000.000 and its PPN of 3.300.000, and nothing for the Customer to pay.
+	if collected.PPNCollected != "0" || got.NetTotal != "-33300000" {
+		t.Errorf("PPN collected %s, net %s, want 0 and -33300000", collected.PPNCollected, got.NetTotal)
+	}
+}
+
+func TestSubmitDoesNotRefuseADeductionForWhatTheMissingLinesWouldAdd(t *testing.T) {
+	w := newWorld(t)
+	draft := w.unpricedDeducting(t, false)
+
+	got := salesInvoices.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version).postingProblem(t)
+
+	if want := []string{"lines.0.unit_price "}; !slices.Equal(got.fields, want) {
+		t.Errorf("violations = %q, want %q", got.fields, want)
+	}
+}
+
+func TestAnExportSaysWhichDraftIsIncomplete(t *testing.T) {
+	w := newWorld(t)
+	w.incompleteInvoice(t, without(invoiceLine(w.jasa, "1", "1000", nil), "quantity"))
+
+	rows := mustExportList(t, w.srv.URL, w.admin, "/api/v1/sales-invoices", "").tableRows(t)
+
+	if len(rows) < 2 || !slices.Contains(rows[1], "Belum lengkap") {
+		t.Errorf("table = %v, want the Draf marked Belum lengkap", rows)
 	}
 }

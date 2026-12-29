@@ -14,6 +14,13 @@ ALTER TABLE sls_sales_invoice_lines
         AND (amount IS NULL OR (quantity IS NOT NULL AND unit_price IS NOT NULL AND description IS NOT NULL))
     );
 
+-- A Draf whose lines are not yet complete may carry less PPN than the Uang Muka it deducts; the Customer
+-- never collects a negative one.
+ALTER TABLE sls_sales_invoices
+    ALTER COLUMN net_total SET EXPRESSION AS
+        (total - total_deposit - total_deposit_ppn
+         - CASE WHEN ppn_collected_by_customer THEN GREATEST(total_ppn - total_deposit_ppn, 0) ELSE 0 END);
+
 -- A list marks a Draf that could not be submitted as it stands. Only a DRAFT is ever incomplete.
 CREATE OR REPLACE VIEW sls_invoice_list AS
 SELECT i.id, i.kind, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code,
@@ -44,7 +51,24 @@ CROSS JOIN LATERAL (
 ) r;
 
 -- +goose Down
--- Fails while a Draf holds an incomplete line, rather than inventing what it lacks.
+-- Fails while a Draf holds an incomplete line, rather than inventing what it lacks, and while a Draf
+-- Uang Muka has no value at all, which the code before this could not open.
+-- +goose StatementBegin
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM sls_sales_invoices i
+        WHERE i.kind = 'CUSTOMER_DEPOSIT'
+          AND NOT EXISTS (SELECT 1 FROM sls_sales_invoice_lines l WHERE l.sales_invoice_id = i.id)
+    ) THEN
+        RAISE EXCEPTION 'a Draf Uang Muka Pelanggan has no value yet: complete or delete it first';
+    END IF;
+END $$;
+-- +goose StatementEnd
+ALTER TABLE sls_sales_invoices
+    ALTER COLUMN net_total SET EXPRESSION AS
+        (total - total_deposit - total_deposit_ppn
+         - CASE WHEN ppn_collected_by_customer THEN total_ppn - total_deposit_ppn ELSE 0 END);
 DROP VIEW sls_invoice_list;
 ALTER TABLE sls_sales_invoice_lines
     DROP CONSTRAINT sls_sales_invoice_lines_amounts_check,

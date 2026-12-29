@@ -217,7 +217,7 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	var deducted deductedDeposits
 	if !c.doc.deposit {
 		var refused []finance.PostingViolation
-		if deducted, refused, err = c.checkDeposits(ctx, q, header, currency); err != nil {
+		if deducted, refused, err = c.checkDeposits(ctx, q, header, currency, len(missing) == 0); err != nil {
 			return finance.DocumentCheck{}, err
 		}
 		violations = append(violations, refused...)
