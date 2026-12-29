@@ -12,6 +12,8 @@ interface CheckboxFieldProps<
   idPrefix: string;
   /** Written under the box, and read with it. */
   note?: string | undefined;
+  /** Written over the box, level with the labels of the isian beside it. */
+  heading?: string | undefined;
   disabled?: boolean | undefined;
 }
 
@@ -19,7 +21,7 @@ interface CheckboxFieldProps<
 export function CheckboxField<
   Values extends FieldValues,
   Name extends FieldPathByValue<Values, boolean>,
->({ control, name, label, idPrefix, note, disabled }: CheckboxFieldProps<Values, Name>) {
+>({ control, name, label, idPrefix, note, heading, disabled }: CheckboxFieldProps<Values, Name>) {
   return (
     <Controller
       name={name}
@@ -34,6 +36,7 @@ export function CheckboxField<
         ].filter((id) => id !== undefined);
         return (
           <Form.Item
+            label={heading}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
             extra={note === undefined ? undefined : <span id={noteId}>{note}</span>}

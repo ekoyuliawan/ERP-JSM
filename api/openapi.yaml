@@ -1451,6 +1451,32 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationFailed"
   /api/v1/customers/{customerId}:
+    get:
+      operationId: getCustomer
+      summary: Satu Pelanggan beserta pembuat dan pengubah terakhirnya
+      x-required-permission: customer.read
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pelanggan itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Customer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       operationId: updateCustomer
       summary: Mengubah data Pelanggan selain kodenya, dengan optimistic locking
@@ -1604,6 +1630,32 @@ paths:
         "422":
           $ref: "#/components/responses/ValidationFailed"
   /api/v1/vendors/{vendorId}:
+    get:
+      operationId: getVendor
+      summary: Satu Vendor beserta pembuat dan pengubah terakhirnya
+      x-required-permission: vendor.read
+      parameters:
+        - name: vendorId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Vendor itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Vendor"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
     put:
       operationId: updateVendor
       summary: Mengubah data Vendor selain kodenya, dengan optimistic locking
@@ -9750,7 +9802,7 @@ components:
         berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan.
       type: object
       additionalProperties: false
-      required: [id, code, name, billing_address, payment_term, withholds_pph23, is_active, version, updated_at, updated_by]
+      required: [id, code, name, billing_address, payment_term, withholds_pph23, is_active, version, created_at, created_by, updated_at, updated_by]
       properties:
         id:
           type: string
@@ -9778,6 +9830,11 @@ components:
         version:
           description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
           type: integer
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
         updated_at:
           type: string
           format: date-time
@@ -9839,7 +9896,7 @@ components:
         Vendor (GLOSSARY: Vendor). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah.
       type: object
       additionalProperties: false
-      required: [id, code, name, vendor_type, is_pkp, payment_term, is_active, version, updated_at, updated_by]
+      required: [id, code, name, vendor_type, is_pkp, payment_term, is_active, version, created_at, created_by, updated_at, updated_by]
       properties:
         id:
           type: string
@@ -9876,6 +9933,11 @@ components:
         version:
           description: Penanda optimistic locking; wajib dikirim kembali saat mengubah
           type: integer
+        created_at:
+          type: string
+          format: date-time
+        created_by:
+          $ref: "#/components/schemas/UserRef"
         updated_at:
           type: string
           format: date-time

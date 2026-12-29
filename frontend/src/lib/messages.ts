@@ -437,6 +437,18 @@ export const messages = {
     received: (number: string) =>
       `Faktur Pajak ${number} dari Vendor sudah tercatat. Periksa pengkreditannya di Coretax.`,
   },
+  /** The page a Pelanggan or a Vendor is added and changed on (4B). */
+  masterPage: {
+    identity: 'Identitas',
+    billing: 'Penagihan',
+    tax: 'Pajak',
+    unchanged: 'Belum ada perubahan',
+    changed: 'Ada perubahan yang belum disimpan',
+    history: 'Riwayat',
+    updated: 'Diubah',
+    created: 'Dibuat',
+    moreActions: 'Aksi lain',
+  },
   /** The form and list of every Source Document with lines, whatever its kind. */
   documentForm: {
     linesTitle: 'Baris',
@@ -843,6 +855,20 @@ export const messages = {
     },
     checkboxLabel: (row: string, action: string) => `${row}: ${action}`,
     selectedCount: (count: number) => `${String(count)} izin dipilih`,
+    changedCount: (count: number) => `${String(count)} izin berubah`,
+    appliesLater: 'Berlaku saat User membuka halaman berikutnya',
+    usedBy: (count: number) => `Dipakai ${String(count)} User`,
+    copy: 'Salin Role',
+    modulesLabel: 'Modul',
+    moduleCount: (count: number) => `${String(count)} izin`,
+    moduleEmpty: 'Tidak ada',
+    sectionDocuments: 'Dokumen',
+    sectionMasters: 'Master',
+    noAction: '–',
+    rowNote: (row: string, note: string) => `${row}: ${note}`,
+    separationNote:
+      'Posting sebaiknya dipegang Role lain, supaya pembuat dan pemeriksa dokumen berbeda orang.',
+    total: (total: number) => `${count(total)} Role`,
     taxInvoiceNumber: 'Nomor Faktur Pajak',
     vendorTaxInvoiceNumber: 'Nomor Faktur Pajak Vendor',
     vendorWithholding: 'Pencatatan Bukti Potong Vendor',
@@ -1172,8 +1198,9 @@ export const messages = {
     cancel: 'Batal',
     saved: 'Pelanggan tersimpan.',
     saveFailed: 'Pelanggan gagal disimpan. Coba lagi beberapa saat lagi.',
-    conflict:
-      'Pelanggan sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+    conflict: 'Pelanggan sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+    notFound: 'Pelanggan ini tidak ada.',
+    backToList: 'Kembali ke daftar Pelanggan',
     codeLabel: 'Kode',
     codeFixed: 'Kode tidak dapat diubah.',
     nameLabel: 'Nama',
@@ -1238,8 +1265,9 @@ export const messages = {
     cancel: 'Batal',
     saved: 'Vendor tersimpan.',
     saveFailed: 'Vendor gagal disimpan. Coba lagi beberapa saat lagi.',
-    conflict:
-      'Vendor sudah diubah orang lain. Tutup lalu buka kembali untuk melihat versi terbaru.',
+    conflict: 'Vendor sudah diubah orang lain. Muat ulang untuk melihat versi terbaru.',
+    notFound: 'Vendor ini tidak ada.',
+    backToList: 'Kembali ke daftar Vendor',
     codeLabel: 'Kode',
     codeFixed: 'Kode tidak dapat diubah.',
     nameLabel: 'Nama',

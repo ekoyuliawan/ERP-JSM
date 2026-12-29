@@ -31,6 +31,9 @@ const ppn12: TaxCode = {
   updated_by: { id: admin.id, email: admin.email, name: admin.name },
 };
 
+const statusTab = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: messages.statusFilter.label })).getByText(name);
+
 function serveList(items: TaxCode[]) {
   return http.get('/api/v1/tax-codes', ({ response }) =>
     response(200).json({ items, total: items.length }),
@@ -38,7 +41,7 @@ function serveList(items: TaxCode[]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -68,11 +71,11 @@ describe('Master record', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
 
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     let dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -86,7 +89,7 @@ describe('Master record', () => {
     });
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(changedElsewhere.name),
+        name: messages.masterRecords.editRow(changedElsewhere.code),
       }),
     );
     dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -103,21 +106,21 @@ describe('Master record', () => {
 describe('Fokus dialog master', () => {
   const add = () => screen.getByRole('button', { name: text.add });
   const edit = () =>
-    within(row('PPN12')).getByRole('button', { name: messages.masterRecords.editRow(ppn12.name) });
+    within(row('PPN12')).getByRole('button', { name: messages.masterRecords.editRow(ppn12.code) });
 
   async function openList(...handlers: Parameters<typeof server.use>) {
     // The first handler wins, so a test's own comes before the list of one.
     server.use(...handlers, signedInAs(admin), serveList([ppn12]));
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
     return user;
   }
 
-  it('menulis Ubah di tombol baris yang namanya menyebut barisnya', async () => {
+  it('membuka baris lewat Kodenya, tombol yang namanya menyebut Ubah', async () => {
     await openList();
 
-    expect(edit()).toHaveTextContent(text.edit);
+    expect(edit()).toHaveTextContent(ppn12.code);
   });
 
   it('memfokuskan isian pertama saat Tambah dibuka', async () => {
@@ -235,7 +238,9 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
   function expectHeader() {
     expect(screen.getByRole('heading', { name: text.title })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: text.add })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: messages.statusFilter.label })).toBeInTheDocument();
+    expect(
+      screen.getByRole('radiogroup', { name: messages.statusFilter.label }),
+    ).toBeInTheDocument();
   }
 
   it('tetap berjudul dan tidak mengaku kosong selama muat pertama', async () => {
@@ -277,8 +282,7 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     });
 
     server.use(broken);
-    await user.click(screen.getByRole('combobox', { name: messages.statusFilter.label }));
-    await user.click(await screen.findByTitle(messages.statusFilter.active));
+    await user.click(statusTab(messages.statusFilter.active));
     expect(await screen.findByText(text.loadFailed)).toBeInTheDocument();
     expect(region).toBeEmptyDOMElement();
   });
@@ -316,7 +320,7 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     server.use(serveList([ppn12]));
     await user.click(screen.getByRole('button', { name: messages.retry }));
 
-    expect(await screen.findByText('PPN12', { selector: 'td > span' })).toBeInTheDocument();
+    expect(await screen.findByText('PPN12', { selector: 'td span' })).toBeInTheDocument();
     expect(screen.queryByText(text.loadFailed)).not.toBeInTheDocument();
   });
 
@@ -331,11 +335,11 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
 
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -365,11 +369,11 @@ describe('Halaman master yang sedang atau gagal dimuat', () => {
     );
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
 
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -393,7 +397,7 @@ describe('Dialog master yang sudah diubah', () => {
     server.use(signedInAs(admin), serveList([ppn12]));
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
     await user.click(screen.getByRole('button', { name: text.add }));
     await screen.findByLabelText(text.nameLabel);
     return user;
@@ -452,10 +456,10 @@ describe('Dialog master yang sudah diubah', () => {
     server.use(signedInAs(admin), serveList([ppn12]));
     const user = userEvent.setup();
     renderApp('/finance/tax-codes');
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     await screen.findByLabelText(text.nameLabel);
@@ -489,10 +493,10 @@ describe('Dialog master yang sudah diubah', () => {
     if (from !== '/finance/tax-codes') {
       await visit(user, messages.nav.finance, messages.nav.taxCodes);
     }
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     await user.type(await screen.findByLabelText(text.nameLabel), ' baru');
@@ -578,10 +582,10 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
     const user = userEvent.setup();
     // Fresh for good, so only what a refusal invalidates is read again.
     const { queryClient } = renderApp('/finance/tax-codes', { staleTime: Infinity });
-    await screen.findByText('PPN12', { selector: 'td > span' });
+    await screen.findByText('PPN12', { selector: 'td span' });
     await user.click(
       within(row('PPN12')).getByRole('button', {
-        name: messages.masterRecords.editRow(ppn12.name),
+        name: messages.masterRecords.editRow(ppn12.code),
       }),
     );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('PPN12') });
@@ -600,7 +604,7 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
     });
     expect(me.reads()).toBe(2);
     expect(
-      screen.queryByRole('button', { name: messages.masterRecords.editRow(ppn12.name) }),
+      screen.queryByRole('button', { name: messages.masterRecords.editRow(ppn12.code) }),
     ).not.toBeInTheDocument();
   });
 
@@ -654,39 +658,5 @@ describe('Izin yang dicabut selagi halaman terbuka', () => {
       await screen.findByText(messages.noPermission, undefined, { timeout: 3000 }),
     ).toBeInTheDocument();
     expect(me.reads()).toBe(1);
-  });
-});
-
-describe('Dialog Vendor', () => {
-  const vendorText = messages.vendors;
-
-  async function openAddVendor() {
-    server.use(
-      signedInAs(admin),
-      http.get('/api/v1/vendors', ({ response }) => response(200).json({ items: [], total: 0 })),
-      http.get('/api/v1/vendors/form-options', ({ response }) =>
-        response(200).json({ payment_terms: [] }),
-      ),
-    );
-    const user = userEvent.setup();
-    renderApp('/purchasing/vendors');
-    await user.click(await screen.findByRole('button', { name: vendorText.add }));
-    const dialog = await screen.findByRole('dialog', { name: vendorText.addTitle });
-    return { user, dialog };
-  }
-
-  it('memfokuskan Kode saat Tambah dibuka, dan isian salah pertama saat simpan ditahan', async () => {
-    const { user, dialog } = await openAddVendor();
-    const code = within(dialog).getByLabelText(vendorText.codeLabel);
-    await waitFor(() => {
-      expect(code).toHaveFocus();
-    });
-
-    await user.type(code, 'MT-01');
-    await user.click(within(dialog).getByRole('button', { name: vendorText.submit }));
-
-    await waitFor(() => {
-      expect(within(dialog).getByLabelText(vendorText.nameLabel)).toHaveFocus();
-    });
   });
 });

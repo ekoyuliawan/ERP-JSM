@@ -1,6 +1,6 @@
 -- name: ListCustomers :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR c.is_active = sqlc.narg(is_active))
   AND (sqlc.narg(search)::text IS NULL
@@ -22,7 +22,7 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 
 -- name: GetCustomer :one
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE c.id = @id;
 

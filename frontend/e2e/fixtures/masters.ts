@@ -5,6 +5,8 @@ import { cashAccounts, holding } from './responses.ts';
 import { messages } from '../../src/lib/messages.ts';
 
 export const audit = { version: 1, updated_at: '2026-04-01T02:00:00Z', updated_by: user };
+/** A Pelanggan and a Vendor also say who made them. */
+const made = { created_at: '2026-01-05T02:00:00Z', created_by: user };
 export const id = (kind: string, index: number) =>
   `0190f1d2-0000-7000-8000-0000${kind}${String(index).padStart(4, '0')}`;
 export const term = { id: id('0d00', 30), name: 'Net 30', net_days: 30 };
@@ -27,6 +29,7 @@ export const lists = (named: (index: number, name: string) => { code: string; na
       '0c00',
       ['PT Sinar Jaya', 'CV Lama Abadi', 'PT Perkebunan Agro Sejahtera Kalimantan Tengah'],
       () => ({
+        ...made,
         billing_address: 'Jl. Gatot Subroto 1, Jakarta',
         npwp: '0012345678901000',
         payment_term: term,
@@ -39,6 +42,7 @@ export const lists = (named: (index: number, name: string) => { code: string; na
       '0a10',
       ['PT Mitra Teknik Abadi', 'Budi Santoso', 'Dinas Perhubungan Provinsi Kalimantan Tengah'],
       (index) => ({
+        ...made,
         vendor_type: (['COMPANY', 'INDIVIDUAL', 'GOVERNMENT'] as const)[index] ?? 'COMPANY',
         npwp: '0012345678901000',
         is_pkp: index === 0,
@@ -83,10 +87,38 @@ export const short = lists((index, name) => ({
   name,
 }));
 // A code and a name with no space to turn at, on every row.
-export const worst = lists((index) => ({
+const bad = lists((index) => ({
   code: `${unbroken.slice(0, 40)}${String(index)}`,
   name: unbroken,
 }));
+// What a page of a Pelanggan or a Vendor also shows, each at the most it takes.
+const by = { ...user, name: unbroken };
+const longest = { created_by: by, updated_by: by };
+const address = `${unbroken} `.repeat(5).slice(0, 500);
+export const worst = {
+  ...bad,
+  customers: {
+    ...bad.customers,
+    items: bad.customers.items.map((each) => ({
+      ...each,
+      ...longest,
+      billing_address: address,
+      nitku: '0012345678901000000000',
+    })),
+  },
+  vendors: {
+    ...bad.vendors,
+    items: bad.vendors.items.map((each) => ({
+      ...each,
+      ...longest,
+      address,
+      nitku: '0012345678901000000000',
+      bank_name: unbroken,
+      bank_account_number: '9'.repeat(30),
+      bank_account_holder: unbroken,
+    })),
+  },
+};
 // A Termin pembayaran is named by its name alone.
 export const worstTerms = lists((index) => ({
   code: unbroken.slice(index),
@@ -164,7 +196,10 @@ export const answers = (
     ],
   },
   '/api/v1/customers': from.customers,
+  '/api/v1/customers/form-options': { payment_terms: [term] },
   '/api/v1/vendors': from.vendors,
+  ...Object.fromEntries(from.customers.items.map((each) => [`/api/v1/customers/${each.id}`, each])),
+  ...Object.fromEntries(from.vendors.items.map((each) => [`/api/v1/vendors/${each.id}`, each])),
   '/api/v1/vendors/form-options': { payment_terms: [term] },
   '/api/v1/items': from.items,
   '/api/v1/items/form-options': { revenue_accounts: [revenue], tax_codes: [taxRef] },

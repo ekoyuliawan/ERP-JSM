@@ -43,6 +43,21 @@ export function useCustomerFormOptions() {
   });
 }
 
+async function fetchCustomer(id: string): Promise<Customer> {
+  return unwrap(
+    await api.GET('/api/v1/customers/{customerId}', { params: { path: { customerId: id } } }),
+    'Pelanggan',
+  );
+}
+
+export function customerQuery(id: string) {
+  return {
+    queryKey: queryKeys.customers.detail(id),
+    queryFn: () => fetchCustomer(id),
+    retry: false as const,
+  };
+}
+
 export const customerApi: MasterRecordApi<
   Customer,
   CreateCustomerRequest,

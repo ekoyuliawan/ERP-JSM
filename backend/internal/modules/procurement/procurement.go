@@ -21,6 +21,8 @@ import (
 type Service interface {
 	// Vendors lists the Vendors matching filter, ordered by code, one page at a time.
 	Vendors(ctx context.Context, filter VendorFilter, page core.Page) (VendorPage, error)
+	// Vendor reads one Vendor; ErrVendorNotFound when there is none.
+	Vendor(ctx context.Context, id uuid.UUID) (Vendor, error)
 	// CreateVendor adds an active Vendor on behalf of the User by.
 	CreateVendor(ctx context.Context, by uuid.UUID, in NewVendor) (Vendor, error)
 	// UpdateVendor replaces everything but the code of a Vendor, provided change.Version is still

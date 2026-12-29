@@ -36,7 +36,7 @@ func (q *Queries) CountCustomers(ctx context.Context, arg CountCustomersParams) 
 
 const getCustomer = `-- name: GetCustomer :one
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE c.id = $1
 `
@@ -52,6 +52,8 @@ type GetCustomerRow struct {
 	WithholdsPph23  bool
 	IsActive        bool
 	Version         int32
+	CreatedAt       time.Time
+	CreatedByUserID uuid.UUID
 	UpdatedAt       time.Time
 	UpdatedByUserID uuid.UUID
 }
@@ -70,6 +72,8 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow
 		&i.WithholdsPph23,
 		&i.IsActive,
 		&i.Version,
+		&i.CreatedAt,
+		&i.CreatedByUserID,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
 	)
@@ -196,7 +200,7 @@ func (q *Queries) ListAllCustomerRefs(ctx context.Context) ([]ListAllCustomerRef
 
 const listCustomers = `-- name: ListCustomers :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE ($1::boolean IS NULL OR c.is_active = $1)
   AND ($2::text IS NULL
@@ -225,6 +229,8 @@ type ListCustomersRow struct {
 	WithholdsPph23  bool
 	IsActive        bool
 	Version         int32
+	CreatedAt       time.Time
+	CreatedByUserID uuid.UUID
 	UpdatedAt       time.Time
 	UpdatedByUserID uuid.UUID
 }
@@ -255,6 +261,8 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 			&i.WithholdsPph23,
 			&i.IsActive,
 			&i.Version,
+			&i.CreatedAt,
+			&i.CreatedByUserID,
 			&i.UpdatedAt,
 			&i.UpdatedByUserID,
 		); err != nil {

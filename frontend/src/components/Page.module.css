@@ -2,6 +2,18 @@
   min-height: var(--ant-title-height);
 }
 
+.named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  min-width: 0;
+}
+
+.note {
+  color: var(--ant-color-text-secondary);
+}
+
 /* What the page leads with continues its head. */
 .head:has(+ .band) {
   border-bottom: 0;

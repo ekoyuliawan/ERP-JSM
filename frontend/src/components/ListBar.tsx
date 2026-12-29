@@ -32,6 +32,11 @@ export interface ListQueue {
   onChange: (value: string) => void;
 }
 
+interface QueueTabsProps extends ListQueue {
+  /** Names the group for a screen reader. */
+  label: string;
+}
+
 interface ListBarProps {
   queue?: ListQueue | undefined;
   /** Stands where the queues do in a list that has none. */
@@ -63,32 +68,7 @@ export function ListBar({
   return (
     <ConfigProvider theme={listBarTheme}>
       <div className={styles.bar}>
-        {queue !== undefined && (
-          <Radio.Group
-            aria-label={text.queues}
-            className={styles.queues ?? ''}
-            value={queue.value}
-            onChange={({ target }) => {
-              queue.onChange(String(target.value));
-            }}
-          >
-            {queue.options.map(({ value, label, count, alert = false }) => (
-              <Radio.Button key={value} value={value}>
-                {label}
-                {count !== undefined && (
-                  <>
-                    {' '}
-                    <span
-                      className={`${styles.count ?? ''} ${alert && count > 0 ? (styles.alert ?? '') : ''}`}
-                    >
-                      {text.count(count)}
-                    </span>
-                  </>
-                )}
-              </Radio.Button>
-            ))}
-          </Radio.Group>
-        )}
+        {queue !== undefined && <QueueTabs label={text.queues} {...queue} />}
         {lead !== undefined && <div className={styles.lead}>{lead}</div>}
         <div className={styles.controls}>
           <PanelButton
@@ -124,7 +104,38 @@ export function ListBar({
   );
 }
 
-function ViewPanel({ columns, view }: Pick<ListBarProps, 'columns' | 'view'>) {
+/** The few views of a list, such as its queues, named over a line as tabs are. */
+export function QueueTabs({ label, value, options, onChange }: QueueTabsProps) {
+  return (
+    <Radio.Group
+      aria-label={label}
+      className={styles.queues ?? ''}
+      value={value}
+      onChange={({ target }) => {
+        onChange(String(target.value));
+      }}
+    >
+      {options.map(({ value: option, label: named, count, alert = false }) => (
+        <Radio.Button key={option} value={option}>
+          {named}
+          {count !== undefined && (
+            <>
+              {' '}
+              <span
+                className={`${styles.count ?? ''} ${alert && count > 0 ? (styles.alert ?? '') : ''}`}
+              >
+                {text.count(count)}
+              </span>
+            </>
+          )}
+        </Radio.Button>
+      ))}
+    </Radio.Group>
+  );
+}
+
+/** Which columns of a list are shown, and how close its rows stand. */
+export function ViewPanel({ columns, view }: Pick<ListBarProps, 'columns' | 'view'>) {
   return (
     <FilterPanel>
       <Form.Item label={text.columns}>

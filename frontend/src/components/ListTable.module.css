@@ -84,6 +84,14 @@
   padding-inline-end: var(--ant-page-padding);
 }
 
+/* As high as a line of text, so a row with actions is no higher than one without. */
+.scroller .table tbody td.actions :global(.ant-btn) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-weight: inherit;
+}
+
 /* Heavier than the words beside it, which is enough to find it by: purple is for what is pointed at. */
 .scroller .table tbody a {
   color: var(--ant-color-text);
@@ -92,6 +100,11 @@
 .scroller .table tbody a:hover {
   color: var(--ant-color-link);
   text-decoration: underline;
+}
+
+/* An action reads as a link; the other links of a row are its records. */
+.scroller .table tbody td.actions a {
+  color: var(--ant-color-link);
 }
 
 /* It stays in its place over the columns that scroll under it. */
@@ -107,9 +120,38 @@
   background: var(--ant-color-primary-bg);
 }
 
-.scroller .table tbody a:focus-visible {
+.scroller .table tbody a:focus-visible,
+.scroller .table tbody .opener:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
   outline-offset: var(--ant-line-width);
+}
+
+/* A link or button around a name cut short is as wide as its cell. */
+.scroller .table tbody a:has(> span) {
+  display: block;
+}
+
+/* A button that reads as the link of a row. */
+.scroller .table tbody .opener {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ant-color-text);
+  font: inherit;
+  font-weight: var(--ant-font-weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.scroller .table tbody .opener:hover {
+  color: var(--ant-color-link);
+  text-decoration: underline;
+}
+
+.scroller .table tbody tr.still {
+  cursor: auto;
 }
 
 /* antd widens what stands for the rows past the edges it gives a cell, which are others here. */

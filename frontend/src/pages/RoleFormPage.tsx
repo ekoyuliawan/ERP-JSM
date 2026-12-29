@@ -1,7 +1,9 @@
+import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 import { Link, getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Alert } from 'antd';
 import { useState } from 'react';
 
+import { ButtonLink } from '../components/ButtonLink';
 import { DeleteRoleDialog } from '../components/DeleteRoleDialog';
 import { Forbidden } from '../components/Forbidden';
 import { MoreActions } from '../components/MoreActions';
@@ -20,16 +22,58 @@ import { can } from '../lib/permissions';
 
 const text = messages.roles;
 const route = getRouteApi('/shell/settings/roles/$roleId');
+const newRoute = getRouteApi('/shell/settings/roles/new');
 const back = { to: '/settings/roles' } as const;
 
 export function NewRolePage() {
+  const { from } = newRoute.useSearch();
   return (
     <RequirePermission permission="role.create">
-      <Page title={text.newTitle} paper={false}>
-        <RoleForm />
-      </Page>
+      {from === undefined ? (
+        <Page title={text.newTitle} paper={false}>
+          <RoleForm />
+        </Page>
+      ) : (
+        <CopiedRole key={from} from={from} />
+      )}
     </RequirePermission>
   );
+}
+
+/** A new Role that starts with the Permissions of the Role `from`. */
+function CopiedRole({ from }: { from: string }) {
+  const query = useRole(from);
+  const failure = useLoadFailure(query);
+  // Taken once: what another User does to the Role afterwards leaves the new one as it is typed.
+  const [copied, setCopied] = useState<RoleDetail['permissions']>();
+  if (copied === undefined && query.data !== undefined && !query.isFetching && !query.isError) {
+    // Administrator holds what no other Role may, so there is nothing to copy from it.
+    setCopied(query.data.is_system ? [] : query.data.permissions);
+  }
+  if (copied !== undefined) {
+    return (
+      <Page title={text.newTitle} paper={false}>
+        <RoleForm copied={copied} />
+      </Page>
+    );
+  }
+  if (query.error instanceof PermissionDeniedError) {
+    return <Forbidden />;
+  }
+  const gone = query.error instanceof NotFoundError;
+  if (gone || failure !== null) {
+    return (
+      <Unavailable
+        title={text.newTitle}
+        framed
+        message={gone ? text.notFound : text.loadFailed}
+        retry={gone ? [] : [query]}
+        back={back}
+        backLabel={text.backToList}
+      />
+    );
+  }
+  return <Loading title={text.newTitle} framed />;
 }
 
 export function EditRolePage() {
@@ -73,6 +117,7 @@ function RoleContent({ id }: { id: string }) {
     <RoleEditor
       role={query.data}
       editable={can(me.data, 'role.update')}
+      copyable={can(me.data, 'role.create')}
       reloading={query.isFetching}
       refetch={async () => (await query.refetch()).isSuccess}
     />
@@ -95,12 +140,13 @@ function AdministratorRole() {
 interface RoleEditorProps {
   role: RoleDetail;
   editable: boolean;
+  copyable: boolean;
   reloading: boolean;
   /** Whether the Role was loaded again. */
   refetch: () => Promise<boolean>;
 }
 
-function RoleEditor({ role, editable, reloading, refetch }: RoleEditorProps) {
+function RoleEditor({ role, editable, copyable, reloading, refetch }: RoleEditorProps) {
   const navigate = useNavigate();
   const forgetRole = useForgetRole();
   const [deleting, setDeleting] = useState(false);
@@ -125,20 +171,32 @@ function RoleEditor({ role, editable, reloading, refetch }: RoleEditorProps) {
     <Page
       title={title}
       paper={false}
+      note={text.usedBy(role.user_count)}
       actions={
-        <MoreActions
-          label={text.moreActions}
-          actions={[
-            {
-              key: 'delete',
-              label: text.delete,
-              danger: true,
-              onSelect: () => {
-                setDeleting(true);
+        <>
+          {copyable && (
+            <ButtonLink
+              to="/settings/roles/new"
+              search={{ from: role.id }}
+              icon={<CopyIcon aria-hidden />}
+            >
+              {text.copy}
+            </ButtonLink>
+          )}
+          <MoreActions
+            label={text.moreActions}
+            actions={[
+              {
+                key: 'delete',
+                label: text.delete,
+                danger: true,
+                onSelect: () => {
+                  setDeleting(true);
+                },
               },
-            },
-          ]}
-        />
+            ]}
+          />
+        </>
       }
     >
       <RoleForm key={reloads} role={role} reloading={reloading} onReload={() => void reload()}>
