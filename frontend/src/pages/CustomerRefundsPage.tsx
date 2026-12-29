@@ -40,13 +40,25 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
   longCode: true,
   fetchList: fetchCustomerRefunds,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
-    dateColumn('date', text.dateLabel, (refund) => refund.document_date),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+      always: true,
+      sortKey: 'customer',
+    }),
+    dateColumn('date', text.dateColumnLabel, (refund) => refund.document_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
       yields: 1,
     }),
   ],
-  amounts: [amountColumn('amount', text.amountLabel, (refund) => refund.amount)],
+  amounts: [
+    amountColumn('amount', text.amountLabel, (refund) => refund.amount, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
+  ],
   dateRanges: [
     {
       ...customerRefundDateRange,
@@ -56,6 +68,7 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
     },
   ],
   useRefFilters,
+  worklist: { posted: text.posted, submittedOnly: true, totalKey: 'amount' },
 };
 
 export function CustomerRefundsPage() {

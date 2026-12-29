@@ -417,26 +417,14 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListOpeningReceivablesRow, error) {
-			rows, err := s.q.WithTx(tx).ListOpeningReceivables(ctx, store.ListOpeningReceivablesParams{
-				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
-				PageOffset: page.Offset(),
-				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-			if err != nil {
-				return nil, fmt.Errorf("list opening receivables: %w", err)
-			}
-			return rows, nil
+	rows, summary, err := readList(ctx, s, "opening receivables",
+		(*store.Queries).ListOpeningReceivables, store.ListOpeningReceivablesParams{
+			Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
+			PageOffset: page.Offset(),
+			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (store.SummarizeOpeningReceivablesRow, error) {
-			summary, err := s.q.WithTx(tx).SummarizeOpeningReceivables(ctx, match)
-			if err != nil {
-				return summary, fmt.Errorf("summarize opening receivables: %w", err)
-			}
-			return summary, nil
-		},
+		(*store.Queries).SummarizeOpeningReceivables, match,
 	)
 	if err != nil {
 		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)

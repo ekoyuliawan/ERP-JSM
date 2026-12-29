@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { CustomerDeposit, Settlement } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, signedInAs } from '../test/auth';
+import { noHandoverSummary } from '../test/fixtures';
 import { customerDeposit } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -87,7 +88,7 @@ describe('Cetak Faktur Uang Muka', () => {
   it('uang muka yang diposting menawarkan Buat Tanda Terima', async () => {
     server.use(
       http.get('/api/v1/invoice-handovers', ({ response }) =>
-        response(200).json({ items: [], total: 0 }),
+        response(200).json({ items: [], total: 0, summary: noHandoverSummary }),
       ),
     );
     open(posted, `/sales/deposits/${posted.id}`);

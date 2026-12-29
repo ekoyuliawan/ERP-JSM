@@ -51,6 +51,7 @@ export const handovers: Schemas['InvoiceHandoverPage'] = {
     },
   ],
   total: 1,
+  summary: { queues: { all: 12, awaiting: 3 }, counted: { count: 11, total: '6993943500' } },
 };
 
 export const handoverFormOptions: Schemas['InvoiceHandoverFormOptions'] = {

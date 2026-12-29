@@ -275,26 +275,14 @@ func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilt
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListCustomerRefundsRow, error) {
-			rows, err := s.q.WithTx(tx).ListCustomerRefunds(ctx, store.ListCustomerRefundsParams{
-				Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-			if err != nil {
-				return nil, fmt.Errorf("list customer refunds: %w", err)
-			}
-			return rows, nil
+	rows, summary, err := readList(ctx, s, "customer refunds",
+		(*store.Queries).ListCustomerRefunds, store.ListCustomerRefundsParams{
+			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (store.SummarizeCustomerRefundsRow, error) {
-			summary, err := s.q.WithTx(tx).SummarizeCustomerRefunds(ctx, match)
-			if err != nil {
-				return summary, fmt.Errorf("summarize customer refunds: %w", err)
-			}
-			return summary, nil
-		},
+		(*store.Queries).SummarizeCustomerRefunds, match,
 	)
 	if err != nil {
 		return CustomerRefundPage{}, fmt.Errorf("read customer refund page: %w", err)

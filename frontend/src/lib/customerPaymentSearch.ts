@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+  submittedQueues,
+} from './documentSearch';
 
 const optionalId = z
   .union([z.uuid(), z.literal('')])
@@ -12,6 +18,7 @@ export const customerPaymentSearchSchema = documentSearchSchema({
   cash_account_id: optionalId,
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'customer', 'date', 'total'], submittedQueues),
 });
 
 export type CustomerPaymentSearch = z.infer<typeof customerPaymentSearchSchema>;
@@ -24,6 +31,9 @@ export const customerPaymentSearchDefaults: CustomerPaymentSearch = {
   cash_account_id: '',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 /** The Faktur Penjualan or Uang Muka Pelanggan a new Penerimaan is opened from, if any. */

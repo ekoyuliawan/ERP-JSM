@@ -17,13 +17,22 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
   idPrefix: 'manual-journal',
   fetchList: fetchManualJournals,
   columns: [
-    dateColumn('date', text.dateLabel, (journal) => journal.journal_date),
+    dateColumn('date', text.dateLabel, (journal) => journal.journal_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     nameColumn('description', text.descriptionLabel, (journal) => journal.description),
   ],
   amounts: [
-    amountColumn('debit', text.totalDebitLabel, (journal) => journal.total_debit),
+    amountColumn('debit', text.totalDebitLabel, (journal) => journal.total_debit, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
     amountColumn('credit', text.totalCreditLabel, (journal) => journal.total_credit, {}),
   ],
+  // It adds nothing up at its foot (#530).
+  worklist: { submittedOnly: true },
   dateRanges: [
     {
       ...manualJournalDateRange,

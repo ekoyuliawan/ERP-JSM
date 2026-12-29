@@ -17,7 +17,11 @@ import {
   statusAndTextSearchSchema,
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
-import { cashMovementSearchDefaults, cashMovementSearchSchema } from './lib/cashMovementSearch';
+import {
+  cashMovementSearchDefaults,
+  cashMovementSearchSchema,
+  cashTransferSearchSchema,
+} from './lib/cashMovementSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import {
   openingReceivableSearchDefaults,
@@ -713,7 +717,7 @@ const editCashReceiptRoute = createRoute({
 const cashTransfersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/transfers',
-  validateSearch: cashMovementSearchSchema,
+  validateSearch: cashTransferSearchSchema,
   search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
   component: CashTransfersPage,
 });

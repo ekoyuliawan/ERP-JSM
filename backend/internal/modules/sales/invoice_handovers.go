@@ -480,26 +480,14 @@ func (s *service) InvoiceHandovers(ctx context.Context, filter InvoiceHandoverFi
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListInvoiceHandoversRow, error) {
-			rows, err := s.q.WithTx(tx).ListInvoiceHandovers(ctx, store.ListInvoiceHandoversParams{
-				Status: match.Status, CustomerID: match.CustomerID, SalesInvoiceID: match.SalesInvoiceID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-			if err != nil {
-				return nil, fmt.Errorf("list invoice handovers: %w", err)
-			}
-			return rows, nil
+	rows, summary, err := readList(ctx, s, "invoice handovers",
+		(*store.Queries).ListInvoiceHandovers, store.ListInvoiceHandoversParams{
+			Status: match.Status, CustomerID: match.CustomerID, SalesInvoiceID: match.SalesInvoiceID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (store.SummarizeInvoiceHandoversRow, error) {
-			summary, err := s.q.WithTx(tx).SummarizeInvoiceHandovers(ctx, match)
-			if err != nil {
-				return summary, fmt.Errorf("summarize invoice handovers: %w", err)
-			}
-			return summary, nil
-		},
+		(*store.Queries).SummarizeInvoiceHandovers, match,
 	)
 	if err != nil {
 		return InvoiceHandoverPage{}, fmt.Errorf("read invoice handover page: %w", err)

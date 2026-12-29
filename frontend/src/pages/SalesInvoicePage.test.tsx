@@ -21,6 +21,7 @@ import {
   reimb,
   revenue,
   noListSummary,
+  noHandoverSummary,
 } from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -662,7 +663,7 @@ describe('Tanda Terima di Faktur Penjualan', () => {
         response(200).json(posted),
       ),
       http.get('/api/v1/invoice-handovers', ({ response }) =>
-        response(200).json({ items, total: items.length }),
+        response(200).json({ items, total: items.length, summary: noHandoverSummary }),
       ),
     );
     renderApp(`/sales/invoices/${invoiceId}`);

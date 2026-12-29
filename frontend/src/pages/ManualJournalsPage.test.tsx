@@ -6,7 +6,7 @@ import type { ManualJournalSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, manualJournalReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr } from '../test/fixtures';
+import { idr, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -44,7 +44,7 @@ function serveList(items: ManualJournalSummary[], total = items.length) {
   const queries: URLSearchParams[] = [];
   const handler = http.get('/api/v1/manual-journals', ({ request, response }) => {
     queries.push(new URL(request.url).searchParams);
-    return response(200).json({ items, total });
+    return response(200).json({ items, total, summary: noListSummary });
   });
   return { handler, queries };
 }

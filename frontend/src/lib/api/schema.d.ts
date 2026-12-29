@@ -3863,6 +3863,7 @@ export interface components {
       currency: components['schemas']['Currency'];
     };
     InvoiceHandoverPage: {
+      summary: components['schemas']['InvoiceHandoverListSummary'];
       items: components['schemas']['InvoiceHandoverSummary'][];
       total: number;
     };
@@ -5939,8 +5940,11 @@ export interface components {
       total: components['schemas']['Decimal4'];
       /** @description Jumlah faktur lama di dokumen */
       line_count: number;
+      /** @description Hari lewat jatuh tempo faktur lama terlama yang masih bersisa; hanya ada bila POSTED dan sudah lewat */
+      days_overdue?: number;
     };
     OpeningReceivablePage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['OpeningReceivableSummary'][];
       /** @description Jumlah seluruh Saldo Awal Piutang yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6060,7 +6064,7 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     /**
-     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Pembayaran Vendor dan Saldo Awal Utang hanya punya `SUBMITTED`; yang lain ditolak (422)
+     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
      * @enum {string}
      */
     DocumentQueue: 'OPEN' | 'OVERDUE' | 'SUBMITTED' | 'NO_TAX_INVOICE';
@@ -6079,6 +6083,19 @@ export interface components {
         count: number;
         total: components['schemas']['Decimal4'];
         outstanding: components['schemas']['Decimal4'];
+      };
+    };
+    /** @description Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian */
+    InvoiceHandoverListSummary: {
+      /** @description Jumlah Tanda Terima tiap antrean, antrean mana pun yang sedang dipilih */
+      queues: {
+        all: number;
+        awaiting: number;
+      };
+      /** @description Tanda Terima di antrean yang dipilih yang tidak Dibatalkan */
+      counted: {
+        count: number;
+        total: components['schemas']['Decimal4'];
       };
     };
     /**
@@ -6239,6 +6256,7 @@ export interface components {
       total_settled: components['schemas']['Decimal4'];
     };
     CustomerPaymentPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CustomerPaymentSummary'][];
       /** @description Jumlah seluruh Penerimaan Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6321,6 +6339,7 @@ export interface components {
       amount: components['schemas']['Decimal4'];
     };
     CustomerRefundPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CustomerRefundSummary'][];
       /** @description Jumlah seluruh Pengembalian Dana Pelanggan yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6482,6 +6501,7 @@ export interface components {
       total: components['schemas']['Decimal4'];
     };
     CreditNotePage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CreditNoteSummary'][];
       /** @description Jumlah seluruh Nota Kredit yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6660,6 +6680,7 @@ export interface components {
       net_total: components['schemas']['Decimal4'];
     };
     CashDisbursementPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CashDisbursementSummary'][];
       /** @description Jumlah seluruh Kas Keluar yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6919,6 +6940,7 @@ export interface components {
       totals: components['schemas']['UnreceivedWithholdingCertificateAging'];
     };
     CashReceiptPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CashReceiptSummary'][];
       /** @description Jumlah seluruh Kas Masuk yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -7017,6 +7039,7 @@ export interface components {
       amount: components['schemas']['Decimal4'];
     };
     CashTransferPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['CashTransferSummary'][];
       /** @description Jumlah seluruh Transfer Kas/Bank yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -7427,6 +7450,7 @@ export interface components {
       memo?: string;
     };
     ManualJournalPage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['ManualJournalSummary'][];
       /** @description Jumlah seluruh Jurnal Umum yang cocok dengan filter, di semua halaman */
       total: number;
@@ -7920,9 +7944,9 @@ export interface components {
     InvoiceHandoverId: string;
     /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
     SettlementStatusFilter: components['schemas']['SettlementStatus'];
-    /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+    /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
     DocumentSearch: string;
-    /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+    /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
     DocumentSort: string;
     /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
     DocumentQueueFilter: components['schemas']['DocumentQueue'];
@@ -8970,8 +8994,6 @@ export interface operations {
         page?: components['parameters']['Page'];
         /** @description Jumlah item per halaman (default 50, maksimum 200). Di luar batas ditolak 422. */
         page_size?: components['parameters']['PageSize'];
-        /** @description Hanya yang nomornya memuat teks ini */
-        number?: string;
         status?: components['schemas']['InvoiceHandoverStatus'];
         customer_id?: string;
         /** @description Hanya yang memuat Faktur Penjualan ini, termasuk yang Dibatalkan */
@@ -8980,6 +9002,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal penyerahan paling akhir */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Antrean: `AWAITING` hanya yang Menunggu diterima. Nilai lain ditolak (422) */
+        queue?: string;
       };
       header?: never;
       path?: never;
@@ -9911,9 +9939,9 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -10280,9 +10308,9 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -10674,9 +10702,9 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -11068,9 +11096,9 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -11427,6 +11455,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -11727,9 +11761,9 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -12037,6 +12071,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -12391,9 +12431,9 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
-        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya. Selama mencari, rentang tanggal diabaikan */
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
         search?: components['parameters']['DocumentSearch'];
-        /** @description Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
@@ -12751,6 +12791,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -13075,6 +13121,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -13729,6 +13781,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -14053,6 +14111,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -14377,6 +14441,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -14820,6 +14890,12 @@ export interface operations {
         date_from?: string;
         /** @description Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
         date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;

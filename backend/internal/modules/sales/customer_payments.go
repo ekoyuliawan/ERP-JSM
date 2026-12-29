@@ -484,26 +484,14 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListCustomerPaymentsRow, error) {
-			rows, err := s.q.WithTx(tx).ListCustomerPayments(ctx, store.ListCustomerPaymentsParams{
-				Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-			if err != nil {
-				return nil, fmt.Errorf("list customer payments: %w", err)
-			}
-			return rows, nil
+	rows, summary, err := readList(ctx, s, "customer payments",
+		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
+			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (store.SummarizeCustomerPaymentsRow, error) {
-			summary, err := s.q.WithTx(tx).SummarizeCustomerPayments(ctx, match)
-			if err != nil {
-				return summary, fmt.Errorf("summarize customer payments: %w", err)
-			}
-			return summary, nil
-		},
+		(*store.Queries).SummarizeCustomerPayments, match,
 	)
 	if err != nil {
 		return CustomerPaymentPage{}, fmt.Errorf("read customer payment page: %w", err)

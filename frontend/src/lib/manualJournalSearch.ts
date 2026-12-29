@@ -1,10 +1,17 @@
 import type { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+  submittedQueues,
+} from './documentSearch';
 
 export const manualJournalSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'date', 'total'], submittedQueues),
 });
 
 export type ManualJournalSearch = z.infer<typeof manualJournalSearchSchema>;
@@ -15,6 +22,9 @@ export const manualJournalSearchDefaults: ManualJournalSearch = {
   status: 'all',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 export const manualJournalDateRange: DateRange<ManualJournalSearch> = {

@@ -243,6 +243,7 @@ export type InvoiceHandoverEnclosure = components['schemas']['InvoiceHandoverEnc
 export type InvoiceHandoverInvoice = components['schemas']['InvoiceHandoverInvoice'];
 export type InvoiceHandoverSummary = components['schemas']['InvoiceHandoverSummary'];
 export type InvoiceHandoverPage = components['schemas']['InvoiceHandoverPage'];
+export type InvoiceHandoverListSummary = components['schemas']['InvoiceHandoverListSummary'];
 export type InvoiceHandoverFormOptions = components['schemas']['InvoiceHandoverFormOptions'];
 export type CreateInvoiceHandoverRequest = components['schemas']['CreateInvoiceHandoverRequest'];
 

@@ -1,10 +1,16 @@
 import type { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+} from './documentSearch';
 
 export const openingReceivableSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'date', 'total', 'due_date'], ['', 'OPEN', 'OVERDUE', 'SUBMITTED']),
 });
 
 export type OpeningReceivableSearch = z.infer<typeof openingReceivableSearchSchema>;
@@ -15,6 +21,9 @@ export const openingReceivableSearchDefaults: OpeningReceivableSearch = {
   status: 'all',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 export const openingReceivableDateRange: DateRange<OpeningReceivableSearch> = {

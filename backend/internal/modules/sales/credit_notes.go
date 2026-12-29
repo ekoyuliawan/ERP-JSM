@@ -511,26 +511,14 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 		match.Queue = string(*filter.Queue)
 	}
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	rows, summary, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListCreditNotesRow, error) {
-			rows, err := s.q.WithTx(tx).ListCreditNotes(ctx, store.ListCreditNotesParams{
-				CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
-				SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue,
-				Sort: filter.Sort, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-			if err != nil {
-				return nil, fmt.Errorf("list credit notes: %w", err)
-			}
-			return rows, nil
+	rows, summary, err := readList(ctx, s, "credit notes",
+		(*store.Queries).ListCreditNotes, store.ListCreditNotesParams{
+			CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
+			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue,
+			Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (store.SummarizeCreditNotesRow, error) {
-			summary, err := s.q.WithTx(tx).SummarizeCreditNotes(ctx, match)
-			if err != nil {
-				return summary, fmt.Errorf("summarize credit notes: %w", err)
-			}
-			return summary, nil
-		},
+		(*store.Queries).SummarizeCreditNotes, match,
 	)
 	if err != nil {
 		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)

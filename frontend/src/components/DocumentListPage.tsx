@@ -106,8 +106,8 @@ export interface DocumentListDeclaration<
    * holds `listOrderFilters`, and its columns name what each sorts by.
    */
   worklist?: {
-    /** Says how many posted documents the sums are of. */
-    posted: (count: number) => string;
+    /** Says how many posted documents the sums are of; a list without it adds nothing up. */
+    posted?: (count: number) => string;
     /** Its documents are not owed, so its only queue is Menunggu Posting. */
     submittedOnly?: true;
     /** The column the Total stands under; `total` when not said. */
@@ -421,7 +421,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       }
       sort={sort}
       sums={
-        worklist === undefined || summary === undefined
+        worklist?.posted === undefined || summary === undefined
           ? undefined
           : {
               counted: worklist.posted(summary.posted.count),

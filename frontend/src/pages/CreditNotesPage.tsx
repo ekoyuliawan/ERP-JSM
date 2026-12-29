@@ -33,13 +33,25 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
   idPrefix: 'credit-note',
   fetchList: fetchCreditNotes,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
-    dateColumn('date', text.dateLabel, (note) => note.document_date),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+      always: true,
+      sortKey: 'customer',
+    }),
+    dateColumn('date', text.dateLabel, (note) => note.document_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     nameColumn('invoice', text.invoiceLabel, ({ sales_invoice }) => sales_invoice.number, {
       width: 'reference',
     }),
   ],
-  amounts: [amountColumn('total', text.totalLabel, (note) => note.total)],
+  amounts: [
+    amountColumn('total', text.totalLabel, (note) => note.total, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
+  ],
   dateRanges: [
     {
       ...creditNoteDateRange,
@@ -49,6 +61,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
     },
   ],
   useRefFilters,
+  worklist: { posted: text.posted, submittedOnly: true },
 };
 
 export function CreditNotesPage() {
