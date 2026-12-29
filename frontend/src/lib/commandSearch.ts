@@ -190,13 +190,14 @@ function documentEntry(found: SearchDocument): Entry | undefined {
   };
 }
 
-function partyEntry(kind: PartyKind, found: SearchParty): Entry {
+function partyEntry(me: Me, kind: PartyKind, found: SearchParty): Entry {
+  const { update, record, list } = partyKinds[kind];
   return {
     key: `party:${found.id}`,
     icon: partyIcons[kind],
     label: found.name,
     detail: found.is_active ? found.code : `${found.code}, ${text.inactive}`,
-    to: partyKinds[kind].record(found.id),
+    to: can(me, update) ? record(found.id) : list(found.code),
   };
 }
 
@@ -243,7 +244,7 @@ function foundSections(me: Me, results: SearchResults, word: string): Section[] 
     entries: [
       ...results.parties
         .filter((party) => party.kind === kind)
-        .map((party) => partyEntry(kind, party)),
+        .map((party) => partyEntry(me, kind, party)),
       ...seeAll(results, word, kind),
     ],
   }));
@@ -314,21 +315,22 @@ export function typedSections(
   return sections.filter((section) => section.entries.length > 0);
 }
 
-/** The lists a User may go to when nothing was found. */
+/** The lists a User may go to when nothing was found: the ones most looked in first. */
 export function listsToTry(me: Me): Section[] {
-  const offered = [
-    { ...documentKinds.SALES_INVOICE, to: salesInvoices.routes.list },
-    { ...documentKinds.AP_BILL, to: apBills.routes.list },
-    partyKinds.CUSTOMER,
-    partyKinds.VENDOR,
-  ]
+  const invoices = { ...documentKinds.SALES_INVOICE, to: salesInvoices.routes.list };
+  const bills = { ...documentKinds.AP_BILL, to: apBills.routes.list };
+  const rest = Object.values(documentKinds)
+    .filter(({ label }) => label !== invoices.label && label !== bills.label)
+    .map((kind) => ({ ...kind, to: kind.list('') }));
+  const parties = Object.values(partyKinds).map((kind) => ({ ...kind, to: kind.list('') }));
+  const offered = [invoices, bills, ...parties, ...rest]
     .filter(({ read }) => can(me, read))
     .slice(0, offeredCreates);
   const entries = offered.map((kind) => ({
     key: `try:${kind.label}`,
     icon: ListMagnifyingGlassIcon,
     label: text.openList(kind.label),
-    to: 'record' in kind ? kind.list('') : kind.to,
+    to: kind.to,
     link: true,
   }));
   return entries.length === 0 ? [] : [{ id: 'try', title: text.tryThis, entries }];

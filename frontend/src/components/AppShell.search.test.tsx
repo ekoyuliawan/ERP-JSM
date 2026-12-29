@@ -297,6 +297,29 @@ function serveSearch(results: SearchResults, wait: Promise<void> = Promise.resol
 const invoiceOption = `INV/2026/04/0013 ${messages.salesInvoices.title}, ${sinar.name}, 12 Apr 2026 87.412.500,00`;
 const paymentOption = `DRAFT-0003 ${text.voided}, ${messages.customerPayments.title}, ${sinar.name}, 10 Apr 2026 1.000,00`;
 
+/** What the form of a new Faktur Penjualan asks for. */
+const invoiceForm = () => [
+  http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
+    response(200).json({
+      currency: idr,
+      customers: [
+        {
+          ...sinar,
+          billing_address: 'Jl. Sinar 1, Jakarta',
+          payment_term: net30,
+          withholds_pph23: false,
+        },
+      ],
+      items: [],
+      tax_codes: [],
+      cost_centers: [],
+    }),
+  ),
+  http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
+    response(200).json({ items: [] }),
+  ),
+];
+
 /** Types word in the search of a shell whose server answers with `handlers`. */
 async function searchFor(word: string, handlers: RequestHandler[], me = admin) {
   const app = await openShell('/', me);
@@ -439,28 +462,10 @@ describe('pencarian dokumen Ctrl K', () => {
   });
 
   it('membuka form baru dengan Pelanggan terisi dari Buat untuk Pelanggan ini', async () => {
-    const form = [
-      http.get('/api/v1/sales-invoices/form-options', ({ response }) =>
-        response(200).json({
-          currency: idr,
-          customers: [
-            {
-              ...sinar,
-              billing_address: 'Jl. Sinar 1, Jakarta',
-              payment_term: net30,
-              withholds_pph23: false,
-            },
-          ],
-          items: [],
-          tax_codes: [],
-          cost_centers: [],
-        }),
-      ),
-      http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
-        response(200).json({ items: [] }),
-      ),
-    ];
-    const { user, router } = await searchFor('sinar', [serveSearch(found).handler, ...form]);
+    const { user, router } = await searchFor('sinar', [
+      serveSearch(found).handler,
+      ...invoiceForm(),
+    ]);
     await documentsOffered();
 
     await user.click(
@@ -476,6 +481,56 @@ describe('pencarian dokumen Ctrl K', () => {
     await waitFor(() => {
       expect(screen.getByRole('main')).toHaveTextContent(sinar.name);
     });
+  });
+
+  it('memulai ulang form baru yang sudah terbuka untuk Pelanggan yang dipilih', async () => {
+    const { user, router } = await openShell('/');
+    server.use(serveSearch(found).handler, ...invoiceForm());
+    // The empty form first, as from "Buat Faktur Penjualan".
+    await pressSearch(user);
+    await user.click(screen.getByRole('option', { name: messages.salesInvoices.title }));
+    await screen.findByRole('combobox', { name: messages.salesInvoices.customerLabel });
+    expect(screen.getByRole('main')).not.toHaveTextContent(sinar.name);
+
+    await pressSearch(user);
+    await user.type(searchField(), 'sinar');
+    await documentsOffered();
+    await user.click(
+      within(screen.getByRole('group', { name: text.createForCustomer })).getByRole('option', {
+        name: messages.salesInvoices.title,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ customer_id: sinar.id });
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('main')).toHaveTextContent(sinar.name);
+    });
+  });
+
+  it('membuka daftarnya, bukan halaman ubahnya, bagi yang hanya boleh melihat Pelanggan', async () => {
+    const viewer = { ...admin, permissions: ['customer.read' as const] };
+    const { user, router } = await searchFor('sinar', [serveSearch(found).handler], viewer);
+
+    await user.click(
+      await within(screen.getByRole('listbox')).findByRole('option', { name: /SINAR/ }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/sales/customers');
+    });
+    expect(router.state.location.search).toMatchObject({ q: 'SINAR' });
+  });
+
+  it('hanya menyebut yang dicari untuk User itu, dengan daftar yang boleh dibukanya', async () => {
+    const cashier = { ...admin, permissions: ['cash_receipt.read' as const] };
+    await searchFor('zzz', [serveSearch(nothing).handler], cashier);
+
+    expect(
+      await screen.findByRole('option', { name: text.openList(messages.cashReceipts.title) }),
+    ).toBeVisible();
+    expect(screen.getByText('Nomor, nama, dan jumlah dokumen juga sudah dicari.')).toBeVisible();
   });
 });
 
@@ -513,6 +568,24 @@ describe('Terakhir dibuka di Ctrl K', () => {
       expect(router.state.location.pathname).toBe('/login');
     });
     expect(Object.keys(window.localStorage)).not.toContain(`erp-jsm.recent.${admin.id}`);
+  });
+
+  it('dihapus saat keluar walau Session-nya sudah berakhir', async () => {
+    server.use(
+      report(),
+      http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 401 })),
+    );
+    const { user } = await openShell('/finance/profit-and-loss');
+    await waitFor(() => {
+      expect(Object.keys(window.localStorage)).toContain(`erp-jsm.recent.${admin.id}`);
+    });
+
+    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(await screen.findByRole('menuitem', { name: messages.auth.logout }));
+
+    await waitFor(() => {
+      expect(Object.keys(window.localStorage)).not.toContain(`erp-jsm.recent.${admin.id}`);
+    });
   });
 
   it('tidak menawarkan yang tidak boleh lagi dibuka User', async () => {

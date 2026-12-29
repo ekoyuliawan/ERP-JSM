@@ -521,8 +521,14 @@ export function NewVendorPaymentPage() {
     );
   return opened === false ? (
     <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={vendor_id ?? ''}
       form={
-        vendor_id === undefined ? vendorPaymentForm : openedFor(vendorPaymentForm, { vendor_id })
+        vendor_id === undefined
+          ? vendorPaymentForm
+          : openedFor(vendorPaymentForm, (options) =>
+              options.vendors.some(({ id }) => id === vendor_id) ? { vendor_id } : {},
+            )
       }
     />
   ) : (

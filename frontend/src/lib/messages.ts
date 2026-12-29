@@ -581,11 +581,18 @@ export const messages = {
     all: (count: number, label: string) => `Lihat semua ${String(count)} ${label}`,
     openList: (label: string) => `Buka daftar ${label}`,
     searching: 'Mencari dokumen…',
-    failed: 'Dokumen, Pelanggan, dan Vendor gagal dicari.',
+    failed: 'Pencarian data gagal.',
     retry: 'Coba cari lagi',
     found: (count: number) => `${String(count)} dokumen dan nama ditemukan`,
     none: (query: string) => `Tidak ada yang cocok dengan “${query}”.`,
-    searched: 'Nomor, nama, dan jumlah dokumen serta Pelanggan dan Vendor juga sudah dicari.',
+    /** Says only what this User's search looked in. */
+    searched: (documents: boolean, parties: readonly string[]) => {
+      const named = parties.join(' dan ');
+      const what = documents
+        ? ['Nomor, nama, dan jumlah dokumen', named].filter((part) => part !== '').join(' serta ')
+        : named;
+      return `${what} juga sudah dicari.`;
+    },
     tooShort: 'Ketik sedikitnya 2 huruf untuk mencari dokumen.',
     tryThis: 'Coba ini',
     escape: 'Esc',

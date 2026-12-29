@@ -42,6 +42,7 @@ import {
   restoreTax,
   restoreTaxes,
   taxRulesOf,
+  termDueDate,
   withTypedTaxes,
   taxControl,
 } from '../lib/billForm';
@@ -406,7 +407,19 @@ export function NewAPBillPage() {
   const { vendor_id } = newRoute.useSearch();
   return (
     <DocumentFormPage
-      form={vendor_id === undefined ? apBillForm : openedFor(apBillForm, { vendor_id })}
+      // Opened again for another party, the form starts over.
+      key={vendor_id ?? ''}
+      form={
+        vendor_id === undefined
+          ? apBillForm
+          : openedFor(apBillForm, (options, empty) => {
+              const vendor = options.vendors.find(({ id }) => id === vendor_id);
+              // As choosing the Vendor by hand does: the Jatuh tempo follows their Termin.
+              return vendor === undefined
+                ? {}
+                : { vendor_id, due_date: termDueDate(vendor, empty.bill_date ?? '') ?? '' };
+            })
+      }
     />
   );
 }

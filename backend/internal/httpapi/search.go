@@ -20,7 +20,9 @@ import (
 const (
 	minSearchedRunes = 2
 	foundParties     = 5
-	foundDocuments   = 8
+	// The lists answer by code, so the one typed in full can stand far down: rank from this many.
+	rankedParties  = 500
+	foundDocuments = 8
 )
 
 // searched are the kinds of document Ctrl K finds, each under the Permission that reads it.
@@ -67,7 +69,7 @@ func (s *Server) Search(ctx context.Context, request gen.SearchRequestObject) (g
 }
 
 func (s *Server) searchParties(ctx context.Context, user core.User, word string, results *gen.SearchResults) error {
-	page := core.Page{Number: 1, Size: foundParties}
+	page := core.Page{Number: 1, Size: rankedParties}
 	var customers, vendors []gen.SearchParty
 	if user.Can("customer.read") {
 		found, err := s.sales.Customers(ctx, sales.CustomerFilter{Search: word}, page)

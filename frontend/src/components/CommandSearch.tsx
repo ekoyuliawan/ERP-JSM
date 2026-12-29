@@ -9,7 +9,7 @@ import { type Entry, listsToTry, startingSections, typedSections } from '../lib/
 import { messages } from '../lib/messages';
 import type { NavModule } from '../lib/navigation';
 import { readRecentlyOpened } from '../lib/recentlyOpened';
-import { canSearchDocuments } from '../lib/searchKinds';
+import { canSearchDocuments, searchedFor } from '../lib/searchKinds';
 import type { Destination } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import styles from './CommandSearch.module.css';
@@ -99,6 +99,7 @@ function Finder({
   const word = query.trim();
   const searchable = canSearchDocuments(me);
   const search = useDocumentSearch(word, searchable);
+  const lookedIn = searchedFor(me);
 
   let sections = word === '' ? startingSections(modules, recent) : [];
   if (word !== '') {
@@ -179,7 +180,7 @@ function Finder({
             <div className={styles.note}>
               {word.length < fewestSearched
                 ? searchable && text.tooShort
-                : searchable && text.searched}
+                : searchable && text.searched(lookedIn.documents, lookedIn.parties)}
             </div>
           </div>
         )}

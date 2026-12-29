@@ -191,6 +191,14 @@ func TestSearchMarksAVoidedDocumentAndCapsPartiesAtFive(t *testing.T) {
 	if want := "CUSTOMER=6 SALES_INVOICE=1"; got.countsText() != want {
 		t.Errorf("counts = %s, want %s", got.countsText(), want)
 	}
+
+	// The one whose name is typed in full comes first, however late its code.
+	body := customerBody("ZZ-TOKO")
+	body["name"], body["npwp"], body["nitku"] = "Toko", nil, nil
+	createCustomer(t, w.srv.URL, w.admin, body)
+	if got, want := w.search(t, w.admin, "toko").partiesText(), "CUSTOMER ZZ-TOKO, "; !strings.HasPrefix(got, want) {
+		t.Errorf("parties = %s, want them to begin %q", got, want)
+	}
 }
 
 func TestSearchAnswersNothingButEmptyListsAndRefusesAWordOfOneLetter(t *testing.T) {

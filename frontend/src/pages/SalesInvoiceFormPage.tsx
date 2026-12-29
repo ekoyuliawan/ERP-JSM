@@ -411,8 +411,14 @@ export function NewSalesInvoicePage() {
   const { copy_of, customer_id } = newRoute.useSearch();
   return copy_of === undefined ? (
     <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={customer_id ?? ''}
       form={
-        customer_id === undefined ? salesInvoiceForm : openedFor(salesInvoiceForm, { customer_id })
+        customer_id === undefined
+          ? salesInvoiceForm
+          : openedFor(salesInvoiceForm, (options) =>
+              options.customers.some(({ id }) => id === customer_id) ? { customer_id } : {},
+            )
       }
     />
   ) : (

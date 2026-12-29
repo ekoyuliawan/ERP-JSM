@@ -638,10 +638,14 @@ export function NewCustomerPaymentPage() {
   const billId = sales_invoice_id ?? customer_deposit_id;
   return billId === undefined ? (
     <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={customer_id ?? ''}
       form={
         customer_id === undefined
           ? customerPaymentForm
-          : openedFor(customerPaymentForm, { customer_id })
+          : openedFor(customerPaymentForm, (options) =>
+              options.customers.some(({ id }) => id === customer_id) ? { customer_id } : {},
+            )
       }
     />
   ) : (

@@ -85,6 +85,8 @@ export interface KindOfParty {
   group: string;
   createTitle: string;
   read: Permission;
+  /** What opening their record takes: without it they are found in their list. */
+  update: Permission;
   list: (word: string) => Destination;
   record: (id: string) => Destination;
   create: readonly CreateForParty[];
@@ -96,6 +98,7 @@ export const partyKinds: Record<PartyKind, KindOfParty> = {
     group: messages.search.customers,
     createTitle: messages.search.createForCustomer,
     read: 'customer.read',
+    update: 'customer.update',
     list: (word) => linkOptions({ to: '/sales/customers', search: { q: word } }),
     record: (id) => linkOptions({ to: '/sales/customers/$customerId', params: { customerId: id } }),
     create: [
@@ -116,6 +119,7 @@ export const partyKinds: Record<PartyKind, KindOfParty> = {
     group: messages.search.vendors,
     createTitle: messages.search.createForVendor,
     read: 'vendor.read',
+    update: 'vendor.update',
     list: (word) => linkOptions({ to: '/purchasing/vendors', search: { q: word } }),
     record: (id) => linkOptions({ to: '/purchasing/vendors/$vendorId', params: { vendorId: id } }),
     create: [
@@ -143,6 +147,16 @@ const readPermissions: readonly Permission[] = [
 /** Whether me may read anything the search finds beside pages; without that it is not asked. */
 export function canSearchDocuments(me: Me): boolean {
   return canAny(me, readPermissions);
+}
+
+/** What a search by me looks in, as the empty state says it. */
+export function searchedFor(me: Me): { documents: boolean; parties: string[] } {
+  return {
+    documents: Object.values(documentKinds).some(({ read }) => can(me, read)),
+    parties: Object.values(partyKinds)
+      .filter(({ read }) => can(me, read))
+      .map(({ label }) => label),
+  };
 }
 
 export function mayCreate(me: Me, kind: PartyKind): readonly CreateForParty[] {
