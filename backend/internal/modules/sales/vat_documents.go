@@ -32,8 +32,8 @@ func VATDocuments(pool *pgxpool.Pool) finance.VATSource {
 			if len(row.ReceivedDates) > 0 {
 				document.ReceivedDate = &row.ReceivedDates[0]
 			}
-			if len(row.VoidedReceipt) > 0 {
-				document.VoidedReceipt = &finance.VATVoidedReceipt{Date: row.VoidedReceipt[0], VoidDate: row.VoidedReceipt[1]}
+			if len(row.ReceiptVoidDates) > 0 {
+				document.ReceiptVoidDate = &row.ReceiptVoidDates[0]
 			}
 			documents = append(documents, document)
 		}

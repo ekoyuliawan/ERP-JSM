@@ -15474,8 +15474,8 @@ components:
           format: date
         receipt_voided:
           description: >
-            `void_date` adalah tanggal void Penerimaan Pelanggan pertama sebuah Uang Muka Pelanggan yang
-            masih `POSTED`, bukan void dokumennya
+            `void_date` adalah tanggal void Penerimaan Pelanggan yang menentukan masa sebuah Uang Muka
+            Pelanggan yang masih `POSTED`, bukan void dokumennya
           type: boolean
     VATSection:
       type: object

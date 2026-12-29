@@ -392,6 +392,46 @@ func TestVATReportListsTheUncountedUangMukaWhoseFirstReceiptWasVoidedAfterTheMas
 		listed(t, w, "2026-02")
 		listed(t, w, "2026-03")
 	})
+	t.Run("voided twice in a row: each month that had counted it lists it", func(t *testing.T) {
+		w, bank, deposit := scenario(t, "2026-04-05")
+		second := w.postedReceipt(t, bank, "2026-04-05", "1000000", depositReceipt(deposit, "1000000"))
+		customerPayments.mustVoid(t, w.srv.URL, w.admin, second.ID, second.Version, "2026-05-05", "Salah rekening")
+		w.postedReceipt(t, bank, "2026-05-05", "1000000", depositReceipt(deposit, "1000000"))
+
+		listed(t, w, "2026-03", gone(deposit))
+		listed(t, w, "2026-04", *deposit.Number+" 1320000 2026-05-05")
+		listed(t, w, "2026-05")
+	})
+	t.Run("a receipt of April taken while the March one stood never counted it", func(t *testing.T) {
+		w := newWorld(t)
+		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "12000000", &w.ppn))
+		w.postedReceipt(t, bank, "2026-03-12", "1000000", depositReceipt(deposit, "1000000"))
+		second := w.postedReceipt(t, bank, "2026-04-05", "1000000", depositReceipt(deposit, "1000000"))
+		customerPayments.mustVoid(t, w.srv.URL, w.admin, second.ID, second.Version, "2026-05-05", "Salah rekening")
+
+		listed(t, w, "2026-04")
+	})
+	t.Run("recorded again dated February: March still lists it", func(t *testing.T) {
+		w := newWorld(t)
+		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-02-10", "12000000", &w.ppn))
+		receipt := w.postedReceipt(t, bank, "2026-03-12", "1000000", depositReceipt(deposit, "1000000"))
+		customerPayments.mustVoid(t, w.srv.URL, w.admin, receipt.ID, receipt.Version, "2026-04-05", "Salah tanggal")
+		w.postedReceipt(t, bank, "2026-02-12", "1000000", depositReceipt(deposit, "1000000"))
+
+		wantSection(t, "february output", w.vatReportOf(t, "2026-02").Output, "11000000", "1320000", row(deposit))
+		listed(t, w, "2026-03", gone(deposit))
+	})
+	t.Run("a Faktur Pajak of April beside another receipt of March", func(t *testing.T) {
+		w, bank, deposit := scenario(t, "2026-04-05")
+		w.postedReceipt(t, bank, "2026-03-25", "1000000", depositReceipt(deposit, "1000000"))
+		if res := recordDepositTaxInvoice(t, w, w.admin, deposit.ID, taxInvoiceNumber, "2026-04-05"); res.status != http.StatusOK {
+			t.Fatalf("record: status %d body %s", res.status, res.body)
+		}
+
+		listed(t, w, "2026-03")
+	})
 	for name, c := range map[string]struct {
 		date           string
 		listedInMarch  bool
