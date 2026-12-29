@@ -84,6 +84,12 @@ describe('halaman login', () => {
     expect(screen.getByLabelText(messages.auth.passwordLabel)).toBeRequired();
   });
 
+  it('dibuka dengan fokus di isian Email', async () => {
+    renderApp('/login');
+
+    expect(await screen.findByLabelText(messages.auth.emailLabel)).toHaveFocus();
+  });
+
   it('menyebut siapa yang dihubungi bila lupa password', async () => {
     renderApp('/login');
 

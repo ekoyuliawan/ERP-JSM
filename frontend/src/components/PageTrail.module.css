@@ -12,7 +12,6 @@
 }
 
 .trail li + li::before {
-  margin-inline-start: var(--ant-margin-xs);
   color: var(--ant-color-text-secondary);
   content: '/' / '';
 }
