@@ -7,20 +7,25 @@
   font-size: var(--ant-grid-font-size);
 }
 
-/* The names of the columns stay in sight while the lines scroll under them. */
-.grid thead :is(th, td) {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  height: var(--ant-list-head-height);
+/* The names of the columns, and the heading of a second set of rows, look alike. */
+.grid thead :is(th, td),
+.grid .heading > * {
   padding: 0 var(--ant-grid-cell-padding);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
   background: var(--ant-color-info-bg);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);
-  line-height: var(--ant-head-line-height);
   text-align: start;
+}
+
+/* The names of the columns stay in sight while the lines scroll under them. */
+.grid thead :is(th, td) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--ant-list-head-height);
+  line-height: var(--ant-head-line-height);
 }
 
 /* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
@@ -263,16 +268,9 @@
   }
 }
 
-/* The heading of the second set of rows, and the columns it has nothing in. */
+/* A second set of rows: its heading, and the columns it has nothing in. */
 .grid .heading > * {
   height: var(--ant-grid-row-height);
-  padding: 0 var(--ant-grid-cell-padding);
-  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  background: var(--ant-color-info-bg);
-  color: var(--ant-color-text-secondary);
-  font-size: var(--ant-font-size-sm);
-  font-weight: var(--ant-font-weight-medium);
-  text-align: start;
 }
 
 .grid tbody tr[data-line] > td.dead {
