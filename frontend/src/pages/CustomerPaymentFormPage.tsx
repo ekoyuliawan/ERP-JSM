@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col } from 'antd';
 import { createContext, useContext, useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -14,7 +13,7 @@ import {
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
@@ -169,7 +168,7 @@ function DocumentHeader(props: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="name">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -185,8 +184,8 @@ function DocumentHeader(props: PartProps) {
               onLinesReplaced();
             }}
           />
-        </Col>
-        <Col span={12}>
+        </HeaderField>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -197,24 +196,25 @@ function DocumentHeader(props: PartProps) {
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <NumberInput
-              control={control}
-              idPrefix={idPrefix}
-              name="cash_received"
-              label={text.cashReceivedLabel}
-              id="customer-payment-cash-received"
-              required
-              width="100%"
-              format={(amount) => formatAmount(amount, currency.minor_unit)}
-            />
+            <HeaderField holds="amount">
+              <NumberInput
+                control={control}
+                idPrefix={idPrefix}
+                name="cash_received"
+                label={text.cashReceivedLabel}
+                id="customer-payment-cash-received"
+                required
+                width="100%"
+                format={(amount) => formatAmount(amount, currency.minor_unit)}
+              />
+            </HeaderField>
           }
-          notesSpan={6}
         />
       </HeaderFields>
       <LoadOpenInvoices {...props} />
@@ -384,6 +384,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.outstandingLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: OutstandingCell,
   },
   {
@@ -420,6 +421,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.remainingAfterLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: RemainingCell,
   },
 ];
@@ -534,8 +536,22 @@ const customerPaymentForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer, document.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'cash_received'],
+  // Tunai diterima below the Tunai of the lines, which the sums under them say.
+  standing: ({ cash_received, lines }) => ({
+    blocks: compareAmounts(cashDifference(cash_received, lines), '0') < 0,
+  }),
+  drawsCredit: (values) => ({
+    customerId: values.customer_id,
+    date: values.document_date,
+    used: creditUsedTotal(values.lines),
+  }),
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: CustomerLineWarnings, Total: DocumentTotal },
+  framed: {
+    columns: lineColumns,
+    namesOnce: true,
+    Note: CustomerLineWarnings,
+    Total: DocumentTotal,
+  },
   Totals: DocumentSummary,
 };
 

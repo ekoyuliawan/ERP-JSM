@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -15,8 +15,9 @@ import {
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
+import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { pricedLineColumns } from '../components/PricedLineColumns';
 import { ReadValue } from '../components/ReadValue';
@@ -109,7 +110,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
   );
   return (
     <HeaderFields>
-      <Col span={12}>
+      <HeaderField holds="name">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -124,8 +125,8 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
             form.setValue('deposits', [], { shouldDirty: true });
           }}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -134,27 +135,19 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           id="sales-invoice-date"
           required
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="read">
         <DueDateField id="sales-invoice-due-date" due={due} customer={customer} text={text} />
-      </Col>
-      <Col span={12}>
+      </HeaderField>
+      <HeaderField holds="number">
         <TextField
           control={control}
           idPrefix={idPrefix}
           name="customer_reference"
           label={text.customerReferenceLabel}
         />
-      </Col>
-      <Col span={12}>
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="notes"
-          label={text.notesLabel}
-          multiline
-        />
-      </Col>
+      </HeaderField>
+      <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>
   );
 }
@@ -227,7 +220,7 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
 }
 
 const lineColumns = pricedLineColumns<SalesInvoiceValues, LineCellProps>(text, {
-  first: { key: 'item', title: text.itemLabel, required: true, holds: 'name', Cell: ItemCell },
+  first: { key: 'item', title: text.itemLabel, required: true, Cell: ItemCell },
   afterQuantity: [
     {
       key: 'unit',
@@ -281,19 +274,25 @@ function previewOf(line: SalesInvoiceLineValues, catalog: Catalog, currency: Cur
   );
 }
 
+/** The three figures every invoice's Total is worked out from. */
+function taxFigures(totals: { subtotal: string; totalDpp: string; totalPpn: string }) {
+  return [
+    { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
+    { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
+    { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+  ];
+}
+
+/** Under the lines: what the deposits take off the Total, and what the Customer withholds. */
 function InvoiceTotals({ form, options, saved, currency }: PartProps) {
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
   const totals = usePreview(form.control, catalog, currency, saved);
+  const withholds = catalog.withholders.has(customerId);
   const rows = [
-    { id: 'sales-invoice-subtotal', label: text.subtotalLabel, amount: totals.subtotal },
-    { id: 'sales-invoice-total-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-    { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-    // With deposits the Total no longer is what is billed, so it takes a row of its own.
     ...(totals.deposits === undefined
       ? []
       : [
-          { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total },
           {
             id: 'sales-invoice-total-deposit',
             label: text.totalDepositLabel,
@@ -305,35 +304,27 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
             amount: totals.deposits.ppn,
           },
         ]),
+    ...(withholds ? [{ ...estimatedPph23Caption, amount: totals.estimatedPph23 }] : []),
   ];
-  const withholding = catalog.withholders.has(customerId)
-    ? [{ ...estimatedPph23Caption, amount: totals.estimatedPph23 }]
-    : [];
-  return (
-    <DocumentTotals rows={[...rows, ...withholding]} minorUnit={currency.minor_unit}>
-      {withholding.length > 0 && (
-        <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>
-      )}
-      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
+  return rows.length === 0 ? null : (
+    <DocumentTotals rows={rows} minorUnit={currency.minor_unit}>
+      {withholds && <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>}
     </DocumentTotals>
   );
 }
 
 /**
- * The invoice's Total in the bar, or its Tagihan bersih once it deducts a Uang Muka; the saved
- * invoice shows the server's own number.
+ * The invoice's Total in the bar with what it is worked out from, or its Tagihan bersih once it
+ * deducts a Uang Muka; the saved invoice shows the server's own number.
  */
 function InvoiceTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
+  const total = { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total };
   return totals.deposits === undefined ? (
-    <TotalFigure
-      id="sales-invoice-total"
-      label={text.totalLabel}
-      amount={totals.total}
-      minorUnit={currency.minor_unit}
-    />
+    <TotalFigure before={taxFigures(totals)} {...total} minorUnit={currency.minor_unit} />
   ) : (
     <TotalFigure
+      before={[...taxFigures(totals), total]}
       id="sales-invoice-net-total"
       label={text.netTotalLabel}
       amount={totals.netTotal}

@@ -1,5 +1,5 @@
 import { Form } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 import {
   type Control,
   Controller,
@@ -7,6 +7,9 @@ import {
   type FieldValues,
   type RefCallBack,
 } from 'react-hook-form';
+
+import { CopyAbove, InGrid } from '../lib/lineCells';
+import { withCommand } from '../lib/shortcuts';
 
 export interface BoundField<Name extends string> {
   name: Name;
@@ -29,6 +32,8 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   required?: boolean;
   /** What is said under the input beside its error. */
   extra?: ReactNode;
+  /** In a line grid: called once the field took what the cell above holds. */
+  onCopied?: ((value: string) => void) | undefined;
   children: (
     field: BoundField<Name>,
     describedBy: {
@@ -36,6 +41,8 @@ interface FormFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
       'aria-describedby'?: string;
       'aria-required'?: true;
     },
+    /** A cell of a line grid left wrong: it says so in a word, as its message shows on focus. */
+    isLeftWrong: boolean,
   ) => ReactNode;
 }
 
@@ -52,8 +59,12 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
   id,
   required = false,
   extra,
+  onCopied,
   children,
 }: FormFieldProps<Values, Name>) {
+  const inGrid = useContext(InGrid);
+  const copyAbove = useContext(CopyAbove);
+  const [isInUse, setInUse] = useState(false);
   const helpId = `${idPrefix}-${name.replaceAll('.', '-')}-help`;
   return (
     <Controller
@@ -62,6 +73,16 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
       render={({ field, fieldState }) => {
         const help = fieldState.error?.message;
         const value = typeof field.value === 'string' ? field.value : '';
+        const drawn = children(
+          { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
+          {
+            ...(help === undefined
+              ? { 'aria-invalid': false }
+              : { 'aria-invalid': true, 'aria-describedby': helpId }),
+            ...(required ? { 'aria-required': true as const } : {}),
+          },
+          inGrid && help !== undefined && !isInUse,
+        );
         return (
           <Form.Item
             {...(label === undefined ? {} : { label })}
@@ -71,14 +92,28 @@ export function FormField<Values extends FieldValues, Name extends FieldPath<Val
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
             extra={extra}
           >
-            {children(
-              { name, value, onChange: field.onChange, onBlur: field.onBlur, ref: field.ref },
-              {
-                ...(help === undefined
-                  ? { 'aria-invalid': false }
-                  : { 'aria-invalid': true, 'aria-describedby': helpId }),
-                ...(required ? { 'aria-required': true as const } : {}),
-              },
+            {inGrid ? (
+              <div
+                role="none"
+                onFocus={() => {
+                  setInUse(true);
+                }}
+                onBlur={() => {
+                  setInUse(false);
+                }}
+                onKeyDown={(event) => {
+                  if (withCommand(event) && event.key.toLowerCase() === 'd') {
+                    copyAbove(name, (copied) => {
+                      field.onChange(copied);
+                      onCopied?.(copied);
+                    });
+                  }
+                }}
+              >
+                {drawn}
+              </div>
+            ) : (
+              drawn
             )}
           </Form.Item>
         );

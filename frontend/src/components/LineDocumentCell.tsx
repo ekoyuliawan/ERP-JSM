@@ -1,6 +1,7 @@
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { messages } from '../lib/messages';
+import { gridList } from './DocumentFormFields';
 import { FormField } from './FormField';
 import { ReadValue } from './ReadValue';
 import { type SelectChoice, SelectInput } from './SelectInput';
@@ -46,7 +47,7 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
   const named = messages.documentForm.inLine(label, line);
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required>
-      {(field, describedBy) => {
+      {(field, describedBy, isLeftWrong) => {
         if (field.value === '') {
           return (
             <SelectInput
@@ -56,7 +57,8 @@ export function LineDocumentCell<Values extends FieldValues, Name extends FieldP
               placeholder={placeholder}
               style={{ width: '100%' }}
               popupMatchSelectWidth={false}
-              suffix={null}
+              suffix={gridList.suffix}
+              isWrong={isLeftWrong}
               showSearch={{ optionFilterProp: 'label' }}
               options={options().filter(({ value }) => !taken.has(value))}
               onChange={(value: string) => {

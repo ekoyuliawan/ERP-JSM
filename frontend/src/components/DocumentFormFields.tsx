@@ -1,9 +1,12 @@
-import { Form, Input, Typography } from 'antd';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { Form, Input } from 'antd';
 import { type ClipboardEvent, createContext, type ReactNode, useContext } from 'react';
 import { type Control, type FieldPath, type FieldValues, useWatch } from 'react-hook-form';
 
 import { useLastFound } from '../hooks/useLastFound';
 import { type Ref, refChoices } from '../lib/documentForm';
+import { fold, unfold } from '../lib/foldedText';
+import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { parseAmount } from '../lib/money';
 import { filterPopupWidth } from '../theme';
@@ -20,8 +23,22 @@ function nameOf(label: string, line: number | undefined): string {
 /** The refs the Draf behind the fields holds, by id; none on a new document not yet saved. */
 export const HeldRefs = createContext<Map<string, Ref>>(new Map());
 
-/** Whether the field stands in a line grid, where the column names it. */
-export const InGrid = createContext(false);
+/**
+ * What a list looks like in a line grid: the column names it and is narrower than its options, and
+ * the arrow says that the cell is one to choose in.
+ */
+export const gridList = {
+  popupMatchSelectWidth: filterPopupWidth,
+  suffix: <CaretDownIcon size={12} aria-hidden />,
+};
+
+/**
+ * What an empty field shows: its label, or in a cell that is wrong a word that says so. The cell's
+ * message is read once it is focused.
+ */
+function emptyText(isLeftWrong: boolean, own: string | undefined, label: string) {
+  return isLeftWrong ? messages.documentForm.wrongEmpty : (own ?? label);
+}
 
 interface DocumentFieldProps<Values extends FieldValues, Name extends FieldPath<Values>> {
   control: Control<Values>;
@@ -88,17 +105,18 @@ export function RefSelect<Values extends FieldValues, Name extends FieldPath<Val
       name={name}
       idPrefix={idPrefix}
       required={required}
+      onCopied={onChosen}
       {...(id === undefined ? {} : { id, label })}
     >
-      {(field, describedBy) => (
+      {(field, describedBy, isLeftWrong) => (
         <SelectInput
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
           placeholder={placeholder ?? label}
+          isWrong={isLeftWrong}
           style={{ width }}
-          // The column names it, and is too narrow for a mark beside the value.
-          {...(inGrid && { popupMatchSelectWidth: filterPopupWidth, suffix: null })}
+          {...(inGrid && gridList)}
           {...(inGrid &&
             shows !== undefined && {
               // Text, not an element: AntD reads the chosen one out, and would read its id instead.
@@ -153,14 +171,15 @@ export function ChoiceSelect<Values extends FieldValues, Name extends FieldPath<
       required={required}
       {...(id === undefined ? {} : { id, label })}
     >
-      {(field, describedBy) => (
+      {(field, describedBy, isLeftWrong) => (
         <SelectInput
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
           placeholder={label}
+          isWrong={isLeftWrong}
           style={{ width }}
-          {...(inGrid && { popupMatchSelectWidth: filterPopupWidth, suffix: null })}
+          {...(inGrid && gridList)}
           allowClear={clearable}
           options={[...options]}
           value={field.value === '' ? undefined : field.value}
@@ -208,14 +227,15 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
       name={name}
       idPrefix={idPrefix}
       required={required}
+      onCopied={onTyped}
       {...(id === undefined ? {} : { id, label })}
     >
-      {(field, describedBy) => (
+      {(field, describedBy, isLeftWrong) => (
         <Input
           ref={field.ref}
           {...(id === undefined ? {} : { id })}
           aria-label={nameOf(label, line)}
-          placeholder={placeholder ?? label}
+          placeholder={emptyText(isLeftWrong, placeholder, label)}
           // A line grid's column may cut it; this says it whole.
           {...(inGrid && { title: field.value })}
           style={{ width, textAlign: 'right' }}
@@ -290,7 +310,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
 interface ReadFieldProps {
   id: string;
   label: string;
-  /** What is said under the value, which describes it. */
+  /** What describes the value to a screen reader; on the screen, what stands beside it does. */
   note?: string | undefined;
   children: ReactNode;
 }
@@ -299,18 +319,7 @@ interface ReadFieldProps {
 export function ReadField({ id, label, note, children }: ReadFieldProps) {
   const noteId = `${id}-note`;
   return (
-    <Form.Item
-      label={label}
-      htmlFor={id}
-      // Typography breaks a name without spaces, which would otherwise widen the page.
-      {...(note !== undefined && {
-        extra: (
-          <Typography.Text id={noteId} type="secondary">
-            {note}
-          </Typography.Text>
-        ),
-      })}
-    >
+    <Form.Item label={label} htmlFor={id}>
       <ReadValue
         id={id}
         {...(styles.read !== undefined && { className: styles.read })}
@@ -318,6 +327,11 @@ export function ReadField({ id, label, note, children }: ReadFieldProps) {
       >
         {children}
       </ReadValue>
+      {note !== undefined && (
+        <span id={noteId} hidden>
+          {note}
+        </span>
+      )}
     </Form.Item>
   );
 }
@@ -335,11 +349,11 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
   const inGrid = useContext(InGrid);
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
-      {(field, describedBy) => (
+      {(field, describedBy, isLeftWrong) => (
         <DateInput
           ref={field.ref}
           aria-label={nameOf(label, line)}
-          placeholder={label}
+          placeholder={emptyText(isLeftWrong, undefined, label)}
           // The column names it, and is too narrow for a mark beside the value.
           {...(inGrid && { suffixIcon: null })}
           style={{ width }}
@@ -377,8 +391,8 @@ function joinLines(input: HTMLTextAreaElement): void {
 }
 
 /**
- * A line's own text, e.g. its memo or description. It turns to a further line instead of being
- * cut off, and is still one line of text: Enter goes on to the next isian.
+ * A line's own text, e.g. its memo or description: one line of text, cut short where its column
+ * ends until it is typed in. Enter goes on to the next isian.
  */
 export function LineText<Values extends FieldValues, Name extends FieldPath<Values>>({
   control,
@@ -391,12 +405,12 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
 }: DocumentFieldProps<Values, Name>) {
   return (
     <FormField control={control} name={name} idPrefix={idPrefix} required={required}>
-      {(field, describedBy) => (
+      {(field, describedBy, isLeftWrong) => (
         <Input.TextArea
           ref={field.ref}
           aria-label={nameOf(label, line)}
-          placeholder={label}
-          autoSize
+          placeholder={emptyText(isLeftWrong, undefined, label)}
+          title={field.value}
           rows={1}
           style={{ width }}
           // One the server holds with line breaks in it shows as one line too.
@@ -406,6 +420,10 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
           // reach the one on screen.
           onInput={(event) => {
             joinLines(event.currentTarget);
+            unfold(event.currentTarget);
+          }}
+          onFocus={(event) => {
+            unfold(event.currentTarget);
           }}
           onChange={field.onChange}
           // Also Shift+Enter, which the form leaves to a text of several lines.
@@ -414,7 +432,10 @@ export function LineText<Values extends FieldValues, Name extends FieldPath<Valu
               event.preventDefault();
             }
           }}
-          onBlur={field.onBlur}
+          onBlur={(event) => {
+            fold(event.currentTarget);
+            field.onBlur();
+          }}
           {...describedBy}
         />
       )}

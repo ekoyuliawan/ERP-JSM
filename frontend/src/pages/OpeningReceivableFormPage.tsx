@@ -75,7 +75,6 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     key: 'customer',
     title: text.customerLabel,
     required: true,
-    holds: 'name',
     Cell: CustomerCell,
   },
   openingNumberColumn<OpeningReceivableValues>('invoice_number', text.invoiceNumberLabel),

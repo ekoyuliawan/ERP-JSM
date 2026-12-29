@@ -1,0 +1,4 @@
+/* What is said under an isian stands off its edge, and nearer to it than to the isian below. */
+.form :global(.ant-form-item-additional) {
+  padding-top: var(--ant-padding-xxs);
+}

@@ -1,4 +1,3 @@
-import { Col, Typography } from 'antd';
 import { type Control, type FieldValues, useWatch } from 'react-hook-form';
 
 import type { Currency } from '../lib/api/client';
@@ -6,9 +5,9 @@ import { linePath, openingControl } from '../lib/documentForm';
 import { formatAmount, parseAmount, sumAmounts } from '../lib/money';
 import { DateField, LineDate, LineText, NumberInput } from './DocumentFormFields';
 import { TotalFigure } from './DocumentTotals';
-import { HeaderFields } from './HeaderFields';
+import { HeaderField, HeaderFields, HeaderNote } from './HeaderFields';
 import type { LineColumn } from './LineGrid';
-import { TextField } from './TextField';
+import { NotesField } from './NotesField';
 
 /** The name of a field of the lines a form holds, so a column cannot bind to one that is not there. */
 type LineField<Values> = Values extends { lines: (infer Line)[] } ? keyof Line & string : never;
@@ -34,7 +33,7 @@ export function OpeningHeader<Values extends FieldValues>({
   return (
     <>
       <HeaderFields>
-        <Col span={6}>
+        <HeaderField>
           <DateField
             control={opening}
             idPrefix={idPrefix}
@@ -43,18 +42,10 @@ export function OpeningHeader<Values extends FieldValues>({
             id={`${idPrefix}-date`}
             required
           />
-        </Col>
-        <Col span={18}>
-          <TextField
-            control={opening}
-            idPrefix={idPrefix}
-            name="notes"
-            label={text.notesLabel}
-            multiline
-          />
-        </Col>
+        </HeaderField>
+        <NotesField control={opening} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
       </HeaderFields>
-      <Typography.Text type="secondary">{text.linesHelp}</Typography.Text>
+      <HeaderNote>{text.linesHelp}</HeaderNote>
     </>
   );
 }

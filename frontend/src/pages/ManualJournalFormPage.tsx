@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Tag } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { type AmountCellProps, amountLineColumns } from '../components/AmountLineColumns';
@@ -10,8 +9,8 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { BalanceFigures } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { TotalFigure } from '../components/DocumentTotals';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import type { LineColumn } from '../components/LineGrid';
 import { TextField } from '../components/TextField';
 import { manualJournalFormApi } from '../hooks/useManualJournals';
@@ -42,7 +41,7 @@ type PartProps = DocumentPartProps<ManualJournal, ManualJournalFormOptions, Manu
 function JournalHeader({ form, idPrefix }: PartProps) {
   return (
     <HeaderFields>
-      <Col span={6}>
+      <HeaderField>
         <DateField
           control={form.control}
           idPrefix={idPrefix}
@@ -51,25 +50,25 @@ function JournalHeader({ form, idPrefix }: PartProps) {
           id="manual-journal-date"
           required
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="name">
+        <TextField
+          control={form.control}
+          idPrefix={idPrefix}
+          name="description"
+          label={text.descriptionLabel}
+          multiline="folded"
+          required
+        />
+      </HeaderField>
+      <HeaderField holds="number">
         <TextField
           control={form.control}
           idPrefix={idPrefix}
           name="external_reference"
           label={text.referenceLabel}
         />
-      </Col>
-      <Col span={12}>
-        <TextField
-          control={form.control}
-          idPrefix={idPrefix}
-          name="description"
-          label={text.descriptionLabel}
-          multiline
-          required
-        />
-      </Col>
+      </HeaderField>
     </HeaderFields>
   );
 }
@@ -95,30 +94,30 @@ const columns: readonly LineColumn<AmountCellProps<ManualJournalValues>>[] = [
 /** Total Debit, total Kredit and their difference in the bar, recomputed as the User types. */
 function JournalTotals({ form, currency }: PartProps) {
   const lines = useWatch({ control: form.control, name: 'lines' });
-  const { debit, credit, difference, heavier } = lineTotals(lines);
+  const { debit, credit, difference } = lineTotals(lines);
   return (
-    <BalanceFigures
-      sides={[
+    <TotalFigure
+      before={[
         { id: 'manual-journal-total-debit', label: text.totalDebitLabel, amount: debit },
         { id: 'manual-journal-total-credit', label: text.totalCreditLabel, amount: credit },
       ]}
-      difference={{
-        id: 'manual-journal-difference',
-        label: text.differenceLabel,
-        amount: difference,
-      }}
-      status={
-        heavier !== null ? (
-          <Tag color="warning">{text.heavier(text.side[heavier])}</Tag>
-        ) : debit === '0' ? (
-          <Tag color="warning">{text.unbalanced}</Tag>
-        ) : (
-          <Tag color="success">{text.balanced}</Tag>
-        )
-      }
+      id="manual-journal-difference"
+      label={text.differenceLabel}
+      amount={difference}
       minorUnit={currency.minor_unit}
     />
   );
+}
+
+/** Whether the two sides come out equal, without which the journal cannot be submitted. */
+function balance({ lines }: ManualJournalValues) {
+  const { debit, heavier } = lineTotals(lines);
+  if (heavier !== null) {
+    return { said: text.heavier(text.side[heavier]), blocks: true };
+  }
+  return debit === '0'
+    ? { said: text.unbalanced, blocks: true }
+    : { said: text.balanced, blocks: false };
 }
 
 const manualJournalForm: DocumentFormDeclaration<
@@ -141,6 +140,7 @@ const manualJournalForm: DocumentFormDeclaration<
   emptyLine: () => emptyLine(),
   held: (journal) => journal.lines.flatMap((line) => [line.account, line.cost_center]),
   focusFirstEmpty: ['journal_date', 'description'],
+  standing: balance,
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

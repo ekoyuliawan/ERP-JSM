@@ -2,6 +2,7 @@
 // Components read these through `theme.useToken()`, style sheets through `var(--ant-…)`.
 import type { ConfigProviderProps, ThemeConfig } from 'antd';
 
+import fieldMessage from './components/FieldMessage.module.css';
 import invalidFocus from './components/InvalidFocus.module.css';
 import primaryButton from './components/PrimaryButton.module.css';
 
@@ -100,16 +101,32 @@ const shape = {
   aboutWidth: 420,
   // Not an AntD token: the column of a line's number in a line grid.
   lineNumberWidth: 44,
-  nameColumnWidth: 208,
+  // Not an AntD token: the least a line grid is wide, so its names keep a column on a narrow window.
+  lineGridMinWidth: 900,
+  // Not AntD tokens: the fields above a form's lines, each as wide as what it holds; how far a name
+  // may stretch; the height of the label over them; and the folded Catatan once it is open.
+  fieldNameWidth: 240,
+  fieldNameMaxWidth: 480,
+  fieldNumberWidth: 190,
+  fieldAmountWidth: 184,
+  fieldCodeWidth: 160,
+  fieldDateWidth: 148,
+  fieldReadWidth: 104,
+  fieldLabelHeight: 20,
+  notesWidth: 360,
+  // Not AntD tokens: the buttons at the end of a line.
+  lineButtonWidth: 28,
   // On a grid with many amounts, such as a Penerimaan's: an amount's column below 1200px, which
   // holds 11 digits and the sen, and the column of a deduction, which holds an amount under
   // 1.000.000.000 whole, and from 1440px one under 10.000.000.000.
   figureColumnWidth: 122,
-  tightDeductionColumnWidth: 106,
-  deductionColumnWidth: 121,
-  wideDeductionColumnWidth: 133,
+  tightDeductionColumnWidth: 110,
+  deductionColumnWidth: 124,
+  wideDeductionColumnWidth: 137,
   // Not AntD tokens: the column heads and the foot of a list, and the panels its buttons open.
   listHeadHeight: 32,
+  // Two lines of a column name fit in the head.
+  headLineHeight: 16,
   listFootHeight: 40,
   listPanelWidth: 300,
   // Not AntD tokens: how wide the filters of a list are, so they stand in one row.
@@ -132,7 +149,10 @@ export const windowQueries = {
 export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 
 const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
-  below1240 ? 4 : below1366 ? 6 : 8;
+  below1240 ? 6 : below1366 ? 8 : 10;
+
+/** A line of a grid, its rule included, as a row of a list. */
+const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 
 // Not AntD tokens: how tall a page's title and the bar at the foot of a form are, the gap between
 // the parts of a page, how wide the column beside a document's sheet is, how wide a name or
@@ -143,6 +163,8 @@ function sized({ short, below1240, below1366, from1680 }: WindowSize) {
   return {
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
+    stripHeight: short ? 36 : 44,
+    gridRowHeight: gridRowHeight(short),
     footHeight: short ? 52 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1366 ? 304 : from1680 ? 400 : 336,
@@ -151,10 +173,10 @@ function sized({ short, below1240, below1366, from1680 }: WindowSize) {
     lineNameWidth: below1240 ? 160 : 200,
     gridFontSize: below1366 ? '13px' : '14px',
     gridCellPadding: gridPadding({ below1240, below1366 }),
-    amountColumnWidth: below1366 ? 146 : 162,
+    amountColumnWidth: below1240 ? 148 : below1366 ? 152 : 166,
     dateColumnWidth: below1240 ? 132 : 160,
     quantityColumnWidth: below1366 ? 80 : 88,
-    codeColumnWidth: below1366 ? 84 : 92,
+    codeColumnWidth: below1240 ? 100 : below1366 ? 104 : 116,
     unitColumnWidth: below1366 ? 58 : 64,
   };
 }
@@ -305,7 +327,13 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
       },
       // The tags without a status colour, such as an inactive record's.
       Tag: { defaultBg: canvas, defaultColor: muted },
-      Form: { labelFontSize: 13, labelColor: muted },
+      Form: {
+        labelFontSize: 13,
+        labelColor: muted,
+        verticalLabelPadding: '0 0 4px',
+        // Room for a message of one line, nearer its own isian than the next (FieldMessage).
+        itemMarginBottom: 28,
+      },
       Card: { bodyPadding: 16, headerFontSize: 16 },
       Select: { ...field, optionSelectedBg: purpleWash, optionSelectedColor: ink },
       Input: field,
@@ -353,12 +381,13 @@ export const sheetLinesTheme: ThemeConfig = {
   components: { Table: { cellPaddingInlineSM: 4 } },
 };
 
-/** A line grid: its isian stand in cells, with nothing kept below them for a message. */
+/** A line grid: its isian stand in cells, as tall as the line, with nothing kept below them. */
 export function lineGridThemeAt(size: WindowSize): ThemeConfig {
   const padding = gridPadding(size);
   return {
     token: {
       controlPaddingHorizontal: padding,
+      controlHeight: gridRowHeight(size.short) - 1,
       ...(size.below1366 && { fontSize: text.fontSizeSM, lineHeight: text.lineHeightSM }),
     },
     components: {
@@ -443,6 +472,8 @@ export const appearance: ConfigProviderProps = {
   inputPassword: invalidFocusConfig,
   select: invalidFocusConfig,
   datePicker: invalidFocusConfig,
+  // How far a message stands from its isian is no token of AntD's.
+  form: { classNames: { root: fieldMessage.form ?? '' } },
   // A long title turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

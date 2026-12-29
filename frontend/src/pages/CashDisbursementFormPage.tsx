@@ -4,8 +4,8 @@ import { getRouteApi } from '@tanstack/react-router';
 import {
   CashMovementHeader,
   CashMovementNetTotal,
-  CashMovementNotPositive,
   cashMovementColumns,
+  cashMovementStanding,
 } from '../components/CashMovementFormParts';
 import {
   type DocumentFormDeclaration,
@@ -65,10 +65,6 @@ function NetTotal(props: PartProps) {
   return <CashMovementNetTotal {...props} text={text} positiveSide="DEBIT" />;
 }
 
-function NotPositive(props: PartProps) {
-  return <CashMovementNotPositive {...props} text={text} positiveSide="DEBIT" />;
-}
-
 const cashDisbursementForm: DocumentFormDeclaration<
   CashDisbursement,
   CashMovementFormOptions,
@@ -92,9 +88,9 @@ const cashDisbursementForm: DocumentFormDeclaration<
     ...current.lines.flatMap((line) => [line.account, line.cost_center]),
   ],
   focusFirstEmpty: ['cash_account_id', 'document_date'],
+  standing: (values) => cashMovementStanding(values, 'DEBIT', text),
   Header: DisbursementHeader,
   framed: { columns, Total: NetTotal },
-  Totals: NotPositive,
 };
 
 export function NewCashDisbursementPage() {

@@ -219,33 +219,6 @@ export function clippedText(page: Page) {
   });
 }
 
-/**
- * How much taller each row is than its text area, or than one isian where it has none: the room
- * of the line around it. More is something else making the row taller, such as a second isian
- * under a first.
- */
-export function rowSlack(rows: Locator) {
-  return rows.evaluateAll((all) =>
-    all.map((row) => {
-      const text = row.querySelector('textarea')?.getBoundingClientRect().height;
-      return row.getBoundingClientRect().height - (text ?? 36);
-    }),
-  );
-}
-
-/** The text areas of `rows` that hold more than they show. */
-export function cutTexts(rows: Locator) {
-  return rows
-    .locator('textarea')
-    .evaluateAll((all) =>
-      all
-        .filter(
-          (each) => each.scrollHeight > each.clientHeight || each.scrollWidth > each.clientWidth,
-        )
-        .map((each) => each.textContent),
-    );
-}
-
 /** Elements that still move: an animation that repeats or lasts, or a transition that lasts. */
 export function moving(page: Page) {
   return page.evaluate(() => {

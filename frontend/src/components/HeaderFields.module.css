@@ -1,0 +1,94 @@
+/* Under each isian its message has a line of its own, so that nothing below moves when it comes. */
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0 var(--ant-margin-sm);
+}
+
+.field {
+  flex: 0 0 var(--ant-field-date-width);
+  min-width: 0;
+}
+
+/* A date's name may be longer than the date. */
+.field[data-holds='date'] {
+  min-width: min-content;
+}
+
+.field[data-holds='date'] label {
+  white-space: nowrap;
+}
+
+.field[data-holds='name'] {
+  flex: 1 1 var(--ant-field-name-width);
+  max-width: var(--ant-field-name-max-width);
+}
+
+.field[data-holds='account'] {
+  flex: 0 1 var(--ant-field-name-width);
+}
+
+.field[data-holds='number'] {
+  flex-basis: var(--ant-field-number-width);
+}
+
+.field[data-holds='amount'] {
+  flex-basis: var(--ant-field-amount-width);
+}
+
+.field[data-holds='code'] {
+  flex-basis: var(--ant-field-code-width);
+}
+
+.field[data-holds='read'] {
+  flex-basis: var(--ant-field-read-width);
+}
+
+.note {
+  padding-bottom: var(--ant-padding-xs);
+  color: var(--ant-color-text-secondary);
+}
+
+.section {
+  margin-top: var(--ant-margin-xs);
+}
+
+/* A text of several lines keeps one, and opens over what is under it while it is typed in, so the
+   lines below stay where they are. A wrong one stays as it is: it would lie over its message. */
+.field :global(.ant-form-item-control-input):has(textarea) {
+  align-items: flex-start;
+  height: var(--ant-control-height);
+}
+
+.field input {
+  text-overflow: ellipsis;
+}
+
+.field textarea {
+  resize: none;
+}
+
+.field textarea:not(:focus),
+.field textarea[aria-invalid='true'] {
+  max-height: var(--ant-control-height);
+}
+
+.field textarea:not(:focus) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.field textarea:focus:not([aria-invalid='true']) {
+  position: relative;
+  z-index: 1;
+}
+
+/* Upright on a phone each takes the whole line. */
+@media (max-width: 575px) {
+  .field:nth-child(n) {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+}

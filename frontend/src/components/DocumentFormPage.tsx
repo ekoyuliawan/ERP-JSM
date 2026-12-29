@@ -1,9 +1,10 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Flex, Form, Typography, theme } from 'antd';
+import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
 import {
   type ComponentType,
   type FunctionComponent,
+  type MouseEvent,
   type ReactNode,
   useCallback,
   useMemo,
@@ -18,12 +19,14 @@ import {
   type Resolver,
   type UseFormReturn,
   get,
-  useFieldArray,
   useForm,
+  useWatch,
 } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
+import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
+import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSaveKeys } from '../hooks/useSaveKeys';
@@ -39,10 +42,13 @@ import type { Currency } from '../lib/api/client';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import type { DocumentUpdate } from '../lib/api/sourceDocumentApi';
 import { today } from '../lib/dates';
-import { type Ref, heldRefs, lineCopy, linesControl, rowsName } from '../lib/documentForm';
+import { type Ref, heldRefs } from '../lib/documentForm';
 import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
+import { CopyAbove } from '../lib/lineCells';
 import { messages } from '../lib/messages';
+import { compareAmounts } from '../lib/money';
+import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -55,11 +61,13 @@ import {
 } from '../lib/sourceDocuments';
 import { HeldRefs } from './DocumentFormFields';
 import styles from './DocumentFormPage.module.css';
+import { ErrorSteps, type FormMistake } from './ErrorSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { FormBar } from './FormBar';
 import { KeyHints } from './KeyHints';
 import { type LineColumn, LineGrid } from './LineGrid';
+import type { LineActions } from './LineMenu';
 import { Page } from './Page';
 import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
@@ -108,7 +116,10 @@ export interface DocumentLineProps<
   index: number;
 }
 
-/** A form laid out in cards, with its Total and the buttons in a bar at the foot of the window. */
+/**
+ * A form as tall as the window: its fields, its grid, which scrolls by itself, and the figures and
+ * buttons in a bar at the foot.
+ */
 export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   /**
    * The columns of its line grid between a line's number and its Hapus button; none for a
@@ -121,9 +132,14 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
   more?: MoreRows<Document, Options, Values>;
   /** A part of its own under the grids, e.g. the Uang Muka Vendor a Tagihan Vendor deducts. */
   Section?: ComponentType<DocumentPartProps<Document, Options, Values>>;
-  /** Stands beside the fields above the lines, e.g. the Termin pembayaran of the Customer. */
+  /**
+   * Each line names something no other line may, such as the invoice it settles, so a line is not
+   * offered to be copied.
+   */
+  namesOnce?: true;
+  /** Under the fields above the lines, on a line of its own, e.g. the Customer's Termin. */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
-  /** The document's Total in the bar, as a TotalFigure or BalanceFigures. */
+  /** The document's Total in the bar, with the figures it is worked out from: a TotalFigure. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
 }
 
@@ -190,6 +206,17 @@ export interface DocumentFormDeclaration<
    * on the first that is empty, or on the first of them when each is filled in.
    */
   focusFirstEmpty: readonly [Path<Values>, ...Path<Values>[]];
+  /**
+   * What the form can tell about submitting it that its schema does not hold against a Draf, such
+   * as a journal that does not balance. Said in the bar; one that `blocks` keeps the form from
+   * being ready.
+   */
+  standing?: (values: Values) => { said?: string; blocks: boolean } | undefined;
+  /**
+   * The Kredit Pelanggan the document draws: more than the Pelanggan has on the date keeps the form
+   * from being ready.
+   */
+  drawsCredit?: (values: Values) => { customerId: string; date: string; used: string };
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -395,21 +422,8 @@ function DocumentForm<
   const linesError =
     wholeLinesError(form.formState.errors) ??
     wholeLinesError(form.formState.errors, declaration.framed.more?.name);
-  // A document without lines holds no `lines` value, so this stays empty and draws nothing. It is
-  // switched off there: the empty list it would add counts as a change to the form.
-  const lines = useFieldArray({
-    control: linesControl(form.control),
-    name: 'lines',
-    disabled: emptyLine === undefined,
-  });
   const { more } = framed;
-  const moreName = more?.name ?? 'more';
-  // Seen as `lines` is: append, insert and remove are all the module does with either.
-  const moreRows = useFieldArray({
-    control: linesControl(form.control),
-    name: rowsName(moreName),
-    disabled: more === undefined,
-  });
+  const edits = useLineEdits(form, { emptyLine, moreName: more?.name });
   const title =
     current === undefined
       ? declaration.text.newTitle
@@ -417,41 +431,18 @@ function DocumentForm<
   usePageSubject(title);
   // Read when asked for: a part of the form may hold rows of its own, as `Section` does.
   const fieldsNow = () =>
-    declaration.fields(lines.fields.length, moreRows.fields.length, form.getValues());
+    declaration.fields(edits.lineIds.length, edits.moreIds.length, form.getValues());
   const fields = fieldsNow();
-  // The lines removed from a grid, the last one put back first. `after` is what the form held
-  // without the line: while it still does, nothing else was typed and Ctrl Z is ours.
-  const [removed, setRemoved] = useState<
-    { isMore: boolean; index: number; line: object; after: string }[]
-  >([]);
-  const forgetRemoved = useCallback(() => {
-    setRemoved([]);
-  }, [setRemoved]);
   // The same object until one of them changes: a grid redraws its rows for a new one.
   const parts = useMemo(
-    () => ({ form, options, saved, currency, idPrefix, onLinesReplaced: forgetRemoved }),
-    [form, options, saved, currency, idPrefix, forgetRemoved],
+    () => ({ form, options, saved, currency, idPrefix, onLinesReplaced: edits.forget }),
+    [form, options, saved, currency, idPrefix, edits.forget],
   );
   const held = useMemo(
     () => heldRefs(saved === undefined ? [] : declaration.held(saved)),
     [saved, declaration],
   );
-  const { remove } = lines;
-  const { remove: removeFromMore } = moreRows;
-  // Whether something was typed since the last removal, also what its isian has not taken yet.
-  const typed = useRef(false);
-  const lastRemoved = removed.at(-1);
-  const { getValues } = form;
-  const removeRow = useCallback(
-    (isMore: boolean, index: number) => {
-      const line = lineCopy(getValues(), isMore ? moreName : 'lines', index);
-      (isMore ? removeFromMore : remove)(index);
-      const after = JSON.stringify(getValues());
-      typed.current = false;
-      setRemoved((all) => [...all, { isMore, index, line, after }]);
-    },
-    [remove, removeFromMore, moreName, getValues, setRemoved],
-  );
+  const { removeRow, copyLine, insertLine, moveLine } = edits;
   const removeLine = useCallback(
     (index: number) => {
       removeRow(false, index);
@@ -464,6 +455,14 @@ function DocumentForm<
     },
     [removeRow],
   );
+  const lineActions = useMemo<LineActions>(
+    () => ({
+      copy: framed.namesOnce === true ? undefined : copyLine,
+      insert: insertLine,
+      move: moveLine,
+    }),
+    [framed.namesOnce, copyLine, insertLine, moveLine],
+  );
   const addButton = useRef<HTMLButtonElement>(null);
   const focusAddButton = useCallback(() => {
     addButton.current?.focus();
@@ -475,10 +474,39 @@ function DocumentForm<
   const serverError = submit.error ?? save.error;
   // Live, so the count falls as the User puts the fields right. A server error on no isian is
   // left out: it is said above the form, and there is nothing here to put right.
-  const errorCount = refused
-    ? fields.filter((name) => get(form.formState.errors, name) !== undefined).length +
-      (linesError === undefined ? 0 : 1)
-    : 0;
+  const mistakes: FormMistake[] = refused
+    ? [
+        ...fields.flatMap((name) => {
+          const wrong: unknown = get(form.formState.errors, `${name}.message`);
+          return typeof wrong === 'string' ? [{ name, said: whereWrong(name, wrong, more) }] : [];
+        }),
+        ...(linesError === undefined
+          ? []
+          : [{ name: wholeLines, said: text.errorInAllLines(linesError) }]),
+      ]
+    : [];
+  const goToMistake = (name: string) => {
+    const field = fields.find((candidate) => candidate === name);
+    if (field === undefined) {
+      setRefusedLines((count) => count + 1);
+    } else {
+      form.setFocus(field);
+    }
+  };
+  // Whether the document can be submitted as it stands, by all the form knows.
+  const standing = useWatch({
+    control: form.control,
+    compute: (values: Values) => declaration.standing?.(values),
+  });
+  const drawn = useWatch({
+    control: form.control,
+    compute: (values: Values) => declaration.drawsCredit?.(values),
+  });
+  const available = useCustomerCredit(drawn?.customerId ?? '', drawn?.date).data?.available;
+  const blocks =
+    standing?.blocks === true ||
+    (drawn !== undefined && available !== undefined && compareAmounts(drawn.used, available) > 0);
+  const isReady = form.formState.isValid && mistakes.length === 0 && !blocks;
   // Nothing typed yet, but not saved either: what was filled in would be lost.
   const filled = saved === undefined && declaration.filled === true;
   const unsaved = useUnsavedChanges(form.formState.isDirty || filled);
@@ -605,7 +633,7 @@ function DocumentForm<
         {cycle.cancel}
       </Link>
       <Button
-        type={canSubmit ? 'default' : 'primary'}
+        type={!canSubmit && isReady ? 'primary' : 'default'}
         loading={save.isPending && !submit.isPending}
         disabled={busy || changedDocument !== undefined}
         onClick={() => void send(false)}
@@ -614,7 +642,7 @@ function DocumentForm<
       </Button>
       {canSubmit && (
         <Button
-          type="primary"
+          type={isReady ? 'primary' : 'default'}
           loading={busy}
           disabled={changedDocument !== undefined}
           onClick={() => void send(true)}
@@ -635,14 +663,14 @@ function DocumentForm<
   const appendLine = (formElement: Element) => {
     if (emptyLine !== undefined) {
       addAndFocus(formElement, () => {
-        lines.append(emptyLine(), { shouldFocus: false });
+        edits.append(emptyLine(), { shouldFocus: false });
       });
     }
   };
   const appendMore = (formElement: Element) => {
     if (more !== undefined) {
       addAndFocus(formElement, () => {
-        moreRows.append(more.emptyRow(), { shouldFocus: false });
+        edits.appendMore(more.emptyRow(), { shouldFocus: false });
       });
     }
   };
@@ -651,133 +679,115 @@ function DocumentForm<
     const inMore = from instanceof Element && from.closest('[data-more-rows]') !== null;
     (inMore ? appendMore : appendLine)(formElement);
   };
-  const undoRemove = (formElement: Element) => {
-    if (lastRemoved !== undefined) {
-      addAndFocus(formElement, () => {
-        const rows = lastRemoved.isMore ? moreRows : lines;
-        const at = Math.min(lastRemoved.index, rows.fields.length);
-        rows.insert(at, lastRemoved.line, { shouldFocus: false });
-        setRemoved(removed.slice(0, -1));
-      });
+  // Taking back a removal puts the row back, with the focus; what had it otherwise keeps it, or
+  // the grid does, where the row that had it is gone.
+  const { last } = edits;
+  const undoLast = (formElement: Element) => {
+    addAndFocus(formElement, edits.undo);
+    if (!formElement.contains(window.document.activeElement)) {
+      isianOf(formElement.querySelector('table') ?? formElement)[0]?.focus();
     }
   };
-  // Where a grid's removed row is said, with the way back. The region stays while it says nothing,
-  // so what it comes to say is read out.
-  const removedStatus = (isMore: boolean, said: (no: number) => string) => (
+  // Where what was done to a grid's rows is said, with the way back. The region stays while it says
+  // nothing, so what it comes to say is read out.
+  const editStatus = (isMore: boolean) => (
     <Flex role="status" align="center">
-      {lastRemoved?.isMore === isMore && (
+      {last !== undefined && (last.kind === 'removed' && last.isMore) === isMore && (
         <>
-          <Typography.Text type="secondary">{said(lastRemoved.index + 1)}</Typography.Text>
-          <Button
-            type="link"
-            onClick={(event) => {
-              const formElement = event.currentTarget.closest('form');
-              if (formElement !== null) {
-                undoRemove(formElement);
-              }
-            }}
-          >
-            {text.undo}
-          </Button>
-          <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
+          <Typography.Text type="secondary">{editSaid(last, more)}</Typography.Text>
+          {/* Only a removal: what was typed since would go with any other. */}
+          {last.kind === 'removed' && (
+            <>
+              <Button
+                type="link"
+                size="small"
+                onClick={(event) => {
+                  const formElement = event.currentTarget.closest('form');
+                  if (formElement !== null) {
+                    undoLast(formElement);
+                  }
+                }}
+              >
+                {text.undo}
+              </Button>
+              <Typography.Text keyboard>{shortcuts.undoKeys}</Typography.Text>
+            </>
+          )}
         </>
       )}
     </Flex>
   );
-  const header = (
-    <Card>
-      <Header {...parts} />
-    </Card>
-  );
+  const inForm = (act: (formElement: Element) => void) => (event: MouseEvent<HTMLElement>) => {
+    const formElement = event.currentTarget.closest('form');
+    if (formElement !== null) {
+      act(formElement);
+    }
+  };
+  const isWrong = mistakes.length > 0;
   return (
-    <Page title={title} paper={false}>
-      {messagesAbove}
+    <Page title={title} fill>
+      <div className={styles.messages}>{messagesAbove}</div>
       {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
           submit button and no onFinish, which a browser still reaches by Enter in a form with a
           single text input. */}
       <HeldRefs.Provider value={held}>
-        <Form
-          layout="vertical"
-          aria-label={title}
-          noValidate
-          requiredMark={requiredMark}
-          onKeyDownCapture={(event) => {
-            if (
-              withCommand(event) &&
-              event.key.toLowerCase() === 'z' &&
-              !typed.current &&
-              lastRemoved?.after === JSON.stringify(getValues())
-            ) {
-              // Instead of the isian's own undo, which has nothing typed since to take back.
-              event.preventDefault();
-              undoRemove(event.currentTarget);
-              return;
-            }
-            beforeIsian(event, () => {
-              appendWhere(event.currentTarget, event.target);
-            });
-          }}
-          onInputCapture={() => {
-            typed.current = true;
-          }}
-          onKeyDown={(event) => {
-            const { currentTarget: formElement, target } = event;
-            afterIsian(event, () => {
-              appendWhere(formElement, target);
-            });
-          }}
-          // What takes the focus is brought out from under the bar and the column names, which a
-          // browser does not do for what already lies inside the window.
-          {...(styles.form !== undefined && { rootClassName: styles.form })}
-          onFocus={(event) => {
-            event.target.scrollIntoView({ block: 'nearest' });
-          }}
-        >
-          {Aside === undefined ? (
-            header
-          ) : (
+        <CopyAbove.Provider value={edits.copyAbove}>
+          <Form
+            layout="vertical"
+            aria-label={title}
+            noValidate
+            requiredMark={requiredMark}
+            onKeyDownCapture={(event) => {
+              const key = withCommand(event) ? event.key.toLowerCase() : '';
+              if (key === 'd') {
+                // The browser's bookmark; the cell it is pressed in does the copying.
+                event.preventDefault();
+              }
+              if (key === 'z' && edits.isUndoable()) {
+                // Instead of the isian's own undo, which has nothing typed since to take back.
+                event.preventDefault();
+                undoLast(event.currentTarget);
+                return;
+              }
+              beforeIsian(event, () => {
+                appendWhere(event.currentTarget, event.target);
+              });
+            }}
+            onInputCapture={edits.noteTyping}
+            onKeyDown={(event) => {
+              const { currentTarget: formElement, target } = event;
+              afterIsian(event, () => {
+                appendWhere(formElement, target);
+              });
+            }}
+            // What takes the focus is brought out from under the column names and the bar, which a
+            // browser does not do for what already lies inside the window.
+            rootClassName={styles.sheet ?? ''}
+            onFocus={(event) => {
+              event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+            }}
+          >
             <div className={styles.head}>
-              {header}
-              <Card>
-                <Aside {...parts} />
-              </Card>
+              <Header {...parts} />
+              {Aside !== undefined && <Aside {...parts} />}
             </div>
-          )}
-          {gridColumns !== undefined ? (
-            <Card styles={{ body: { padding: token.paddingSM } }}>
-              <div data-own-end={gridGoesOn ? true : undefined}>
-                <LineGrid
-                  columns={gridColumns}
-                  shared={parts}
-                  ids={lines.fields.map(({ id }) => id)}
-                  onRemove={removeLine}
-                  onEmptied={focusAddButton}
-                  Note={Note}
-                />
-              </div>
-              {removedStatus(false, text.lineRemoved)}
-              <div className={styles.underLines}>
-                <Flex align="center" gap={token.marginSM} wrap>
-                  <Button
-                    ref={addButton}
-                    type="link"
-                    icon={<PlusIcon aria-hidden />}
-                    onClick={(event) => {
-                      const formElement = event.currentTarget.closest('form');
-                      if (formElement !== null) {
-                        appendLine(formElement);
-                      }
-                    }}
-                  >
-                    {text.addLine}
-                  </Button>
-                  <KeyHints hints={shortcuts.lineHints} />
-                </Flex>
-                {!gridGoesOn && Totals !== undefined && <Totals {...parts} />}
-              </div>
+            <div id={workScrollerId} className={styles.work}>
+              {gridColumns !== undefined && (
+                <div data-own-end={gridGoesOn ? true : undefined}>
+                  <LineGrid
+                    columns={gridColumns}
+                    shared={parts}
+                    ids={edits.lineIds}
+                    onRemove={removeLine}
+                    actions={lineActions}
+                    onEmptied={focusAddButton}
+                    Note={Note}
+                  />
+                </div>
+              )}
               {more !== undefined && (
-                <div data-more-rows role="group" aria-label={more.title}>
-                  {moreRows.fields.length > 0 && (
+                <div data-more-rows role="group" aria-label={more.title} className={styles.under}>
+                  {edits.moreIds.length > 0 && (
                     <>
                       <RowsTitle>{more.title}</RowsTitle>
                       <LineGrid
@@ -785,57 +795,128 @@ function DocumentForm<
                         removeLabel={more.removeLabel}
                         columns={more.columns}
                         shared={parts}
-                        ids={moreRows.fields.map(({ id }) => id)}
+                        ids={edits.moreIds}
                         onRemove={removeMore}
                         onEmptied={focusAddMoreButton}
                       />
                     </>
                   )}
-                  {removedStatus(true, more.removed)}
+                  {editStatus(true)}
                   <Button
                     ref={addMoreButton}
                     type="link"
                     icon={<PlusIcon aria-hidden />}
-                    onClick={(event) => {
-                      const formElement = event.currentTarget.closest('form');
-                      if (formElement !== null) {
-                        appendMore(formElement);
-                      }
-                    }}
+                    onClick={inForm(appendMore)}
                   >
                     {more.addLabel}
                   </Button>
                 </div>
               )}
-              {gridGoesOn && (
-                <>
-                  {Section !== undefined && <Section {...parts} />}
-                  {Totals !== undefined && (
-                    <div className={styles.underLines}>
-                      <div />
-                      <Totals {...parts} />
-                    </div>
-                  )}
-                </>
+              {Section !== undefined && (
+                <div className={styles.under}>
+                  <Section {...parts} />
+                </div>
               )}
-            </Card>
-          ) : (
-            Totals !== undefined && (
-              <Card>
-                <Totals {...parts} />
-              </Card>
-            )
-          )}
-          <FormBar
-            errorCount={errorCount}
-            submitCount={form.formState.submitCount}
-            total={<Total {...parts} />}
-            hints={<KeyHints hints={shortcuts.saveHints} />}
-          >
-            {actions}
-          </FormBar>
-        </Form>
+              {Totals !== undefined && (
+                <div className={styles.under}>
+                  <Totals {...parts} />
+                </div>
+              )}
+            </div>
+            {(hasGrid || isWrong) && (
+              <div className={styles.strip}>
+                {hasGrid && (
+                  <>
+                    <Button
+                      ref={addButton}
+                      type="link"
+                      icon={<PlusIcon aria-hidden />}
+                      onClick={inForm(appendLine)}
+                    >
+                      {text.addLine}
+                    </Button>
+                    <Typography.Text type="secondary">
+                      {text.lineCount(edits.lineIds.length)}
+                    </Typography.Text>
+                    {editStatus(false)}
+                  </>
+                )}
+                <div className={styles.stripEnd}>
+                  {isWrong ? (
+                    <ErrorSteps
+                      // Each refused save starts at the first again, where the focus goes.
+                      key={form.formState.submitCount}
+                      mistakes={mistakes}
+                      onGo={goToMistake}
+                    />
+                  ) : (
+                    <KeyHints hints={shortcuts.lineHints} />
+                  )}
+                </div>
+              </div>
+            )}
+            <FormBar
+              errorCount={mistakes.length}
+              submitCount={form.formState.submitCount}
+              total={<Total {...parts} />}
+              standing={{
+                isReady,
+                said: [
+                  ...(standing?.said === undefined ? [] : [standing.said]),
+                  ...(isReady
+                    ? [canSubmit ? text.readyToSubmit : text.readyToSave]
+                    : !form.formState.isValid
+                      ? [text.incomplete]
+                      : standing?.said === undefined
+                        ? [text.notSubmittable]
+                        : []),
+                ],
+              }}
+              hints={<KeyHints hints={shortcuts.saveHints} />}
+            >
+              {actions}
+            </FormBar>
+          </Form>
+        </CopyAbove.Provider>
       </HeldRefs.Provider>
     </Page>
   );
+}
+
+/** Stands for the rows as a whole among the mistakes, which no field is. */
+const wholeLines = '';
+
+/** What is wrong with a field, after the row it stands in, if it stands in one. */
+function whereWrong(
+  name: string,
+  message: string,
+  more: { name: string; title: string } | undefined,
+) {
+  const [, rows, at] = /^(\w+)\.(\d+)\./.exec(name) ?? [];
+  const line = Number(at) + 1;
+  if (rows === 'lines') {
+    return text.errorOnLine(line, message);
+  }
+  return rows !== undefined && rows === more?.name
+    ? `${more.title}, ${text.inLine('', line).trim()}: ${message}`
+    : text.errorInHeader(message);
+}
+
+/** What is said of the last thing done to the rows, by the numbers they have on the screen. */
+function editSaid(
+  edit: NonNullable<ReturnType<typeof useLineEdits>['last']>,
+  more: { removed: (no: number) => string } | undefined,
+): string {
+  switch (edit.kind) {
+    case 'removed':
+      return (edit.isMore && more ? more.removed : text.lineRemoved)(edit.index + 1);
+    case 'copied':
+      return text.lineCopied(edit.index);
+    case 'inserted':
+      return text.lineInserted(edit.index + 1);
+    case 'moved':
+      return text.lineMoved(edit.from + 1, edit.to + 1);
+    case 'cell':
+      return text.cellCopied(edit.index, edit.index + 1);
+  }
 }

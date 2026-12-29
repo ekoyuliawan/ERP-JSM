@@ -136,7 +136,7 @@ const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
     key: 'account',
     title: text.accountLabel,
     required: true,
-    holds: 'name',
+
     Cell: AccountCell,
   },
   Amount: AmountCell,
@@ -197,7 +197,7 @@ const deductionColumns: readonly LineColumn<LineCellProps>[] = [
     key: 'account',
     title: text.accountLabel,
     required: true,
-    holds: 'name',
+
     Cell: DeductionAccountCell,
   },
   {

@@ -1,4 +1,3 @@
-import { Col } from 'antd';
 import { type ReactNode, useRef } from 'react';
 import { type FieldValues, type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -12,7 +11,8 @@ import {
 import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { DateField, RefSelect } from './DocumentFormFields';
-import { HeaderFields } from './HeaderFields';
+import { HeaderField, HeaderFields } from './HeaderFields';
+import { NotesField } from './NotesField';
 import { PaymentTermPanel } from './PaymentTermPanel';
 import { TextField } from './TextField';
 
@@ -50,7 +50,7 @@ interface BillHeaderFieldsProps<Values extends BillHeaderValues> {
   idPrefix: string;
   /** Said once another Vendor is chosen: its taxes are not this one's. */
   onVendorChosen: () => void;
-  /** What the bill is for, where that is in the header too: it comes before Catatan. */
+  /** What the bill is for, as HeaderFields, where that is in the header too: before Catatan. */
   children?: ReactNode;
 }
 
@@ -95,7 +95,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
     vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
   return (
     <HeaderFields>
-      <Col span={12}>
+      <HeaderField holds="name">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -110,8 +110,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
             onVendorChosen();
           }}
         />
-      </Col>
-      <Col span={12}>
+      </HeaderField>
+      <HeaderField holds="number">
         <TextField
           control={control}
           idPrefix={idPrefix}
@@ -120,8 +120,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           required
           extra={duplicates.length === 0 ? undefined : text.duplicateTitle}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -131,8 +131,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           required
           onChanged={follow}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -141,8 +141,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           id={`${idPrefix}-posting-date`}
           required
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -151,8 +151,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           id={`${idPrefix}-due-date`}
           required
         />
-      </Col>
-      <Col span={12}>
+      </HeaderField>
+      <HeaderField holds="number">
         <TextField
           control={control}
           idPrefix={idPrefix}
@@ -161,8 +161,8 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           extra={text.taxInvoiceFormHelp}
           revalidates={['tax_invoice_date']}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -171,17 +171,9 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           id={`${idPrefix}-tax-invoice-date`}
           onChanged={recheckTaxInvoice}
         />
-      </Col>
-      {children !== undefined && <Col span={24}>{children}</Col>}
-      <Col span={24}>
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="notes"
-          label={text.notesLabel}
-          multiline
-        />
-      </Col>
+      </HeaderField>
+      {children}
+      <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>
   );
 }

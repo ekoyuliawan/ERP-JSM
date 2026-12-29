@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col } from 'antd';
 import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
@@ -14,7 +13,7 @@ import {
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
@@ -86,7 +85,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
   const charged = hasFee({ fee_account_id, fee_amount, fee_cost_center_id });
   return (
     <>
-      <Col span={12}>
+      <HeaderField holds="account">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -98,8 +97,8 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           offered={options.fee_accounts}
           clearable
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="amount">
         <NumberInput
           control={control}
           idPrefix={idPrefix}
@@ -110,8 +109,8 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           width="100%"
           format={(amount) => formatAmount(amount, currency.minor_unit)}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="account">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -122,7 +121,7 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
           offered={options.cost_centers}
           clearable
         />
-      </Col>
+      </HeaderField>
     </>
   );
 }
@@ -158,7 +157,7 @@ function DocumentHeader(props: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="name">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -174,24 +173,25 @@ function DocumentHeader(props: PartProps) {
               onLinesReplaced();
             }}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <RefSelect
-              control={control}
-              idPrefix={idPrefix}
-              name="cash_account_id"
-              label={text.cashAccountLabel}
-              id="vendor-payment-cash-account"
-              required
-              width="100%"
-              offered={options.cash_accounts}
-            />
+            <HeaderField holds="account">
+              <RefSelect
+                control={control}
+                idPrefix={idPrefix}
+                name="cash_account_id"
+                label={text.cashAccountLabel}
+                id="vendor-payment-cash-account"
+                required
+                width="100%"
+                offered={options.cash_accounts}
+              />
+            </HeaderField>
           }
-          notesSpan={12}
         />
         <TransferFeeFields {...props} />
       </HeaderFields>
@@ -352,6 +352,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.outstandingLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: OutstandingCell,
   },
   {
@@ -374,6 +375,7 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     title: text.remainingAfterLabel,
     align: 'end',
     holds: 'figure',
+    reads: true,
     Cell: RemainingCell,
   },
 ];
@@ -442,7 +444,7 @@ const vendorPaymentForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['vendor_id', 'document_date', 'cash_account_id'],
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: VendorLineWarnings, Total: DocumentTotal },
+  framed: { columns: lineColumns, namesOnce: true, Note: VendorLineWarnings, Total: DocumentTotal },
   Totals: DocumentSummary,
 };
 

@@ -620,6 +620,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '500000');
     expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '300000');
 
@@ -741,7 +742,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const error = await screen.findByText(/melebihi Kredit Pelanggan tersedia/);
+    const error = await screen.findByText('Kredit dipakai melebihi Kredit Pelanggan tersedia');
     expect(creditOf(1)).toHaveAttribute('aria-describedby', error.id);
   });
 
@@ -942,10 +943,14 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const lineError = await screen.findByText(/melebihi sisa faktur INV\/2026\/12\/0001/);
+    const lineError = await screen.findByText(
+      'Dilunasi 1.000.000 melebihi sisa faktur INV/2026/12/0001, yaitu 600.000',
+    );
     expect(cashOf(2)).toHaveAttribute('aria-describedby', lineError.id);
     expect(cashOf(1)).not.toHaveAttribute('aria-describedby');
-    expect(screen.getByText(/harus sama dengan jumlah Tunai alokasi/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Tunai diterima harus sama dengan jumlah Tunai alokasi'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 

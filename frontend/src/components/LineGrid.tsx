@@ -1,27 +1,30 @@
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import { Button, ConfigProvider } from 'antd';
 import {
+  type FocusEvent,
   type FunctionComponent,
   type KeyboardEvent,
   type ReactNode,
   memo,
   useCallback,
+  useMemo,
   useRef,
 } from 'react';
 import { flushSync } from 'react-dom';
 
-import { messages } from '../lib/messages';
 import { useLineGridTheme } from '../hooks/useContentTheme';
+import { InGrid } from '../lib/lineCells';
+import { messages } from '../lib/messages';
 import { Amount } from './Amount';
-import { InGrid } from './DocumentFormFields';
 import styles from './LineGrid.module.css';
+import { type LineActions, LineMenu } from './LineMenu';
 import { ReadValue } from './ReadValue';
 import { RequiredMark } from './RequiredMark';
 
 const text = messages.documentForm;
 
 const heldWidths = {
-  name: styles.nameColumn,
   figure: styles.figureColumn,
   deduction: styles.deductionColumn,
 };
@@ -32,14 +35,14 @@ export interface LineColumn<Props> {
   required?: boolean;
   /** Numbers stand against the right edge. */
   align?: 'end';
-  /** For what a line only shows, such as the unit its item sells in. */
+  /** For what belongs to the column before it, such as the unit its item sells in. */
   muted?: boolean;
+  /** For what a line only shows, such as its Jumlah: it stands on the colour of the heads. */
+  reads?: boolean;
   /** The columns without one share what is left. */
   width?: string;
   /**
    * What the column holds, where the width of the window decides its own:
-   * - name: what names the line, from 1200px wide enough for a name, the rest going to the other
-   *   column without a width; below that the two share alike.
    * - figure: amounts, narrower below 1200px, on a grid with many of them.
    * - deduction: a deduction from such an amount, narrower still, and wider from 1200 and 1440px.
    */
@@ -55,6 +58,8 @@ interface LineGridProps<Shared> {
   /** The id of each line, in the order of the lines. */
   ids: readonly string[];
   onRemove: (index: number) => void;
+  /** What the menu of a line offers beside Hapus; the same object from one render to the next. */
+  actions?: LineActions;
   /** Called once the last line is removed, to put the focus somewhere. */
   onEmptied: () => void;
   /** Names the table to a screen reader; the lines of the document when left out. */
@@ -67,8 +72,8 @@ interface LineGridProps<Shared> {
 
 /**
  * The lines of a document, one row of the table for one line, under column names that stay in
- * sight. Alt with ↑ or ↓ moves between lines in the same column, and Alt Delete removes the
- * line. A row is drawn again only for what its cells are given, so typing in one leaves the
+ * sight. Alt with ↑ or ↓ moves between lines in the same column, Alt Delete removes the line, and
+ * Shift F10 opens its menu. A row is drawn again only for what its cells are given, so typing in one leaves the
  * others alone.
  */
 export function LineGrid<Shared extends object>({
@@ -76,6 +81,7 @@ export function LineGrid<Shared extends object>({
   shared,
   ids,
   onRemove,
+  actions,
   onEmptied,
   Note,
   label = text.linesTitle,
@@ -83,9 +89,12 @@ export function LineGrid<Shared extends object>({
 }: LineGridProps<Shared>) {
   const body = useRef<HTMLTableSectionElement>(null);
   // The rows of the lines, not the notes under them.
-  const lineRows = () => [
-    ...(body.current?.querySelectorAll<HTMLTableRowElement>(':scope > tr[data-line]') ?? []),
-  ];
+  const lineRows = useCallback(
+    () => [
+      ...(body.current?.querySelectorAll<HTMLTableRowElement>(':scope > tr[data-line]') ?? []),
+    ],
+    [],
+  );
   // The button pressed goes with its line: the focus moves to that of the line in its place.
   const remove = useCallback(
     (index: number) => {
@@ -103,13 +112,52 @@ export function LineGrid<Shared extends object>({
     [onRemove, onEmptied],
   );
   // The isian of one column, or its Hapus button, of the line at `index`.
-  const focusCell = (index: number, column: number) => {
-    const cell = lineRows()[index]?.cells[column];
-    // An output is a choice already made, such as the invoice of a line.
-    cell?.querySelector<HTMLElement>('input, textarea, button, output[tabindex]')?.focus();
-  };
+  const focusCell = useCallback(
+    (index: number, column: number) => {
+      const cell = lineRows()[index]?.cells[column];
+      // An output is a choice already made, such as the invoice of a line.
+      cell?.querySelector<HTMLElement>('input, textarea, button, output[tabindex]')?.focus();
+    },
+    [lineRows],
+  );
+  // A new line takes the focus in its first isian; a moved one keeps it on its menu.
+  const menuActions = useMemo<LineActions | undefined>(
+    () =>
+      actions && {
+        copy:
+          actions.copy &&
+          ((index) => {
+            flushSync(() => {
+              actions.copy?.(index);
+            });
+            focusCell(index + 1, 1);
+          }),
+        insert: (index) => {
+          flushSync(() => {
+            actions.insert(index);
+          });
+          focusCell(index, 1);
+        },
+        move: (from, to) => {
+          flushSync(() => {
+            actions.move(from, to);
+          });
+          lineRows()[to]?.querySelector<HTMLElement>('[data-menu]')?.focus();
+        },
+      },
+    [actions, focusCell, lineRows],
+  );
   const onKeyDown = (event: KeyboardEvent<HTMLTableElement>) => {
     const { target, key } = event;
+    if (key === 'F10' && event.shiftKey && target instanceof Element) {
+      const menu = target.closest('tr[data-line]')?.querySelector<HTMLElement>('[data-menu]');
+      if (menu) {
+        event.preventDefault();
+        event.stopPropagation();
+        menu.click();
+      }
+      return;
+    }
     if (!event.altKey || event.ctrlKey || event.metaKey || !(target instanceof Element)) {
       return;
     }
@@ -146,8 +194,14 @@ export function LineGrid<Shared extends object>({
   };
   const cells = useCallback(
     (index: number) =>
-      columns.map(({ key, align, muted, Cell }) => (
-        <td key={key} className={styles.cell} data-align={align} data-muted={muted}>
+      columns.map(({ key, align, muted, reads, Cell }) => (
+        <td
+          key={key}
+          className={styles.cell}
+          data-align={align}
+          data-muted={muted}
+          data-reads={reads}
+        >
           <Cell {...shared} index={index} />
         </td>
       )),
@@ -164,6 +218,7 @@ export function LineGrid<Shared extends object>({
           className={styles.grid}
           aria-label={label}
           onKeyDownCapture={onKeyDown}
+          onFocus={showWhole}
           // Its cells draw their own box around a wrong isian (InvalidFocus.module.css).
           data-marks-invalid
         >
@@ -176,13 +231,13 @@ export function LineGrid<Shared extends object>({
                 style={width === undefined ? {} : { width }}
               />
             ))}
-            <col className={styles.removeColumn} />
+            <col className={actions === undefined ? styles.removeColumn : styles.menuColumn} />
           </colgroup>
           <thead>
             <tr>
               <th scope="col">{text.lineNumberLabel}</th>
-              {columns.map(({ key, title, required, align }) => (
-                <th key={key} scope="col" data-align={align}>
+              {columns.map(({ key, title, required, align, muted }) => (
+                <th key={key} scope="col" data-align={align} data-muted={muted}>
                   {title}
                   {required === true && <RequiredMark />}
                 </th>
@@ -200,6 +255,8 @@ export function LineGrid<Shared extends object>({
                 removeLabel={removeLabel}
                 noteSpan={columns.length + 1}
                 onRemove={remove}
+                actions={menuActions}
+                isLast={index === ids.length - 1}
               />
             ))}
           </tbody>
@@ -207,6 +264,20 @@ export function LineGrid<Shared extends object>({
       </InGrid>
     </ConfigProvider>
   );
+}
+
+/** Says a choice whole while the keyboard is on it, where its column cuts it short. */
+function showWhole({ target }: FocusEvent<HTMLElement>): void {
+  const cell = target.closest('td');
+  const chosen = target.closest('.ant-select')?.querySelector('.ant-select-content');
+  if (cell === null) {
+    return;
+  }
+  if (chosen instanceof HTMLElement && chosen.scrollWidth > chosen.clientWidth) {
+    cell.dataset.whole = chosen.textContent;
+  } else {
+    delete cell.dataset.whole;
+  }
 }
 
 interface RowProps {
@@ -217,13 +288,28 @@ interface RowProps {
   noteSpan: number;
   onRemove: (index: number) => void;
   removeLabel: (no: number) => string;
+  actions: LineActions | undefined;
+  isLast: boolean;
 }
 
-const Row = memo(function Row({ index, cells, note, noteSpan, onRemove, removeLabel }: RowProps) {
+const Row = memo(function Row({
+  index,
+  cells,
+  note,
+  noteSpan,
+  onRemove,
+  removeLabel,
+  actions,
+  isLast,
+}: RowProps) {
   const no = index + 1;
   const row = (
     <tr data-line={index}>
-      <td className={styles.number}>{no}</td>
+      <td className={styles.number}>
+        <span>{no}</span>
+        {/* In the place of the number while a cell of the line is wrong, which its isian says. */}
+        <WarningCircleIcon aria-hidden weight="fill" className={styles.wrong} />
+      </td>
       {cells(index)}
       <td className={styles.remove}>
         <Button
@@ -238,6 +324,9 @@ const Row = memo(function Row({ index, cells, note, noteSpan, onRemove, removeLa
             onRemove(index);
           }}
         />
+        {actions !== undefined && (
+          <LineMenu index={index} isLast={isLast} actions={actions} onRemove={onRemove} />
+        )}
       </td>
     </tr>
   );

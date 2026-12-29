@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -12,7 +12,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField } from '../components/HeaderFields';
 import { LineTaxFields } from '../components/LineTaxFields';
 import { TextField } from '../components/TextField';
 import { vendorDepositFormApi } from '../hooks/useVendorDeposits';
@@ -121,19 +121,19 @@ function DepositHeader(props: PartProps) {
   const { form, options, saved, currency, idPrefix } = props;
   const { control, trigger } = form;
   return (
-    <BillHeaderFields
-      form={form}
-      options={options}
-      saved={saved}
-      idPrefix={idPrefix}
-      onVendorChosen={() => {
-        restoreTaxes(taxedDeposit(form));
-        // A Vendor not PKP refuses the Kode Pajak with PPN already chosen.
-        void trigger('tax_code_id');
-      }}
-    >
-      <HeaderFields>
-        <Col span={12}>
+    <>
+      <BillHeaderFields
+        form={form}
+        options={options}
+        saved={saved}
+        idPrefix={idPrefix}
+        onVendorChosen={() => {
+          restoreTaxes(taxedDeposit(form));
+          // A Vendor not PKP refuses the Kode Pajak with PPN already chosen.
+          void trigger('tax_code_id');
+        }}
+      >
+        <HeaderField holds="name">
           <TextField
             control={control}
             idPrefix={idPrefix}
@@ -141,8 +141,8 @@ function DepositHeader(props: PartProps) {
             label={text.descriptionLabel}
             required
           />
-        </Col>
-        <Col span={6}>
+        </HeaderField>
+        <HeaderField holds="amount">
           <NumberInput
             control={control}
             idPrefix={idPrefix}
@@ -153,8 +153,8 @@ function DepositHeader(props: PartProps) {
             width="100%"
             format={(amount) => formatAmount(amount, currency.minor_unit)}
           />
-        </Col>
-        <Col span={6}>
+        </HeaderField>
+        <HeaderField holds="code">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -169,10 +169,10 @@ function DepositHeader(props: PartProps) {
               restoreTaxes(taxedDeposit(form));
             }}
           />
-        </Col>
-      </HeaderFields>
+        </HeaderField>
+      </BillHeaderFields>
       <DepositTaxes {...props} />
-    </BillHeaderFields>
+    </>
   );
 }
 

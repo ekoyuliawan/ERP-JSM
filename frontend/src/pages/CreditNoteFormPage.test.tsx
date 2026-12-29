@@ -729,7 +729,7 @@ describe('Form Nota Kredit', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const error = await screen.findByText(/melebihi sisa baris faktur$/);
+    const error = await screen.findByText('Nilai dibatalkan melebihi sisa baris faktur');
     expect(amountOf(2)).toHaveAttribute('aria-describedby', error.id);
   });
 
