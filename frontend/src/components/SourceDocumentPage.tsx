@@ -1,6 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Alert, Button, theme } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useId, useState } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
@@ -8,17 +9,21 @@ import { useFocusOnArrival } from '../hooks/useFocusOnArrival';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useRememberOpened } from '../hooks/useRememberOpened';
-import { useSaveOutcome } from '../hooks/useSaveOutcome';
+import { useQueueNotice, useSaveOutcome } from '../hooks/useSaveOutcome';
 import { useScrollToWhenShown } from '../hooks/useScrollToWhenShown';
 import {
   useDeleteDocument,
+  queueQuery,
   useDocumentTransition,
   useSourceDocument,
+  useSubmittedQueue,
   useVoidDocument,
 } from '../hooks/useSourceDocument';
 import type { Currency, DocumentStatus, DocumentTrail, JournalEntry } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
+import { byQueueOrder } from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
+import { messages } from '../lib/messages';
 import type { LineChecks } from '../lib/lineChecks';
 import { documentFailure } from '../lib/queryState';
 import {
@@ -37,9 +42,11 @@ import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { JournalEntryCard } from './JournalEntryCard';
+import { JournalPreviewCard } from './JournalPreviewCard';
 import { LoadFailed, type LoadFailure } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
 import { PostingRecap, type RecapRow } from './PostingRecap';
+import { QueueNav } from './QueueNav';
 import { RequirePermission } from './RequirePermission';
 import { refusalAlert } from './RefusalAlert';
 import { SideGroup, SideSection } from './SideSection';
@@ -174,6 +181,8 @@ function SourceDocumentContent<Document extends CycleDocument>(
   );
 }
 
+const queueText = messages.documentQueue;
+
 type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPageProps<Document> & {
   current: Document;
   actions: CycleActions;
@@ -199,6 +208,14 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const [voiding, setVoiding] = useState(false);
   const { sentFrom, mayFocus } = useActionFocus();
   const arrival = useSaveOutcome();
+  const postedBefore = useQueueNotice();
+  const queryClient = useQueryClient();
+  const noticeId = useId();
+  // The User may post it, so it waits in a queue with the others Diajukan.
+  const queue = useSubmittedQueue(document, actions.postable);
+  // Between a Posting and where it leads, its own message waits.
+  const [movingOn, setMovingOn] = useState(false);
+  const [finished, setFinished] = useState<string>();
   const titleRef = useFocusOnArrival<HTMLHeadingElement>();
   const version = { id: current.id, version: current.version };
   const minorUnit = current.currency.minor_unit;
@@ -231,24 +248,61 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const outcomes = [...transitions, { mutation: voidDocument, done: text.voided }];
   // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
   const saveDone = { saved: text.draftSaved, submitted: text.submitted };
-  const done = voiding
-    ? undefined
-    : (outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
-      (arrival.outcome === undefined ? undefined : saveDone[arrival.outcome]));
+  const done =
+    voiding || movingOn
+      ? undefined
+      : (finished ??
+        outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
+        (arrival.outcome === undefined ? undefined : saveDone[arrival.outcome]));
 
   // Starting a cycle action clears what the last one ended with, the save that led here too, so a
   // success message and a failure never show together.
   const start = (button?: HTMLElement | null) => {
     sentFrom(button);
     arrival.forget();
+    postedBefore.forget();
+    setFinished(undefined);
     for (const action of [...outcomes.map(({ mutation }) => mutation), remove]) {
       action.reset();
     }
   };
 
+  const date = arrangement.date(current);
+  // Posts it and opens the next one waiting, or says the queue is done. A User who has left the
+  // page meanwhile stays where they chose.
   const onPost = async (button: HTMLElement | null) => {
     start(button);
-    await post.mutateAsync(version);
+    const { pathname } = router.state.location;
+    setMovingOn(true);
+    try {
+      const posted = await post.mutateAsync(version);
+      const waiting = await queryClient
+        .query({ ...queueQuery(document), staleTime: 0 })
+        .catch(() => undefined);
+      if (waiting === undefined || router.state.location.pathname !== pathname) {
+        return;
+      }
+      const mine = { id: current.id, draft_code: current.draft_code, date };
+      const others = waiting.filter((other) => other.id !== current.id);
+      // The one after it in the queue's order, else the first still waiting.
+      const next = others.find((other) => byQueueOrder(other, mine) > 0) ?? others[0];
+      const number = posted.number ?? code;
+      if (next === undefined) {
+        setFinished(queueText.done(current.draft_code, number));
+        return;
+      }
+      void navigate({
+        ...document.routes.detail(next.id),
+        state: {
+          queueNotice: {
+            message: queueText.opening(current.draft_code, number, next.draft_code),
+            postedId: current.id,
+          },
+        },
+      });
+    } finally {
+      setMovingOn(false);
+    }
   };
 
   const onDelete = async (button: HTMLElement | null) => {
@@ -270,7 +324,6 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     setVoiding(true);
   };
   const party = arrangement.party?.of(current);
-  const date = arrangement.date(current);
   const facts = arrangement.facts(current);
   // Before Posting the fact the page is read for is the document's Total.
   const lead = facts.find((fact) => fact?.lead === true);
@@ -346,7 +399,32 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       {reloadFailure !== undefined && (
         <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
       )}
-      {done !== undefined && <SuccessMessage message={done} />}
+      {done !== undefined && (
+        <SuccessMessage
+          message={done}
+          action={
+            done === finished && (
+              <ButtonLink {...document.routes.list}>{queueText.toList}</ButtonLink>
+            )
+          }
+        />
+      )}
+      {done === undefined && postedBefore.notice !== undefined && (
+        // Read with the title, which has the focus, rather than announced apart from it.
+        <Alert
+          id={noticeId}
+          type="success"
+          showIcon
+          role="none"
+          style={{ marginBottom: token.marginMD }}
+          title={postedBefore.notice.message}
+          action={
+            <ButtonLink {...document.routes.detail(postedBefore.notice.postedId)}>
+              {queueText.see(document.noun)}
+            </ButtonLink>
+          }
+        />
+      )}
       <FailureMessage failure={refusal ?? undefined} mayFocus={mayFocus}>
         {remove.error !== null &&
           (refusalAlert(remove.error, text.conflict, { marginBottom: token.marginMD }) ?? (
@@ -401,6 +479,15 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     : undefined;
 
   const checked = current.status === 'SUBMITTED';
+  const at = checked ? (queue.data?.findIndex(({ id }) => id === current.id) ?? -1) : -1;
+  const openWaiting = (index: number) => {
+    const other = queue.data?.[index];
+    return other === undefined
+      ? undefined
+      : () => {
+          void navigate(document.routes.detail(other.id));
+        };
+  };
   const journal = (title: string, help: string | undefined, of: JournalEntry) => (
     <JournalEntryCard
       title={title}
@@ -417,6 +504,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         title={code}
         kind={document.label}
         titleRef={titleRef}
+        titleDescribedBy={postedBefore.notice === undefined ? undefined : noticeId}
         standing={
           <>
             <DocumentStatusLabel status={current.status} />
@@ -429,18 +517,29 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             : { label: arrangement.party.label, name: party }
         }
         facts={facts}
+        // Nothing is started on the posted document while the next one is being found.
         actions={
-          <>
-            <MoreActions
-              label={text.moreActions}
-              actions={voidAction === undefined ? more : [...more, voidAction]}
-            />
-            {editButtons}
-            {returnButton}
-            {buttons}
-            {submitButton}
-            {postButton}
-          </>
+          movingOn && !actions.postable ? undefined : (
+            <>
+              {actions.postable && queue.data !== undefined && at >= 0 && (
+                <QueueNav
+                  at={at + 1}
+                  of={queue.data.length}
+                  onPrevious={openWaiting(at - 1)}
+                  onNext={openWaiting(at + 1)}
+                />
+              )}
+              <MoreActions
+                label={text.moreActions}
+                actions={voidAction === undefined ? more : [...more, voidAction]}
+              />
+              {editButtons}
+              {returnButton}
+              {buttons}
+              {submitButton}
+              {postButton}
+            </>
+          )
         }
         notices={
           <>
@@ -449,6 +548,17 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
           </>
         }
         asideLeads={checked}
+        above={
+          checked && (
+            <JournalPreviewCard
+              document={document}
+              current={version}
+              date={date}
+              minorUnit={minorUnit}
+              postable={actions.postable}
+            />
+          )
+        }
         aside={
           <>
             {checked && (

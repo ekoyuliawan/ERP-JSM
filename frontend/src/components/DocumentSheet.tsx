@@ -54,6 +54,8 @@ interface DocumentSheetProps {
   kind?: string | undefined;
   /** Given by a page that moves the focus to the title. */
   titleRef?: Ref<HTMLHeadingElement>;
+  /** The id of what is read out with the title, such as the notice of how the page was reached. */
+  titleDescribedBy?: string | undefined;
   /** Beside the title: where the document stands. */
   standing?: ReactNode;
   /** Who the document is with, first in the strip. */
@@ -68,6 +70,8 @@ interface DocumentSheetProps {
   asideStays?: boolean;
   /** Set while the column carries something to decide by, so it leads once the columns stack. */
   asideLeads?: boolean;
+  /** A card above the sheet, as wide as it, read before the lines. */
+  above?: ReactNode;
   /** The sheet itself: the document's lines and what is read with them. */
   children: ReactNode;
   /** Cards under the sheet, as wide as it, such as the Journal Entry. */
@@ -83,6 +87,7 @@ export function DocumentSheet({
   title,
   kind,
   titleRef,
+  titleDescribedBy,
   standing,
   party,
   facts,
@@ -91,6 +96,7 @@ export function DocumentSheet({
   aside,
   asideStays = false,
   asideLeads = false,
+  above,
   children,
   below,
 }: DocumentSheetProps) {
@@ -102,6 +108,7 @@ export function DocumentSheet({
   const ordered = [...shown.filter((fact) => !fact.money), ...shown.filter((fact) => fact.money)];
   const main = (
     <div key="main" className={styles.main}>
+      {above}
       <div className={styles.sheet}>{children}</div>
       {below}
     </div>
@@ -124,6 +131,7 @@ export function DocumentSheet({
             <h1
               ref={titleRef}
               tabIndex={titleRef === undefined ? undefined : -1}
+              aria-describedby={titleDescribedBy}
               className={styles.title}
             >
               {kind !== undefined && <span className={styles.unseen}>{kind}</span>}

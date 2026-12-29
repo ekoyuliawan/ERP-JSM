@@ -9,9 +9,11 @@ import {
   formOptions,
   huge,
   idr,
+  journalPreview,
   longName,
   me,
   posted,
+  submitted,
   unbroken,
 } from './fixtures.ts';
 import {
@@ -41,7 +43,7 @@ import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
 import { long as longInvoice, worst as worstInvoice } from './fixtures/invoices.ts';
 import * as userData from './fixtures/users.ts';
-import { responses } from './fixtures/responses.ts';
+import { responses, summed } from './fixtures/responses.ts';
 
 type Schemas = components['schemas'];
 
@@ -50,6 +52,8 @@ export type Answers = Record<string, unknown>;
 export interface Visit {
   route: string;
   path: string;
+  /** Names a second visit of a route, for a state its pages draw differently. */
+  state?: string;
   /** Answers of an ordinary day, over `responses`. */
   instead?: Answers;
   /** The answers that crowd the page, or its paper, most. */
@@ -505,6 +509,51 @@ function handoverVisits(): Visit[] {
   ];
 }
 
+/** The Faktur waiting for Posting: the Entri Jurnal it would write, and its place in the queue. */
+function examinationVisits(): Visit[] {
+  const waitingList = summed(
+    ['f011', submitted.id.slice(-4), 'f014', 'f015'].map((end, index) => ({
+      id: `${submitted.id.slice(0, -4)}${end}`,
+      draft_code: `DRAFT-000${String(index + 1)}`,
+      status: 'SUBMITTED',
+      customer,
+      invoice_date: '2026-03-10',
+      due_date: '2026-04-09',
+      currency: idr,
+      total: '13320000',
+      awaiting_tax_invoice: false,
+    })),
+  );
+  // Not yet posted: no number, no settlement, and no Entri Jurnal.
+  const { trail } = submitted;
+  const unnumbered: Schemas['SalesInvoice'] = {
+    ...submitted,
+    number: undefined,
+    settlement: undefined,
+    trail: { ...trail, posted_at: undefined, posted_by: undefined, journal_entry: undefined },
+  };
+  const answers = {
+    '/api/v1/me': everything,
+    '/api/v1/sales-invoices': waitingList,
+    [`/api/v1/sales-invoices/${submitted.id}`]: unnumbered,
+    [`/api/v1/sales-invoices/${submitted.id}/journal-preview`]: journalPreview,
+  };
+  return [
+    {
+      route: '/sales/invoices/$salesInvoiceId',
+      state: 'Diajukan',
+      path: `/sales/invoices/${submitted.id}`,
+      instead: answers,
+      worst: {
+        ...answers,
+        [`/api/v1/sales-invoices/${submitted.id}`]: { ...worstOf(unnumbered), id: submitted.id },
+        [`/api/v1/sales-invoices/${submitted.id}/journal-preview`]: worstOf(journalPreview),
+      },
+      checkedWorst: true,
+    },
+  ];
+}
+
 /** Two Faktur printed in one go (#536); the worst is two of the longest there is. */
 function batchPrintVisits(): Visit[] {
   const route = '/print/documents';
@@ -525,6 +574,7 @@ function batchPrintVisits(): Visit[] {
 }
 
 export const visits: Visit[] = [
+  ...examinationVisits(),
   ...batchPrintVisits(),
   ...handoverVisits(),
   ...reconciliationVisits(),

@@ -200,24 +200,25 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 	}
 }
 
-func toJournalEntry(e finance.JournalEntry) gen.JournalEntry {
-	lines := make([]gen.JournalEntryLine, 0, len(e.Lines))
-	for _, l := range e.Lines {
-		line := gen.JournalEntryLine{
-			Account:      toAccountRef(l.Account),
-			Side:         gen.JournalSide(l.Side),
-			CurrencyCode: l.CurrencyCode,
-			ExchangeRate: l.ExchangeRate,
-			AmountTx:     l.AmountTx,
-			AmountBase:   l.AmountBase,
-			Memo:         optionalString(l.Memo),
-		}
-		if l.CostCenter != nil {
-			ref := toCostCenterRef(*l.CostCenter)
-			line.CostCenter = &ref
-		}
-		lines = append(lines, line)
+func toJournalEntryLine(l finance.JournalEntryLine) gen.JournalEntryLine {
+	line := gen.JournalEntryLine{
+		Account:      toAccountRef(l.Account),
+		Side:         gen.JournalSide(l.Side),
+		CurrencyCode: l.CurrencyCode,
+		ExchangeRate: l.ExchangeRate,
+		AmountTx:     l.AmountTx,
+		AmountBase:   l.AmountBase,
+		Memo:         optionalString(l.Memo),
 	}
+	if l.CostCenter != nil {
+		ref := toCostCenterRef(*l.CostCenter)
+		line.CostCenter = &ref
+	}
+	return line
+}
+
+func toJournalEntry(e finance.JournalEntry) gen.JournalEntry {
+	lines := mapSlice(e.Lines, toJournalEntryLine)
 	return gen.JournalEntry{
 		Id:                     e.ID,
 		EntryDate:              openapi_types.Date{Time: e.EntryDate},

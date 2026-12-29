@@ -125,6 +125,7 @@ export type UpdateRoleRequest = components['schemas']['UpdateRoleRequest'];
 export type ManualJournalLine = components['schemas']['ManualJournalLine'];
 export type JournalEntry = components['schemas']['JournalEntry'];
 export type JournalEntryLine = components['schemas']['JournalEntryLine'];
+export type JournalPreview = components['schemas']['JournalPreview'];
 export type Currency = components['schemas']['Currency'];
 export type Balance = components['schemas']['Balance'];
 export type GeneralLedger = components['schemas']['GeneralLedger'];

@@ -1,6 +1,6 @@
 import { type ApiResult, unwrap, unwrapEmpty } from './errors';
 import { type ReportFile, reportFile } from './reportFile';
-import { api } from './client';
+import { api, type JournalPreview } from './client';
 import type { paths } from './schema';
 
 /** The API collection of each Source Document (ADR 0015). */
@@ -43,6 +43,16 @@ export interface DocumentVoid extends DocumentVersion {
   reason: string;
 }
 
+/** Which field of a list row holds the date the document is booked on. */
+export type QueueDateField = 'invoice_date' | 'journal_date' | 'posting_date' | 'document_date';
+
+/** A Diajukan document where it waits to be posted. */
+export interface QueuedDocument {
+  id: string;
+  draft_code: string;
+  date: string;
+}
+
 /** A status change of the cycle that needs nothing but the version. */
 export type Transition = 'submit' | 'return-to-draft' | 'post';
 
@@ -74,14 +84,27 @@ export interface SourceDocumentApi<Document> {
   remove(current: DocumentVersion): Promise<void>;
   /** How many documents are Diajukan, waiting to be posted. */
   countSubmitted(): Promise<number>;
+  /** The Journal Entry Posting the Diajukan document id would write. */
+  journalPreview(id: string): Promise<JournalPreview>;
+  /** Every Diajukan document, by its date and then its code: the order they are checked in. */
+  queue(): Promise<QueuedDocument[]>;
   /** Its list as an xlsx, narrowed by the list's own query and, for the chosen, their ids. */
   export(query: object, filename: string): Promise<ReportFile>;
+}
+
+/** By date, then by draft code, whose number is compared as a number. */
+export function byQueueOrder(a: QueuedDocument, b: QueuedDocument): number {
+  return (
+    a.date.localeCompare(b.date) ||
+    a.draft_code.localeCompare(b.draft_code, undefined, { numeric: true })
+  );
 }
 
 /** The cycle endpoints of the collection at base; `subject` names it in unexpected failures. */
 export function sourceDocumentApi<Base extends SourceDocumentPath>(
   base: Base,
   subject: string,
+  dateField: QueueDateField,
 ): SourceDocumentApi<DocumentAt<Base>> {
   type Document = DocumentAt<Base>;
   return {
@@ -115,6 +138,32 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         `daftar ${subject}`,
       ) as { total: number };
       return page.total;
+    },
+    async journalPreview(id: string): Promise<JournalPreview> {
+      return unwrap(
+        await cycleClient.GET(`${itemUrl(base, id)}/journal-preview`),
+        `jurnal ${subject}`,
+      ) as JournalPreview;
+    },
+    async queue(): Promise<QueuedDocument[]> {
+      type Row = { id: string; draft_code: string } & Partial<Record<QueueDateField, string>>;
+      const rows: Row[] = [];
+      for (let page = 1; ; page++) {
+        const answer = unwrap(
+          await cycleClient.GET(base, {
+            params: { query: { queue: 'SUBMITTED', sort: 'date', page, page_size: 200 } },
+          }),
+          `antrean ${subject}`,
+        ) as { items: Row[]; total: number };
+        rows.push(...answer.items);
+        // An empty page ends the loop too, should the queue shrink while it is read.
+        if (rows.length >= answer.total || answer.items.length === 0) {
+          break;
+        }
+      }
+      return rows
+        .map((row) => ({ id: row.id, draft_code: row.draft_code, date: row[dateField] ?? '' }))
+        .sort(byQueueOrder);
     },
     async export(query: object, filename: string): Promise<ReportFile> {
       const answer = await cycleClient.GET(`${base}/export`, {

@@ -1,0 +1,4 @@
+.position {
+  color: var(--ant-color-text-secondary);
+  white-space: nowrap;
+}

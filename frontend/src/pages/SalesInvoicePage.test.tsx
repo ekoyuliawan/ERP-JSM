@@ -381,25 +381,30 @@ describe('Detail Faktur Penjualan', () => {
     vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function (this: Element) {
       scrolled(this);
     });
+    const refusal = {
+      type: 'about:blank',
+      title: 'Unprocessable Entity',
+      status: 422,
+      code: 'ACCOUNT_NOT_POSTABLE' as const,
+      errors: [
+        {
+          field: 'lines.0.revenue_account_id',
+          code: 'ACCOUNT_NOT_POSTABLE' as const,
+          message: 'Akun 4101 nonaktif',
+        },
+      ],
+    };
     server.use(
       signedInAs(reviewer),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
         response(200).json(submitted),
       ),
+      // What refuses the Posting refuses its preview too.
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}/journal-preview', ({ response }) =>
+        response(422).json(refusal),
+      ),
       http.post('/api/v1/sales-invoices/{salesInvoiceId}/post', ({ response }) =>
-        response(422).json({
-          type: 'about:blank',
-          title: 'Unprocessable Entity',
-          status: 422,
-          code: 'ACCOUNT_NOT_POSTABLE',
-          errors: [
-            {
-              field: 'lines.0.revenue_account_id',
-              code: 'ACCOUNT_NOT_POSTABLE',
-              message: 'Akun 4101 nonaktif',
-            },
-          ],
-        }),
+        response(422).json(refusal),
       ),
     );
     const user = userEvent.setup();

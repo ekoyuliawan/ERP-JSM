@@ -266,6 +266,8 @@ interface DateFieldProps<Values extends FieldValues, Name extends FieldPath<Valu
   label: string;
   id: string;
   required?: boolean;
+  /** What is said under the input beside its error. */
+  extra?: ReactNode;
   /** Called with the date the User accepted, after the field takes it. */
   onChanged?: (date: string) => void;
 }
@@ -278,6 +280,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
   label,
   id,
   required = false,
+  extra,
   onChanged,
 }: DateFieldProps<Values, Name>) {
   return (
@@ -288,6 +291,7 @@ export function DateField<Values extends FieldValues, Name extends FieldPath<Val
       label={label}
       id={id}
       required={required}
+      extra={extra}
     >
       {(field, describedBy) => (
         <DateInput

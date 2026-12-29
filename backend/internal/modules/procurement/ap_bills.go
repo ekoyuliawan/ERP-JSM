@@ -202,7 +202,7 @@ func (s billDocuments) Create(ctx context.Context, by uuid.UUID, draft APBillDra
 		if err != nil {
 			return err
 		}
-		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency)
+		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency, store.LockAPBillRow{})
 		if err != nil {
 			return err
 		}
@@ -232,6 +232,8 @@ func (s billDocuments) Create(ctx context.Context, by uuid.UUID, draft APBillDra
 			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              s.now(),
 
+			TaxInvoiceFirstDate: optionalDate(draft.TaxInvoice.FirstDate),
+
 			TotalDepositPpn:   priced.deposits.ppn,
 			TotalDepositPph23: priced.deposits.pph23,
 			By:                by,
@@ -259,7 +261,12 @@ func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 		if err != nil {
 			return 0, err
 		}
-		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency)
+		// Already locked at its version by the lifecycle; this reads what it holds.
+		saved, err := q.LockAPBill(ctx, store.LockAPBillParams{ID: id, Kind: string(s.doc.source)})
+		if err != nil {
+			return 0, fmt.Errorf("read ap bill: %w", err)
+		}
+		priced, err := s.priceAPBill(ctx, tx, &draft, currency.Currency, saved)
 		if err != nil {
 			return 0, err
 		}
@@ -283,6 +290,8 @@ func (s billDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 			TaxInvoiceNumber: core.OptionalText(draft.TaxInvoice.Number),
 			TaxInvoiceDate:   optionalDate(draft.TaxInvoice.Date),
 			Now:              w.At,
+
+			TaxInvoiceFirstDate: optionalDate(draft.TaxInvoice.FirstDate),
 
 			TotalDepositPpn:   priced.deposits.ppn,
 			TotalDepositPph23: priced.deposits.pph23,
@@ -345,7 +354,9 @@ type pricedAPBill struct {
 // out each line as it is stored: its amount, DPP, PPN and the PPh 23 withheld from the Vendor, twice
 // the rate from one without NPWP, or the PPN and PPh 23 the User made of them. Whether the Accounts, Tax Codes and Cost Centers are still fit
 // for the bill waits for submit.
-func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency) (pricedAPBill, error) {
+func (s billDocuments) priceAPBill(
+	ctx context.Context, tx pgx.Tx, draft *APBillDraft, currency finance.Currency, saved store.LockAPBillRow,
+) (pricedAPBill, error) {
 	if s.doc.deposit {
 		if len(draft.Lines) != 1 {
 			return pricedAPBill{}, fmt.Errorf("a %s is one value, not %d lines", s.doc.source, len(draft.Lines))
@@ -478,7 +489,7 @@ func (s billDocuments) priceAPBill(ctx context.Context, tx pgx.Tx, draft *APBill
 		return pricedAPBill{}, err
 	}
 	fields = append(fields, violations...)
-	fields = append(fields, draftTaxInvoiceViolations(draft)...)
+	fields = append(fields, draftTaxInvoiceViolations(draft, saved.TaxInvoiceNumber, saved.TaxInvoiceFirstDate)...)
 	if len(fields) > 0 {
 		return pricedAPBill{}, &core.ValidationError{Fields: fields}
 	}
@@ -697,7 +708,7 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 	if err != nil {
 		return APBill{}, err
 	}
-	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
+	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceFirstDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
 	if err != nil {
 		return APBill{}, err
 	}
