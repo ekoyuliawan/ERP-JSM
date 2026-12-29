@@ -326,6 +326,7 @@ export function RailMenu({ modules, current, onFollow, company, ref }: RailMenuP
 /** The whole menu behind one button, for a viewport too narrow for the rail and its panel. */
 export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
   const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLElement>(null);
   // AntD gives the focus back to the button when the drawer closes, which after following a link
   // would leave it on the menu instead of the page.
   const [followedLink, setFollowedLink] = useState(false);
@@ -355,13 +356,17 @@ export function DrawerMenu({ modules, current, onFollow }: MenuProps) {
         }}
         focusable={{ focusTriggerAfterClose: !followedLink }}
         afterOpenChange={(shown) => {
+          if (shown) {
+            // The menu is longer than the window: it opens at the page the User is on.
+            menu.current?.querySelector('a[aria-current]')?.scrollIntoView({ block: 'center' });
+          }
           if (!shown && followedLink) {
             onFollow();
           }
         }}
       >
         {/* The drawer is drawn outside the page's own `nav`, so it is one itself. */}
-        <nav className={styles.drawerMenu} aria-label={nav.menu}>
+        <nav ref={menu} className={styles.drawerMenu} aria-label={nav.menu}>
           <Link
             {...homePage.to}
             activeOptions={exactPage}
