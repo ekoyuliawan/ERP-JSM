@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import { Table, Typography } from 'antd';
 
+import { useMe } from '../hooks/useAuth';
 import { usePayablesAging } from '../hooks/useReports';
-import type { PayablesAging } from '../lib/api/client';
+import type { Me, PayablesAging } from '../lib/api/client';
 import { addDays, formatDayMonth, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount } from '../lib/money';
-import { apBills, vendorDeposits } from '../lib/sourceDocuments';
+import { can } from '../lib/permissions';
+import { apBills, documentPermission, vendorDeposits } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CutText } from './CutText';
 import styles from './Home.module.css';
@@ -35,20 +37,22 @@ function dueSoon({ vendors }: PayablesAging, from: string): Bill[] {
     );
 }
 
-/** Where a bill opens: its own page, or the report for an old bill, which has none. */
-function billAt({ kind, id }: Bill) {
-  switch (kind) {
-    case 'AP_BILL':
-      return apBills.routes.detail(id);
-    case 'VENDOR_DEPOSIT':
-      return vendorDeposits.routes.detail(id);
-    case 'OPENING_PAYABLE':
-      return { to: '/purchasing/payables-aging' } as const;
-  }
+const billPages = { AP_BILL: apBills, VENDOR_DEPOSIT: vendorDeposits, OPENING_PAYABLE: null };
+
+/**
+ * Where a bill opens: its own page for a User who may read it, or else the report, which names it
+ * too. An old bill has no page.
+ */
+function billAt({ kind, id }: Bill, me: Me | undefined) {
+  const document = billPages[kind];
+  return document !== null && me !== undefined && can(me, documentPermission(document, 'read'))
+    ? document.routes.detail(id)
+    : ({ to: '/purchasing/payables-aging' } as const);
 }
 
 /** What has to be paid soon, from the same report as Umur Utang, so the two agree. */
 export function DuePayables() {
+  const me = useMe().data;
   const asOf = today();
   const query = usePayablesAging({ as_of: asOf });
   return (
@@ -78,7 +82,7 @@ export function DuePayables() {
                     key: 'vendor',
                     title: messages.nav.vendors,
                     render: (_, bill) => (
-                      <Link {...billAt(bill)} className={styles.rowName}>
+                      <Link {...billAt(bill, me)} className={styles.rowName}>
                         <CutText whole={bill.vendor} />
                       </Link>
                     ),

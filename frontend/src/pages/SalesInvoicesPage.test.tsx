@@ -411,6 +411,29 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
     );
   });
 
+  // What Beranda's "Draf saya" and "Dikembalikan ke Draf" open (#538).
+  it('menyaring ke buatan sendiri dan yang dikembalikan dari alamatnya, dengan filter yang bisa dilepas', async () => {
+    const { user, last } = await open('/sales/invoices?mine=true&returned=true');
+    expect(last()).toMatchObject({ mine: 'true', returned: 'true' });
+    const made = list.filterValue(list.madeByLabel, list.madeByMe);
+    const returned = list.filterValue(list.returnedLabel, list.returnedOnly);
+    expect(screen.getByRole('button', { name: list.removeFilter(returned) })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: list.removeFilter(made) }));
+
+    await waitFor(() => {
+      expect(address()).toEqual({ returned: 'true' });
+    });
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', returned: 'true' });
+    });
+    await user.click(screen.getByRole('button', { name: list.clear }));
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50' });
+    });
+    expect(address()).toEqual({});
+  });
+
   it('memindahkan fokus ke isian cari dengan "/", lalu mencari sesudah ketikan berhenti dan menyimpannya di alamat', async () => {
     const { user, last, queries } = await open();
 

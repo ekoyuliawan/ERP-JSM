@@ -6,7 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Me, PaymentTermRef, Vendor } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, vendorReader, warehouseStaff } from '../test/auth';
-import { net30, net45, noListSummary } from '../test/fixtures';
+import { deferred } from '../test/deferred';
+import { idr, net30, net45, noListSummary } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { expectRequired } from '../test/required';
@@ -98,7 +99,7 @@ function serveDebts(party: string, queues: Record<string, [number, string]>) {
     const [total, outstanding] = queues[query.get('queue') ?? ''] ?? [0, '0'];
     return query.get('vendor_id') === party
       ? HttpResponse.json({
-          items: [],
+          items: total > 0 ? [{ currency: idr }] : [],
           total,
           summary: {
             ...noListSummary,
@@ -448,5 +449,29 @@ describe('Halaman Vendor: Utang', () => {
     await openEdit(user, mitra);
 
     expect(screen.queryByRole('region', { name: debts.payable })).not.toBeInTheDocument();
+  });
+
+  it('tetap menawarkan Coba lagi selama dimuat ulang', async () => {
+    const { user } = await openVendorsAs();
+    server.use(anyRequest.get('*/api/v1/ap-bills', () => new HttpResponse(null, { status: 500 })));
+    await openEdit(user, mitra);
+    const region = await card();
+    await within(region).findByText(debts.loadFailed);
+
+    const reload = deferred();
+    server.use(
+      anyRequest.get('*/api/v1/ap-bills', async () => {
+        await reload.promise;
+        return new HttpResponse(null, { status: 500 });
+      }),
+    );
+    const retry = within(region).getByRole('button', { name: messages.retry });
+    await user.click(retry);
+
+    await waitFor(() => {
+      expect(retry).toHaveClass('ant-btn-loading');
+    });
+    expect(within(region).getByText(debts.loadFailed)).toBeInTheDocument();
+    reload.resolve();
   });
 });

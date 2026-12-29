@@ -544,7 +544,7 @@ function serveDueBills(days: number[]) {
 describe('Beranda: Utang jatuh tempo 7 hari ke depan', () => {
   it('menyebut yang jatuh tempo dari hari ini sampai 7 hari lagi, yang terdekat lebih dulu', async () => {
     server.use(
-      signedInAs(holding('vendor_payment.read')),
+      signedInAs(holding('vendor_payment.read', 'ap_bill.read')),
       serveDueBills([7, -1, 8, 0]),
       noDocuments,
     );
@@ -569,6 +569,18 @@ describe('Beranda: Utang jatuh tempo 7 hari ke depan', () => {
     expect(within(table).getAllByRole('link', { name: sumber.name })[0]).toHaveAttribute(
       'href',
       '/purchasing/bills/0190f1d2-0000-7000-8000-0000000b0003',
+    );
+  });
+
+  it('membuka Umur Utang, bukan tagihannya, bagi yang tidak boleh membaca Tagihan Vendor', async () => {
+    server.use(signedInAs(holding('financial_report.read')), serveDueBills([1]), noDocuments);
+
+    renderApp('/');
+
+    const due = await section(text.duePayables);
+    expect(await within(due).findByRole('link', { name: sumber.name })).toHaveAttribute(
+      'href',
+      '/purchasing/payables-aging',
     );
   });
 

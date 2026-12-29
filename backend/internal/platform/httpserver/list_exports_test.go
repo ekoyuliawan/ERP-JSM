@@ -176,6 +176,19 @@ func TestTheInvoiceListExportHeadsItsFiltersAndKeepsTextFromBecomingAFormula(t *
 	}
 }
 
+func TestAnExportOfOnesOwnReturnedDocumentsSaysSoInItsKop(t *testing.T) {
+	w := listWorld(t)
+
+	book := mustExportList(t, w.srv.URL, w.admin, "/api/v1/sales-invoices", "?mine=true&returned=true")
+
+	kop := book.kop(t)
+	for _, line := range []string{"Dibuat oleh: saya", "Hanya Draf yang dikembalikan"} {
+		if !slices.Contains(kop, line) {
+			t.Errorf("kop = %q, want the line %q", kop, line)
+		}
+	}
+}
+
 func TestExportingTheChosenDocumentsKeepsOnlyThoseAndAddsThemUp(t *testing.T) {
 	w := listWorld(t)
 	first := w.draftInvoice(t, w.sinar.ID, "2026-03-20", "2026-04-19", "500000")
