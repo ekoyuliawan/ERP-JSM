@@ -17,7 +17,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 		return nil, err
 	}
 	params := request.Params
-	filter := manualJournalFilter(params)
+	filter := manualJournalFilter(ctx, params)
 	page, err := s.finance.ManualJournals(ctx, filter, window)
 	if err != nil {
 		return nil, err
@@ -266,8 +266,9 @@ func textOrEmpty(s *string) string {
 }
 
 // manualJournalFilter is what the list and its export keep.
-func manualJournalFilter(p gen.ListManualJournalsParams) finance.ManualJournalFilter {
+func manualJournalFilter(ctx context.Context, p gen.ListManualJournalsParams) finance.ManualJournalFilter {
 	return finance.ManualJournalFilter{
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
 		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}

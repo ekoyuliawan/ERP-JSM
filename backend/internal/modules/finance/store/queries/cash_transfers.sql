@@ -119,6 +119,12 @@ WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR t.search_text ILIKE sqlc.narg(search_pattern)::text
        OR t.amount = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN t.code END,
@@ -147,7 +153,13 @@ WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   -- A searched word is part of one of the texts, or is the Nominal exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR t.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR t.amount = sqlc.narg(search_amount)::numeric);
+       OR t.amount = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: CountPendingCashTransfers :one
 SELECT count(*)

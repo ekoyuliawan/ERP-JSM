@@ -13,6 +13,7 @@ import {
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterPages, PagedMasterList } from '../components/MasterRecordPage';
 import type { MasterListDeclaration } from '../components/MasterList';
+import { VendorDebts } from '../components/PartyDebts';
 import { SelectField } from '../components/SelectField';
 import { TaxIdentityFields } from '../components/TaxIdentityFields';
 import { TextField } from '../components/TextField';
@@ -186,6 +187,7 @@ const page: MasterPageDeclaration<
   toUpdate: updateVendorRequest,
   Identity: VendorIdentity,
   Billing: VendorBilling,
+  Figures: VendorDebts,
 };
 
 export function VendorsPage() {

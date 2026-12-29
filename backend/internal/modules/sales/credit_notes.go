@@ -110,6 +110,7 @@ type CreditNoteLine struct {
 // CreditNoteFilter keeps the Credit Notes matching every field set; nil fields keep all. Date ranges are
 // inclusive.
 type CreditNoteFilter struct {
+	Own        finance.OwnFilter
 	Status     *finance.DocumentStatus
 	CustomerID *uuid.UUID
 	DateFrom   *time.Time
@@ -504,6 +505,7 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 	match := store.SummarizeCreditNotesParams{
 		CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -516,7 +518,8 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 	rows, summary, err := readList(ctx, s, "credit notes",
 		(*store.Queries).ListCreditNotes, store.ListCreditNotesParams{
 			CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
-			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue,
+			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
+			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue,
 			Sort: filter.Sort, PageOffset: page.Offset(),
 			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},

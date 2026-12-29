@@ -7,9 +7,17 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
-import { type Schemas, huge, unbroken } from './fixtures.ts';
+import { type Schemas, customer, huge, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
-import { cashAccounts, holding, homePayables, owed } from './fixtures/responses.ts';
+import {
+  cashAccounts,
+  holding,
+  homeOverdue,
+  homePayables,
+  owed,
+  payableDue,
+  responses,
+} from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
 
 // The eight reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
@@ -439,7 +447,10 @@ test.describe('Beranda', () => {
   const cash = (page: Page) => page.getByRole('region', { name: text.cash });
   /** Beranda with every part loaded: the last line of each is on screen. */
   async function openHome(page: Page, instead: Record<string, unknown> = {}) {
-    await openAt(page, '/', page.getByRole('heading', { level: 1 }), instead);
+    await openAt(page, '/', page.getByRole('heading', { level: 1 }), {
+      '/api/v1/sales-invoices': homeOverdue,
+      ...instead,
+    });
     await expect(page.locator(busy)).toHaveCount(0);
   }
   /**
@@ -457,11 +468,15 @@ test.describe('Beranda', () => {
     await page.reload();
     await expect(page.locator(busy)).toHaveCount(0);
   }
-  const problems = async (page: Page) => ({
-    overflow: await pageOverflow(page),
-    clipped: await clippedText(page),
-    violations: (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations,
-  });
+  async function problems(page: Page) {
+    // Only words of the User's own, the names that start a row, may end in an ellipsis (CutText).
+    const names = await page.locator('main tbody tr > td:first-child').allTextContents();
+    return {
+      overflow: await pageOverflow(page),
+      clipped: (await clippedText(page)).filter((each) => !names.includes(each)),
+      violations: (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations,
+    };
+  }
   const none = { overflow: 0, clipped: [], violations: [] };
 
   for (const width of widths) {
@@ -488,6 +503,9 @@ test.describe('Beranda', () => {
         ),
         '/api/v1/reports/payables-aging': {
           ...homePayables,
+          vendors: Array.from({ length: 60 }, (_, index) =>
+            payableDue(index, unbroken, '2026-04-17', huge),
+          ),
           totals: {
             current: huge,
             days_1_30: huge,
@@ -497,10 +515,47 @@ test.describe('Beranda', () => {
             total: huge,
           },
         },
-        '/api/v1/sales-invoices': { items: [], total: 1_000_000 },
+        '/api/v1/sales-invoices': {
+          ...homeOverdue,
+          items: homeOverdue.items.map((each) => ({
+            ...(each as object),
+            number: unbroken,
+            customer: { ...customer, name: unbroken },
+            outstanding: huge,
+            days_overdue: 9999,
+          })),
+          total: 1_000_000,
+        },
       });
-      await expect(cash(page).getByRole('listitem')).toHaveCount(60);
+      await reloadWaiting(
+        page,
+        Object.fromEntries(
+          Object.keys(responses).map((path) => [path, 1_000_000] satisfies [string, number]),
+        ),
+      );
+      // Three accounts, and the last cell for the other fifty-seven.
+      await expect(cash(page).getByRole('listitem')).toHaveCount(4);
       expect(await problems(page)).toEqual(none);
+    });
+  }
+
+  for (const [width, height] of [
+    [1440, 900],
+    [1366, 768],
+  ] as const) {
+    test(`kas, faktur terlambat, dan pekerjaan terlihat tanpa menggulir pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      await openHome(page);
+      await expect(cash(page)).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('table', { name: text.overdueInvoices })).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(page.getByRole('heading', { name: text.todo })).toBeInViewport({ ratio: 1 });
+      await expect(
+        page.getByRole('list', { name: text.returned }).or(page.getByText(text.returned)).first(),
+      ).toBeInViewport({ ratio: 1 });
     });
   }
 
@@ -544,7 +599,8 @@ test.describe('Beranda', () => {
       );
     }
     await page.reload();
-    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(3);
+    // Posisi kas, each side of the ageing table, and the bills due soon.
+    await expect(page.getByRole('button', { name: messages.retry })).toHaveCount(4);
     expect(await problems(page)).toEqual(none);
   });
 

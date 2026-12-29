@@ -491,27 +491,33 @@ WHERE i.kind = $1
   AND ($10::text IS NULL
        OR i.search_text ILIKE $10::text
        OR i.total = $11::numeric)
-  AND CASE $12::text
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($12::uuid IS NULL AND NOT $13::boolean)
+       OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
+                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
+                  AND (NOT $13::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND CASE $14::text
           WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
-          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $13::date
+          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $15::date
           WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
           WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
           ELSE true
       END
 ORDER BY
-    CASE WHEN $14::text = 'code' THEN i.code END,
-    CASE WHEN $14::text = '-code' THEN i.code END DESC,
-    CASE WHEN $14::text = 'customer' THEN lower(i.customer_name) END,
-    CASE WHEN $14::text = '-customer' THEN lower(i.customer_name) END DESC,
-    CASE WHEN $14::text = 'date' THEN i.invoice_date END,
-    CASE WHEN $14::text = 'due_date' THEN i.due_date END,
-    CASE WHEN $14::text = '-due_date' THEN i.due_date END DESC,
-    CASE WHEN $14::text = 'total' THEN i.total END,
-    CASE WHEN $14::text = '-total' THEN i.total END DESC,
-    CASE WHEN $14::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
-    CASE WHEN $14::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
+    CASE WHEN $16::text = 'code' THEN i.code END,
+    CASE WHEN $16::text = '-code' THEN i.code END DESC,
+    CASE WHEN $16::text = 'customer' THEN lower(i.customer_name) END,
+    CASE WHEN $16::text = '-customer' THEN lower(i.customer_name) END DESC,
+    CASE WHEN $16::text = 'date' THEN i.invoice_date END,
+    CASE WHEN $16::text = 'due_date' THEN i.due_date END,
+    CASE WHEN $16::text = '-due_date' THEN i.due_date END DESC,
+    CASE WHEN $16::text = 'total' THEN i.total END,
+    CASE WHEN $16::text = '-total' THEN i.total END DESC,
+    CASE WHEN $16::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
+    CASE WHEN $16::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
     i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $16::integer OFFSET $15::bigint
+LIMIT $18::integer OFFSET $17::bigint
 `
 
 type ListSalesInvoicesParams struct {
@@ -526,6 +532,8 @@ type ListSalesInvoicesParams struct {
 	SettlementStatus   *string
 	SearchPattern      *string
 	SearchAmount       decimal.NullDecimal
+	CreatedBy          *uuid.UUID
+	OnlyReturned       bool
 	Queue              string
 	Today              time.Time
 	Sort               string
@@ -568,6 +576,8 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 		arg.SettlementStatus,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Today,
 		arg.Sort,
@@ -881,6 +891,12 @@ WHERE i.kind = $3
   AND ($12::text IS NULL
        OR i.search_text ILIKE $12::text
        OR i.total = $13::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($14::uuid IS NULL AND NOT $15::boolean)
+       OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
+                  AND ($14::uuid IS NULL OR own.created_by_user_id = $14::uuid)
+                  AND (NOT $15::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeSalesInvoicesParams struct {
@@ -897,6 +913,8 @@ type SummarizeSalesInvoicesParams struct {
 	SettlementStatus   *string
 	SearchPattern      *string
 	SearchAmount       decimal.NullDecimal
+	CreatedBy          *uuid.UUID
+	OnlyReturned       bool
 }
 
 type SummarizeSalesInvoicesRow struct {
@@ -927,6 +945,8 @@ func (q *Queries) SummarizeSalesInvoices(ctx context.Context, arg SummarizeSales
 		arg.SettlementStatus,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeSalesInvoicesRow
 	err := row.Scan(

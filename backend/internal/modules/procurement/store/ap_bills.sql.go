@@ -570,27 +570,33 @@ WHERE b.kind = $1
   AND ($10::text IS NULL
        OR b.search_text ILIKE $10::text
        OR b.total = $11::numeric)
-  AND CASE $12::text
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($12::uuid IS NULL AND NOT $13::boolean)
+       OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
+                  AND ($12::uuid IS NULL OR own.created_by_user_id = $12::uuid)
+                  AND (NOT $13::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND CASE $14::text
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
-          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $13::date
+          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $15::date
           WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED'
           WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
           ELSE true
       END
 ORDER BY
-    CASE WHEN $14::text = 'code' THEN b.code END,
-    CASE WHEN $14::text = '-code' THEN b.code END DESC,
-    CASE WHEN $14::text = 'vendor' THEN lower(b.vendor_name) END,
-    CASE WHEN $14::text = '-vendor' THEN lower(b.vendor_name) END DESC,
-    CASE WHEN $14::text = 'date' THEN b.posting_date END,
-    CASE WHEN $14::text = 'due_date' THEN b.due_date END,
-    CASE WHEN $14::text = '-due_date' THEN b.due_date END DESC,
-    CASE WHEN $14::text = 'total' THEN b.total END,
-    CASE WHEN $14::text = '-total' THEN b.total END DESC,
-    CASE WHEN $14::text = 'outstanding' AND b.status = 'POSTED' THEN b.outstanding END ASC NULLS LAST,
-    CASE WHEN $14::text = '-outstanding' AND b.status = 'POSTED' THEN b.outstanding END DESC NULLS LAST,
+    CASE WHEN $16::text = 'code' THEN b.code END,
+    CASE WHEN $16::text = '-code' THEN b.code END DESC,
+    CASE WHEN $16::text = 'vendor' THEN lower(b.vendor_name) END,
+    CASE WHEN $16::text = '-vendor' THEN lower(b.vendor_name) END DESC,
+    CASE WHEN $16::text = 'date' THEN b.posting_date END,
+    CASE WHEN $16::text = 'due_date' THEN b.due_date END,
+    CASE WHEN $16::text = '-due_date' THEN b.due_date END DESC,
+    CASE WHEN $16::text = 'total' THEN b.total END,
+    CASE WHEN $16::text = '-total' THEN b.total END DESC,
+    CASE WHEN $16::text = 'outstanding' AND b.status = 'POSTED' THEN b.outstanding END ASC NULLS LAST,
+    CASE WHEN $16::text = '-outstanding' AND b.status = 'POSTED' THEN b.outstanding END DESC NULLS LAST,
     b.posting_date DESC, b.created_at DESC, b.id DESC
-LIMIT $16::integer OFFSET $15::bigint
+LIMIT $18::integer OFFSET $17::bigint
 `
 
 type ListAPBillsParams struct {
@@ -605,6 +611,8 @@ type ListAPBillsParams struct {
 	SettlementStatus   *string
 	SearchPattern      *string
 	SearchAmount       decimal.NullDecimal
+	CreatedBy          *uuid.UUID
+	OnlyReturned       bool
 	Queue              string
 	Today              time.Time
 	Sort               string
@@ -649,6 +657,8 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 		arg.SettlementStatus,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Today,
 		arg.Sort,
@@ -1049,6 +1059,12 @@ WHERE b.kind = $3
   AND ($12::text IS NULL
        OR b.search_text ILIKE $12::text
        OR b.total = $13::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($14::uuid IS NULL AND NOT $15::boolean)
+       OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
+                  AND ($14::uuid IS NULL OR own.created_by_user_id = $14::uuid)
+                  AND (NOT $15::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeAPBillsParams struct {
@@ -1065,6 +1081,8 @@ type SummarizeAPBillsParams struct {
 	SettlementStatus   *string
 	SearchPattern      *string
 	SearchAmount       decimal.NullDecimal
+	CreatedBy          *uuid.UUID
+	OnlyReturned       bool
 }
 
 type SummarizeAPBillsRow struct {
@@ -1095,6 +1113,8 @@ func (q *Queries) SummarizeAPBills(ctx context.Context, arg SummarizeAPBillsPara
 		arg.SettlementStatus,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeAPBillsRow
 	err := row.Scan(

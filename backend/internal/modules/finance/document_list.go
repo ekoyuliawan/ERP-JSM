@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 )
 
@@ -18,6 +20,13 @@ func DraftCode(n int64) string {
 type DateRangeFilter struct {
 	FromField, ToField string
 	From, To           *time.Time
+}
+
+// OwnFilter narrows a list of Source Documents to what one User made, or to the Draf sent back and
+// not submitted since. Both are what Beranda counts for the User signed in.
+type OwnFilter struct {
+	CreatedBy *uuid.UUID
+	Returned  bool
 }
 
 // DocumentStatuses are every Document Status, in lifecycle order.

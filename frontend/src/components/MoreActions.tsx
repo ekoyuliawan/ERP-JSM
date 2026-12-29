@@ -1,7 +1,8 @@
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { DotsThreeVerticalIcon } from '@phosphor-icons/react/dist/csr/DotsThreeVertical';
 import { Link, useRouter } from '@tanstack/react-router';
 import { Button, Dropdown } from 'antd';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 
 import type { Destination } from '../lib/sourceDocuments';
 import styles from './MoreActions.module.css';
@@ -24,8 +25,21 @@ interface SelectAction extends NamedAction {
 
 export type MoreAction = LinkAction | SelectAction;
 
-/** The actions of a page that are rarely the next step, under one button (#263). */
-export function MoreActions({ label, actions }: { label: string; actions: readonly MoreAction[] }) {
+/**
+ * Actions under one button (#263): those of a page that are rarely the next step, or, with
+ * `primary`, the several ways to take it.
+ */
+export function MoreActions({
+  label,
+  actions,
+  primary = false,
+  icon = <DotsThreeVerticalIcon aria-hidden />,
+}: {
+  label: string;
+  actions: readonly MoreAction[];
+  primary?: boolean;
+  icon?: ReactNode;
+}) {
   const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);
   if (actions.length === 0) {
@@ -68,8 +82,14 @@ export function MoreActions({ label, actions }: { label: string; actions: readon
         })),
       }}
     >
-      <Button ref={trigger} icon={<DotsThreeVerticalIcon aria-hidden />} iconPlacement="end">
+      <Button
+        ref={trigger}
+        icon={icon}
+        iconPlacement={primary ? 'start' : 'end'}
+        {...(primary && { type: 'primary' })}
+      >
         {label}
+        {primary && <CaretDownIcon aria-hidden />}
       </Button>
     </Dropdown>
   );

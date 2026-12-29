@@ -73,6 +73,7 @@ type OpeningPayableLine struct {
 // OpeningPayableFilter keeps the Opening Payables matching every field set; nil fields keep all.
 // Date ranges are inclusive.
 type OpeningPayableFilter struct {
+	Own      finance.OwnFilter
 	Status   *finance.DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
@@ -375,6 +376,7 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 	}
 	match := store.SummarizeOpeningPayablesParams{
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -388,7 +390,8 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
 			rows, err := s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
 				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				SearchAmount: match.SearchAmount,
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

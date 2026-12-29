@@ -707,6 +707,7 @@ func (s *service) invoiceItems(ctx context.Context) ([]InvoiceItem, error) {
 // SalesInvoiceFilter keeps the Sales Invoices matching every field set; nil fields keep all.
 // Date ranges are inclusive.
 type SalesInvoiceFilter struct {
+	Own             finance.OwnFilter
 	CustomerID      *uuid.UUID
 	Status          *finance.DocumentStatus
 	InvoiceDateFrom *time.Time
@@ -786,7 +787,8 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 		SearchPattern:      pattern,
 		SearchAmount:       amount,
-		Today:              today,
+		CreatedBy:          filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		Today: today,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -814,11 +816,12 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 				SettlementStatus:   params.SettlementStatus,
 				SearchPattern:      params.SearchPattern,
 				SearchAmount:       params.SearchAmount,
-				Queue:              params.Queue,
-				Today:              params.Today,
-				Sort:               filter.Sort,
-				PageOffset:         page.Offset(),
-				PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+				CreatedBy:          params.CreatedBy, OnlyReturned: params.OnlyReturned,
+				Queue:      params.Queue,
+				Today:      params.Today,
+				Sort:       filter.Sort,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {
 				return nil, fmt.Errorf("list %s: %w", s.doc.noun, err)

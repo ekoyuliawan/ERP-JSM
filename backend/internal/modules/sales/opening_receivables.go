@@ -84,6 +84,7 @@ var openingReceivableQueues = []finance.DocumentQueue{finance.QueueOpen, finance
 // OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
 // all. Date ranges are inclusive.
 type OpeningReceivableFilter struct {
+	Own      finance.OwnFilter
 	Status   *finance.DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
@@ -409,6 +410,7 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 	}
 	match := store.SummarizeOpeningReceivablesParams{
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 		Today: core.Today(s.now()),
 	}
 	if filter.Status != nil {
@@ -422,7 +424,8 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 	rows, summary, err := readList(ctx, s, "opening receivables",
 		(*store.Queries).ListOpeningReceivables, store.ListOpeningReceivablesParams{
 			Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
+			SearchAmount: match.SearchAmount,
+			CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
 			PageOffset: page.Offset(),
 			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},

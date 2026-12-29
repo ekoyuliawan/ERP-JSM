@@ -382,17 +382,23 @@ WHERE d.kind = $1
   AND ($6::text IS NULL
        OR d.search_text ILIKE $6::text
        OR d.net_total = $7::numeric)
-  AND ($8::text <> 'SUBMITTED' OR d.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_movements own WHERE own.id = d.id
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($10::text <> 'SUBMITTED' OR d.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $9::text = 'code' THEN d.code END,
-    CASE WHEN $9::text = '-code' THEN d.code END DESC,
-    CASE WHEN $9::text = 'counterparty' THEN lower(d.counterparty) END,
-    CASE WHEN $9::text = '-counterparty' THEN lower(d.counterparty) END DESC,
-    CASE WHEN $9::text = 'date' THEN d.document_date END,
-    CASE WHEN $9::text = 'total' THEN d.net_total END,
-    CASE WHEN $9::text = '-total' THEN d.net_total END DESC,
+    CASE WHEN $11::text = 'code' THEN d.code END,
+    CASE WHEN $11::text = '-code' THEN d.code END DESC,
+    CASE WHEN $11::text = 'counterparty' THEN lower(d.counterparty) END,
+    CASE WHEN $11::text = '-counterparty' THEN lower(d.counterparty) END DESC,
+    CASE WHEN $11::text = 'date' THEN d.document_date END,
+    CASE WHEN $11::text = 'total' THEN d.net_total END,
+    CASE WHEN $11::text = '-total' THEN d.net_total END DESC,
     d.document_date DESC, d.created_at DESC, d.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListCashMovementsParams struct {
@@ -403,6 +409,8 @@ type ListCashMovementsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -441,6 +449,8 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -587,6 +597,12 @@ WHERE d.kind = $2
   AND ($7::text IS NULL
        OR d.search_text ILIKE $7::text
        OR d.net_total = $8::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_movements own WHERE own.id = d.id
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCashMovementsParams struct {
@@ -598,6 +614,8 @@ type SummarizeCashMovementsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeCashMovementsRow struct {
@@ -619,6 +637,8 @@ func (q *Queries) SummarizeCashMovements(ctx context.Context, arg SummarizeCashM
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeCashMovementsRow
 	err := row.Scan(
