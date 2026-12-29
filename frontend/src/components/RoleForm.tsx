@@ -6,6 +6,7 @@ import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
+import { useOneSave } from '../hooks/useOneSave';
 
 import { useSaveKeys } from '../hooks/useSaveKeys';
 import { useSaveRole } from '../hooks/useRoles';
@@ -89,7 +90,8 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
     }
   });
 
-  useSaveKeys({ save: () => void onSubmit() });
+  const submit = useOneSave(onSubmit);
+  useSaveKeys({ save: submit });
   let summary = text.selectedCount(held.length);
   if (start !== undefined) {
     if (changed > 0) {
@@ -121,7 +123,7 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
         layout="vertical"
         requiredMark={requiredMark}
         aria-label={start === undefined ? text.newTitle : text.editPageTitle}
-        onFinish={() => void onSubmit()}
+        onFinish={submit}
         noValidate
         className={styles.form ?? ''}
       >

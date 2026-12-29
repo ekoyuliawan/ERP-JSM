@@ -7,6 +7,7 @@ import type { CreateRoleRequest, Role, RoleDetail, UpdateRoleRequest } from '../
 import { messages } from '../lib/messages';
 import { admin, everyPermission, signedInAs, warehouseStaff } from '../test/auth';
 import { menuEntry } from '../test/menu';
+import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import { answer, unsavedQuestion } from '../test/unsavedChanges';
@@ -423,6 +424,55 @@ describe('Salin Role', () => {
 
     await screen.findByText(text.saved('Kasir 2'));
     expect(sent).toEqual({ name: 'Kasir 2', permissions: kasirDetail.permissions });
+  });
+
+  it('keeps what was typed and ticked when the Role copied from changes afterwards', async () => {
+    const { user, queryClient } = await openKasir();
+    await user.click(screen.getByRole('link', { name: text.copy }));
+    await screen.findByRole('heading', { name: text.newTitle });
+    await user.type(screen.getByLabelText(text.nameFieldLabel), 'Kasir 2');
+    await showModule(user, messages.nav.cashAndBank);
+    const ticked = screen.getAllByRole('checkbox', { checked: true }).length;
+
+    server.use(detailHandler({ ...kasirDetail, version: 4, permissions: [] }));
+    await queryClient.invalidateQueries();
+
+    expect(screen.getByLabelText(text.nameFieldLabel)).toHaveValue('Kasir 2');
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toHaveLength(ticked);
+  });
+
+  it('copies nothing from Administrator, which holds what no other Role may', async () => {
+    server.use(
+      signedInAs(admin),
+      listHandler,
+      detailHandler({ ...administrator, permissions: ['user.create', 'cash_receipt.read'] }),
+    );
+    renderApp(`/settings/roles/new?from=${administrator.id}`);
+
+    expect(await screen.findByText(text.selectedCount(0))).toBeInTheDocument();
+  });
+
+  it('sends one save for Ctrl S pressed twice', async () => {
+    let posts = 0;
+    const answered = deferred();
+    server.use(
+      http.post('/api/v1/roles', async ({ response }) => {
+        posts += 1;
+        await answered.promise;
+        return response(201).json({ ...kasirDetail, name: 'Kasir 2' });
+      }),
+    );
+    const { user } = await openNewRole();
+
+    await user.type(screen.getByLabelText(text.nameFieldLabel), 'Kasir 2');
+    await user.keyboard('{Control>}ss{/Control}');
+    await waitFor(() => {
+      expect(posts).toBe(1);
+    });
+    answered.resolve();
+
+    expect(await screen.findByText(text.saved('Kasir 2'))).toBeInTheDocument();
+    expect(posts).toBe(1);
   });
 });
 

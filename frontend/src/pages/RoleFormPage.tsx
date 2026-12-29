@@ -44,11 +44,24 @@ export function NewRolePage() {
 function CopiedRole({ from }: { from: string }) {
   const query = useRole(from);
   const failure = useLoadFailure(query);
+  // Taken once: what another User does to the Role afterwards leaves the new one as it is typed.
+  const [copied, setCopied] = useState<RoleDetail['permissions']>();
+  if (copied === undefined && query.data !== undefined && !query.isFetching && !query.isError) {
+    // Administrator holds what no other Role may, so there is nothing to copy from it.
+    setCopied(query.data.is_system ? [] : query.data.permissions);
+  }
+  if (copied !== undefined) {
+    return (
+      <Page title={text.newTitle} paper={false}>
+        <RoleForm copied={copied} />
+      </Page>
+    );
+  }
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
   const gone = query.error instanceof NotFoundError;
-  if (gone || (query.data === undefined && failure !== null)) {
+  if (gone || failure !== null) {
     return (
       <Unavailable
         title={text.newTitle}
@@ -60,14 +73,7 @@ function CopiedRole({ from }: { from: string }) {
       />
     );
   }
-  if (query.data === undefined) {
-    return <Loading title={text.newTitle} framed />;
-  }
-  return (
-    <Page title={text.newTitle} paper={false}>
-      <RoleForm copied={query.data.permissions} />
-    </Page>
-  );
+  return <Loading title={text.newTitle} framed />;
 }
 
 export function EditRolePage() {

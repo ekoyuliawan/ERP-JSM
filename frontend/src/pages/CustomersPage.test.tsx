@@ -7,6 +7,7 @@ import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr, net30, net45 } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
+import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { expectRequired } from '../test/required';
@@ -254,6 +255,33 @@ describe('Pelanggan', () => {
     await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
     await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
     await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya{Enter}');
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(posts).toBe(1);
+  });
+
+  it('mengirim sekali saja saat Ctrl S ditekan dua kali', async () => {
+    let posts = 0;
+    const answered = deferred();
+    server.use(
+      http.post('/api/v1/customers', async ({ response }) => {
+        posts += 1;
+        await answered.promise;
+        return response(201).json(sinar);
+      }),
+    );
+    const { user } = await openCustomersAs(admin, []);
+
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
+    await user.keyboard('{Control>}ss{/Control}');
+    await waitFor(() => {
+      expect(posts).toBe(1);
+    });
+    answered.resolve();
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(posts).toBe(1);

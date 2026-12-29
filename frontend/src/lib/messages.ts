@@ -423,7 +423,6 @@ export const messages = {
     line: (no: number) => `Baris ${String(no)}`,
     others: (count: number) => `dan ${String(count)} lainnya`,
   },
-  /** The form and list of every Source Document with lines, whatever its kind. */
   /** The page a Pelanggan or a Vendor is added and changed on (4B). */
   masterPage: {
     identity: 'Identitas',
@@ -436,6 +435,7 @@ export const messages = {
     created: 'Dibuat',
     moreActions: 'Aksi lain',
   },
+  /** The form and list of every Source Document with lines, whatever its kind. */
   documentForm: {
     linesTitle: 'Baris',
     lineNumberLabel: 'No.',

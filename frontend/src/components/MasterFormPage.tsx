@@ -1,5 +1,6 @@
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
+import { useOneSave } from '../hooks/useOneSave';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { Button, Card, Divider, Flex, Form, Input, theme, Typography } from 'antd';
@@ -250,14 +251,11 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
       placeServerErrors(error, page.fields, setError);
     }
   };
-  const submit = () => {
-    // A second save before the first is answered would add the record twice.
-    if (!saving.isPending) {
-      void handleSubmit(save, (errors) => {
-        focusFirstError(errors, page.fields, setFocus);
-      })();
-    }
-  };
+  const submit = useOneSave(
+    handleSubmit(save, (errors) => {
+      focusFirstError(errors, page.fields, setFocus);
+    }),
+  );
   useSaveKeys({ save: submit });
 
   const title = record === undefined ? page.text.addTitle : page.text.editTitle(record.code);
