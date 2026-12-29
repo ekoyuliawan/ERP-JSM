@@ -96,7 +96,14 @@
   font-weight: var(--ant-font-weight-medium);
 }
 
+/* The rule of the first fact would stand outside the strip and cut it by a pixel. */
+.strip > :first-child {
+  margin-inline-start: 0;
+  border-inline-start: none;
+}
+
 /* The head stays on screen, so a long name must not fill it. A figure is never cut. */
+.party .factValue,
 .fact .factValue {
   display: -webkit-box;
   overflow: hidden;
@@ -104,12 +111,19 @@
   -webkit-line-clamp: 2;
 }
 
+/* The party is what a document is read for, so it has a line more. */
+.party .factValue {
+  -webkit-line-clamp: 3;
+}
+
 /* Whole for the keyboard, which gets no tooltip, and on paper. */
+.party .factValue:focus-visible,
 .fact .factValue:focus-visible {
   -webkit-line-clamp: unset;
 }
 
 @media print {
+  .party .factValue,
   .fact .factValue {
     -webkit-line-clamp: unset;
   }

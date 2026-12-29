@@ -157,6 +157,8 @@ export function DocumentSheet({
 
 /** From about this many characters a fact can be cut, so it takes the focus to be read whole. */
 const clampedFrom = 40;
+/** The same for the party, which has more room. */
+const partyClampedFrom = 70;
 
 function Fact({
   label,
@@ -175,9 +177,10 @@ function Fact({
       </div>
       <div
         className={`${styles.factValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}
-        // A reference of any length, of which the head has room for two lines.
+        // A name or reference of any length, of which the head has room for a few lines.
         {...(typeof value === 'string' && !money && { title: value })}
-        {...(typeof value === 'string' && !party && value.length > clampedFrom && { tabIndex: 0 })}
+        {...(typeof value === 'string' &&
+          value.length > (party ? partyClampedFrom : clampedFrom) && { tabIndex: 0 })}
       >
         {value}
         {note !== undefined && <span className={styles.factNote}> ({note})</span>}
