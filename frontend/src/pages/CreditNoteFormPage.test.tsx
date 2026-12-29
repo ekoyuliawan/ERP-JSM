@@ -489,6 +489,7 @@ describe('Form Nota Kredit', () => {
     expect(said().filter((sentence) => sentence === text.exceedsLine('1.000.000,00'))).toHaveLength(
       1,
     );
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
 
     await user.clear(amountOf(2));
     expect(screen.queryByText(text.exceedsLine('1.000.000,00'))).not.toBeInTheDocument();
@@ -729,7 +730,7 @@ describe('Form Nota Kredit', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const error = await screen.findByText(/melebihi sisa baris faktur$/);
+    const error = await screen.findByText('Nilai dibatalkan melebihi sisa baris faktur');
     expect(amountOf(2)).toHaveAttribute('aria-describedby', error.id);
   });
 

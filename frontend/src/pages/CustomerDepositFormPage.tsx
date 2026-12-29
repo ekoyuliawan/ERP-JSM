@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
@@ -12,7 +12,8 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { TextField } from '../components/TextField';
 import { customerDepositFormApi } from '../hooks/useCustomerDeposits';
@@ -60,7 +61,7 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
   );
   return (
     <HeaderFields>
-      <Col span={12}>
+      <HeaderField holds="name">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -71,8 +72,8 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           width="100%"
           offered={options.customers}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField>
         <DateField
           control={control}
           idPrefix={idPrefix}
@@ -81,11 +82,11 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           id={`${idPrefix}-date`}
           required
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="read">
         <DueDateField id={`${idPrefix}-due-date`} due={due} customer={customer} text={text} />
-      </Col>
-      <Col span={12}>
+      </HeaderField>
+      <HeaderField holds="name">
         <TextField
           control={control}
           idPrefix={idPrefix}
@@ -93,8 +94,8 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           label={text.descriptionLabel}
           required
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="amount">
         <NumberInput
           control={control}
           idPrefix={idPrefix}
@@ -105,8 +106,8 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           width="100%"
           format={(amount) => formatAmount(amount, currency.minor_unit)}
         />
-      </Col>
-      <Col span={6}>
+      </HeaderField>
+      <HeaderField holds="code">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -118,24 +119,16 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           offered={options.tax_codes}
           clearable
         />
-      </Col>
-      <Col span={12}>
+      </HeaderField>
+      <HeaderField holds="number">
         <TextField
           control={control}
           idPrefix={idPrefix}
           name="customer_reference"
           label={text.customerReferenceLabel}
         />
-      </Col>
-      <Col span={12}>
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="notes"
-          label={text.notesLabel}
-          multiline
-        />
-      </Col>
+      </HeaderField>
+      <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>
   );
 }
@@ -169,39 +162,36 @@ function usePreview(
   return documentTotals([previewLine('1', amount, rules.get(taxCodeId) ?? null, currency)]);
 }
 
+/** What a Customer that withholds PPh 23 is estimated to; nothing for another. */
 function DepositTotals({ form, options, currency }: PartProps) {
   const totals = usePreview(form.control, options, currency);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
-  const withholds = chosenCustomer(options, customerId)?.withholds_pph23 === true;
-  return (
+  return chosenCustomer(options, customerId)?.withholds_pph23 !== true ? null : (
     <DocumentTotals
       minorUnit={currency.minor_unit}
       rows={[
-        { id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
-        { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-        { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-        ...(withholds
-          ? [
-              {
-                id: 'customer-deposit-estimated-pph23',
-                label: text.estimatedPph23Label,
-                amount: totals.estimatedPph23,
-              },
-            ]
-          : []),
+        {
+          id: 'customer-deposit-estimated-pph23',
+          label: text.estimatedPph23Label,
+          amount: totals.estimatedPph23,
+        },
       ]}
     >
-      {withholds && <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>}
-      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
+      <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>
     </DocumentTotals>
   );
 }
 
-/** The Total, in the bar; the saved Uang Muka shows the server's own number. */
+/** The Total in the bar, with what it is worked out from; the saved Uang Muka shows the server's. */
 function DepositTotal({ form, options, currency }: PartProps) {
   const totals = usePreview(form.control, options, currency);
   return (
     <TotalFigure
+      before={[
+        { id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
+        { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
+        { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+      ]}
       id="customer-deposit-total"
       label={text.totalLabel}
       amount={totals.total}

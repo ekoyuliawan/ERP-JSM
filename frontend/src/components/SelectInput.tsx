@@ -28,6 +28,11 @@ interface SelectInputProps<Value> extends Omit<
   value: Value | null | undefined;
   options: SelectChoice<Value>[];
   placeholder?: string | undefined;
+  /**
+   * In a cell of a line grid that is wrong: says so in a word while nothing is chosen. The word is
+   * not read out, as the message that describes the cell is.
+   */
+  isWrong?: boolean;
   /** What it takes is read from the value and options, not from here. */
   onChange?: (value: NoInfer<Value>) => void;
 }
@@ -49,6 +54,7 @@ export function SelectInput<Value extends string | number = string>({
   'aria-describedby': describedBy,
   labelRender,
   ref,
+  isWrong = false,
   ...props
 }: SelectInputProps<Value>) {
   const { value, options, placeholder } = props;
@@ -78,6 +84,7 @@ export function SelectInput<Value extends string | number = string>({
     <>
       <Select<Value>
         {...props}
+        {...(isWrong && { placeholder: messages.documentForm.wrongUnchosen })}
         ref={select}
         // Null, not undefined, which would leave AntD to hold the choice itself.
         value={value ?? null}

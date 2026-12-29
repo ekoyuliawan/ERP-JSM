@@ -67,7 +67,7 @@ function VendorCell({ form, options, idPrefix, index }: LineCellProps) {
 }
 
 const lineColumns: readonly LineColumn<LineCellProps>[] = [
-  { key: 'vendor', title: text.vendorLabel, required: true, holds: 'name', Cell: VendorCell },
+  { key: 'vendor', title: text.vendorLabel, required: true, Cell: VendorCell },
   openingNumberColumn<OpeningPayableValues>('vendor_bill_number', text.billNumberLabel),
   openingDateColumn<OpeningPayableValues>('bill_date', text.billDateLabel),
   openingDateColumn<OpeningPayableValues>('due_date', text.dueDateLabel),

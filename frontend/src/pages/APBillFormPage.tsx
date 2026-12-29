@@ -47,7 +47,14 @@ import {
 import { fillValue, lineAt, linePath } from '../lib/documentForm';
 import { documentTotals } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive, parseAmount, subtractAmounts, sumAmounts } from '../lib/money';
+import {
+  compareAmounts,
+  formatAmount,
+  isPositive,
+  parseAmount,
+  subtractAmounts,
+  sumAmounts,
+} from '../lib/money';
 import { apBills } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
@@ -136,7 +143,6 @@ const lineColumns = pricedLineColumns<APBillValues, LineCellProps>(text, {
     key: 'account',
     title: text.accountLabel,
     required: true,
-    holds: 'name',
     Cell: AccountCell,
   },
   Amount: AmountCell,
@@ -197,7 +203,6 @@ const deductionColumns: readonly LineColumn<LineCellProps>[] = [
     key: 'account',
     title: text.accountLabel,
     required: true,
-    holds: 'name',
     Cell: DeductionAccountCell,
   },
   {
@@ -350,6 +355,12 @@ function BillNetPayable({ form, options, saved, currency }: PartProps) {
   );
 }
 
+/** A Total that is not above 0, or an Utang ke Vendor below it, is refused by Ajukan. */
+function useBillStanding({ form, options, saved, currency }: PartProps) {
+  const totals = usePreview(form.control, options, saved, currency);
+  return { blocks: !isPositive(totals.total) || compareAmounts(totals.netPayable, '0') < 0 };
+}
+
 const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValues, APBillInput> = {
   document: apBills,
   text,
@@ -368,6 +379,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
     ...bill.deductions.flatMap((deduction) => [deduction.account, deduction.cost_center]),
   ],
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date'],
+  useStanding: useBillStanding,
   Header: BillHeader,
   framed: {
     columns: lineColumns,

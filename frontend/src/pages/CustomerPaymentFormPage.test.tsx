@@ -620,6 +620,7 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '500000');
     expect(await screen.findByText(text.creditExceeds('400.000,00'))).toBeInTheDocument();
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
     await user.clear(creditOf(2));
     await user.type(creditOf(2), '300000');
 
@@ -741,7 +742,7 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const error = await screen.findByText(/melebihi Kredit Pelanggan tersedia/);
+    const error = await screen.findByText('Kredit dipakai melebihi Kredit Pelanggan tersedia');
     expect(creditOf(1)).toHaveAttribute('aria-describedby', error.id);
   });
 
@@ -825,12 +826,33 @@ describe('Form Penerimaan Pelanggan', () => {
     await user.clear(cashOf(2));
     await user.type(cashOf(2), '250000');
     expect(remaining(2)).toHaveTextContent('750.000,00');
+    expect(screen.getByText(shared.readyToSubmit)).toBeInTheDocument();
     await user.clear(cashOf(1));
     await user.type(cashOf(1), '500000');
 
     expect(remaining(1)).toHaveTextContent('-100.000,00');
     expect(within(remaining(1)).getByText('-100.000,00')).toHaveClass('ant-typography-danger');
     expect(remaining(2)).not.toHaveTextContent('-');
+    // Ajukan refuses it, so the bar does not call it ready.
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+  });
+
+  it('tidak menyalin faktur baris di atasnya dengan Ctrl+D, karena satu faktur hanya satu baris', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await waitFor(() => {
+      expect(cashLines()).toBe(2);
+    });
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    const invoice = screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 3) });
+    expect(invoice).toHaveFocus();
+
+    await user.keyboard('{Control>}d{/Control}');
+
+    expect(invoice).toBeInTheDocument();
+    expect(invoice).toHaveFocus();
   });
 
   it('mengosongkan baris bila Pelanggan diganti, dan tidak memuat bila Pelanggan belum dipilih', async () => {
@@ -942,10 +964,14 @@ describe('Form Penerimaan Pelanggan', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    const lineError = await screen.findByText(/melebihi sisa faktur INV\/2026\/12\/0001/);
+    const lineError = await screen.findByText(
+      'Dilunasi 1.000.000 melebihi sisa faktur INV/2026/12/0001, yaitu 600.000',
+    );
     expect(cashOf(2)).toHaveAttribute('aria-describedby', lineError.id);
     expect(cashOf(1)).not.toHaveAttribute('aria-describedby');
-    expect(screen.getByText(/harus sama dengan jumlah Tunai alokasi/)).toBeInTheDocument();
+    expect(
+      screen.getByText('Tunai diterima harus sama dengan jumlah Tunai alokasi'),
+    ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.newTitle })).toBeInTheDocument();
   });
 

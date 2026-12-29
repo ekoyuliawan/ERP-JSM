@@ -78,6 +78,7 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
   const command = commandKey();
   const save = `${command} S`;
   const send = `${command} Enter`;
+  const copy = `${command} D`;
   return {
     list: {
       title: form.title,
@@ -88,6 +89,8 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
           ? [
               { keys: ['Alt ↑', 'Alt ↓'], does: form.move },
               { keys: ['Alt Delete'], does: form.remove },
+              { keys: [copy], does: form.copyAbove },
+              { keys: ['Shift F10'], does: form.menu },
               { keys: [`${command} Z`], does: form.undo },
             ]
           : []),
@@ -97,9 +100,9 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
     },
     lineHints: [
       { keys: 'Enter', does: form.next },
+      { keys: copy, does: form.copyAboveHint },
       { keys: 'Alt ↑↓', does: form.moveHint },
       { keys: 'Alt Delete', does: form.removeHint },
-      { keys: 'Shift Enter', does: form.newLineHint },
     ],
     undoKeys: `${command} Z`,
     saveHints: [

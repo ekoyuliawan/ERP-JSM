@@ -1,4 +1,5 @@
-/* The bar at the foot of a form stands at the foot of the window, on a short form as well. */
+/* A form of a master or a Role, in cards. Its bar stands at the foot of the window, on a short form
+   as well. */
 .form {
   flex: 1;
   display: flex;
@@ -13,46 +14,117 @@
   scroll-margin-block: calc(2 * var(--ant-control-height)) calc(4 * var(--ant-control-height));
 }
 
-/* The sums stand under the last column of figures, not under the Hapus buttons. */
-.underLines > div:last-child {
-  padding-inline-end: calc(var(--ant-control-height) + var(--ant-grid-cell-padding));
+/* The form of a document, on the sheet of its page: its fields, its lines, the strip under them and
+   the bar. From 1024px it is as tall as the window and only the lines scroll. */
+.messages {
+  flex: none;
+  padding-inline: var(--ant-page-padding);
 }
 
-/* The keys wrap among themselves beside Tambah baris, so the sums stay level with it. */
-.underLines > div:first-child {
-  flex: 1 1 0;
-  min-width: 50%;
-}
-
-.underLines > div:first-child > div {
-  flex: 1 1 0;
-}
-
-.underLines {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: var(--ant-margin);
+.messages:has(:global(.ant-alert)) {
   padding-top: var(--ant-padding-sm);
 }
 
-/* What stands beside the fields above the lines takes a column of its own, and goes under them
-   where the fields would get less than twice its width. */
-.head {
+.sheet {
   display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.head {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  padding: var(--ant-padding-xs) var(--ant-page-padding) 0;
+}
+
+.work {
+  /* Positioned, so what is hidden in it for screen readers does not lengthen the page. What opens
+     from the head lies over all of it, the names of the columns too. */
+  position: relative;
+  isolation: isolate;
+  flex: 1 1 auto;
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* What stands under the lines keeps the margins of the page, which the lines do not. */
+.under {
+  padding: var(--ant-padding-xs) var(--ant-page-padding) 0;
+}
+
+.under:empty {
+  display: none;
+}
+
+.strip {
+  display: flex;
+  flex: none;
   flex-wrap: wrap;
-  gap: var(--ant-margin-md);
+  align-items: center;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  min-height: var(--ant-strip-height);
+  padding-inline: var(--ant-page-padding);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  font-size: var(--ant-font-size-sm);
 }
 
-/* The fields take what is left over, so the column beside them keeps its width until it goes under
-   them, where it takes the whole line. */
-.head > :first-child {
-  flex: 999 1 calc(2 * var(--ant-side-column-width));
-  min-width: 0;
+/* Its words begin where the names of the fields do. */
+.strip > button {
+  padding-inline: 0;
 }
 
-.head > :last-child {
-  flex: 1 1 var(--ant-side-column-width);
+.stripEnd {
   min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+/* The page is the sheet, so the bar need not reach over its edges. */
+.sheet > :last-child {
+  margin: 0;
+}
+
+.sheet :is(input, textarea, output, table button) {
+  scroll-margin-block: calc(2 * var(--ant-control-height)) calc(4 * var(--ant-control-height));
+}
+
+/* Lines wider than the window are reached sideways without moving the rest of the form. */
+@media screen and (max-width: 1023.98px) {
+  .work {
+    overflow-x: auto;
+  }
+}
+
+/* At twice the size of text the bar, with all its figures, would leave no room to type in. */
+@media screen and (max-width: 1023.98px) and (max-height: 600px) {
+  .sheet > :last-child {
+    position: static;
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .sheet {
+    min-height: 0;
+  }
+
+  /* What opens from it may reach the bar too, under which it never scrolls. */
+  .head {
+    z-index: 3;
+  }
+
+  /* Never so low that no line is left: then the page scrolls after all, under the bar. */
+  .work {
+    min-height: calc(4 * var(--ant-control-height));
+    overflow: auto;
+    scroll-padding-top: var(--ant-list-head-height);
+  }
+
+  .sheet :is(input, textarea, output, table button) {
+    scroll-margin-block: 0 var(--ant-margin-xxs);
+  }
+
+  /* With room for its message under it. */
+  .sheet [aria-invalid='true'] {
+    scroll-margin-bottom: var(--ant-control-height);
+  }
 }

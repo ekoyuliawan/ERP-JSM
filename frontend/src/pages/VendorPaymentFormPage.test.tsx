@@ -515,6 +515,8 @@ describe('Form Pembayaran Vendor', () => {
     expect(outstandingOf(1)).toHaveTextContent('9.000.000,00');
     // Tunai stays as loaded, above what the new list says is owed.
     expect(remainingOf(1)).toHaveTextContent('-1.682.000,00');
+    // Ajukan refuses it, so the bar does not call it ready.
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 
   it('tidak lagi menawarkan Urungkan sesudah baris diganti oleh Muat atau Vendor diganti', async () => {

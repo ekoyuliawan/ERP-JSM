@@ -1,10 +1,40 @@
-import { Row, Typography, theme } from 'antd';
+import { Typography, theme } from 'antd';
 import type { ReactNode } from 'react';
 
-/** The fields of a form above its lines, on 24 columns: each in a `Col` of its width. */
+import styles from './HeaderFields.module.css';
+
+/** The fields of a form above its lines: beside each other, on as many lines as they need. */
 export function HeaderFields({ children }: { children: ReactNode }) {
-  const { token } = theme.useToken();
-  return <Row gutter={[token.marginLG, token.marginXS]}>{children}</Row>;
+  return <div className={styles.fields}>{children}</div>;
+}
+
+/**
+ * One of them, as wide as what it holds:
+ * - name: who or what, or a sentence, which takes what the others leave.
+ * - account: a choice of the User's own, such as a Rekening Kas/Bank or an Akun.
+ * - number: a number or reference typed.
+ * - amount: 13 digits and the sen.
+ * - code: a choice shown by a short name, such as a Kode Pajak.
+ * - date: a date, which is also what it is when left out.
+ * - read: a value that is only read, such as the Jatuh tempo its Termin gives.
+ */
+export function HeaderField({
+  holds = 'date',
+  children,
+}: {
+  holds?: 'name' | 'account' | 'number' | 'amount' | 'code' | 'date' | 'read';
+  children: ReactNode;
+}) {
+  return (
+    <div className={styles.field} data-holds={holds}>
+      {children}
+    </div>
+  );
+}
+
+/** What goes with the fields above the lines, under them: a sentence, or the button that fills them. */
+export function HeaderNote({ children }: { children: ReactNode }) {
+  return <div className={styles.note}>{children}</div>;
 }
 
 /** Fields of a form that stand apart under a name of their own, such as a transfer's fee. */
@@ -19,12 +49,12 @@ export function FormSection({
 }) {
   const { token } = theme.useToken();
   return (
-    <>
+    <section className={styles.section}>
       <Typography.Title level={2} style={{ fontSize: token.fontSizeHeading5 }}>
         {title}
       </Typography.Title>
       <Typography.Paragraph type="secondary">{help}</Typography.Paragraph>
       {children}
-    </>
+    </section>
   );
 }

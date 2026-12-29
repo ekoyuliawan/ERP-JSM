@@ -1,4 +1,3 @@
-import { Col, Tag, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -12,8 +11,8 @@ import { linePath, moneyHeaderControl } from '../lib/documentForm';
 import { isPositive } from '../lib/money';
 import { type AmountCellProps, type AmountLineText, amountLineColumns } from './AmountLineColumns';
 import { LineText, RefSelect } from './DocumentFormFields';
-import { DocumentTotals, TotalFigure } from './DocumentTotals';
-import { HeaderFields } from './HeaderFields';
+import { TotalFigure } from './DocumentTotals';
+import { HeaderField, HeaderFields, HeaderNote } from './HeaderFields';
 import type { LineColumn } from './LineGrid';
 import { MoneyHeaderFields } from './MoneyHeaderFields';
 
@@ -26,7 +25,6 @@ export interface CashMovementFormText extends AmountLineText {
   descriptionLabel: string;
   linesHelp: string;
   netTotalLabel: string;
-  notPositive: string;
 }
 
 interface CashMovementPartProps<Values extends CashMovementFormValues> {
@@ -56,7 +54,7 @@ export function CashMovementHeader<Values extends CashMovementFormValues>({
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -67,16 +65,15 @@ export function CashMovementHeader<Values extends CashMovementFormValues>({
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(form.control)}
           idPrefix={idPrefix}
           text={text}
-          beside={counterparty}
-          notesSpan={12}
+          beside={<HeaderField holds="name">{counterparty}</HeaderField>}
         />
       </HeaderFields>
-      <Typography.Text type="secondary">{text.linesHelp}</Typography.Text>
+      <HeaderNote>{text.linesHelp}</HeaderNote>
     </>
   );
 }
@@ -112,16 +109,7 @@ interface CashMovementNetTotalProps<
   positiveSide: 'DEBIT' | 'CREDIT';
 }
 
-/** The total that moves through the Rekening Kas/Bank, recomputed as the User types. */
-function useNetTotal<Values extends CashMovementFormValues>(
-  form: UseFormReturn<Values>,
-  positiveSide: 'DEBIT' | 'CREDIT',
-) {
-  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
-  return cashMovementNetTotal(lines, positiveSide);
-}
-
-/** The Total bersih, in the bar. */
+/** The total that moves through the Rekening Kas/Bank, in the bar, as the User types. */
 export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   form,
   idPrefix,
@@ -129,28 +117,25 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   currency,
   positiveSide,
 }: CashMovementNetTotalProps<Values>) {
-  const total = useNetTotal(form, positiveSide);
+  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
   return (
     <TotalFigure
       id={`${idPrefix}-net-total`}
       label={text.netTotalLabel}
-      amount={total}
+      amount={cashMovementNetTotal(lines, positiveSide)}
       minorUnit={currency.minor_unit}
     />
   );
 }
 
-/** Under the lines: that a Total bersih of 0 or less cannot be submitted. */
-export function CashMovementNotPositive<Values extends CashMovementFormValues>({
-  form,
-  text,
-  currency,
-  positiveSide,
-}: CashMovementNetTotalProps<Values>) {
-  const total = useNetTotal(form, positiveSide);
-  return (
-    <DocumentTotals rows={[]} minorUnit={currency.minor_unit}>
-      {!isPositive(total) && <Tag color="warning">{text.notPositive}</Tag>}
-    </DocumentTotals>
-  );
+/** That a Total bersih of 0 or less cannot be submitted; nothing for one above it. */
+export function useCashMovementStanding<Values extends CashMovementFormValues>(
+  form: UseFormReturn<Values>,
+  positiveSide: 'DEBIT' | 'CREDIT',
+  text: { notPositive: string },
+) {
+  const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
+  return isPositive(cashMovementNetTotal(lines, positiveSide))
+    ? undefined
+    : { said: text.notPositive, blocks: true };
 }
