@@ -211,6 +211,8 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
     settles = false,
   }: DocumentListDeclaration<Summary, Search>,
   overdue: boolean,
+  /** Whether a Draf sent back is among the rows, whose status takes more room. */
+  sentBack: boolean,
 ): readonly ListColumn<Summary>[] {
   const cycle = cycleText(document);
   const codeWidth: ListColumnWidth = longCode ? 'longCode' : 'code';
@@ -232,7 +234,7 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
     {
       key: 'status',
       title: cycle.statusLabel,
-      width: settles ? 'settlement' : 'status',
+      width: settles ? 'settlement' : sentBack ? 'returnedStatus' : 'status',
       render: ({ status, settlement_status: settlement, returned }) =>
         settlement === undefined ? (
           <DocumentStatusLabel status={status} returned={returned} />
@@ -265,7 +267,6 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const me = useMe();
   const refFilters = useRefFilters();
   const overdue = search.queue === 'OVERDUE';
-  const columns = useMemo(() => listColumns(list, overdue), [list, overdue]);
   const detail = useMemo(
     () =>
       ({ id }: Summary) =>
@@ -278,6 +279,8 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   // What led here, such as a removed Draf, is said of the list as it was arrived at.
   const { notice, forget } = useArrivalNotice();
   const rows = valid ? (query.data?.items ?? []) : [];
+  const sentBack = rows.some(({ returned }) => returned === true);
+  const columns = useMemo(() => listColumns(list, overdue, sentBack), [list, overdue, sentBack]);
   // The choice is of the rows on the page: another page, queue, or filter has none.
   const selection = useListSelection(JSON.stringify(askedSearch(search)), rows);
   const { submit, at } = useBulkSubmit(document);

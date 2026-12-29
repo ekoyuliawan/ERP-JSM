@@ -427,6 +427,8 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     // A long heading that sorts, such as "Tanggal pembayaran" in bold beside its mark.
     sortedLongDate: below1366 ? 164 : 168,
     status: below1366 ? 116 : 122,
+    // With "Dikembalikan" among them (#532): only while a Draf sent back is on the page.
+    returnedStatus: below1366 ? 124 : 128,
     // With "Lunas sebagian" among them.
     settlement: below1366 ? 138 : 144,
     taxInvoice: below1366 ? 150 : 156,

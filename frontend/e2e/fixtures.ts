@@ -111,8 +111,7 @@ export const summaries: Schemas['SalesInvoiceSummary'][] = (
     ? { number: `INV/2026/03/000${String(index + 1)}` }
     : {}),
   status,
-  // The Draf was sent back and waits for its maker, as the list marks it (#532).
-  returned: status === 'DRAFT',
+  returned: false,
   // One name as long as they come, which must turn to a second line.
   customer: index === 0 ? { ...customer, name: longName } : customer,
   invoice_date: '2026-03-10',

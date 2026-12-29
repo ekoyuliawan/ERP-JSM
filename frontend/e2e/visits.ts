@@ -568,6 +568,8 @@ function returnedVisits(): Visit[] {
     draft_code: 'DRAFT-0012',
     trail: {
       ...draft.trail,
+      submitted_at: undefined,
+      submitted_by: undefined,
       posted_at: undefined,
       posted_by: undefined,
       journal_entry: undefined,
