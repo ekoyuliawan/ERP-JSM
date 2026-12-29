@@ -680,7 +680,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Satu Pelanggan beserta pembuat dan pengubah terakhirnya */
+    get: operations['getCustomer'];
     /** Mengubah data Pelanggan selain kodenya, dengan optimistic locking */
     put: operations['updateCustomer'];
     post?: never;
@@ -752,7 +753,8 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    get?: never;
+    /** Satu Vendor beserta pembuat dan pengubah terakhirnya */
+    get: operations['getVendor'];
     /** Mengubah data Vendor selain kodenya, dengan optimistic locking */
     put: operations['updateVendor'];
     post?: never;
@@ -4596,6 +4598,9 @@ export interface components {
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
       /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
+      /** Format: date-time */
       updated_at: string;
       updated_by: components['schemas']['UserRef'];
     };
@@ -4652,6 +4657,9 @@ export interface components {
       is_active: boolean;
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
+      /** Format: date-time */
+      created_at: string;
+      created_by: components['schemas']['UserRef'];
       /** Format: date-time */
       updated_at: string;
       updated_by: components['schemas']['UserRef'];
@@ -9386,6 +9394,32 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  getCustomer: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Pelanggan itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Customer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+    };
+  };
   updateCustomer: {
     parameters: {
       query?: never;
@@ -9528,6 +9562,32 @@ export interface operations {
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
       422: components['responses']['ValidationFailed'];
+    };
+  };
+  getVendor: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorId: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Vendor itu */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['Vendor'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
     };
   };
   updateVendor: {

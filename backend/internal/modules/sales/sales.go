@@ -15,6 +15,8 @@ import (
 type Service interface {
 	// Customers lists the Customers matching filter, ordered by code, one page at a time.
 	Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error)
+	// Customer reads one Customer; ErrCustomerNotFound when there is none.
+	Customer(ctx context.Context, id uuid.UUID) (Customer, error)
 	// CreateCustomer adds an active Customer on behalf of the User by.
 	CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustomer) (Customer, error)
 	// UpdateCustomer replaces everything but the code of a Customer, provided change.Version
@@ -223,6 +225,8 @@ type Customer struct {
 	WithholdsPPh23 bool
 	IsActive       bool
 	Version        int32
+	CreatedAt      time.Time
+	CreatedBy      core.UserRef
 	UpdatedAt      time.Time
 	UpdatedBy      core.UserRef
 }

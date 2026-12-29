@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type customer struct {
@@ -24,6 +25,11 @@ type customer struct {
 	UpdatedBy      struct {
 		Email string `json:"email"`
 	} `json:"updated_by"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy struct {
+		Email string `json:"email"`
+	} `json:"created_by"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type customerPage struct {
@@ -265,6 +271,36 @@ func TestChangingACustomerKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	}
 }
 
+func TestACustomerReadByItsIDNamesWhoMadeItAndWhoLastChangedIt(t *testing.T) {
+	in := newInstance(t)
+	grantUser(t, in.Pool, "penagih@jsm.co.id", map[string][]string{"Penagih": {"customer.read", "customer.update"}})
+	srv := in.srv
+	made := createCustomer(t, srv.URL, in.admin, customerBody("SJ-JKT"))
+	clerk := loginAs(t, srv.URL, "penagih@jsm.co.id")
+	res := updateCustomer(t, srv.URL, clerk, made.ID, map[string]any{
+		"name": "PT Sinar Jaya Abadi", "billing_address": "Jakarta", "payment_term_id": made.PaymentTerm.ID,
+		"is_active": true, "version": made.Version,
+	})
+	if res.status != http.StatusOK {
+		t.Fatalf("update: status %d body %s", res.status, res.body)
+	}
+
+	read := call(t, http.MethodGet, srv.URL+"/api/v1/customers/"+made.ID, nil, clerk)
+	if read.status != http.StatusOK {
+		t.Fatalf("read: status %d body %s", read.status, read.body)
+	}
+	got := read.customer(t)
+	if got.Name != "PT Sinar Jaya Abadi" || got.Version != made.Version+1 {
+		t.Errorf("read = %+v, want the changed Customer", got)
+	}
+	if got.CreatedBy.Email != adminEmail || got.UpdatedBy.Email != "penagih@jsm.co.id" {
+		t.Errorf("made by %q, changed by %q; want the administrator then the clerk", got.CreatedBy.Email, got.UpdatedBy.Email)
+	}
+	if got.CreatedAt.IsZero() || got.UpdatedAt.Before(got.CreatedAt) {
+		t.Errorf("created_at %v, updated_at %v", got.CreatedAt, got.UpdatedAt)
+	}
+}
+
 func TestCustomersNeedTheirPermissions(t *testing.T) {
 	in := newInstance(t)
 	pool := in.Pool
@@ -285,6 +321,10 @@ func TestCustomersNeedTheirPermissions(t *testing.T) {
 		{"create without customer.create", call(t, http.MethodPost, srv.URL+"/api/v1/customers", customerBody("BARU"), reader), http.StatusForbidden},
 		{"update without customer.update", updateCustomer(t, srv.URL, reader, sj.ID, change), http.StatusForbidden},
 		{"list without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/customers", nil), http.StatusUnauthorized},
+		{"read without customer.read", call(t, http.MethodGet, srv.URL+"/api/v1/customers/"+sj.ID, nil, warehouse), http.StatusForbidden},
+		{"read with customer.read", call(t, http.MethodGet, srv.URL+"/api/v1/customers/"+sj.ID, nil, reader), http.StatusOK},
+		{"read without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/customers/"+sj.ID, nil), http.StatusUnauthorized},
+		{"read an unknown Customer", call(t, http.MethodGet, srv.URL+"/api/v1/customers/00000000-0000-7000-8000-000000000000", nil, in.admin), http.StatusNotFound},
 		{"delete is not offered", call(t, http.MethodDelete, srv.URL+"/api/v1/customers/"+sj.ID, nil, in.admin), http.StatusMethodNotAllowed},
 	}
 	for _, tc := range cases {

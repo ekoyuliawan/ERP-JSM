@@ -3060,10 +3060,12 @@ type Customer struct {
 	BillingAddress string `json:"billing_address"`
 
 	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
-	Code     string             `json:"code"`
-	Id       openapi_types.UUID `json:"id"`
-	IsActive bool               `json:"is_active"`
-	Name     string             `json:"name"`
+	Code      string             `json:"code"`
+	CreatedAt time.Time          `json:"created_at"`
+	CreatedBy UserRef            `json:"created_by"`
+	Id        openapi_types.UUID `json:"id"`
+	IsActive  bool               `json:"is_active"`
+	Name      string             `json:"name"`
 
 	// Nitku NITKU 22 digit (NPWP diikuti 6 digit tempat usaha); tidak ada bila tidak diisi
 	Nitku *string `json:"nitku,omitempty"`
@@ -6163,9 +6165,11 @@ type Vendor struct {
 	BankName *string `json:"bank_name,omitempty"`
 
 	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
-	Code     string             `json:"code"`
-	Id       openapi_types.UUID `json:"id"`
-	IsActive bool               `json:"is_active"`
+	Code      string             `json:"code"`
+	CreatedAt time.Time          `json:"created_at"`
+	CreatedBy UserRef            `json:"created_by"`
+	Id        openapi_types.UUID `json:"id"`
+	IsActive  bool               `json:"is_active"`
 
 	// IsPkp Pengusaha Kena Pajak; hanya Vendor yang PKP dapat dikenai PPN
 	IsPkp bool   `json:"is_pkp"`
@@ -8416,6 +8420,9 @@ type ServerInterface interface {
 	// GetCustomerFormOptions Pilihan untuk form Pelanggan (Termin pembayaran aktif)
 	// (GET /api/v1/customers/form-options)
 	GetCustomerFormOptions(w http.ResponseWriter, r *http.Request)
+	// GetCustomer Satu Pelanggan beserta pembuat dan pengubah terakhirnya
+	// (GET /api/v1/customers/{customerId})
+	GetCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
 	// UpdateCustomer Mengubah data Pelanggan selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/customers/{customerId})
 	UpdateCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID)
@@ -8800,6 +8807,9 @@ type ServerInterface interface {
 	// GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
 	// (GET /api/v1/vendors/form-options)
 	GetVendorFormOptions(w http.ResponseWriter, r *http.Request)
+	// GetVendor Satu Vendor beserta pembuat dan pengubah terakhirnya
+	// (GET /api/v1/vendors/{vendorId})
+	GetVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID)
 	// UpdateVendor Mengubah data Vendor selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/vendors/{vendorId})
 	UpdateVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID)
@@ -9555,6 +9565,12 @@ func (_ Unimplemented) CreateCustomer(w http.ResponseWriter, r *http.Request) {
 // GetCustomerFormOptions Pilihan untuk form Pelanggan (Termin pembayaran aktif)
 // (GET /api/v1/customers/form-options)
 func (_ Unimplemented) GetCustomerFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetCustomer Satu Pelanggan beserta pembuat dan pengubah terakhirnya
+// (GET /api/v1/customers/{customerId})
+func (_ Unimplemented) GetCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10323,6 +10339,12 @@ func (_ Unimplemented) CreateVendor(w http.ResponseWriter, r *http.Request) {
 // GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
 // (GET /api/v1/vendors/form-options)
 func (_ Unimplemented) GetVendorFormOptions(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetVendor Satu Vendor beserta pembuat dan pengubah terakhirnya
+// (GET /api/v1/vendors/{vendorId})
+func (_ Unimplemented) GetVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -14080,6 +14102,32 @@ func (siw *ServerInterfaceWrapper) GetCustomerFormOptions(w http.ResponseWriter,
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetCustomerFormOptions(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetCustomer operation middleware
+func (siw *ServerInterfaceWrapper) GetCustomer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerId" -------------
+	var customerId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerId", chi.URLParam(r, "customerId"), &customerId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCustomer(w, r, customerId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18558,6 +18606,32 @@ func (siw *ServerInterfaceWrapper) GetVendorFormOptions(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// GetVendor operation middleware
+func (siw *ServerInterfaceWrapper) GetVendor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorId" -------------
+	var vendorId openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorId", chi.URLParam(r, "vendorId"), &vendorId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetVendor(w, r, vendorId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // UpdateVendor operation middleware
 func (siw *ServerInterfaceWrapper) UpdateVendor(w http.ResponseWriter, r *http.Request) {
 
@@ -19020,6 +19094,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customers", wrapper.CreateCustomer)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customers/{customerId}", wrapper.GetCustomer)
+	})
+	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/customers/{customerId}", wrapper.UpdateCustomer)
 	})
 	r.Group(func(r chi.Router) {
@@ -19033,6 +19110,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/vendors", wrapper.CreateVendor)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendors/{vendorId}", wrapper.GetVendor)
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/vendors/{vendorId}", wrapper.UpdateVendor)
@@ -31060,6 +31140,92 @@ func (response GetCustomerFormOptions403ApplicationProblemPlusJSONResponse) Visi
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomerRequestObject struct {
+	CustomerId openapi_types.UUID `json:"customerId"`
+}
+
+type GetCustomerResponseObject interface {
+	VisitGetCustomerResponse(w http.ResponseWriter) error
+}
+
+type GetCustomer200JSONResponse Customer
+
+func (response GetCustomer200JSONResponse) VisitGetCustomerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomer400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomer400ApplicationProblemPlusJSONResponse) VisitGetCustomerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomer401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomer401ApplicationProblemPlusJSONResponse) VisitGetCustomerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomer403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomer403ApplicationProblemPlusJSONResponse) VisitGetCustomerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCustomer404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetCustomer404ApplicationProblemPlusJSONResponse) VisitGetCustomerResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -43211,6 +43377,92 @@ func (response GetVendorFormOptions403ApplicationProblemPlusJSONResponse) VisitG
 	return err
 }
 
+type GetVendorRequestObject struct {
+	VendorId openapi_types.UUID `json:"vendorId"`
+}
+
+type GetVendorResponseObject interface {
+	VisitGetVendorResponse(w http.ResponseWriter) error
+}
+
+type GetVendor200JSONResponse Vendor
+
+func (response GetVendor200JSONResponse) VisitGetVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendor400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendor400ApplicationProblemPlusJSONResponse) VisitGetVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendor401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendor401ApplicationProblemPlusJSONResponse) VisitGetVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendor403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendor403ApplicationProblemPlusJSONResponse) VisitGetVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetVendor404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetVendor404ApplicationProblemPlusJSONResponse) VisitGetVendorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateVendorRequestObject struct {
 	VendorId openapi_types.UUID `json:"vendorId"`
 	Body     *UpdateVendorJSONRequestBody
@@ -44130,6 +44382,9 @@ type StrictServerInterface interface {
 	// GetCustomerFormOptions Pilihan untuk form Pelanggan (Termin pembayaran aktif)
 	// (GET /api/v1/customers/form-options)
 	GetCustomerFormOptions(ctx context.Context, request GetCustomerFormOptionsRequestObject) (GetCustomerFormOptionsResponseObject, error)
+	// GetCustomer Satu Pelanggan beserta pembuat dan pengubah terakhirnya
+	// (GET /api/v1/customers/{customerId})
+	GetCustomer(ctx context.Context, request GetCustomerRequestObject) (GetCustomerResponseObject, error)
 	// UpdateCustomer Mengubah data Pelanggan selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/customers/{customerId})
 	UpdateCustomer(ctx context.Context, request UpdateCustomerRequestObject) (UpdateCustomerResponseObject, error)
@@ -44514,6 +44769,9 @@ type StrictServerInterface interface {
 	// GetVendorFormOptions Pilihan untuk form Vendor (Termin pembayaran aktif)
 	// (GET /api/v1/vendors/form-options)
 	GetVendorFormOptions(ctx context.Context, request GetVendorFormOptionsRequestObject) (GetVendorFormOptionsResponseObject, error)
+	// GetVendor Satu Vendor beserta pembuat dan pengubah terakhirnya
+	// (GET /api/v1/vendors/{vendorId})
+	GetVendor(ctx context.Context, request GetVendorRequestObject) (GetVendorResponseObject, error)
 	// UpdateVendor Mengubah data Vendor selain kodenya, dengan optimistic locking
 	// (PUT /api/v1/vendors/{vendorId})
 	UpdateVendor(ctx context.Context, request UpdateVendorRequestObject) (UpdateVendorResponseObject, error)
@@ -48122,6 +48380,32 @@ func (sh *strictHandler) GetCustomerFormOptions(w http.ResponseWriter, r *http.R
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetCustomerFormOptionsResponseObject); ok {
 		if err := validResponse.VisitGetCustomerFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCustomer operation middleware
+func (sh *strictHandler) GetCustomer(w http.ResponseWriter, r *http.Request, customerId openapi_types.UUID) {
+	var request GetCustomerRequestObject
+
+	request.CustomerId = customerId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetCustomer(ctx, request.(GetCustomerRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCustomer")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCustomerResponseObject); ok {
+		if err := validResponse.VisitGetCustomerResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -51812,6 +52096,32 @@ func (sh *strictHandler) GetVendorFormOptions(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetVendorFormOptionsResponseObject); ok {
 		if err := validResponse.VisitGetVendorFormOptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetVendor operation middleware
+func (sh *strictHandler) GetVendor(w http.ResponseWriter, r *http.Request, vendorId openapi_types.UUID) {
+	var request GetVendorRequestObject
+
+	request.VendorId = vendorId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetVendor(ctx, request.(GetVendorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetVendor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetVendorResponseObject); ok {
+		if err := validResponse.VisitGetVendorResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -26,6 +26,14 @@ func (s *Server) ListVendors(ctx context.Context, request gen.ListVendorsRequest
 	return gen.ListVendors200JSONResponse{Items: items, Total: int(page.Total)}, nil
 }
 
+func (s *Server) GetVendor(ctx context.Context, request gen.GetVendorRequestObject) (gen.GetVendorResponseObject, error) {
+	found, err := s.procurement.Vendor(ctx, request.VendorId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetVendor200JSONResponse(toVendor(found)), nil
+}
+
 func (s *Server) CreateVendor(ctx context.Context, request gen.CreateVendorRequestObject) (gen.CreateVendorResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -103,6 +111,8 @@ func toVendor(v procurement.Vendor) gen.Vendor {
 		BankAccountHolder: v.BankAccountHolder,
 		IsActive:          v.IsActive,
 		Version:           int(v.Version),
+		CreatedAt:         v.CreatedAt,
+		CreatedBy:         *toUserRef(v.CreatedBy),
 		UpdatedAt:         v.UpdatedAt,
 		UpdatedBy:         *toUserRef(v.UpdatedBy),
 	}

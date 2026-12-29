@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 )
 
 type vendor struct {
@@ -26,6 +27,11 @@ type vendor struct {
 	UpdatedBy         struct {
 		Email string `json:"email"`
 	} `json:"updated_by"`
+	CreatedAt time.Time `json:"created_at"`
+	CreatedBy struct {
+		Email string `json:"email"`
+	} `json:"created_by"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 type vendorPage struct {
@@ -226,6 +232,33 @@ func TestChangingAVendorKeepsItsCodeAndNeedsTheCurrentVersion(t *testing.T) {
 	}
 }
 
+func TestAVendorReadByItsIDNamesWhoMadeItAndWhoLastChangedIt(t *testing.T) {
+	in := newInstance(t)
+	grantUser(t, in.Pool, "pembelian@jsm.co.id", map[string][]string{"Pembelian": {"vendor.read", "vendor.update"}})
+	srv := in.srv
+	made := createVendor(t, srv.URL, in.admin, vendorBody("MT-01"))
+	buyer := loginAs(t, srv.URL, "pembelian@jsm.co.id")
+	res := updateVendor(t, srv.URL, buyer, made.ID, vendorChange(made, map[string]any{"name": "PT Mitra Baru"}))
+	if res.status != http.StatusOK {
+		t.Fatalf("update: status %d body %s", res.status, res.body)
+	}
+
+	read := call(t, http.MethodGet, srv.URL+"/api/v1/vendors/"+made.ID, nil, buyer)
+	if read.status != http.StatusOK {
+		t.Fatalf("read: status %d body %s", read.status, read.body)
+	}
+	got := decodeInto[vendor](t, read)
+	if got.Name != "PT Mitra Baru" || got.Version != made.Version+1 {
+		t.Errorf("read = %+v, want the changed Vendor", got)
+	}
+	if got.CreatedBy.Email != adminEmail || got.UpdatedBy.Email != "pembelian@jsm.co.id" {
+		t.Errorf("made by %q, changed by %q; want the administrator then the clerk", got.CreatedBy.Email, got.UpdatedBy.Email)
+	}
+	if got.CreatedAt.IsZero() || got.UpdatedAt.Before(got.CreatedAt) {
+		t.Errorf("created_at %v, updated_at %v", got.CreatedAt, got.UpdatedAt)
+	}
+}
+
 func TestVendorsNeedTheirPermissions(t *testing.T) {
 	in := newInstance(t)
 	grantUser(t, in.Pool, "pembaca@jsm.co.id", map[string][]string{"Pembaca": {"vendor.read"}})
@@ -245,6 +278,10 @@ func TestVendorsNeedTheirPermissions(t *testing.T) {
 		{"create without vendor.create", call(t, http.MethodPost, srv.URL+"/api/v1/vendors", vendorBody("BARU"), reader), http.StatusForbidden},
 		{"update without vendor.update", updateVendor(t, srv.URL, reader, v.ID, vendorChange(v, nil)), http.StatusForbidden},
 		{"list without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/vendors", nil), http.StatusUnauthorized},
+		{"read without vendor.read", call(t, http.MethodGet, srv.URL+"/api/v1/vendors/"+v.ID, nil, warehouse), http.StatusForbidden},
+		{"read with vendor.read", call(t, http.MethodGet, srv.URL+"/api/v1/vendors/"+v.ID, nil, reader), http.StatusOK},
+		{"read without a Session", call(t, http.MethodGet, srv.URL+"/api/v1/vendors/"+v.ID, nil), http.StatusUnauthorized},
+		{"read an unknown Vendor", call(t, http.MethodGet, srv.URL+"/api/v1/vendors/00000000-0000-7000-8000-000000000000", nil, in.admin), http.StatusNotFound},
 		{"delete is not offered", call(t, http.MethodDelete, srv.URL+"/api/v1/vendors/"+v.ID, nil, in.admin), http.StatusMethodNotAllowed},
 	}
 	for _, tc := range cases {
