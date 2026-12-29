@@ -27,6 +27,8 @@ export interface ListTotals {
   codeWidth: number;
   /** What a cell of the table keeps at its sides. */
   cellPadding: number;
+  /** The width of the rows' scroll bar, which the sums leave free to stand under their columns. */
+  scrollbar: number;
 }
 
 /** Under the rows of a list: which of all its documents they are, the pages, and the keys. */
@@ -35,7 +37,10 @@ export function ListFoot({ page, pageSize, total, totalText, onPage, totals }: L
   const first = (page - 1) * pageSize + 1;
   const rows = messages.documentList.rowsOf(first, Math.min(page * pageSize, total));
   return (
-    <div className={`${styles.foot ?? ''} ${totals === undefined ? '' : (styles.summed ?? '')}`}>
+    <div
+      className={`${styles.foot ?? ''} ${totals === undefined ? '' : (styles.summed ?? '')}`}
+      {...(totals !== undefined && { style: { paddingInlineEnd: totals.scrollbar } })}
+    >
       {totals !== undefined && (
         <>
           {/* Ends where the next column's words begin. */}

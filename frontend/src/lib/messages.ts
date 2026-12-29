@@ -2112,6 +2112,8 @@ export const messages = {
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua',
     invoiceDateLabel: 'Tanggal faktur',
+    // The list's heading, as short as its column (board Daftar).
+    dateColumn: 'Tanggal',
     dueDateLabel: 'Jatuh tempo',
     dueFollowsTerm: (term: string) => `Mengikuti Termin ${term}`,
     termTitle: 'Termin pembayaran',

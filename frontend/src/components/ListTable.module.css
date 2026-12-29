@@ -7,13 +7,16 @@
   outline: none;
 }
 
-.summed {
-  scrollbar-gutter: stable;
-}
-
 /* The table is as wide as the page and scrolls with the box around it, not in one of its own. */
 .scroller .table :global(.ant-table-content) {
   overflow: visible !important;
+}
+
+/* AntD's shadows for a sideways scroll stick a pixel out under the table, which gave a short list a
+   scroll bar of its own. */
+.scroller .table :global(.ant-table-container)::before,
+.scroller .table :global(.ant-table-container)::after {
+  bottom: 0;
 }
 
 .scroller .table thead th {
@@ -29,7 +32,7 @@
 /* The mark of a sortable column stands by its name, not at the far edge. */
 .scroller .table thead :global(.ant-table-column-sorters) {
   justify-content: flex-start;
-  gap: var(--ant-margin-xxs);
+  gap: calc(var(--ant-margin-xxs) / 2);
 }
 
 .scroller .table thead :global(.ant-table-column-title) {

@@ -9,6 +9,7 @@ import { type ReactNode, useId, useMemo } from 'react';
 import { useCellPaddingInline, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
+import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
@@ -117,6 +118,7 @@ export function ListPage<Row extends { id: string }>({
   const searchId = useId();
   const widths = useListWidths();
   const cellPadding = useCellPaddingInline();
+  const [rowsBox, scrollbar] = useScrollbarRoom();
   const view = useListView(
     list,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
@@ -269,7 +271,7 @@ export function ListPage<Row extends { id: string }>({
                 detail={detail}
                 muted={muted}
                 sort={sort}
-                summed={sums !== undefined}
+                boxRef={rowsBox}
               />
               {total > 0 && (
                 <ListFoot
@@ -285,6 +287,7 @@ export function ListPage<Row extends { id: string }>({
                           counted: sums.counted,
                           codeWidth: widths[columns[0]?.width ?? 'code'],
                           cellPadding,
+                          scrollbar,
                           figures: shownColumns.flatMap(({ key, title, width }) => {
                             const amount = sums.amounts[key];
                             return amount === undefined

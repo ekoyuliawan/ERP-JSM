@@ -24,11 +24,9 @@
   margin-inline-start: auto;
 }
 
-/* Sums stand at the end, under their columns: the foot keeps the room a scroll bar takes. */
+/* Sums stand at the end, under their columns: the last one brings its own room before the edge. */
 .summed {
   padding-inline-end: 0;
-  overflow: hidden;
-  scrollbar-gutter: stable;
 }
 
 .summed .hints {

@@ -453,7 +453,7 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
       fireEvent.keyDown(document.activeElement ?? document.body, {
         keyCode: 13,
       });
-    expect(head(text.invoiceDateLabel)).toHaveAttribute('aria-sort', 'descending');
+    expect(head(text.dateColumn)).toHaveAttribute('aria-sort', 'descending');
 
     head(text.totalLabel).focus();
     pressEnter();
@@ -461,7 +461,7 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
       expect(last()).toEqual({ page: '1', page_size: '50', sort: '-total' });
     });
     expect(head(text.totalLabel)).toHaveAttribute('aria-sort', 'descending');
-    expect(head(text.invoiceDateLabel)).not.toHaveAttribute('aria-sort');
+    expect(head(text.dateColumn)).not.toHaveAttribute('aria-sort');
 
     pressEnter();
     await waitFor(() => {
@@ -470,7 +470,7 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
     expect(head(text.totalLabel)).toHaveAttribute('aria-sort', 'ascending');
 
     // Kembali ke urutan bawaan: alamatnya kosong lagi.
-    head(text.invoiceDateLabel).focus();
+    head(text.dateColumn).focus();
     pressEnter();
     await waitFor(() => {
       expect(address()).toEqual({});

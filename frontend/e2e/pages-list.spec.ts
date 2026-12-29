@@ -155,6 +155,11 @@ test.describe('daftar dokumen', () => {
   };
   const head = (page: Page) => page.getByRole('columnheader').first();
   const pages = (page: Page) => page.locator('.ant-pagination');
+  /** Tabs into the rows from the last column that sorts: the whole table is the next stop. */
+  const intoTable = async (page: Page) => {
+    await page.getByRole('columnheader', { name: messages.settlement.outstandingColumn }).focus();
+    await page.keyboard.press('Tab');
+  };
   /** The rows seen whole, between the column heads and the foot. */
   const seenRows = async (page: Page) => {
     const top = await box(head(page));
@@ -253,9 +258,7 @@ test.describe('daftar dokumen', () => {
       expect(row.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
       expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
     };
-    await page.getByRole('button', { name: text.view }).focus();
-
-    await page.keyboard.press('Tab');
+    await intoTable(page);
     await clear(links.first());
     await page.keyboard.press('End');
     await clear(links.last());
@@ -290,8 +293,7 @@ test.describe('daftar dokumen', () => {
     await next.click();
     await expect(page).toHaveURL(/page=2/);
 
-    await page.getByRole('columnheader', { name: messages.settlement.outstandingColumn }).focus();
-    await page.keyboard.press('Tab');
+    await intoTable(page);
     await page.keyboard.press('End');
     const last = page.locator('tbody a').last();
     await expect(last).toBeFocused();
@@ -316,8 +318,7 @@ test.describe('daftar dokumen', () => {
     await page.mouse.move(0, 0);
     await expect(whole).toBeHidden();
 
-    await page.getByRole('button', { name: text.view }).focus();
-    await page.keyboard.press('Tab');
+    await intoTable(page);
     await page.keyboard.press('ArrowDown');
     await expect(row.getByRole('link')).toBeFocused();
     await expect(whole).toBeVisible();
@@ -468,10 +469,9 @@ test.describe('daftar dokumen', () => {
   }) => {
     await openWorst(page, '/sales/invoices', 1280, 600);
     await page.getByRole('radiogroup').getByText(text.submittedQueue).click();
-    await expect(page).toHaveURL(/status=SUBMITTED/);
+    await expect(page).toHaveURL(/queue=SUBMITTED/);
     // The whole of a cut name stands over the rows while one is in focus.
-    await page.getByRole('button', { name: text.view }).focus();
-    await page.keyboard.press('Tab');
+    await intoTable(page);
     const whole = page.getByRole('tooltip').first();
     await expect(whole).toBeVisible();
     await page.emulateMedia({ media: 'print' });
@@ -664,13 +664,28 @@ test.describe('Cari, urut, dan total di daftar Faktur Penjualan', () => {
     await expect(head(page, text.totalLabel)).toHaveAttribute('aria-sort', 'ascending');
   });
 
+  test('daftar pendek tidak punya bilah gulir, juga tidak setinggi satu piksel', async ({
+    page,
+  }) => {
+    await openInvoices(page, 1440);
+    expect(
+      await page.locator('#baris').evaluate((box) => box.scrollHeight - box.clientHeight),
+    ).toBe(0);
+  });
+
+  // Board Daftar-1280: the Faktur Pajak stays, so the sort marks may not widen the date columns.
+  test('kolom Faktur Pajak tetap ada pada 1280px', async ({ page }) => {
+    await openInvoices(page, 1280);
+    await expect(head(page, text.taxInvoiceColumn)).toBeVisible();
+  });
+
   for (const width of [1024, 1200, 1440]) {
     test(`kepala kolom utuh dan total tepat di bawah kolomnya pada ${String(width)}px dengan angka 13 digit`, async ({
       page,
     }) => {
       await openInvoices(page, width, worst);
 
-      for (const name of [text.invoiceDateLabel, text.dueDateLabel, text.totalLabel]) {
+      for (const name of [text.dateColumn, text.dueDateLabel, text.totalLabel]) {
         const title = head(page, name).locator('.ant-table-column-title');
         if ((await title.count()) > 0) {
           expect(

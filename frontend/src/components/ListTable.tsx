@@ -3,7 +3,7 @@ import { ArrowUpIcon } from '@phosphor-icons/react/dist/csr/ArrowUp';
 import { CaretUpDownIcon } from '@phosphor-icons/react/dist/csr/CaretUpDown';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColumnType } from 'antd';
-import { type MouseEvent, type ReactNode, useMemo } from 'react';
+import { type MouseEvent, type ReactNode, type Ref, useMemo } from 'react';
 
 import { useCompactRowsTheme, useListWidths } from '../hooks/useContentTheme';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
@@ -30,8 +30,8 @@ interface ListTableProps<Row extends { id: string }> {
   muted: (row: Row) => boolean;
   /** How the server sorts the rows, in a list it sorts: a `sortKey`, with "-" for downwards. */
   sort?: ListSort | undefined;
-  /** Sums stand under the columns, so the room of the scroll bar is kept whether or not it shows. */
-  summed?: boolean;
+  /** The ref of the box the rows scroll in. */
+  boxRef?: Ref<HTMLDivElement>;
 }
 
 export interface ListSort {
@@ -43,7 +43,10 @@ export interface ListSort {
 function SortMark({ order }: { order: 'ascend' | 'descend' | null | undefined }) {
   const Icon =
     order === 'ascend' ? ArrowUpIcon : order === 'descend' ? ArrowDownIcon : CaretUpDownIcon;
-  return <Icon aria-hidden className={styles.sortMark ?? ''} data-sorting={order ?? ''} />;
+  // As tall as the heading's letters, which keeps a date column as narrow as without it.
+  return (
+    <Icon aria-hidden size="1em" className={styles.sortMark ?? ''} data-sorting={order ?? ''} />
+  );
 }
 
 /** What a column of a sorted list adds to its heading. */
@@ -103,7 +106,7 @@ export function ListTable<Row extends { id: string }>({
   detail,
   muted,
   sort,
-  summed = false,
+  boxRef,
 }: ListTableProps<Row>) {
   const widths = useListWidths();
   const compact = useCompactRowsTheme();
@@ -157,7 +160,7 @@ export function ListTable<Row extends { id: string }>({
   }, [columns, detail, label, loading, muted, navigate, popupWasOpen, rows, sort, widths]);
 
   return (
-    <WorkScroller summed={summed} {...stops}>
+    <WorkScroller boxRef={boxRef} {...stops}>
       <ConfigProvider theme={rowHeight === 'compact' ? compact : {}}>
         <RowStopContext value={stop}>{table}</RowStopContext>
       </ConfigProvider>
@@ -168,15 +171,19 @@ export function ListTable<Row extends { id: string }>({
 /** The one box of a page as tall as the window that scrolls. */
 function WorkScroller({
   children,
-  summed,
+  boxRef,
   ...stops
-}: Omit<ReturnType<typeof useRowStops>, 'stop'> & { children: ReactNode; summed: boolean }) {
+}: Omit<ReturnType<typeof useRowStops>, 'stop'> & {
+  children: ReactNode;
+  boxRef: Ref<HTMLDivElement> | undefined;
+}) {
   return (
     <div
+      ref={boxRef}
       id={workScrollerId}
       data-scroll-restoration-id={workScrollerId}
       tabIndex={-1}
-      className={`${styles.scroller ?? ''} ${summed ? (styles.summed ?? '') : ''}`}
+      className={styles.scroller}
       {...stops}
     >
       {children}
