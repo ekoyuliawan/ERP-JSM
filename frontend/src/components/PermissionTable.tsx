@@ -100,7 +100,10 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
     {
       title: text.pageColumn,
       key: 'page',
-      onCell: (row) => (row.section === undefined ? {} : { colSpan: permissionActions.length + 1 }),
+      onCell: (row) =>
+        row.section === undefined
+          ? {}
+          : { colSpan: permissionActions.length + 1, className: styles.section ?? '' },
       render: (_, row) =>
         row.section !== undefined ? (
           <Typography.Text strong>{row.section}</Typography.Text>
@@ -142,6 +145,7 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
     <>
       <div ref={scrollRegion}>
         <Table<TableRow>
+          className={styles.table ?? ''}
           aria-label={label}
           rowKey="key"
           size="small"
