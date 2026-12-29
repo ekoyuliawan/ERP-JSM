@@ -88,7 +88,7 @@ export function DocumentSheet({
   const shown = figures.filter((figure) => figure !== undefined);
   return (
     <StickyOffsetContext value={height}>
-      <header ref={head} className={pageHead.head}>
+      <header ref={head} className={`${pageHead.head ?? ''} ${styles.head ?? ''}`}>
         <div className={styles.top}>
           <div className={styles.name}>
             <Flex wrap align="center" gap="middle">

@@ -326,8 +326,7 @@ test.describe('kerangka halaman', () => {
     await expect(menu(page).getByRole('button', { name: nav.sales })).toBeFocused();
   });
 
-  // The page scrolls in a box of its own, which the keys must reach with nothing in focus.
-  test('halaman yang baru dimuat digulir dengan papan ketik', async ({ page }) => {
+  const openLongForm = async (page: Page) => {
     await page.setViewportSize({ width: 1024, height: 600 });
     await openAt(
       page,
@@ -335,15 +334,20 @@ test.describe('kerangka halaman', () => {
       page.getByRole('button', { name: messages.companySettings.submit }),
       ownPages.instead,
     );
+  };
+
+  // The page scrolls in a box of its own, which the keys must reach with nothing in focus.
+  test('halaman yang baru dimuat digulir dengan papan ketik', async ({ page }) => {
+    await openLongForm(page);
     await expect(page.locator(':focus')).toHaveCount(0);
 
     await page.keyboard.press('PageDown');
 
     await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
+  });
 
-    // From the bar too, which keeps the focus.
-    await page.keyboard.press('Home');
-    await expect.poll(() => scrolledDown(page)).toBe(0);
+  test('Page Down menggulir isi juga dari bilah atas, yang tetap berfokus', async ({ page }) => {
+    await openLongForm(page);
     const help = page.getByRole('button', { name: messages.shortcuts.title });
     await help.focus();
     await page.keyboard.press('PageDown');
