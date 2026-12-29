@@ -16,6 +16,7 @@ import {
   wcag,
   scrolledDown,
 } from './browser.ts';
+import { visits } from './visits.ts';
 import { huge, me, unbroken } from './fixtures.ts';
 import { cashAccounts } from './fixtures/responses.ts';
 import * as ownPages from './fixtures/ownPages.ts';
@@ -438,3 +439,21 @@ test.describe('halaman berpola sendiri', () => {
     expect(await left('6101')).toBeGreaterThan(await left('6100'));
   });
 });
+
+// The column beside the cards: a form of documents once took its styles with it.
+for (const [route, beside] of [
+  ['/sales/customers/$customerId', messages.masterPage.history],
+  ['/settings/company', messages.companySettings.logoLabel],
+] as const) {
+  test(`kolom samping ${route} berdiri di sebelah kartunya`, async ({ page }) => {
+    const visit = visits.find((entry) => entry.route === route);
+    await page.setViewportSize({ width: 1200, height: 800 });
+    const identity = page.getByRole('heading', { name: messages.masterPage.identity });
+    await openAt(page, visit?.path ?? '', identity, visit?.instead);
+
+    const side = await page.getByText(beside, { exact: true }).boundingBox();
+    const card = await page.getByRole('heading', { level: 2 }).first().boundingBox();
+    expect(side?.x ?? 0).toBeGreaterThan((card?.x ?? 0) + 600);
+    expect(Math.abs((side?.y ?? 0) - (card?.y ?? 0))).toBeLessThan(40);
+  });
+}

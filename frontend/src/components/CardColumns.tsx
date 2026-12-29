@@ -10,7 +10,7 @@ export const cardFormClass = formStyles.form ?? '';
 /** The fields on their cards, and beside them what is not saved with them. */
 export function CardColumns({ children, aside }: { children: ReactNode; aside: ReactNode }) {
   return (
-    <div className={formStyles.head}>
+    <div className={styles.columns}>
       <div className={styles.sections}>{children}</div>
       {/* Its buttons stay the User's own while the fields are locked. */}
       <div className={styles.aside}>

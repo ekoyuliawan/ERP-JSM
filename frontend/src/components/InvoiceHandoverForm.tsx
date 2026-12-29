@@ -6,10 +6,10 @@ import { useForm, useWatch } from 'react-hook-form';
 import { Amount } from './Amount';
 import { CheckboxGroupField } from './CheckboxGroupField';
 import { DateField } from './DocumentFormFields';
+import formStyles from './DocumentFormPage.module.css';
 import { FormBar } from './FormBar';
 import { HandoverDocumentsField } from './HandoverDocumentsField';
 import styles from './InvoiceHandoverForm.module.css';
-import { ListNotices } from './MasterList';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
@@ -91,21 +91,21 @@ export function InvoiceHandoverForm({
   return (
     <>
       <UnsavedChangesDialog changes={unsaved} />
-      <ListNotices>
+      <div className={formStyles.messages}>
         <SaveErrors
           error={save.error}
           fields={handoverFields}
           conflictMessage={text.conflict}
           failedMessage={text.saveFailed}
         />
-      </ListNotices>
+      </div>
       <Form
         layout="vertical"
         requiredMark={requiredMark}
         aria-label={text.newTitle}
         onFinish={() => void onSubmit()}
         noValidate
-        className={styles.form ?? ''}
+        rootClassName={formStyles.sheet ?? ''}
       >
         <div className={styles.fields}>
           <div className={styles.customer}>
@@ -175,28 +175,25 @@ export function InvoiceHandoverForm({
                 : undefined
           }
         />
-        {/* The bar is at the foot of a page that takes no room of its own around it. */}
-        <div className={styles.foot}>
-          <FormBar
-            errorCount={Object.keys(formState.errors).length}
-            submitCount={formState.submitCount}
-            hints={null}
-            total={
-              <span className={styles.total}>
-                <span>{text.chosenCount(chosen.length)}</span>
-                <strong>
-                  {text.totalLabel}{' '}
-                  <Amount shown={formatAmount(sumChosen(invoices, chosen), minorUnit)} />
-                </strong>
-              </span>
-            }
-          >
-            <Link to="/sales/invoice-handovers">{text.cancelLink}</Link>
-            <Button type="primary" htmlType="submit" loading={save.isPending}>
-              {text.save}
-            </Button>
-          </FormBar>
-        </div>
+        <FormBar
+          errorCount={Object.keys(formState.errors).length}
+          submitCount={formState.submitCount}
+          hints={null}
+          total={
+            <span className={styles.total}>
+              <span>{text.chosenCount(chosen.length)}</span>
+              <strong>
+                {text.totalLabel}{' '}
+                <Amount shown={formatAmount(sumChosen(invoices, chosen), minorUnit)} />
+              </strong>
+            </span>
+          }
+        >
+          <Link to="/sales/invoice-handovers">{text.cancelLink}</Link>
+          <Button type="primary" htmlType="submit" loading={save.isPending}>
+            {text.save}
+          </Button>
+        </FormBar>
       </Form>
     </>
   );

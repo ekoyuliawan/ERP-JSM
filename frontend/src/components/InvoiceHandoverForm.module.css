@@ -1,10 +1,3 @@
-.form {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-height: 0;
-}
-
 /* The fields beside each other over the documents, turning to the next line where they must. */
 .fields {
   display: flex;
@@ -38,15 +31,6 @@
 
 .fields :global(.ant-form-item) {
   margin-bottom: var(--ant-margin-sm);
-}
-
-.foot {
-  display: contents;
-}
-
-/* The page takes back its own room around this form, so the bar has none to take back. */
-.foot > div {
-  margin-inline: 0;
 }
 
 .total {
