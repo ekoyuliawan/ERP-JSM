@@ -258,7 +258,7 @@ func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhil
 				draft := in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(1))
 				draft.Lines[0].TaxCodeID = &in.PPN.ID
 				free := draft.Lines[0]
-				free.UnitPrice = decimal.Zero
+				free.UnitPrice = decimal.NewNullDecimal(decimal.Zero)
 				free.CostCenterID = &in.CostCenter.ID
 				draft.Lines = append(draft.Lines, free)
 				invoice, err := in.Sales.SalesInvoices().Create(ctx, in.By(), draft)

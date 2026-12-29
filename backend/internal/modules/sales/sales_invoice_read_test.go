@@ -27,7 +27,7 @@ func TestASalesInvoiceIsAlwaysReadWholeWhileItsLinesAreBeingRewritten(t *testing
 		d := sales.SalesInvoiceDraft{CustomerID: w.Customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30)}
 		for range lines {
 			d.Lines = append(d.Lines, sales.SalesInvoiceLineInput{
-				ItemID: w.Item.ID, Description: "Konsultasi", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(100000),
+				ItemID: w.Item.ID, Description: "Konsultasi", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(100000)),
 			})
 		}
 		return d
@@ -64,7 +64,7 @@ func TestASalesInvoiceIsAlwaysReadWholeWhileItsLinesAreBeingRewritten(t *testing
 		}
 		var sum decimal.Decimal
 		for _, l := range read.Lines {
-			sum = sum.Add(l.Amount).Add(l.PPNAmount)
+			sum = sum.Add(l.Amount.Decimal).Add(l.PPNAmount.Decimal)
 		}
 		if !read.Total.Equal(sum) {
 			t.Errorf("read a Total of %s over lines summing to %s, want the header and lines of one save", read.Total, sum)

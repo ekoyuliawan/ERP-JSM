@@ -360,12 +360,12 @@ func TestACustomerDepositIsRefusedAtSubmitWithoutItsMappingOrANominal(t *testing
 func TestACustomerDepositDraftNamesItsFieldsAsItsFormDoes(t *testing.T) {
 	w := newWorld(t)
 	body := w.customerDepositBody("2026-03-10", "-1", nil)
-	body["due_date"], body["description"] = "2026-03-01", ""
+	body["due_date"], body["description"] = "2026-03-01", strings.Repeat("a", 501)
 
 	res := customerDeposits.create(t, w.srv.URL, w.admin, body)
 
 	for field, want := range map[string]string{
-		"amount": "tidak boleh negatif", "description": "wajib diisi", "due_date": "tidak boleh lebih awal dari tanggal uang muka",
+		"amount": "tidak boleh negatif", "description": "paling banyak 500 karakter", "due_date": "tidak boleh lebih awal dari tanggal uang muka",
 	} {
 		if got := res.fieldMessage(t, field); got != want {
 			t.Errorf("%s = %q, want %q; body %s", field, got, want, res.body)

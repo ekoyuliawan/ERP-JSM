@@ -190,6 +190,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	if stage == finance.CheckSubmit && header.PpnCollectedByCustomer && VATCollector(customer.VatCollector) == VATCollectorNone {
 		violations = append(violations, finance.PostingViolation{Field: "ppn_collected_by_customer", Message: "Pelanggan ini bukan pemungut PPN"})
 	}
+	missing := c.doc.incompleteViolations(lines)
+	violations = append(violations, missing...)
 	onDeposit, err := c.linesOnTheDepositAccount(ctx, tx, lines)
 	if err != nil {
 		return finance.DocumentCheck{}, err
@@ -230,6 +232,9 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	}
 	incomplete := false
 	switch {
+	// What the totals would be refused for follows from what the lines still lack, already named.
+	case len(missing) > 0:
+		incomplete = true
 	case len(lines) == 0:
 		violations = append(violations, finance.PostingViolation{Field: "lines", Message: c.doc.noun + " membutuhkan minimal satu baris"})
 		incomplete = true
@@ -322,7 +327,7 @@ func (c invoiceChecker) keepDepositAccount(ctx context.Context, tx pgx.Tx, id uu
 func holdsUnroundedTax(lines []store.ListSalesInvoiceLinesRow, currency finance.Currency) bool {
 	decimals := currency.TaxDecimals()
 	return slices.ContainsFunc(lines, func(l store.ListSalesInvoiceLinesRow) bool {
-		return !l.DppAmount.Equal(l.DppAmount.Round(decimals)) || !l.PpnAmount.Equal(l.PpnAmount.Round(decimals))
+		return !l.DppAmount.Decimal.Equal(l.DppAmount.Decimal.Round(decimals)) || !l.PpnAmount.Decimal.Equal(l.PpnAmount.Decimal.Round(decimals))
 	})
 }
 
@@ -382,14 +387,15 @@ func (c invoiceChecker) inactiveLineReferences(ctx context.Context, tx pgx.Tx, l
 func pricedLinesOf(lines []store.ListSalesInvoiceLinesRow) []finance.PricedLine {
 	priced := make([]finance.PricedLine, 0, len(lines))
 	for _, l := range lines {
-		priced = append(priced, finance.PricedLine{Amount: l.Amount, DPP: l.DppAmount, PPN: l.PpnAmount})
+		// An incomplete line holds no amounts, which are then zero.
+		priced = append(priced, finance.PricedLine{Amount: l.Amount.Decimal, DPP: l.DppAmount.Decimal, PPN: l.PpnAmount.Decimal})
 	}
 	return priced
 }
 
 // postsAmount says whether the line has an amount, and so a line in the invoice's journal.
 func postsAmount(l store.ListSalesInvoiceLinesRow) bool {
-	return l.Amount.IsPositive()
+	return l.Amount.Valid && l.Amount.Decimal.IsPositive()
 }
 
 // unpostedCostCenter is the Cost Center of a line of no amount, which no journal line carries to
@@ -438,12 +444,12 @@ func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []sto
 		}
 		if doc.deposit {
 			j.Lines = append(j.Lines, finance.JournalRequestLine{
-				Mapping: finance.AccountMappingSalesDeposit, Side: finance.JournalSideCredit, AmountTx: l.Amount, Memo: l.Description,
+				Mapping: finance.AccountMappingSalesDeposit, Side: finance.JournalSideCredit, AmountTx: l.Amount.Decimal, Memo: db.TextOf(l.Description),
 			})
 			continue
 		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideCredit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideCredit, AmountTx: l.Amount.Decimal, CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Description),
 			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}

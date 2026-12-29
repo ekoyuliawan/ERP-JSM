@@ -230,7 +230,7 @@ var customerDeposit = sourceDocument{
 func (in instance) depositDraft(date time.Time, amount decimal.Decimal) sales.SalesInvoiceDraft {
 	return sales.SalesInvoiceDraft{
 		CustomerID: in.Customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
-		Lines: []sales.SalesInvoiceLineInput{{Description: "Uang muka jasa", Quantity: decimal.NewFromInt(1), UnitPrice: amount}},
+		Lines: []sales.SalesInvoiceLineInput{{Description: "Uang muka jasa", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(amount)}},
 	}
 }
 
@@ -238,7 +238,7 @@ func (in instance) depositDraft(date time.Time, amount decimal.Decimal) sales.Sa
 func (in instance) invoiceDraft(date time.Time, quantity decimal.Decimal) sales.SalesInvoiceDraft {
 	return sales.SalesInvoiceDraft{
 		CustomerID: in.Customer.ID, InvoiceDate: date, DueDate: date.AddDate(0, 0, 30),
-		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: quantity, UnitPrice: decimal.NewFromInt(1000)}},
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: decimal.NewNullDecimal(quantity), UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(1000))}},
 	}
 }
 

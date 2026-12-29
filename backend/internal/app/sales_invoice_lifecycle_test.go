@@ -76,7 +76,7 @@ func TestALineOfNoAmountNamingAnInactiveCostCenterIsRejectedOnSubmitAndPost(t *t
 	}
 	invoice := in.invoiceDraft(date(time.March, 15), decimal.NewFromInt(1))
 	invoice.Lines = append(invoice.Lines, sales.SalesInvoiceLineInput{
-		ItemID: in.Item.ID, Description: "Konsultasi gratis", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.Zero, CostCenterID: &costCenter.ID,
+		ItemID: in.Item.ID, Description: "Konsultasi gratis", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(decimal.Zero), CostCenterID: &costCenter.ID,
 	})
 	draft, err := in.Sales.SalesInvoices().Create(ctx, in.By(), invoice)
 	if err != nil {

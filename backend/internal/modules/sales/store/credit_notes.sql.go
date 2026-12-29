@@ -405,7 +405,8 @@ func (q *Queries) ListCorrectingCreditNotesOfSalesInvoice(ctx context.Context, a
 
 const listCreditNoteLines = `-- name: ListCreditNoteLines :many
 SELECT l.line_no, l.sales_invoice_line_id, l.amount, l.dpp_amount, l.ppn_amount,
-       il.line_no AS invoice_line_no, il.item_id, il.description, il.amount AS invoice_line_amount, il.tax_code_id,
+       il.line_no AS invoice_line_no, il.item_id, COALESCE(il.description, '')::text AS description,
+       COALESCE(il.amount, 0)::numeric AS invoice_line_amount, il.tax_code_id,
        il.revenue_account_id, il.cost_center_id
 FROM sls_credit_note_lines l
 JOIN sls_sales_invoice_lines il ON il.id = l.sales_invoice_line_id
@@ -577,17 +578,18 @@ func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams
 }
 
 const listInvoiceLinesToCancel = `-- name: ListInvoiceLinesToCancel :many
-SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, il.description, il.amount, il.tax_code_id,
+SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, COALESCE(il.description, '')::text AS description,
+       COALESCE(il.amount, 0)::numeric AS amount, il.tax_code_id,
        il.revenue_account_id, il.cost_center_id,
        COALESCE((SELECT sum(l.amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled,
-       (il.dpp_amount - COALESCE((SELECT sum(l.dpp_amount)
+       (COALESCE(il.dpp_amount, 0) - COALESCE((SELECT sum(l.dpp_amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0))::numeric AS dpp_left,
-       (il.ppn_amount - COALESCE((SELECT sum(l.ppn_amount)
+       (COALESCE(il.ppn_amount, 0) - COALESCE((SELECT sum(l.ppn_amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> $1 AND l.sales_invoice_line_id = il.id), 0))::numeric AS ppn_left

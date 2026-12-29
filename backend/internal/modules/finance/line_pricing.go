@@ -17,6 +17,15 @@ type PricingLine struct {
 	Tax *TaxRule
 }
 
+// DraftPricingLine is a line of a Draf, which may be saved before it is complete (ADR 0019).
+type DraftPricingLine struct {
+	Quantity  decimal.NullDecimal
+	UnitPrice decimal.NullDecimal
+	Tax       *TaxRule
+	// Incomplete says the line lacks something it needs, so it is priced at nothing and is in no total.
+	Incomplete bool
+}
+
 // PricedLine is a line's amount, rounded once to the currency's minor unit, and its DPP Nilai Lain
 // and PPN, each rounded once to its TaxDecimals, with the PPh 23 its Customer may withhold. A stored line is read back as one to
 // total it.
@@ -63,20 +72,39 @@ func (p PricedLines) LineViolations(i int) []core.FieldError {
 // rate, both rounded half-up once to the currency's TaxDecimals. PPh23 is Amount × the Tax Code's
 // PPh 23 rate, rounded once too. Totals sum the rounded lines, never round a sum.
 func PriceLines(lines []PricingLine, currency Currency) PricedLines {
+	drafts := make([]DraftPricingLine, 0, len(lines))
+	for _, l := range lines {
+		drafts = append(drafts, DraftPricingLine{Quantity: decimal.NewNullDecimal(l.Quantity), UnitPrice: decimal.NewNullDecimal(l.UnitPrice), Tax: l.Tax})
+	}
+	return PriceDraftLines(drafts, currency)
+}
+
+// PriceDraftLines prices lines as PriceLines does, where a line may be missing its quantity or price:
+// that line, and any marked Incomplete, is priced at nothing and left out of the totals. What is
+// filled in and wrong is a violation either way.
+func PriceDraftLines(lines []DraftPricingLine, currency Currency) PricedLines {
 	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 	out := PricedLines{Lines: make([]PricedLine, 0, len(lines)), byLine: make([][]core.FieldError, len(lines))}
 	for i, l := range lines {
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
 		var violations []core.FieldError
-		if !l.Quantity.IsPositive() {
+		if l.Quantity.Valid && !l.Quantity.Decimal.IsPositive() {
 			violations = append(violations, core.FieldError{Field: at("quantity"), Message: "harus lebih dari 0"})
 		}
-		priced := PricedLine{Amount: l.Quantity.Mul(l.UnitPrice).Round(minorUnit)}
+		known := l.Quantity.Valid && l.UnitPrice.Valid
+		var amount decimal.Decimal
+		if known {
+			amount = l.Quantity.Decimal.Mul(l.UnitPrice.Decimal).Round(minorUnit)
+		}
 		switch {
-		case l.UnitPrice.IsNegative():
+		case l.UnitPrice.Valid && l.UnitPrice.Decimal.IsNegative():
 			violations = append(violations, core.FieldError{Field: at("unit_price"), Message: "tidak boleh negatif"})
-		case core.IsAmountTooLarge(priced.Amount):
+		case known && core.IsAmountTooLarge(amount):
 			violations = append(violations, core.FieldError{Field: at("unit_price"), Message: "Jumlah baris (kuantitas × harga satuan) terlalu besar"})
+		}
+		var priced PricedLine
+		if known && !l.Incomplete {
+			priced.Amount = amount
 		}
 		if l.Tax != nil {
 			priced.DPP, priced.PPN = l.Tax.apply(priced.Amount, currency.TaxDecimals())

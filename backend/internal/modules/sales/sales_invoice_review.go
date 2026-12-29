@@ -133,19 +133,23 @@ func (s *service) priceDifferences(ctx context.Context, q *store.Queries, id, cu
 	var differences []PriceDifference
 	var itemIDs []uuid.UUID
 	for _, l := range lines {
-		itemID := valueOfID(l.ItemID)
+		// An incomplete line has no price to compare.
+		if !l.Amount.Valid {
+			continue
+		}
+		itemID, price := valueOfID(l.ItemID), l.UnitPrice.Decimal
 		before := billed[sold{itemID, l.Unit}]
 		// An invoice that bills one Item at two prices is not odd at either of them.
-		if len(before) == 0 || slices.ContainsFunc(before, func(b store.ListLastPriceLinesRow) bool { return b.UnitPrice.Equal(l.UnitPrice) }) {
+		if len(before) == 0 || slices.ContainsFunc(before, func(b store.ListLastPriceLinesRow) bool { return b.UnitPrice.Equal(price) }) {
 			continue
 		}
 		offered := before[0]
 		difference := PriceDifference{
-			LineNo: l.LineNo, UnitPrice: l.UnitPrice, LastPrice: offered.UnitPrice,
+			LineNo: l.LineNo, UnitPrice: price, LastPrice: offered.UnitPrice,
 			Invoice: ReviewedInvoice{ID: offered.InvoiceID, Code: offered.Number, InvoiceDate: offered.InvoiceDate},
 		}
 		if !offered.UnitPrice.IsZero() {
-			percent := l.UnitPrice.Sub(offered.UnitPrice).Mul(decimal.NewFromInt(100)).DivRound(offered.UnitPrice, 1)
+			percent := price.Sub(offered.UnitPrice).Mul(decimal.NewFromInt(100)).DivRound(offered.UnitPrice, 1)
 			difference.Percent = &percent
 		}
 		differences = append(differences, difference)
