@@ -163,6 +163,12 @@ test.describe('laporan', () => {
       );
       expect(cut).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      // Nor is a column left past the edge: the change from the comparative is the last one.
+      expect(
+        await page
+          .locator(workScrollerSelector)
+          .evaluate((box) => box.scrollWidth - box.clientWidth),
+      ).toBeLessThanOrEqual(0);
     });
   }
 
