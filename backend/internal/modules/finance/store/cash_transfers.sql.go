@@ -271,15 +271,21 @@ WHERE ($1::text IS NULL OR t.status = $1::text)
   AND ($5::text IS NULL
        OR t.search_text ILIKE $5::text
        OR t.amount = $6::numeric)
-  AND ($7::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($7::uuid IS NULL AND NOT $8::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
+                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
+                  AND (NOT $8::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($9::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $8::text = 'code' THEN t.code END,
-    CASE WHEN $8::text = '-code' THEN t.code END DESC,
-    CASE WHEN $8::text = 'date' THEN t.document_date END,
-    CASE WHEN $8::text = 'total' THEN t.amount END,
-    CASE WHEN $8::text = '-total' THEN t.amount END DESC,
+    CASE WHEN $10::text = 'code' THEN t.code END,
+    CASE WHEN $10::text = '-code' THEN t.code END DESC,
+    CASE WHEN $10::text = 'date' THEN t.document_date END,
+    CASE WHEN $10::text = 'total' THEN t.amount END,
+    CASE WHEN $10::text = '-total' THEN t.amount END DESC,
     t.document_date DESC, t.created_at DESC, t.id DESC
-LIMIT $10::integer OFFSET $9::bigint
+LIMIT $12::integer OFFSET $11::bigint
 `
 
 type ListCashTransfersParams struct {
@@ -289,6 +295,8 @@ type ListCashTransfersParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -319,6 +327,8 @@ func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersPa
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -483,6 +493,12 @@ WHERE ($2::text IS NULL OR t.status = $2::text)
   AND ($6::text IS NULL
        OR t.search_text ILIKE $6::text
        OR t.amount = $7::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
+       OR EXISTS (SELECT 1 FROM fin_cash_transfers own WHERE own.id = t.id
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCashTransfersParams struct {
@@ -493,6 +509,8 @@ type SummarizeCashTransfersParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeCashTransfersRow struct {
@@ -513,6 +531,8 @@ func (q *Queries) SummarizeCashTransfers(ctx context.Context, arg SummarizeCashT
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeCashTransfersRow
 	err := row.Scan(

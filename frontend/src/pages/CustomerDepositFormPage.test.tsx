@@ -24,6 +24,7 @@ const formOptions: CustomerDepositFormOptions = {
       ...sinar,
       billing_address: 'Jl. Gatot Subroto 1, Jakarta',
       withholds_pph23: true,
+      vat_collector: 'NONE',
       payment_term: { ...net30, discount_percent: '2', discount_days: 10 },
     },
   ],

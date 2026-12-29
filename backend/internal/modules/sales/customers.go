@@ -73,6 +73,7 @@ func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustom
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
 			WithholdsPph23: fields.WithholdsPPh23,
+			VatCollector:   string(fields.VATCollector),
 			Now:            now,
 			By:             by,
 		})
@@ -127,6 +128,7 @@ func (s *service) UpdateCustomer(ctx context.Context, by uuid.UUID, id uuid.UUID
 			BillingAddress: fields.BillingAddress,
 			PaymentTermID:  fields.PaymentTermID,
 			WithholdsPph23: fields.WithholdsPPh23,
+			VatCollector:   string(fields.VATCollector),
 			IsActive:       change.IsActive,
 			Now:            s.now(),
 			By:             by,
@@ -159,6 +161,10 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 		BillingAddress: strings.TrimSpace(in.BillingAddress),
 		PaymentTermID:  in.PaymentTermID,
 		WithholdsPPh23: in.WithholdsPPh23,
+		VATCollector:   in.VATCollector,
+	}
+	if out.VATCollector == "" {
+		out.VATCollector = VATCollectorNone
 	}
 	var fields []core.FieldError
 	if out.Name == "" {
@@ -172,6 +178,9 @@ func cleanCustomerFields(in CustomerFields) (CustomerFields, []core.FieldError) 
 	fields = core.AppendTooLong(fields, "billing_address", out.BillingAddress, core.MaxLongText)
 	if out.PaymentTermID == uuid.Nil {
 		fields = append(fields, core.FieldError{Field: "payment_term_id", Message: "wajib diisi"})
+	}
+	if !out.VATCollector.valid() {
+		fields = append(fields, core.FieldError{Field: "vat_collector", Message: "harus Bukan pemungut, Instansi pemerintah, atau BUMN atau pemungut lain"})
 	}
 	return out, fields
 }
@@ -227,6 +236,7 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 			BillingAddress: row.BillingAddress,
 			PaymentTerm:    terms[row.PaymentTermID],
 			WithholdsPPh23: row.WithholdsPph23,
+			VATCollector:   VATCollector(row.VatCollector),
 			IsActive:       row.IsActive,
 			Version:        row.Version,
 			CreatedAt:      row.CreatedAt,

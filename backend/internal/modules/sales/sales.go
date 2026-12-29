@@ -233,6 +233,7 @@ type Customer struct {
 	// PaymentTerm is how the Customer's invoices fall due and what they discount for early payment.
 	PaymentTerm    finance.PaymentTermRef
 	WithholdsPPh23 bool
+	VATCollector   VATCollector
 	IsActive       bool
 	Version        int32
 	CreatedAt      time.Time
@@ -263,6 +264,8 @@ type CustomerFields struct {
 	// PaymentTermID is an active Payment Term, or the one the Customer already has.
 	PaymentTermID  uuid.UUID
 	WithholdsPPh23 bool
+	// VATCollector blank is NONE.
+	VATCollector VATCollector
 }
 
 // CustomerFormOptions is what a Customer form may choose.

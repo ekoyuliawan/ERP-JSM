@@ -52,6 +52,7 @@ func (s *Server) CreateCustomer(ctx context.Context, request gen.CreateCustomerR
 			BillingAddress: body.BillingAddress,
 			PaymentTermID:  body.PaymentTermId,
 			WithholdsPPh23: body.WithholdsPph23 != nil && *body.WithholdsPph23,
+			VATCollector:   vatCollectorOf(body.VatCollector),
 		},
 	})
 	if err != nil {
@@ -77,6 +78,7 @@ func (s *Server) UpdateCustomer(ctx context.Context, request gen.UpdateCustomerR
 			BillingAddress: body.BillingAddress,
 			PaymentTermID:  body.PaymentTermId,
 			WithholdsPPh23: body.WithholdsPph23 != nil && *body.WithholdsPph23,
+			VATCollector:   vatCollectorOf(body.VatCollector),
 		},
 		IsActive: body.IsActive,
 		Version:  body.Version,
@@ -85,6 +87,14 @@ func (s *Server) UpdateCustomer(ctx context.Context, request gen.UpdateCustomerR
 		return nil, err
 	}
 	return gen.UpdateCustomer200JSONResponse(toCustomer(updated)), nil
+}
+
+// vatCollectorOf reads an optional Pemungut PPN, blank when not sent.
+func vatCollectorOf(v *gen.VATCollector) sales.VATCollector {
+	if v == nil {
+		return ""
+	}
+	return sales.VATCollector(*v)
 }
 
 // valueOr reads an optional string, with a missing one as empty.
@@ -105,6 +115,7 @@ func toCustomer(c sales.Customer) gen.Customer {
 		BillingAddress: c.BillingAddress,
 		PaymentTerm:    toPaymentTermRef(c.PaymentTerm),
 		WithholdsPph23: c.WithholdsPPh23,
+		VatCollector:   gen.VATCollector(c.VATCollector),
 		IsActive:       c.IsActive,
 		Version:        int(c.Version),
 		CreatedAt:      c.CreatedAt,

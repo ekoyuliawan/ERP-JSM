@@ -1,0 +1,45 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ant-margin-xs) var(--ant-margin);
+  margin-bottom: var(--ant-margin-sm);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ant-font-size-heading-5);
+}
+
+.figures {
+  margin: 0;
+}
+
+/* A label and its figure on one line, a rule between two of them. */
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ant-margin-xxs) var(--ant-margin);
+  padding: var(--ant-padding-xs) 0;
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.figure dd {
+  margin: 0;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.link {
+  color: var(--ant-color-text);
+  text-decoration: underline;
+}
+
+.note {
+  display: block;
+  margin-top: var(--ant-margin-xs);
+  font-size: var(--ant-font-size-sm);
+}

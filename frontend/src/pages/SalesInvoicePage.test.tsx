@@ -302,7 +302,7 @@ describe('Detail Faktur Penjualan', () => {
     const dialog = within(
       await screen.findByRole('dialog', { name: cycle.returnTitle('DRAFT-0001') }),
     );
-    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
+    expect(dialog.getByText(cycle.returnHelpOnHome(admin.name))).toBeInTheDocument();
     const reason = dialog.getByLabelText(messages.returnForm.reasonLabel);
     expect(reason).toBeRequired();
     await user.type(reason, ' Harga baris 2 belum sesuai PO ');

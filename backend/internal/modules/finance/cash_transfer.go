@@ -126,6 +126,7 @@ var cashTransferSortKeys = []string{"code", "date", "total"}
 // CashTransferFilter keeps only documents with Status, leaving from or arriving at CashAccountID,
 // dated from DateFrom to DateTo inclusive; a nil field does not filter.
 type CashTransferFilter struct {
+	Own           OwnFilter
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
@@ -481,6 +482,7 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 	match := store.SummarizeCashTransfersParams{
 		Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -496,7 +498,8 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 		var err error
 		rows, err = q.ListCashTransfers(ctx, store.ListCashTransfersParams{
 			Status: match.Status, CashAccountID: match.CashAccountID, DateFrom: match.DateFrom, DateTo: match.DateTo,
-			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort,
+			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount,
+			CreatedBy: match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort,
 			PageOffset: page.Offset(), PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {

@@ -103,6 +103,8 @@ export interface MasterPageDeclaration<
   Billing: ComponentType<MasterFieldsProps<Record, Values>>;
   /** What else can be done with a record, beside the title of its page. */
   Actions?: ComponentType<{ record: Record }>;
+  /** Figures of a record that are not saved with it, such as what it owes, above its Riwayat. */
+  Figures?: ComponentType<{ record: Record }>;
 }
 
 interface PageProps<Record extends TrackedRecord, Values extends PageValues, Create, Update> {
@@ -210,7 +212,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
   onReload,
 }: MasterRecordFormProps<Record, Values, Create, Update>) {
   const { token } = theme.useToken();
-  const { idPrefix, Identity, Billing, Actions } = page;
+  const { idPrefix, Identity, Billing, Actions, Figures } = page;
   const navigate = useNavigate();
   const listSearch = useListSearch();
   const { create, update } = useSaveMasterRecord(page.entity, page.api);
@@ -296,7 +298,16 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
         noValidate
         className={styles.form ?? ''}
       >
-        <CardColumns aside={record !== undefined && <History record={record} />}>
+        <CardColumns
+          aside={
+            record !== undefined && (
+              <>
+                {Figures !== undefined && <Figures record={record} />}
+                <History record={record} />
+              </>
+            )
+          }
+        >
           <Card>
             <h2 className={own.heading}>{text.identity}</h2>
             <Flex gap={token.marginSM}>

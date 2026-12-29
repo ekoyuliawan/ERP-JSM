@@ -21,7 +21,11 @@ func (s *Server) CreateSalesInvoice(ctx context.Context, request gen.CreateSales
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.SalesInvoices().Create(ctx, user.ID, salesInvoiceDraftOf(*request.Body))
+	draft, err := salesInvoiceDraftOf(*request.Body)
+	if err != nil {
+		return nil, err
+	}
+	created, err := s.sales.SalesInvoices().Create(ctx, user.ID, draft)
 	if err != nil {
 		return nil, err
 	}
@@ -45,10 +49,14 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 		return nil, errMissingBody
 	}
 	body := request.Body
-	draft := salesInvoiceDraftOf(gen.SalesInvoiceInput{
+	draft, err := salesInvoiceDraftOf(gen.SalesInvoiceInput{
 		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate,
 		CustomerReference: body.CustomerReference, Notes: body.Notes, Lines: body.Lines, Deposits: body.Deposits,
+		PpnCollectedByCustomer: body.PpnCollectedByCustomer,
 	})
+	if err != nil {
+		return nil, err
+	}
 	updated, err := s.sales.SalesInvoices().Update(ctx, user.ID, request.SalesInvoiceId, draft, body.Version)
 	if err != nil {
 		return nil, err
@@ -56,7 +64,11 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 	return gen.UpdateSalesInvoice200JSONResponse(toSalesInvoice(updated)), nil
 }
 
-func salesInvoiceDraftOf(body gen.SalesInvoiceInput) sales.SalesInvoiceDraft {
+func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, error) {
+	// Never read as false when left out: it decides what the Customer is billed.
+	if body.PpnCollectedByCustomer == nil {
+		return sales.SalesInvoiceDraft{}, &core.ValidationError{Fields: []core.FieldError{{Field: "ppn_collected_by_customer", Message: "wajib diisi"}}}
+	}
 	lines := make([]sales.SalesInvoiceLineInput, 0, len(body.Lines))
 	for _, l := range body.Lines {
 		lines = append(lines, sales.SalesInvoiceLineInput{
@@ -75,6 +87,8 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) sales.SalesInvoiceDraft {
 		})
 	}
 	return sales.SalesInvoiceDraft{
+		PPNCollectedByCustomer: *body.PpnCollectedByCustomer,
+
 		Deposits:          deposits,
 		CustomerID:        body.CustomerId,
 		InvoiceDate:       body.InvoiceDate.Time,
@@ -82,7 +96,7 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) sales.SalesInvoiceDraft {
 		CustomerReference: valueOr(body.CustomerReference),
 		Notes:             valueOr(body.Notes),
 		Lines:             lines,
-	}
+	}, nil
 }
 
 func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
@@ -147,6 +161,10 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		TotalDeposit:    i.TotalDeposit,
 		TotalDepositPpn: i.TotalDepositPPN,
 		NetTotal:        i.NetTotal,
+
+		VatCollector:           gen.VATCollector(i.VATCollector),
+		PpnCollectedByCustomer: i.PPNCollectedByCustomer,
+		PpnCollected:           i.PPNCollected,
 	}
 }
 
@@ -174,6 +192,7 @@ func toInvoiceCustomer(c sales.InvoiceCustomer) gen.InvoiceCustomer {
 	return gen.InvoiceCustomer{
 		Id: c.ID, Code: c.Code, Name: c.Name, Npwp: c.NPWP, Nitku: c.NITKU, BillingAddress: c.BillingAddress, PaymentTerm: toPaymentTermRef(c.PaymentTerm),
 		WithholdsPph23: c.WithholdsPPh23,
+		VatCollector:   gen.VATCollector(c.VATCollector),
 	}
 }
 
@@ -262,7 +281,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
 	}
-	filter := salesInvoiceFilter(params)
+	filter := salesInvoiceFilter(ctx, params)
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
@@ -374,8 +393,9 @@ func voidInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID,
 }
 
 // salesInvoiceFilter is what the list and its export keep.
-func salesInvoiceFilter(p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
+func salesInvoiceFilter(ctx context.Context, p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
 	return sales.SalesInvoiceFilter{
+		Own:                ownFilterOf(ctx, p.Mine, p.Returned),
 		CustomerID:         p.CustomerId,
 		Status:             documentStatusOf(p.Status),
 		InvoiceDateFrom:    dateOf(p.InvoiceDateFrom),

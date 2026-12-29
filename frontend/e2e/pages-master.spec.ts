@@ -442,7 +442,7 @@ test.describe('halaman berpola sendiri', () => {
 
 // The column beside the cards: a form of documents once took its styles with it.
 for (const [route, beside] of [
-  ['/sales/customers/$customerId', messages.masterPage.history],
+  ['/sales/customers/$customerId', messages.partyDebts.receivable],
   ['/settings/company', messages.companySettings.logoLabel],
 ] as const) {
   test(`kolom samping ${route} berdiri di sebelah kartunya`, async ({ page }) => {

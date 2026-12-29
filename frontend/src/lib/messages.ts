@@ -379,6 +379,8 @@ export const messages = {
     returnTitle: (code: string) => `Kembalikan ${code} ke Draf`,
     /** Who will read the reason, of a return by someone else than the submitter. */
     returnHelp: (submitter: string) => `${submitter} akan melihat alasan ini di atas formnya.`,
+    returnHelpOnHome: (submitter: string) =>
+      `${submitter} akan melihat alasan ini di atas formnya, dan dokumennya tercantum di Beranda.`,
     /** Of a submitter withdrawing their own, who need not say why. */
     returnOwnHelp:
       'Anda mengajukannya sendiri, jadi alasan boleh dikosongkan. Bila diisi, tampil di atas form sampai diajukan lagi.',
@@ -584,6 +586,10 @@ export const messages = {
     clearSearch: 'Hapus pencarian',
     datesIgnored: 'Rentang tanggal tidak dipakai selama mencari.',
     overdueColumn: 'Lewat',
+    madeByLabel: 'Pembuat',
+    madeByMe: 'Saya',
+    returnedLabel: 'Pengembalian',
+    returnedOnly: 'Dikembalikan ke Draf',
     days: (days: number) => `${count(days)} hari`,
     totals: 'Total',
     allDates: 'Semua tanggal',
@@ -1392,6 +1398,12 @@ export const messages = {
       'Faktur Penjualan Pelanggan ini menampilkan perkiraan PPh 23 yang akan dipotongnya saat membayar.',
     withholdsPph23Yes: 'Ya',
     withholdsPph23No: 'Tidak',
+    vatCollectorLabel: 'Pemungut PPN',
+    vatCollectorHelp:
+      'Siapa yang memungut dan menyetor sendiri PPN fakturnya. Instansi pemerintah: pusat, daerah, atau desa. BUMN atau pemungut lain: BUMN dan anak usaha BUMN tertentu yang ditunjuk.',
+    vatCollectorNone: 'Bukan pemungut',
+    vatCollectorGovernment: 'Instansi pemerintah',
+    vatCollectorOther: 'BUMN atau pemungut lain',
     noNpwp: '—',
     creditAction: 'Kredit Pelanggan',
     creditTitle: (name: string) => `Kredit Pelanggan ${name}`,
@@ -2432,6 +2444,18 @@ export const messages = {
     totalLabel: 'Total',
     estimatedPph23Label: 'Perkiraan PPh 23',
     estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
+    ppnCollectedChoiceLabel: 'PPN dipungut oleh Pelanggan',
+    ppnCollectedLabel: 'PPN dipungut Pelanggan',
+    fakturCodeLabel: 'Kode Faktur Pajak',
+    fakturCodeNote: (code: string) => `Faktur Pajak memakai kode ${code}.`,
+    governmentLimit: (amount: string) =>
+      `Instansi pemerintah memungut PPN bila Subtotal, belum termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+    otherCollectorLimit: (amount: string) =>
+      `BUMN atau pemungut lain memungut PPN bila Total, termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+    collectedNotCollector:
+      'Pelanggan ini bukan pemungut PPN, sehingga PPN dipungut oleh Pelanggan ditolak saat diajukan.',
+    collectedWithDeposit:
+      'Uang muka belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan.',
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
     itemRequired: 'Pilih Barang/Jasa',
@@ -2502,6 +2526,7 @@ export const messages = {
     invoiceDateLabel: 'Tanggal faktur lama',
     dueDateLabel: 'Jatuh tempo',
     outstandingLabel: 'Sisa tagihan',
+    collectorHelp: 'Sisa tagihan: untuk Pelanggan pemungut PPN, isi tanpa PPN yang dipungutnya.',
     pph23Label: 'Estimasi PPh 23',
     totalLabel: 'Total',
     linesHelp:
@@ -2980,31 +3005,72 @@ export const messages = {
   },
   home: {
     cash: 'Posisi kas',
-    inactive: 'Nonaktif',
+    cashAsOf: (date: string, currency: string) =>
+      `Posisi kas per ${date}, dalam ${currency === 'IDR' ? 'Rupiah' : currency}`,
+    otherAccounts: (total: number) => `Lainnya, ${count(total)} rekening`,
+    otherInactiveAccounts: (total: number) => `Lainnya, ${count(total)} rekening nonaktif`,
     noCashAccounts: 'Belum ada Rekening Kas/Bank.',
     noHeldAccounts: 'Tidak ada Rekening Kas/Bank yang aktif atau bersaldo.',
     cashLoadFailed: 'Posisi kas gagal dimuat. Coba lagi beberapa saat lagi.',
-    todo: 'Perlu ditindaklanjuti',
-    awaitingPost: 'Menunggu Posting',
-    tax: 'Pajak',
-    nothingToDo: 'Tidak ada pekerjaan yang menunggu.',
-    waitingPost: (document: string) => `${document} menunggu Posting`,
-    missingTaxInvoice: 'Faktur Penjualan tanpa Faktur Pajak',
-    missingDepositTaxInvoice: 'Uang Muka Pelanggan tanpa Faktur Pajak',
-    missingTaxInvoiceNote: 'Diposting dan ber-PPN, Faktur Pajak belum dicatat',
-    unreceivedCertificates: 'Bukti Potong belum diterima',
-    unreceivedCertificatesNote: 'Termasuk yang menunggu pembetulan',
-    todoLoadFailed: (kinds: string) => `Gagal dimuat: ${kinds}. Coba lagi beberapa saat lagi.`,
+    overdueInvoices: 'Faktur yang lewat jatuh tempo',
+    seeInvoices: (total: number) => `Lihat ${count(total)} faktur`,
+    noOverdueInvoices: 'Tidak ada faktur yang lewat jatuh tempo.',
+    overdueLoadFailed: 'Faktur yang lewat jatuh tempo gagal dimuat. Coba lagi beberapa saat lagi.',
+    agingBoth: 'Umur Piutang dan Utang',
     aging: 'Umur Piutang',
+    payables: 'Umur Utang',
+    agingNote: 'Batang: bagian dari total masing-masing',
+    ageColumn: 'Umur',
+    receivableColumn: 'Piutang',
+    payableColumn: 'Utang',
+    shareColumn: (side: string) => `Bagian dari total ${side}`,
+    notApplicable: '–',
+    agingTotal: 'Total',
     openAging: 'Buka laporan',
-    agingAsOf: (date: string) => `Per ${date}`,
-    overdue: 'Lewat jatuh tempo',
     noReceivables: 'Tidak ada piutang terbuka.',
     agingLoadFailed: 'Umur Piutang gagal dimuat. Coba lagi beberapa saat lagi.',
-    payables: 'Umur Utang',
     noPayables: 'Tidak ada utang terbuka.',
     payablesLoadFailed: 'Umur Utang gagal dimuat. Coba lagi beberapa saat lagi.',
+    duePayables: 'Utang jatuh tempo 7 hari ke depan',
+    noDuePayables: 'Tidak ada tagihan yang jatuh tempo dalam 7 hari ke depan.',
+    moreDuePayables: (total: number) => `${count(total)} tagihan lagi di Umur Utang`,
+    dueColumn: 'Tanggal',
+    todo: 'Menunggu Anda',
+    working: 'Dikerjakan',
+    awaitingPost: 'Diperiksa dan diposting',
+    tax: 'Pajak',
+    returned: 'Dikembalikan ke Draf',
+    myDrafts: 'Draf saya',
+    nothingToDo: 'Tidak ada pekerjaan yang menunggu.',
+    waitingPost: (document: string) => `${document} menunggu Posting`,
+    documentCount: (document: string, total: number) => `${document} (${count(total)})`,
+    missingTaxInvoice: 'Faktur Penjualan tanpa Faktur Pajak',
+    missingDepositTaxInvoice: 'Uang Muka Pelanggan tanpa Faktur Pajak',
+    unreceivedCertificates: 'Bukti Potong belum diterima',
+    /** A few are named; when the server is down they all fail, and two names say enough. */
+    todoLoadFailed: (kinds: readonly string[]) => {
+      const said =
+        kinds.length > 3
+          ? `${kinds.slice(0, 2).join(', ')}, dan ${String(kinds.length - 2)} daftar lain`
+          : kinds.join(', ');
+      return `Gagal dimuat: ${said}. Coba lagi beberapa saat lagi.`;
+    },
+    createDocument: 'Buat dokumen',
     pages: 'Halaman yang bisa Anda buka',
+  },
+  /** The card of what is owed, on the page of a Pelanggan or of a Vendor (#538). */
+  partyDebts: {
+    receivable: 'Piutang',
+    payable: 'Utang',
+    unpaid: 'Belum lunas',
+    overdue: 'Lewat jatuh tempo',
+    credit: 'Kredit Pelanggan',
+    invoices: (total: number) => `${count(total)} faktur`,
+    bills: (total: number) => `${count(total)} tagihan`,
+    invoicesOnly:
+      'Dari Faktur Penjualan saja. Saldo Awal Piutang dan Uang Muka ada di Umur Piutang.',
+    billsOnly: 'Dari Tagihan Vendor saja. Saldo Awal Utang dan Uang Muka ada di Umur Utang.',
+    loadFailed: 'Angkanya gagal dimuat. Coba lagi beberapa saat lagi.',
   },
   health: {
     title: 'Kesehatan Sistem',

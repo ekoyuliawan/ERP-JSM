@@ -124,10 +124,80 @@ export const homeAging = owed(
   '654261750',
 );
 
+/** Today of the checks is 15 April 2026. */
+const overdue = (
+  index: number,
+  name: string,
+  days: number,
+  outstanding: string,
+): Schemas['SalesInvoiceSummary'] => ({
+  id: `0190f1d2-0000-7000-8000-00000000f1${String(index).padStart(2, '0')}`,
+  draft_code: `DRAFT-01${String(index).padStart(2, '0')}`,
+  number: `INV/2026/02/00${String(index).padStart(2, '0')}`,
+  status: 'POSTED',
+  returned: false,
+  customer: { ...customer, name },
+  invoice_date: '2026-02-10',
+  due_date: '2026-03-13',
+  currency: idr,
+  total: outstanding,
+  outstanding,
+  settlement_status: 'UNPAID',
+  days_overdue: days,
+  awaiting_tax_invoice: false,
+});
+
+export const homeOverdue = summed([
+  overdue(9, 'PT Pembangunan Kawasan Industri Terpadu Cikarang Bekasi', 33, '2275777500'),
+  overdue(17, 'CV Bintang Timur Abadi', 22, '87745500'),
+  overdue(19, 'PT Kencana Hotel Indonesia', 20, '25974000'),
+  overdue(23, 'RS Harapan Keluarga', 13, '46453500'),
+  overdue(31, 'PT Nusantara Cipta Karya', 3, '67099500'),
+]);
+
+/** One Vendor with a Tagihan that falls due on `due`. */
+export const payableDue = (
+  index: number,
+  name: string,
+  due: string,
+  outstanding: string,
+): Schemas['PayablesAgingVendor'] => ({
+  vendor: {
+    id: `0190f1d2-0000-7000-8000-00000000e1${String(index).padStart(2, '0')}`,
+    code: `V-${String(index)}`,
+    name,
+  },
+  bills: [
+    {
+      kind: 'AP_BILL',
+      id: `0190f1d2-0000-7000-8000-00000000e2${String(index).padStart(2, '0')}`,
+      number: `BILL/2026/04/00${String(index).padStart(2, '0')}`,
+      vendor_bill_number: `INV-${String(index)}`,
+      bill_date: '2026-03-20',
+      due_date: due,
+      days_overdue: 0,
+      outstanding,
+      bucket: 'CURRENT',
+    },
+  ],
+  buckets: {
+    current: outstanding,
+    days_1_30: '0',
+    days_31_60: '0',
+    days_61_90: '0',
+    over_90: '0',
+    total: outstanding,
+  },
+});
+
 export const homePayables: Schemas['PayablesAging'] = {
   as_of: '2026-04-15',
   currency: idr,
-  vendors: [],
+  vendors: [
+    payableDue(1, 'PT Sumber Seragam Nusantara', '2026-04-17', '48600000'),
+    payableDue(2, 'CV Mitra Bersih Sejahtera', '2026-04-20', '31240000'),
+    payableDue(3, 'PT Asuransi Tenaga Kerja Mandiri', '2026-04-22', '64900000'),
+  ],
   totals: {
     current: '186240000',
     days_1_30: '42500000',

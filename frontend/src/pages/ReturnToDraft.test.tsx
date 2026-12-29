@@ -107,7 +107,7 @@ describe('Alasan dikembalikan', () => {
   it('meminta alasan dari pemeriksa di isiannya, lalu Draf menampilkan siapa dan mengapa', async () => {
     const { user, sent } = await openAs(reviewer);
     const { dialog, element, field, confirm } = await openDialog(user);
-    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
+    expect(dialog.getByText(cycle.returnHelpOnHome(admin.name))).toBeInTheDocument();
     expect(dialog.getByText(cycle.returnReasonNote)).toBeInTheDocument();
     expectRequired(element, [reasonLabel]);
 
@@ -131,6 +131,20 @@ describe('Alasan dikembalikan', () => {
     expect(trailStep(cycle.returnedLabel)).toHaveTextContent(
       `${cycle.returnReasonShownLabel}: ${reason}`,
     );
+  });
+
+  it('tidak menjanjikan Beranda pengaju bila Drafnya dibuat orang lain', async () => {
+    // Beranda lists a returned Draf under the User who made it, not under who submitted it.
+    const { user } = await openAs(reviewer, {
+      ...submitted,
+      trail: {
+        ...submitted.trail,
+        created_by: { id: reviewer.id, email: reviewer.email, name: reviewer.name },
+      },
+    });
+    const { dialog } = await openDialog(user);
+
+    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
   });
 
   it('membolehkan pengaju menarik pengajuannya sendiri tanpa alasan', async () => {
@@ -172,7 +186,7 @@ describe('Alasan dikembalikan', () => {
       expect(banner()).toBe(cycle.returnedBy(admin.name));
     });
     expect(dialog.getByText(cycle.conflict)).toBeInTheDocument();
-    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
+    expect(dialog.getByText(cycle.returnHelpOnHome(admin.name))).toBeInTheDocument();
     expectRequired(element, [reasonLabel]);
   });
 

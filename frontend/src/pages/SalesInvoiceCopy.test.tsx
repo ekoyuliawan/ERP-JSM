@@ -27,12 +27,14 @@ const formOptions: SalesInvoiceFormOptions = {
       billing_address: 'Jl. Budi 2, Bandung',
       payment_term: net14,
       withholds_pph23: false,
+      vat_collector: 'NONE',
     },
     {
       ...sinar,
       billing_address: 'Jl. Sinar 1, Jakarta',
       payment_term: net30,
       withholds_pph23: false,
+      vat_collector: 'NONE',
     },
   ],
   items: [
@@ -168,6 +170,7 @@ describe('Salin faktur', () => {
         invoice_date: '2027-01-05',
         due_date: '2027-02-04',
         notes: 'Transfer paling lambat akhir bulan',
+        ppn_collected_by_customer: false,
         lines: [
           { ...line, description: 'Jasa pengamanan, Januari 2027 (SPK/07/2026)' },
           { ...line, description: 'LEMBUR BULAN JANUARI' },

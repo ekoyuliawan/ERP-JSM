@@ -44,6 +44,7 @@ import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
+import { fakturPajakCode } from '../lib/vatCollector';
 import { formatAmount, formatQuantity, isPositive } from '../lib/money';
 import {
   creditNotes,
@@ -212,7 +213,7 @@ function paidVoidBlock(
 function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
   const { settlement } = invoice;
   const minorUnit = invoice.currency.minor_unit;
-  const deducted = invoice.deposits.length > 0;
+  const reduced = invoice.deposits.length > 0 || invoice.ppn_collected_by_customer;
   return [
     { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
     billDueFigure(text, invoice.due_date, settlement),
@@ -226,7 +227,7 @@ function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
       ? undefined
       : { label: text.customerReferenceLabel, value: invoice.customer_reference },
     {
-      ...amountFigure(deducted ? text.netTotalLabel : text.totalLabel, invoice.net_total, invoice),
+      ...amountFigure(reduced ? text.netTotalLabel : text.totalLabel, invoice.net_total, invoice),
       lead: true,
     },
     settlement === undefined
@@ -249,6 +250,10 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         invoice.settlement === undefined || invoice.payment_term === undefined
           ? undefined
           : paymentTermName(invoice.payment_term, text),
+    },
+    {
+      label: text.fakturCodeLabel,
+      value: invoice.ppn_collected_by_customer ? fakturPajakCode(invoice.vat_collector) : undefined,
     },
     ...closingFacts(text, salesInvoices.label, invoice),
   ];
@@ -308,6 +313,19 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
                     label: text.totalDepositPpnLabel,
                     amount: invoice.total_deposit_ppn,
                   },
+                ]),
+            ...(invoice.ppn_collected_by_customer
+              ? [
+                  {
+                    id: 'sales-invoice-ppn-collected',
+                    label: text.ppnCollectedLabel,
+                    amount: invoice.ppn_collected,
+                  },
+                ]
+              : []),
+            ...(invoice.deposits.length === 0 && !invoice.ppn_collected_by_customer
+              ? []
+              : [
                   {
                     id: 'sales-invoice-net-total',
                     label: text.netTotalLabel,

@@ -310,15 +310,21 @@ WHERE ($1::text IS NULL OR j.status = $1::text)
   AND ($4::text IS NULL
        OR j.search_text ILIKE $4::text
        OR j.total_debit = $5::numeric)
-  AND ($6::text <> 'SUBMITTED' OR j.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($6::uuid IS NULL AND NOT $7::boolean)
+       OR EXISTS (SELECT 1 FROM fin_manual_journals own WHERE own.id = j.id
+                  AND ($6::uuid IS NULL OR own.created_by_user_id = $6::uuid)
+                  AND (NOT $7::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($8::text <> 'SUBMITTED' OR j.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $7::text = 'code' THEN j.code END,
-    CASE WHEN $7::text = '-code' THEN j.code END DESC,
-    CASE WHEN $7::text = 'date' THEN j.journal_date END,
-    CASE WHEN $7::text = 'total' THEN j.total_debit END,
-    CASE WHEN $7::text = '-total' THEN j.total_debit END DESC,
+    CASE WHEN $9::text = 'code' THEN j.code END,
+    CASE WHEN $9::text = '-code' THEN j.code END DESC,
+    CASE WHEN $9::text = 'date' THEN j.journal_date END,
+    CASE WHEN $9::text = 'total' THEN j.total_debit END,
+    CASE WHEN $9::text = '-total' THEN j.total_debit END DESC,
     j.journal_date DESC, j.created_at DESC, j.id DESC
-LIMIT $9::integer OFFSET $8::bigint
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListManualJournalsParams struct {
@@ -327,6 +333,8 @@ type ListManualJournalsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -355,6 +363,8 @@ func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournals
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -517,6 +527,12 @@ WHERE ($2::text IS NULL OR j.status = $2::text)
   AND ($5::text IS NULL
        OR j.search_text ILIKE $5::text
        OR j.total_debit = $6::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($7::uuid IS NULL AND NOT $8::boolean)
+       OR EXISTS (SELECT 1 FROM fin_manual_journals own WHERE own.id = j.id
+                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
+                  AND (NOT $8::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeManualJournalsParams struct {
@@ -526,6 +542,8 @@ type SummarizeManualJournalsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeManualJournalsRow struct {
@@ -545,6 +563,8 @@ func (q *Queries) SummarizeManualJournals(ctx context.Context, arg SummarizeManu
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeManualJournalsRow
 	err := row.Scan(

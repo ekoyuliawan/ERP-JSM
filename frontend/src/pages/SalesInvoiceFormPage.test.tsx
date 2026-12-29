@@ -49,12 +49,14 @@ const formOptions: SalesInvoiceFormOptions = {
       billing_address: 'Jl. Budi 2, Bandung',
       payment_term: net14,
       withholds_pph23: false,
+      vat_collector: 'NONE',
     },
     {
       ...sinar,
       billing_address: 'Jl. Sinar 1, Jakarta',
       payment_term: net30,
       withholds_pph23: true,
+      vat_collector: 'NONE',
     },
   ],
   items: [
@@ -201,6 +203,7 @@ describe('Form Faktur Penjualan', () => {
         customer_id: sinar.id,
         invoice_date: '2026-03-20',
         due_date: '2026-04-19',
+        ppn_collected_by_customer: false,
         lines: [
           {
             item_id: jasa.id,
@@ -380,6 +383,7 @@ describe('Form Faktur Penjualan', () => {
           invoice_date: '2026-03-10',
           due_date: '2026-04-09',
           version: 3,
+          ppn_collected_by_customer: false,
           lines: [
             {
               item_id: jasa.id,

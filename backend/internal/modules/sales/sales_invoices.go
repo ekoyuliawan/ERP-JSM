@@ -37,6 +37,9 @@ type SalesInvoiceDraft struct {
 	Lines             []SalesInvoiceLineInput
 	// Deposits are the Uang Muka Pelanggan a Faktur Penjualan deducts; a Uang Muka Pelanggan takes none.
 	Deposits []CustomerDepositInput
+	// PPNCollectedByCustomer says the Customer pays the invoice's PPN itself; kept as false on one
+	// without PPN.
+	PPNCollectedByCustomer bool
 }
 
 type SalesInvoiceLineInput struct {
@@ -73,11 +76,17 @@ type SalesInvoice struct {
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
 	// Deposits are what a Faktur Penjualan deducts of Uang Muka Pelanggan, TotalDeposit their value,
-	// TotalDepositPPN their PPN, and NetTotal (Tagihan bersih) is Total less both: what the Customer owes.
+	// TotalDepositPPN their PPN, and NetTotal (Tagihan bersih) is Total less both and less
+	// PPNCollected: what the Customer owes.
 	Deposits        []SalesInvoiceDeposit
 	TotalDeposit    decimal.Decimal
 	TotalDepositPPN decimal.Decimal
 	NetTotal        decimal.Decimal
+	// VATCollector is whom the Customer collects PPN for: as frozen on submit, and as it is now on a
+	// DRAFT. PPNCollected is the PPN it pays to the state itself, zero unless PPNCollectedByCustomer.
+	VATCollector           VATCollector
+	PPNCollectedByCustomer bool
+	PPNCollected           decimal.Decimal
 	// Balance is what is left of a POSTED Uang Muka Pelanggan; nil for anything else.
 	Balance *DepositBalance
 	// EstimatedPPh23 is the PPh 23 the Customer may withhold when paying: Σ of each line's
@@ -163,8 +172,10 @@ func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesI
 			TotalDpp:          priced.totals.TotalDPP,
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
-			Now:               s.now(),
-			By:                by,
+
+			PpnCollectedByCustomer: s.collects(draft, priced.totals),
+			Now:                    s.now(),
+			By:                     by,
 		}
 		id, err = q.InsertSalesInvoice(ctx, params)
 		if err != nil {
@@ -207,8 +218,10 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 			TotalDpp:          priced.totals.TotalDPP,
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
-			Now:               w.At,
-			By:                w.By,
+
+			PpnCollectedByCustomer: s.collects(draft, priced.totals),
+			Now:                    w.At,
+			By:                     w.By,
 		}
 		rows, err := q.UpdateSalesInvoice(ctx, params)
 		if err != nil || rows != 1 {
@@ -234,6 +247,12 @@ func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lin
 		}
 	}
 	return nil
+}
+
+// collects says whether the invoice is stored as one whose PPN the Customer collects: only a Faktur
+// Penjualan with PPN is. Whether its Customer is a VAT Collector waits for submit.
+func (s invoiceDocuments) collects(draft SalesInvoiceDraft, totals finance.DocumentTotals) bool {
+	return !s.doc.deposit && draft.PPNCollectedByCustomer && totals.TotalPPN.IsPositive()
 }
 
 // pricedDraft is a draft as it is stored: its lines and deductions, and the totals its header carries.
@@ -474,27 +493,40 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 	if estimated != nil {
 		estimated = new(afterDeposit(*estimated, row.TotalDepositPph23))
 	}
+	collector := VATCollector(row.CurrentVatCollector)
+	if row.Status != string(finance.DocumentDraft) {
+		// Submitted before there were VAT Collectors, it was billed to none.
+		collector = VATCollectorNone
+		if row.BilledVatCollector != nil {
+			collector = VATCollector(*row.BilledVatCollector)
+		}
+	}
 	return SalesInvoice{
-		ID:                    row.ID,
-		DraftCode:             row.DraftCode,
-		Number:                row.Number,
-		Status:                finance.DocumentStatus(row.Status),
-		Customer:              CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		InvoiceDate:           row.InvoiceDate,
-		DueDate:               row.DueDate,
-		CustomerReference:     db.TextOf(row.CustomerReference),
-		Notes:                 db.TextOf(row.Notes),
-		Currency:              currency,
-		ExchangeRate:          row.ExchangeRate,
-		Lines:                 lines,
-		Subtotal:              row.Subtotal,
-		TotalDPP:              row.TotalDpp,
-		TotalPPN:              row.TotalPpn,
-		Total:                 row.Total,
-		Deposits:              toSalesInvoiceDeposits(deposits),
-		TotalDeposit:          row.TotalDeposit,
-		TotalDepositPPN:       row.TotalDepositPpn,
-		NetTotal:              row.NetTotal,
+		ID:                row.ID,
+		DraftCode:         row.DraftCode,
+		Number:            row.Number,
+		Status:            finance.DocumentStatus(row.Status),
+		Customer:          CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		InvoiceDate:       row.InvoiceDate,
+		DueDate:           row.DueDate,
+		CustomerReference: db.TextOf(row.CustomerReference),
+		Notes:             db.TextOf(row.Notes),
+		Currency:          currency,
+		ExchangeRate:      row.ExchangeRate,
+		Lines:             lines,
+		Subtotal:          row.Subtotal,
+		TotalDPP:          row.TotalDpp,
+		TotalPPN:          row.TotalPpn,
+		Total:             row.Total,
+		Deposits:          toSalesInvoiceDeposits(deposits),
+		TotalDeposit:      row.TotalDeposit,
+		TotalDepositPPN:   row.TotalDepositPpn,
+		NetTotal:          row.NetTotal,
+		VATCollector:      collector,
+
+		PPNCollectedByCustomer: row.PpnCollectedByCustomer,
+		// Read back from Tagihan bersih, the one place that works it out.
+		PPNCollected:          row.Total.Sub(row.TotalDeposit).Sub(row.TotalDepositPpn).Sub(row.NetTotal),
 		Balance:               balance,
 		EstimatedPPh23:        estimated,
 		Version:               row.Version,
@@ -602,6 +634,8 @@ type InvoiceCustomer struct {
 	PaymentTerm    finance.PaymentTermRef
 	// WithholdsPPh23 is whether a form shows the estimated PPh 23 of this Customer's invoice.
 	WithholdsPPh23 bool
+	// VATCollector is what a form fills PPN dipungut Pelanggan from.
+	VATCollector VATCollector
 }
 
 // InvoiceItem is an Item a Sales Invoice line may still choose, with the Tax Code a new line of
@@ -671,6 +705,7 @@ func (s invoiceDocuments) FormOptions(ctx context.Context) (SalesInvoiceFormOpti
 			BillingAddress: row.BillingAddress,
 			PaymentTerm:    terms[row.PaymentTermID],
 			WithholdsPPh23: row.WithholdsPph23,
+			VATCollector:   VATCollector(row.VatCollector),
 		})
 	}
 	return options, nil
@@ -707,6 +742,7 @@ func (s *service) invoiceItems(ctx context.Context) ([]InvoiceItem, error) {
 // SalesInvoiceFilter keeps the Sales Invoices matching every field set; nil fields keep all.
 // Date ranges are inclusive.
 type SalesInvoiceFilter struct {
+	Own             finance.OwnFilter
 	CustomerID      *uuid.UUID
 	Status          *finance.DocumentStatus
 	InvoiceDateFrom *time.Time
@@ -786,7 +822,8 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 		SearchPattern:      pattern,
 		SearchAmount:       amount,
-		Today:              today,
+		CreatedBy:          filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		Today: today,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -814,11 +851,12 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 				SettlementStatus:   params.SettlementStatus,
 				SearchPattern:      params.SearchPattern,
 				SearchAmount:       params.SearchAmount,
-				Queue:              params.Queue,
-				Today:              params.Today,
-				Sort:               filter.Sort,
-				PageOffset:         page.Offset(),
-				PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+				CreatedBy:          params.CreatedBy, OnlyReturned: params.OnlyReturned,
+				Queue:      params.Queue,
+				Today:      params.Today,
+				Sort:       filter.Sort,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {
 				return nil, fmt.Errorf("list %s: %w", s.doc.noun, err)

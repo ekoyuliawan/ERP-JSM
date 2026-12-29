@@ -308,6 +308,7 @@ const invoiceForm = () => [
           billing_address: 'Jl. Sinar 1, Jakarta',
           payment_term: net30,
           withholds_pph23: false,
+          vat_collector: 'NONE',
         },
       ],
       items: [],

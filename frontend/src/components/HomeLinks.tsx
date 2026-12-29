@@ -10,18 +10,20 @@ import { HomeSection } from './HomeSection';
 export function HomeLinks({ me }: { me: Me }) {
   return (
     <HomeSection title={messages.home.pages}>
-      {modulesFor(me).map((module) => (
-        <div key={module.label}>
-          <h3 className={styles.module}>{module.label}</h3>
-          <ul className={styles.links}>
-            {module.pages.map((page) => (
-              <li key={page.label}>
-                <Link {...page.to}>{page.label}</Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      ))}
+      <div className={styles.padded}>
+        {modulesFor(me).map((module) => (
+          <div key={module.label}>
+            <h3 className={styles.module}>{module.label}</h3>
+            <ul className={styles.links}>
+              {module.pages.map((page) => (
+                <li key={page.label}>
+                  <Link {...page.to}>{page.label}</Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
     </HomeSection>
   );
 }

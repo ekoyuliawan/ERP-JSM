@@ -302,17 +302,23 @@ WHERE ($1::text IS NULL OR r.status = $1::text)
   AND ($6::text IS NULL
        OR r.search_text ILIKE $6::text
        OR r.amount = $7::numeric)
-  AND ($8::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
+       OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($10::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $9::text = 'code' THEN r.code END,
-    CASE WHEN $9::text = '-code' THEN r.code END DESC,
-    CASE WHEN $9::text = 'customer' THEN lower(r.customer_name) END,
-    CASE WHEN $9::text = '-customer' THEN lower(r.customer_name) END DESC,
-    CASE WHEN $9::text = 'date' THEN r.document_date END,
-    CASE WHEN $9::text = 'total' THEN r.amount END,
-    CASE WHEN $9::text = '-total' THEN r.amount END DESC,
+    CASE WHEN $11::text = 'code' THEN r.code END,
+    CASE WHEN $11::text = '-code' THEN r.code END DESC,
+    CASE WHEN $11::text = 'customer' THEN lower(r.customer_name) END,
+    CASE WHEN $11::text = '-customer' THEN lower(r.customer_name) END DESC,
+    CASE WHEN $11::text = 'date' THEN r.document_date END,
+    CASE WHEN $11::text = 'total' THEN r.amount END,
+    CASE WHEN $11::text = '-total' THEN r.amount END DESC,
     r.document_date DESC, r.created_at DESC, r.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListCustomerRefundsParams struct {
@@ -323,6 +329,8 @@ type ListCustomerRefundsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -354,6 +362,8 @@ func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefun
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -481,6 +491,12 @@ WHERE ($2::text IS NULL OR r.status = $2::text)
   AND ($7::text IS NULL
        OR r.search_text ILIKE $7::text
        OR r.amount = $8::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
+       OR EXISTS (SELECT 1 FROM sls_customer_refunds own WHERE own.id = r.id
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeCustomerRefundsParams struct {
@@ -492,6 +508,8 @@ type SummarizeCustomerRefundsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeCustomerRefundsRow struct {
@@ -513,6 +531,8 @@ func (q *Queries) SummarizeCustomerRefunds(ctx context.Context, arg SummarizeCus
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeCustomerRefundsRow
 	err := row.Scan(

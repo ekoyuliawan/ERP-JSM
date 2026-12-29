@@ -1091,6 +1091,7 @@ func refusedHolding(holding finance.AccountHolding) string {
 // APBillFilter keeps the AP Bills matching every field set; nil fields keep all. Date ranges are
 // inclusive.
 type APBillFilter struct {
+	Own             finance.OwnFilter
 	VendorID        *uuid.UUID
 	Status          *finance.DocumentStatus
 	PostingDateFrom *time.Time
@@ -1172,7 +1173,8 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
 		SearchPattern:      pattern,
 		SearchAmount:       amount,
-		Today:              today,
+		CreatedBy:          filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
+		Today: today,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -1200,11 +1202,12 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 				SettlementStatus:   params.SettlementStatus,
 				SearchPattern:      params.SearchPattern,
 				SearchAmount:       params.SearchAmount,
-				Queue:              params.Queue,
-				Today:              params.Today,
-				Sort:               filter.Sort,
-				PageOffset:         page.Offset(),
-				PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+				CreatedBy:          params.CreatedBy, OnlyReturned: params.OnlyReturned,
+				Queue:      params.Queue,
+				Today:      params.Today,
+				Sort:       filter.Sort,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {
 				return nil, fmt.Errorf("list ap bills: %w", err)

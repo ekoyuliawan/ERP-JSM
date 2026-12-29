@@ -33,6 +33,7 @@ export type TaxCodePage = components['schemas']['TaxCodePage'];
 export type CreateTaxCodeRequest = components['schemas']['CreateTaxCodeRequest'];
 export type UpdateTaxCodeRequest = components['schemas']['UpdateTaxCodeRequest'];
 export type Customer = components['schemas']['Customer'];
+export type VATCollector = components['schemas']['VATCollector'];
 export type CustomerPage = components['schemas']['CustomerPage'];
 export type CreateCustomerRequest = components['schemas']['CreateCustomerRequest'];
 export type UpdateCustomerRequest = components['schemas']['UpdateCustomerRequest'];

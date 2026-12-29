@@ -5200,6 +5200,11 @@ export interface components {
       /** @description `version` Draf yang sedang diubah */
       version: number;
     };
+    /**
+     * @description Pemungut PPN (GLOSSARY: VAT Collector): Pelanggan yang memungut dan menyetor sendiri PPN fakturnya. NONE bukan pemungut, GOVERNMENT instansi pemerintah, OTHER BUMN atau pemungut lain
+     * @enum {string}
+     */
+    VATCollector: 'NONE' | 'GOVERNMENT' | 'OTHER';
     /** @description Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan. */
     Customer: {
       /** Format: uuid */
@@ -5215,6 +5220,7 @@ export interface components {
       payment_term: components['schemas']['PaymentTermRef'];
       /** @description Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23 */
       withholds_pph23: boolean;
+      vat_collector: components['schemas']['VATCollector'];
       is_active: boolean;
       /** @description Penanda optimistic locking; wajib dikirim kembali saat mengubah */
       version: number;
@@ -5245,6 +5251,8 @@ export interface components {
       payment_term_id: string;
       /** @description Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah */
       withholds_pph23?: boolean;
+      /** @description Pemungut PPN; tidak dikirim berarti NONE (bawaan), juga saat mengubah */
+      vat_collector?: components['schemas']['VATCollector'];
     };
     CustomerFormOptions: {
       /** @description Termin pembayaran yang aktif, urut nama */
@@ -6269,6 +6277,8 @@ export interface components {
     };
     /** @description Header dan seluruh baris Faktur Penjualan. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`. */
     SalesInvoiceInput: {
+      /** @description PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara. Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat diajukan */
+      ppn_collected_by_customer: boolean;
       /** Format: uuid */
       customer_id: string;
       /** Format: date */
@@ -6432,6 +6442,8 @@ export interface components {
       payment_term: components['schemas']['PaymentTermRef'];
       /** @description Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini */
       withholds_pph23: boolean;
+      /** @description Pemungut PPN; form mengisi PPN dipungut Pelanggan darinya */
+      vat_collector: components['schemas']['VATCollector'];
     };
     InvoiceItem: {
       /** Format: uuid */
@@ -6535,8 +6547,13 @@ export interface components {
       total_deposit: components['schemas']['Decimal4'];
       /** @description Σ PPN uang muka yang dipotong */
       total_deposit_ppn: components['schemas']['Decimal4'];
-      /** @description Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya */
+      /** @description Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya dan dikurangi PPN dipungut Pelanggan */
       net_total: components['schemas']['Decimal4'];
+      /** @description Pemungut PPN Pelanggan seperti yang dibekukan saat diajukan; pada DRAFT, seperti Pelanggan sekarang */
+      vat_collector: components['schemas']['VATCollector'];
+      ppn_collected_by_customer: boolean;
+      /** @description PPN dipungut Pelanggan, yaitu PPN yang ia setor sendiri; 0 bila tidak dipungut */
+      ppn_collected: components['schemas']['Decimal4'];
       /** @description Perkiraan PPh 23 yang dipotong Pelanggan: Σ pembulatan per baris (Jumlah baris × tarif PPh 23 Kode Pajak baris), dikurangi perkiraan PPh 23 uang muka yang dipotong. Hanya informasi, tidak mengurangi Total dan tidak dijurnal. Tidak ada bila Pelanggan bukan Pemotong PPh 23. */
       estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
@@ -8739,6 +8756,10 @@ export interface components {
     DocumentSort: string;
     /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
     DocumentQueueFilter: components['schemas']['DocumentQueue'];
+    /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+    DocumentMine: boolean;
+    /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+    DocumentReturned: boolean;
     /** @description Tanggal awal laporan (inklusif) */
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
@@ -10761,6 +10782,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -10836,6 +10861,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -11199,6 +11228,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -11274,6 +11307,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -11714,6 +11751,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -11789,6 +11830,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -12177,6 +12222,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -12252,6 +12301,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -12605,6 +12658,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -12670,6 +12727,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -12970,6 +13031,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -13035,6 +13100,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -13339,6 +13408,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -13408,6 +13481,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -13762,6 +13839,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -13831,6 +13912,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -14185,6 +14270,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -14254,6 +14343,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -14578,6 +14671,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -14645,6 +14742,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -15300,6 +15401,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -15367,6 +15472,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -15691,6 +15800,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -15758,6 +15871,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -16082,6 +16199,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -16149,6 +16270,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };
@@ -16592,6 +16717,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
       };
       header?: never;
       path?: never;
@@ -16657,6 +16786,10 @@ export interface operations {
         sort?: components['parameters']['DocumentSort'];
         /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
         queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false */
+        mine?: components['parameters']['DocumentMine'];
+        /** @description true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false */
+        returned?: components['parameters']['DocumentReturned'];
         /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
         ids?: components['parameters']['ExportIds'];
       };

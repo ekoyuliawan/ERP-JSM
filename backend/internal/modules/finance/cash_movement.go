@@ -195,6 +195,7 @@ var cashMovementSortKeys = []string{"code", "counterparty", "date", "total"}
 // CashMovementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom to
 // DateTo inclusive; a nil field does not filter.
 type CashMovementFilter struct {
+	Own           OwnFilter
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
@@ -514,6 +515,7 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 	match := store.SummarizeCashMovementsParams{
 		Kind: string(m.kind.source), Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -524,7 +526,8 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			rows, err := m.s.q.WithTx(tx).ListCashMovements(ctx, store.ListCashMovementsParams{
 				Kind: match.Kind, Status: match.Status, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				SearchAmount: match.SearchAmount,
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {
