@@ -65,11 +65,8 @@ function TaxInput({
             ref={field.ref}
             variant="outlined"
             aria-label={named(label, line)}
-            style={{
-              // Above the lines its text is a size larger than in them.
-              width: `var(--ant-${line === undefined ? 'field-amount' : 'amount-column'}-width)`,
-              textAlign: 'right',
-            }}
+            // Outside the lines' own columns, with a box around it: 13 digits need a field's width.
+            style={{ width: 'var(--ant-field-amount-width)', textAlign: 'right' }}
             inputMode="decimal"
             value={held ?? format(computed)}
             onChange={(event) => {
