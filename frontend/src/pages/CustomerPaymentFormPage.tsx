@@ -604,6 +604,7 @@ function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
       columns={invoiceColumns}
       shared={shared}
       rows={rows}
+      largest={formatAmount(outstandingTotal(candidates), currency.minor_unit)}
       isFound={(row) =>
         row.candidate !== undefined &&
         isSought(

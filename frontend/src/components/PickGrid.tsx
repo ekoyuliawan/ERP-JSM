@@ -18,10 +18,31 @@ import styles from './PickGrid.module.css';
 
 const text = messages.documentForm;
 
+/** The characters of 9.999.999.999.999,00: what a column of amounts holds at its usual width. */
+const usualFigure = 20;
+
+/**
+ * The width of a column of amounts: wider only where what the list adds up to is longer than the
+ * usual column, so that a sum at its foot is never cut. It goes by the list and not by what is
+ * typed, so no column moves while the User works.
+ */
+function amountWidth(largest: string): string {
+  return largest.length > usualFigure
+    ? `calc(${String(largest.length)}ch + var(--ant-grid-cell-padding) * 2)`
+    : 'var(--ant-amount-column-width)';
+}
+
 /** As wide as its columns need: less than that, it is scrolled sideways. */
-function leastWidth(columns: readonly { holds: 'name' | 'date' | 'amount' }[]): string {
-  const widths = { name: 'pick-name-column', date: 'due-date-column', amount: 'amount-column' };
-  const each = columns.map(({ holds }) => `var(--ant-${widths[holds]}-width)`);
+function leastWidth(
+  columns: readonly { holds: 'name' | 'date' | 'amount' }[],
+  amount: string,
+): string {
+  const widths = {
+    name: 'var(--ant-pick-name-column-width)',
+    date: 'var(--ant-due-date-column-width)',
+    amount,
+  };
+  const each = columns.map(({ holds }) => widths[holds]);
   return `calc(var(--ant-line-number-width) + ${each.join(' + ')})`;
 }
 
@@ -54,6 +75,8 @@ interface PickGridProps<Shared, Row extends GridRow> {
   shared: Shared;
   /** Every row, in the order on screen; the same objects until a row is picked or unpicked. */
   rows: readonly Row[];
+  /** The largest figure a column of amounts can come to, as written, such as what the list sums to. */
+  largest: string;
   /** Whether a row not picked is shown, such as one the search finds. Picked rows always are. */
   isFound: (row: Row) => boolean;
   /** Whether a row can be picked at all. */
@@ -99,6 +122,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   columns,
   shared,
   rows,
+  largest,
   isFound,
   canPick,
   pickLabel,
@@ -113,6 +137,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
   // Made once for this grid's kind of row, which a memo of the module could not name.
   const [RowView] = useState(() => memo(PickRowView<Row>, isSameRow<Row>));
   const body = useRef<HTMLTableSectionElement>(null);
+  const amount = amountWidth(largest);
   const pickable = rows.filter(canPick);
   const picked = rows.filter((row) => row.line !== undefined);
   const isAll = pickable.length > 0 && pickable.every((row) => row.line !== undefined);
@@ -193,12 +218,16 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
           className={`${lineStyles.grid ?? ''} ${styles.grid ?? ''}`}
           aria-label={text.linesTitle}
           data-marks-invalid
-          style={{ minWidth: leastWidth(columns) }}
+          style={{ minWidth: leastWidth(columns, amount) }}
         >
           <colgroup>
             <col className={styles.checkColumn} />
             {columns.map(({ key, holds }) => (
-              <col key={key} className={styles[`${holds}Column`]} />
+              <col
+                key={key}
+                className={styles[`${holds}Column`]}
+                style={holds === 'amount' ? { width: amount } : undefined}
+              />
             ))}
           </colgroup>
           <thead>

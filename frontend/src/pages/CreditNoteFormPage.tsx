@@ -377,13 +377,14 @@ function LineCount({ candidates, isListed }: CellShared) {
   return isListed ? text.openCount(candidates.length) : null;
 }
 
+/** What is left to cancel of all the invoice lines. */
+function leftTotal(candidates: readonly InvoiceLineCandidate[]): string {
+  return sumAmounts(candidates.map(({ invoiceLine }) => leftOf(invoiceLine)));
+}
+
 function LeftSum({ candidates, currency, isListed }: CellShared) {
   return !isListed ? null : (
-    <Sum
-      label={text.leftTotalLabel}
-      amount={sumAmounts(candidates.map(({ invoiceLine }) => leftOf(invoiceLine)))}
-      currency={currency}
-    />
+    <Sum label={text.leftTotalLabel} amount={leftTotal(candidates)} currency={currency} />
   );
 }
 
@@ -494,6 +495,7 @@ function InvoiceLineGrid({ form, currency, idPrefix, picks, search }: PickProps)
       columns={noteColumns}
       shared={shared}
       rows={rows}
+      largest={formatAmount(leftTotal(candidates), currency.minor_unit)}
       isFound={(row) => isSought(rowName(row), search)}
       canPick={(row) => row.candidate !== undefined && hasLeft(row.candidate)}
       pickLabel={(row) => text.pickLabel(rowName(row))}

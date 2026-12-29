@@ -24,9 +24,14 @@
   background: var(--ant-color-primary-bg);
 }
 
-.grid td.date {
+.grid tbody tr[data-line] > td.date {
   padding: 0 var(--ant-grid-cell-padding);
   white-space: nowrap;
+}
+
+/* What each row is about is read first. */
+.grid tbody tr[data-line] > td.name {
+  font-weight: var(--ant-font-weight-strong);
 }
 
 /* The checkbox and what the row is about stay while the rest is scrolled sideways. */

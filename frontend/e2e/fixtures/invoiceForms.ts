@@ -1,7 +1,8 @@
-// Drafts of 60 worst-case lines for Penerimaan Pelanggan and Nota Kredit (#280).
+// Drafts of 60 worst-case lines for Penerimaan Pelanggan, Nota Kredit, and Pembayaran Vendor (#280,
+// #524).
 import { type Schemas, customer, idr, line, me, unbroken } from '../fixtures.ts';
 import { bankAccount } from './records.ts';
-import { note, payment } from './documents.ts';
+import { note, payment, vendor, vendorPayment } from './documents.ts';
 
 export const creator: Schemas['Me'] = {
   ...me,
@@ -11,6 +12,8 @@ export const creator: Schemas['Me'] = {
     'customer_payment.submit',
     'credit_note.create',
     'credit_note.submit',
+    'vendor_payment.create',
+    'vendor_payment.submit',
   ],
 };
 export const invoiceId = (index: number) =>
@@ -96,6 +99,42 @@ export const worstNote: Schemas['CreditNote'] = {
     revenue_account: each.revenue_account,
   })),
 };
+export const openBills: Schemas['OpenBill'][] = Array.from({ length: 60 }, (_, index) => ({
+  kind: 'AP_BILL',
+  id: invoiceId(index),
+  number: `TV/2026/12/${String(1000 + index)}`,
+  vendor_bill_number: `INV-VENDOR/2026/12/${String(1000 + index)}`,
+  bill_date: '2026-03-01',
+  posting_date: '2026-03-01',
+  due_date: '2026-03-31',
+  total: big,
+  outstanding: big,
+  discount: '0',
+}));
+export const worstVendorPayment: Schemas['VendorPayment'] = {
+  ...vendorPayment,
+  id: '0190f1d2-0000-7000-8000-00000000a310',
+  status: 'DRAFT',
+  number: undefined,
+  vendor: { ...vendor, name: unbroken },
+  allocations: openBills.map((bill, index) => ({
+    line_no: index + 1,
+    bill: {
+      kind: bill.kind,
+      id: bill.id,
+      document_id: bill.id,
+      number: bill.number,
+      vendor_bill_number: bill.vendor_bill_number,
+      posting_date: bill.posting_date,
+      due_date: bill.due_date,
+    },
+    cash: big,
+    discount: deduction,
+    settled: big,
+  })),
+  total_cash: big,
+  total_discount: '0',
+};
 export const instead = {
   '/api/v1/me': creator,
   '/api/v1/customer-payments/form-options': {
@@ -124,4 +163,13 @@ export const instead = {
   },
   '/api/v1/credit-notes/invoice-lines': { items: invoiceLines },
   [`/api/v1/credit-notes/${worstNote.id}`]: worstNote,
+  '/api/v1/vendor-payments/form-options': {
+    currency: idr,
+    vendors: [{ ...vendor, name: unbroken }],
+    cash_accounts: [bankAccount],
+    fee_accounts: [],
+    cost_centers: [],
+  },
+  '/api/v1/vendor-payments/open-bills': { items: openBills },
+  [`/api/v1/vendor-payments/${worstVendorPayment.id}`]: worstVendorPayment,
 };

@@ -203,7 +203,12 @@ function useBillCandidates(control: Control<VendorPaymentValues>) {
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenBills(vendorId, date);
   const candidates = useMemo(
-    () => (open.data ?? []).map((bill) => ({ id: bill.id, order: bill.due_date, bill })),
+    () =>
+      (open.data ?? []).map((bill) => ({
+        id: bill.id,
+        order: `${bill.due_date} ${bill.number}`,
+        bill,
+      })),
     [open.data],
   );
   return { open, candidates, isAsked: vendorId !== '' && isDate(date) };
@@ -521,6 +526,7 @@ function BillGrid({ form, currency, idPrefix, picks, search }: PickProps) {
       columns={billColumns}
       shared={shared}
       rows={rows}
+      largest={formatAmount(outstandingTotal(candidates), currency.minor_unit)}
       isFound={(row) =>
         row.candidate !== undefined &&
         isSought(`${row.candidate.bill.number} ${row.candidate.bill.vendor_bill_number}`, search)
