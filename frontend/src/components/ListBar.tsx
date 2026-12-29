@@ -1,0 +1,137 @@
+import { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank';
+import { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
+import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+import { Checkbox, ConfigProvider, Form, Radio } from 'antd';
+import type { ReactNode } from 'react';
+
+import type { ListViewControl } from '../hooks/useListView';
+import { formatDateRange } from '../lib/dates';
+import { rowHeights } from '../lib/listView';
+import { messages } from '../lib/messages';
+import { listBarTheme } from '../theme';
+import { FilterPanel } from './FilterPanel';
+import styles from './ListBar.module.css';
+import { type ListRange, ListRangeFilter } from './ListRange';
+import { PanelButton } from './PanelButton';
+
+const text = messages.documentList;
+
+/** The kinds of work waiting in a list, one of which it shows. */
+export interface ListQueue {
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+interface ListBarProps {
+  queue?: ListQueue | undefined;
+  /** Stands where the queues do in a list that has none. */
+  lead?: ReactNode;
+  range: ListRange;
+  /** The isian of Saring, and the id of its button. */
+  filters: ReactNode;
+  filterButtonId: string;
+  columns: readonly { key: string; title: string; always?: boolean }[];
+  view: ListViewControl;
+}
+
+/** Over a list's table: its queues, its dates, its other filters, and how the table looks. */
+export function ListBar({
+  queue,
+  lead,
+  range,
+  filters,
+  filterButtonId,
+  columns,
+  view,
+}: ListBarProps) {
+  const dates = formatDateRange(range.from.value, range.to.value);
+  return (
+    <ConfigProvider theme={listBarTheme}>
+      <div className={styles.bar}>
+        {queue !== undefined && (
+          <Radio.Group
+            aria-label={text.queues}
+            className={styles.queues ?? ''}
+            value={queue.value}
+            onChange={({ target }) => {
+              queue.onChange(String(target.value));
+            }}
+          >
+            {queue.options.map(({ value, label }) => (
+              <Radio.Button key={value} value={value}>
+                {label}
+              </Radio.Button>
+            ))}
+          </Radio.Group>
+        )}
+        {lead !== undefined && <div className={styles.lead}>{lead}</div>}
+        <div className={styles.controls}>
+          <PanelButton
+            icon={<CalendarBlankIcon aria-hidden />}
+            label={range.label}
+            buttonLabel={text.filterValue(range.label, dates)}
+            panel={
+              <FilterPanel>
+                <ListRangeFilter range={range} liftable />
+              </FilterPanel>
+            }
+          >
+            {dates}
+          </PanelButton>
+          <PanelButton
+            id={filterButtonId}
+            icon={<FunnelIcon aria-hidden />}
+            label={text.filterTitle}
+            panel={<FilterPanel>{filters}</FilterPanel>}
+          >
+            {text.filter}
+          </PanelButton>
+          <PanelButton
+            type="text"
+            icon={<ColumnsIcon aria-hidden />}
+            label={text.view}
+            buttonLabel={text.view}
+            panel={<ViewPanel columns={columns} view={view} />}
+          />
+        </div>
+      </div>
+    </ConfigProvider>
+  );
+}
+
+function ViewPanel({ columns, view }: Pick<ListBarProps, 'columns' | 'view'>) {
+  return (
+    <FilterPanel>
+      <Form.Item label={text.columns}>
+        <div role="group" aria-label={text.columns} className={styles.columns}>
+          {columns.map(({ key, title, always = false }) => (
+            <Checkbox
+              key={key}
+              checked={view.shows(key)}
+              disabled={always}
+              onChange={({ target }) => {
+                view.show(key, target.checked);
+              }}
+            >
+              {title}
+            </Checkbox>
+          ))}
+        </div>
+      </Form.Item>
+      <Form.Item label={text.rowHeight}>
+        <Radio.Group
+          aria-label={text.rowHeight}
+          value={view.rows}
+          options={rowHeights.map((value) => ({ value, label: text.rowHeights[value] }))}
+          onChange={({ target }) => {
+            const chosen = rowHeights.find((height) => height === target.value);
+            if (chosen !== undefined) {
+              view.setRows(chosen);
+            }
+          }}
+        />
+      </Form.Item>
+    </FilterPanel>
+  );
+}

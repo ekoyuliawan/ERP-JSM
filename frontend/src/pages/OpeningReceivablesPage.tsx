@@ -1,10 +1,9 @@
 import { getRouteApi } from '@tanstack/react-router';
 
 import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
-import { amountColumn } from '../components/listColumns';
+import { amountColumn, countColumn, dateColumn } from '../components/documentColumns';
 import { fetchOpeningReceivables } from '../hooks/useOpeningReceivables';
 import type { OpeningReceivableSummary } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import {
   type OpeningReceivableSearch,
@@ -24,17 +23,8 @@ const openingReceivableList: DocumentListDeclaration<
   idPrefix: 'opening-receivable',
   fetchList: fetchOpeningReceivables,
   columns: [
-    {
-      title: text.dateLabel,
-      key: 'date',
-      render: (_, document) => formatDate(document.document_date),
-    },
-    {
-      title: text.lineCountLabel,
-      dataIndex: 'line_count',
-      key: 'line-count',
-      align: 'right',
-    },
+    dateColumn('date', text.dateLabel, (document) => document.document_date),
+    countColumn('line-count', text.lineCountLabel, (document) => document.line_count),
   ],
   amounts: [amountColumn('total', text.totalLabel, (document) => document.total)],
   dateRanges: [

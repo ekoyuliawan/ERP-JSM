@@ -104,6 +104,10 @@ const shape = {
   tightDeductionColumnWidth: 106,
   deductionColumnWidth: 121,
   wideDeductionColumnWidth: 133,
+  // Not AntD tokens: the column heads and the foot of a list, and the panels its buttons open.
+  listHeadHeight: 32,
+  listFootHeight: 40,
+  listPanelWidth: 300,
   // Not AntD tokens: how wide the filters of a list are, so they stand in one row.
   filterAccountWidth: 280,
   filterStatusWidth: 120,
@@ -134,6 +138,7 @@ const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'b
 function sized({ short, below1240, below1366, from1680 }: WindowSize) {
   return {
     titleHeight: short ? 48 : 56,
+    listBarHeight: short ? 44 : 48,
     footHeight: short ? 52 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1366 ? 304 : from1680 ? 400 : 336,
@@ -346,6 +351,42 @@ export function lineGridThemeAt(size: WindowSize): ThemeConfig {
       Select: { paddingSM: padding },
     },
   };
+}
+
+/**
+ * How wide each kind of column of a list is. An amount's holds 13 digits and the sen; `name` is the
+ * least a name keeps, which takes what the others leave.
+ */
+export function listWidthsAt({ below1240 }: WindowSize) {
+  return {
+    code: 148,
+    // Of a number that names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011.
+    longCode: 188,
+    name: below1240 ? 156 : 160,
+    // Under a heading as long as "Tanggal faktur", and as "Tanggal pengembalian".
+    date: below1240 ? 108 : 112,
+    longDate: below1240 ? 156 : 160,
+    status: below1240 ? 116 : 122,
+    // With "Lunas sebagian" among them.
+    settlement: below1240 ? 138 : 144,
+    taxInvoice: below1240 ? 150 : 156,
+    reference: below1240 ? 140 : 150,
+    count: 130,
+    amount: below1240 ? 164 : 172,
+  } as const;
+}
+
+export type ListColumnWidth = keyof ReturnType<typeof listWidthsAt>;
+
+/** What the window keeps for itself beside a list: the rail, and the bar a mouse scrolls it with. */
+export const besideList = shape.railWidth + 17;
+
+/** The bar of a list, whose controls are lower than a form's. */
+export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };
+
+/** The rows of a list set closer, which the User chose: 30px, or 26px in a short window. */
+export function compactRowsThemeAt({ short }: WindowSize): ThemeConfig {
+  return { components: { Table: { cellPaddingBlock: short ? 2.5 : 4.5 } } };
 }
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */

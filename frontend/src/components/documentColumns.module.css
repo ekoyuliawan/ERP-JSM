@@ -1,0 +1,4 @@
+/* A number of 17 digits, a size smaller than the words beside it. */
+.long {
+  font-size: var(--ant-font-size-sm);
+}

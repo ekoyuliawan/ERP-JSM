@@ -1,88 +1,79 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Alert, Table, type TableColumnsType, theme } from 'antd';
+import { getRouteApi } from '@tanstack/react-router';
+import { Input, Typography } from 'antd';
 
-import { Amount } from '../components/Amount';
-import { ButtonLink } from '../components/ButtonLink';
-import { Forbidden } from '../components/Forbidden';
-import { InvoiceHandoverFilters } from '../components/InvoiceHandoverFilters';
-import { InvoiceHandoverStatusLabel } from '../components/InvoiceHandoverStatusLabel';
-import { ListContent } from '../components/ListContent';
-import { tableContent } from '../components/LoadOutline';
-import { NoData, Page } from '../components/Page';
 import {
-  codeClass,
-  mutedRowClass,
-  nameClass,
-  pageTableLook,
-  wholeClass,
-} from '../components/pageTable';
+  ChoiceFilter,
+  type RefFilter,
+  RefFilterSelect,
+  refFilterValue,
+} from '../components/ChoiceFilter';
+import {
+  type ListColumn,
+  amountColumn,
+  dateColumn,
+  refColumn,
+} from '../components/documentColumns';
+import type { ActiveFilter } from '../components/FilterChips';
+import { Forbidden } from '../components/Forbidden';
+import { InvoiceHandoverStatusLabel } from '../components/InvoiceHandoverStatusLabel';
+import { ListPage } from '../components/ListPage';
+import type { ListRange } from '../components/ListRange';
+import { RowLink } from '../components/ListTable';
 import { RequirePermission } from '../components/RequirePermission';
-import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { useMe } from '../hooks/useAuth';
-import { useInvoiceHandovers } from '../hooks/useInvoiceHandovers';
+import { useDraftOver } from '../hooks/useDraftOver';
+import { useInvoiceHandoverFilterOptions, useInvoiceHandovers } from '../hooks/useInvoiceHandovers';
 import type { InvoiceHandoverSummary } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { formatDate } from '../lib/dates';
 import {
   type InvoiceHandoverSearch,
   handoverFilterCount,
+  handoverStatuses,
   invoiceHandoverPageSize,
+  invoiceHandoverSearchDefaults,
 } from '../lib/invoiceHandover';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
+import type { Destination } from '../lib/sourceDocuments';
 
 const text = messages.invoiceHandovers;
 const route = getRouteApi('/shell/sales/invoice-handovers');
 
-const columns: TableColumnsType<InvoiceHandoverSummary> = [
+const detail = ({ id }: { id: string }): Destination => ({
+  to: '/sales/invoice-handovers/$invoiceHandoverId',
+  params: { invoiceHandoverId: id },
+});
+
+const isCancelled = ({ status }: InvoiceHandoverSummary) => status === 'CANCELLED';
+
+const columns: readonly ListColumn<InvoiceHandoverSummary>[] = [
   {
-    title: text.numberLabel,
     key: 'number',
-    render: (_, { id, number }) => (
-      <Link
-        to="/sales/invoice-handovers/$invoiceHandoverId"
-        params={{ invoiceHandoverId: id }}
-        className={codeClass}
-      >
+    title: text.numberLabel,
+    width: 'code',
+    always: true,
+    render: ({ id, number }) => (
+      <RowLink id={id} to={detail({ id })}>
         {number}
-      </Link>
+      </RowLink>
     ),
   },
+  refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+  dateColumn('handover-date', text.handoverDateLabel, ({ handover_date }) => handover_date),
   {
-    title: text.customerLabel,
-    key: 'customer',
-    render: (_, { customer }) => (
-      <div className={nameClass}>
-        {messages.documentForm.refLabel(customer.code, customer.name)}
-      </div>
-    ),
-  },
-  {
-    title: text.handoverDateLabel,
-    key: 'handover-date',
-    className: wholeClass,
-    render: (_, { handover_date }) => formatDate(handover_date),
-  },
-  {
-    title: text.statusLabel,
     key: 'status',
-    render: (_, { status }) => <InvoiceHandoverStatusLabel status={status} />,
+    title: text.statusLabel,
+    // "Menunggu diterima" is as long as a Faktur Pajak's number.
+    width: 'taxInvoice',
+    render: ({ status }) => <InvoiceHandoverStatusLabel status={status} />,
   },
-  {
-    title: text.receivedDateLabel,
-    key: 'received-date',
-    className: wholeClass,
-    render: (_, { received_date }) =>
-      received_date === undefined ? '' : formatDate(received_date),
-  },
-  {
-    title: text.totalLabel,
-    key: 'total',
-    align: 'end',
-    render: (_, { total, currency }) => <Amount shown={formatAmount(total, currency.minor_unit)} />,
-  },
+  dateColumn('received-date', text.receivedDateLabel, ({ received_date }) => received_date),
+  amountColumn('total', text.totalLabel, ({ total }) => total),
+];
+
+const statusOptions = [
+  { value: '', label: text.allStatuses },
+  ...handoverStatuses.map((status) => ({ value: status, label: text.status[status] })),
 ];
 
 export function InvoiceHandoversPage() {
@@ -94,10 +85,12 @@ export function InvoiceHandoversPage() {
 }
 
 function InvoiceHandoverList() {
-  const { token } = theme.useToken();
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const me = useMe();
+  const options = useInvoiceHandoverFilterOptions();
+  // Over the number searched for, so a new URL, such as the browser's back button, replaces it.
+  const [typed, setTyped] = useDraftOver(search.number);
   const valid =
     search.date_from === '' || search.date_to === '' || search.date_from <= search.date_to;
   const query = useInvoiceHandovers(search, valid);
@@ -113,51 +106,127 @@ function InvoiceHandoverList() {
   const filter = (change: Partial<InvoiceHandoverSearch>) => {
     void navigate({ search: (prev) => ({ ...prev, ...change, page: 1 }) });
   };
-  const filtered = handoverFilterCount(search) > 0;
-  const emptyText = filtered ? text.emptyFiltered : text.empty;
+  const range: ListRange = {
+    label: text.handoverDateLabel,
+    from: {
+      id: 'invoice-handover-date-from',
+      label: text.handoverDateFromLabel,
+      value: search.date_from,
+    },
+    to: { id: 'invoice-handover-date-to', label: text.handoverDateToLabel, value: search.date_to },
+    onChange: ({ from = search.date_from, to = search.date_to }) => {
+      filter({ date_from: from, date_to: to });
+    },
+  };
+  const customer: RefFilter<'customer_id'> = {
+    id: 'invoice-handover-customer',
+    label: text.customerLabel,
+    all: text.allCustomers,
+    field: 'customer_id',
+    choices: options.data?.customers,
+  };
+  const liftCustomer = () => {
+    filter({ customer_id: '' });
+  };
+  const liftStatus = () => {
+    filter({ status: '' });
+  };
+  const activeFilters: ActiveFilter[] = [
+    ...(search.number === ''
+      ? []
+      : [
+          {
+            key: 'number',
+            label: text.numberLabel,
+            value: search.number,
+            onRemove: () => {
+              filter({ number: '' });
+            },
+          },
+        ]),
+    ...(search.customer_id === ''
+      ? []
+      : [
+          {
+            key: 'customer',
+            label: text.customerLabel,
+            value: refFilterValue(customer, search.customer_id),
+            onRemove: liftCustomer,
+          },
+        ]),
+    ...(search.status === ''
+      ? []
+      : [
+          {
+            key: 'status',
+            label: text.statusLabel,
+            value: text.status[search.status],
+            onRemove: liftStatus,
+          },
+        ]),
+  ];
+
   return (
-    <Page
-      title={text.title}
-      actions={
-        can(me.data, 'invoice_handover.create') && (
-          <ButtonLink primary icon={<PlusIcon aria-hidden />} to="/sales/invoice-handovers/new">
-            {text.create}
-          </ButtonLink>
-        )
+    <ListPage<InvoiceHandoverSummary>
+      list="invoice-handover"
+      text={text}
+      loadFailed={text.loadFailed}
+      create={
+        can(me.data, 'invoice_handover.create') ? { to: '/sales/invoice-handovers/new' } : undefined
       }
-    >
-      <InvoiceHandoverFilters search={search} onSearch={filter} />
-      {!valid && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={messages.documentForm.invalidRange}
+      query={query}
+      columns={columns}
+      detail={detail}
+      muted={isCancelled}
+      lead={
+        <Input.Search
+          id="invoice-handover-number"
+          aria-label={text.searchNumberLabel}
+          // Beside what is typed, so it is still named once filled.
+          prefix={<Typography.Text type="secondary">{text.searchNumberLabel}</Typography.Text>}
+          value={typed ?? search.number}
+          allowClear
+          onChange={({ target }) => {
+            setTyped(target.value);
+          }}
+          onSearch={(number) => {
+            filter({ number: number.trim() });
+          }}
         />
-      )}
-      <ListContent message={text.loadFailed} query={query} asked={valid}>
-        {(shown) => (
-          <Table<InvoiceHandoverSummary>
-            {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
-            rowKey="id"
-            columns={columns}
-            scroll={{ x: 'max-content' }}
-            {...pageTableLook}
-            rowClassName={({ status }) => (status === 'CANCELLED' ? mutedRowClass : '')}
-            pagination={{
-              current: search.page,
-              pageSize: invoiceHandoverPageSize,
-              total: valid ? (query.data?.total ?? 0) : 0,
-              showSizeChanger: false,
-              showTotal: (total) => text.total(total),
-              onChange: (page) => {
-                void navigate({ search: (prev) => ({ ...prev, page }) });
-              },
+      }
+      range={range}
+      valid={valid}
+      filters={
+        <>
+          <RefFilterSelect
+            filter={customer}
+            value={search.customer_id}
+            onChange={(id) => {
+              filter({ customer_id: id });
             }}
           />
-        )}
-      </ListContent>
-      <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
-    </Page>
+          <ChoiceFilter
+            id="invoice-handover-status"
+            label={text.statusLabel}
+            value={search.status}
+            options={statusOptions}
+            onChange={(chosen) => {
+              filter({ status: handoverStatuses.find((status) => status === chosen) ?? '' });
+            }}
+          />
+        </>
+      }
+      activeFilters={activeFilters}
+      filtered={handoverFilterCount(search) > 0}
+      onClear={() => {
+        setTyped();
+        filter(invoiceHandoverSearchDefaults);
+      }}
+      page={search.page}
+      pageSize={invoiceHandoverPageSize}
+      onPage={(page) => {
+        void navigate({ search: (prev) => ({ ...prev, page }) });
+      }}
+    />
   );
 }

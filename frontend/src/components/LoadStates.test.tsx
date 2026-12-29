@@ -12,6 +12,7 @@ import { idr, sinar } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
+import { openFilters } from '../test/filters';
 
 const text = messages.salesInvoices;
 const cycle = cycleText(salesInvoices);
@@ -86,6 +87,7 @@ describe('memuat pertama kali', () => {
     await screen.findByText(invoice.draft_code);
 
     server.use(heldList([], answer.promise));
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
     await user.click(await screen.findByTitle(messages.documentStatus.POSTED));
 
@@ -151,7 +153,7 @@ describe('memuat pertama kali', () => {
 
 describe('gagal', () => {
   /** The box of a failed load: its sentence, and what can be done about it. */
-  const box = (element: HTMLElement) => element.closest<HTMLElement>('.ant-alert');
+  const box = (element: HTMLElement) => element.closest<HTMLElement>('[data-load-failed]');
 
   it('menaruh Coba lagi di kotak pesan gagalnya, di luar wilayah alert', async () => {
     server.use(
@@ -224,8 +226,8 @@ describe('kosong', () => {
     server.use(signedInAs(admin), filterOptions, heldList([], Promise.resolve()));
     renderApp('/sales/invoices');
 
-    await screen.findByText(text.empty);
-    expect(document.querySelector('.ant-empty svg')).not.toBeNull();
+    const words = await screen.findByText(text.empty);
+    expect(words.parentElement?.querySelector('svg')).toBeInstanceOf(SVGElement);
     expect(drawing()).toBeNull();
   });
 
@@ -251,6 +253,7 @@ describe('kosong', () => {
     await screen.findByText(text.empty);
     const emptyBefore = document.querySelectorAll('.ant-empty').length;
 
+    await openFilters(user);
     await user.type(screen.getByRole('combobox', { name: text.customerLabel }), 'tidak ada');
 
     await waitFor(() => {

@@ -1,17 +1,17 @@
 import { getRouteApi } from '@tanstack/react-router';
 
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
 import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { taxInvoiceColumn, taxInvoiceFilter } from '../components/TaxInvoiceList';
-import { amountColumn, outstandingColumn, refColumn } from '../components/listColumns';
-import { RefFilterSelect } from '../components/RefFilterSelect';
+  amountColumn,
+  dateColumn,
+  outstandingColumn,
+  refColumn,
+  taxInvoiceColumn,
+} from '../components/documentColumns';
+import type { RefFilter } from '../components/ChoiceFilter';
 import { fetchSalesInvoices, useSalesInvoiceFilterOptions } from '../hooks/useSalesInvoices';
 import type { SalesInvoiceSummary } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
-import { filterChange } from '../lib/documentSearch';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { type SalesInvoiceSearch, dueDateRange, invoiceDateRange } from '../lib/salesInvoiceSearch';
 import { salesInvoices } from '../lib/sourceDocuments';
@@ -20,20 +20,17 @@ const text = messages.salesInvoices;
 const route = getRouteApi('/shell/sales/invoices');
 
 /** The Pelanggan filter, from every Customer an invoice may name. */
-function CustomerFilter(props: DocumentFiltersProps<SalesInvoiceSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<SalesInvoiceSearch>>[] {
   const filterOptions = useSalesInvoiceFilterOptions();
-  return (
-    <RefFilterSelect<SalesInvoiceSearch>
-      {...props}
-      filter={{
-        id: 'sales-invoice-customer-filter',
-        label: text.customerLabel,
-        all: text.allCustomers,
-        field: 'customer_id',
-        choices: filterOptions.data?.customers ?? [],
-      }}
-    />
-  );
+  return [
+    {
+      id: 'sales-invoice-customer-filter',
+      label: text.customerLabel,
+      all: text.allCustomers,
+      field: 'customer_id',
+      choices: filterOptions.data?.customers,
+    },
+  ];
 }
 
 const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoiceSearch> = {
@@ -42,20 +39,17 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
   idPrefix: 'sales-invoice',
   fetchList: fetchSalesInvoices,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer),
-    {
-      title: text.invoiceDateLabel,
-      key: 'invoice-date',
-      render: (_, invoice) => formatDate(invoice.invoice_date),
-    },
-    {
-      title: text.dueDateLabel,
-      key: 'due-date',
-      render: (_, invoice) => formatDate(invoice.due_date),
-    },
-    taxInvoiceColumn(text),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    dateColumn('invoice-date', text.invoiceDateLabel, (invoice) => invoice.invoice_date, {
+      yields: 2,
+    }),
+    dateColumn('due-date', text.dueDateLabel, (invoice) => invoice.due_date),
   ],
-  amounts: [amountColumn('total', text.totalLabel, (invoice) => invoice.total), outstandingColumn],
+  amounts: [
+    taxInvoiceColumn(text),
+    amountColumn('total', text.totalLabel, (invoice) => invoice.total),
+    outstandingColumn,
+  ],
   dateRanges: [
     {
       ...invoiceDateRange,
@@ -70,11 +64,9 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
       toLabel: text.dueDateToLabel,
     },
   ],
-  Filters: CustomerFilter,
+  useRefFilters,
   settles: true,
-  LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text, (value) =>
-    filterChange<SalesInvoiceSearch>('tax_invoice_recorded', value),
-  ),
+  awaitsTaxInvoice: true,
 };
 
 export function SalesInvoicesPage() {

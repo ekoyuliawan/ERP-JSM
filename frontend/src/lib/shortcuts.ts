@@ -109,6 +109,22 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
   };
 }
 
+/** The keys of a list of documents: its list, and the hints at its foot. */
+export const listShortcuts: { list: ShortcutList; hints: readonly KeyHint[] } = {
+  list: {
+    title: text.rows.title,
+    shortcuts: [
+      { keys: ['↑', '↓'], does: text.rows.move },
+      { keys: ['Home', 'End'], does: text.rows.ends },
+      { keys: ['Enter'], does: text.rows.open },
+    ],
+  },
+  hints: [
+    { keys: '↑↓', does: text.rows.moveHint },
+    { keys: 'Enter', does: text.rows.openHint },
+  ],
+};
+
 /** How the screen open now tells the list which shortcuts are its own; answers how to take them back. */
 export const ScreenShortcutsContext = createContext<(list: ShortcutList) => () => void>(
   () => () => undefined,

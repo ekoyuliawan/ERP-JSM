@@ -12,6 +12,7 @@ import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { openDates, openFilters } from '../test/filters';
 
 const text = messages.creditNotes;
 const { refLabel } = messages.documentForm;
@@ -75,7 +76,7 @@ describe('Daftar Nota Kredit', () => {
     expect(await menuEntry(messages.nav.sales, messages.nav.creditNotes)).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('20 Mar 2026')).toBeInTheDocument();
-    expect(first.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    expect(first.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(first.getByText('INV/2026/03/0001')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '5.550.000,00' })).toBeInTheDocument();
@@ -91,8 +92,10 @@ describe('Daftar Nota Kredit', () => {
     await openListAs(admin, queries);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
+    await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/3/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/3/2026');
 

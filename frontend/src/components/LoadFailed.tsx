@@ -1,10 +1,13 @@
 import type { UseQueryResult } from '@tanstack/react-query';
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
+import { WifiSlashIcon } from '@phosphor-icons/react/dist/csr/WifiSlash';
 import { Alert, Button, Flex, theme } from 'antd';
 import { type CSSProperties, type ReactNode, useState } from 'react';
 
 import { useKeepFocusInPage, useKeepFocusOnMessage } from '../hooks/useKeepFocusInPage';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { CenteredNotice } from './CenteredNotice';
 
 export type Retriable = Pick<UseQueryResult, 'error' | 'errorUpdatedAt' | 'isFetching' | 'refetch'>;
 
@@ -22,6 +25,8 @@ interface LoadFailedProps {
   /** Beside the button, e.g. the way back to the list. */
   children?: ReactNode;
   style?: CSSProperties;
+  /** Alone in the middle of what could not be loaded, instead of in a box above what was. */
+  centered?: boolean;
 }
 
 /**
@@ -29,7 +34,13 @@ interface LoadFailedProps {
  * loads again. A query refused for lack of permission is not asked again; when all of them were,
  * the permission message stands in for the caller's.
  */
-export function LoadFailed({ message, retry = [], children, style }: LoadFailedProps) {
+export function LoadFailed({
+  message,
+  retry = [],
+  children,
+  style,
+  centered = false,
+}: LoadFailedProps) {
   const { token } = theme.useToken();
   const keepFocus = useKeepFocusInPage();
   const keepOnMessage = useKeepFocusOnMessage();
@@ -43,7 +54,7 @@ export function LoadFailed({ message, retry = [], children, style }: LoadFailedP
       {retriable.length > 0 && (
         <span ref={keepOnMessage}>
           <Button
-            size="small"
+            {...(centered ? { icon: <ArrowsClockwiseIcon aria-hidden /> } : { size: 'small' })}
             loading={busy}
             onClick={() => {
               for (const query of retriable) {
@@ -58,22 +69,28 @@ export function LoadFailed({ message, retry = [], children, style }: LoadFailedP
       {children}
     </Flex>
   );
+  const said = (
+    <span key={lastFailure} role="alert">
+      {allDenied ? messages.noPermission : message}
+    </span>
+  );
   return (
-    <div ref={keepFocus} style={style} tabIndex={-1} data-load-failed>
+    <div
+      ref={keepFocus}
+      style={{ ...(centered && { display: 'flex', flex: 1 }), ...style }}
+      tabIndex={-1}
+      data-load-failed
+    >
       {/* A live region is read out whole, so only the sentence is one: a busy Coba lagi beside it
           would have all of it said again. A new failure makes a new one, so that the same sentence
           is said again. */}
-      <Alert
-        type="error"
-        showIcon
-        role="none"
-        title={
-          <span key={lastFailure} role="alert">
-            {allDenied ? messages.noPermission : message}
-          </span>
-        }
-        action={actions}
-      />
+      {centered ? (
+        <CenteredNotice Icon={WifiSlashIcon} action={actions}>
+          {said}
+        </CenteredNotice>
+      ) : (
+        <Alert type="error" showIcon role="none" title={said} action={actions} />
+      )}
     </div>
   );
 }

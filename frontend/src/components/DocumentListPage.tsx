@@ -1,10 +1,6 @@
-import { Link, useNavigate } from '@tanstack/react-router';
-import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Alert, Form, Table, theme, type TableColumnsType } from 'antd';
-import { type ComponentType, type MouseEvent, useState } from 'react';
+import { useMemo } from 'react';
 
 import { useMe } from '../hooks/useAuth';
-import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentStatus, SettlementStatus } from '../lib/api/client';
@@ -16,38 +12,36 @@ import {
   type DateRange,
   type DocumentSearch,
   documentPageSize,
+  documentQueue,
   documentStatusFilters,
   filterChange,
   pageChange,
+  queueChange,
   rangeChange,
   rangesValid,
   statusChange,
   type TextFilter,
 } from '../lib/documentSearch';
+import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { settlementStatuses } from '../lib/settlementSearch';
 import { can } from '../lib/permissions';
+import { settlementStatuses } from '../lib/settlementSearch';
 import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
-import { ActiveFilters } from './ActiveFilters';
-import { ButtonLink } from './ButtonLink';
-import { DateRangeFilter } from './DateFilter';
-import styles from './DocumentListPage.module.css';
-import filterStyles from './FilterRow.module.css';
+import type { ListColumnWidth } from '../theme';
+import { ChoiceFilter, type RefFilter, RefFilterSelect, refFilterValue } from './ChoiceFilter';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
-import { FilterRow } from './FilterRow';
+import type { ListColumn } from './documentColumns';
+import type { ActiveFilter } from './FilterChips';
 import { Forbidden } from './Forbidden';
-import { ListContent } from './ListContent';
-import { owedRowClass } from './listColumns';
-import { tableContent } from './LoadOutline';
-import { NoData, Page } from './Page';
-import { codeClass, mutedRowClass, pageTableLook } from './pageTable';
+import { ListPage, type ListText } from './ListPage';
+import { type ListRange, ListRangeFilter } from './ListRange';
+import { RowLink } from './ListTable';
 import { RequirePermission } from './RequirePermission';
-import { ResultAnnouncement } from './ResultAnnouncement';
-import { type SelectChoice, SelectInput } from './SelectInput';
+import type { SelectChoice } from './SelectInput';
 import { SettlementStanding } from './Settlement';
-import { SuccessMessage } from './SuccessMessage';
 
 const text = messages.documentForm;
+const listText = messages.documentList;
 
 /** What every row of a document's list shows apart from its own columns. */
 export interface DocumentSummary {
@@ -60,15 +54,6 @@ export interface DocumentSummary {
   settlement_status?: SettlementStatus | undefined;
 }
 
-/** The texts of one document's list, from its own messages. */
-export interface DocumentListText {
-  title: string;
-  empty: string;
-  emptyFiltered: string;
-  total: (total: number) => string;
-  create: string;
-}
-
 /** A date range the list filters on: what it is of, and the labels of its two inputs. */
 export interface LabelledRange<Search> extends DateRange<Search> {
   label: string;
@@ -76,10 +61,8 @@ export interface LabelledRange<Search> extends DateRange<Search> {
   toLabel: string;
 }
 
-export interface DocumentFiltersProps<Search> {
-  search: Search;
-  onSearch: (change: Partial<Search>) => void;
-}
+/** The records a list narrows to, such as Pelanggan; `choices` stays undefined while they load. */
+export type UseRefFilters<Search> = () => readonly RefFilter<TextFilter<Search>>[];
 
 /** What a document declares about its list; the module holds the filters and the table. */
 export interface DocumentListDeclaration<
@@ -87,21 +70,24 @@ export interface DocumentListDeclaration<
   Search extends DocumentSearch,
 > {
   document: SourceDocumentAdapter<unknown>;
-  text: DocumentListText;
+  text: ListText;
   /** Makes the filters' ids unique on the page, e.g. "sales-invoice". */
   idPrefix: string;
   fetchList: (search: Search) => Promise<{ items: Summary[]; total: number }>;
-  /** Its own columns, between the code and the status. */
-  columns: TableColumnsType<Summary>;
-  /** Its amounts, after the status. */
-  amounts: TableColumnsType<Summary>;
-  dateRanges: readonly LabelledRange<Search>[];
+  /** Its number names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011. */
+  longCode?: boolean;
+  /** Its own columns, between the code and the status: the party first, then the date. */
+  columns: readonly ListColumn<Summary>[];
+  /** Its Faktur Pajak and amounts, after the status. */
+  amounts: readonly ListColumn<Summary>[];
+  /** The first is on its button, any other among the filters. */
+  dateRanges: readonly [LabelledRange<Search>, ...LabelledRange<Search>[]];
   /** Filters of its own, before the status, e.g. Pelanggan. */
-  Filters?: ComponentType<DocumentFiltersProps<Search>>;
+  useRefFilters?: UseRefFilters<Search>;
   /** Its documents are owed, so the status filter also offers their Pelunasan (ADR 0019). */
   settles?: boolean;
-  /** Filters of its own after the date ranges, such as a checkbox. */
-  LastFilters?: ComponentType<DocumentFiltersProps<Search>>;
+  /** Its posted documents wait for their Faktur Pajak, which is a queue of its own. */
+  awaitsTaxInvoice?: boolean;
 }
 
 interface DocumentListPageProps<Summary extends DocumentSummary, Search extends DocumentSearch> {
@@ -111,53 +97,9 @@ interface DocumentListPageProps<Summary extends DocumentSummary, Search extends 
   onSearch: (change: Partial<Search>) => void;
 }
 
-interface RangeFilterProps<Search> {
-  range: LabelledRange<Search>;
-  idPrefix: string;
-  search: Search;
-  onSearch: (change: Partial<Search>) => void;
-  /** Goes up when every filter is lifted. */
-  cleared: number;
-}
-
-/** The two dates of a range and its Bulan ini and Bulan lalu. */
-function RangeFilter<Search extends DocumentSearch>({
-  range,
-  idPrefix,
-  search,
-  onSearch,
-  cleared,
-}: RangeFilterProps<Search>) {
-  // Counts presses of a preset, which replaces whatever the two inputs hold.
-  const [preset, setPreset] = useState(0);
-  const dateOf = (name: TextFilter<Search>) => String(search[name]);
-  const inputFor = (name: TextFilter<Search>, label: string, placeholder: string) => ({
-    id: `${idPrefix}-${name.replaceAll('_', '-')}`,
-    label,
-    placeholder,
-    value: dateOf(name),
-    onChange: (date: string) => {
-      onSearch(filterChange<Search>(name, date));
-    },
-  });
-  return (
-    <DateRangeFilter
-      resetKey={`${String(cleared)}-${String(preset)}`}
-      label={range.label}
-      from={inputFor(range.from, range.fromLabel, text.rangeFrom)}
-      to={inputFor(range.to, range.toLabel, text.rangeTo)}
-      onRange={(from, to) => {
-        setPreset((times) => times + 1);
-        onSearch(rangeChange(range, from, to));
-      }}
-    />
-  );
-}
-
 /**
- * The list of a Source Document: its own filters, the status filter, date ranges with Bulan ini
- * and Bulan lalu and a warning when one is inverted, the way to lift every filter, and the paged
- * table of its documents, each opened from anywhere on its row.
+ * The list of a Source Document: its queues, its filters with the status and date ranges, and the
+ * paged table of its documents, each opened from anywhere on its row.
  */
 export function DocumentListPage<Summary extends DocumentSummary, Search extends DocumentSearch>(
   props: DocumentListPageProps<Summary, Search>,
@@ -187,35 +129,79 @@ const settlingStatusOptions = statusOptions.flatMap((option) =>
     : [option],
 );
 
-type RowClick = Pick<MouseEvent, 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey' | 'target'>;
+const queueOptions = [
+  { value: 'all', label: listText.allQueue },
+  { value: 'submitted', label: listText.submittedQueue },
+];
+const taxInvoiceQueueOptions = [
+  ...queueOptions,
+  { value: 'missing', label: listText.missingTaxInvoiceQueue },
+];
 
-/**
- * Whether a click on a row asks to open its document: not one the link or control under it
- * answers, one asking for another tab, or the end of dragging over text to copy it.
- */
-function opensRow(event: RowClick): boolean {
-  return (
-    !(event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) &&
-    !(
-      event.target instanceof Element && event.target.closest('a, button, input, label') !== null
-    ) &&
-    (window.getSelection()?.isCollapsed ?? true)
-  );
+const noRefFilters = () => [];
+
+/** The columns of the list as its table takes them: the code first, the status before the amounts. */
+function listColumns<Summary extends DocumentSummary, Search extends DocumentSearch>({
+  document,
+  columns,
+  amounts,
+  longCode = false,
+  settles = false,
+}: DocumentListDeclaration<Summary, Search>): readonly ListColumn<Summary>[] {
+  const cycle = cycleText(document);
+  const codeWidth: ListColumnWidth = longCode ? 'longCode' : 'code';
+  return [
+    {
+      key: 'code',
+      title: cycle.codeLabel,
+      width: codeWidth,
+      always: true,
+      render: ({ id, number, draft_code }) => (
+        <RowLink id={id} to={document.routes.detail(id)}>
+          {number ?? draft_code}
+        </RowLink>
+      ),
+    },
+    ...columns,
+    {
+      key: 'status',
+      title: cycle.statusLabel,
+      width: settles ? 'settlement' : 'status',
+      render: ({ status, settlement_status: settlement }) =>
+        settlement === undefined ? (
+          <DocumentStatusLabel status={status} />
+        ) : (
+          <SettlementStanding status={settlement} />
+        ),
+    },
+    ...amounts,
+  ];
 }
+
+const isVoided = ({ status }: DocumentSummary) => status === 'VOIDED';
 
 function DocumentList<Summary extends DocumentSummary, Search extends DocumentSearch>({
   list,
   search,
   onSearch: moveList,
 }: DocumentListPageProps<Summary, Search>) {
-  const { token } = theme.useToken();
-  const { document, idPrefix, Filters, LastFilters, settles = false } = list;
+  const {
+    document,
+    idPrefix,
+    useRefFilters = noRefFilters,
+    settles = false,
+    awaitsTaxInvoice = false,
+  } = list;
   const cycle = cycleText(document);
   const me = useMe();
-  const navigate = useNavigate();
-  const popupWasOpen = usePopupAtPointerDown();
-  // Counts Hapus semua filter, which also drops what the date inputs hold that is no date.
-  const [cleared, setCleared] = useState(0);
+  const refFilters = useRefFilters();
+  const columns = useMemo(() => listColumns(list), [list]);
+  const detail = useMemo(
+    () =>
+      ({ id }: Summary) =>
+        document.routes.detail(id),
+    [document],
+  );
   const valid = rangesValid(search, list.dateRanges);
   const query = useDocumentList(document, search, list.fetchList, valid);
   // What led here, such as a removed Draf, is said of the list as it was arrived at.
@@ -233,125 +219,131 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     return null;
   }
 
-  const columns: TableColumnsType<Summary> = [
-    {
-      title: cycle.codeLabel,
-      key: 'code',
-      render: (_, summary) => (
-        <Link {...document.routes.detail(summary.id)} className={codeClass}>
-          {summary.number ?? summary.draft_code}
-        </Link>
-      ),
+  // TextFilter says a key holds text, which TypeScript cannot see through the generic.
+  const valueOf = (key: TextFilter<Search>) => String(search[key]);
+  const filter = (key: TextFilter<Search>, value: string) => {
+    onSearch(filterChange<Search>(key, value));
+  };
+  const chooseStatus = (status: string) => {
+    onSearch(statusChange<Search>(status, settles));
+  };
+  const inputId = (key: string) => `${idPrefix}-${key.replaceAll('_', '-')}`;
+  const [range, ...otherRanges] = list.dateRanges.map((declared): ListRange => ({
+    label: declared.label,
+    from: { id: inputId(declared.from), label: declared.fromLabel, value: valueOf(declared.from) },
+    to: { id: inputId(declared.to), label: declared.toLabel, value: valueOf(declared.to) },
+    onChange: ({ from = valueOf(declared.from), to = valueOf(declared.to) }) => {
+      onSearch(rangeChange(declared, from, to));
     },
-    ...list.columns,
-    {
-      title: cycle.statusLabel,
-      key: 'status',
-      render: (_, summary) =>
-        summary.settlement_status === undefined ? (
-          <DocumentStatusLabel status={summary.status} />
-        ) : (
-          <SettlementStanding status={summary.settlement_status} />
-        ),
-    },
-    ...list.amounts,
+  }));
+  if (range === undefined) {
+    return null;
+  }
+
+  const statuses = settles ? settlingStatusOptions : statusOptions;
+  const status = chosenStatus(search);
+  const queue = documentQueue(search);
+  const activeFilters: ActiveFilter[] = [
+    ...refFilters.flatMap((ref) => {
+      const id = valueOf(ref.field);
+      return id === ''
+        ? []
+        : [
+            {
+              key: ref.field,
+              label: ref.label,
+              value: refFilterValue(ref, id),
+              onRemove: () => {
+                filter(ref.field, '');
+              },
+            },
+          ];
+    }),
+    // A queue says its status itself.
+    ...(status === 'all' || queue === 'submitted'
+      ? []
+      : [
+          {
+            key: 'status',
+            label: cycle.statusLabel,
+            value: statuses.find(({ value }) => value === status)?.label ?? status,
+            onRemove: () => {
+              chooseStatus('all');
+            },
+          },
+        ]),
+    ...otherRanges.flatMap(({ label, from, to, onChange }) =>
+      from.value === '' && to.value === ''
+        ? []
+        : [
+            {
+              key: from.id,
+              label,
+              value: formatDateRange(from.value, to.value),
+              onRemove: () => {
+                onChange({ from: '', to: '' });
+              },
+            },
+          ],
+    ),
   ];
-  const statusId = `${idPrefix}-status-filter`;
-  const filterCount = activeFilterCount(search, list.dateRanges);
-  const filtered = filterCount > 0;
-  // What the empty table shows, and what is said of no result.
-  const emptyText = filtered ? list.text.emptyFiltered : list.text.empty;
 
   return (
-    <Page
-      title={list.text.title}
-      actions={
-        can(me.data, documentPermission(document, 'create')) && (
-          <ButtonLink primary icon={<PlusIcon aria-hidden />} {...document.routes.create}>
-            {list.text.create}
-          </ButtonLink>
-        )
+    <ListPage<Summary>
+      list={idPrefix}
+      text={list.text}
+      loadFailed={cycle.loadFailed}
+      create={
+        can(me.data, documentPermission(document, 'create')) ? document.routes.create : undefined
       }
-    >
-      {notice !== undefined && <SuccessMessage message={notice} />}
-      <FilterRow>
-        {Filters !== undefined && <Filters search={search} onSearch={onSearch} />}
-        <Form.Item label={cycle.statusLabel} htmlFor={statusId}>
-          <SelectInput
-            id={statusId}
-            aria-label={cycle.statusLabel}
-            className={(settles ? styles.settling : filterStyles.status) ?? ''}
-            value={chosenStatus(search)}
-            options={settles ? settlingStatusOptions : statusOptions}
-            // Room for every choice of the longer list, none scrolled or cut off.
-            listHeight={320}
-            popupMatchSelectWidth={false}
-            onChange={(status: string) => {
-              onSearch(statusChange<Search>(status, settles));
-            }}
+      notice={notice}
+      query={query}
+      columns={columns}
+      detail={detail}
+      muted={isVoided}
+      queue={{
+        value: queue,
+        options: awaitsTaxInvoice ? taxInvoiceQueueOptions : queueOptions,
+        onChange: (chosen) => {
+          onSearch(queueChange(search, chosen));
+        },
+      }}
+      range={range}
+      valid={valid}
+      filters={
+        <>
+          {refFilters.map((ref) => (
+            <RefFilterSelect
+              key={ref.field}
+              filter={ref}
+              value={valueOf(ref.field)}
+              onChange={(id) => {
+                filter(ref.field, id);
+              }}
+            />
+          ))}
+          <ChoiceFilter
+            id={`${idPrefix}-status-filter`}
+            label={cycle.statusLabel}
+            value={status}
+            options={statuses}
+            onChange={chooseStatus}
           />
-        </Form.Item>
-        {list.dateRanges.map((range) => (
-          <RangeFilter
-            key={range.from}
-            range={range}
-            idPrefix={idPrefix}
-            search={search}
-            onSearch={onSearch}
-            cleared={cleared}
-          />
-        ))}
-        {LastFilters !== undefined && <LastFilters search={search} onSearch={onSearch} />}
-        <ActiveFilters
-          count={filterCount}
-          onClear={() => {
-            setCleared((times) => times + 1);
-            onSearch(clearedFilters(search));
-          }}
-        />
-      </FilterRow>
-      {!valid && (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.invalidRange}
-        />
-      )}
-      <ListContent message={cycle.loadFailed} query={query} asked={valid}>
-        {(shown) => (
-          <Table<Summary>
-            {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
-            rowKey="id"
-            columns={columns}
-            scroll={{ x: 'max-content' }}
-            {...pageTableLook}
-            rowClassName={({ status }) =>
-              [styles.row, settles && owedRowClass, status === 'VOIDED' && mutedRowClass]
-                .filter(Boolean)
-                .join(' ')
-            }
-            onRow={({ id }) => ({
-              onClick: (event) => {
-                if (!popupWasOpen.current && opensRow(event)) {
-                  void navigate(document.routes.detail(id));
-                }
-              },
-            })}
-            pagination={{
-              current: search.page,
-              pageSize: documentPageSize,
-              total: valid ? (query.data?.total ?? 0) : 0,
-              showSizeChanger: false,
-              showTotal: (total) => list.text.total(total),
-              onChange: (page) => {
-                onSearch(pageChange<Search>(page));
-              },
-            }}
-          />
-        )}
-      </ListContent>
-      <ResultAnnouncement query={query} total={list.text.total} empty={emptyText} />
-    </Page>
+          {otherRanges.map((other) => (
+            <ListRangeFilter key={other.from.id} range={other} />
+          ))}
+        </>
+      }
+      activeFilters={activeFilters}
+      filtered={activeFilterCount(search, list.dateRanges) > 0}
+      onClear={() => {
+        onSearch(clearedFilters(search));
+      }}
+      page={search.page}
+      pageSize={documentPageSize}
+      onPage={(page) => {
+        onSearch(pageChange<Search>(page));
+      }}
+    />
   );
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CashReceiptSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashReceiptReader, signedInAs, warehouseStaff } from '../test/auth';
+import { openFilters } from '../test/filters';
 import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -76,13 +77,13 @@ describe('Daftar Kas Masuk', () => {
     ).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(first.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
+    expect(first.getByText('Bank BCA Operasional')).toBeInTheDocument();
     expect(first.getByText('Bank BCA')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '200.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const second = within(row('BKM/KAS/2026/12/0001'));
-    expect(second.getByText('KAS — Kas Kecil')).toBeInTheDocument();
+    expect(second.getByText('Kas Kecil')).toBeInTheDocument();
     expect(second.getByRole('cell', { name: '250.000,00' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
@@ -91,6 +92,7 @@ describe('Daftar Kas Masuk', () => {
     const queries = await openListAs();
     const user = userEvent.setup();
 
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
     await user.click(await screen.findByTitle('BCA — Bank BCA Operasional'));
 
@@ -104,6 +106,7 @@ describe('Daftar Kas Masuk', () => {
     await openListAs(cashReceiptReader);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
 
     expect(await screen.findByTitle('KAS — Kas Kecil')).toBeInTheDocument();

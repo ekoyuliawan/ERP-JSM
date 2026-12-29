@@ -10,6 +10,7 @@ import { idr } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
+import { openDates, openFilters } from '../test/filters';
 import { cycleText, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -134,12 +135,14 @@ describe('Daftar Jurnal Umum', () => {
     });
 
     // A different filter has different pages, so it starts from the first.
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
     await user.click(await screen.findByTitle(messages.documentStatus.DRAFT));
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', status: 'DRAFT' });
     });
 
+    await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/12/2026');
     await waitFor(() => {

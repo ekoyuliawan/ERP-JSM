@@ -9,17 +9,23 @@ interface StatusLabelProps {
    * text around them when left out.
    */
   tone?: 'draft' | 'submitted' | 'posted' | 'attention' | 'voided' | 'info';
+  /** Drawn solid, as a state reached or work waiting is; in outline when left out. */
+  solid?: boolean;
   /** The status itself, for what reads the page rather than looks at it. */
   status?: string;
   children: React.ReactNode;
 }
 
 /** Where a record stands: a coloured icon and its name, without a background. */
-export function StatusLabel({ Icon, tone, status, children }: StatusLabelProps) {
+export function StatusLabel({ Icon, tone, solid = false, status, children }: StatusLabelProps) {
   const colour = tone === undefined ? undefined : styles[tone];
   return (
     <span className={styles.status} data-status={status}>
-      <Icon aria-hidden className={`${styles.icon ?? ''} ${colour ?? ''}`} />
+      <Icon
+        aria-hidden
+        {...(solid && { weight: 'fill' as const })}
+        className={`${styles.icon ?? ''} ${colour ?? ''}`}
+      />
       {children}
     </span>
   );

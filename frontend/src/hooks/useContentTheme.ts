@@ -1,15 +1,20 @@
-import type { ThemeConfig } from 'antd';
-
-import { type WindowSize, contentThemeAt, lineGridThemeAt, windowQueries } from '../theme';
+import {
+  type WindowSize,
+  compactRowsThemeAt,
+  contentThemeAt,
+  lineGridThemeAt,
+  listWidthsAt,
+  windowQueries,
+} from '../theme';
 import { useMediaQuery } from './useMediaQuery';
 
 /**
- * The hook of a theme that follows the size of the window. One theme is made per size: AntD works
+ * The hook of a theme, or a part of one, that follows the size of the window. One theme is made per size: AntD works
  * its styles out anew for each object it is given.
  */
-function themeHook(themeAt: (size: WindowSize) => ThemeConfig) {
-  const themes = new Map<string, ThemeConfig>();
-  return function useSizedTheme(): ThemeConfig {
+function sizedHook<Sized>(themeAt: (size: WindowSize) => Sized) {
+  const themes = new Map<string, Sized>();
+  return function useSized(): Sized {
     const size: WindowSize = {
       short: useMediaQuery(windowQueries.short),
       below1240: useMediaQuery(windowQueries.below1240),
@@ -24,7 +29,13 @@ function themeHook(themeAt: (size: WindowSize) => ThemeConfig) {
 }
 
 /** The theme of the application for the window as it is now. */
-export const useContentTheme = themeHook(contentThemeAt);
+export const useContentTheme = sizedHook(contentThemeAt);
 
 /** The theme of a document's line grid. */
-export const useLineGridTheme = themeHook(lineGridThemeAt);
+export const useLineGridTheme = sizedHook(lineGridThemeAt);
+
+/** How wide the columns of a list are. */
+export const useListWidths = sizedHook(listWidthsAt);
+
+/** The theme of a list whose rows the User set closer. */
+export const useCompactRowsTheme = sizedHook(compactRowsThemeAt);

@@ -28,8 +28,24 @@
   flex-direction: column;
 }
 
+/* To the edges of the page, over the padding AppShell gives it. */
+.fill {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin: calc(-1 * var(--ant-page-gap)) calc(-1 * var(--ant-page-padding)) 0;
+}
+
 /* The one icon standing for nothing to show. */
 .emptyIcon {
   font-size: var(--ant-font-size-heading-4);
   color: var(--ant-color-text-secondary);
+}
+
+/* A list on paper keeps its title and leaves out what can be pressed. */
+@media print {
+  .head:has(+ .fill) .actions {
+    display: none;
+  }
 }

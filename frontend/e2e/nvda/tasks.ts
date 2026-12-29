@@ -145,7 +145,7 @@ const postedNow: Schemas['SalesInvoice'] = {
 };
 
 /**
- * Answers the API as far as the three tasks need it, with the list narrowed by its Status filter
+ * Answers the API as far as the three tasks need it, with the list narrowed by its status
  * and a Posting that stays. Returns the writes it was sent.
  */
 async function serve(page: Page) {
@@ -212,15 +212,12 @@ const findInvoice: Task = {
   ready: (page) => page.getByRole('table'),
   run: async (page, listener) => {
     await listener.reportFocus();
-    const status = page.getByRole('combobox', { name: cycle.statusLabel });
-    const arrived = await listener.tabTo(status);
-    listener.heard(arrived, cycle.statusLabel);
-    listener.heard(arrived, form.allStatuses);
-    await listener.press('ArrowDown');
-    await listener.press('ArrowDown');
-    listener.heard(await listener.press('ArrowDown'), messages.documentStatus.SUBMITTED);
-    const chosen = await listener.press('Enter');
-    listener.heard(chosen, messages.documentStatus.SUBMITTED);
+    const list = messages.documentList;
+    const arrived = await listener.tabTo(page.getByRole('radio', { name: list.allQueue }));
+    listener.heard(arrived, list.queues);
+    listener.heard(arrived, list.allQueue);
+    const chosen = await listener.press('ArrowRight');
+    listener.heard(chosen, list.submittedQueue);
     const left = summaries.filter((each) => each.status === 'SUBMITTED').length;
     listener.heard(chosen, invoices.total(left));
 

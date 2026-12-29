@@ -1,15 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { RefFilterSelect } from '../components/RefFilterSelect';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
+import type { RefFilter } from '../components/ChoiceFilter';
+import { amountColumn, dateColumn, refColumn } from '../components/documentColumns';
 import { fetchCustomerRefunds, useCustomerRefundFilterOptions } from '../hooks/useCustomerRefunds';
 import type { CustomerRefundSummary } from '../lib/api/client';
 import { type CustomerRefundSearch, customerRefundDateRange } from '../lib/customerRefundSearch';
-import { formatDate } from '../lib/dates';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { customerRefunds } from '../lib/sourceDocuments';
 
@@ -17,47 +13,38 @@ const text = messages.customerRefunds;
 const route = getRouteApi('/shell/sales/customer-refunds');
 
 /** What a Pengembalian Dana list narrows by besides status and dates: Pelanggan and rekening. */
-function CustomerRefundFilters(props: DocumentFiltersProps<CustomerRefundSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<CustomerRefundSearch>>[] {
   const options = useCustomerRefundFilterOptions();
-  return (
-    <>
-      <RefFilterSelect<CustomerRefundSearch>
-        {...props}
-        filter={{
-          id: 'customer-refund-customer-filter',
-          label: text.customerLabel,
-          all: text.allCustomers,
-          field: 'customer_id',
-          choices: options.data?.customers ?? [],
-        }}
-      />
-      <RefFilterSelect<CustomerRefundSearch>
-        {...props}
-        filter={{
-          id: 'customer-refund-cash-account-filter',
-          label: text.cashAccountLabel,
-          all: text.allCashAccounts,
-          field: 'cash_account_id',
-          choices: options.data?.cash_accounts ?? [],
-        }}
-      />
-    </>
-  );
+  return [
+    {
+      id: 'customer-refund-customer-filter',
+      label: text.customerLabel,
+      all: text.allCustomers,
+      field: 'customer_id',
+      choices: options.data?.customers,
+    },
+    {
+      id: 'customer-refund-cash-account-filter',
+      label: text.cashAccountLabel,
+      all: text.allCashAccounts,
+      field: 'cash_account_id',
+      choices: options.data?.cash_accounts,
+    },
+  ];
 }
 
 const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, CustomerRefundSearch> = {
   document: customerRefunds,
   text,
   idPrefix: 'customer-refund',
+  longCode: true,
   fetchList: fetchCustomerRefunds,
   columns: [
-    {
-      title: text.dateLabel,
-      key: 'date',
-      render: (_, refund) => formatDate(refund.document_date),
-    },
-    refColumn('customer', text.customerLabel, ({ customer }) => customer),
-    refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    dateColumn('date', text.dateLabel, (refund) => refund.document_date),
+    refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
+      yields: 1,
+    }),
   ],
   amounts: [amountColumn('amount', text.amountLabel, (refund) => refund.amount)],
   dateRanges: [
@@ -68,7 +55,7 @@ const customerRefundList: DocumentListDeclaration<CustomerRefundSummary, Custome
       toLabel: text.dateToLabel,
     },
   ],
-  Filters: CustomerRefundFilters,
+  useRefFilters,
 };
 
 export function CustomerRefundsPage() {

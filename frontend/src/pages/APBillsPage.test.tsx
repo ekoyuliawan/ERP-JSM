@@ -12,6 +12,7 @@ import { mitra } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
 import { http, server } from '../test/server';
+import { chooseQueue, openFilters } from '../test/filters';
 
 const text = messages.apBills;
 
@@ -54,6 +55,7 @@ describe('Daftar Tagihan Vendor', () => {
     expect(within(row).getByText('12 Mar 2026')).toBeInTheDocument();
     expect(within(row).getByText(amountText('11.100.000,00'))).toBeInTheDocument();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.vendorLabel, 'MT-01 — PT Mitra Teknik');
 
     await expect.poll(() => vendors.at(-1)).toBe(mitra.id);
@@ -94,7 +96,7 @@ describe('Daftar Tagihan Vendor', () => {
     expect((await rowOf('DRAFT-0001')).getByText('04002600000012345')).toBeInTheDocument();
     expect((await rowOf('DRAFT-0002')).getByText(text.taxInvoiceMissing)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }));
+    await chooseQueue(user, messages.documentList.missingTaxInvoiceQueue);
 
     await expect.poll(() => recorded.at(-1)).toBe('false');
     expect(window.location.search).toContain('tax_invoice_recorded=missing');
@@ -131,6 +133,7 @@ describe('Daftar Tagihan Vendor', () => {
     expect(within(row).getByText(messages.settlement.status.PARTIAL)).toBeInTheDocument();
     expect(within(row).getByText(amountText('100.000,00'))).toBeInTheDocument();
 
+    await openFilters(user);
     await chooseOption(
       user,
       document.body,

@@ -14,15 +14,15 @@ import { StatusLabel } from './StatusLabel';
 
 const text = messages.settlement;
 
-const icons = {
-  UNPAID: CircleIcon,
-  PARTIAL: CircleHalfIcon,
-  PAID: CheckCircleIcon,
-} satisfies Record<SettlementStatus, unknown>;
+const looks = {
+  UNPAID: { Icon: CircleIcon },
+  PARTIAL: { Icon: CircleHalfIcon, tone: 'info', solid: true },
+  PAID: { Icon: CheckCircleIcon, tone: 'posted', solid: true },
+} as const satisfies Record<SettlementStatus, object>;
 
 /** Where a posted invoice stands: an icon and its name, without a background. */
 export function SettlementStanding({ status }: { status: SettlementStatus }) {
-  return <StatusLabel Icon={icons[status]}>{text.status[status]}</StatusLabel>;
+  return <StatusLabel {...looks[status]}>{text.status[status]}</StatusLabel>;
 }
 
 /**

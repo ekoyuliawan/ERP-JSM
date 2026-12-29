@@ -1,0 +1,75 @@
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ant-margin-lg);
+  min-height: var(--ant-list-bar-height);
+  padding-inline: var(--ant-page-padding);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.lead {
+  flex: 0 1 calc(var(--ant-control-height) * 9);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+  margin-inline-start: auto;
+  padding-block: var(--ant-padding-xxs);
+}
+
+/* The queues are named over a line that runs under the one chosen, as tabs are. */
+.bar .queues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ant-margin-lg);
+}
+
+.queues :global(.ant-radio-button-wrapper) {
+  display: inline-flex;
+  align-items: center;
+  height: var(--ant-list-bar-height);
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ant-color-text-secondary);
+  font-weight: var(--ant-font-weight-medium);
+}
+
+.queues :global(.ant-radio-button-wrapper)::before {
+  display: none;
+}
+
+.queues :global(.ant-radio-button-wrapper):hover {
+  color: var(--ant-color-text);
+}
+
+.queues :global(.ant-radio-button-wrapper-checked),
+.queues :global(.ant-radio-button-wrapper-checked):hover {
+  box-shadow: inset 0 calc(-1 * var(--ant-line-width-focus)) var(--ant-color-primary);
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.queues :global(.ant-radio-button-wrapper):has(:focus-visible) {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
+}
+
+.columns {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-xs);
+}
+
+@media print {
+  .bar {
+    display: none;
+  }
+}

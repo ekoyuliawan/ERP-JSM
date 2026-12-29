@@ -8,6 +8,7 @@ import { type Locator, type Page, type Route, expect } from '@playwright/test';
 
 import { healthy, huge, today, unbroken } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
+import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 
 /** The two desktop widths every page is held at. */
 export const widths = [1200, 1024];
@@ -179,9 +180,14 @@ export function pageOverflow(page: Page) {
   );
 }
 
-/** How far down the page behind a Session is scrolled. */
+/** How far down the page behind a Session is scrolled: all of it, or on a list its rows alone. */
 export function scrolledDown(page: Page) {
-  return page.getByRole('main').evaluate((main) => main.scrollTop);
+  return page
+    .getByRole('main')
+    .evaluate(
+      (main, rows) => Math.max(main.scrollTop, main.querySelector(rows)?.scrollTop ?? 0),
+      workScrollerSelector,
+    );
 }
 
 /** Text that runs past its box, or past the window, and can only be read by scrolling sideways. */

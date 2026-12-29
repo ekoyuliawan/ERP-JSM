@@ -9,8 +9,8 @@ import { StatusLabel } from './StatusLabel';
 
 const looks = {
   DRAFT: { Icon: CircleDashedIcon, tone: 'draft' },
-  SUBMITTED: { Icon: ArrowCircleUpIcon, tone: 'submitted' },
-  POSTED: { Icon: CheckCircleIcon, tone: 'posted' },
+  SUBMITTED: { Icon: ArrowCircleUpIcon, tone: 'submitted', solid: true },
+  POSTED: { Icon: CheckCircleIcon, tone: 'posted', solid: true },
   VOIDED: { Icon: ProhibitIcon, tone: 'voided' },
 } as const satisfies Record<DocumentStatus, object>;
 

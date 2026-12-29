@@ -1,20 +1,20 @@
 import { getRouteApi } from '@tanstack/react-router';
 
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
 import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { amountColumn, outstandingColumn, refColumn } from '../components/listColumns';
-import { RefFilterSelect } from '../components/RefFilterSelect';
-import { taxInvoiceColumn, taxInvoiceFilter } from '../components/TaxInvoiceList';
+  amountColumn,
+  dateColumn,
+  outstandingColumn,
+  refColumn,
+  taxInvoiceColumn,
+} from '../components/documentColumns';
+import type { RefFilter } from '../components/ChoiceFilter';
 import {
   fetchCustomerDeposits,
   useCustomerDepositFilterOptions,
 } from '../hooks/useCustomerDeposits';
 import type { SalesInvoiceSummary } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
-import { filterChange } from '../lib/documentSearch';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { type SalesInvoiceSearch, dueDateRange, invoiceDateRange } from '../lib/salesInvoiceSearch';
 import { customerDeposits } from '../lib/sourceDocuments';
@@ -23,20 +23,17 @@ const text = messages.customerDeposits;
 const route = getRouteApi('/shell/sales/deposits');
 
 /** The Pelanggan filter, from every Customer a Uang Muka may name. */
-function CustomerFilter(props: DocumentFiltersProps<SalesInvoiceSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<SalesInvoiceSearch>>[] {
   const filterOptions = useCustomerDepositFilterOptions();
-  return (
-    <RefFilterSelect<SalesInvoiceSearch>
-      {...props}
-      filter={{
-        id: 'customer-deposit-customer-filter',
-        label: text.customerLabel,
-        all: text.allCustomers,
-        field: 'customer_id',
-        choices: filterOptions.data?.customers ?? [],
-      }}
-    />
-  );
+  return [
+    {
+      id: 'customer-deposit-customer-filter',
+      label: text.customerLabel,
+      all: text.allCustomers,
+      field: 'customer_id',
+      choices: filterOptions.data?.customers,
+    },
+  ];
 }
 
 /** A Uang Muka Pelanggan is listed and filtered as a Faktur Penjualan is. */
@@ -46,20 +43,17 @@ const customerDepositList: DocumentListDeclaration<SalesInvoiceSummary, SalesInv
   idPrefix: 'customer-deposit',
   fetchList: fetchCustomerDeposits,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer),
-    {
-      title: text.invoiceDateLabel,
-      key: 'invoice-date',
-      render: (_, deposit) => formatDate(deposit.invoice_date),
-    },
-    {
-      title: text.dueDateLabel,
-      key: 'due-date',
-      render: (_, deposit) => formatDate(deposit.due_date),
-    },
-    taxInvoiceColumn(text),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    dateColumn('invoice-date', text.invoiceDateLabel, (deposit) => deposit.invoice_date, {
+      yields: 2,
+    }),
+    dateColumn('due-date', text.dueDateLabel, (deposit) => deposit.due_date),
   ],
-  amounts: [amountColumn('total', text.totalLabel, (deposit) => deposit.total), outstandingColumn],
+  amounts: [
+    taxInvoiceColumn(text),
+    amountColumn('total', text.totalLabel, (deposit) => deposit.total),
+    outstandingColumn,
+  ],
   dateRanges: [
     {
       ...invoiceDateRange,
@@ -74,11 +68,9 @@ const customerDepositList: DocumentListDeclaration<SalesInvoiceSummary, SalesInv
       toLabel: text.dueDateToLabel,
     },
   ],
-  Filters: CustomerFilter,
+  useRefFilters,
   settles: true,
-  LastFilters: taxInvoiceFilter<SalesInvoiceSearch>(text, (value) =>
-    filterChange<SalesInvoiceSearch>('tax_invoice_recorded', value),
-  ),
+  awaitsTaxInvoice: true,
 };
 
 export function CustomerDepositsPage() {

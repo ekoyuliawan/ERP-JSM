@@ -1,0 +1,37 @@
+.notice {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ant-margin-xs);
+  padding: var(--ant-padding-xl) var(--ant-page-padding);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.icon {
+  color: var(--ant-color-text-secondary);
+  font-size: calc(var(--ant-font-size-heading-3) * 1.4);
+}
+
+.said {
+  max-width: calc(var(--ant-control-height) * 9);
+  font-size: var(--ant-font-size-lg);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.hint {
+  max-width: calc(var(--ant-control-height) * 9);
+  color: var(--ant-color-text-secondary);
+}
+
+.action {
+  margin-top: var(--ant-margin-xxs);
+}
+
+@media print {
+  .action {
+    display: none;
+  }
+}

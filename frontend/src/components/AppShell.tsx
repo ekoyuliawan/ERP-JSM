@@ -124,7 +124,7 @@ export function AppShell() {
 
   return (
     <PageTitle name={name}>
-      <Layout style={{ minHeight: '100vh' }}>
+      <Layout className={styles.window ?? ''}>
         <a
           className={styles.skip}
           href={`#${contentId}`}

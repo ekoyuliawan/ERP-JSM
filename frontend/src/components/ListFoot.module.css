@@ -1,0 +1,46 @@
+.foot {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--ant-margin-lg);
+  min-height: var(--ant-list-foot-height);
+  padding-inline: var(--ant-page-padding);
+  background: var(--ant-color-bg-layout);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.count {
+  color: var(--ant-color-text-secondary);
+}
+
+.total {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.hints {
+  display: none;
+  margin-inline-start: auto;
+}
+
+@media screen and (min-width: 1024px) {
+  .hints {
+    display: block;
+  }
+}
+
+/* The page scrolls, and the foot stays at the end of the window over it. */
+@media screen and (max-width: 1023.98px) {
+  .foot {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+  }
+}
+
+@media print {
+  .foot .pages {
+    display: none;
+  }
+}

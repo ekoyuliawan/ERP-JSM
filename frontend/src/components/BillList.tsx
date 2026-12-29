@@ -2,14 +2,19 @@ import type { UseQueryResult } from '@tanstack/react-query';
 
 import { type APBillSearch, billDueDateRange, postingDateRange } from '../lib/apBillSearch';
 import type { APBillFilterOptions, APBillPage, APBillSummary } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
-import { filterChange } from '../lib/documentSearch';
+import type { TextFilter } from '../lib/documentSearch';
 import type { messages } from '../lib/messages';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
-import type { DocumentFiltersProps, DocumentListDeclaration } from './DocumentListPage';
-import { amountColumn, outstandingColumn, refColumn, textColumn } from './listColumns';
-import { RefFilterSelect } from './RefFilterSelect';
-import { taxInvoiceColumn, taxInvoiceFilter } from './TaxInvoiceList';
+import type { RefFilter } from './ChoiceFilter';
+import type { DocumentListDeclaration } from './DocumentListPage';
+import {
+  amountColumn,
+  dateColumn,
+  nameColumn,
+  outstandingColumn,
+  refColumn,
+  taxInvoiceColumn,
+} from './documentColumns';
 
 interface BillList {
   document: SourceDocumentAdapter<unknown>;
@@ -31,20 +36,17 @@ export function billList({
   fetchList,
   useFilterOptions,
 }: BillList): DocumentListDeclaration<APBillSummary, APBillSearch> {
-  function VendorFilter(props: DocumentFiltersProps<APBillSearch>) {
+  function useVendorFilter(): readonly RefFilter<TextFilter<APBillSearch>>[] {
     const filterOptions = useFilterOptions();
-    return (
-      <RefFilterSelect<APBillSearch>
-        {...props}
-        filter={{
-          id: `${idPrefix}-vendor-filter`,
-          label: text.vendorLabel,
-          all: text.allVendors,
-          field: 'vendor_id',
-          choices: filterOptions.data?.vendors ?? [],
-        }}
-      />
-    );
+    return [
+      {
+        id: `${idPrefix}-vendor-filter`,
+        label: text.vendorLabel,
+        all: text.allVendors,
+        field: 'vendor_id',
+        choices: filterOptions.data?.vendors,
+      },
+    ];
   }
   return {
     document,
@@ -52,21 +54,19 @@ export function billList({
     idPrefix,
     fetchList,
     columns: [
-      refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor),
-      textColumn('bill-number', text.billNumberLabel, (bill) => bill.vendor_bill_number),
-      {
-        title: text.postingDateLabel,
-        key: 'posting-date',
-        render: (_, bill) => formatDate(bill.posting_date),
-      },
-      {
-        title: text.dueDateLabel,
-        key: 'due-date',
-        render: (_, bill) => formatDate(bill.due_date),
-      },
-      taxInvoiceColumn(text),
+      refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, { always: true }),
+      nameColumn('bill-number', text.billNumberLabel, (bill) => bill.vendor_bill_number, {
+        width: 'reference',
+        yields: 2,
+      }),
+      dateColumn('posting-date', text.postingDateLabel, (bill) => bill.posting_date, { yields: 3 }),
+      dateColumn('due-date', text.dueDateLabel, (bill) => bill.due_date),
     ],
-    amounts: [amountColumn('total', text.totalLabel, (bill) => bill.total), outstandingColumn],
+    amounts: [
+      taxInvoiceColumn(text),
+      amountColumn('total', text.totalLabel, (bill) => bill.total),
+      outstandingColumn,
+    ],
     dateRanges: [
       {
         ...postingDateRange,
@@ -81,10 +81,8 @@ export function billList({
         toLabel: text.dueDateToLabel,
       },
     ],
-    Filters: VendorFilter,
+    useRefFilters: useVendorFilter,
     settles: true,
-    LastFilters: taxInvoiceFilter<APBillSearch>(text, (value) =>
-      filterChange<APBillSearch>('tax_invoice_recorded', value),
-    ),
+    awaitsTaxInvoice: true,
   };
 }

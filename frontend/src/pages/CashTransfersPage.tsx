@@ -1,12 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { cashAccountFilter } from '../components/CashMovementList';
+import { useCashAccountFilter } from '../components/CashMovementList';
 import { DocumentListPage, type DocumentListDeclaration } from '../components/DocumentListPage';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { amountColumn, dateColumn, refColumn } from '../components/documentColumns';
 import { fetchCashTransfers, useCashTransferFilterOptions } from '../hooks/useCashTransfers';
 import type { CashTransferSummary } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
-import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cashTransfers } from '../lib/sourceDocuments';
 
@@ -17,13 +16,10 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
   document: cashTransfers,
   text,
   idPrefix: 'cash-transfer',
+  longCode: true,
   fetchList: fetchCashTransfers,
   columns: [
-    {
-      title: text.dateLabel,
-      key: 'date',
-      render: (_, transfer) => formatDate(transfer.document_date),
-    },
+    dateColumn('date', text.dateLabel, (transfer) => transfer.document_date),
     refColumn('source', text.sourceLabel, (transfer) => transfer.source_cash_account),
     refColumn(
       'destination',
@@ -40,11 +36,12 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
       toLabel: text.dateToLabel,
     },
   ],
-  Filters: cashAccountFilter({
-    text,
-    idPrefix: 'cash-transfer',
-    useFilterOptions: useCashTransferFilterOptions,
-  }),
+  useRefFilters: () =>
+    useCashAccountFilter({
+      text,
+      idPrefix: 'cash-transfer',
+      useFilterOptions: useCashTransferFilterOptions,
+    }),
 };
 
 export function CashTransfersPage() {

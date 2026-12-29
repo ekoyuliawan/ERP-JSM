@@ -39,6 +39,8 @@ export interface DocumentSearch {
   status: (typeof documentStatusFilters)[number];
   /** Only the lists of documents that are owed have it. */
   settlement_status?: '' | SettlementStatus;
+  /** Only the lists of documents that wait for a Faktur Pajak have it. */
+  tax_invoice_recorded?: string;
 }
 
 /** The search keys of Search that hold text, such as a date bound or a Pelanggan id. */
@@ -154,6 +156,33 @@ export function statusChange<Search extends DocumentSearch>(
   return {
     status: settlement ? 'all' : chosen,
     settlement_status: settlement ? chosen : '',
+    page: 1,
+  } as Partial<Search>;
+}
+
+/** The work waiting in a list that it is narrowed to: all of it, or one queue. */
+export type DocumentQueue = 'all' | 'submitted' | 'missing';
+
+export function documentQueue(search: DocumentSearch): DocumentQueue {
+  if (search.tax_invoice_recorded === 'missing') {
+    return 'missing';
+  }
+  return search.status === 'SUBMITTED' && chosenStatus(search) === 'SUBMITTED'
+    ? 'submitted'
+    : 'all';
+}
+
+/** A move to another queue: it sets the status and the Faktur Pajak, and leaves other filters. */
+export function queueChange<Search extends DocumentSearch>(
+  search: Search,
+  queue: string,
+): Partial<Search> {
+  return {
+    status: queue === 'submitted' ? 'SUBMITTED' : 'all',
+    ...(search.settlement_status !== undefined && { settlement_status: '' }),
+    ...(search.tax_invoice_recorded !== undefined && {
+      tax_invoice_recorded: queue === 'missing' ? 'missing' : '',
+    }),
     page: 1,
   } as Partial<Search>;
 }

@@ -917,6 +917,7 @@ test.describe('isian salah yang berfokus', () => {
 
   test('di rentang tanggal filter, yang tepinya satu', async ({ page }) => {
     await openAt(page, '/sales/invoices', page.getByRole('link', { name: 'DRAFT-0002' }));
+    await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
     const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
     await from.fill('abc');
     await from.press('Enter');

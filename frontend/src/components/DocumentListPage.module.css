@@ -1,9 +1,0 @@
-/* A row opens its document from anywhere on it. */
-.row {
-  cursor: pointer;
-}
-
-/* The status filter of a list that also offers Pelunasan holds "Lunas sebagian": a little wider. */
-form .settling.settling {
-  width: calc(var(--ant-filter-status-width) + var(--ant-margin-lg));
-}
