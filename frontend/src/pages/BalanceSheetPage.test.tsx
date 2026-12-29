@@ -202,6 +202,9 @@ describe('Neraca', () => {
       '/finance/balance-sheet?as_of=2027-03-31',
     );
 
+    const line = screen.getByRole('button', { name: 'Pinjaman jangka panjang' });
+    await user.click(line);
+    expect(screen.queryByText(text.refLabel('2501', 'Pinjaman Bank'))).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Pinjaman jangka panjang' }));
 
     const link = await screen.findByRole('link', { name: text.refLabel('2501', 'Pinjaman Bank') });
@@ -261,12 +264,14 @@ describe('Neraca', () => {
   it('tidak menampilkan angka yang sudah dimuat bila selisih ditemukan saat dimuat ulang', async () => {
     const { user } = await openBalanceSheetAs(admin, '/finance/balance-sheet?as_of=2027-03-31');
     server.use(refuseBalanceSheet);
-    const compare = screen.getByRole('checkbox', { name: text.compareYearEndLabel });
+    const compare = screen.getByRole('combobox', { name: text.compareLabel });
     await user.click(compare);
+    await user.click(await screen.findByTitle(text.previousYearEnd));
     await screen.findByText(mismatchMessage);
 
     // Back to the report already loaded: it is asked for again and refused.
     await user.click(compare);
+    await user.click(await screen.findByTitle(text.notCompared));
 
     await waitFor(() => {
       expect(screen.getByText(mismatchMessage)).toBeInTheDocument();

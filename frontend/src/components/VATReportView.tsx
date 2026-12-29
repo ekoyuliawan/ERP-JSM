@@ -10,6 +10,7 @@ import { can } from '../lib/permissions';
 import { documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { FigureList } from './FigureList';
 import { wholeClass } from './pageTable';
+import { growClass, resultClass, resultStrongClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 import { RowsTitle } from './RowsTitle';
 
@@ -22,12 +23,45 @@ interface VATViewProps {
   printed?: boolean | undefined;
 }
 
-/** A Laporan PPN: what it sums up to, each section's documents, and the ledger beside it. */
+/** What a Laporan PPN sums up to, ending in what is owed or overpaid. */
+function figuresOf(data: VATReport) {
+  const money = (amount: string) => formatStatementAmount(amount, data.currency.minor_unit);
+  const overpaid = data.balance.startsWith('-');
+  return [
+    { label: text.output, value: money(data.output.total_ppn) },
+    { label: text.creditNotes, value: money(data.credit_notes.total_ppn) },
+    { label: text.input, value: money(data.input.total_ppn) },
+    {
+      label: overpaid ? text.overpaid : text.underpaid,
+      value: money(overpaid ? data.balance.slice(1) : data.balance),
+      strong: true,
+    },
+  ];
+}
+
+/** The same at the foot of the report on screen, so it is seen whatever is scrolled to. */
+export function VATResult({ data }: { data: VATReport }) {
+  return (
+    <section aria-label={text.summary}>
+      <dl className={resultClass}>
+        {figuresOf(data).map(({ label, value, strong = false }) => (
+          <div key={label}>
+            <dt className={strong ? resultStrongClass : undefined}>{label}</dt>
+            <dd className={strong ? resultStrongClass : undefined}>{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * A Laporan PPN: each section's documents and the ledger beside it, under what it sums up to on
+ * paper; on screen that stands at the foot (VATResult).
+ */
 export function VATReportView({ data, loading, printed = false }: VATViewProps) {
   const { token } = theme.useToken();
   const minorUnit = data?.currency.minor_unit ?? 0;
-  const money = (amount: string) => formatStatementAmount(amount, minorUnit);
-  const overpaid = data?.balance.startsWith('-') === true;
   const sections: {
     title: string;
     party: string;
@@ -59,23 +93,12 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
   ];
   return (
     <>
-      {data !== undefined && (
+      {printed && data !== undefined && (
         <section
           aria-label={text.summary}
           style={{ maxWidth: token.screenXS, marginBottom: token.marginLG }}
         >
-          <FigureList
-            figures={[
-              { label: text.output, value: money(data.output.total_ppn) },
-              { label: text.creditNotes, value: money(data.credit_notes.total_ppn) },
-              { label: text.input, value: money(data.input.total_ppn) },
-              {
-                label: overpaid ? text.overpaid : text.underpaid,
-                value: money(overpaid ? data.balance.slice(1) : data.balance),
-                strong: true,
-              },
-            ]}
-          />
+          <FigureList figures={figuresOf(data)} />
         </section>
       )}
       {sections.map(
@@ -120,7 +143,7 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
           <LedgerTable data={data} minorUnit={minorUnit} printed={printed} />
           <Typography.Paragraph
             {...(!printed && { type: 'secondary' })}
-            style={{ marginTop: token.marginSM }}
+            style={{ marginTop: token.marginSM, paddingInline: printed ? 0 : token.paddingSM }}
           >
             {text.ledgerNote}
           </Typography.Paragraph>
@@ -206,9 +229,10 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
     {
       title: party,
       key: 'party',
+      className: growClass,
       render: (_, row) => (
         <>
-          <ReportName short>{row.party_name}</ReportName>
+          <ReportName short={printed}>{row.party_name}</ReportName>
           {row.party_npwp != null && <Sub printed={printed}>{text.npwp(row.party_npwp)}</Sub>}
         </>
       ),
@@ -285,6 +309,7 @@ function LedgerTable({
         {
           title: text.ledgerAccountColumn,
           key: 'account',
+          className: growClass,
           render: (_, { name, ledger }) => (
             <ReportName>
               {`${name} — ${

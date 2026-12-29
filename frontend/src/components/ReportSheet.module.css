@@ -1,0 +1,222 @@
+/* The rows of a report scroll by themselves under their column heads and above their final total,
+   which stays at the foot (spec #518). */
+.box {
+  composes: box from './ScrollBox.module.css';
+}
+
+/* A name gives way to the figures, down to this: it takes what they leave. */
+.box :global(.ant-table-wrapper) td div:has(> span),
+.box :global(.ant-table-wrapper) td div:has(> a) {
+  grid-template-columns: minmax(var(--ant-short-name-width), 1fr);
+}
+
+.box:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
+}
+
+/* As wide as its widest table, and never narrower than the box. */
+.content {
+  display: flow-root;
+  width: fit-content;
+  min-width: 100%;
+}
+
+/* The page's own padding is taken back by Page's fill, so the table has none to take back. */
+.box :global(.ant-table-wrapper) {
+  max-width: none;
+  margin-inline: 0;
+}
+
+/* The rule over the column heads is the one under the isian. */
+.box :global(.ant-table-wrapper) thead tr:first-child > th {
+  border-top: 0;
+}
+
+/* One line of text to a row. */
+.box thead th,
+.box tbody td,
+.box tfoot td {
+  white-space: nowrap;
+}
+
+.box :global(.ant-table-wrapper) tfoot > tr > td {
+  background: var(--ant-color-bg-layout);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.box tfoot > tr:first-child > td {
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+}
+
+/* Parts of a report that are not its table, such as the title over one. */
+.box section > h2,
+.box section > :global(.ant-typography),
+.box section > :global(.ant-alert) {
+  margin-inline: var(--ant-page-padding);
+}
+
+.bounded {
+  max-width: var(--ant-list-text-width);
+}
+
+/* A final total that stays in sight however wide the table is, such as an aging's Jumlah. */
+.box :global(.ant-table-wrapper) .pinnedEnd {
+  position: sticky;
+  inset-inline-end: 0;
+  z-index: 1;
+  background: var(--ant-color-bg-container);
+  /* What scrolls under it ends at an edge. */
+  border-inline-start: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.box :global(.ant-table-wrapper) thead .pinnedEnd,
+.box :global(.ant-table-wrapper) tfoot .pinnedEnd {
+  background: var(--ant-color-bg-layout);
+}
+
+/* The column that takes what the others leave, and ends a long name in an ellipsis. */
+.box .grow {
+  width: 100%;
+}
+
+/* A statement compared with another has six columns: a narrower window holds them closer. */
+@media screen and (max-width: 1239.98px) {
+  .box :global(.ant-table-wrapper) th:not(:first-child),
+  .box :global(.ant-table-wrapper) td:not(:first-child) {
+    padding-inline: var(--ant-padding-xxs);
+  }
+}
+
+@media screen and (min-width: 1024px) {
+  .box {
+    overflow-y: auto;
+    /* A row the keyboard goes to stops clear of the column heads and the foot. */
+    scroll-padding-block: var(--ant-list-head-height) calc(var(--ant-control-height) * 2);
+  }
+
+  /* AntD places its foot in the flow, which these have to outweigh. */
+  .box :global(.ant-table-wrapper) thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 3;
+  }
+
+  .box :global(.ant-table-wrapper) tfoot {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 2;
+  }
+}
+
+/* On paper nothing scrolls or stays, and names turn to the next line. */
+@media print {
+  .content {
+    width: auto;
+  }
+
+  .box tbody td {
+    white-space: normal;
+  }
+
+  /* As many columns as the screen has, on narrower paper. */
+  .box :global(.ant-table-wrapper) th,
+  .box :global(.ant-table-wrapper) td {
+    padding-inline: var(--ant-padding-xxs);
+    font-size: var(--ant-font-size-sm);
+  }
+
+  .box :global(.ant-table-wrapper) .pinnedEnd {
+    position: static;
+    border-inline-start: 0;
+  }
+
+  .bounded {
+    max-width: none;
+  }
+
+  .box tbody tr {
+    break-inside: avoid;
+  }
+}
+
+.notice {
+  flex: none;
+  padding: var(--ant-margin-xs) var(--ant-page-padding) 0;
+}
+
+/* What heads a part of a statement, or sums it up, is set apart from its lines. */
+.box tbody tr.band > td {
+  background: var(--ant-color-bg-layout);
+}
+
+/* A row that stays under the column heads, such as a Buku Besar's Saldo awal. */
+.box tbody tr.pinned > td {
+  background: var(--ant-color-bg-layout);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+@media screen and (min-width: 1024px) {
+  .box:has(tr.pinned) {
+    scroll-padding-block-start: calc(var(--ant-list-head-height) + var(--ant-control-height));
+  }
+
+  .box tbody tr.pinned > td {
+    position: sticky;
+    inset-block-start: var(--ant-list-head-height);
+    z-index: 1;
+  }
+}
+
+/* As tall as a list's, so a row pinned under them knows where. */
+.box thead th {
+  height: var(--ant-list-head-height);
+  padding-block: 0;
+}
+
+/* The page of a long report, under its foot. */
+.pager {
+  flex: none;
+  justify-content: flex-end;
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+/* The result of a report that is several tables. */
+.result {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: var(--ant-margin-xxs) var(--ant-margin-xl);
+  margin: 0;
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
+  background: var(--ant-color-bg-layout);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+}
+
+.result > div {
+  display: flex;
+  gap: var(--ant-margin-xs);
+}
+
+.result dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.result .strong {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+/* The double rule under a final total. */
+.result dd.strong {
+  border-bottom: var(--ant-total-rule-width) double var(--ant-color-text);
+}
+
+@media print {
+  .pager {
+    display: none;
+  }
+}

@@ -201,26 +201,33 @@ interface ReportRangeFilterProps {
   onChange: (change: Partial<ReportRange>) => void;
 }
 
-/** The Dari tanggal and Sampai tanggal a report covers, in its filter row. */
+/** The Periode a report covers: its Dari tanggal and Sampai tanggal as one isian. */
 export function ReportRangeFilter({ idPrefix, range, onChange }: ReportRangeFilterProps) {
   return (
-    <>
-      <DateFilter
-        id={`${idPrefix}-date-from`}
-        label={messages.reports.dateFromLabel}
-        value={range.date_from}
-        onChange={(date) => {
+    <DateRangeFilter
+      resetKey=""
+      label={messages.reports.periodLabel}
+      from={{
+        id: `${idPrefix}-date-from`,
+        label: messages.reports.dateFromLabel,
+        placeholder: messages.documentForm.rangeFrom,
+        value: range.date_from,
+        onChange: (date) => {
           onChange({ date_from: date });
-        }}
-      />
-      <DateFilter
-        id={`${idPrefix}-date-to`}
-        label={messages.reports.dateToLabel}
-        value={range.date_to}
-        onChange={(date) => {
+        },
+      }}
+      to={{
+        id: `${idPrefix}-date-to`,
+        label: messages.reports.dateToLabel,
+        placeholder: messages.documentForm.rangeTo,
+        value: range.date_to,
+        onChange: (date) => {
           onChange({ date_to: date });
-        }}
-      />
-    </>
+        },
+      }}
+      onRange={(date_from, date_to) => {
+        onChange({ date_from, date_to });
+      }}
+    />
   );
 }

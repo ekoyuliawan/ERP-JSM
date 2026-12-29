@@ -1,19 +1,37 @@
 import { Table, type TableProps } from 'antd';
+import { useContext } from 'react';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
+import { CutText } from './CutText';
 import { tableContent } from './LoadOutline';
 import { NoData } from './Page';
-import { nameClass, pageTableLook, shortNameClass } from './pageTable';
+import { nameClass, pageTableLook, shortNameClass, shortSheetNameClass } from './pageTable';
+import { ReportSheetContext } from './reportSheetContext';
 
-/** The name of an Account or a Pelanggan, or a description, in a report's table. */
+/**
+ * The name of an Account or a Pelanggan, or a description, in a report's table. In a ReportSheet it
+ * is one line, whole on hover and on focus.
+ */
 export function ReportName({
   short = false,
+  whole,
   children,
 }: {
   short?: boolean;
+  /** The whole of it in words, where `children` is more than a text. */
+  whole?: string;
   children: React.ReactNode;
 }) {
-  return <div className={short ? `${nameClass} ${shortNameClass}` : nameClass}>{children}</div>;
+  const inSheet = useContext(ReportSheetContext);
+  if (!inSheet) {
+    return <div className={short ? `${nameClass} ${shortNameClass}` : nameClass}>{children}</div>;
+  }
+  const words = whole ?? (typeof children === 'string' ? children : undefined);
+  return (
+    <div className={short ? shortSheetNameClass : nameClass}>
+      {words === undefined ? children : <CutText whole={words}>{children}</CutText>}
+    </div>
+  );
 }
 
 export interface ReportTableProps<Row> extends Pick<
@@ -49,8 +67,10 @@ export function ReportTable<Row extends object>({
   ...props
 }: ReportTableProps<Row>) {
   const scrollRegion = useScrollRegion(label);
+  // A ReportSheet scrolls the table and keeps its heads and its foot, which the table then does not.
+  const inSheet = useContext(ReportSheetContext);
   return (
-    <div ref={printed ? undefined : scrollRegion}>
+    <div ref={printed || inSheet ? undefined : scrollRegion}>
       <Table<Row>
         {...props}
         {...tableContent(
@@ -60,7 +80,7 @@ export function ReportTable<Row extends object>({
         )}
         pagination={pagination}
         scroll={printed ? {} : { x: true }}
-        sticky={!printed}
+        sticky={!printed && !inSheet}
         // AntD takes each of these only when it has one.
         {...(printed && paper)}
         {...(!printed && pageTableLook)}

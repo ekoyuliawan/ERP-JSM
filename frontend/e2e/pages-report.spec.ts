@@ -5,6 +5,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
+import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
 import { type Schemas, huge, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
@@ -54,12 +55,14 @@ test.describe('laporan', () => {
     page.getByRole('columnheader', { name, exact: true }).first();
   /** The box that scrolls the table sideways, which the keyboard reaches by its name. */
   const scroller = (page: Page, title: string) => page.getByRole('group', { name: title });
+  const scrollToEnd = (page: Page) =>
+    page.locator(workScrollerSelector).evaluate((box) => {
+      box.scrollTo(0, box.scrollHeight);
+    });
   const onScreen = async (part: Locator) => {
     await expect(part).toBeInViewport({ ratio: 1 });
     expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   };
-  /** The bar over every page: its row, and the hairline under it. */
-  const barHeight = 48;
   const titleAndActions = (page: Page, report: (typeof reports)[number]) => [
     page.getByRole('heading', { level: 1, name: report.title }),
     page.getByRole('button', { name: text.exportExcel }),
@@ -89,18 +92,18 @@ test.describe('laporan', () => {
       if (report.name === 'Laporan PPN') {
         continue;
       }
-      test(`${report.name} menjaga kepala kolom di atas saat digulir pada ${String(width)}px`, async ({
+      test(`${report.name} menjaga kepala kolom di tempatnya saat digulir pada ${String(width)}px`, async ({
         page,
       }) => {
         await openReport(page, report, width);
-        await page.getByRole('main').evaluate((main) => {
-          main.scrollTo(0, main.scrollHeight);
-        });
-
         const head = column(page, report.column);
+        const before = (await head.boundingBox())?.y ?? 0;
+        await scrollToEnd(page);
+
         await expect(head).toBeInViewport({ ratio: 1 });
-        // It stays right under the bar, over the rows.
-        expect((await head.boundingBox())?.y).toBeLessThan(barHeight + 2);
+        // Only the table scrolls, under its heads.
+        expect((await head.boundingBox())?.y).toBeCloseTo(before, 0);
+        expect(await page.getByRole('main').evaluate((main) => main.scrollTop)).toBe(0);
       });
     }
   }
@@ -111,6 +114,7 @@ test.describe('laporan', () => {
     }) => {
       const report = reportNamed('Laporan PPN');
       await openReport(page, report, width);
+      const box = await page.locator(workScrollerSelector).boundingBox();
       const section = page.getByRole('region', { name: messages.vatReport.output, exact: true });
       await section
         .getByRole('row')
@@ -121,7 +125,44 @@ test.describe('laporan', () => {
 
       const head = section.getByRole('columnheader', { name: report.column, exact: true }).first();
       await expect(head).toBeInViewport({ ratio: 1 });
-      expect((await head.boundingBox())?.y).toBeLessThan(barHeight + 2);
+      // At the top of the box the sections scroll in.
+      expect((await head.boundingBox())?.y).toBeCloseTo(box?.y ?? 0, 0);
+    });
+  }
+
+  // The final total of a report is on screen without scrolling to it (spec #518).
+  for (const report of reports) {
+    test(`${report.name} memperlihatkan total akhirnya pada 1280 × 600`, async ({ page }) => {
+      await openReport(page, report, 1280);
+      await page.setViewportSize({ width: 1280, height: 600 });
+
+      const total =
+        report.name === 'Laporan PPN'
+          ? page.getByRole('region', { name: messages.vatReport.summary })
+          : page.locator(`${workScrollerSelector} tfoot tr`).last().getByRole('cell').last();
+      await expect(total).toBeInViewport({ ratio: 1 });
+      await scrollToEnd(page);
+      await expect(total).toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  for (const name of ['Laba Rugi', 'Neraca', 'Arus Kas'] as const) {
+    test(`${name} dengan 13 digit dan pembanding tidak melipat atau memotong angka pada 1024px`, async ({
+      page,
+    }) => {
+      await openReport(page, reportNamed(name), 1024);
+
+      const cut = await page.locator(`${workScrollerSelector} td`).evaluateAll((cells) =>
+        cells
+          .filter((cell) => /\d,\d\d\)?$/.test(cell.textContent))
+          .filter(
+            (cell) =>
+              cell.scrollWidth > cell.clientWidth || cell.getBoundingClientRect().height > 40,
+          )
+          .map((cell) => cell.textContent),
+      );
+      expect(cut).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
   }
 
@@ -149,6 +190,28 @@ test.describe('laporan', () => {
     });
   }
 
+  for (const report of reports) {
+    test(`${report.name} dicetak Ctrl P utuh sampai total akhirnya`, async ({ page }) => {
+      await openReport(page, report, 1280);
+      await page.emulateMedia({ media: 'print' });
+
+      // A box that scrolls is one piece on paper: what passes its first sheet is lost.
+      await expect(page.locator(workScrollerSelector)).toHaveCSS('overflow', 'visible');
+      // Nor is a table's foot made a plain row group: Chrome then drops the last rows on paper.
+      const feet = await page
+        .locator('tfoot')
+        .evaluateAll((all) => all.map((foot) => getComputedStyle(foot).display));
+      expect(feet.filter((display) => display !== 'table-footer-group')).toEqual([]);
+    });
+  }
+
+  test('Neraca Saldo tercetak beserta keterangan cara membaca angkanya', async ({ page }) => {
+    await openReport(page, reportNamed('Neraca Saldo'), 1280);
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(page.getByText(text.cumulativeNote)).toBeVisible();
+  });
+
   test('Buku Besar memperlihatkan semua kolom pada 1024px', async ({ page }) => {
     await openReport(page, reportNamed('Buku Besar'), 1024);
 
@@ -164,15 +227,23 @@ test.describe('laporan', () => {
     test(`${report.name} dengan Akun terburuk tetap memperlihatkan semua kolom pada 1024px`, async ({
       page,
     }) => {
-      await openReport(page, report, 1024);
-      // The Akun of the first Report Line, one of them with no space to turn at.
-      await page.getByRole('button', { name: /0$/ }).first().click();
-      await expect(page.getByRole('link', { name: new RegExp(unbroken) })).toBeVisible();
+      // Without a comparative, whose columns scroll sideways at this width.
+      await openReport(page, report, 1024, {
+        '/api/v1/reports/profit-and-loss': { ...profitAndLoss, comparative: null },
+        '/api/v1/reports/balance-sheet': { ...balanceSheet, comparative_as_of: null },
+      });
+      // Its name has no space to turn at: it ends in an ellipsis and is whole on focus.
+      const name = page.getByRole('link', { name: new RegExp(unbroken) });
+      await expect(name).toBeVisible();
 
       for (const figure of await page.getByRole('columnheader').all()) {
         await expect(figure).toBeInViewport({ ratio: 1 });
       }
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await name.focus();
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('tooltip')).toContainText(unbroken);
     });
   }
 
@@ -315,9 +386,17 @@ test.describe('laporan', () => {
           voided_later: [],
         },
       };
-      await page.setViewportSize({ width: 1024, height: 800 });
+      await page.setViewportSize({ width: 1440, height: 800 });
       await openAt(page, report.path, column(page, report.column), { ...answers, ...nothing });
+      // The words that say there is nothing are as wide as the box is now, not as it first was.
+      await page.setViewportSize({ width: 1200, height: 800 });
+      await expect
+        .poll(() =>
+          page.locator(workScrollerSelector).evaluate((box) => box.scrollWidth - box.clientWidth),
+        )
+        .toBeLessThanOrEqual(1);
 
+      await page.setViewportSize({ width: 1024, height: 800 });
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
   }

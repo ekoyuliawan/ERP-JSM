@@ -22,6 +22,9 @@ export const codeClass = styles.code ?? '';
 /** A name that stands beside another in its row and asks for less room. */
 export const shortNameClass = styles.shortName ?? '';
 
+/** The same on one line of a report, ending in an ellipsis. */
+export const shortSheetNameClass = styles.shortSheetName ?? '';
+
 /** A date, never broken over two lines. */
 export const wholeClass = styles.whole ?? '';
 

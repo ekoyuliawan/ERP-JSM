@@ -476,6 +476,8 @@ test.describe('daftar dokumen', () => {
     await expect(whole).toBeVisible();
     await page.emulateMedia({ media: 'print' });
     await expect(whole).toBeHidden();
+    // A box that scrolls is one piece on paper: what passes its first sheet is lost.
+    await expect(page.locator(workScrollerSelector)).toHaveCSS('overflow', 'visible');
 
     await expect(title(page)).toBeVisible();
     await expect(

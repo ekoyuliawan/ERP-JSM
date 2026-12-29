@@ -48,6 +48,20 @@
   overflow-wrap: anywhere;
 }
 
+@media screen {
+  .table .name:has(> span),
+  .table .name:has(> a) {
+    display: grid;
+    grid-template-columns: minmax(var(--ant-line-name-width), 1fr);
+    min-width: 0;
+  }
+
+  /* A link around a name cut short is as wide as its cell. */
+  .table .name > a {
+    min-width: 0;
+  }
+}
+
 /* A section of a statement, as the title of a part; its line keeps the row's height. */
 .table .section {
   font-size: var(--ant-font-size-heading-5);
@@ -62,6 +76,11 @@
 
 .table .shortName {
   min-width: var(--ant-short-name-width);
+}
+
+/* The same on one line: a fixed room, in which a longer one ends in an ellipsis. */
+.shortSheetName {
+  width: var(--ant-short-name-width);
 }
 
 /* As high as a line of text, so a row with buttons is no higher than one without. */

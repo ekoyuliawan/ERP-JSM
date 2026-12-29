@@ -645,13 +645,27 @@ export const messages = {
     cashFlowUnmappedWarning:
       'Sebagian kas berlawanan dengan Akun yang belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "Belum dipetakan".',
     asOfLabel: 'Per tanggal',
-    compareYearEndLabel: 'Bandingkan dengan akhir Tahun Fiskal sebelumnya',
     retainedEarningsUnmapped:
       'Neraca belum dapat disusun karena Akun Laba Ditahan belum ditunjuk di Pemetaan Akun.',
     accountMappingsLink: 'Buka Pemetaan Akun',
     receivableMismatch: (receivables: string, ledger: string, date: string) =>
       `Piutang per Pelanggan ${receivables} tidak sama dengan saldo Piutang Usaha ${ledger} per ${date}; Neraca tidak dapat disusun. Hubungi administrator.`,
-    compareLabel: 'Bandingkan dengan tahun lalu',
+    compareLabel: 'Bandingkan dengan',
+    notCompared: 'Tidak dibandingkan',
+    lastYearRange: 'Rentang yang sama tahun lalu',
+    previousYearEnd: 'Akhir Tahun Fiskal sebelumnya',
+    periodLabel: 'Periode',
+    showAccounts: 'Tampilkan akun rincian',
+    revenueShare: '% Pendapatan',
+    difference: 'Selisih',
+    change: 'Perubahan',
+    // What stands where there is nothing to compare with.
+    noValue: '-',
+    totalOf: (label: string) => `Total ${label}`,
+    // Beside the title: what the figures are of, and in which money.
+    subtitle: (period: string, currency: string) =>
+      `${period}, dalam ${currency === 'IDR' ? 'Rupiah' : currency}`,
+    accountsHidden: 'Akun rincian disembunyikan',
     unmappedWarning:
       'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
     balanceSheetUnmappedWarning:
