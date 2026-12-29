@@ -60,6 +60,7 @@ import {
 } from '../lib/withholdingCertificateSearch';
 import { SelectInput } from '../components/SelectInput';
 import { listBarTheme } from '../theme';
+import { FocusableText } from '../components/FocusableText';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -122,7 +123,7 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
         const before = previous_numbers.map((previous) =>
           text.previousNumber(previous.number, formatDate(previous.received_date)),
         );
-        return (
+        const numbers = (
           <ReportName short whole={[number ?? '', ...before].join(' · ')}>
             <span>{number ?? ''}</span>
             {before.map((line) => (
@@ -133,6 +134,8 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
             ))}
           </ReportName>
         );
+        // A User who cannot tick has nothing else in the row to rest the keyboard on.
+        return before.length > 0 ? <FocusableText>{numbers}</FocusableText> : numbers;
       },
     },
     {
