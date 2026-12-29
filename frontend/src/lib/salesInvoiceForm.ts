@@ -7,6 +7,7 @@ import type {
   SalesInvoice,
   SalesInvoiceFormOptions,
   SalesInvoiceInput,
+  VATCollector,
 } from './api/client';
 import {
   documentFields,
@@ -129,10 +130,34 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
   };
 }
 
+/**
+ * The kind of Pemungut PPN the form goes by: the Pelanggan's now or, for one no longer offered,
+ * what the Draf was read with.
+ */
+export function invoiceVatCollector(
+  customerId: string,
+  customer: InvoiceCustomer | undefined,
+  saved: Pick<SalesInvoice, 'customer' | 'vat_collector'> | undefined,
+): VATCollector {
+  return (
+    customer?.vat_collector ?? (saved?.customer.id === customerId ? saved.vat_collector : 'NONE')
+  );
+}
+
+/** What PPN dipungut Pelanggan is filled with until the User chooses. */
+export function filledVatCollected(
+  collector: VATCollector,
+  figures: { subtotal: string; total: string; totalPpn: string },
+): boolean {
+  return isPositive(figures.totalPpn) && isOverCollectorLimit(collector, figures);
+}
+
 export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
   // A Draf whose stored choice differs from the fill-in was chosen by the User.
-  const filled =
-    isPositive(invoice.total_ppn) && isOverCollectorLimit(invoice.vat_collector, invoice);
+  const filled = filledVatCollected(invoice.vat_collector, {
+    ...invoice,
+    totalPpn: invoice.total_ppn,
+  });
   return {
     customer_id: invoice.customer.id,
     invoice_date: invoice.invoice_date,
@@ -167,7 +192,10 @@ export function salesInvoiceInput(
     // The server keeps it false on an invoice without PPN.
     ppn_collected_by_customer:
       values.ppn_collected_by_customer ??
-      isOverCollectorLimit(customer?.vat_collector, draftFigures(values.lines, options)),
+      filledVatCollected(
+        invoiceVatCollector(values.customer_id, customer, saved),
+        draftFigures(values.lines, options),
+      ),
     // The schema holds both of what the due date is worked out from, so it is always known here.
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),

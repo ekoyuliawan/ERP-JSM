@@ -48,7 +48,7 @@ import {
   sumAmounts,
 } from '../lib/money';
 import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
-import { fakturPajakCode, isOverCollectorLimit, vatCollectorLimits } from '../lib/vatCollector';
+import { fakturPajakCode, vatCollectorLimits } from '../lib/vatCollector';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -58,6 +58,8 @@ import {
   newSalesInvoiceValues,
   salesInvoiceCopy,
   salesInvoiceFields,
+  filledVatCollected,
+  invoiceVatCollector,
   salesInvoiceInput,
   salesInvoiceSchema,
   salesInvoiceValues,
@@ -297,12 +299,9 @@ function usePreview(
   const totals = documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
   // What the deposits already carried was withheld when the Customer paid them.
   const estimate = subtractAmounts(totals.estimatedPph23, deducted.pph23);
-  // A Draf of a Pelanggan no longer offered keeps what the invoice was read with.
-  const collector =
-    catalog.customers.get(customerId)?.vat_collector ??
-    (saved?.customer.id === customerId ? saved.vat_collector : 'NONE');
+  const collector = invoiceVatCollector(customerId, catalog.customers.get(customerId), saved);
   const hasPpn = isPositive(totals.totalPpn);
-  const filled = hasPpn && isOverCollectorLimit(collector, totals);
+  const filled = filledVatCollected(collector, totals);
   const collected = hasPpn && (choice ?? filled);
   const ppnCollected = collected ? subtractAmounts(totals.totalPpn, deducted.ppn) : '0';
   return {
