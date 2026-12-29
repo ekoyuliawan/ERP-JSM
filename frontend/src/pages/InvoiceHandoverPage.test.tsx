@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 import type { InvoiceHandover } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { chooseAction } from '../test/cycle';
 import { typeDate } from '../test/date';
 import {
   awaitingHandover,
@@ -145,8 +146,7 @@ describe('Rincian Tanda Terima Faktur', () => {
     );
     await open();
 
-    await user.click(screen.getByRole('button', { name: text.moreActions }));
-    await user.click(await screen.findByRole('menuitem', { name: text.cancel }));
+    await chooseAction(user, text.cancel);
     const dialog = await screen.findByRole('dialog');
     const reason = within(dialog).getByRole('textbox', { name: text.cancelReasonLabel });
     // The dialog takes the focus to its first input a moment after it opens.
