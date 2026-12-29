@@ -17,6 +17,18 @@ SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
                     AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
              ORDER BY p.document_date
              LIMIT 1)::date[] AS received_dates,
+       -- The date and void date of the Penerimaan that first put a POSTED Uang Muka Pelanggan in a Masa,
+       -- if it was voided after that month ended and no other receipt of the month holds it there.
+       ARRAY(SELECT unnest(ARRAY[f.document_date, f.void_date])
+             FROM (SELECT p.status, p.document_date, p.void_date
+                   FROM sls_customer_payment_allocations a
+                   JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+                   WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND a.sales_invoice_id = i.id
+                     AND (p.status = 'POSTED' OR (p.status = 'VOIDED'
+                          AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
+                   ORDER BY date_trunc('month', p.document_date::timestamp), p.status = 'VOIDED', p.void_date DESC, p.document_date
+                   LIMIT 1) f
+             WHERE f.status = 'VOIDED')::date[] AS voided_receipt,
        -- Less what the deducted Uang Muka Pelanggan already reported.
        (COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l
                   WHERE l.sales_invoice_id = i.id AND l.ppn_amount <> 0), 0)
@@ -34,7 +46,7 @@ WHERE i.status IN ('POSTED', 'VOIDED') AND i.total_ppn <> 0
 UNION ALL
 SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, COALESCE(n.buyer_note_date, n.document_date),
        i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, n.void_date,
-       '{}'::date[],
+       '{}'::date[], '{}'::date[],
        COALESCE((SELECT sum(l.dpp_amount) FROM sls_credit_note_lines l
                  WHERE l.credit_note_id = n.id AND l.ppn_amount <> 0), 0)::numeric,
        n.total_ppn

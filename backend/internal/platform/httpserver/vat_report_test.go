@@ -24,6 +24,7 @@ type vatRow struct {
 	PPN              string  `json:"ppn"`
 	LateCredit       bool    `json:"late_credit"`
 	VoidDate         *string `json:"void_date"`
+	ReceiptVoided    bool    `json:"receipt_voided"`
 }
 
 type vatSection struct {
@@ -311,6 +312,113 @@ func TestVATReportLeavesOutVoidedDocumentsAndListsThoseVoidedAfterTheMasa(t *tes
 	}
 }
 
+// The Penerimaan that put an unfaktured Uang Muka Pelanggan in a Masa, voided after it ended (#507).
+func TestVATReportListsTheUncountedUangMukaWhoseFirstReceiptWasVoidedAfterTheMasa(t *testing.T) {
+	// scenario posts a Uang Muka of 10 Maret and a receipt for it on 12 Maret, voided on voidDate.
+	scenario := func(t *testing.T, voidDate string) (world, cashAccount, customerDeposit) {
+		w := newWorld(t)
+		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", "12000000", &w.ppn))
+		receipt := w.postedReceipt(t, bank, "2026-03-12", "1000000", depositReceipt(deposit, "1000000"))
+		customerPayments.mustVoid(t, w.srv.URL, w.admin, receipt.ID, receipt.Version, voidDate, "Salah rekening")
+		return w, bank, deposit
+	}
+	listed := func(t *testing.T, w world, period string, want ...string) {
+		t.Helper()
+		got := w.vatReportOf(t, period).VoidedLater
+		if want == nil {
+			want = []string{}
+		}
+		if lines := voidedLines(got); !slices.Equal(lines, want) {
+			t.Errorf("%s voided later = %q, want %q", period, lines, want)
+		}
+		for _, r := range got {
+			if !r.ReceiptVoided {
+				t.Errorf("%s voided later %s: receipt_voided = false", period, r.DocumentNumber)
+			}
+		}
+	}
+	row := func(d customerDeposit) string { return *d.Number + " 11000000 1320000" }
+	gone := func(d customerDeposit) string { return *d.Number + " 1320000 2026-04-05" }
+
+	t.Run("recorded again in April", func(t *testing.T) {
+		w, bank, deposit := scenario(t, "2026-04-05")
+		w.postedReceipt(t, bank, "2026-04-05", "1000000", depositReceipt(deposit, "1000000"))
+
+		march, april := w.vatReportOf(t, "2026-03"), w.vatReportOf(t, "2026-04")
+		wantSection(t, "march output", march.Output, "0", "0")
+		wantSection(t, "march not received", march.OutputNotReceived, "0", "0")
+		wantSection(t, "april output", april.Output, "11000000", "1320000", row(deposit))
+		listed(t, w, "2026-03", gone(deposit))
+		listed(t, w, "2026-04")
+
+		book := mustExport(t, w.srv.URL, w.admin, "vat/export?period=2026-03")
+		var text []string
+		for _, r := range book.rows(t) {
+			text = append(text, strings.TrimRight(strings.Join(r, "|"), "|"))
+		}
+		want := "|Faktur Pajak belum dicatat|" + *deposit.Number + "|10-03-2026|" + w.sinar.Name + "|" + apptest.CustomerNPWP +
+			"|11,000,000.00|1,320,000.00|Penerimaan dibatalkan 5 April 2026"
+		if !slices.Contains(text, want) {
+			t.Errorf("export lacks row %q in\n%s", want, strings.Join(text, "\n"))
+		}
+	})
+	t.Run("never received again: listed once, not also as not received", func(t *testing.T) {
+		w, _, deposit := scenario(t, "2026-04-05")
+
+		wantSection(t, "march not received", w.vatReportOf(t, "2026-03").OutputNotReceived, "0", "0")
+		listed(t, w, "2026-03", gone(deposit))
+	})
+	t.Run("voided within its month", func(t *testing.T) {
+		w, _, _ := scenario(t, "2026-03-31")
+
+		listed(t, w, "2026-03")
+	})
+	t.Run("another receipt still counts it in March", func(t *testing.T) {
+		w, bank, deposit := scenario(t, "2026-04-05")
+		w.postedReceipt(t, bank, "2026-03-25", "1000000", depositReceipt(deposit, "1000000"))
+
+		wantSection(t, "march output", w.vatReportOf(t, "2026-03").Output, "11000000", "1320000", row(deposit))
+		listed(t, w, "2026-03")
+	})
+	t.Run("an earlier receipt counts it in February", func(t *testing.T) {
+		w := newWorld(t)
+		bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+		deposit := w.postedCustomerDeposit(t, w.customerDepositBody("2026-02-10", "12000000", &w.ppn))
+		w.postedReceipt(t, bank, "2026-02-12", "1000000", depositReceipt(deposit, "1000000"))
+		mistake := w.postedReceipt(t, bank, "2026-03-12", "1000000", depositReceipt(deposit, "1000000"))
+		customerPayments.mustVoid(t, w.srv.URL, w.admin, mistake.ID, mistake.Version, "2026-04-05", "Salah rekening")
+
+		listed(t, w, "2026-02")
+		listed(t, w, "2026-03")
+	})
+	for name, c := range map[string]struct {
+		date           string
+		listedInMarch  bool
+		februaryOutput bool
+	}{
+		"a Faktur Pajak of March":    {date: "2026-03-12"},
+		"a Faktur Pajak of February": {date: "2026-02-27", februaryOutput: true},
+		"a Faktur Pajak of April":    {date: "2026-04-05", listedInMarch: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w, _, deposit := scenario(t, "2026-04-05")
+			if res := recordDepositTaxInvoice(t, w, w.admin, deposit.ID, taxInvoiceNumber, c.date); res.status != http.StatusOK {
+				t.Fatalf("record: status %d body %s", res.status, res.body)
+			}
+
+			if c.listedInMarch {
+				listed(t, w, "2026-03", gone(deposit))
+			} else {
+				listed(t, w, "2026-03")
+			}
+			if c.februaryOutput {
+				listed(t, w, "2026-02")
+			}
+		})
+	}
+}
+
 func TestVATReportOfAMasaWithNothingAndItsRefusals(t *testing.T) {
 	w := newWorld(t)
 	empty := w.vatReportOf(t, "2026-07")
@@ -373,7 +481,7 @@ func TestVATReportExportCarriesTheFiguresOfTheScreen(t *testing.T) {
 		"Jumlah PPN Masukan||||||11,000,000.00|1,320,000.00",
 		"Kurang bayar|||||||660,000.00",
 		"Dibatalkan sesudah masa ini",
-		"Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan.",
+		"Dokumen berikut, atau penerimaan uang mukanya, di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan.",
 		"15-10-2025|" + fakturNumber(3) + "|" + *gone.Number + "|13-03-2026|" + v.Name + "|" + *v.NPWP + "|11,000,000.00|1,320,000.00|Dibatalkan 6 April 2026, dikreditkan lewat 3 masa",
 		"Pembanding buku besar",
 		"PPN Keluaran — " + out.Code + " " + out.Name,

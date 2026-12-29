@@ -6123,7 +6123,10 @@ type VATRow struct {
 	PartyNpwp  *string `json:"party_npwp"`
 
 	// Ppn Positif, juga bagi Nota Kredit
-	Ppn            Decimal4            `json:"ppn"`
+	Ppn Decimal4 `json:"ppn"`
+
+	// ReceiptVoided `void_date` adalah tanggal void Penerimaan Pelanggan pertama sebuah Uang Muka Pelanggan yang masih `POSTED`, bukan void dokumennya
+	ReceiptVoided  bool                `json:"receipt_voided"`
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date"`
 
 	// TaxInvoiceNumber Nomor Faktur Pajak; bagi Nota Kredit milik fakturnya; null bila belum dicatat
