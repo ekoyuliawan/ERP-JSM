@@ -150,6 +150,8 @@ export function LastPriceOffer({
   return (
     <div role="group" aria-label={text.offer(no)} className={styles.offer}>
       <Button
+        // As low as it gets: over the first line the offer has only the column names' height.
+        size="small"
         // The focus stays in the cell, which is what shows the offer: Safari gives a button none.
         onMouseDown={(event) => {
           event.preventDefault();
