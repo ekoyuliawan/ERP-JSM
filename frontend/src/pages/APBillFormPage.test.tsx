@@ -647,7 +647,7 @@ describe('Form Tagihan Vendor yang dibuka untuk satu Vendor', () => {
   it('mengabaikan Vendor yang tidak ditawarkan form', async () => {
     await openFor('0190f1d2-0000-7000-8000-00000000dead');
 
-    expect(chosenIn(text.vendorLabel)).not.toHaveTextContent(shared.unknownChoice);
+    expect(chosenIn(text.vendorLabel)).not.toHaveTextContent(messages.unknownChoice);
     expect(dateInput(text.dueDateLabel)).toHaveValue('');
   });
 });
