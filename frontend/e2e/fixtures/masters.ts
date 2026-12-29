@@ -87,10 +87,38 @@ export const short = lists((index, name) => ({
   name,
 }));
 // A code and a name with no space to turn at, on every row.
-export const worst = lists((index) => ({
+const bad = lists((index) => ({
   code: `${unbroken.slice(0, 40)}${String(index)}`,
   name: unbroken,
 }));
+// What a page of a Pelanggan or a Vendor also shows, each at the most it takes.
+const by = { ...user, name: unbroken };
+const longest = { created_by: by, updated_by: by };
+const address = `${unbroken} `.repeat(5).slice(0, 500);
+export const worst = {
+  ...bad,
+  customers: {
+    ...bad.customers,
+    items: bad.customers.items.map((each) => ({
+      ...each,
+      ...longest,
+      billing_address: address,
+      nitku: '0012345678901000000000',
+    })),
+  },
+  vendors: {
+    ...bad.vendors,
+    items: bad.vendors.items.map((each) => ({
+      ...each,
+      ...longest,
+      address,
+      nitku: '0012345678901000000000',
+      bank_name: unbroken,
+      bank_account_number: '9'.repeat(30),
+      bank_account_holder: unbroken,
+    })),
+  },
+};
 // A Termin pembayaran is named by its name alone.
 export const worstTerms = lists((index) => ({
   code: unbroken.slice(index),

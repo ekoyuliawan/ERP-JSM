@@ -9,6 +9,7 @@ import {
   clippedText,
   onScreen,
   openAt,
+  open,
   pageOverflow,
   busy,
   widths,
@@ -245,6 +246,17 @@ test.describe('master', () => {
       });
     }
 
+    test(`izin Role utuh dengan nama terpanjang pada ${String(width)}px`, async ({ page }) => {
+      await openMaster(page, `/settings/roles/${roleData.sales.id}`, width, {
+        '/api/v1/me': roleData.manager,
+        [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+      });
+      await expect(
+        page.getByRole('button', { name: messages.roles.save, exact: true }),
+      ).toBeInViewport();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
     for (const { path, text } of dialogs) {
       test(`dialog tambah ${text.title} lolos axe dan berfokus di isian pertama pada ${String(width)}px`, async ({
         page,
@@ -347,6 +359,39 @@ test.describe('master', () => {
 });
 
 // The four pages with an arrangement of their own (#285), on the shared page components.
+// A window of 1440 × 900 at a zoom of 200%.
+test.describe('master pada zoom 200%', () => {
+  const { answers, worst } = masterData;
+  const pages = [
+    {
+      path: `/sales/customers/${worst.customers.items[0]?.id ?? ''}`,
+      submit: messages.customers.submit,
+      instead: answers(worst),
+    },
+    {
+      path: `/purchasing/vendors/${worst.vendors.items[0]?.id ?? ''}`,
+      submit: messages.vendors.submit,
+      instead: answers(worst),
+    },
+    {
+      path: `/settings/roles/${roleData.sales.id}`,
+      submit: messages.roles.save,
+      instead: {
+        '/api/v1/me': roleData.manager,
+        [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+      },
+    },
+  ];
+  for (const { path, submit, instead } of pages) {
+    test(`Simpan ${path.split('/')[2] ?? ''} tetap terjangkau`, async ({ page }) => {
+      await page.setViewportSize({ width: 720, height: 450 });
+      await open(page, path, instead);
+      await expect(page.getByRole('button', { name: submit })).toBeInViewport();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 test.describe('halaman berpola sendiri', () => {
   const { instead, pages } = ownPages;
   const openPage = async (page: Page, path: string, shown: string, width: number) => {
