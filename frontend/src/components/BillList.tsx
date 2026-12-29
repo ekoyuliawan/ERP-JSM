@@ -17,7 +17,7 @@ import {
 } from './documentColumns';
 
 interface BillList {
-  document: SourceDocumentAdapter<unknown>;
+  document: SourceDocumentAdapter<{ version: number }>;
   text: typeof messages.apBills | typeof messages.vendorDeposits;
   idPrefix: string;
   fetchList: (search: APBillSearch) => Promise<APBillPage>;

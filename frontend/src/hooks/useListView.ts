@@ -26,7 +26,12 @@ export interface ListViewControl {
  * Which columns of a list are on the screen and how close its rows stand. What the User chose is
  * kept in the browser for `list`, and wins over what the width of the window leaves out.
  */
-export function useListView(list: string, columns: readonly ViewedColumn[]): ListViewControl {
+export function useListView(
+  list: string,
+  columns: readonly ViewedColumn[],
+  /** The width of what stands in the table besides them, such as the checkboxes. */
+  beside = 0,
+): ListViewControl {
   const [view, setView] = useState(() => readListView(list));
   const change = (next: ListView) => {
     setView(next);
@@ -43,7 +48,7 @@ export function useListView(list: string, columns: readonly ViewedColumn[]): Lis
         : [{ key, width, yields }],
     )
     .sort((a, b) => a.yields - b.yields);
-  const needed = wanted.reduce((sum, { width }) => sum + width, besideList);
+  const needed = wanted.reduce((sum, { width }) => sum + width, besideList + beside);
   const queries = yielding.map((_, index) => {
     const gone = yielding.slice(0, index).reduce((sum, { width }) => sum + width, 0);
     // On screen only: a print has room of its own.

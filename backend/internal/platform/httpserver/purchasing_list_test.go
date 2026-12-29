@@ -50,7 +50,9 @@ func (w world) listOf(t *testing.T, path documentClient, query string) purchasin
 	if res.status != http.StatusOK {
 		t.Fatalf("list %s%s: status %d, want 200; body %s", path, query, res.status, res.body)
 	}
-	return decodeInto[purchasingPage](t, res)
+	page := decodeInto[purchasingPage](t, res)
+	wantExport(t, w.srv.URL, w.admin, string(path), query, page.codes(), page.Summary)
+	return page
 }
 
 func (w world) searchOf(t *testing.T, path documentClient, word, more string) string {

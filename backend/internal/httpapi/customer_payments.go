@@ -72,11 +72,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CustomerPayments(ctx, sales.CustomerPaymentFilter{
-		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, CashAccountID: params.CashAccountId,
-		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.sales.CustomerPayments(ctx, customerPaymentFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -272,5 +268,14 @@ func toCustomerPayment(d sales.CustomerPayment) gen.CustomerPayment {
 		Overpayment:  d.Overpayment,
 		Version:      int(d.Version),
 		Trail:        toDocumentTrail(d.Trail),
+	}
+}
+
+// customerPaymentFilter is what the list and its export keep.
+func customerPaymentFilter(p gen.ListCustomerPaymentsParams) sales.CustomerPaymentFilter {
+	return sales.CustomerPaymentFilter{
+		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, CashAccountID: p.CashAccountId,
+		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

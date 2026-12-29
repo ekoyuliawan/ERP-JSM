@@ -222,6 +222,75 @@ test.describe('daftar dokumen', () => {
     });
   }
 
+  // Pilih banyak (#536): the bar over the rows stands where the queues did.
+  const selectionBar = (page: Page) => page.getByRole('region', { name: text.selectionActions });
+  const selectPage = (page: Page) => page.getByRole('checkbox', { name: text.selectPage });
+
+  for (const width of [1024, 1200, 1440]) {
+    test(`bilah pilihan utuh, terbaca, dan tidak menggeser tabel pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openWorst(page, '/sales/invoices', width, 800);
+      const before = await box(head(page));
+
+      await selectPage(page).check();
+
+      expect(await box(head(page))).toEqual(before);
+      const bar = selectionBar(page);
+      const actions = await bar.getByRole('button').or(bar.getByRole('link')).all();
+      expect(actions.length).toBeGreaterThanOrEqual(2);
+      for (const action of actions) {
+        await onScreen(action);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+  }
+
+  test('Spasi memilih baris berfokus tanpa menggulir, dan panah tetap jalan sesudah klik', async ({
+    page,
+  }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    const rows = page.locator('tbody tr[data-row-key]');
+    await intoTable(page);
+    await page.keyboard.press(' ');
+    await expect(rows.first().getByRole('checkbox')).toBeChecked();
+    expect(await page.locator(workScrollerSelector).evaluate((box) => box.scrollTop)).toBe(0);
+
+    await rows.nth(2).getByRole('checkbox').click();
+    await page.keyboard.press('ArrowDown');
+    await expect(rows.nth(3).getByRole('link')).toBeFocused();
+  });
+
+  test('sebab gagal yang panjang tidak mendorong baris keluar layar', async ({ page }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    await page.route('**/api/v1/sales-invoices/*', (route) =>
+      route.fulfill({ json: { version: 1 } }),
+    );
+    await page.route('**/api/v1/sales-invoices/*/submit', (route) =>
+      route.fulfill({
+        status: 422,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [{ field: 'lines.0.cost_center_id', message: unbroken }],
+        }),
+      }),
+    );
+    await selectPage(page).check();
+    await selectionBar(page)
+      .getByRole('button', { name: /^Ajukan / })
+      .click();
+
+    const links = page.getByRole('link', { name: /^Lihat DRAFT/ });
+    await expect(links.first()).toBeVisible();
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    await onScreen(pages(page));
+    await onScreen(page.locator('tbody a').first());
+  });
+
   for (const width of [1024, 1200, 1280, 1440]) {
     test(`halaman tidak bergulir ke samping, dan tombolnya utuh, pada ${String(width)}px`, async ({
       page,
@@ -337,7 +406,8 @@ test.describe('daftar dokumen', () => {
     expect((await box(row)).height).toBeLessThanOrEqual(31);
     const whole = page.getByRole('tooltip').filter({ hasText: unbroken }).last();
 
-    await row.getByRole('cell').nth(1).hover();
+    // After the checkbox and the Kode: the party.
+    await row.getByRole('cell').nth(2).hover();
     await expect(whole).toBeVisible();
     await onScreen(whole);
     await page.mouse.move(0, 0);
@@ -377,7 +447,7 @@ test.describe('daftar dokumen', () => {
       const row = page.locator('tbody tr[data-row-key]').first();
       expect(Math.abs((await box(row)).height - 36)).toBeLessThanOrEqual(1);
 
-      for (const width of [1440, 1200, 1024]) {
+      for (const width of [1440, 1280, 1200, 1024]) {
         await page.setViewportSize({ width, height: 900 });
         // Only words of the User's own may end in an ellipsis (CutText).
         const cut = await page
@@ -484,7 +554,7 @@ test.describe('daftar dokumen', () => {
       .getByRole('cell', { name: 'DRAFT-0002' })
       .locator('..')
       .getByRole('cell')
-      .nth(1);
+      .nth(2);
     const filters = page.getByRole('button', { name: text.filter, exact: true });
 
     await filters.click();

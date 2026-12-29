@@ -28,6 +28,12 @@ func mustExport(t *testing.T, baseURL string, cookie *http.Cookie, path string) 
 	if res.status != http.StatusOK {
 		t.Fatalf("export %s: status %d body %s, want 200", path, res.status, res.body)
 	}
+	return openWorkbook(t, path, res)
+}
+
+// openWorkbook reads the file of an export answer, failing unless it is an xlsx attachment.
+func openWorkbook(t *testing.T, path string, res response) workbook {
+	t.Helper()
 	if got := res.header.Get("Content-Type"); got != xlsxType {
 		t.Errorf("export %s: Content-Type %q, want %q", path, got, xlsxType)
 	}

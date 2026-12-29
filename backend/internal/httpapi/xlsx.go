@@ -56,12 +56,15 @@ type reportHeader struct {
 	// period is the range or the date, in words.
 	period     string
 	costCenter *core.CostCenterRef
-	printedAt  time.Time
-	printedBy  string
+	// filters say what a list was narrowed to, a line each.
+	filters   []string
+	printedAt time.Time
+	printedBy string
 }
 
 func (h reportHeader) lines() []string {
 	lines := []string{h.company.LegalName, "NPWP " + h.company.NPWP, h.title, h.period, currencyNote(h.company.BaseCurrencyCode)}
+	lines = append(lines, h.filters...)
 	if h.costCenter != nil {
 		lines = append(lines, "Pusat Biaya "+h.costCenter.Code+" "+h.costCenter.Name)
 	}

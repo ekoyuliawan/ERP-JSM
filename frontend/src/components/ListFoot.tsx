@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 
 import { useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import { messages } from '../lib/messages';
-import { listShortcuts } from '../lib/shortcuts';
+import { listShortcuts, selectingListShortcuts } from '../lib/shortcuts';
 import { KeyHints } from './KeyHints';
 import styles from './ListFoot.module.css';
 
@@ -18,6 +18,8 @@ interface ListFootProps {
   totals?: ListTotals | undefined;
   /** False where no row can be opened, so the keys that move among them say nothing. */
   keys?: boolean;
+  /** The width of the column of checkboxes before the Kode, in a list whose rows can be chosen. */
+  checkWidth?: number | undefined;
 }
 
 export interface ListTotals {
@@ -45,8 +47,10 @@ export function ListFoot({
   onPage,
   totals,
   keys = true,
+  checkWidth,
 }: ListFootProps) {
-  useScreenShortcuts(keys ? listShortcuts.list : undefined);
+  const shortcuts = checkWidth === undefined ? listShortcuts : selectingListShortcuts;
+  useScreenShortcuts(keys ? shortcuts.list : undefined);
   const first = (page - 1) * pageSize + 1;
   const rows = messages.documentList.rowsOf(first, Math.min(page * pageSize, total));
   return (
@@ -58,10 +62,18 @@ export function ListFoot({
         <>
           {/* Ends where the next column's words begin. */}
           <div
-            className={styles.heading}
-            style={{
-              width: `calc(${String(totals.codeWidth + totals.cellPadding)}px - var(--ant-page-padding) - var(--ant-margin-lg))`,
-            }}
+            className={`${styles.heading ?? ''} ${checkWidth === undefined ? '' : (styles.pastChecks ?? '')}`}
+            style={
+              checkWidth === undefined
+                ? {
+                    width: `calc(${String(totals.codeWidth + totals.cellPadding)}px - var(--ant-page-padding) - var(--ant-margin-lg))`,
+                  }
+                : {
+                    // "Total" stands under the Kode, past the checkboxes.
+                    marginInlineStart: `calc(${String(checkWidth + totals.cellPadding)}px - var(--ant-page-padding))`,
+                    width: `calc(${String(totals.codeWidth)}px - var(--ant-margin-lg))`,
+                  }
+            }
           >
             {messages.documentList.totals}
           </div>
@@ -88,7 +100,7 @@ export function ListFoot({
       />
       {keys && (
         <div className={styles.hints}>
-          <KeyHints hints={listShortcuts.hints} />
+          <KeyHints hints={shortcuts.hints} />
         </div>
       )}
       {totals !== undefined && (

@@ -21,11 +21,7 @@ func (s *Server) ListCashTransfers(ctx context.Context, r gen.ListCashTransfersR
 	if err != nil {
 		return gen.ListCashTransfers200JSONResponse{}, err
 	}
-	filter := finance.CashTransferFilter{
-		Status: documentStatusOf(r.Params.Status), CashAccountID: r.Params.CashAccountId,
-		DateFrom: dateOf(r.Params.DateFrom), DateTo: dateOf(r.Params.DateTo),
-		Search: textOf(r.Params.Search), Queue: documentQueueOf(r.Params.Queue), Sort: textOf(r.Params.Sort),
-	}
+	filter := cashTransferFilter(r.Params)
 	page, err := s.finance.CashTransfers().List(ctx, filter, window)
 	if err != nil {
 		return gen.ListCashTransfers200JSONResponse{}, err
@@ -196,5 +192,14 @@ func toCashTransferSummary(d finance.CashTransferSummary) gen.CashTransferSummar
 		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		SourceCashAccount: toCashMovementCashAccount(d.SourceCashAccount), DestinationCashAccount: toCashMovementCashAccount(d.DestinationCashAccount),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), Amount: d.Amount,
+	}
+}
+
+// cashTransferFilter is what the list and its export keep.
+func cashTransferFilter(p gen.ListCashTransfersParams) finance.CashTransferFilter {
+	return finance.CashTransferFilter{
+		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId,
+		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

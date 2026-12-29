@@ -2054,6 +2054,74 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-deposits/export:
+    get:
+      operationId: exportCustomerDeposits
+      summary: Daftar Uang Muka Pelanggan sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: customer_deposit.read
+      parameters:
+        - name: customer_id
+          in: query
+          description: Hanya Uang Muka Pelanggan Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Uang Muka Pelanggan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: invoice_date_from
+          in: query
+          description: Tanggal paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: invoice_date_to
+          in: query
+          description: Tanggal paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customer-deposits/form-options:
     get:
       operationId: getCustomerDepositFormOptions
@@ -2427,6 +2495,74 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/SalesInvoice"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/sales-invoices/export:
+    get:
+      operationId: exportSalesInvoices
+      summary: Daftar Faktur Penjualan sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: sales_invoice.read
+      parameters:
+        - name: customer_id
+          in: query
+          description: Hanya Faktur Penjualan Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: invoice_date_from
+          in: query
+          description: Tanggal faktur paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: invoice_date_to
+          in: query
+          description: Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -2868,6 +3004,74 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/ap-bills/export:
+    get:
+      operationId: exportAPBills
+      summary: Daftar Tagihan Vendor sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: ap_bill.read
+      parameters:
+        - name: vendor_id
+          in: query
+          description: Hanya Tagihan Vendor Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: posting_date_from
+          in: query
+          description: Tanggal pembukuan paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: posting_date_to
+          in: query
+          description: Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/ap-bills/form-options:
     get:
       operationId: getAPBillFormOptions
@@ -3294,6 +3498,74 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-deposits/export:
+    get:
+      operationId: exportVendorDeposits
+      summary: Daftar Uang Muka Vendor sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: vendor_deposit.read
+      parameters:
+        - name: vendor_id
+          in: query
+          description: Hanya Uang Muka Vendor Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          description: Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: posting_date_from
+          in: query
+          description: Tanggal pembukuan paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: posting_date_to
+          in: query
+          description: Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+          schema:
+            type: string
+            format: date
+        - name: due_date_from
+          in: query
+          description: Jatuh tempo paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: due_date_to
+          in: query
+          description: Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/SettlementStatusFilter"
+        - name: tax_invoice_recorded
+          description: >
+            `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima;
+            `true` hanya yang sudah dicatat; semua bila tidak dikirim
+          in: query
+          schema:
+            type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/vendor-deposits/form-options:
     get:
       operationId: getVendorDepositFormOptions
@@ -3653,6 +3925,48 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-receivables/export:
+    get:
+      operationId: exportOpeningReceivables
+      summary: Daftar Saldo Awal Piutang sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: opening_receivable.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/opening-receivables/form-options:
     get:
       operationId: getOpeningReceivableFormOptions
@@ -3961,6 +4275,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/OpeningPayable"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/opening-payables/export:
+    get:
+      operationId: exportOpeningPayables
+      summary: Daftar Saldo Awal Utang sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: opening_payable.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -4292,6 +4648,60 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerPayment"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-payments/export:
+    get:
+      operationId: exportCustomerPayments
+      summary: Daftar Penerimaan Pelanggan sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: customer_payment.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya penerimaan dari Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya penerimaan ke Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -4705,6 +5115,60 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/vendor-payments/export:
+    get:
+      operationId: exportVendorPayments
+      summary: Daftar Pembayaran Vendor sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: vendor_payment.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: vendor_id
+          in: query
+          description: Hanya pembayaran ke Vendor ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya pembayaran dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/vendor-payments/form-options:
     get:
       operationId: getVendorPaymentFormOptions
@@ -5086,6 +5550,60 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/customer-refunds/export:
+    get:
+      operationId: exportCustomerRefunds
+      summary: Daftar Pengembalian Dana Pelanggan sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: customer_refund.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya pengembalian dana kepada Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: cash_account_id
+          in: query
+          description: Hanya pengembalian dana dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customer-refunds/form-options:
     get:
       operationId: getCustomerRefundFormOptions
@@ -5419,6 +5937,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CreditNote"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/credit-notes/export:
+    get:
+      operationId: exportCreditNotes
+      summary: Daftar Nota Kredit sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: credit_note.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: customer_id
+          in: query
+          description: Hanya Nota Kredit atas faktur Pelanggan ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -6133,6 +6699,54 @@ paths:
           $ref: "#/components/responses/PermissionDenied"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-disbursements/export:
+    get:
+      operationId: exportCashDisbursements
+      summary: Daftar Kas Keluar sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: cash_disbursement.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Kas Keluar berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Kas Keluar dari Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cash-disbursements/filter-options:
     get:
       operationId: getCashDisbursementFilterOptions
@@ -6460,6 +7074,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CashReceipt"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-receipts/export:
+    get:
+      operationId: exportCashReceipts
+      summary: Daftar Kas Masuk sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: cash_receipt.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Kas Masuk berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Kas Masuk ke Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -6798,6 +7460,54 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CashTransfer"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/cash-transfers/export:
+    get:
+      operationId: exportCashTransfers
+      summary: Daftar Transfer Kas/Bank sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: cash_transfer.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: cash_account_id
+          in: query
+          description: Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini
+          schema:
+            type: string
+            format: uuid
+        - name: date_from
+          in: query
+          description: Tanggal dokumen paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -7256,6 +7966,48 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ManualJournal"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+  /api/v1/manual-journals/export:
+    get:
+      operationId: exportManualJournals
+      summary: Daftar Jurnal Umum sebagai file Excel
+      description: >
+        Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau
+        hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling
+        banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+      x-required-permission: manual_journal.read
+      parameters:
+        - name: status
+          in: query
+          description: Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim
+          schema:
+            $ref: "#/components/schemas/DocumentStatus"
+        - name: date_from
+          in: query
+          description: Tanggal jurnal paling awal yang ikut (inklusif)
+          schema:
+            type: string
+            format: date
+        - name: date_to
+          in: query
+          description: Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+          schema:
+            type: string
+            format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/ExportIds"
+      responses:
+        "200":
+          $ref: "#/components/responses/ReportExport"
         "400":
           $ref: "#/components/responses/InvalidRequest"
         "401":
@@ -8087,6 +8839,20 @@ paths:
           $ref: "#/components/responses/ValidationFailed"
 components:
   parameters:
+    ExportIds:
+      name: ids
+      in: query
+      description: >
+        Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim.
+        Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+      style: form
+      explode: true
+      schema:
+        type: array
+        maxItems: 200
+        items:
+          type: string
+          format: uuid
     InvoiceHandoverId:
       name: invoiceHandoverId
       in: path
@@ -16131,12 +16897,12 @@ components:
   responses:
     ReportExport:
       description: >
-        Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya bila disaring,
-        "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat
+        Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya atau saringan
+        daftar bila disaring, "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat
         ribuan, dua desimal, negatif dalam kurung.
       headers:
         Content-Disposition:
-          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca'
+          description: '`attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca dan daftar dokumen'
           required: true
           schema:
             type: string
