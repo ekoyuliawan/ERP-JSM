@@ -24,6 +24,26 @@
   white-space: nowrap;
 }
 
+/*
+ * In a window too narrow for both, an amount turns to a line of its own, at its end. Only there: a
+ * percentage for the width of a row moves the captions of a wide one.
+ */
+@media (max-width: 575px) {
+  .totals {
+    max-width: 100%;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: 0 var(--ant-margin-xl);
+    min-width: min(var(--ant-totals-width), 100%);
+  }
+
+  .amount {
+    margin-inline-start: auto;
+  }
+}
+
 /* A Form gives every output a block of its own, which drops it below its label. */
 .row .amount {
   padding-top: 0;

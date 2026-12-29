@@ -1382,6 +1382,20 @@ async function billService(user: User, date: string) {
 }
 
 describe('Potong uang muka di Form Faktur Penjualan', () => {
+  it('menawarkan semua uang muka Pelanggan, juga lebih dari 12', async () => {
+    const many = Array.from({ length: 13 }, (_, index) => ({
+      ...unpaid,
+      id: `0190f1d2-0000-7000-8000-00000000c5${String(index).padStart(2, '0')}`,
+      number: `UMP/2026/04/${String(index + 100)}`,
+    }));
+    server.use(signedInAs(admin), serveOptions, serveDeposits(many));
+    const user = await openNew();
+    await billService(user, '10/3/2026');
+
+    await screen.findByRole('group', { name: text.depositsTitle });
+    expect(screen.getByRole('row', { name: /UMP\/2026\/04\/112/ })).toBeInTheDocument();
+  });
+
   it('memilih uang muka Pelanggan, mengubah nilainya, meringkasnya, dan mengirimnya', async () => {
     const bodies: SalesInvoiceInput[] = [];
     server.use(

@@ -4,10 +4,13 @@ import type { TableColumnsType } from 'antd';
 import { Amount } from '../components/Amount';
 import { UndeductedDeposits } from '../components/UndeductedDeposits';
 import {
-  billFigures,
-  BillRelated,
-  BillSheetHead,
+  billFacts,
+  BillSettlement,
+  BillSheetDetails,
   BillTax,
+  BillTaxInvoiceRow,
+  billVoidWarning,
+  BillWarnings,
   pph23Changed,
   ppnChanged,
   useBillActions,
@@ -52,16 +55,19 @@ export function APBillPage() {
               ? lineNumbers(bill.lines, (line) => isPositive(line.pph23_amount))
               : [],
         }),
-        figures: (bill) => billFigures(bill, text),
+        facts: (bill) => billFacts(bill, text),
         standing: (bill) =>
           bill.settlement !== undefined && <SettlementStanding status={bill.settlement.status} />,
         sheet: (bill) => <BillSheet bill={bill} />,
-        related: (bill) => (
+        warnings: (bill) => (
           <>
             <UndeductedDeposits bill={bill} />
-            <BillRelated bill={bill} text={text} />
+            <BillWarnings bill={bill} text={text} />
           </>
         ),
+        settlement: (bill) => <BillSettlement bill={bill} text={text} />,
+        related: (bill) => <BillTaxInvoiceRow bill={bill} text={text} bearsPpn={bearsPpn(bill)} />,
+        voidWarning: billVoidWarning,
         useActions: useAPBillActions,
       }}
     />
@@ -85,13 +91,6 @@ function useAPBillActions(bill: APBill): DocumentActions {
 function BillSheet({ bill }: { bill: APBill }) {
   return (
     <>
-      <BillSheetHead
-        bill={bill}
-        text={text}
-        label={apBills.label}
-        bearsPpn={bearsPpn(bill)}
-        discounted
-      />
       <SheetLines<APBillLine>
         rowKey="line_no"
         columns={lineColumns(bill.currency.minor_unit)}
@@ -121,8 +120,18 @@ function BillSheet({ bill }: { bill: APBill }) {
           />
         </>
       )}
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={bill.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={bill.notes} />}
+        details={
+          <BillSheetDetails
+            bill={bill}
+            text={text}
+            label={apBills.label}
+            discounted
+            numbered={false}
+          />
+        }
+      >
         <DocumentTotals
           minorUnit={bill.currency.minor_unit}
           rows={[

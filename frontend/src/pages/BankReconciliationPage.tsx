@@ -292,18 +292,24 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     <DocumentSheet
       title={heading}
       standing={<BankReconciliationStatusLabel status={reconciliation.status} />}
-      figures={[
+      facts={[
         {
+          money: true,
           label: text.differenceLabel,
           value: difference,
           lead: true,
           wrong: figures !== undefined && !balanced,
         },
         {
+          money: true,
           label: text.statementBalanceLabel,
           value: statementBalance === null ? '' : format(statementBalance),
         },
-        { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
+        {
+          money: true,
+          label: text.bookBalanceLabel,
+          value: format(reconciliation.book_balance),
+        },
       ]}
       actions={actions}
       notices={notices}
@@ -311,52 +317,58 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       // What is in transit is read while ticking.
       asideStays
     >
-      <label htmlFor="reconciliation-statement-balance">
-        {text.statementBalanceLabel}
-        {editable && <RequiredMark />}
-      </label>
-      <div style={{ maxWidth: token.controlHeight * 8, marginBottom: token.marginLG }}>
-        <Input
-          id="reconciliation-statement-balance"
-          inputMode="decimal"
-          required={editable}
-          style={{ textAlign: 'end' }}
-          value={balanceText}
-          readOnly={!editable}
-          status={statementBalance === null ? 'error' : ''}
-          aria-invalid={statementBalance === null}
-          aria-describedby={statementBalance === null ? 'reconciliation-balance-error' : undefined}
-          onChange={(event) => {
-            setEditedBalance(event.target.value);
-          }}
-          onBlur={() => {
-            if (editedBalance !== undefined && statementBalance !== null) {
-              setEditedBalance(format(statementBalance));
+      <div style={{ padding: token.paddingLG }}>
+        <label htmlFor="reconciliation-statement-balance">
+          {text.statementBalanceLabel}
+          {editable && <RequiredMark />}
+        </label>
+        <div style={{ maxWidth: token.controlHeight * 8, marginBottom: token.marginLG }}>
+          <Input
+            id="reconciliation-statement-balance"
+            inputMode="decimal"
+            required={editable}
+            style={{ textAlign: 'end' }}
+            value={balanceText}
+            readOnly={!editable}
+            status={statementBalance === null ? 'error' : ''}
+            aria-invalid={statementBalance === null}
+            aria-describedby={
+              statementBalance === null ? 'reconciliation-balance-error' : undefined
             }
-          }}
-        />
-        {statementBalance === null && (
-          <div
-            id="reconciliation-balance-error"
-            role="alert"
-            style={{ color: token.colorErrorText }}
-          >
-            {text.statementBalanceInvalid}
-          </div>
-        )}
+            onChange={(event) => {
+              setEditedBalance(event.target.value);
+            }}
+            onBlur={() => {
+              if (editedBalance !== undefined && statementBalance !== null) {
+                setEditedBalance(format(statementBalance));
+              }
+            }}
+          />
+          {statementBalance === null && (
+            <div
+              id="reconciliation-balance-error"
+              role="alert"
+              style={{ color: token.colorErrorText }}
+            >
+              {text.statementBalanceInvalid}
+            </div>
+          )}
+        </div>
+        <section aria-labelledby="reconciliation-lines">
+          <h2 id="reconciliation-lines" style={{ fontSize: token.fontSizeHeading5, marginTop: 0 }}>
+            {text.linesTitle}
+          </h2>
+          <SheetLines<BankReconciliationLine>
+            rowKey="id"
+            label={text.linesTitle}
+            // Ticked against a bank statement: every line is needed.
+            collapsible={false}
+            columns={columns}
+            dataSource={reconciliation.lines}
+            locale={{ emptyText: text.noLines }}
+          />
+        </section>
       </div>
-      <section aria-labelledby="reconciliation-lines">
-        <h2 id="reconciliation-lines" style={{ fontSize: token.fontSizeHeading5, marginTop: 0 }}>
-          {text.linesTitle}
-        </h2>
-        <SheetLines<BankReconciliationLine>
-          rowKey="id"
-          label={text.linesTitle}
-          columns={columns}
-          dataSource={reconciliation.lines}
-          locale={{ emptyText: text.noLines }}
-        />
-      </section>
     </DocumentSheet>
   );
 }

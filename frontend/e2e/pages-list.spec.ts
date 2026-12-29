@@ -641,7 +641,8 @@ test.describe('daftar dokumen', () => {
     await expect(status.locator('svg')).toHaveCSS('color', 'rgb(19, 113, 61)');
   });
 
-  test('status di detail juga tanpa latar', async ({ page }) => {
+  // The head of a detail draws each standing as a chip (4B, #521): neutral, only the icon in color.
+  test('status di detail berbingkai netral', async ({ page }) => {
     await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
     // The status is the one "Diposting" that carries an icon.
     const status = page
@@ -649,7 +650,8 @@ test.describe('daftar dokumen', () => {
       .getByText(messages.documentStatus.POSTED, { exact: true })
       .filter({ has: page.locator('svg') });
 
-    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(status).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(status).toHaveCSS('border-style', 'solid');
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

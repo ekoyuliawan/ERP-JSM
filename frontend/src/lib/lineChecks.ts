@@ -50,6 +50,10 @@ export function lineRow(no: number) {
 /** Brings line `no` to the middle of the window, clear of the page's head, and focuses it. */
 export function goToLine(no: number) {
   const row = document.getElementById(rowId(no));
+  // A line not yet shown is shown first, with the others (SheetLines).
+  if (row?.hidden === true) {
+    row.closest('[data-sheet-lines]')?.querySelector<HTMLElement>('[data-show-all]')?.click();
+  }
   row?.scrollIntoView({ block: 'center' });
   row?.focus({ preventScroll: true });
 }

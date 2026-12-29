@@ -1,4 +1,3 @@
-import type { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
@@ -10,7 +9,6 @@ import { SideSection } from './SideSection';
 /** One document beside a sheet. */
 export interface RelatedDocument {
   id: string;
-  icon: typeof WalletIcon;
   link: Destination;
   number: string;
   /** Under the number, e.g. its date. */
@@ -20,10 +18,9 @@ export interface RelatedDocument {
   note?: ReactNode;
 }
 
-function Entry({ icon: Icon, link, number, detail, value, note }: RelatedDocument) {
+function Entry({ link, number, detail, value, note }: RelatedDocument) {
   return (
     <li className={styles.entry}>
-      <Icon aria-hidden className={styles.icon} />
       <Link {...link} className={styles.number}>
         {number}
       </Link>
@@ -44,14 +41,16 @@ export function RelatedDocuments({
   help,
   empty,
   entries,
+  foot,
 }: {
   title: string;
   help?: string;
   empty?: string;
   entries: readonly RelatedDocument[];
+  foot?: ReactNode;
 }) {
   return (
-    <SideSection title={title}>
+    <SideSection title={title} foot={foot}>
       {help !== undefined && <p className={styles.help}>{help}</p>}
       {entries.length === 0 ? (
         <span className={styles.secondary}>{empty}</span>

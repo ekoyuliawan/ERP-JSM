@@ -123,11 +123,12 @@ describe('Void Jurnal Umum', () => {
     const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
     const salaryRow = within(reversal)
       .getByText(shared.refLabel('6101', 'Beban Gaji'))
-      .closest('li');
-    // Its Account, side, and amount, and nothing else: the salary is now on the Kredit side.
-    expect(salaryRow?.textContent).toBe(
-      `6101 — Beban Gaji${messages.journalEntry.side.CREDIT}1.500.000,50`,
-    );
+      .closest('tr');
+    // Nothing under Debit and the amount under Kredit: the salary is now on that side.
+    const [, , debit, credit] = within(
+      salaryRow ?? expect.fail('the salary has a row'),
+    ).getAllByRole('cell');
+    expect([debit?.textContent, credit?.textContent]).toEqual(['–', '1.500.000,50']);
     expect(screen.getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.void })).not.toBeInTheDocument();
     expect(await moreActions(user)).not.toContain(cycle.void);

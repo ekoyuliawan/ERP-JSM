@@ -1,9 +1,7 @@
-import type { ReactNode } from 'react';
-
 import { messages } from '../lib/messages';
-import styles from './SheetHead.module.css';
+import styles from './SheetDetails.module.css';
 
-/** One of a document's own dates, terms, and references. */
+/** One of a document's own dates, terms, and references, beside what the strip of facts says. */
 export interface SheetFact {
   label: string;
   /** Left out while the document has none. */
@@ -34,10 +32,19 @@ export function closingFacts(
   ];
 }
 
-/** The top of a document's sheet: who it is addressed to, if anyone, and beside them its facts. */
-export function SheetHead({ party, facts }: { party?: ReactNode; facts: readonly SheetFact[] }) {
+/**
+ * At the foot of a document's sheet, beside its totals: who it is addressed to, if that says more
+ * than the strip of facts, and the facts the strip leaves out.
+ */
+export function SheetDetails({
+  party,
+  facts,
+}: {
+  party?: React.ReactNode;
+  facts: readonly SheetFact[];
+}) {
   return (
-    <div className={party === undefined ? styles.factsOnly : styles.head}>
+    <>
       {party}
       <dl className={styles.facts}>
         {facts.map(
@@ -50,6 +57,6 @@ export function SheetHead({ party, facts }: { party?: ReactNode; facts: readonly
             ),
         )}
       </dl>
-    </div>
+    </>
   );
 }

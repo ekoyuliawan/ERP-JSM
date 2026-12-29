@@ -46,11 +46,11 @@ function sheet() {
       <DocumentSheet
         title="Faktur Penjualan INV/1"
         standing={<span>Diposting</span>}
-        party="PT Sinar Jaya"
-        figures={[
-          { label: 'Sisa faktur', value: '1.000', note: '45% dilunasi', lead: true },
+        party={{ label: 'Pelanggan', name: 'PT Sinar Jaya' }}
+        facts={[
+          { label: 'Sisa faktur', value: '1.000', money: true },
           undefined,
-          { label: 'Jatuh tempo', value: '10 Apr 2026' },
+          { label: 'Jatuh tempo', value: '10 Apr 2026', note: '21 hari lagi' },
         ]}
         actions={<button type="button">Cetak</button>}
         aside={<p>jejak</p>}
@@ -69,7 +69,7 @@ afterEach(() => {
 });
 
 describe('DocumentSheet', () => {
-  it('menaruh judul, status, pihak, angka kunci, dan aksi di kepala, isi di lembar, dan sisanya di samping', () => {
+  it('menaruh judul, status, pihak, fakta, dan aksi di kepala, angka paling akhir, isi di lembar, dan sisanya di samping', () => {
     render(sheet());
 
     const head = within(screen.getByRole('banner'));
@@ -77,12 +77,18 @@ describe('DocumentSheet', () => {
       head.getByRole('heading', { level: 1, name: 'Faktur Penjualan INV/1' }),
     ).toBeInTheDocument();
     expect(head.getByText('Diposting')).toBeInTheDocument();
-    expect(head.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(head.getByRole('button', { name: 'Cetak' })).toBeInTheDocument();
+    expect(head.getByRole('group', { name: 'Pelanggan' })).toHaveTextContent('PT Sinar Jaya');
     expect(head.getByRole('group', { name: 'Sisa faktur' })).toHaveTextContent('1.000');
-    expect(head.getByRole('group', { name: 'Sisa faktur' })).toHaveTextContent('45% dilunasi');
-    expect(head.getByRole('group', { name: 'Jatuh tempo' })).toHaveTextContent('10 Apr 2026');
-    expect(head.getAllByRole('group')).toHaveLength(2);
+    expect(head.getByRole('group', { name: 'Jatuh tempo' })).toHaveTextContent(
+      '10 Apr 2026 (21 hari lagi)',
+    );
+    // Money closes the strip, though the page listed it first.
+    expect(head.getAllByRole('group').map((group) => group.textContent)).toEqual([
+      'PelangganPT Sinar Jaya',
+      'Jatuh tempo10 Apr 2026 (21 hari lagi)',
+      'Sisa faktur1.000',
+    ]);
     expect(within(screen.getByRole('complementary')).getByText('jejak')).toBeInTheDocument();
     expect(head.queryByText('jejak')).not.toBeInTheDocument();
   });

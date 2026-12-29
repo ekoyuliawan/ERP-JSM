@@ -757,7 +757,11 @@ describe('Detail Jurnal Umum', () => {
     let current = submitted(manualJournalSubmitter);
     const posts: unknown[] = [];
     server.use(
-      signedInAs(manualJournalReviewer),
+      // An Akun links to the Buku Besar only for one who may open it.
+      signedInAs({
+        ...manualJournalReviewer,
+        permissions: [...manualJournalReviewer.permissions, 'journal_entry.read'],
+      }),
       http.get('/api/v1/manual-journals/{manualJournalId}', ({ response }) =>
         response(200).json(current),
       ),
@@ -783,8 +787,8 @@ describe('Detail Jurnal Umum', () => {
     expect(screen.getByText(messages.documentStatus.POSTED, statusLabel)).toBeInTheDocument();
     expect(trailStep(cycle.postedLabel)).toHaveTextContent('Pemeriksa JSM');
     const entry = screen.getByRole('region', { name: cycle.journalEntryTitle });
-    const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('li');
-    const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('li');
+    const salaryRow = within(entry).getByText(shared.refLabel('6101', 'Beban Gaji')).closest('tr');
+    const cashRow = within(entry).getByText(shared.refLabel('1101', 'Kas')).closest('tr');
     if (salaryRow === null || cashRow === null) {
       throw new Error('no journal entry lines');
     }

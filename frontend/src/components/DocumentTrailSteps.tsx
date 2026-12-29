@@ -31,14 +31,15 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
           return (
             <li key={label} className={styles.step}>
               <Icon aria-hidden className={styles.icon} />
-              <strong>{label}</strong>
-              <div className={styles.detail}>{formatDateTime(at)}</div>
-              <div className={styles.detail}>{by.name}</div>
+              <span className={styles.who}>
+                <strong>{label}</strong> <span className={styles.detail}>{by.name}</span>
+              </span>
+              <span className={styles.when}>{formatDateTime(at)}</span>
               {voiding &&
                 voidDetails.map(
                   (detail) =>
                     detail !== undefined && (
-                      <div key={detail} className={styles.detail}>
+                      <div key={detail} className={styles.why}>
                         {detail}
                       </div>
                     ),

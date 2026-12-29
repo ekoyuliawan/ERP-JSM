@@ -12,6 +12,12 @@ import {
   user,
 } from '../fixtures.ts';
 
+/** A Faktur as most are: a few lines, and its Entri Jurnal. */
+export const threeLines: Schemas['SalesInvoice'] = {
+  ...posted,
+  lines: [1, 2, 3].map((line_no) => ({ ...line, line_no })),
+};
+
 /** More lines than a window holds, for what stays on screen while they scroll. */
 export const long: Schemas['SalesInvoice'] = {
   ...posted,

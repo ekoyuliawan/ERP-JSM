@@ -1,12 +1,20 @@
 .lines {
-  margin-block: var(--ant-margin-lg) var(--ant-margin);
+  margin: 0;
+}
+
+/* The cells at the ends of a row keep the card's own room. */
+.lines :is(th, td):first-child {
+  padding-inline-start: var(--ant-padding) !important;
+}
+
+.lines :is(th, td):last-child {
+  padding-inline-end: var(--ant-padding) !important;
 }
 
 /* A title turns to a second line where its column is narrower than it: AntD sizes the columns
    with titles that may, so one held on a line would run under the next. */
 .lines .headCell {
-  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
-  border-bottom-color: var(--ant-color-border);
+  border-bottom-color: var(--ant-color-border-secondary);
 }
 
 .lines .cell {
@@ -41,10 +49,49 @@
   white-space: nowrap;
 }
 
+.more {
+  padding-inline: var(--ant-padding-xs);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
 .foot {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
-  gap: var(--ant-margin);
+  gap: var(--ant-margin) var(--ant-margin-xl);
+  padding: var(--ant-padding-sm) var(--ant-padding);
+  background: var(--ant-color-fill-quaternary);
+}
+
+.about {
+  display: flex;
+  flex: 1 1 var(--ant-party-width);
+  flex-direction: column;
+  gap: var(--ant-margin-xs);
+  min-width: 0;
+  max-width: var(--ant-about-width);
+}
+
+.totals {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  margin-inline-start: auto;
+}
+
+/* The foot has its own padding under the totals. */
+.totals > div {
+  margin-bottom: 0;
+}
+
+/* Paper has every line, whatever the screen shows. */
+@media print {
+  .lines tr[hidden] {
+    display: table-row !important;
+  }
+
+  .more {
+    display: none;
+  }
 }
