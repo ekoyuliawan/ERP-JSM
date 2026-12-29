@@ -5,6 +5,7 @@
   align-items: flex-end;
   gap: var(--ant-margin-xxs);
   margin-inline-start: auto;
+  margin-bottom: var(--ant-margin);
   max-width: 100%;
 }
 

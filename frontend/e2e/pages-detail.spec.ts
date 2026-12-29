@@ -8,7 +8,7 @@ import { messages } from '../src/lib/messages.ts';
 import { answer, clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
 import { type Schemas, me, posted, user } from './fixtures.ts';
 import { note, others, waiting } from './fixtures/documents.ts';
-import { long, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
+import { long, threeLines, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
 
 // The detail of a Source Document: its head, its sheet, and the column beside it.
 // Faktur Penjualan is the first document drawn this way.
@@ -31,6 +31,9 @@ test.describe('detail dokumen', () => {
     page.getByRole('link', { name: messages.reports.print, exact: true }),
     page.getByRole('link', { name: messages.customerPayments.createFromInvoice }),
   ];
+  /** Shows the lines past the first 12, which a long document holds back. */
+  const showAllLines = (page: Page) =>
+    page.getByRole('button', { name: messages.documentForm.showAllLines(60) }).click();
   /** Opens Aksi lain by mouse, and waits for the menu to stop moving. */
   const openMenu = async (page: Page) => {
     await page.getByRole('button', { name: cycle.moreActions }).click();
@@ -58,6 +61,7 @@ test.describe('detail dokumen', () => {
       page,
     }) => {
       await openInvoice(page, long, width);
+      await showAllLines(page);
       await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
 
       for (const part of headParts(page)) {
@@ -128,12 +132,15 @@ test.describe('detail dokumen', () => {
     const row = page
       .getByRole('row')
       .filter({ has: page.getByRole('cell', { name: '50', exact: true }) });
-    const background = () =>
-      row
+    const background = (of = row) =>
+      of
         .getByRole('cell')
         .first()
         .evaluate((cell) => getComputedStyle(cell).backgroundColor);
-    const plain = await background();
+    // Line 50 is not shown yet: the colour of a line that is.
+    const plain = await background(
+      page.getByRole('row').filter({ has: page.getByRole('cell', { name: '1', exact: true }) }),
+    );
 
     await page.getByRole('button', { name: messages.documentChecks.line(50) }).click();
 
@@ -181,6 +188,7 @@ test.describe('detail dokumen', () => {
         },
       }),
     );
+    await showAllLines(page);
     await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
 
     await page.getByRole('button', { name: cycle.post, exact: true }).click();
@@ -387,6 +395,85 @@ test.describe('detail dokumen', () => {
 
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('button', { name: cycle.moreActions })).toBeFocused();
+  });
+
+  // The acceptance of #521: a common Faktur is read without scrolling.
+  test('faktur 3 baris dengan Entri Jurnal terbaca utuh di 1440 x 900', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const path = `/api/v1/sales-invoices/${posted.id}`;
+    const instead = { ...cashier, [path]: threeLines };
+    await openAt(page, `/sales/invoices/${posted.id}`, title(page), instead);
+
+    for (const part of [
+      page.getByRole('group', { name: messages.settlement.outstandingLabel }),
+      page.getByRole('status', { name: messages.salesInvoices.totalLabel, exact: true }),
+      page.getByRole('region', { name: messages.sourceDocument('').journalEntryTitle }),
+    ]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+    }
+  });
+
+  // The head stays at the top, so a part scrolled under it must come out when it takes the focus.
+  test('tautan yang dicapai lewat Tab tidak tertutup kepala di 1280 x 600', async ({ page }) => {
+    // Long, so that there is something to scroll away under the head.
+    await openInvoice(page, long, 1280);
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await showAllLines(page);
+    const link = page.getByRole('link', { name: 'PAY/2026/03/0001' });
+    // The link under the head, as after a scroll down, and the focus on what comes before it.
+    await link.evaluate((el) => {
+      const scroller = el.closest('main');
+      if (scroller === null) {
+        return;
+      }
+      scroller.scrollTop +=
+        el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 10;
+      const stops = [...scroller.querySelectorAll<HTMLElement>('a[href], button')];
+      stops[stops.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
+    });
+
+    await page.keyboard.press('Tab');
+
+    await expect(link).toBeFocused();
+    const uncovered = await link.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    });
+    expect(uncovered).toBe(true);
+  });
+
+  // A phone's width, or a 1280px window zoomed to 400%.
+  for (const [name, invoice] of [
+    ['faktur biasa', posted],
+    ['data terburuk', worst],
+  ] as const) {
+    test(`${name} tidak menggeser halaman ke samping pada 320px`, async ({ page }) => {
+      await openInvoice(page, invoice, 320);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      // The sheet cuts what sticks out of it, so the page not shifting does not show the totals.
+      // The whole row of each total, its label with its amount.
+      const cut = await page.getByRole('status').evaluateAll((amounts) =>
+        amounts
+          .filter((amount) => {
+            const page = amount.closest('main')?.getBoundingClientRect();
+            const row = amount.parentElement?.getBoundingClientRect();
+            return page && row && (row.left < page.left || row.right > page.right);
+          })
+          .map((amount) => amount.textContent),
+      );
+      expect(cut).toEqual([]);
+    });
+  }
+
+  test('cetak memuat semua baris, juga yang belum ditampilkan', async ({ page }) => {
+    await openInvoice(page, long, 1200);
+    const last = page.getByRole('cell', { name: '60', exact: true });
+    await expect(last).toBeHidden();
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(last).toBeVisible();
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

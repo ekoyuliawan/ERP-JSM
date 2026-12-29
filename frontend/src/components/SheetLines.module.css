@@ -80,6 +80,11 @@
   margin-inline-start: auto;
 }
 
+/* The foot has its own padding under the totals. */
+.totals > div {
+  margin-bottom: 0;
+}
+
 /* Paper has every line, whatever the screen shows. */
 @media print {
   .lines tr[hidden] {
