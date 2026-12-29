@@ -212,6 +212,12 @@ export const posted: Schemas['SalesInvoice'] = {
   },
 };
 
+/** The Entri Jurnal Posting would write for `submitted`, as the server says it before. */
+export const journalPreview: Schemas['JournalPreview'] = {
+  entry_date: '2026-03-10',
+  lines: posted.trail.journal_entry?.lines ?? [],
+};
+
 /** The same Faktur before its Posting, for the confirmation that asks. */
 export const submitted: Schemas['SalesInvoice'] = {
   ...posted,

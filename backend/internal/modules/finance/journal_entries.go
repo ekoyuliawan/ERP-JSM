@@ -124,11 +124,18 @@ func (s *service) reverseJournal(ctx context.Context, tx pgx.Tx, req reverseJour
 // first), a side other than Debit or Kredit, and an amount that is not positive or has more
 // decimals than its currency. An unknown currency is left to the CURRENCY_NOT_SUPPORTED rule.
 func requestErrors(req postJournalRequest) []core.FieldError {
-	currency, currencyErr := CurrencyOf(req.CurrencyCode)
 	var fields []core.FieldError
 	if req.SourceNumber == "" {
 		fields = append(fields, core.FieldError{Field: "source_number", Message: "wajib diisi"})
 	}
+	return append(fields, lineErrors(req.JournalRequest)...)
+}
+
+// lineErrors is what requestErrors says of the lines, which a journal preview, not numbered yet,
+// is held to as well.
+func lineErrors(req JournalRequest) []core.FieldError {
+	currency, currencyErr := CurrencyOf(req.CurrencyCode)
+	var fields []core.FieldError
 	for i, l := range req.Lines {
 		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
 			fields = append(fields, core.FieldError{Field: fmt.Sprintf("lines.%d.side", i), Message: "harus DEBIT atau CREDIT"})

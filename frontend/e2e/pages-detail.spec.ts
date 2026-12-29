@@ -11,13 +11,15 @@ import {
   onScreen,
   openAt,
   pageOverflow,
+  still,
   widths,
   wcag,
   worstOf,
 } from './browser.ts';
-import { type Schemas, me, posted, user } from './fixtures.ts';
+import { type Schemas, journalPreview, me, posted, submitted, unbroken, user } from './fixtures.ts';
 import { note, others, waiting } from './fixtures/documents.ts';
 import { long, threeLines, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
+import { visits } from './visits.ts';
 
 // The detail of a Source Document: its head, its sheet, and the column beside it.
 // Faktur Penjualan is the first document drawn this way.
@@ -526,6 +528,127 @@ test.describe('detail dokumen', () => {
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openInvoice(page, posted, 1200);
     await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
+  });
+});
+
+// The examination screen: a Faktur Diajukan, the Entri Jurnal its Posting would write, and its place
+// in the queue (#531).
+test.describe('detail dokumen Diajukan', () => {
+  const cycle = messages.sourceDocument(messages.salesInvoices.title);
+  const preview = messages.journalPreview;
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const visit = visits.find((each) => each.state === 'Diajukan');
+  const usual = visit?.instead ?? {};
+  const openWaiting = async (page: Page, answers: Record<string, unknown>, width: number) => {
+    await page.setViewportSize({ width, height: 800 });
+    await openAt(page, visit?.path ?? '', title(page), answers);
+  };
+  const card = (page: Page) => page.getByRole('region', { name: preview.title }).first();
+
+  // break-ui: the bold totals of 13 digits were wider than their column.
+  for (const width of [1024, 1200, 1440]) {
+    test(`jurnal dengan data terburuk terbaca tanpa digulir ke samping pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openWaiting(page, visit?.worst ?? {}, width);
+      await expect(
+        card(page)
+          .getByRole('cell', { name: messages.journalEntry.refLabel('1201', unbroken) })
+          .first(),
+      ).toBeVisible();
+
+      expect(
+        await card(page).evaluate((el) =>
+          [...el.querySelectorAll('.ant-table-content, .ant-table-body, td')]
+            .filter((box) => box.scrollWidth > box.clientWidth + 1)
+            .map((box) => box.textContent.slice(0, 60)),
+        ),
+      ).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const width of widths) {
+    test(`Posting yang akan ditolak lolos axe dan terbaca utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await still(page);
+      await answer(page, usual);
+      // Added after the answers above, so it is the one asked first.
+      await page.route('**/journal-preview', (route) =>
+        route.fulfill({
+          status: 422,
+          json: {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'ACCOUNT_NOT_POSTABLE',
+            errors: [
+              {
+                field: 'lines.0.revenue_account_id',
+                code: 'ACCOUNT_NOT_POSTABLE',
+                message: `Akun ${unbroken} tidak bisa diposting`,
+              },
+            ],
+          },
+        }),
+      );
+      await page.goto(visit?.path ?? '');
+
+      await expect(page.getByText(preview.rejected)).toBeVisible();
+      await onScreen(page.getByRole('link', { name: preview.fixes.accounts }));
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+
+    test(`sesudah Posting dokumen berikutnya terbuka dengan pesannya pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const list = usual['/api/v1/sales-invoices'] as { items: { id: string }[] };
+      const at = list.items.findIndex(({ id }) => id === submitted.id);
+      const nextId = list.items[at + 1]?.id ?? '';
+      const asked = `/api/v1/sales-invoices/${submitted.id}`;
+      const waiting = usual[asked] as Schemas['SalesInvoice'];
+      await openWaiting(
+        page,
+        {
+          ...usual,
+          [`${asked}/post`]: { ...waiting, status: 'POSTED', number: 'INV/2026/03/0009' },
+          [`/api/v1/sales-invoices/${nextId}`]: {
+            ...waiting,
+            id: nextId,
+            draft_code: 'DRAFT-0003',
+          },
+          [`/api/v1/sales-invoices/${nextId}/journal-preview`]: journalPreview,
+        },
+        width,
+      );
+
+      await page.getByRole('button', { name: cycle.post, exact: true }).click();
+      await page.getByRole('button', { name: cycle.confirmPost }).click();
+
+      await onScreen(
+        page.getByRole('link', {
+          name: messages.documentQueue.see('faktur'),
+        }),
+      );
+      await expect(title(page)).toContainText('DRAFT-0003');
+      await expect(title(page)).toBeFocused();
+      await expect(card(page)).toBeVisible();
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  test('antrean dan tombolnya tidak menggeser halaman ke samping pada 320px', async ({ page }) => {
+    await openWaiting(page, visit?.worst ?? {}, 320);
+    await onScreen(page.getByRole('group', { name: messages.documentQueue.label }));
+    await expect(card(page)).toBeVisible();
+
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 });
 

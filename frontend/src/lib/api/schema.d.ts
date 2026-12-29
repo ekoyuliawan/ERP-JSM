@@ -1039,6 +1039,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-deposits/{customerDepositId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCustomerDepositJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-deposits/{customerDepositId}/void': {
     parameters: {
       query?: never;
@@ -1230,6 +1250,26 @@ export interface paths {
      * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang, faktur mendapat nomor resmi tanpa celah dari Document Sequence menurut tanggal fakturnya (`INV/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha sebesar Total, Kredit Akun Pendapatan per baris yang Jumlahnya > 0, dan Kredit PPN Keluaran sebesar Total PPN bila > 0. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; faktur tetap SUBMITTED dan tidak ada nomor yang terpakai.
      */
     post: operations['postSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/{salesInvoiceId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewSalesInvoiceJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1450,6 +1490,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ap-bills/{apBillId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewAPBillJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ap-bills/{apBillId}/void': {
     parameters: {
       query?: never;
@@ -1644,6 +1704,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-deposits/{vendorDepositId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewVendorDepositJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-deposits/{vendorDepositId}/void': {
     parameters: {
       query?: never;
@@ -1821,6 +1901,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-receivables/{openingReceivableId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewOpeningReceivableJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-receivables/{openingReceivableId}/void': {
     parameters: {
       query?: never;
@@ -1972,6 +2072,26 @@ export interface paths {
      * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang (nomor tagihan lama per Vendor diperiksa di bawah kunci Vendor), dokumen mendapat nomor resmi tanpa celah dari Document Sequence-nya sendiri (`SAU/{YYYY}/{SEQ:4}`, dihitung ulang tiap tahun), lalu Posting Engine menulis Entri Jurnalnya: Debit Ekuitas Saldo Awal sebesar total dan Kredit Utang Usaha per baris. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
      */
     post: operations['postOpeningPayable'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/opening-payables/{openingPayableId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewOpeningPayableJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2175,6 +2295,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-payments/{customerPaymentId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCustomerPaymentJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-payments/{customerPaymentId}/void': {
     parameters: {
       query?: never;
@@ -2369,6 +2509,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-payments/{vendorPaymentId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewVendorPaymentJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-payments/{vendorPaymentId}/void': {
     parameters: {
       query?: never;
@@ -2537,6 +2697,26 @@ export interface paths {
      * @description Dalam satu transaksi: semua pemeriksaan Ajukan diulang dengan sumber kredit Pelanggan terkunci dan Rekening Kas/Bank terkunci FOR UPDATE, sehingga dua pengembalian yang bersama melebihi Kredit Pelanggan tidak keduanya lolos; saldo Rekening Kas/Bank tidak boleh menjadi negatif kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE`); dokumen mendapat nomor resmi tanpa celah dari urutan Rekening Kas/Bank-nya (`PDP/{kode}/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); Posting Engine menulis Entri Jurnalnya: Debit Piutang Usaha dan Kredit Akun Rekening Kas/Bank; dan kredit yang dipakai dicatat per sumber, dari yang tertua. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
      */
     post: operations['postCustomerRefund'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-refunds/{customerRefundId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCustomerRefundJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2731,6 +2911,26 @@ export interface paths {
      * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai. Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan kode `CREDIT_NOTE_TAX_INCOMPLETE`. Faktur tanpa PPN tidak mensyaratkannya.
      */
     post: operations['postCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/{creditNoteId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCreditNoteJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3125,6 +3325,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-disbursements/{cashDisbursementId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCashDisbursementJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements/{cashDisbursementId}/void': {
     parameters: {
       query?: never;
@@ -3299,6 +3519,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-receipts/{cashReceiptId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCashReceiptJournal'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-receipts/{cashReceiptId}/void': {
     parameters: {
       query?: never;
@@ -3467,6 +3707,26 @@ export interface paths {
      * @description Dalam satu transaksi menjalankan ulang semua pemeriksaan Ajukan, mengunci kedua rekening, memeriksa bahwa saldo rekening asal tidak menjadi negatif pada tanggal dokumen atau sesudahnya kecuali Boleh cerukan (`CASH_BALANCE_NEGATIVE` pada `source_cash_account_id`), mengambil nomor resmi berikutnya dari urutan rekening asal (`TRF/{kode rekening asal}/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnal: Debit rekening tujuan, Debit Akun biaya bila ada, Kredit rekening asal (lihat `CashTransfer`).
      */
     post: operations['postCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/{cashTransferId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewCashTransferJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3705,6 +3965,26 @@ export interface paths {
      * @description Dalam satu transaksi: seluruh aturan Posting Engine diperiksa ulang, Jurnal Umum mendapat nomor resmi tanpa celah dari Document Sequence menurut tanggalnya (`JV/{YYYY}/{MM}/{SEQ:4}`), lalu Posting Engine menulis Entri Jurnalnya. Bila ada aturan yang dilanggar, 422 dengan kode Posting Engine; jurnal tetap SUBMITTED dan tidak ada nomor yang terpakai.
      */
     post: operations['postManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/manual-journals/{manualJournalId}/journal-preview': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
+     * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
+     */
+    get: operations['previewManualJournalJournal'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -7816,6 +8096,12 @@ export interface components {
       reverses_journal_entry_id?: string;
       lines: components['schemas']['JournalEntryLine'][];
     };
+    /** @description Entri Jurnal yang akan ditulis Posting sebuah Source Document: belum ada nomor, penulis, atau waktu. */
+    JournalPreview: {
+      /** Format: date */
+      entry_date: string;
+      lines: components['schemas']['JournalEntryLine'][];
+    };
     JournalEntryLine: {
       account: components['schemas']['AccountRef'];
       side: components['schemas']['JournalSide'];
@@ -10670,6 +10956,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewCustomerDepositJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerDepositId: components['parameters']['CustomerDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidCustomerDeposit: {
     parameters: {
       query?: never;
@@ -11063,6 +11377,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['SalesInvoice'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewSalesInvoiceJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        salesInvoiceId: components['parameters']['SalesInvoiceId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
         };
       };
       400: components['responses']['InvalidRequest'];
@@ -11508,6 +11850,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewAPBillJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        apBillId: components['parameters']['APBillId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidAPBill: {
     parameters: {
       query?: never;
@@ -11918,6 +12288,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewVendorDepositJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorDepositId: components['parameters']['VendorDepositId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidVendorDeposit: {
     parameters: {
       query?: never;
@@ -12286,6 +12684,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewOpeningReceivableJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingReceivableId: components['parameters']['OpeningReceivableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidOpeningReceivable: {
     parameters: {
       query?: never;
@@ -12613,6 +13039,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['OpeningPayable'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewOpeningPayableJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        openingPayableId: components['parameters']['OpeningPayableId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
         };
       };
       400: components['responses']['InvalidRequest'];
@@ -13018,6 +13472,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewCustomerPaymentJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerPaymentId: components['parameters']['CustomerPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidCustomerPayment: {
     parameters: {
       query?: never;
@@ -13413,6 +13895,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewVendorPaymentJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        vendorPaymentId: components['parameters']['VendorPaymentId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidVendorPayment: {
     parameters: {
       query?: never;
@@ -13770,6 +14280,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CustomerRefund'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewCustomerRefundJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        customerRefundId: components['parameters']['CustomerRefundId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
         };
       };
       400: components['responses']['InvalidRequest'];
@@ -14161,6 +14699,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CreditNote'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewCreditNoteJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        creditNoteId: components['parameters']['CreditNoteId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
         };
       };
       400: components['responses']['InvalidRequest'];
@@ -14836,6 +15402,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewCashDisbursementJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashDisbursementId: components['parameters']['CashDisbursementId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidCashDisbursement: {
     parameters: {
       query?: never;
@@ -15199,6 +15793,34 @@ export interface operations {
       422: components['responses']['PostingRejected'];
     };
   };
+  previewCashReceiptJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashReceiptId: components['parameters']['CashReceiptId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
   voidCashReceipt: {
     parameters: {
       query?: never;
@@ -15552,6 +16174,34 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['CashTransfer'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewCashTransferJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        cashTransferId: components['parameters']['CashTransferId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
         };
       };
       400: components['responses']['InvalidRequest'];
@@ -16049,6 +16699,34 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['ManualJournalConflict'];
+      422: components['responses']['PostingRejected'];
+    };
+  };
+  previewManualJournalJournal: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        manualJournalId: components['parameters']['ManualJournalId'];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Tanggal dan baris Entri Jurnal yang akan ditulis */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['JournalPreview'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      404: components['responses']['NotFound'];
+      409: components['responses']['VersionConflict'];
       422: components['responses']['PostingRejected'];
     };
   };
