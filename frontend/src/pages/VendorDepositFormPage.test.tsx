@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -197,6 +197,22 @@ describe('Form Uang Muka Vendor', () => {
     await waitFor(() => {
       expect(field(text.amountLabel)).toHaveAccessibleDescription('terlalu besar');
     });
+  });
+});
+
+describe('Form Uang Muka Vendor: bilah bawah', () => {
+  it('memuat Nominal sampai Utang ke Vendor di bilah, dengan PPh 23 bertanda minus', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await fill(user, mitra, '10000000');
+
+    const bar = within(screen.getByRole('group', { name: shared.barLabel }));
+    expect(bar.getByLabelText(text.amountLabel).textContent).toBe('10.000.000,00');
+    expect(bar.getByLabelText(text.totalDppLabel).textContent).toBe('9.166.667,00');
+    expect(bar.getByLabelText(text.ppnLabel).textContent).toBe('1.100.000,00');
+    expect(bar.getByLabelText(text.totalLabel).textContent).toBe('11.100.000,00');
+    expect(bar.getByLabelText(text.totalPph23Label).textContent).toBe('-200.000,00');
+    expect(screen.queryByText(text.previewHelp)).not.toBeInTheDocument();
   });
 });
 

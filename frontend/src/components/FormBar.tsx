@@ -5,6 +5,7 @@ import { Typography } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useSettled } from '../hooks/useSettled';
+import { useStickyFoot } from '../hooks/useStickyHead';
 import { messages } from '../lib/messages';
 import styles from './FormBar.module.css';
 
@@ -21,6 +22,8 @@ export interface FormStanding {
   isReady: boolean;
   /** Each said apart, such as "Seimbang" and "Siap diajukan". */
   said: readonly string[];
+  /** Each on a line of its own under them, such as a tax that differs from what is worked out. */
+  notes?: readonly string[] | undefined;
 }
 
 interface FormBarProps {
@@ -45,6 +48,7 @@ export function FormBar({
   hints,
   children,
 }: FormBarProps) {
+  const bar = useStickyFoot();
   // While the User puts the fields right, a lower count waits for the typing to stop.
   const counted = useSettled(errorCount > 0 ? errorCount : null, {
     firstAtOnce: true,
@@ -58,7 +62,7 @@ export function FormBar({
   const mark = counted !== null ? 'wrong' : standing?.isReady === true ? 'ready' : 'open';
   const Mark = marks[mark];
   return (
-    <div role="group" aria-label={text.barLabel} className={styles.bar}>
+    <div ref={bar} role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
         <div className={styles.start}>
           {hints}
@@ -77,6 +81,12 @@ export function FormBar({
               {count}
               {counted === null && standing.said.map((part) => <span key={part}>{part}</span>)}
             </div>
+            {counted === null &&
+              standing.notes?.map((note) => (
+                <div key={note} className={styles.note}>
+                  {note}
+                </div>
+              ))}
             <div className={styles.keys}>{hints}</div>
           </div>
         </div>

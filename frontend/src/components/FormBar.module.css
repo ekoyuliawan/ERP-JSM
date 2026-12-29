@@ -62,6 +62,16 @@
   color: var(--ant-color-text-secondary);
 }
 
+/* What stands under how the form stands takes the place of the keys that save it. */
+.note {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.note ~ .keys {
+  display: none;
+}
+
 /* On a narrower window the figures need the room; the list of shortcuts names these keys too. */
 .keys {
   display: none;
@@ -71,6 +81,10 @@
 @media (min-width: 1366px) {
   .keys {
     display: block;
+  }
+
+  .note ~ .keys {
+    display: none;
   }
 }
 

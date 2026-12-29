@@ -163,6 +163,9 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
 function sized({ short, below1240, below1366, from1680 }: WindowSize) {
   return {
+    // The lane under a line grid: a line of isian, and under it what differs from the computation,
+    // of each tax on its own line where the window is too narrow for both.
+    laneHeight: gridRowHeight(short) + (below1240 ? 2 : 1) * 26 + 8,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
     stripHeight: short ? 36 : 44,

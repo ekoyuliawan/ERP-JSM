@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Typography } from 'antd';
 import { useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
@@ -11,7 +10,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
-import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
+import { TotalFigure } from '../components/DocumentTotals';
 import { HeaderField } from '../components/HeaderFields';
 import { LineTaxFields } from '../components/LineTaxFields';
 import { TextField } from '../components/TextField';
@@ -35,7 +34,7 @@ import {
 import { documentTotals } from '../lib/lineTax';
 import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
+import { compareAmounts, formatAmount, isPositive, subtractAmounts } from '../lib/money';
 import { vendorDeposits } from '../lib/sourceDocuments';
 import {
   type VendorDepositValues,
@@ -197,29 +196,24 @@ function usePreview(
   return { ...totals, netPayable: subtractAmounts(totals.total, totals.estimatedPph23) };
 }
 
-function DepositTotals({ form, options, saved, currency }: PartProps) {
+/** The figures of the bar: what is used, and the Utang ke Vendor they come to. */
+function DepositTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
-  return (
-    <DocumentTotals
-      minorUnit={currency.minor_unit}
-      rows={[
-        { id: 'vendor-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
-        { id: 'vendor-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-        { id: 'vendor-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-        { id: 'vendor-deposit-total', label: text.totalLabel, amount: totals.total },
-        { id: 'vendor-deposit-pph23', label: text.totalPph23Label, amount: totals.estimatedPph23 },
-      ]}
-    >
-      <Typography.Text type="secondary">{text.previewHelp}</Typography.Text>
-    </DocumentTotals>
-  );
-}
-
-/** The Utang ke Vendor, in the bar; the saved document shows the server's own number. */
-function DepositNetPayable({ form, options, saved, currency }: PartProps) {
-  const totals = usePreview(form.control, options, saved, currency);
+  const used = (id: string, label: string, amount: string) =>
+    compareAmounts(amount, '0') === 0 ? [] : [{ id, label, amount }];
   return (
     <TotalFigure
+      before={[
+        { id: 'vendor-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
+        ...used('vendor-deposit-dpp', text.totalDppLabel, totals.totalDpp),
+        ...used('vendor-deposit-ppn', text.ppnLabel, totals.totalPpn),
+        { id: 'vendor-deposit-total', label: text.totalLabel, amount: totals.total },
+        ...used(
+          'vendor-deposit-pph23',
+          text.totalPph23Label,
+          subtractAmounts('0', totals.estimatedPph23),
+        ),
+      ]}
       id="vendor-deposit-net-payable"
       label={text.netPayableLabel}
       amount={totals.netPayable}
@@ -248,8 +242,7 @@ const vendorDepositForm: DocumentFormDeclaration<
   held: (deposit) => [deposit.vendor, deposit.tax_code],
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date', 'description', 'amount'],
   Header: DepositHeader,
-  framed: { Aside: DepositAside, Total: DepositNetPayable },
-  Totals: DepositTotals,
+  framed: { Aside: DepositAside, Total: DepositTotal },
 };
 
 export function NewVendorDepositPage() {
