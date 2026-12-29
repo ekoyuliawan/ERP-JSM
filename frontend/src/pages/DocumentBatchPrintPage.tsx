@@ -85,7 +85,9 @@ export function DocumentBatchPrintPage() {
           <Print id={id} />
         </div>
       ))}
-      <style>{'.printed-sheet + .printed-sheet { break-before: page; }'}</style>
+      {/* On screen one rule tells where a document ends, on paper a new sheet does. */}
+      <style>{`.printed-sheet + .printed-sheet { break-before: page; }
+        @media screen { .printed-sheet + .printed-sheet { border-block-start: 1px dashed ${token.colorBorder}; } }`}</style>
     </PrintBatchContext>
   );
 }

@@ -181,6 +181,13 @@
     inset-inline-start: 0;
     z-index: 2;
   }
+
+  /* After the checkbox of a row that can be chosen, whose column is this wide (theme.ts). */
+  .scroller .selectable tr > *:nth-child(2) {
+    position: sticky;
+    inset-inline-start: calc(var(--ant-page-padding) + var(--ant-margin-lg));
+    z-index: 2;
+  }
 }
 
 @media screen and (min-width: 1024px) {

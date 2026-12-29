@@ -5,7 +5,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColumnType } from 'antd';
 import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 'react';
 
-import { useCompactRowsTheme, useListWidths } from '../hooks/useContentTheme';
+import { useListThemes, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { RowStopContext, useRowStop, useRowStops } from '../hooks/useRowStops';
@@ -177,7 +177,7 @@ export function ListTable<Row extends { id: string }>({
   selection,
 }: ListTableProps<Row>) {
   const widths = useListWidths();
-  const compact = useCompactRowsTheme();
+  const themes = useListThemes();
   const navigate = useNavigate();
   const popupWasOpen = usePopupAtPointerDown();
   const opens = useCallback(
@@ -198,7 +198,7 @@ export function ListTable<Row extends { id: string }>({
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {
-    const shown: TableColumnsType<Row> = columns.map((column, at) => {
+    const shown: TableColumnsType<Row> = columns.map((column) => {
       const { key, title, width, align, fixed, render } = column;
       return {
         key,
@@ -206,8 +206,6 @@ export function ListTable<Row extends { id: string }>({
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
         ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
-        // The Kode stays beside the checkbox, which the table places by the width of that.
-        ...(at === 0 && selection !== undefined && { fixed: 'start' as const }),
         // A name takes what the others leave.
         ...(width !== 'name' && { width: widths[width] }),
         ...sorting(column, sort),
@@ -236,7 +234,6 @@ export function ListTable<Row extends { id: string }>({
               selection.onChange(keys.map(String));
             },
             columnWidth: widths.check,
-            fixed: true,
             // No stop of the Tab key of their own: Spasi on the row does it.
             getCheckboxProps: (row) => ({
               'aria-label': messages.documentList.select(selection.rowCode(row)),
@@ -300,7 +297,7 @@ export function ListTable<Row extends { id: string }>({
   return (
     // With no row to open, nothing inside carries the focus, so the box itself can be scrolled.
     <WorkScroller boxRef={boxRef} {...stops} {...(stop === undefined && { scrollLabel: label })}>
-      <ConfigProvider theme={rowHeight === 'compact' ? compact : {}}>
+      <ConfigProvider theme={themes[rowHeight]}>
         <RowStopContext value={stop}>{table}</RowStopContext>
       </ConfigProvider>
     </WorkScroller>

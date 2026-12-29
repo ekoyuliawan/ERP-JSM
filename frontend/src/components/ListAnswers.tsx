@@ -43,10 +43,8 @@ export function ListAnswers({
   return (
     <>
       {/* Its region is on the page from the start: one that arrives with its words is not read. */}
-      <div role="status">
-        {waiting !== undefined && (
-          <Alert type="info" showIcon role="none" className={styles.answer ?? ''} title={waiting} />
-        )}
+      <div role="status" className={styles.waiting}>
+        {waiting !== undefined && <Alert type="info" showIcon role="none" title={waiting} />}
       </div>
       {exportFailed !== undefined && (
         <Alert type="error" showIcon className={styles.answer ?? ''} title={exportFailed} />

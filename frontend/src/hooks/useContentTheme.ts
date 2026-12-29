@@ -1,9 +1,9 @@
 import {
   type WindowSize,
-  cellPaddingInlineAt,
-  compactRowsThemeAt,
   contentThemeAt,
   lineGridThemeAt,
+  listCellPaddingAt,
+  listThemesAt,
   listWidthsAt,
   windowQueries,
 } from '../theme';
@@ -38,8 +38,8 @@ export const useLineGridTheme = sizedHook(lineGridThemeAt);
 /** How wide the columns of a list are. */
 export const useListWidths = sizedHook(listWidthsAt);
 
-/** What a cell of a table keeps at its sides. */
-export const useCellPaddingInline = sizedHook(cellPaddingInlineAt);
+/** What a cell of a list keeps at its sides. */
+export const useListCellPadding = sizedHook(listCellPaddingAt);
 
-/** The theme of a list whose rows the User set closer. */
-export const useCompactRowsTheme = sizedHook(compactRowsThemeAt);
+/** The theme of a list's table, by how close the User set its rows. */
+export const useListThemes = sizedHook(listThemesAt);
