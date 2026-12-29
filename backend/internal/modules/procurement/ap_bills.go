@@ -1171,40 +1171,40 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 	if filter.Queue != nil {
 		params.Queue = string(*filter.Queue)
 	}
-	var (
-		rows    []store.ListAPBillsRow
-		summary store.SummarizeAPBillsRow
-	)
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListAPBills(ctx, store.ListAPBillsParams{
-			Kind:               params.Kind,
-			VendorID:           params.VendorID,
-			Status:             params.Status,
-			PostingDateFrom:    params.PostingDateFrom,
-			PostingDateTo:      params.PostingDateTo,
-			DueDateFrom:        params.DueDateFrom,
-			DueDateTo:          params.DueDateTo,
-			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
-			SettlementStatus:   params.SettlementStatus,
-			SearchPattern:      params.SearchPattern,
-			SearchAmount:       params.SearchAmount,
-			Queue:              params.Queue,
-			Today:              params.Today,
-			Sort:               filter.Sort,
-			PageOffset:         page.Offset(),
-			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list ap bills: %w", err)
-		}
-		if summary, err = q.SummarizeAPBills(ctx, params); err != nil {
-			return fmt.Errorf("summarize ap bills: %w", err)
-		}
-		return nil
-	})
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListAPBillsRow, error) {
+			rows, err := s.q.WithTx(tx).ListAPBills(ctx, store.ListAPBillsParams{
+				Kind:               params.Kind,
+				VendorID:           params.VendorID,
+				Status:             params.Status,
+				PostingDateFrom:    params.PostingDateFrom,
+				PostingDateTo:      params.PostingDateTo,
+				DueDateFrom:        params.DueDateFrom,
+				DueDateTo:          params.DueDateTo,
+				TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+				SettlementStatus:   params.SettlementStatus,
+				SearchPattern:      params.SearchPattern,
+				SearchAmount:       params.SearchAmount,
+				Queue:              params.Queue,
+				Today:              params.Today,
+				Sort:               filter.Sort,
+				PageOffset:         page.Offset(),
+				PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list ap bills: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeAPBillsRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeAPBills(ctx, params)
+			if err != nil {
+				return summary, fmt.Errorf("summarize ap bills: %w", err)
+			}
+			return summary, nil
+		},
+	)
 	if err != nil {
 		return APBillPage{}, fmt.Errorf("read ap bill page: %w", err)
 	}

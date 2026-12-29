@@ -513,7 +513,7 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 	); err != nil {
 		return VendorPaymentPage{}, err
 	}
-	if err := finance.CheckListOrder(filter.Queue, submittedQueueOnly, filter.Sort, paymentSortKeys...); err != nil {
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, paymentSortKeys...); err != nil {
 		return VendorPaymentPage{}, err
 	}
 	match := store.SummarizeVendorPaymentsParams{
@@ -527,27 +527,28 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var (
-		rows    []store.ListVendorPaymentsRow
-		summary store.SummarizeVendorPaymentsRow
-	)
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		if rows, err = q.ListVendorPayments(ctx, store.ListVendorPaymentsParams{
-			Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
-			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		}); err != nil {
-			return fmt.Errorf("list vendor payments: %w", err)
-		}
-		if summary, err = q.SummarizeVendorPayments(ctx, match); err != nil {
-			return fmt.Errorf("summarize vendor payments: %w", err)
-		}
-		return nil
-	})
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListVendorPaymentsRow, error) {
+			rows, err := s.q.WithTx(tx).ListVendorPayments(ctx, store.ListVendorPaymentsParams{
+				Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
+				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list vendor payments: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeVendorPaymentsRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeVendorPayments(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize vendor payments: %w", err)
+			}
+			return summary, nil
+		},
+	)
 	if err != nil {
 		return VendorPaymentPage{}, fmt.Errorf("read vendor payment page: %w", err)
 	}

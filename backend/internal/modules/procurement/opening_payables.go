@@ -87,9 +87,6 @@ type OpeningPayableFilter struct {
 
 var openingSortKeys = []string{"code", "date", "total"}
 
-// submittedQueueOnly is the queue of a list whose documents are not owed.
-var submittedQueueOnly = []finance.DocumentQueue{finance.QueueSubmitted}
-
 // OpeningPayableSummary is one row of the Opening Payable list.
 type OpeningPayableSummary struct {
 	ID           uuid.UUID
@@ -371,7 +368,7 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 	); err != nil {
 		return OpeningPayablePage{}, err
 	}
-	if err := finance.CheckListOrder(filter.Queue, submittedQueueOnly, filter.Sort, openingSortKeys...); err != nil {
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, openingSortKeys...); err != nil {
 		return OpeningPayablePage{}, err
 	}
 	match := store.SummarizeOpeningPayablesParams{
@@ -384,26 +381,27 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
 	}
-	var (
-		rows    []store.ListOpeningPayablesRow
-		summary store.SummarizeOpeningPayablesRow
-	)
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		if rows, err = q.ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
-			Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
-			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		}); err != nil {
-			return fmt.Errorf("list opening payables: %w", err)
-		}
-		if summary, err = q.SummarizeOpeningPayables(ctx, match); err != nil {
-			return fmt.Errorf("summarize opening payables: %w", err)
-		}
-		return nil
-	})
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
+			rows, err := s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
+				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list opening payables: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeOpeningPayablesRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeOpeningPayables(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize opening payables: %w", err)
+			}
+			return summary, nil
+		},
+	)
 	if err != nil {
 		return OpeningPayablePage{}, fmt.Errorf("read opening payable page: %w", err)
 	}

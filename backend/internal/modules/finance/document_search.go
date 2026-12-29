@@ -27,6 +27,9 @@ const (
 // DocumentQueues are every queue, in the order a list shows them.
 var DocumentQueues = []DocumentQueue{QueueOpen, QueueOverdue, QueueSubmitted, QueueNoTaxInvoice}
 
+// UnowedQueues are the queues of a list whose documents are not owed: Menunggu Posting alone.
+var UnowedQueues = []DocumentQueue{QueueSubmitted}
+
 // ListSummary is what a list of documents that are owed adds up over every page of its filters.
 type ListSummary struct {
 	// Queues count the documents of each queue, whichever queue is shown.

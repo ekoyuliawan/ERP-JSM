@@ -427,7 +427,9 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
               counted: worklist.posted(summary.posted.count),
               amounts: {
                 [worklist.totalKey ?? 'total']: formatAmount(summary.posted.total, minorUnit),
-                outstanding: formatAmount(summary.posted.outstanding, minorUnit),
+                ...(worklist.submittedOnly !== true && {
+                  outstanding: formatAmount(summary.posted.outstanding, minorUnit),
+                }),
               },
             }
       }
