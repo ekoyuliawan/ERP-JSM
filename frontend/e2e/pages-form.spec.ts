@@ -8,11 +8,9 @@ import { messages } from '../src/lib/messages.ts';
 import {
   answer,
   clippedText,
-  cutTexts,
   faintPlaceholders,
   openAt,
   pageOverflow,
-  rowSlack,
   widths,
   wcag,
   scrolledDown,
@@ -34,6 +32,53 @@ import { bankAccount } from './fixtures/records.ts';
 import * as cashForms from './fixtures/cashForms.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { visits } from './visits.ts';
+
+/** How tall each row is, whatever it holds: one line of text, its rule included. */
+const rowHeights = async (rows: Locator) => [
+  ...new Set(await rows.evaluateAll((all) => all.map((row) => row.getBoundingClientRect().height))),
+];
+
+/** The texts of a line cut short where their column ends that do not say themselves on hover. */
+const lostTexts = (rows: Locator) =>
+  rows
+    .locator('textarea')
+    .evaluateAll((all) =>
+      all.flatMap((each) =>
+        each instanceof HTMLTextAreaElement &&
+        each.scrollWidth > each.clientWidth &&
+        each.title !== each.value
+          ? [each.value]
+          : [],
+      ),
+    );
+
+/** The figures typed or worked out in the rows that are cut short. */
+const cutFigures = (rows: Locator) =>
+  rows
+    .locator('input[inputmode="decimal"], [data-align="end"] output, .ant-picker input')
+    .evaluateAll((all) =>
+      all
+        .filter((each) => each.scrollWidth > each.clientWidth)
+        .map((each) => (each instanceof HTMLInputElement ? each.value : each.textContent)),
+    );
+
+/** Whether nothing lies over the middle of `part`, such as the bar or the column names. */
+const uncovered = (part: Locator) =>
+  part.evaluate((element) => {
+    const box = element.getBoundingClientRect();
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+    return top !== null && (element === top || element.contains(top));
+  });
+
+/** Scrolls the lines until `part` stands half under their foot, where the strip and the bar are. */
+const scrollUnderFoot = (part: Locator) =>
+  part.evaluate((element) => {
+    const lines = element.closest('#baris');
+    if (lines !== null) {
+      const box = element.getBoundingClientRect();
+      lines.scrollBy(0, box.top + 0.4 * box.height - lines.getBoundingClientRect().bottom);
+    }
+  });
 
 // The form of a document with lines, on the grid and bar Faktur Penjualan is first to use.
 test.describe('form dokumen', () => {
@@ -64,15 +109,8 @@ test.describe('form dokumen', () => {
       .evaluateAll((all) =>
         all.filter((each) => each.scrollWidth > each.clientWidth).map((each) => each.textContent),
       );
-  /** Where the words of `part` end; its box may be wider than they are. */
-  const rightOfWords = (part: Locator) =>
-    part.evaluate((element) => {
-      const range = document.createRange();
-      range.selectNodeContents(element);
-      return range.getBoundingClientRect().right;
-    });
-  const openForm = async (page: Page, width: number, id = draft.id) => {
-    await page.setViewportSize({ width, height: 900 });
+  const openForm = async (page: Page, width: number, id = draft.id, height = 900) => {
+    await page.setViewportSize({ width, height });
     await openAt(
       page,
       `/sales/invoices/${id}/edit`,
@@ -80,14 +118,6 @@ test.describe('form dokumen', () => {
       asWriter,
     );
   };
-  /** Whether nothing lies over the middle of `part`, such as the bar or the column names. */
-  const uncovered = (part: Locator) =>
-    part.evaluate((element) => {
-      const box = element.getBoundingClientRect();
-      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return top !== null && (element === top || element.contains(top));
-    });
-
   for (const width of widths) {
     test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
       await openForm(page, width);
@@ -97,25 +127,35 @@ test.describe('form dokumen', () => {
       expect(await faintPlaceholders(page)).toEqual([]);
     });
 
-    test(`setiap baris dokumen setinggi teksnya, tanpa yang terpotong, pada ${String(width)}px`, async ({
+    test(`nama isian kepala tetap satu baris pada ${String(width)}px, juga dengan huruf yang lebih lebar`, async ({
+      page,
+    }) => {
+      await openForm(page, width);
+      // As the same font is drawn on another machine: CI put the longest of them on two lines.
+      await page.addStyleTag({ content: 'label { letter-spacing: 0.5px }' });
+
+      const names = page.locator('form label:visible');
+      await expect(names).not.toHaveCount(0);
+      const heights = await names.evaluateAll((all) => all.map((name) => name.clientHeight));
+      expect(new Set(heights).size).toBe(1);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test(`setiap baris dokumen setinggi satu baris teks, dan yang terpotong menyebut utuhnya, pada ${String(width)}px`, async ({
       page,
     }) => {
       await openForm(page, width);
 
       await expect(rows(page)).toHaveCount(draftLines.length);
-      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
-      expect(await cutTexts(rows(page))).toEqual([]);
+      expect(await rowHeights(rows(page))).toEqual([36]);
+      expect(await lostTexts(rows(page))).toEqual([]);
+      expect(await cutFigures(rows(page))).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
-      // The sums under the grid stand under the Jumlah column.
-      const jumlah = rows(page).first().locator('output').last();
-      expect(await rightOfWords(page.getByLabel(text.subtotalLabel))).toBeCloseTo(
-        await rightOfWords(jumlah),
-        0,
-      );
-      // Below 1200px a long name is cut inside its isian, which says it whole on hover.
+      // A long name or Deskripsi is cut inside its isian, which says it whole on hover.
       const cut = (await clippedText(page)).filter(
-        (part) => width >= 1200 || !draftLines.some(({ item }) => item.name === part),
+        (part) =>
+          !draftLines.some(({ item, description }) => [item.name, description].includes(part)),
       );
       expect(cut).toEqual([]);
       for (const [index, { item }] of draftLines.entries()) {
@@ -125,33 +165,39 @@ test.describe('form dokumen', () => {
   }
 
   for (const width of [1440, ...widths]) {
-    test(`Deskripsi panjang turun baris di selnya, sejajar baris pertama, pada ${String(width)}px`, async ({
+    test(`Deskripsi yang diisi tampil utuh di atas baris bawahnya, yang tidak bergeser, pada ${String(width)}px`, async ({
       page,
     }) => {
       await openForm(page, width);
       const description = page.getByRole('textbox', {
         name: shared.inLine(text.descriptionLabel, 1),
       });
-      const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
       const height = async () => (await description.boundingBox())?.height ?? 0;
+      const places = () =>
+        rows(page).evaluateAll((all) => all.map((row) => row.getBoundingClientRect().y));
+      const before = await places();
 
-      // A short one is a single line, as tall as the isian beside it.
+      // A short one is a single line, as tall as its row but for the rule.
       await description.fill('Jasa');
-      const single = await height();
-      expect(single).toBeCloseTo((await quantity.boundingBox())?.height ?? 0, 0);
+      expect(await height()).toBe(35);
       // It grows while it is typed in.
-      await description.pressSequentially(' pengamanan gudang Desember 2026');
-      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026');
-      expect(await cutTexts(rows(page))).toEqual([]);
-      expect((await quantity.boundingBox())?.y).toBe((await description.boundingBox())?.y);
+      await description.pressSequentially(' pengamanan gudang Desember 2026 tiga regu');
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026 tiga regu');
+      expect(await height()).toBeGreaterThan(35);
+      expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
+      expect(await places()).toEqual(before);
       // A new line typed or pasted stays out, and the caret where it was.
       await description.press('Shift+Enter');
       await description.press('ArrowLeft');
       await page.keyboard.insertText('\n');
       await page.keyboard.type('.');
-      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 202 .6');
-      await description.fill('Jasa');
-      await expect.poll(height).toBe(single);
+      await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026 tiga reg .u');
+      // Left, it is one line again, and shown whole once it is back.
+      await description.press('Enter');
+      expect(await height()).toBe(35);
+      await page.keyboard.press('Shift+Tab');
+      await expect(description).toBeFocused();
+      expect(await height()).toBeGreaterThan(35);
     });
   }
 
@@ -177,13 +223,42 @@ test.describe('form dokumen', () => {
     await expect(description).toHaveValue('ac');
   });
 
-  test('Deskripsi diukur ulang saat jendela menyempit', async ({ page }) => {
+  test('Deskripsi tetap satu baris dan tampil utuh saat difokus sesudah jendela menyempit', async ({
+    page,
+  }) => {
     await openForm(page, 1440);
     await page.setViewportSize({ width: 1024, height: 900 });
+    const description = page.getByRole('textbox', {
+      name: shared.inLine(text.descriptionLabel, 1),
+    });
 
-    await expect.poll(() => cutTexts(rows(page))).toEqual([]);
-    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+    expect(await rowHeights(rows(page))).toEqual([36]);
+    await description.focus();
+    expect(await description.evaluate((area) => area.scrollHeight - area.clientHeight)).toBe(0);
   });
+
+  // Rows seen whole between the names of the columns and the strip: at a usual window, and at a
+  // short one with every figure of the bar at its longest.
+  for (const [width, height, id, least] of [
+    [1440, 900, longDraft.id, 14],
+    [1280, 600, worstDraft.id, 7],
+  ] as const) {
+    test(`paling sedikit ${String(least)} baris terlihat pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      await openForm(page, width, id, height);
+      await expect(rows(page)).toHaveCount(60);
+
+      const seen = await page.locator('#baris').evaluate((work) => {
+        const top = work.querySelector('thead')?.getBoundingClientRect().bottom ?? 0;
+        const foot = work.getBoundingClientRect().bottom;
+        return [...work.querySelectorAll('tr[data-line]')]
+          .map((row) => row.getBoundingClientRect())
+          .filter((row) => row.top >= top - 1 && row.bottom <= foot).length;
+      });
+      expect(seen).toBeGreaterThanOrEqual(least);
+    });
+  }
 
   test('Total dan tombol simpan terlihat, dan kepala kolom tetap, pada 60 baris', async ({
     page,
@@ -191,7 +266,7 @@ test.describe('form dokumen', () => {
     await openForm(page, 1200, longDraft.id);
     await expect(rows(page)).toHaveCount(60);
     const inBar = [
-      bar(page).getByLabel(text.totalLabel),
+      bar(page).getByLabel(text.totalLabel, { exact: true }),
       bar(page).getByRole('button', { name: shared.save }),
       bar(page).getByRole('button', { name: shared.saveAndSubmit }),
     ];
@@ -215,10 +290,7 @@ test.describe('form dokumen', () => {
     const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 30) });
     await quantity.fill('');
     // In the window already, but under the bar: a browser left to itself would not scroll to it.
-    await quantity.evaluate((field) => {
-      const down = field.getBoundingClientRect().top - (window.innerHeight - 50);
-      field.closest('main')?.scrollBy(0, down);
-    });
+    await scrollUnderFoot(quantity);
     expect(await uncovered(quantity)).toBe(false);
 
     await bar(page).getByRole('button', { name: shared.save }).click();
@@ -227,6 +299,137 @@ test.describe('form dokumen', () => {
     await expect(bar(page).getByRole('alert')).toHaveText(shared.errorCount(1));
     await expect.poll(() => uncovered(quantity)).toBe(true);
   });
+
+  // The bar with its figures, the names of the columns, and an isian high or low in the window.
+  test('isian yang difokus tidak tertutup, dan kisi tidak bergeser, saat fokus berpindah', async ({
+    page,
+  }) => {
+    await openForm(page, 1280, longDraft.id, 600);
+    const focused = page.locator(':focus');
+    const still = () =>
+      page.locator('#baris').evaluate((work) =>
+        [work, ...work.querySelectorAll('thead th')].map((part) => {
+          const { x, y, width, height } = part.getBoundingClientRect();
+          return [x, y, width, height].map(Math.round).join(' ');
+        }),
+      );
+    const before = await still();
+
+    // Through the fields of the head, the folded Catatan too, and the cells of the first line.
+    await page.getByRole('combobox', { name: text.customerLabel }).focus();
+    for (let stop = 0; stop < 12; stop += 1) {
+      await page.keyboard.press('Tab');
+      expect(await still()).toEqual(before);
+      expect(await uncovered(focused)).toBe(true);
+    }
+    // Down the lines and back up them.
+    await page
+      .getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1), exact: true })
+      .focus();
+    for (const key of ['Alt+ArrowDown', 'Alt+ArrowUp']) {
+      for (let step = 0; step < 20; step += 1) {
+        await page.keyboard.press(key);
+        expect(await uncovered(focused)).toBe(true);
+      }
+    }
+    expect(await still()).toEqual(before);
+    await expect(focused).toHaveAccessibleName(shared.inLine(text.quantityLabel, 1));
+  });
+
+  test('menu baris dibuka dan dipilih dengan tetikus, lalu diurungkan', async ({ page }) => {
+    await openForm(page, 1200);
+    const choose = async (line: number, action: string) => {
+      await page.getByRole('button', { name: shared.lineMenu(line) }).click();
+      await page.getByRole('menuitem', { name: action }).click();
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
+    const items = () =>
+      rows(page)
+        .locator('textarea')
+        .evaluateAll((all) =>
+          all.map((each) => (each instanceof HTMLTextAreaElement ? each.value : '')),
+        );
+    const before = await items();
+
+    await choose(1, shared.copyLine);
+    await expect(rows(page)).toHaveCount(before.length + 1);
+    await expect(
+      page.getByRole('combobox', { name: shared.inLine(text.itemLabel, 2) }),
+    ).toBeFocused();
+    await choose(2, shared.moveLineDown);
+    await expect(page.getByRole('button', { name: shared.lineMenu(3) })).toBeFocused();
+    await choose(3, shared.deleteLine);
+    await expect(rows(page)).toHaveCount(before.length);
+
+    for (let undone = 0; undone < 3; undone += 1) {
+      await page.keyboard.press('Control+Z');
+    }
+    await expect(rows(page)).toHaveCount(before.length);
+    expect(await items()).toEqual(before);
+  });
+
+  test('penunjuk kesalahan membawa ke setiap yang salah, dan pesannya terbaca utuh', async ({
+    page,
+  }) => {
+    await openForm(page, 1280, longDraft.id, 600);
+    const wrong = [
+      page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 3), exact: true }),
+      page.getByRole('textbox', { name: shared.inLine(text.unitPriceLabel, 50), exact: true }),
+    ] as const;
+    for (const field of wrong) {
+      await field.fill('');
+    }
+    await bar(page).getByRole('button', { name: shared.save }).click();
+    const steps = page.getByRole('group', { name: shared.errorsLabel });
+    const [first, last] = wrong;
+    const message = (field: Locator) =>
+      field.evaluate((input) => {
+        const said = document.getElementById(input.getAttribute('aria-describedby') ?? '');
+        const work = document.getElementById('baris');
+        const box = said?.getBoundingClientRect();
+        const room = work?.getBoundingClientRect();
+        return (
+          box !== undefined &&
+          room !== undefined &&
+          box.top >= room.top &&
+          box.bottom <= room.bottom
+        );
+      });
+
+    await expect(first).toBeFocused();
+    await steps.getByRole('button', { name: shared.nextError }).click();
+    await expect(last).toBeFocused();
+    await expect(steps.getByText(shared.errorPosition(2, 2))).toBeInViewport({ ratio: 1 });
+    expect(await uncovered(last)).toBe(true);
+    expect(await message(last)).toBe(true);
+    await steps.getByRole('button', { name: shared.allErrors }).click();
+    await page
+      .getByRole('menuitem', { name: shared.errorOnLine(3, text.quantityRequired) })
+      .click();
+    await expect(first).toBeFocused();
+    expect(await uncovered(first)).toBe(true);
+    expect(await message(first)).toBe(true);
+    // A line stays as tall as it was, whatever is wrong with it.
+    expect(await rowHeights(rows(page))).toEqual([30]);
+  });
+
+  for (const width of [1440, ...widths]) {
+    test(`Catatan yang dibuka utuh di dalam jendela pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width, worstDraft.id);
+      // The form takes the focus as it opens, which a hand never outruns.
+      await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
+      const folded = page.getByRole('button', { name: text.notesLabel });
+      await folded.click();
+
+      const notes = page.getByRole('textbox', { name: text.notesLabel });
+      await expect(notes).toBeFocused();
+      await expect(notes).toBeInViewport({ ratio: 1 });
+      expect(await uncovered(notes)).toBe(true);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await folded.click();
+      await expect(notes).not.toBeInViewport({ ratio: 1 });
+    });
+  }
 
   test('bilah berada di kaki jendela juga pada form yang pendek', async ({ page }) => {
     await openForm(page, 1200);
@@ -237,7 +440,7 @@ test.describe('form dokumen', () => {
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(1400, 0);
   });
 
-  for (const width of widths) {
+  for (const width of [1440, 1280, ...widths]) {
     test(`data terburuk tidak melebarkan halaman atau menutupi tombol pada ${String(width)}px`, async ({
       page,
     }) => {
@@ -246,26 +449,28 @@ test.describe('form dokumen', () => {
 
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await spilledNames(page)).toEqual([]);
-      expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
-      // A Deskripsi of 100 characters without a space is read whole, and widens nothing.
-      expect(await cutTexts(rows(page))).toEqual([]);
+      expect(await rowHeights(rows(page))).toEqual([36]);
+      // A Deskripsi of 100 characters without a space is said whole, and widens nothing.
+      expect(await lostTexts(rows(page))).toEqual([]);
       expect(
         await lines(page).evaluate(
           (table) => table.scrollWidth - (table.parentElement?.clientWidth ?? 0),
         ),
       ).toBeLessThanOrEqual(0);
-      for (const part of [
-        bar(page).getByLabel(text.totalLabel),
+      // Every figure in the bar and every button, on as many rows as they need.
+      const parts = [
+        ...[text.subtotalLabel, text.totalDppLabel, text.totalPpnLabel, text.totalLabel].map(
+          (label) => bar(page).getByLabel(label, { exact: true }),
+        ),
         bar(page).getByRole('button', { name: shared.save }),
         bar(page).getByRole('button', { name: shared.saveAndSubmit }),
-      ]) {
+      ];
+      for (const part of parts) {
         await expect(part).toBeInViewport({ ratio: 1 });
+        expect(await uncovered(part)).toBe(true);
       }
       // A price and a Jumlah of 13 digits are read whole.
-      const cut = await rows(page)
-        .locator('output, input[inputmode="decimal"]')
-        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
-      expect(cut).toBe(0);
+      expect(await cutFigures(rows(page))).toEqual([]);
     });
   }
 
@@ -330,6 +535,71 @@ test.describe('form dokumen', () => {
     });
   }
 
+  // A window at twice the size of text, and a phone held upright.
+  for (const [width, height] of [
+    [720, 450],
+    [390, 844],
+  ] as const) {
+    test(`isian tidak saling menindih dan kisi digulir sendiri ke samping pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width, worstDraft.id, height);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      for (const part of [
+        page.getByLabel(text.customerReferenceLabel),
+        page.getByRole('region', { name: text.termTitle }),
+        page.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1), exact: true }),
+        page.getByRole('textbox', { name: shared.inLine(text.descriptionLabel, 60) }),
+        page.getByRole('button', { name: shared.addLine }),
+        bar(page).getByRole('button', { name: shared.save }),
+      ]) {
+        await part.evaluate((element) => {
+          element.scrollIntoView({ block: 'center', inline: 'center' });
+        });
+        expect(await uncovered(part)).toBe(true);
+      }
+      // The columns of the names keep their room.
+      const widest = await rows(page)
+        .first()
+        .locator('textarea')
+        .evaluate((area) => area.clientWidth);
+      expect(widest).toBeGreaterThan(60);
+    });
+  }
+
+  test('nama terpanjang tampil utuh saat selnya difokus', async ({ page }) => {
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await openAt(
+      page,
+      `/sales/invoices/${worstDraft.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...asWriter,
+        '/api/v1/sales-invoices/form-options': {
+          ...formOptions,
+          items: formOptions.items.map((item) => ({ ...item, name: unbroken })),
+        },
+      },
+    );
+    // The form takes the focus through a timer once it is on screen.
+    await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
+    const cell = rows(page).nth(1).getByRole('cell').nth(1);
+    await page
+      .getByRole('combobox', { name: shared.inLine(text.itemLabel, 2), exact: true })
+      .focus();
+
+    // Drawn by the style sheet over the lines below, inside an edge of its own.
+    const whole = await cell.evaluate((element) => {
+      const { content, width, overflowWrap } = getComputedStyle(element, '::after');
+      return { content, width: Number.parseFloat(width), overflowWrap };
+    });
+    expect(whole.content).toContain(unbroken);
+    expect(whole.width).toBeLessThanOrEqual(400);
+    expect(whole.overflowWrap).toBe('anywhere');
+    expect(await rowHeights(rows(page))).toEqual([36]);
+  });
+
   test('form tanpa satu pun pilihan tetap utuh', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
@@ -342,15 +612,17 @@ test.describe('form dokumen', () => {
         cost_centers: [],
       },
     });
-    await rows(page).getByRole('button').click();
+    await rows(page)
+      .getByRole('button', { name: shared.removeLine(1) })
+      .click();
 
     await expect(rows(page)).toHaveCount(0);
     await expect(columnName(page)).toBeInViewport({ ratio: 1 });
-    await expect(bar(page).getByLabel(text.totalLabel)).toHaveText('0,00');
+    await expect(bar(page).getByLabel(text.totalLabel, { exact: true })).toHaveText('0,00');
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 
-  // A Form drew each output below its label (#230).
+  // Each figure of the bar stands under its name and ends where that does.
   const totals = [
     ['Faktur Penjualan', `/sales/invoices/${draft.id}/edit`],
     ['Jurnal Umum', '/finance/manual-journals/new'],
@@ -359,7 +631,9 @@ test.describe('form dokumen', () => {
     ['Saldo Awal Piutang', '/sales/opening-receivables/new'],
   ] as const;
   for (const [kind, path] of totals) {
-    test(`label dan angka total ${kind} sebaris, angkanya rata kanan`, async ({ page }) => {
+    test(`angka total ${kind} berada di bawah namanya, rata kanan, dalam satu baris`, async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 1200, height: 900 });
       await openAt(page, path, page.getByText(shared.save, { exact: true }), asWriter);
 
@@ -378,24 +652,19 @@ test.describe('form dokumen', () => {
             document.getElementById(output.getAttribute('aria-labelledby') ?? ''),
           );
           return {
-            apart: Math.abs(named.bottom - amount.bottom),
-            after: named.right <= amount.left,
-            // The bar's Total ends where its buttons begin; the others share one right edge.
-            right:
-              output.closest('[role="group"]') === null
-                ? Math.round(output.getBoundingClientRect().right)
-                : undefined,
+            under: amount.top >= named.top + 0.7 * named.height,
+            aside: Math.abs(named.right - amount.right),
+            foot: Math.round(amount.bottom),
           };
         }),
       );
       expect(measured.length).toBeGreaterThan(0);
-      for (const { apart, after } of measured) {
-        expect(apart).toBeLessThanOrEqual(8);
-        expect(after).toBe(true);
+      for (const { under, aside } of measured) {
+        expect(under).toBe(true);
+        expect(aside).toBeLessThanOrEqual(1);
       }
-      expect(
-        new Set(measured.flatMap(({ right }) => (right === undefined ? [] : [right]))).size,
-      ).toBeLessThanOrEqual(1);
+      const feet = measured.map(({ foot }) => foot);
+      expect(Math.max(...feet) - Math.min(...feet)).toBeLessThanOrEqual(6);
     });
   }
 
@@ -521,9 +790,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
 
       const amount = page.getByRole('textbox', { name: shared.inLine(text.amountLabel, 30) });
       // In the window already, but under the bar.
-      await amount.evaluate((field) => {
-        window.scrollBy(0, field.getBoundingClientRect().top - (window.innerHeight - 50));
-      });
+      await scrollUnderFoot(amount);
       await amount.focus();
 
       await expect
@@ -539,7 +806,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
   }
 
   for (const [kind, path] of gridForms) {
-    test(`baris ${kind} setinggi teksnya pada 1200px, juga untuk data terburuk`, async ({
+    test(`baris ${kind} setinggi satu baris teks pada 1200px, juga untuk data terburuk`, async ({
       page,
     }) => {
       await openForm(page, 1200, path);
@@ -547,22 +814,18 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
       const rows = grid.locator('tbody tr');
       await expect(rows).toHaveCount(60);
 
-      expect(Math.max(...(await rowSlack(rows)))).toBeLessThanOrEqual(10);
-      expect(await cutTexts(rows)).toEqual([]);
+      expect(await rowHeights(rows)).toEqual([36]);
+      expect(await lostTexts(rows)).toEqual([]);
       // A column name wider than its column would run into the next one.
       const spilled = await grid
         .locator('thead th')
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
       expect(spilled).toBe(0);
       // An amount of 13 digits and a date are read whole.
-      const cut = await rows
-        .locator('input[inputmode="decimal"], .ant-picker input')
-        .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
-      expect(cut).toBe(0);
+      expect(await cutFigures(rows)).toEqual([]);
     });
   }
 
-  // A text area is as tall as its placeholder needs while it is empty.
   for (const width of widths) {
     for (const [kind, path] of [
       ['Faktur Penjualan', '/sales/invoices/new'],
@@ -585,7 +848,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
 
         await expect(texts.first()).toBeVisible();
         const heights = await texts.evaluateAll((all) => all.map((each) => each.clientHeight));
-        expect(new Set(heights)).toEqual(new Set([36]));
+        expect(new Set(heights)).toEqual(new Set([35]));
       });
     }
   }
@@ -670,7 +933,7 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     const number = rows(page).first().locator('output').first();
     await expect(number).toHaveText('INV/2026/12/1000');
     expect(await number.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
-    expect(Math.max(...(await rowSlack(rows(page))))).toBeLessThanOrEqual(10);
+    expect(await rowHeights(rows(page))).toEqual([36]);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 
@@ -732,10 +995,7 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     }) => {
       await openForm(page, 1200, path);
 
-      const heights = await rows(page).evaluateAll((all) =>
-        all.map((row) => row.getBoundingClientRect().height),
-      );
-      expect(Math.max(...heights)).toBeLessThanOrEqual(48);
+      expect(await rowHeights(rows(page))).toEqual([36]);
       // A column name takes a second line rather than running into the next one.
       const spilled = await lines(page)
         .locator('thead th')
@@ -914,6 +1174,26 @@ test.describe('isian salah yang berfokus', () => {
 
     await expectMarkedOnFocus(page.getByLabel(messages.auth.emailLabel));
     await expectMarkedOnFocus(page.locator('input[type="password"]'));
+
+    // Its message is told to be its own: off its edge, and nearer to it than to the next isian.
+    const gaps = await page.getByLabel(messages.auth.emailLabel).evaluate((email) => {
+      const said = email.closest('.ant-form-item')?.querySelector('.ant-form-item-explain-error');
+      const next = document.querySelector('input[type="password"]');
+      const label = next?.closest('.ant-form-item')?.querySelector('label');
+      if (!said || !label) {
+        return null;
+      }
+      const words = document.createRange();
+      words.selectNodeContents(said);
+      const message = words.getBoundingClientRect();
+      const box = email.closest('.ant-input-affix-wrapper') ?? email;
+      return {
+        own: message.top - box.getBoundingClientRect().bottom,
+        next: label.getBoundingClientRect().top - message.bottom,
+      };
+    });
+    expect(gaps?.own).toBeGreaterThanOrEqual(3);
+    expect(gaps?.next).toBeGreaterThan(gaps?.own ?? 0);
   });
 
   test('di rentang tanggal filter, yang tepinya satu', async ({ page }) => {

@@ -5,6 +5,8 @@
   bottom: 0;
   z-index: 2;
   display: flex;
+  /* It has a least height, so it would be pressed to that where its figures wrap. */
+  flex: none;
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
@@ -22,6 +24,54 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--ant-margin-xs) var(--ant-margin);
+}
+
+/* How a document's form stands: its mark, what is said, and the keys that save it under that. */
+.standing {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+  min-width: 0;
+}
+
+.mark {
+  flex: none;
+  color: var(--ant-color-text-secondary);
+}
+
+.mark[data-mark='ready'] {
+  color: var(--ant-color-success);
+}
+
+.mark[data-mark='wrong'] {
+  color: var(--ant-color-error);
+}
+
+.said {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ant-margin-xs);
+}
+
+/* Nothing is said yet, and the region that says it takes no gap. */
+.said > :empty {
+  position: absolute;
+}
+
+.said > :not([role]) + span {
+  color: var(--ant-color-text-secondary);
+}
+
+/* On a narrower window the figures need the room; the list of shortcuts names these keys too. */
+.keys {
+  display: none;
+  font-size: var(--ant-font-size-sm);
+}
+
+@media (min-width: 1366px) {
+  .keys {
+    display: block;
+  }
 }
 
 .end {

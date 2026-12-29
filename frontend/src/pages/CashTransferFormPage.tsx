@@ -1,18 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col } from 'antd';
 import { useWatch } from 'react-hook-form';
 
-import { CashTransferFlows } from '../components/CashTransferFlows';
 import {
   type DocumentFormDeclaration,
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { TotalFigure } from '../components/DocumentTotals';
 import { ChoiceSelect, NumberInput, RefSelect } from '../components/DocumentFormFields';
-import { FormSection, HeaderFields } from '../components/HeaderFields';
+import { FormSection, HeaderField, HeaderFields } from '../components/HeaderFields';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { NominalTotal } from '../components/NominalTotal';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
 import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
 import {
@@ -26,9 +24,9 @@ import {
   newCashTransferValues,
   transferFlows,
 } from '../lib/cashTransferForm';
-import { moneyHeaderControl, nominalControl } from '../lib/documentForm';
+import { moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, parseAmount } from '../lib/money';
 import { cashTransfers } from '../lib/sourceDocuments';
 
 const text = messages.cashTransfers;
@@ -53,7 +51,7 @@ function TransferHeader({ form, options, currency }: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -64,8 +62,8 @@ function TransferHeader({ form, options, currency }: PartProps) {
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
-        <Col span={12}>
+        </HeaderField>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -76,29 +74,30 @@ function TransferHeader({ form, options, currency }: PartProps) {
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <NumberInput
-              control={control}
-              idPrefix={idPrefix}
-              name="amount"
-              label={text.amountLabel}
-              id={`${idPrefix}-amount`}
-              required
-              width="100%"
-              format={format}
-            />
+            <HeaderField holds="amount">
+              <NumberInput
+                control={control}
+                idPrefix={idPrefix}
+                name="amount"
+                label={text.amountLabel}
+                id={`${idPrefix}-amount`}
+                required
+                width="100%"
+                format={format}
+              />
+            </HeaderField>
           }
-          notesSpan={24}
         />
       </HeaderFields>
       <FormSection title={text.feeTitle} help={text.feeHelp}>
         <HeaderFields>
-          <Col span={8}>
+          <HeaderField holds="account">
             <RefSelect
               control={control}
               idPrefix={idPrefix}
@@ -110,8 +109,8 @@ function TransferHeader({ form, options, currency }: PartProps) {
               offered={options.fee_accounts}
               clearable
             />
-          </Col>
-          <Col span={4}>
+          </HeaderField>
+          <HeaderField holds="amount">
             <NumberInput
               control={control}
               idPrefix={idPrefix}
@@ -122,8 +121,8 @@ function TransferHeader({ form, options, currency }: PartProps) {
               width="100%"
               format={format}
             />
-          </Col>
-          <Col span={6}>
+          </HeaderField>
+          <HeaderField holds="account">
             <RefSelect
               control={control}
               idPrefix={idPrefix}
@@ -134,8 +133,8 @@ function TransferHeader({ form, options, currency }: PartProps) {
               offered={options.cost_centers}
               clearable
             />
-          </Col>
-          <Col span={6}>
+          </HeaderField>
+          <HeaderField holds="account">
             <ChoiceSelect
               control={control}
               idPrefix={idPrefix}
@@ -147,27 +146,15 @@ function TransferHeader({ form, options, currency }: PartProps) {
               options={bearerOptions}
               clearable
             />
-          </Col>
+          </HeaderField>
         </HeaderFields>
       </FormSection>
     </>
   );
 }
 
-/** The Nominal as the Total in the bar, as the Transfer's page leads with it. */
+/** The Nominal, with what leaves the Rekening asal and what the Rekening tujuan receives. */
 function TransferTotal({ form, currency }: PartProps) {
-  return (
-    <NominalTotal
-      control={nominalControl(form.control)}
-      idPrefix={idPrefix}
-      label={text.amountLabel}
-      minorUnit={currency.minor_unit}
-    />
-  );
-}
-
-/** What leaves the Rekening asal and what the Rekening tujuan receives, as the User types. */
-function TransferFlows({ form, currency }: PartProps) {
   const [amount, feeAmount, feeBearer] = useWatch({
     control: form.control,
     name: ['amount', 'fee_amount', 'fee_bearer'],
@@ -177,7 +164,18 @@ function TransferFlows({ form, currency }: PartProps) {
     fee_amount: feeAmount,
     fee_bearer: feeBearer,
   });
-  return <CashTransferFlows outflow={outflow} inflow={inflow} minorUnit={currency.minor_unit} />;
+  return (
+    <TotalFigure
+      before={[
+        { id: 'cash-transfer-outflow', label: text.outflowLabel, amount: outflow },
+        { id: 'cash-transfer-inflow', label: text.inflowLabel, amount: inflow },
+      ]}
+      id={`${idPrefix}-total`}
+      label={text.amountLabel}
+      amount={parseAmount(amount) ?? '0'}
+      minorUnit={currency.minor_unit}
+    />
+  );
 }
 
 const cashTransferForm: DocumentFormDeclaration<
@@ -211,7 +209,6 @@ const cashTransferForm: DocumentFormDeclaration<
   ],
   Header: TransferHeader,
   framed: { Total: TransferTotal },
-  Totals: TransferFlows,
 };
 
 export function NewCashTransferPage() {

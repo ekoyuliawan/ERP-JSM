@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput } from '../components/DocumentFormFields';
@@ -14,11 +13,12 @@ import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { FormField } from '../components/FormField';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import type { LineColumn } from '../components/LineGrid';
 import { LoadLines } from '../components/LoadLines';
+import { NotesField } from '../components/NotesField';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
@@ -121,7 +121,7 @@ function DocumentHeader(props: PartProps) {
   return (
     <>
       <HeaderFields>
-        <Col span={18}>
+        <HeaderField holds="name">
           <FormField
             control={control}
             name="sales_invoice_id"
@@ -150,8 +150,8 @@ function DocumentHeader(props: PartProps) {
               />
             )}
           </FormField>
-        </Col>
-        <Col span={6}>
+        </HeaderField>
+        <HeaderField>
           <DateField
             control={control}
             idPrefix={idPrefix}
@@ -160,26 +160,26 @@ function DocumentHeader(props: PartProps) {
             id="credit-note-date"
             required
           />
-        </Col>
-        <Col span={24}>
+        </HeaderField>
+        <HeaderField holds="name">
           <TextField
             control={control}
             idPrefix={idPrefix}
             name="reason"
             label={text.reasonLabel}
-            multiline
+            multiline="folded"
             required
           />
-        </Col>
-        <Col span={12}>
+        </HeaderField>
+        <HeaderField holds="number">
           <TextField
             control={control}
             idPrefix={idPrefix}
             name="buyer_note_number"
             label={text.buyerNoteNumberLabel}
           />
-        </Col>
-        <Col span={6}>
+        </HeaderField>
+        <HeaderField>
           <DateField
             control={control}
             idPrefix={idPrefix}
@@ -187,21 +187,11 @@ function DocumentHeader(props: PartProps) {
             label={text.buyerNoteDateLabel}
             id="credit-note-buyer-note-date"
           />
-        </Col>
-        <Col span={24}>
-          <BuyerNoteGaps {...props} />
-        </Col>
-        <Col span={24}>
-          <TextField
-            control={control}
-            idPrefix={idPrefix}
-            name="notes"
-            label={text.notesLabel}
-            multiline
-          />
-        </Col>
+        </HeaderField>
+        <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
       </HeaderFields>
-      <Typography.Paragraph type="secondary">{text.linesHelp}</Typography.Paragraph>
+      <BuyerNoteGaps {...props} />
+      <HeaderNote>{text.linesHelp}</HeaderNote>
       <LoadInvoiceLines {...props} />
     </>
   );
@@ -321,15 +311,19 @@ function PpnCell(props: LineCellProps) {
   );
 }
 
+/** Whether a line cancels more than is left of its invoice line, which Ajukan refuses. */
+function exceedsLeft(line: CreditNoteValues['lines'][number], left: string) {
+  return compareAmounts(parseAmount(line.amount) ?? '0', left) > 0;
+}
+
 /** A Nilai dibatalkan above what is left of its invoice line: told before the server refuses it. */
 function LineWarnings(props: LineCellProps) {
   const { line, chosen } = useCancelledLine(props);
-  const amount = parseAmount(line.amount);
   return (
     <SettledWarning
       type="danger"
       message={
-        chosen === undefined || amount === null || compareAmounts(amount, leftOf(chosen)) <= 0
+        chosen === undefined || !exceedsLeft(line, leftOf(chosen))
           ? null
           : text.exceedsLine(formatAmount(leftOf(chosen), props.currency.minor_unit))
       }
@@ -339,7 +333,14 @@ function LineWarnings(props: LineCellProps) {
 
 const lineColumns: readonly LineColumn<LineCellProps>[] = [
   { key: 'invoice-line', title: text.invoiceLineLabel, required: true, Cell: InvoiceLineCell },
-  { key: 'left', title: text.lineLeftLabel, align: 'end', holds: 'figure', Cell: LeftCell },
+  {
+    key: 'left',
+    title: text.lineLeftLabel,
+    align: 'end',
+    holds: 'figure',
+    reads: true,
+    Cell: LeftCell,
+  },
   {
     key: 'amount',
     title: text.amountLabel,
@@ -348,8 +349,8 @@ const lineColumns: readonly LineColumn<LineCellProps>[] = [
     holds: 'figure',
     Cell: AmountCell,
   },
-  { key: 'dpp', title: text.dppLabel, align: 'end', holds: 'figure', Cell: DppCell },
-  { key: 'ppn', title: text.ppnLabel, align: 'end', holds: 'figure', Cell: PpnCell },
+  { key: 'dpp', title: text.dppLabel, align: 'end', holds: 'figure', reads: true, Cell: DppCell },
+  { key: 'ppn', title: text.ppnLabel, align: 'end', holds: 'figure', reads: true, Cell: PpnCell },
 ];
 
 /** The totals of the lines typed so far; unknown while the chosen invoice's lines are not in. */
@@ -367,6 +368,19 @@ function usePreviewTotals({ form, currency }: PartProps) {
     lines,
     invoiceLines,
     totals: creditNoteTotals(invoiceLines, lines, currency),
+  };
+}
+
+function useNoteStanding({ form }: PartProps) {
+  const { control } = form;
+  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
+  const lines = useWatch({ control, name: 'lines' });
+  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
+  return {
+    blocks: lines.some((line) => {
+      const chosen = invoiceLineOf(invoiceLines, line);
+      return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
+    }),
   };
 }
 
@@ -458,8 +472,9 @@ const creditNoteForm: DocumentFormDeclaration<
   emptyLine,
   held: (document) => [document.customer],
   focusFirstEmpty: ['sales_invoice_id', 'document_date', 'reason'],
+  useStanding: useNoteStanding,
   Header: DocumentHeader,
-  framed: { columns: lineColumns, Note: LineWarnings, Total: NoteTotal },
+  framed: { columns: lineColumns, namesOnce: true, Note: LineWarnings, Total: NoteTotal },
   Totals: PreviewSummary,
 };
 

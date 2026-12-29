@@ -161,8 +161,8 @@ const cases: Case[] = [
     saveFailed: messages.manualJournals.saveFailed,
     firstRequired: { label: messages.manualJournals.dateLabel, filled: true },
     headerFields: [
-      { field: 'external_reference', label: messages.manualJournals.referenceLabel },
       { field: 'description', label: messages.manualJournals.descriptionLabel },
+      { field: 'external_reference', label: messages.manualJournals.referenceLabel },
     ],
   },
   {

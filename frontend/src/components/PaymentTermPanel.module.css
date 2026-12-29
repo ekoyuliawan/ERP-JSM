@@ -1,22 +1,48 @@
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--ant-margin);
+  padding-bottom: var(--ant-padding-xs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
+}
+
+.line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 .title {
-  margin: 0 0 var(--ant-margin-sm);
-  font-size: var(--ant-font-size-heading-5);
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
 }
 
-.name {
-  font-size: var(--ant-font-size-heading-4);
-  overflow-wrap: anywhere;
+.line > .name {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
 }
 
-.terms {
-  color: var(--ant-color-text-secondary);
-}
+/* One line wherever the lines of the document have to share the window with it. */
+@media (min-width: 1024px) {
+  .line {
+    flex-wrap: nowrap;
+  }
 
-.address {
-  margin-top: var(--ant-margin-sm);
-  padding-top: var(--ant-padding-sm);
-  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  color: var(--ant-color-text-secondary);
-  white-space: pre-line;
-  overflow-wrap: anywhere;
+  .line > :is(.name, .note) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .line > :not(.name, .note) {
+    flex: none;
+  }
+
+  /* The address gives way first. */
+  .line > .note {
+    flex: 0 1000 auto;
+  }
 }

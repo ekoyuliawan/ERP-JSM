@@ -1,0 +1,39 @@
+/* The way through the mistakes, at the end of the strip over a form's bar. */
+.steps {
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-xxs);
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: var(--ant-padding-xs) var(--ant-padding-xxs);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-error-bg);
+}
+
+.icon {
+  flex: none;
+  color: var(--ant-color-error);
+}
+
+.position {
+  flex: none;
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-strong);
+  white-space: nowrap;
+}
+
+/* A long message ends in an ellipsis; its field says it whole. */
+.steps .said {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.said > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.list ul {
+  max-height: 50vh;
+  overflow-y: auto;
+}

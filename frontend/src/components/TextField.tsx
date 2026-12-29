@@ -7,6 +7,8 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 
+import { FoldedTextArea } from './FoldedTextArea';
+
 interface TextFieldProps<
   Values extends FieldValues,
   Name extends FieldPathByValue<Values, string>,
@@ -16,7 +18,8 @@ interface TextFieldProps<
   label: string;
   /** Makes the input's id unique on the page, e.g. the form's subject ("company", "account"). */
   idPrefix: string;
-  multiline?: boolean;
+  /** Folded: one line of it until it is typed in, on a form where nothing may move under it. */
+  multiline?: boolean | 'folded';
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
   /** Said under the input, whether or not it has an error. */
@@ -71,7 +74,13 @@ export function TextField<
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
           >
-            {multiline ? <Input.TextArea {...inputProps} autoSize /> : <Input {...inputProps} />}
+            {multiline === 'folded' ? (
+              <FoldedTextArea {...inputProps} />
+            ) : multiline ? (
+              <Input.TextArea {...inputProps} autoSize />
+            ) : (
+              <Input {...inputProps} />
+            )}
           </Form.Item>
         );
       }}

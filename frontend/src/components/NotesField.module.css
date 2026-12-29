@@ -1,0 +1,47 @@
+.place {
+  position: relative;
+  /* As under an isian, for where it stands on a row of its own. */
+  margin-bottom: var(--ant-margin-lg);
+}
+
+/* Level with the isian beside it, whose labels stand above them. */
+.place > button {
+  margin-top: calc(var(--ant-field-label-height) + var(--ant-padding-xxs));
+}
+
+.filled {
+  flex: none;
+  width: var(--ant-margin-xs);
+  height: var(--ant-margin-xs);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-link);
+}
+
+.panel {
+  position: absolute;
+  z-index: 4;
+  top: 100%;
+  width: min(var(--ant-notes-width), 80vw);
+  padding: var(--ant-padding-sm);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-bg-container);
+  box-shadow: var(--ant-box-shadow-secondary);
+}
+
+.panel[data-opens='start'] {
+  inset-inline-start: 0;
+}
+
+.panel[data-opens='end'] {
+  inset-inline-end: 0;
+}
+
+/* Folded it takes no room and is not seen, but the keyboard still reaches the isian. */
+.panel:not([data-opens]) {
+  top: 0;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

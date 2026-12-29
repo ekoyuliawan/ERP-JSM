@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Col, Typography } from 'antd';
+import { Typography } from 'antd';
 import { useWatch } from 'react-hook-form';
 
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
@@ -10,7 +10,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { DocumentTotals } from '../components/DocumentTotals';
-import { HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderNote } from '../components/HeaderFields';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { NominalTotal } from '../components/NominalTotal';
@@ -46,9 +46,9 @@ function RefundHeader({ form, options, currency }: PartProps) {
   const { control } = form;
   return (
     <>
-      <Typography.Paragraph type="secondary">{text.help}</Typography.Paragraph>
+      <HeaderNote>{text.help}</HeaderNote>
       <HeaderFields>
-        <Col span={12}>
+        <HeaderField holds="name">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -59,8 +59,8 @@ function RefundHeader({ form, options, currency }: PartProps) {
             width="100%"
             offered={options.customers}
           />
-        </Col>
-        <Col span={12}>
+        </HeaderField>
+        <HeaderField holds="account">
           <RefSelect
             control={control}
             idPrefix={idPrefix}
@@ -71,24 +71,25 @@ function RefundHeader({ form, options, currency }: PartProps) {
             width="100%"
             offered={options.cash_accounts}
           />
-        </Col>
+        </HeaderField>
         <MoneyHeaderFields
           control={moneyHeaderControl(control)}
           idPrefix={idPrefix}
           text={text}
           beside={
-            <NumberInput
-              control={control}
-              idPrefix={idPrefix}
-              name="amount"
-              label={text.amountLabel}
-              id={`${idPrefix}-amount`}
-              required
-              width="100%"
-              format={(amount) => formatAmount(amount, currency.minor_unit)}
-            />
+            <HeaderField holds="amount">
+              <NumberInput
+                control={control}
+                idPrefix={idPrefix}
+                name="amount"
+                label={text.amountLabel}
+                id={`${idPrefix}-amount`}
+                required
+                width="100%"
+                format={(amount) => formatAmount(amount, currency.minor_unit)}
+              />
+            </HeaderField>
           }
-          notesSpan={24}
         />
       </HeaderFields>
     </>
@@ -107,23 +108,35 @@ function RefundTotal({ form, currency }: PartProps) {
   );
 }
 
-/**
- * The Kredit Pelanggan the refund can draw (the sources dated no later than its date), and what
- * is left of it once the amount typed so far is paid back. An amount above it is only warned
- * about: Ajukan and Posting are what refuse it.
- */
-function CreditTotals({ form, currency }: PartProps) {
+/** The Kredit Pelanggan the refund can draw, and what the amount typed so far leaves of it. */
+function useRefundCredit({ form }: PartProps) {
   const { control } = form;
   const customerId = useWatch({ control, name: 'customer_id' });
   const date = useWatch({ control, name: 'document_date' });
   const amount = useWatch({ control, name: 'amount' });
   const credit = useCustomerCredit(customerId, date);
-  // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
-  const failure = useLoadFailure(credit);
   const available = credit.data?.available;
-  const format = (value: string) => formatAmount(value, currency.minor_unit);
   const left =
     available === undefined ? undefined : subtractAmounts(available, parseAmount(amount) ?? '0');
+  return { customerId, credit, available, left };
+}
+
+function useRefundStanding(props: PartProps) {
+  const { left } = useRefundCredit(props);
+  return { blocks: left !== undefined && compareAmounts(left, '0') < 0 };
+}
+
+/**
+ * The Kredit Pelanggan the refund can draw (the sources dated no later than its date), and what
+ * is left of it once the amount typed so far is paid back. An amount above it is only warned
+ * about: Ajukan and Posting are what refuse it.
+ */
+function CreditTotals(props: PartProps) {
+  const { currency } = props;
+  const { customerId, credit, available, left } = useRefundCredit(props);
+  // Kept while Coba lagi loads it again, so the button stays where the User pressed it.
+  const failure = useLoadFailure(credit);
+  const format = (value: string) => formatAmount(value, currency.minor_unit);
   const rows =
     available === undefined || left === undefined
       ? []
@@ -176,6 +189,7 @@ const customerRefundForm: DocumentFormDeclaration<
   toInput: customerRefundInput,
   held: (current) => [current.customer, current.cash_account],
   focusFirstEmpty: ['customer_id', 'cash_account_id', 'document_date', 'amount'],
+  useStanding: useRefundStanding,
   Header: RefundHeader,
   framed: { Total: RefundTotal },
   Totals: CreditTotals,

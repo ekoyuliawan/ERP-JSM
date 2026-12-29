@@ -70,13 +70,17 @@ function TaxField({
       <Typography.Text type="secondary" style={{ lineHeight: `${String(token.controlHeight)}px` }}>
         {label}
       </Typography.Text>
-      <FormField control={control} name={name} idPrefix={idPrefix}>
+      <FormField control={control} name={name} idPrefix={idPrefix} ownOnly>
         {(field, describedBy) => (
           <Input
             ref={field.ref}
             variant="outlined"
             aria-label={named(label, line)}
-            style={{ width: 'var(--ant-amount-column-width)', textAlign: 'right' }}
+            style={{
+              // Above the lines its text is a size larger than in them.
+              width: `var(--ant-${line === undefined ? 'field-amount' : 'amount-column'}-width)`,
+              textAlign: 'right',
+            }}
             inputMode="decimal"
             value={held ?? format(computed)}
             onChange={(event) => {
