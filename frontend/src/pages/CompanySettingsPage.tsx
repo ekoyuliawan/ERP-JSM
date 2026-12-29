@@ -1,10 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Card, ConfigProvider, Form, Input, Typography } from 'antd';
+import { Button, Card, Form, Input, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { type Control, Controller, useForm } from 'react-hook-form';
 
 import { CompanyLogoField } from '../components/CompanyLogoField';
-import formStyles from '../components/DocumentFormPage.module.css';
+import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
 import { Forbidden } from '../components/Forbidden';
 import { FormBar } from '../components/FormBar';
 import { LoadedData } from '../components/LoadedContent';
@@ -33,7 +33,6 @@ import { monthOptions } from '../lib/months';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 import { SelectInput } from '../components/SelectInput';
-import styles from './CompanySettingsPage.module.css';
 
 const text = messages.companySettings;
 
@@ -186,111 +185,102 @@ function CompanySettingsForm({
         aria-label={text.title}
         onFinish={() => void onSubmit()}
         noValidate
-        className={formStyles.form ?? ''}
+        className={cardFormClass}
       >
-        <div className={formStyles.head}>
-          <div className={styles.sections}>
-            <Card>
-              <h2 className={styles.heading}>{text.identitySection}</h2>
+        <CardColumns aside={aside}>
+          <CardSection title={text.identitySection}>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="legal_name"
+              label={text.legalNameLabel}
+              required
+            />
+            <FieldPair>
               <TextField
                 control={control}
                 idPrefix="company"
-                name="legal_name"
-                label={text.legalNameLabel}
+                name="npwp"
+                label={text.npwpLabel}
                 required
               />
-              <div className={styles.pair}>
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="npwp"
-                  label={text.npwpLabel}
-                  required
-                />
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="nitku"
-                  label={text.nitkuLabel}
-                />
-              </div>
               <TextField
                 control={control}
                 idPrefix="company"
-                name="address"
-                label={text.addressLabel}
-                multiline
+                name="nitku"
+                label={text.nitkuLabel}
               />
-              <div className={styles.pair}>
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="phone"
-                  label={text.phoneLabel}
-                />
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="email"
-                  label={text.emailLabel}
-                />
-              </div>
-            </Card>
-            <Card>
-              <h2 className={styles.heading}>{text.printSection}</h2>
+            </FieldPair>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="address"
+              label={text.addressLabel}
+              multiline
+            />
+            <FieldPair>
               <TextField
                 control={control}
                 idPrefix="company"
-                name="payment_instructions"
-                label={text.paymentInstructionsLabel}
-                multiline
+                name="phone"
+                label={text.phoneLabel}
               />
-              <div className={styles.pair}>
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="signatory_name"
-                  label={text.signatoryNameLabel}
-                />
-                <TextField
-                  control={control}
-                  idPrefix="company"
-                  name="signatory_title"
-                  label={text.signatoryTitleLabel}
-                />
-              </div>
               <TextField
                 control={control}
                 idPrefix="company"
-                name="signing_city"
-                label={text.signingCityLabel}
+                name="email"
+                label={text.emailLabel}
               />
-            </Card>
-            <Card>
-              <h2 className={styles.heading}>{text.accountingSection}</h2>
-              <Form.Item
-                label={text.baseCurrencyLabel}
-                htmlFor="company-base-currency"
-                extra={text.baseCurrencyHelp}
-              >
-                <Input
-                  id="company-base-currency"
-                  value={settings.base_currency_code}
-                  readOnly
-                  disabled
-                />
-              </Form.Item>
-              <FiscalYearStartMonthField
+            </FieldPair>
+          </CardSection>
+          <CardSection title={text.printSection}>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="payment_instructions"
+              label={text.paymentInstructionsLabel}
+              multiline
+            />
+            <FieldPair>
+              <TextField
                 control={control}
-                locked={settings.fiscal_year_start_month_locked}
+                idPrefix="company"
+                name="signatory_name"
+                label={text.signatoryNameLabel}
               />
-            </Card>
-          </div>
-          {/* Its buttons stay the User's own while the fields are locked. */}
-          <div className={styles.aside}>
-            <ConfigProvider componentDisabled={false}>{aside}</ConfigProvider>
-          </div>
-        </div>
+              <TextField
+                control={control}
+                idPrefix="company"
+                name="signatory_title"
+                label={text.signatoryTitleLabel}
+              />
+            </FieldPair>
+            <TextField
+              control={control}
+              idPrefix="company"
+              name="signing_city"
+              label={text.signingCityLabel}
+            />
+          </CardSection>
+          <CardSection title={text.accountingSection}>
+            <Form.Item
+              label={text.baseCurrencyLabel}
+              htmlFor="company-base-currency"
+              extra={text.baseCurrencyHelp}
+            >
+              <Input
+                id="company-base-currency"
+                value={settings.base_currency_code}
+                readOnly
+                disabled
+              />
+            </Form.Item>
+            <FiscalYearStartMonthField
+              control={control}
+              locked={settings.fiscal_year_start_month_locked}
+            />
+          </CardSection>
+        </CardColumns>
         {editable && (
           <FormBar
             errorCount={Object.keys(formState.errors).length}

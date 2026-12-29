@@ -76,24 +76,11 @@
 }
 
 .end {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: var(--ant-margin-xs) var(--ant-margin-lg);
-  margin-inline-start: auto;
+  composes: end from './FormBar.module.css';
 }
 
 .actions {
-  display: flex;
-  align-items: center;
-  gap: var(--ant-margin-sm);
-}
-
-/* Batal reads as the way out beside the button, not as a link in passing. */
-.actions a {
-  color: var(--ant-color-text);
-  font-weight: var(--ant-font-weight-strong);
+  composes: actions from './FormBar.module.css';
 }
 
 @media screen and (max-width: 1023.98px) {

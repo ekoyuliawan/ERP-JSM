@@ -12,10 +12,10 @@ import {
   useWatch,
 } from 'react-hook-form';
 
-import { AccountExpandIcon } from '../components/AccountExpandIcon';
+import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
 import { Forbidden } from '../components/Forbidden';
-import bar from '../components/ListBar.module.css';
+import { PageBar } from '../components/PageBar';
 import { LoadFailed } from '../components/LoadFailed';
 import {
   type MasterFieldsProps,
@@ -61,7 +61,6 @@ import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
-import styles from './ChartOfAccountsPage.module.css';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
@@ -214,7 +213,7 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <div className={bar.bar}>
+      <PageBar>
         <Checkbox
           checked={search.unmapped}
           onChange={(event) => {
@@ -223,7 +222,7 @@ function ChartOfAccountsContent() {
         >
           {text.unmapped}
         </Checkbox>
-      </div>
+      </PageBar>
       {failed.length > 0 && (
         <ListNotices>
           <LoadFailed message={text.loadFailed} retry={failed} />
@@ -241,7 +240,7 @@ function ChartOfAccountsContent() {
             )}
             scroll={{ x: true }}
             {...pageTableLook}
-            className={`${pageTableLook.className} ${styles.tree}`}
+            className={`${pageTableLook.className} ${accountTreeClass}`}
             components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{

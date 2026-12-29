@@ -3,6 +3,10 @@ import type { ComponentProps } from 'react';
 
 import type { Account } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import styles from './AccountExpandIcon.module.css';
+
+/** The class of a table that is a tree of Accounts. */
+export const accountTreeClass = styles.tree ?? '';
 
 type ExpandIcon = NonNullable<
   NonNullable<TableProps<{ account: Account }>['components']>['ExpandIcon']

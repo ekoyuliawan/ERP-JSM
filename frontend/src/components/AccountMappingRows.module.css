@@ -2,7 +2,12 @@
 .head,
 .row {
   display: grid;
-  grid-template-columns: minmax(180px, 1fr) minmax(280px, 1.5fr) minmax(200px, 2fr) 96px;
+  grid-template-columns:
+    minmax(calc(var(--ant-control-height) * 5), 1fr) minmax(
+      calc(var(--ant-control-height) * 8),
+      1.5fr
+    )
+    minmax(calc(var(--ant-control-height) * 6), 2fr) calc(var(--ant-control-height) * 3);
   align-items: center;
   column-gap: var(--ant-margin);
   padding-inline: var(--ant-page-padding);

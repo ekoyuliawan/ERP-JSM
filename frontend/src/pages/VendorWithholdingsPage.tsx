@@ -18,11 +18,11 @@ import { pageTableLook, wholeClass } from '../components/pageTable';
 import { RecordVendorWithholdingDialog } from '../components/RecordVendorWithholdingDialog';
 import { ReportPage } from '../components/ReportPage';
 import { ReportSheet, growClass } from '../components/ReportSheet';
+import { LongRange } from '../components/SheetWorkspace';
 import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { SelectInput } from '../components/SelectInput';
-import styles from '../components/SheetWorkspace.module.css';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { useAPBillFilterOptions } from '../hooks/useAPBills';
@@ -299,7 +299,7 @@ function VendorWithholdings() {
                 }}
               />
             </Form.Item>
-            <div className={styles.longRange}>
+            <LongRange>
               <DateRangeFilter
                 label={text.postingDateLabel}
                 resetKey=""
@@ -325,7 +325,7 @@ function VendorWithholdings() {
                   onFilter({ posting_date_from: from, posting_date_to: to });
                 }}
               />
-            </div>
+            </LongRange>
           </>
         }
       >

@@ -23,7 +23,7 @@ import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
 import { ReportSheet } from '../components/ReportSheet';
 import { SheetFigure } from '../components/SheetFigure';
-import styles from '../components/SheetWorkspace.module.css';
+import { FigureGroup, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
@@ -216,9 +216,9 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       fill
       title={heading}
       note={
-        <span className={styles.chip}>
+        <TitleChip>
           <BankReconciliationStatusLabel status={reconciliation.status} />
-        </span>
+        </TitleChip>
       }
       actions={actions}
     >
@@ -247,7 +247,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           />
         )}
       </ListNotices>
-      <div className={styles.strip}>
+      <WorkStrip>
         <div>
           <label htmlFor="reconciliation-statement-balance">
             {text.statementBalanceLabel}
@@ -284,10 +284,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
             </div>
           )}
         </div>
-        <section aria-labelledby="reconciliation-summary" className={styles.group}>
-          <h2 id="reconciliation-summary" className={styles.groupTitle}>
-            {text.summaryTitle}
-          </h2>
+        <FigureGroup title={text.summaryTitle}>
           <SheetFigure
             label={text.receiptsInTransitLabel}
             value={figures === undefined ? '' : format(figures.receiptsInTransit)}
@@ -300,8 +297,8 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
             label={text.statementPerBooksLabel}
             value={figures === undefined ? '' : format(figures.statementPerBooks)}
           />
-        </section>
-      </div>
+        </FigureGroup>
+      </WorkStrip>
       <ReportSheet label={text.linesTitle}>
         <Table<BankReconciliationLine>
           aria-label={text.linesTitle}
@@ -326,7 +323,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
           )
         }
         figures={
-          <div className={styles.figures}>
+          <>
             <SheetFigure
               label={text.statementBalanceLabel}
               value={statementBalance === null ? '' : format(statementBalance)}
@@ -336,7 +333,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
               value={format(reconciliation.book_balance)}
             />
             <SheetFigure label={text.differenceLabel} value={difference} tone={differenceTone} />
-          </div>
+          </>
         }
       >
         {editable && (

@@ -18,8 +18,9 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { DateFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
+import { FilterBar } from '../components/FilterBar';
 import { QueueTabs } from '../components/ListBar';
-import bar from '../components/ListBar.module.css';
+import { PageBar } from '../components/PageBar';
 import { ListFoot } from '../components/ListFoot';
 import { LoadedContent } from '../components/LoadedContent';
 import { tableContent } from '../components/LoadOutline';
@@ -27,7 +28,6 @@ import { ListNotices } from '../components/MasterList';
 import { NoData, Page } from '../components/Page';
 import { pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
-import filterBar from '../components/ReportPage.module.css';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
@@ -267,7 +267,7 @@ function WithholdingCertificates() {
     <>
       <Page fill title={text.title} {...(canUpdate && !reported && { actions })}>
         <ConfigProvider theme={listBarTheme}>
-          <div className={bar.bar}>
+          <PageBar>
             <QueueTabs
               label={text.views}
               value={reported ? 'report' : 'list'}
@@ -282,7 +282,7 @@ function WithholdingCertificates() {
                 });
               }}
             />
-          </div>
+          </PageBar>
         </ConfigProvider>
         {reported ? (
           <UnreceivedWithholdingCertificatesReport
@@ -296,7 +296,7 @@ function WithholdingCertificates() {
           />
         ) : (
           <>
-            <div className={filterBar.bar}>
+            <FilterBar>
               <FilterRow flush>
                 <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
                   <SelectInput
@@ -346,7 +346,7 @@ function WithholdingCertificates() {
                   />
                 ))}
               </FilterRow>
-            </div>
+            </FilterBar>
             <ListNotices>
               {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
               <CancelOutcome

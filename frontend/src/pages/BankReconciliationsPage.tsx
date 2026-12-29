@@ -11,11 +11,11 @@ import { CenteredNotice } from '../components/CenteredNotice';
 import { CutText } from '../components/CutText';
 import { type ListColumn, nameColumn } from '../components/documentColumns';
 import { Forbidden } from '../components/Forbidden';
-import bar from '../components/ListBar.module.css';
 import { ListFoot } from '../components/ListFoot';
 import { ListTable, RowLink } from '../components/ListTable';
 import { LoadedContent } from '../components/LoadedContent';
 import { Page } from '../components/Page';
+import { PageBar } from '../components/PageBar';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
@@ -134,7 +134,7 @@ function BankReconciliationList() {
       }
     >
       <ConfigProvider theme={listBarTheme}>
-        <div className={bar.bar}>
+        <PageBar>
           <SelectInput
             // Its own, since in the tests rc gives every id it makes up the same one, the dialog's.
             id="cash-account-filter"
@@ -151,7 +151,7 @@ function BankReconciliationList() {
               void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
             }}
           />
-        </div>
+        </PageBar>
       </ConfigProvider>
       <LoadedContent fill message={text.loadFailed} query={query}>
         {(loading) => {

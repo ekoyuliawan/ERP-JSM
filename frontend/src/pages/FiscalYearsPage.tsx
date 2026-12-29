@@ -30,6 +30,7 @@ import { LoadedContent } from '../components/LoadedContent';
 import { ListNotices } from '../components/MasterList';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
+import { PartHead } from '../components/PartHead';
 import { pageTableLook, rowActionClass } from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
@@ -67,7 +68,6 @@ import { messages } from '../lib/messages';
 import { cycleText, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
-import styles from './FiscalYearsPage.module.css';
 
 const text = messages.fiscalPeriods;
 const route = getRouteApi('/shell/finance/fiscal-years');
@@ -375,15 +375,14 @@ function FiscalYearSection({
   }
   return (
     <section>
-      <div className={styles.head}>
-        <Typography.Title level={2}>{year.name}</Typography.Title>
+      <PartHead title={year.name}>
         <Typography.Text type="secondary">{formatDateRange(year)}</Typography.Text>
         {year.closing_entry_numbers.length > 0 && (
           <Typography.Text type="secondary">
             {text.closingEntries(year.closing_entry_numbers)}
           </Typography.Text>
         )}
-      </div>
+      </PartHead>
       <Table<FiscalPeriod>
         rowKey="id"
         columns={columns}
