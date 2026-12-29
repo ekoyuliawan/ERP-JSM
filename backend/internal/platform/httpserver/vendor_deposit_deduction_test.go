@@ -167,10 +167,11 @@ func TestAVendorDepositWithPPNNotCreditedIsDeductedWithItsPPN(t *testing.T) {
 	deposit := p.postedVendorDeposit(t, body)
 	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-12", depositAllocation(deposit.ID, deposit.NetPayable)))
 
-	posted := p.postedAPBill(t, withDeposits(p.taxedBillOf("INV-1", "2026-03-20", "2000000"), deduct(deposit, "500000")))
+	posted := p.postedAPBill(t, withDeposits(p.splitBill("INV-1", "2026-03-20", "500000", "1500000"), deduct(deposit, "500000")))
 
-	wantLines := "6101 DEBIT IDR@1 2000000=2000000 - Jasa; " +
-		"1401 DEBIT IDR@1 220000=220000 - -; " +
+	wantLines := "6101 DEBIT IDR@1 555000=555000 - Jasa; " +
+		"6101 DEBIT IDR@1 1500000=1500000 - Jasa; " +
+		"1401 DEBIT IDR@1 165000=165000 - -; " +
 		"2110 CREDIT IDR@1 40000=40000 - -; " +
 		"1402 CREDIT IDR@1 555000=555000 - " + valueOf(deposit.Number) + "; " +
 		"2110 DEBIT IDR@1 10000=10000 - -; " +
@@ -185,6 +186,79 @@ func TestAVendorDepositWithPPNNotCreditedIsDeductedWithItsPPN(t *testing.T) {
 	if got := p.vendorDepositBalance(t, deposit.ID).Remaining; got != "500000" {
 		t.Errorf("left = %s, want 500000", got)
 	}
+}
+
+// uncreditedDeposit posts and pays a Uang Muka Vendor of amount whose PPN cannot be credited.
+func (p paying) uncreditedDeposit(t *testing.T, number, amount string) vendorDeposit {
+	t.Helper()
+	body := depositBody(p.v, number, "2026-03-10", amount, &p.ppn)
+	body["ppn_creditable"] = false
+	deposit := p.postedVendorDeposit(t, body)
+	p.postedPayment(t, vendorPaymentBody(p.v, p.bank, "2026-03-12", depositAllocation(deposit.ID, deposit.NetPayable)))
+	return deposit
+}
+
+// splitBill is taxedBillOf in two lines: uncredited, whose PPN cannot be credited, and credited.
+func (p paying) splitBill(number, date, uncredited, credited string) map[string]any {
+	line := apLine(p.salaries, "Jasa", "1", uncredited, &p.ppn)
+	line["ppn_creditable"] = false
+	return apBillBody(p.v, number, date, date, line, apLine(p.salaries, "Jasa", "1", credited, &p.ppn))
+}
+
+func uncreditedRefusal(deposits, lines string) string {
+	return "total_ppn: PPN uang muka yang tidak dikreditkan (" + deposits + ") melebihi PPN baris tagihan yang tidak dikreditkan (" +
+		lines + "); pisahkan baris senilai uang muka, lalu tandai PPN-nya tidak dapat dikreditkan"
+}
+
+func TestAnAPBillCreditsNoPPNAlreadyPaidOnAnUncreditedVendorDeposit(t *testing.T) {
+	p := newPaying(t)
+	deposit := p.uncreditedDeposit(t, "DP-1", "30000000")
+
+	res := p.refusedAPBillSubmit(t, withDeposits(p.taxedBillOf("INV-1", "2026-03-20", "100000000"), deduct(deposit, "30000000")))
+	wantRefusal(t, res, uncreditedRefusal("3300000", "0"))
+
+	posted := p.postedAPBill(t, withDeposits(p.splitBill("INV-2", "2026-03-20", "30000000", "70000000"), deduct(deposit, "30000000")))
+
+	wantLines := "6101 DEBIT IDR@1 33300000=33300000 - Jasa; " +
+		"6101 DEBIT IDR@1 70000000=70000000 - Jasa; " +
+		"1401 DEBIT IDR@1 7700000=7700000 - -; " +
+		"2110 CREDIT IDR@1 2000000=2000000 - -; " +
+		"1402 CREDIT IDR@1 33300000=33300000 - " + valueOf(deposit.Number) + "; " +
+		"2110 DEBIT IDR@1 600000=600000 - -; " +
+		"2001 CREDIT IDR@1 76300000=76300000 - INV-2; "
+	if got := entryLineSummary(posted.Trail.JournalEntry.Lines); got != wantLines {
+		t.Errorf("journal lines =\n%s\nwant\n%s", got, wantLines)
+	}
+}
+
+func TestAnAPBillSumsThePPNOfEveryUncreditedVendorDepositItDeducts(t *testing.T) {
+	p := newPaying(t)
+	first := p.uncreditedDeposit(t, "DP-1", "1000000")
+	second := p.uncreditedDeposit(t, "DP-2", "2000000")
+	deductions := []map[string]any{deduct(first, "500000"), deduct(second, "2000000")}
+
+	// 55.000 of half the first and 220.000 of the second; the line of 2.000.000 covers only the second.
+	res := p.refusedAPBillSubmit(t, withDeposits(p.splitBill("INV-1", "2026-03-20", "2000000", "1000000"), deductions...))
+	wantRefusal(t, res, uncreditedRefusal("275000", "220000"))
+
+	p.postedAPBill(t, withDeposits(p.splitBill("INV-2", "2026-03-20", "2500000", "500000"), deductions...))
+}
+
+func TestPostingAnAPBillRechecksThePPNOfItsUncreditedVendorDeposit(t *testing.T) {
+	p := newPaying(t)
+	// PPN 110 of 1.000: 338 of it takes 37, but 38 once two of 331 took 36 each.
+	deposit := p.uncreditedDeposit(t, "DP-1", "1000")
+	bill := func(number, amount string) apBill {
+		return p.createAPBill(t, withDeposits(p.splitBill(number, "2026-03-20", amount, "10000"), deduct(deposit, amount)))
+	}
+	first := bill("INV-1", "338")
+	last := decodeInto[apBill](t, apBills.mustTransition(t, p.srv.URL, p.admin, "submit", first.ID, first.Version))
+	for _, number := range []string{"INV-2", "INV-3"} {
+		draft := bill(number, "331")
+		apBills.mustSubmitAndPost(t, p.srv.URL, p.admin, draft.ID, draft.Version)
+	}
+
+	wantRefusal(t, apBills.transition(t, p.srv.URL, p.admin, "post", last.ID, last.Version), uncreditedRefusal("38", "37"))
 }
 
 func TestSavingAnAPBillRefusesAVendorDepositItCannotName(t *testing.T) {

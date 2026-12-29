@@ -192,6 +192,12 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if deposits.ppn.GreaterThan(header.TotalPpn) {
 		refused = append(refused, finance.PostingViolation{Field: "total_ppn", Message: "PPN tagihan sesudah dipotong uang muka tidak boleh negatif"})
 	}
+	// PPN added to a deposit's cost is already paid, so only an uncredited line may take it (#504).
+	if paid, billed := uncreditedPPN(lines, deposits); paid.GreaterThan(billed) {
+		refused = append(refused, finance.PostingViolation{Field: "total_ppn", Message: fmt.Sprintf(
+			"PPN uang muka yang tidak dikreditkan (%s) melebihi PPN baris tagihan yang tidak dikreditkan (%s); "+
+				"pisahkan baris senilai uang muka, lalu tandai PPN-nya tidak dapat dikreditkan", paid, billed)})
+	}
 	if deposits.pph23.GreaterThan(withheld) {
 		refused = append(refused, finance.PostingViolation{Field: "total_pph23", Message: "PPh 23 tagihan sesudah dipotong uang muka tidak boleh negatif"})
 	}
@@ -472,6 +478,22 @@ func lineDebit(l store.ListAPBillLinesRow) decimal.Decimal {
 		return l.Amount
 	}
 	return l.Amount.Add(l.PpnAmount)
+}
+
+// uncreditedPPN sums the PPN that cannot be credited: of the deposits deducted, and of the bill's
+// lines.
+func uncreditedPPN(lines []store.ListAPBillLinesRow, deposits deductedDeposits) (ofDeposits, ofLines decimal.Decimal) {
+	for _, d := range deposits.lines {
+		if !d.ppnCreditable {
+			ofDeposits = ofDeposits.Add(d.PpnAmount)
+		}
+	}
+	for _, l := range lines {
+		if !l.PpnCreditable {
+			ofLines = ofLines.Add(l.PpnAmount)
+		}
+	}
+	return ofDeposits, ofLines
 }
 
 // postsAmount says whether the line has a debit, and so a line in the bill's journal.
