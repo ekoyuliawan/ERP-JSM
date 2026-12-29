@@ -1,0 +1,13 @@
+.search {
+  width: var(--ant-search-width);
+}
+
+/* What the page says of what was saved or done, over the bar. */
+.notices {
+  flex: none;
+  padding-inline: var(--ant-page-padding);
+}
+
+.notices :global(.ant-alert) {
+  margin-block: var(--ant-margin-xs);
+}

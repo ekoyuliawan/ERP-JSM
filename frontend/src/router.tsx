@@ -104,8 +104,8 @@ import { CashAccountsPage } from './pages/CashAccountsPage';
 import { ChartOfAccountsPage } from './pages/ChartOfAccountsPage';
 import { CompanySettingsPage } from './pages/CompanySettingsPage';
 import { CostCentersPage } from './pages/CostCentersPage';
-import { CustomersPage } from './pages/CustomersPage';
-import { VendorsPage } from './pages/VendorsPage';
+import { CustomersPage, EditCustomerPage, NewCustomerPage } from './pages/CustomersPage';
+import { EditVendorPage, NewVendorPage, VendorsPage } from './pages/VendorsPage';
 import { APBillsPage } from './pages/APBillsPage';
 import { EditAPBillPage, NewAPBillPage } from './pages/APBillFormPage';
 import { APBillPage } from './pages/APBillPage';
@@ -120,6 +120,7 @@ import { VendorPaymentsPage } from './pages/VendorPaymentsPage';
 import { ItemsPage } from './pages/ItemsPage';
 import { PaymentTermsPage } from './pages/PaymentTermsPage';
 import { EditRolePage, NewRolePage } from './pages/RoleFormPage';
+import { newRoleSearchSchema } from './lib/roleForm';
 import { RolesPage } from './pages/RolesPage';
 import { TaxCodesPage } from './pages/TaxCodesPage';
 import { UsersPage } from './pages/UsersPage';
@@ -247,6 +248,7 @@ const rolesRoute = createRoute({
 const newRoleRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/settings/roles/new',
+  validateSearch: newRoleSearchSchema,
   component: NewRolePage,
 });
 
@@ -307,12 +309,36 @@ const customersRoute = createRoute({
   component: CustomersPage,
 });
 
+const newCustomerRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customers/new',
+  component: NewCustomerPage,
+});
+
+const customerRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/sales/customers/$customerId',
+  component: EditCustomerPage,
+});
+
 const vendorsRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/vendors',
   validateSearch: statusAndTextSearchSchema,
   search: { middlewares: [stripSearchParams(statusAndTextSearchDefaults)] },
   component: VendorsPage,
+});
+
+const newVendorRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/vendors/new',
+  component: NewVendorPage,
+});
+
+const vendorRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: '/purchasing/vendors/$vendorId',
+  component: EditVendorPage,
 });
 
 const apBillsRoute = createRoute({
@@ -996,7 +1022,11 @@ const routeTree = rootRoute.addChildren([
     costCentersRoute,
     taxCodesRoute,
     customersRoute,
+    newCustomerRoute,
+    customerRoute,
     vendorsRoute,
+    newVendorRoute,
+    vendorRoute,
     apBillsRoute,
     newAPBillRoute,
     apBillRoute,

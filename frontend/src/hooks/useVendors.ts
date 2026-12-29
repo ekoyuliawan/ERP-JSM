@@ -43,6 +43,21 @@ export function useVendorFormOptions() {
   });
 }
 
+async function fetchVendor(id: string): Promise<Vendor> {
+  return unwrap(
+    await api.GET('/api/v1/vendors/{vendorId}', { params: { path: { vendorId: id } } }),
+    'Vendor',
+  );
+}
+
+export function vendorQuery(id: string) {
+  return {
+    queryKey: queryKeys.vendors.detail(id),
+    queryFn: () => fetchVendor(id),
+    retry: false as const,
+  };
+}
+
 export const vendorApi: MasterRecordApi<
   Vendor,
   CreateVendorRequest,

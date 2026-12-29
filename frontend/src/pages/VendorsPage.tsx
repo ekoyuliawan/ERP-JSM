@@ -1,16 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, linkOptions } from '@tanstack/react-router';
 import { Flex, theme } from 'antd';
 import { useFormState } from 'react-hook-form';
 
 import { CheckboxField } from '../components/CheckboxField';
+import { nameColumn } from '../components/documentColumns';
+import {
+  EditMasterPage,
+  type MasterPageDeclaration,
+  NewMasterPage,
+} from '../components/MasterFormPage';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
-import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
-import { textColumn } from '../components/listColumns';
+import { type MasterPages, PagedMasterList } from '../components/MasterRecordPage';
+import type { MasterListDeclaration } from '../components/MasterList';
 import { SelectField } from '../components/SelectField';
 import { TaxIdentityFields } from '../components/TaxIdentityFields';
 import { TextField } from '../components/TextField';
-import { useVendorFormOptions, useVendors, vendorApi } from '../hooks/useVendors';
+import { useVendorFormOptions, useVendors, vendorApi, vendorQuery } from '../hooks/useVendors';
 import type { CreateVendorRequest, UpdateVendorRequest, Vendor } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { paymentTermChoices } from '../lib/paymentTermForm';
@@ -26,20 +32,16 @@ import {
 
 const text = messages.vendors;
 const route = getRouteApi('/shell/purchasing/vendors');
+const recordRoute = getRouteApi('/shell/purchasing/vendors/$vendorId');
 const bankFields = ['bank_name', 'bank_account_number', 'bank_account_holder'] as const;
 
 const typeOptions = vendorTypes.map((type) => ({ value: type, label: text.types[type] }));
 
-/** The Payment Term is chosen from the active ones once their choices load. */
-function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, VendorValues>) {
-  const { token } = theme.useToken();
-  const options = useVendorFormOptions();
-  // The PKP and bank rules read other fields, so a change to those checks them again.
+function VendorIdentity({ form: { control } }: MasterFieldsProps<Vendor, VendorValues>) {
+  // The PKP rule reads the NPWP, so a change to it checks PKP again.
   const { errors } = useFormState({ control });
-  const bankErrors = bankFields.filter((field) => errors[field] !== undefined);
   return (
     <>
-      <TextField control={control} idPrefix="vendor" name="name" label={text.nameLabel} required />
       <SelectField
         control={control}
         idPrefix="vendor"
@@ -56,13 +58,6 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
         text={text}
         npwpRevalidates={errors.is_pkp === undefined ? [] : ['is_pkp']}
       />
-      <CheckboxField
-        control={control}
-        idPrefix="vendor"
-        name="is_pkp"
-        label={text.pkpLabel}
-        note={text.pkpHelp}
-      />
       <TextField
         control={control}
         idPrefix="vendor"
@@ -70,6 +65,19 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
         label={text.addressLabel}
         multiline
       />
+    </>
+  );
+}
+
+/** The Payment Term is chosen from the active ones once their choices load. */
+function VendorBilling({ form: { control }, record }: MasterFieldsProps<Vendor, VendorValues>) {
+  const { token } = theme.useToken();
+  const options = useVendorFormOptions();
+  // The bank rules read the three fields together, so a change to one checks the others again.
+  const { errors } = useFormState({ control });
+  const bankErrors = bankFields.filter((field) => errors[field] !== undefined);
+  return (
+    <>
       <SelectField
         control={control}
         idPrefix="vendor"
@@ -80,6 +88,13 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
         options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
         source={{ query: options, failedMessage: text.optionsFailed }}
         required
+      />
+      <CheckboxField
+        control={control}
+        idPrefix="vendor"
+        name="is_pkp"
+        label={text.pkpLabel}
+        note={text.pkpHelp}
       />
       <TextField
         control={control}
@@ -109,7 +124,41 @@ function VendorFields({ form: { control }, record }: MasterFieldsProps<Vendor, V
   );
 }
 
-const vendors: MasterRecordDeclaration<
+const list: MasterListDeclaration<Vendor> = {
+  text,
+  permissions: 'vendor',
+  idPrefix: 'vendor',
+  searchable: true,
+  columns: [
+    nameColumn<Vendor>('vendor_type', text.typeLabel, (v) => text.types[v.vendor_type], {
+      width: 'status',
+      yields: 2,
+    }),
+    nameColumn<Vendor>('npwp', text.npwpLabel, ({ npwp }) => npwp ?? text.noNpwp, {
+      width: 'taxInvoice',
+      yields: 3,
+    }),
+    {
+      key: 'is_pkp',
+      title: text.pkpLabel,
+      width: 'count',
+      yields: 4,
+      render: ({ is_pkp }) => (is_pkp ? text.pkpYes : text.pkpNo),
+    },
+    nameColumn<Vendor>('payment_term', text.paymentTermColumn, (v) => v.payment_term.name, {
+      width: 'reference',
+      yields: 1,
+    }),
+  ],
+};
+
+const pages: MasterPages<Vendor> = {
+  create: linkOptions({ to: '/purchasing/vendors/new' }),
+  record: ({ id }) =>
+    linkOptions({ to: '/purchasing/vendors/$vendorId', params: { vendorId: id } }),
+};
+
+const page: MasterPageDeclaration<
   Vendor,
   VendorValues,
   CreateVendorRequest,
@@ -120,35 +169,36 @@ const vendors: MasterRecordDeclaration<
   text,
   permissions: 'vendor',
   idPrefix: 'vendor',
-  searchable: true,
-  codeLocked: true,
-  columns: [
-    textColumn<Vendor>('vendor_type', text.typeLabel, (v) => text.types[v.vendor_type]),
-    { title: text.npwpLabel, key: 'npwp', render: (_, { npwp }) => npwp ?? text.noNpwp },
-    {
-      title: text.pkpLabel,
-      key: 'is_pkp',
-      render: (_, { is_pkp }) => (is_pkp ? text.pkpYes : text.pkpNo),
-    },
-    textColumn<Vendor>('payment_term', text.paymentTermColumn, (v) => v.payment_term.name),
-  ],
+  list: (search) => linkOptions({ to: '/purchasing/vendors', ...(search && { search }) }),
+  record: vendorQuery,
   resolver: () => zodResolver(vendorSchema),
   defaults: vendorDefaults,
   fields: vendorFields,
+  opening: ['code', 'name'],
   toCreate: createVendorRequest,
   toUpdate: updateVendorRequest,
-  Fields: VendorFields,
+  Identity: VendorIdentity,
+  Billing: VendorBilling,
 };
 
 export function VendorsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   return (
-    <MasterRecordPage
-      master={vendors}
+    <PagedMasterList
+      master={list}
+      pages={pages}
       search={search}
       onSearch={(change) => void navigate({ search: (prev) => ({ ...prev, ...change }) })}
       query={useVendors(search)}
     />
   );
+}
+
+export function NewVendorPage() {
+  return <NewMasterPage page={page} />;
+}
+
+export function EditVendorPage() {
+  return <EditMasterPage page={page} id={recordRoute.useParams().vendorId} />;
 }

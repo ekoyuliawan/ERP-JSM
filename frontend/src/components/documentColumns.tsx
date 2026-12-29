@@ -20,6 +20,8 @@ export interface ListColumn<Row> {
   always?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** Stays at the end of a table wider than its page, as what can be done to a row does. */
+  fixed?: 'end';
   render: (row: Row) => ReactNode;
 }
 

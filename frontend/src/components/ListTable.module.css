@@ -60,9 +60,38 @@
   background: var(--ant-color-primary-bg);
 }
 
-.scroller .table tbody a:focus-visible {
+.scroller .table tbody a:focus-visible,
+.scroller .table tbody .opener:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
   outline-offset: var(--ant-line-width);
+}
+
+/* A link or button around a name cut short is as wide as its cell. */
+.scroller .table tbody a:has(> span) {
+  display: block;
+}
+
+/* A button that reads as the link of a row. */
+.scroller .table tbody .opener {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ant-color-text);
+  font: inherit;
+  font-weight: var(--ant-font-weight-strong);
+  text-align: start;
+  cursor: pointer;
+}
+
+.scroller .table tbody .opener:hover {
+  color: var(--ant-color-link);
+  text-decoration: underline;
+}
+
+.scroller .table tbody tr.still {
+  cursor: auto;
 }
 
 /* antd widens what stands for the rows past the edges it gives a cell, which are others here. */

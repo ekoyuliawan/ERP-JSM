@@ -13,11 +13,13 @@ interface ListFootProps {
   /** Says how many there are, e.g. "67 Faktur Penjualan". */
   totalText: (total: number) => string;
   onPage: (page: number) => void;
+  /** False where no row can be opened, so the keys that move among them say nothing. */
+  keys?: boolean;
 }
 
 /** Under the rows of a list: which of all its documents they are, the pages, and the keys. */
-export function ListFoot({ page, pageSize, total, totalText, onPage }: ListFootProps) {
-  useScreenShortcuts(listShortcuts.list);
+export function ListFoot({ page, pageSize, total, totalText, onPage, keys = true }: ListFootProps) {
+  useScreenShortcuts(keys ? listShortcuts.list : undefined);
   const first = (page - 1) * pageSize + 1;
   return (
     <div className={styles.foot}>
@@ -34,9 +36,11 @@ export function ListFoot({ page, pageSize, total, totalText, onPage }: ListFootP
         showSizeChanger={false}
         onChange={onPage}
       />
-      <div className={styles.hints}>
-        <KeyHints hints={listShortcuts.hints} />
-      </div>
+      {keys && (
+        <div className={styles.hints}>
+          <KeyHints hints={listShortcuts.hints} />
+        </div>
+      )}
     </div>
   );
 }

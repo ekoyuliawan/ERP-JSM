@@ -63,6 +63,21 @@ const box = (row: string, action: keyof typeof text.actions) =>
   screen.getByRole('checkbox', { name: text.checkboxLabel(row, text.actions[action]) });
 
 const invoices = messages.nav.salesInvoices;
+const modules = [
+  messages.nav.sales,
+  messages.nav.purchasing,
+  messages.nav.cashAndBank,
+  messages.nav.finance,
+  messages.nav.reports,
+  messages.nav.settings,
+];
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The tab of `module` in the list beside the table, named with how many Permissions it holds. */
+const moduleTab = (module: string) => screen.getByRole('tab', { name: new RegExp(`^${module}`) });
+
+const showModule = (user: User, module: string) => user.click(moduleTab(module));
 
 async function openNewRole() {
   const opened = open('/settings/roles/new');
@@ -111,20 +126,30 @@ describe('Role list', () => {
 
 describe('Table of Permissions', () => {
   it('has a box for every Permission but those of Administrator alone', async () => {
-    await openNewRole();
+    const { user } = await openNewRole();
+
+    let boxes = 0;
+    for (const module of modules) {
+      await showModule(user, module);
+      boxes += screen.getAllByRole('checkbox').length;
+    }
 
     const placed = everyPermission.filter((code) => !/^(user|role)\./.test(code));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(placed.length);
+    expect(boxes).toBe(placed.length);
   });
 
   it('puts Termin pembayaran under Keuangan, as the menu does', async () => {
-    await openNewRole();
+    const { user } = await openNewRole();
 
-    const rows = screen.getAllByRole('row').map((each) => each.textContent);
-    const at = (label: string) => rows.findIndex((each) => each === label);
-    const term = rows.findIndex((each) => each.startsWith(messages.nav.paymentTerms));
-    expect(term).toBeGreaterThan(at(messages.nav.finance));
-    expect(term).toBeLessThan(at(messages.nav.reports));
+    await showModule(user, messages.nav.finance);
+
+    const rows = within(screen.getByRole('tabpanel'))
+      .getAllByRole('row')
+      .map((each) => each.textContent);
+    const at = (label: string) => rows.findIndex((each) => each.startsWith(label));
+    expect(at(messages.nav.paymentTerms)).toBeGreaterThan(at(text.sectionMasters));
+    expect(at(messages.nav.manualJournals)).toBeGreaterThan(at(text.sectionDocuments));
+    expect(at(messages.nav.manualJournals)).toBeLessThan(at(text.sectionMasters));
   });
 
   it('ticks the Lihat an action needs, and clears with Lihat what needs it', async () => {
@@ -142,6 +167,7 @@ describe('Table of Permissions', () => {
     expect(box(text.taxInvoiceNumber, 'update')).not.toBeChecked();
 
     // A Vendor's is kept on its Tagihan Vendor.
+    await showModule(user, messages.nav.purchasing);
     await user.click(box(text.vendorTaxInvoiceNumber, 'update'));
     expect(box(messages.nav.apBills, 'read')).toBeChecked();
     await user.click(box(messages.nav.apBills, 'read'));
@@ -174,6 +200,8 @@ describe('Role form', () => {
     await user.click(box(invoices, 'submit'));
     await user.click(box(messages.nav.customers, 'update'));
     expect(screen.getByText(text.selectedCount(4))).toBeInTheDocument();
+    expect(moduleTab(messages.nav.sales)).toHaveTextContent(text.moduleCount(4));
+    expect(moduleTab(messages.nav.purchasing)).toHaveTextContent(text.moduleEmpty);
     await user.click(screen.getByRole('button', { name: text.save }));
 
     expect(await screen.findByText(text.saved('Gudang'))).toBeInTheDocument();
@@ -244,6 +272,7 @@ describe('Role form', () => {
     expect(screen.getByRole('group', { name: text.permissionsTitle })).toHaveFocus();
     expect(sent).toBe(false);
     await user.click(box(invoices, 'read'));
+    await showModule(user, messages.nav.cashAndBank);
     await user.click(box(messages.nav.cashReceipts, 'read'));
     await waitFor(() => {
       expect(screen.queryByText(text.missingRead(rows))).not.toBeInTheDocument();
@@ -270,6 +299,7 @@ describe('Role form', () => {
       }),
     );
     const { user } = await openKasir();
+    await showModule(user, messages.nav.cashAndBank);
     expect(box(messages.nav.cashReceipts, 'create')).toBeChecked();
 
     await user.click(box(messages.nav.cashReceipts, 'create'));
@@ -299,6 +329,7 @@ describe('Role form', () => {
 
   it('asks before unsaved Permissions are left, and not when they are as before', async () => {
     const { user, router } = await openKasir();
+    await showModule(user, messages.nav.cashAndBank);
 
     await user.click(box(messages.nav.cashReceipts, 'submit'));
     await user.click(screen.getByRole('link', { name: text.cancel }));
@@ -324,6 +355,74 @@ describe('Role form', () => {
     expect(screen.queryByRole('button', { name: text.save })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: text.moreActions })).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+});
+
+describe('Modules of a Role', () => {
+  it('keeps what was ticked in the modules left behind, and saves them all at once', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.put('/api/v1/roles/{roleId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json({ ...kasirDetail, version: 4 });
+      }),
+    );
+    const { user } = await openKasir();
+    expect(screen.getByText(text.usedBy(2))).toBeInTheDocument();
+    expect(screen.getByText(messages.masterPage.unchanged)).toBeInTheDocument();
+
+    await user.click(box(invoices, 'read'));
+    await showModule(user, messages.nav.finance);
+    await user.click(box(messages.nav.costCenters, 'read'));
+    await showModule(user, messages.nav.sales);
+
+    expect(box(invoices, 'read')).toBeChecked();
+    expect(screen.getByText(text.changedCount(2))).toBeInTheDocument();
+    expect(screen.getByText(text.appliesLater)).toBeInTheDocument();
+    expect(screen.getByText(text.separationNote)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await screen.findByText(text.saved('Kasir'));
+    expect(sent).toEqual([
+      {
+        name: 'Kasir',
+        version: 3,
+        permissions: [
+          'cash_receipt.create',
+          'cash_receipt.read',
+          'cost_center.read',
+          'sales_invoice.read',
+        ],
+      },
+    ]);
+  });
+});
+
+describe('Salin Role', () => {
+  it('opens a new Role with the same Permissions and no name', async () => {
+    let sent: CreateRoleRequest | undefined;
+    server.use(
+      http.post('/api/v1/roles', async ({ request, response }) => {
+        sent = await request.json();
+        return response(201).json({ ...kasirDetail, name: 'Kasir 2' });
+      }),
+    );
+    const { user, router } = await openKasir();
+
+    await user.click(screen.getByRole('link', { name: text.copy }));
+
+    await screen.findByRole('heading', { name: text.newTitle });
+    expect(router.state.location.search).toEqual({ from: kasir.id });
+    const name = screen.getByLabelText(text.nameFieldLabel);
+    expect(name).toHaveValue('');
+    await waitFor(() => {
+      expect(name).toHaveFocus();
+    });
+    await user.type(name, 'Kasir 2');
+    await user.click(screen.getByRole('button', { name: text.save }));
+
+    await screen.findByText(text.saved('Kasir 2'));
+    expect(sent).toEqual({ name: 'Kasir 2', permissions: kasirDetail.permissions });
   });
 });
 

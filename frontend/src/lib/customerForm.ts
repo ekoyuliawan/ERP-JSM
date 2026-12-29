@@ -42,9 +42,9 @@ export const customerFields = [
   'npwp',
   'nitku',
   'billing_address',
+  'is_active',
   'payment_term_id',
   'withholds_pph23',
-  'is_active',
 ] as const;
 
 export function customerDefaults(customer: Customer | undefined): CustomerValues {

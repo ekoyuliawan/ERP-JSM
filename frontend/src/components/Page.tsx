@@ -8,6 +8,8 @@ import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
+  /** What is said of the subject beside its title, such as how many use it. */
+  note?: string;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
   actions?: ReactNode;
   /**
@@ -30,7 +32,15 @@ interface PageProps {
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, paper = true, fill = false, band, children }: PageProps) {
+export function Page({
+  title,
+  note,
+  actions,
+  paper = true,
+  fill = false,
+  band,
+  children,
+}: PageProps) {
   return (
     <>
       <Flex
@@ -40,7 +50,14 @@ export function Page({ title, actions, paper = true, fill = false, band, childre
         gap="middle"
         rootClassName={`${pageHead.head ?? ''} ${styles.head ?? ''}`}
       >
-        <h1 className={styles.title}>{title}</h1>
+        {note === undefined ? (
+          <h1 className={styles.title}>{title}</h1>
+        ) : (
+          <div className={styles.named}>
+            <h1 className={styles.title}>{title}</h1>
+            <span className={styles.note}>{note}</span>
+          </div>
+        )}
         {actions !== undefined && (
           <Flex wrap align="center" gap="small" className={styles.actions ?? ''}>
             {actions}

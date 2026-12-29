@@ -372,6 +372,8 @@ export function listWidthsAt({ below1240 }: WindowSize) {
     taxInvoice: below1240 ? 150 : 156,
     reference: below1240 ? 140 : 150,
     count: 130,
+    // The buttons of a master's row, such as Kredit Pelanggan or Reset password.
+    actions: 152,
     amount: below1240 ? 164 : 172,
   } as const;
 }

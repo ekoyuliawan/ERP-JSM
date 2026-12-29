@@ -5,7 +5,8 @@ import { Controller, useWatch } from 'react-hook-form';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
-import { textColumn } from '../components/listColumns';
+import { Amount } from '../components/Amount';
+import { nameColumn } from '../components/documentColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import {
@@ -138,21 +139,26 @@ function cashAccounts(
     searchable: false,
     codeLocked: true,
     columns: [
-      { title: text.kindLabel, key: 'kind', render: (_, { kind }) => text.kind[kind] },
-      textColumn<CashAccount>('bank', text.bankColumn, bankLineOf),
-      textColumn<CashAccount>('account', text.accountLabel, ({ account }) => refLabel(account)),
+      { key: 'kind', title: text.kindLabel, width: 'date', render: ({ kind }) => text.kind[kind] },
+      nameColumn<CashAccount>('bank', text.bankColumn, bankLineOf, { yields: 2 }),
+      nameColumn<CashAccount>('account', text.accountLabel, ({ account }) => refLabel(account), {
+        yields: 1,
+      }),
       {
-        title: text.balanceColumn,
         key: 'balance',
-        align: 'end',
-        render: (_, { balance }) => formatAmount(balance, minorUnit),
+        title: text.balanceColumn,
+        width: 'amount',
+        align: 'right',
+        always: true,
+        render: ({ balance }) => <Amount shown={formatAmount(balance, minorUnit)} />,
       },
     ],
-    rowActions: ({ name, account }) => (
+    rowActions: ({ name, account }, tabIndex) => (
       <Link
         to="/finance/general-ledger"
         search={{ account_id: account.id }}
         aria-label={text.ledgerLink(name)}
+        tabIndex={tabIndex}
       >
         {text.ledgerColumn}
       </Link>

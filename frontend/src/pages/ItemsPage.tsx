@@ -3,7 +3,7 @@ import { getRouteApi } from '@tanstack/react-router';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
-import { textColumn } from '../components/listColumns';
+import { nameColumn } from '../components/documentColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
 import { itemApi, useItemFormOptions, useItems } from '../hooks/useItems';
@@ -72,15 +72,23 @@ const items: MasterRecordDeclaration<
   searchable: true,
   codeLocked: true,
   columns: [
-    { title: text.typeLabel, key: 'type', render: (_, { item_type }) => text.type[item_type] },
-    textColumn<Item>('unit', text.unitLabel, (item) => item.unit),
-    textColumn<Item>('revenue_account', text.revenueAccountLabel, ({ revenue_account }) =>
+    {
+      key: 'type',
+      title: text.typeLabel,
+      width: 'count',
+      yields: 3,
+      render: ({ item_type }) => text.type[item_type],
+    },
+    nameColumn<Item>('unit', text.unitLabel, (item) => item.unit, { width: 'count', yields: 1 }),
+    nameColumn<Item>('revenue_account', text.revenueAccountLabel, ({ revenue_account }) =>
       revenue_account === undefined ? text.noRevenueAccount : refLabel(revenue_account),
     ),
     {
-      title: text.defaultTaxCodeLabel,
       key: 'default_tax_code',
-      render: (_, { default_tax_code }) =>
+      title: text.defaultTaxCodeLabel,
+      width: 'reference',
+      yields: 2,
+      render: ({ default_tax_code }) =>
         default_tax_code === undefined ? text.noTaxCode : default_tax_code.code,
     },
   ],

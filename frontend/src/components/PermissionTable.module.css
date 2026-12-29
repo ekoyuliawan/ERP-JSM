@@ -1,0 +1,25 @@
+/* Names the list of modules, which the tabs stand under. */
+.modules {
+  display: block;
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  color: var(--ant-color-text-secondary);
+}
+
+/* The count stands at the end of its module's line. */
+.module {
+  width: 100%;
+  min-width: calc(var(--ant-control-height) * 5);
+  text-align: start;
+}
+
+.notes {
+  margin: var(--ant-margin-xs) 0 0;
+  padding-inline-start: var(--ant-padding-lg);
+  color: var(--ant-color-text-secondary);
+}
+
+.separation {
+  margin-top: var(--ant-margin-sm);
+  padding-top: var(--ant-padding-sm);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}

@@ -30,6 +30,8 @@ function vendor(fields: Partial<Vendor> & Pick<Vendor, 'id' | 'code' | 'name'>):
     payment_term: net30,
     is_active: true,
     version: 1,
+    created_at: '2026-11-01T03:00:00Z',
+    created_by: { id: admin.id, email: admin.email, name: admin.name },
     updated_at: '2026-12-01T03:00:00Z',
     updated_by: { id: admin.id, email: admin.email, name: admin.name },
     ...fields,
@@ -75,6 +77,10 @@ async function openVendorsAs(me = admin, items = [mitra, budi]) {
     http.get('/api/v1/vendors/form-options', ({ response }) =>
       response(200).json({ payment_terms: [net30, net45] }),
     ),
+    http.get('/api/v1/vendors/{vendorId}', ({ params, response }) => {
+      const found = items.find(({ id }) => id === params.vendorId);
+      return response(200).json(found ?? mitra);
+    }),
   );
   const user = userEvent.setup();
   renderApp('/purchasing/vendors');
@@ -85,7 +91,7 @@ async function openVendorsAs(me = admin, items = [mitra, budi]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -93,15 +99,15 @@ function row(code: string): HTMLElement {
 }
 
 async function openAdd(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: text.add }));
-  return screen.findByRole('dialog', { name: text.addTitle });
+  await user.click(screen.getByRole('link', { name: text.add }));
+  return screen.findByRole('form', { name: text.addTitle });
 }
 
 async function openEdit(user: ReturnType<typeof userEvent.setup>, v: Vendor) {
   await user.click(
-    within(row(v.code)).getByRole('button', { name: messages.masterRecords.editRow(v.name) }),
+    within(row(v.code)).getByRole('link', { name: messages.masterRecords.editRow(v.code) }),
   );
-  return screen.findByRole('dialog', { name: text.editTitle(v.code) });
+  return screen.findByRole('form', { name: text.editTitle(v.code) });
 }
 
 describe('Vendor', () => {
@@ -125,11 +131,10 @@ describe('Vendor', () => {
   it('mencari dan menyaring dari halaman pertama', async () => {
     const { user, queries } = await openVendorsAs();
 
-    await chooseOption(
-      user,
-      document.body,
-      messages.statusFilter.label,
-      messages.statusFilter.active,
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: messages.statusFilter.label })).getByText(
+        messages.statusFilter.active,
+      ),
     );
     await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), ' mitra {Enter}');
 
@@ -157,17 +162,17 @@ describe('Vendor', () => {
     await openVendorsAs(vendorReader);
 
     expect(within(row('MT-01')).getByText(mitraNpwp)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.add })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
-  it('menandai isian wajib di dialog Tambah', async () => {
+  it('menandai isian wajib di halaman Tambah', async () => {
     const { user } = await openVendorsAs();
 
-    const dialog = await openAdd(user);
+    const form = await openAdd(user);
 
     expectRequired(
-      dialog,
+      form,
       [text.codeLabel, text.nameLabel, text.typeLabel, text.paymentTermLabel],
       [
         text.npwpLabel,
@@ -190,19 +195,19 @@ describe('Vendor', () => {
     );
     const { user } = await openVendorsAs(admin, []);
 
-    const dialog = await openAdd(user);
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'MT-01');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Mitra Teknik');
-    await chooseOption(user, dialog, text.typeLabel, text.types.COMPANY);
-    await user.type(within(dialog).getByLabelText(text.npwpLabel), mitraNpwp);
-    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
-    await user.click(within(dialog).getByRole('checkbox', { name: text.pkpLabel }));
-    await user.type(within(dialog).getByLabelText(text.addressLabel), 'Jl. Raya Bekasi 5');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
-    await user.type(within(dialog).getByLabelText(text.bankNameLabel), 'BCA');
-    await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '1234567890');
-    await user.type(within(dialog).getByLabelText(text.accountHolderLabel), 'PT Mitra Teknik');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openAdd(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'MT-01');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Mitra Teknik');
+    await chooseOption(user, form, text.typeLabel, text.types.COMPANY);
+    await user.type(within(form).getByLabelText(text.npwpLabel), mitraNpwp);
+    await user.type(within(form).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
+    await user.click(within(form).getByRole('checkbox', { name: text.pkpLabel }));
+    await user.type(within(form).getByLabelText(text.addressLabel), 'Jl. Raya Bekasi 5');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.type(within(form).getByLabelText(text.bankNameLabel), 'BCA');
+    await user.type(within(form).getByLabelText(text.accountNumberLabel), '1234567890');
+    await user.type(within(form).getByLabelText(text.accountHolderLabel), 'PT Mitra Teknik');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual({
@@ -230,10 +235,10 @@ describe('Vendor', () => {
     );
     const { user } = await openVendorsAs();
 
-    const dialog = await openEdit(user, budi);
-    expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
-    await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openEdit(user, budi);
+    expect(within(form).getByLabelText(text.codeLabel)).toBeDisabled();
+    await user.click(within(form).getByRole('checkbox', { name: text.activeLabel }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual({
@@ -262,12 +267,12 @@ describe('Vendor', () => {
     );
     const { user } = await openVendorsAs();
 
-    const dialog = await openEdit(user, mitra);
-    await user.clear(within(dialog).getByLabelText(text.npwpLabel));
-    await user.clear(within(dialog).getByLabelText(text.nitkuLabel));
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openEdit(user, mitra);
+    await user.clear(within(form).getByLabelText(text.npwpLabel));
+    await user.clear(within(form).getByLabelText(text.nitkuLabel));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
-    const pkp = within(dialog).getByRole('checkbox', { name: text.pkpLabel });
+    const pkp = within(form).getByRole('checkbox', { name: text.pkpLabel });
     await waitFor(() => {
       expect(pkp).toHaveAccessibleDescription(`${text.pkpHelp} ${text.pkpWithoutNpwp}`);
     });
@@ -275,7 +280,7 @@ describe('Vendor', () => {
     expect(sent).toBeUndefined();
 
     await user.click(pkp);
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toMatchObject({ npwp: '', is_pkp: false, version: 3 });
   });
@@ -290,29 +295,29 @@ describe('Vendor', () => {
     );
     const { user } = await openVendorsAs(admin, []);
 
-    const dialog = await openAdd(user);
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
-    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
-    await user.type(within(dialog).getByLabelText(text.accountNumberLabel), '12-3');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openAdd(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'X');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'Salah');
+    await user.type(within(form).getByLabelText(text.nitkuLabel), `${mitraNpwp}000000`);
+    await user.type(within(form).getByLabelText(text.accountNumberLabel), '12-3');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.bankNameLabel)).toHaveAccessibleDescription(
+      expect(within(form).getByLabelText(text.bankNameLabel)).toHaveAccessibleDescription(
         text.bankIncomplete,
       );
     });
-    expect(within(dialog).getByLabelText(text.accountNumberLabel)).toHaveAccessibleDescription(
+    expect(within(form).getByLabelText(text.accountNumberLabel)).toHaveAccessibleDescription(
       text.accountNumberDigits,
     );
-    expect(within(dialog).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription(
+    expect(within(form).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription(
       text.bankIncomplete,
     );
-    expect(within(dialog).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
+    expect(within(form).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
       text.nitkuWithoutNpwp,
     );
     expect(
-      within(dialog).getByRole('combobox', { name: text.typeLabel }),
+      within(form).getByRole('combobox', { name: text.typeLabel }),
     ).toHaveAccessibleDescription(`${text.typePlaceholder} ${text.typeRequired}`);
     expect(posts).toBe(0);
   });
@@ -320,24 +325,70 @@ describe('Vendor', () => {
   it('mencabut pesan PKP dan rekening bank begitu isiannya diperbaiki, tanpa menekan Simpan lagi', async () => {
     const { user } = await openVendorsAs(admin, []);
 
-    const dialog = await openAdd(user);
-    await user.click(within(dialog).getByRole('checkbox', { name: text.pkpLabel }));
-    await user.type(within(dialog).getByLabelText(text.bankNameLabel), 'BCA');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
-    const pkp = within(dialog).getByRole('checkbox', { name: text.pkpLabel });
-    const number = within(dialog).getByLabelText(text.accountNumberLabel);
+    const form = await openAdd(user);
+    await user.click(within(form).getByRole('checkbox', { name: text.pkpLabel }));
+    await user.type(within(form).getByLabelText(text.bankNameLabel), 'BCA');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+    const pkp = within(form).getByRole('checkbox', { name: text.pkpLabel });
+    const number = within(form).getByLabelText(text.accountNumberLabel);
     await waitFor(() => {
       expect(pkp).toHaveAccessibleDescription(`${text.pkpHelp} ${text.pkpWithoutNpwp}`);
     });
     expect(number).toHaveAccessibleDescription(text.bankIncomplete);
 
-    await user.type(within(dialog).getByLabelText(text.npwpLabel), mitraNpwp);
-    await user.clear(within(dialog).getByLabelText(text.bankNameLabel));
+    await user.type(within(form).getByLabelText(text.npwpLabel), mitraNpwp);
+    await user.clear(within(form).getByLabelText(text.bankNameLabel));
 
     await waitFor(() => {
       expect(pkp).toHaveAccessibleDescription(text.pkpHelp);
     });
     expect(number).toHaveAccessibleDescription('');
-    expect(within(dialog).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription('');
+    expect(within(form).getByLabelText(text.accountHolderLabel)).toHaveAccessibleDescription('');
+  });
+});
+
+describe('Halaman Vendor', () => {
+  it('memfokuskan Kode saat Tambah dibuka, dan isian salah pertama saat simpan ditahan', async () => {
+    const { user } = await openVendorsAs();
+    const form = await openAdd(user);
+    const code = within(form).getByLabelText(text.codeLabel);
+    await waitFor(() => {
+      expect(code).toHaveFocus();
+    });
+
+    await user.type(code, 'MT-02');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(within(form).getByLabelText(text.nameLabel)).toHaveFocus();
+    });
+  });
+
+  it('memfokuskan Nama saat halaman Vendor yang ada dibuka, bukan Kode yang terkunci', async () => {
+    const { user } = await openVendorsAs();
+
+    const form = await openEdit(user, mitra);
+
+    await waitFor(() => {
+      expect(within(form).getByLabelText(text.nameLabel)).toHaveFocus();
+    });
+  });
+
+  it('menyimpan dengan Ctrl S lalu kembali ke daftar', async () => {
+    let posts = 0;
+    server.use(
+      http.put('/api/v1/vendors/{vendorId}', ({ response }) => {
+        posts += 1;
+        return response(200).json({ ...mitra, version: 4 });
+      }),
+    );
+    const { user } = await openVendorsAs();
+    await openEdit(user, mitra);
+
+    await user.keyboard('{Control>}s{/Control}');
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/purchasing/vendors');
+    expect(posts).toBe(1);
   });
 });

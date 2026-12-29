@@ -63,6 +63,8 @@ describe('Invalidasi lintas entitas', () => {
       withholds_pph23: false,
       is_active: true,
       version: 1,
+      created_at: '2026-12-01T03:00:00Z',
+      created_by: { id: admin.id, email: admin.email, name: admin.name },
       updated_at: '2026-12-01T03:00:00Z',
       updated_by: { id: admin.id, email: admin.email, name: admin.name },
     };
@@ -97,13 +99,13 @@ describe('Invalidasi lintas entitas', () => {
 
     await router.navigate({ to: '/sales/customers' });
     const customerText = messages.customers;
-    await user.click(await screen.findByRole('button', { name: customerText.add }));
-    const dialog = await screen.findByRole('dialog', { name: customerText.addTitle });
-    await user.type(within(dialog).getByLabelText(customerText.codeLabel), 'BUDI');
-    await user.type(within(dialog).getByLabelText(customerText.nameLabel), 'CV Budi');
-    await user.type(within(dialog).getByLabelText(customerText.billingAddressLabel), 'Bandung');
-    await chooseOption(user, dialog, customerText.paymentTermLabel, net14.name);
-    await user.click(within(dialog).getByRole('button', { name: customerText.submit }));
+    await user.click(await screen.findByRole('link', { name: customerText.add }));
+    const form = await screen.findByRole('form', { name: customerText.addTitle });
+    await user.type(within(form).getByLabelText(customerText.codeLabel), 'BUDI');
+    await user.type(within(form).getByLabelText(customerText.nameLabel), 'CV Budi');
+    await user.type(within(form).getByLabelText(customerText.billingAddressLabel), 'Bandung');
+    await chooseOption(user, form, customerText.paymentTermLabel, net14.name);
+    await user.click(within(form).getByRole('button', { name: customerText.submit }));
     await screen.findByText(customerText.saved);
 
     await router.navigate({ to: '/sales/invoices/new' });
