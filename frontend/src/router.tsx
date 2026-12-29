@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   stripSearchParams,
+  redirect,
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
@@ -453,6 +454,16 @@ const invoiceHandoversRoute = createRoute({
   path: '/sales/invoice-handovers',
   validateSearch: invoiceHandoverSearchSchema,
   search: { middlewares: [stripSearchParams(invoiceHandoverSearchDefaults)] },
+  beforeLoad: ({ search: { number, ...search } }) => {
+    if (number !== undefined) {
+      redirect({
+        to: '/sales/invoice-handovers',
+        search: { ...search, search: search.search || number },
+        replace: true,
+        throw: true,
+      });
+    }
+  },
   component: InvoiceHandoversPage,
 });
 

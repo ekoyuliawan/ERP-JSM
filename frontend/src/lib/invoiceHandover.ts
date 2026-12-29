@@ -42,6 +42,8 @@ export const invoiceHandoverSearchSchema = z.object({
   customer_id: optionalId,
   date_from: dateBound,
   date_to: dateBound,
+  /** An older address searched the number by itself; the route reads it as the word searched. */
+  number: z.string().optional().catch(undefined),
 });
 
 export type InvoiceHandoverSearch = z.infer<typeof invoiceHandoverSearchSchema>;

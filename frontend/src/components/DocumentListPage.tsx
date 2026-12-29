@@ -14,12 +14,10 @@ import {
   type DateRange,
   type DocumentSearch,
   documentPageSize,
-  documentQueue,
   documentStatusFilters,
   filterChange,
   listQueueChange,
   pageChange,
-  queueChange,
   queuedSearch,
   rangeChange,
   rangesValid,
@@ -105,7 +103,7 @@ export interface DocumentListDeclaration<
    * The server searches, sorts and queues it, and adds it up over every page (#528): its search
    * holds `listOrderFilters`, and its columns name what each sorts by.
    */
-  worklist?: {
+  worklist: {
     /** Says how many posted documents the sums are of; a list without it adds nothing up. */
     posted?: (count: number) => string;
     /** Its documents are not owed, so its only queue is Menunggu Posting. */
@@ -153,15 +151,6 @@ const settlingStatusOptions = statusOptions.flatMap((option) =>
       ]
     : [option],
 );
-
-const queueOptions = [
-  { value: 'all', label: listText.allQueue },
-  { value: 'submitted', label: listText.submittedQueue },
-];
-const taxInvoiceQueueOptions = [
-  ...queueOptions,
-  { value: 'missing', label: listText.missingTaxInvoiceQueue },
-];
 
 /** The queues of a list the server queues, each with its count once the list is loaded. */
 function listQueueOptions(
@@ -250,7 +239,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     awaitsTaxInvoice = false,
     worklist,
   } = list;
-  const search = worklist === undefined ? addressed : queuedSearch(addressed);
+  const search = queuedSearch(addressed);
   const word = search.search?.trim() ?? '';
   const cycle = cycleText(document);
   const me = useMe();
@@ -273,15 +262,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     moveList(change, replace);
   };
   const sortedBy = shownSort(search);
-  const sort =
-    worklist === undefined
-      ? undefined
-      : {
-          value: sortedBy,
-          onChange: (chosen: string) => {
-            onSearch(sortChange(search, chosen));
-          },
-        };
+  const sort = {
+    value: sortedBy,
+    onChange: (chosen: string) => {
+      onSearch(sortChange(search, chosen));
+    },
+  };
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -317,12 +303,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const status = chosenStatus(search);
   // Saring shows what the User or the address chose there, also where it is read as a queue.
   const chosenInFilter = chosenStatus(addressed);
-  const queue =
-    worklist === undefined
-      ? documentQueue(search)
-      : search.queue === ''
-        ? 'all'
-        : (search.queue ?? 'all');
+  const queue = search.queue === '' ? 'all' : (search.queue ?? 'all');
   const summary = query.data?.summary;
   // Only a list with rows has a foot, whose currency the sums are in.
   const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
@@ -342,8 +323,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             },
           ];
     }),
-    // A queue of a list the server does not queue says its status itself.
-    ...(status === 'all' || queue === 'submitted'
+    ...(status === 'all'
       ? []
       : [
           {
@@ -386,42 +366,33 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       muted={isVoided}
       queue={{
         value: queue,
-        options:
-          worklist === undefined
-            ? awaitsTaxInvoice
-              ? taxInvoiceQueueOptions
-              : queueOptions
-            : listQueueOptions(summary?.queues, awaitsTaxInvoice, worklist.submittedOnly === true),
+        options: listQueueOptions(
+          summary?.queues,
+          awaitsTaxInvoice,
+          worklist.submittedOnly === true,
+        ),
         onChange: (chosen) => {
-          onSearch(
-            worklist === undefined
-              ? queueChange(search, chosen)
-              : listQueueChange(addressed, chosen),
-          );
+          onSearch(listQueueChange(addressed, chosen));
         },
       }}
-      search={
-        worklist === undefined
-          ? undefined
-          : {
-              word: search.search ?? '',
-              ...(widened !== undefined && {
-                onWiden: () => {
-                  onSearch(widened);
-                },
-              }),
-              // A search reads every date, which the screen says when the address still has some.
-              datesIgnored: list.dateRanges.some(
-                ({ from, to }) => valueOf(from) !== '' || valueOf(to) !== '',
-              ),
-              onSearch: (typed) => {
-                onSearch(searchChange<Search>(typed), true);
-              },
-            }
-      }
+      search={{
+        word: search.search ?? '',
+        ...(widened !== undefined && {
+          onWiden: () => {
+            onSearch(widened);
+          },
+        }),
+        // A search reads every date, which the screen says when the address still has some.
+        datesIgnored: list.dateRanges.some(
+          ({ from, to }) => valueOf(from) !== '' || valueOf(to) !== '',
+        ),
+        onSearch: (typed) => {
+          onSearch(searchChange<Search>(typed), true);
+        },
+      }}
       sort={sort}
       sums={
-        worklist?.posted === undefined || summary === undefined
+        worklist.posted === undefined || summary === undefined
           ? undefined
           : {
               counted: worklist.posted(summary.posted.count),

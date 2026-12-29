@@ -119,10 +119,10 @@ type CashTransferSummary struct {
 	Amount                 decimal.Decimal
 }
 
-// CashTransferFilter keeps only documents with Status, leaving from or arriving at CashAccountID,
-// dated from DateFrom to DateTo inclusive; a nil field does not filter.
 var cashTransferSortKeys = []string{"code", "date", "total"}
 
+// CashTransferFilter keeps only documents with Status, leaving from or arriving at CashAccountID,
+// dated from DateFrom to DateTo inclusive; a nil field does not filter.
 type CashTransferFilter struct {
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID

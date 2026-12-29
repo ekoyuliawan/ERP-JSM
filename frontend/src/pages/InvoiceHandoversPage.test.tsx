@@ -103,6 +103,49 @@ describe('Daftar Tanda Terima Faktur', () => {
     expect(box).toHaveFocus();
   });
 
+  it('menawarkan mencari tanpa antrean dan saringan bila tidak ada yang cocok', async () => {
+    const user = userEvent.setup();
+    const asked: URLSearchParams[] = [];
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/invoice-handovers/filter-options', ({ response }) =>
+        response(200).json({ customers: [sinar] }),
+      ),
+      http.get('/api/v1/invoice-handovers', ({ request, response }) => {
+        asked.push(new URL(request.url).searchParams);
+        return response(200).json({ items: [], total: 0, summary: noHandoverSummary });
+      }),
+    );
+    renderApp('/sales/invoice-handovers?queue=AWAITING&status=RECEIVED&search=sinar');
+
+    await user.click(
+      await screen.findByRole('button', { name: messages.documentList.widenSearch }),
+    );
+
+    await waitFor(() => {
+      expect(Object.fromEntries(asked.at(-1) ?? [])).toEqual({
+        page: '1',
+        page_size: '50',
+        search: 'sinar',
+      });
+    });
+  });
+
+  it('membaca alamat lama yang mencari lewat nomor', async () => {
+    const asked = serve();
+    renderApp('/sales/invoice-handovers?number=TTF%2F2026%2F03');
+
+    await screen.findByRole('link', { name: 'TTF/2026/03/0001' });
+    expect(Object.fromEntries(asked.at(-1) ?? [])).toEqual({
+      page: '1',
+      page_size: '50',
+      search: 'TTF/2026/03',
+    });
+    expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
+      search: 'TTF/2026/03',
+    });
+  });
+
   it('membuka Tanda Terima dari mana saja di barisnya', async () => {
     const user = userEvent.setup();
     serve();

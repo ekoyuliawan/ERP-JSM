@@ -525,10 +525,10 @@ type ManualJournalSummary struct {
 	TotalCredit       decimal.Decimal
 }
 
-// ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
-// inclusive; a nil field does not filter.
 var manualJournalSortKeys = []string{"code", "date", "total"}
 
+// ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
+// inclusive; a nil field does not filter.
 type ManualJournalFilter struct {
 	Status   *DocumentStatus
 	DateFrom *time.Time

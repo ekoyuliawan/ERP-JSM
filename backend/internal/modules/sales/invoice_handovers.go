@@ -123,10 +123,10 @@ type HandoverInvoice struct {
 	Total            decimal.Decimal
 }
 
-// InvoiceHandoverFilter keeps the Invoice Handovers matching every field set; nil fields keep all.
-// Number matches any part of the number, and the date range, inclusive, is of the handover date.
 var handoverSortKeys = []string{"code", "customer", "date", "total"}
 
+// InvoiceHandoverFilter keeps the Invoice Handovers matching every field set; nil fields keep all.
+// The date range, inclusive, is of the handover date.
 type InvoiceHandoverFilter struct {
 	Status         *HandoverStatus
 	CustomerID     *uuid.UUID
@@ -155,7 +155,6 @@ type InvoiceHandoverSummary struct {
 	Currency      finance.Currency
 }
 
-// InvoiceHandoverPage counts every match of the filter, not just this page.
 // HandoverListSummary is what the list of Tanda Terima adds up over every page of its filters.
 type HandoverListSummary struct {
 	// All and Awaiting count the handovers of each queue, whichever queue is shown.
@@ -165,6 +164,7 @@ type HandoverListSummary struct {
 	Total   decimal.Decimal
 }
 
+// InvoiceHandoverPage counts every match of the filter, not just this page.
 type InvoiceHandoverPage struct {
 	Items   []InvoiceHandoverSummary
 	Total   int64

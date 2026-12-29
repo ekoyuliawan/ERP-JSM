@@ -75,14 +75,14 @@ type OpeningReceivableLine struct {
 	Settlement *Settlement
 }
 
-// OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
-// all. Date ranges are inclusive.
 var openingReceivableSortKeys = []string{"code", "date", "total", "due_date"}
 
 // openingReceivableQueues are those of Saldo Awal Piutang: its old invoices are owed, and none
 // waits for a Faktur Pajak.
 var openingReceivableQueues = []finance.DocumentQueue{finance.QueueOpen, finance.QueueOverdue, finance.QueueSubmitted}
 
+// OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
+// all. Date ranges are inclusive.
 type OpeningReceivableFilter struct {
 	Status   *finance.DocumentStatus
 	DateFrom *time.Time

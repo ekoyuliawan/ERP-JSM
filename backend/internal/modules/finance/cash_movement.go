@@ -188,10 +188,10 @@ type CashMovementSummary struct {
 	NetTotal     decimal.Decimal
 }
 
-// CashMovementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom to
-// DateTo inclusive; a nil field does not filter.
 var cashMovementSortKeys = []string{"code", "counterparty", "date", "total"}
 
+// CashMovementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom to
+// DateTo inclusive; a nil field does not filter.
 type CashMovementFilter struct {
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID
