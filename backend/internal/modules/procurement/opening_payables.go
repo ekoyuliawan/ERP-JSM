@@ -76,7 +76,16 @@ type OpeningPayableFilter struct {
 	Status   *finance.DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
+	// Search keeps those whose number, draft code, or the Vendor or bill number of a row holds it, or
+	// whose Total it writes. While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *finance.DocumentQueue
+	// Sort is one of openingSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
+
+var openingSortKeys = []string{"code", "date", "total"}
 
 // OpeningPayableSummary is one row of the Opening Payable list.
 type OpeningPayableSummary struct {
@@ -92,8 +101,9 @@ type OpeningPayableSummary struct {
 
 // Total counts every match of the filter, not just this page.
 type OpeningPayablePage struct {
-	Items []OpeningPayableSummary
-	Total int64
+	Items   []OpeningPayableSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // OpeningPayableFormOptions is what an Opening Payable form may choose: the Base Currency and the
@@ -349,24 +359,48 @@ func (s *service) OpeningPayable(ctx context.Context, id uuid.UUID) (OpeningPaya
 }
 
 func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilter, page core.Page) (OpeningPayablePage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return OpeningPayablePage{}, err
 	}
-	match := store.CountOpeningPayablesParams{DateFrom: filter.DateFrom, DateTo: filter.DateTo}
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, openingSortKeys...); err != nil {
+		return OpeningPayablePage{}, err
+	}
+	match := store.SummarizeOpeningPayablesParams{
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
 		match.Status = &status
 	}
-	rows, total, err := db.ReadPage(ctx, s.pool,
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListOpeningPayablesRow, error) {
-			return s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
-				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
+			rows, err := s.q.WithTx(tx).ListOpeningPayables(ctx, store.ListOpeningPayablesParams{
+				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
+			if err != nil {
+				return nil, fmt.Errorf("list opening payables: %w", err)
+			}
+			return rows, nil
 		},
-		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountOpeningPayables(ctx, match) },
+		func(tx pgx.Tx) (store.SummarizeOpeningPayablesRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeOpeningPayables(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize opening payables: %w", err)
+			}
+			return summary, nil
+		},
 	)
 	if err != nil {
 		return OpeningPayablePage{}, fmt.Errorf("read opening payable page: %w", err)
@@ -382,7 +416,10 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 		})
 	}
-	return OpeningPayablePage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return OpeningPayablePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) OpeningPayableFormOptions(ctx context.Context) (OpeningPayableFormOptions, error) {

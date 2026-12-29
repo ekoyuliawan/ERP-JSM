@@ -6,19 +6,21 @@ import { ButtonLink } from '../components/ButtonLink';
 import { useCopyInvoiceAction } from '../components/CopyInvoiceAction';
 import { useCreditNoteAction } from '../components/CreditNoteAction';
 import { CreateReceiptButton } from '../components/CreateReceiptButton';
-import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
-import { billDueFigure, taxInvoiceFigure } from '../components/BillFigures';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
+import { billDueFigure } from '../components/BillFigures';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
-import {
-  CreateHandoverButton,
-  InvoiceHandoversOfInvoice,
-} from '../components/InvoiceHandoverOfInvoice';
+import { InvoiceHandoversOfInvoice } from '../components/InvoiceHandoverOfInvoice';
 import type { LinkAction } from '../components/MoreActions';
 import { PrintLink } from '../components/PrintLink';
 import { RowsTitle } from '../components/RowsTitle';
-import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { ReceiptRow } from '../components/ReceiptRow';
+import {
+  SettlementCreditNotes,
+  SettlementPayments,
+  SettlementStanding,
+} from '../components/Settlement';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineCostCenter,
   LineName,
@@ -27,11 +29,11 @@ import {
   SheetLines,
   LineTax,
 } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
-import { SideNote } from '../components/SideSection';
+import { BilledCustomerParty, SheetNotes } from '../components/SheetParty';
+import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { UndeductedCustomerDeposits } from '../components/UndeductedDeposits';
-import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
+import { TaxInvoiceRow, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { CustomerDepositDeduction, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { hasLeftToCancel } from '../lib/creditNoteForm';
@@ -76,31 +78,57 @@ export function SalesInvoicePage() {
           invoice.settlement !== undefined && (
             <SettlementStanding status={invoice.settlement.status} />
           ),
-        figures: invoiceFigures,
+        facts: invoiceFacts,
         sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
+        warnings: (invoice) => <UndeductedCustomerDeposits invoice={invoice} />,
+        settlement: (invoice) => <InvoiceSettlement invoice={invoice} />,
         related: (invoice) => (
           <>
-            <UndeductedCustomerDeposits invoice={invoice} />
+            <TaxInvoiceRow
+              text={text}
+              taxInvoice={invoice.tax_invoice}
+              awaited={invoice.status === 'POSTED' && bearsPpn(invoice)}
+            />
             {invoice.settlement !== undefined && (
-              <SettlementRelated
+              <SettlementCreditNotes
                 settlement={invoice.settlement}
                 minorUnit={invoice.currency.minor_unit}
               />
             )}
             <InvoiceHandoversOfInvoice invoice={invoice} />
+            {hasInvoiceReceipt(invoice) && (
+              <ReceiptRow
+                to="/print/sales/invoices/$salesInvoiceId/receipt"
+                params={{ salesInvoiceId: invoice.id }}
+              />
+            )}
           </>
         ),
-        afterTrail: (invoice) =>
-          invoice.estimated_pph23 !== undefined && (
-            <SideNote>
-              <EstimatedPph23
-                amount={invoice.estimated_pph23}
-                minorUnit={invoice.currency.minor_unit}
-              />
-            </SideNote>
-          ),
+        voidWarning: (invoice) =>
+          invoice.tax_invoice && messages.taxInvoiceVoid.issued(invoice.tax_invoice.number),
         useActions: useInvoiceActions,
       }}
+    />
+  );
+}
+
+/** What settled it, with the PPh 23 expected to be withheld; the estimate alone before Posting. */
+function InvoiceSettlement({ invoice }: { invoice: SalesInvoice }) {
+  const minorUnit = invoice.currency.minor_unit;
+  const estimate = invoice.estimated_pph23 !== undefined && (
+    <SideNote>
+      <EstimatedPph23 amount={invoice.estimated_pph23} minorUnit={minorUnit} />
+    </SideNote>
+  );
+  if (invoice.settlement === undefined) {
+    return estimate === false ? null : <SideCard>{estimate}</SideCard>;
+  }
+  return (
+    <SettlementPayments
+      settlement={invoice.settlement}
+      total={invoice.net_total}
+      minorUnit={minorUnit}
+      foot={estimate}
     />
   );
 }
@@ -130,15 +158,6 @@ function useInvoiceActions(invoice: SalesInvoice): DocumentActions {
             params={{ salesInvoiceId: invoice.id }}
           />
         )}
-        {hasInvoiceReceipt(invoice) && (
-          <PrintLink
-            to="/print/sales/invoices/$salesInvoiceId/receipt"
-            params={{ salesInvoiceId: invoice.id }}
-          >
-            {messages.officialReceipt.print}
-          </PrintLink>
-        )}
-        <CreateHandoverButton invoice={invoice} />
         <CreateReceiptButton invoice={invoice} />
       </>
     ),
@@ -187,75 +206,52 @@ function paidVoidBlock(
   };
 }
 
-/** What it still owes once posted, its Total before; when it falls due; and its Faktur Pajak. */
-function invoiceFigures(invoice: SalesInvoice): KeyFigures {
+/** Its dates, No. PO, and Total; once posted, what it still owes. */
+function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
+  const { settlement } = invoice;
   const minorUnit = invoice.currency.minor_unit;
-  const { settlement, tax_invoice: taxInvoice } = invoice;
-  const lead: KeyFigure =
+  const deducted = invoice.deposits.length > 0;
+  return [
+    { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
+    billDueFigure(text, invoice.due_date, settlement),
+    settlement !== undefined || invoice.payment_term === undefined
+      ? undefined
+      : {
+          label: messages.customers.paymentTermLabel,
+          value: paymentTermName(invoice.payment_term, text),
+        },
+    invoice.customer_reference === undefined
+      ? undefined
+      : { label: text.customerReferenceLabel, value: invoice.customer_reference },
+    {
+      ...amountFigure(deducted ? text.netTotalLabel : text.totalLabel, invoice.net_total, invoice),
+      lead: true,
+    },
     settlement === undefined
-      ? {
-          label: invoice.deposits.length === 0 ? text.totalLabel : text.netTotalLabel,
-          lead: true,
-          value: (
-            <Amount
-              shown={formatAmount(invoice.net_total, minorUnit)}
-              struck={invoice.status === 'VOIDED'}
-            />
-          ),
-        }
+      ? undefined
       : {
           label: settlementText.outstandingLabel,
-          lead: true,
+          money: true,
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
-          note: (
-            <PaidShare settlement={settlement} total={invoice.net_total} minorUnit={minorUnit} />
-          ),
-        };
-  const due = billDueFigure(text, invoice.due_date, settlement);
-  const faktur = taxInvoiceFigure(
-    text,
-    taxInvoice,
-    invoice.status === 'POSTED' && bearsPpn(invoice),
-  );
-  return [lead, due, faktur];
+        },
+  ];
 }
 
-/** The Faktur as a document: who it bills, its own dates and references, lines, and totals. */
+/** What the strip of facts leaves out of the Faktur, then its lines and totals. */
 function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
-  const billed = invoice.billed_customer;
   const facts = [
-    { label: text.invoiceDateLabel, value: formatDate(invoice.invoice_date) },
     {
       label: messages.customers.paymentTermLabel,
+      // Before Posting the strip has it.
       value:
-        invoice.payment_term === undefined
+        invoice.settlement === undefined || invoice.payment_term === undefined
           ? undefined
           : paymentTermName(invoice.payment_term, text),
     },
-    { label: text.customerReferenceLabel, value: invoice.customer_reference },
     ...closingFacts(text, salesInvoices.label, invoice),
-    taxInvoiceRecordedFact(text, invoice.tax_invoice),
   ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={
-          billed === undefined ? (
-            <SheetParty label={text.customerLabel} name={invoice.customer.name} />
-          ) : (
-            <SheetParty
-              label={text.billedCustomerLabel}
-              name={billed.name}
-              lines={[
-                billed.billing_address,
-                ...(billed.npwp === undefined ? [] : [`${text.billedNpwpLabel} ${billed.npwp}`]),
-                ...(billed.nitku === undefined ? [] : [`${text.billedNitkuLabel} ${billed.nitku}`]),
-              ]}
-            />
-          )
-        }
-      />
       <SheetLines<SalesInvoiceLine>
         rowKey="line_no"
         columns={lineColumns(
@@ -276,8 +272,15 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
           />
         </>
       )}
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={invoice.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={invoice.notes} />}
+        details={
+          <SheetDetails
+            facts={facts}
+            party={<BilledCustomerParty billed={invoice.billed_customer} text={text} />}
+          />
+        }
+      >
         <DocumentTotals
           minorUnit={invoice.currency.minor_unit}
           rows={[

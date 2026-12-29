@@ -2,9 +2,9 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import { amountFigure, type KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineAccount, LineCostCenter, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -30,16 +30,20 @@ export function ManualJournalPage() {
         lineChecks: (journal) => ({
           uncentred: uncentredResultLines(journal.lines),
         }),
-        figures: journalFigures,
+        facts: journalFacts,
         sheet: (journal) => <JournalSheet journal={journal} />,
       }}
     />
   );
 }
 
-/** Both totals, which a Draf may still have apart. */
-function journalFigures(journal: ManualJournal): KeyFigures {
+/** Its date and reference, and both totals, which a Draf may still have apart. */
+function journalFacts(journal: ManualJournal): DocumentFacts {
   return [
+    { label: text.dateLabel, value: formatDate(journal.journal_date) },
+    journal.external_reference === undefined
+      ? undefined
+      : { label: text.referenceLabel, value: journal.external_reference },
     { ...amountFigure(text.totalDebitLabel, journal.total_debit, journal), lead: true },
     amountFigure(text.totalCreditLabel, journal.total_credit, journal),
   ];
@@ -53,23 +57,17 @@ interface NumberedLine extends ManualJournalLine {
 /** The journal as a document: what it is for, each line on its side, and both totals. */
 function JournalSheet({ journal }: { journal: ManualJournal }) {
   const minorUnit = journal.currency.minor_unit;
-  const facts = [
-    { label: text.dateLabel, value: formatDate(journal.journal_date) },
-    { label: text.referenceLabel, value: journal.external_reference },
-    ...closingFacts(text, manualJournals.label, journal),
-  ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={<SheetParty label={text.descriptionLabel} lines={[journal.description]} />}
-      />
       <SheetLines<NumberedLine>
         rowKey="no"
         columns={lineColumns(minorUnit)}
         dataSource={journal.lines.map((line, index) => ({ ...line, no: index + 1 }))}
       />
-      <SheetFoot>
+      <SheetFoot
+        notes={<SheetParty label={text.descriptionLabel} lines={[journal.description]} />}
+        details={<SheetDetails facts={closingFacts(text, manualJournals.label, journal)} />}
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

@@ -153,6 +153,9 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
+		Search:             textOf(params.Search),
+		Queue:              documentQueueOf(params.Queue),
+		Sort:               textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return gen.APBillPage{}, err
@@ -176,9 +179,10 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 			AwaitingTaxInvoice: b.AwaitingTaxInvoice,
 			Outstanding:        outstanding,
 			SettlementStatus:   settlementStatus,
+			DaysOverdue:        b.DaysOverdue,
 		}
 	})
-	return gen.APBillPage{Items: items, Total: int(page.Total)}, nil
+	return gen.APBillPage{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetAPBillFormOptions(ctx context.Context, _ gen.GetAPBillFormOptionsRequestObject) (gen.GetAPBillFormOptionsResponseObject, error) {

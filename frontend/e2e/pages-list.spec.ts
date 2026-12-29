@@ -6,8 +6,17 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { busy, onScreen, openAt, pageOverflow, scrolledDown, wcag, widths } from './browser.ts';
-import { longName, posted, unbroken } from './fixtures.ts';
+import {
+  busy,
+  onScreen,
+  openAt,
+  pageOverflow,
+  scrolledDown,
+  wcag,
+  widths,
+  worstOf,
+} from './browser.ts';
+import { huge, longName, posted, unbroken } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
@@ -362,6 +371,22 @@ test.describe('daftar dokumen', () => {
               .map((cell) => cell.textContent),
           );
         expect(cut, `${String(width)}px`).toEqual([]);
+        // A heading that sorts ends its words inside its cell, by a part of a pixel too, which the
+        // cell's own width does not show.
+        const headings = await page
+          .locator('main table thead .ant-table-column-title')
+          .evaluateAll((titles) =>
+            titles
+              .filter((title) => {
+                const words = document.createRange();
+                words.selectNodeContents(title);
+                return (
+                  words.getBoundingClientRect().width > title.getBoundingClientRect().width + 0.1
+                );
+              })
+              .map((title) => title.textContent),
+          );
+        expect(headings, `${String(width)}px`).toEqual([]);
         // An amount half past the edge reads as another amount: a column goes instead.
         const aside = await page
           .locator(workScrollerSelector)
@@ -617,7 +642,8 @@ test.describe('daftar dokumen', () => {
     await expect(status.locator('svg')).toHaveCSS('color', 'rgb(19, 113, 61)');
   });
 
-  test('status di detail juga tanpa latar', async ({ page }) => {
+  // The head of a detail draws each standing as a chip (4B, #521): neutral, only the icon in color.
+  test('status di detail berbingkai netral', async ({ page }) => {
     await openAt(page, `/sales/invoices/${posted.id}`, page.getByRole('heading', { level: 1 }));
     // The status is the one "Diposting" that carries an icon.
     const status = page
@@ -625,7 +651,8 @@ test.describe('daftar dokumen', () => {
       .getByText(messages.documentStatus.POSTED, { exact: true })
       .filter({ has: page.locator('svg') });
 
-    await expect(status).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(status).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    await expect(status).toHaveCSS('border-style', 'solid');
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
@@ -745,4 +772,92 @@ test.describe('Cari, urut, dan total di daftar Faktur Penjualan', () => {
     await page.getByRole('button', { name: list.clearSearch }).click();
     await expect(search(page)).toBeFocused();
   });
+});
+
+// The lists of Pembelian with posted documents at their worst (#529): a Sisa of 13 digits, days past
+// due, and counts of millions, which a list of drafts does not show.
+test.describe('Antrean dan total di daftar Pembelian dengan dokumen diposting terburuk', () => {
+  const list = messages.documentList;
+  const lists = [
+    ['/purchasing/bills', '/api/v1/ap-bills', messages.apBills.totalLabel, true],
+    ['/purchasing/deposits', '/api/v1/vendor-deposits', messages.vendorDeposits.totalLabel, true],
+    [
+      '/purchasing/payments',
+      '/api/v1/vendor-payments',
+      messages.vendorPayments.totalCashLabel,
+      false,
+    ],
+    [
+      '/purchasing/opening-payables',
+      '/api/v1/opening-payables',
+      messages.openingPayables.totalLabel,
+      false,
+    ],
+  ] as const;
+
+  const worstPosted = (path: string, api: string, owed: boolean) => {
+    const { worst } = visits.find(({ route }) => route === path) ?? {};
+    const rows = worstOf(responses[api]) as { items: object[] };
+    return {
+      ...worst,
+      [api]: {
+        items: rows.items.map((item) => ({
+          ...item,
+          status: 'POSTED',
+          number: 'TV/2026/03/9999',
+          ...(owed && {
+            outstanding: huge,
+            settlement_status: 'PARTIAL',
+            awaiting_tax_invoice: true,
+            days_overdue: 9999,
+          }),
+        })),
+        total: 9999999,
+        summary: {
+          queues: {
+            all: 9999999,
+            open: 9999999,
+            overdue: 9999999,
+            submitted: 9999999,
+            no_tax_invoice: 9999999,
+          },
+          posted: { count: 9999999, total: huge, outstanding: huge },
+        },
+      },
+    };
+  };
+
+  for (const [path, api, totalLabel, owed] of lists) {
+    for (const width of [390, 1024, 1200, 1440]) {
+      test(`kaki dan kepala utuh di ${path} pada ${String(width)}px`, async ({ page }) => {
+        await page.setViewportSize({ width, height: 800 });
+        const address = owed ? `${path}?queue=OVERDUE` : path;
+        await openAt(page, address, page.locator('tbody a').first(), worstPosted(path, api, owed));
+
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        const names = [totalLabel, ...(owed ? [messages.settlement.outstandingColumn] : [])];
+        for (const name of names) {
+          const sum = page.getByText(`${list.totals} ${name} `, { exact: false }).first();
+          await sum.scrollIntoViewIfNeeded();
+          expect(
+            await sum.evaluate((element) => element.scrollWidth - element.clientWidth),
+          ).toBeLessThanOrEqual(0);
+          await expect(sum).toBeInViewport({ ratio: 0.99 });
+          // From 1200px each sum stands under its column.
+          if (width >= 1200) {
+            const column = await page
+              .getByRole('columnheader', { name, exact: true })
+              .first()
+              .boundingBox();
+            const below = await sum.boundingBox();
+            expect(
+              Math.abs(
+                (column?.x ?? 0) + (column?.width ?? 0) - (below?.x ?? 0) - (below?.width ?? 0),
+              ),
+            ).toBeLessThanOrEqual(2);
+          }
+        }
+      });
+    }
+  }
 });

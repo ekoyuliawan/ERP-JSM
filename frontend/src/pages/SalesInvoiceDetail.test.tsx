@@ -7,7 +7,7 @@ import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
-import { moreActions } from '../test/cycle';
+import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -41,6 +41,11 @@ const partly = (settled: string, outstanding: string): Settlement => ({
   credit_notes: [],
 });
 
+/** One card, or one row of a card, named by its heading. */
+const region = (name: string) => within(screen.getByRole('region', { name }));
+const payments = () => region(messages.customerPayments.title);
+const taxRow = () => screen.queryByRole('region', { name: text.taxInvoiceColumn });
+
 async function openDetail(invoice: SalesInvoice, me: Me = admin) {
   server.use(
     signedInAs(me),
@@ -73,38 +78,30 @@ describe('Kepala detail Faktur Penjualan', () => {
     expect(head().getByText(settlementText.status.PARTIAL)).toBeInTheDocument();
     expect(head().getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
     expect(figure(settlementText.outstandingLabel)).toHaveTextContent('9.990.000,00');
-    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
-      text.paidShare('25', '13.320.000,00'),
-    );
+    expect(payments().getByText(text.paidShare('25', '13.320.000,00'))).toBeInTheDocument();
     expect(figure(text.dueDateLabel)).toHaveTextContent(formatDate('2026-04-09'));
     expect(figure(text.dueDateLabel)).toHaveTextContent(text.dueIn(20));
-    expect(figure(text.taxInvoiceColumn)).toHaveTextContent(text.taxInvoiceMissing);
-    expect(figure(text.totalLabel)).toBeNull();
+    expect(taxRow()).toHaveTextContent(text.taxInvoiceMissing);
+    expect(figure(text.totalLabel)).toHaveTextContent('13.320.000,00');
   });
 
   it('menulis bagian yang dilunasi di bawah 1% sebagai kurang dari 1%, bukan 0%', async () => {
     await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
 
-    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
-      text.paidShareUnderOne('13.320.000,00'),
-    );
+    expect(payments().getByText(text.paidShareUnderOne('13.320.000,00'))).toBeInTheDocument();
   });
 
   it('membulatkan bagian yang dilunasi ke persen terdekat', async () => {
     // 5.982.000 of 13.320.000 is 44,9%.
     await openDetail(salesInvoice.posted({ settlement: partly('5982000', '7338000') }));
 
-    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
-      text.paidShare('45', '13.320.000,00'),
-    );
+    expect(payments().getByText(text.paidShare('45', '13.320.000,00'))).toBeInTheDocument();
   });
 
   it('tidak membulatkan sisa yang kecil menjadi 100% dilunasi', async () => {
     await openDetail(salesInvoice.posted({ settlement: partly('13319999', '1') }));
 
-    expect(figure(settlementText.outstandingLabel)).toHaveTextContent(
-      text.paidShare('99', '13.320.000,00'),
-    );
+    expect(payments().getByText(text.paidShare('99', '13.320.000,00'))).toBeInTheDocument();
   });
 
   it.each([
@@ -126,8 +123,8 @@ describe('Kepala detail Faktur Penjualan', () => {
     );
 
     expect(figure(text.dueDateLabel)).toHaveTextContent(/^Jatuh tempo9 Apr 2026$/);
-    expect(figure(text.taxInvoiceColumn)).toHaveTextContent('04002600000012345');
-    expect(figure(text.taxInvoiceColumn)).toHaveTextContent(formatDate('2026-03-12'));
+    expect(taxRow()).toHaveTextContent('04002600000012345');
+    expect(taxRow()).toHaveTextContent(formatDate('2026-03-12'));
   });
 
   it('memuat Total dan jatuh tempo pada Draf, tanpa sisa dan Faktur Pajak', async () => {
@@ -136,7 +133,7 @@ describe('Kepala detail Faktur Penjualan', () => {
     expect(figure(text.totalLabel)).toHaveTextContent('13.320.000,00');
     expect(figure(text.dueDateLabel)).toHaveTextContent(/^Jatuh tempo9 Apr 2026$/);
     expect(figure(settlementText.outstandingLabel)).not.toBeInTheDocument();
-    expect(figure(text.taxInvoiceColumn)).not.toBeInTheDocument();
+    expect(taxRow()).not.toBeInTheDocument();
   });
 
   it('mencoret Total faktur yang Dibatalkan', async () => {
@@ -255,21 +252,118 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
     expect(voided).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
   });
 
-  it('menaruh Penerimaan Pelanggan, Jejak Dokumen, dan Entri Jurnal di kolom samping', async () => {
+  it('menaruh Penerimaan Pelanggan, dokumen terkait, dan Jejak Dokumen di kolom samping', async () => {
     await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
 
     const aside = within(screen.getByRole('complementary'));
     for (const name of [
       messages.customerPayments.title,
+      messages.sourceDocument('').relatedTitle,
       messages.creditNotes.title,
+      text.taxInvoiceColumn,
       cycle.trailTitle,
-      cycle.journalEntryTitle,
     ]) {
       expect(aside.getByRole('region', { name })).toBeInTheDocument();
     }
     expect(
       aside.getByRole('link', { name: 'PP/BCA/2026/03/0001' }).closest('li'),
     ).toHaveTextContent('PP/BCA/2026/03/000131 Mar 2026100.000,00');
+  });
+});
+
+describe('Susunan detail 4B', () => {
+  const unpaid: Settlement = {
+    outstanding: '13320000',
+    status: 'UNPAID',
+    payments: [],
+    credit_notes: [],
+  };
+  const journal = () => screen.getByRole('region', { name: cycle.journalEntryTitle });
+
+  it('menutup pita fakta dengan Total lalu Sisa', async () => {
+    await openDetail(salesInvoice.posted({ settlement: partly('100000', '13220000') }));
+
+    expect(
+      head()
+        .getAllByRole('group')
+        .map((fact) => fact.firstElementChild?.textContent),
+    ).toEqual([
+      text.customerLabel,
+      text.invoiceDateLabel,
+      text.dueDateLabel,
+      text.totalLabel,
+      settlementText.outstandingLabel,
+    ]);
+  });
+
+  it('menaruh Entri Jurnal di bawah baris, dengan jumlah Debit dan Kredit', async () => {
+    await openDetail(salesInvoice.posted({ settlement: unpaid }));
+
+    expect(screen.getByRole('complementary')).not.toContainElement(journal());
+    const total = within(journal()).getAllByRole('row').at(-1);
+    expect(total).toHaveTextContent(
+      `${messages.sourceDocument('').journalTotalLabel}13.320.000,0013.320.000,00`,
+    );
+  });
+
+  it('menaut ke Buku Besar bagi yang boleh membaca jurnal', async () => {
+    await openDetail(salesInvoice.posted({ settlement: unpaid }));
+
+    expect(
+      within(journal()).getByRole('link', { name: messages.sourceDocument('').ledgerLink }),
+    ).toHaveAttribute('href', expect.stringContaining('/finance/general-ledger?account_id='));
+  });
+
+  it('menulis Akun tanpa tautan bagi yang tidak boleh membaca jurnal', async () => {
+    await openDetail(salesInvoice.posted({ settlement: unpaid }), salesInvoiceReader);
+
+    expect(journal()).toHaveTextContent('13.320.000,00');
+    expect(within(journal()).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('menampilkan 12 baris pertama dokumen panjang sampai diminta semuanya', async () => {
+    const [line] = salesInvoice.draft().lines;
+    const lines = Array.from({ length: 60 }, (_, index) => ({
+      ...(line ?? expect.fail('the fixture has a line')),
+      line_no: index + 1,
+      description: `Baris uji ${String(index + 1)}`,
+    }));
+    const user = await openDetail(salesInvoice.draft({ lines }));
+    const shown = () => screen.queryAllByRole('row', { name: /Baris uji/ });
+
+    expect(shown()).toHaveLength(12);
+
+    await user.click(screen.getByRole('button', { name: messages.documentForm.showAllLines(60) }));
+
+    expect(shown()).toHaveLength(60);
+    expect(screen.getByRole('row', { name: /Baris uji 13 / })).toHaveFocus();
+  });
+
+  it('menaruh Sesudah Posting di kolom samping dokumen yang Diajukan', async () => {
+    await openDetail(salesInvoice.submitted());
+
+    const title = messages.sourceDocument('').afterPostingTitle;
+    expect(screen.getByRole('complementary')).toContainElement(
+      screen.getByRole('region', { name: title }),
+    );
+  });
+
+  it('membaca ulang dokumen dan Jurnal Pembalik di dialog Void', async () => {
+    const user = await openDetail(
+      salesInvoice.posted({ settlement: unpaid, tax_invoice: taxInvoice }),
+    );
+
+    await chooseAction(user, cycle.void);
+
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    expect(
+      dialog.getByText(messages.taxInvoiceVoid.issued('04002600000012345')),
+    ).toBeInTheDocument();
+    // The Piutang line was a Debit, so its reversal is a Kredit.
+    const [, receivable] = dialog.getAllByRole('row');
+    const cells = within(receivable ?? expect.fail('the reversal has lines')).getAllByRole('cell');
+    expect(cells.map((cell) => cell.textContent).slice(1)).toEqual(['–', '13.320.000,00']);
   });
 });
 

@@ -1,9 +1,9 @@
 import { Typography } from 'antd';
+import { useId } from 'react';
 
 import type { PaymentTermRef } from '../lib/api/client';
 import { formatQuantity } from '../lib/money';
 import styles from './PaymentTermPanel.module.css';
-import { SideSection } from './SideSection';
 
 interface PaymentTermPanelText {
   termTitle: string;
@@ -27,14 +27,19 @@ export function PaymentTermPanel({
   /** Such as the address a Pelanggan is billed at. */
   note?: string | undefined;
 }) {
+  const id = useId();
+  // Not a SideSection: the form already draws the card this stands in.
   return (
-    <SideSection title={text.termTitle}>
+    <section aria-labelledby={id}>
+      <h2 id={id} className={styles.title}>
+        {text.termTitle}
+      </h2>
       {term === undefined ? (
         <Typography.Text type="secondary">{missing}</Typography.Text>
       ) : (
         <Term term={term} text={text} note={note} />
       )}
-    </SideSection>
+    </section>
   );
 }
 

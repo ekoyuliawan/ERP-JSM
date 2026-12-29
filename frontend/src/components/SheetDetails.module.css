@@ -1,0 +1,22 @@
+/* Facts side by side, each caption with its value. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ant-margin-xxs) var(--ant-margin-lg);
+  margin: 0;
+}
+
+.fact {
+  display: flex;
+  gap: var(--ant-margin-xxs);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.label {
+  color: var(--ant-color-text-secondary);
+}
+
+.value {
+  margin: 0;
+}

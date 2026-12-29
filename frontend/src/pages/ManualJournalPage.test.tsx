@@ -81,11 +81,13 @@ describe('Detail Jurnal Umum', () => {
     );
   });
 
-  it('memuat Entri Jurnal dan Jurnal Pembalik di kolom samping', async () => {
+  it('memuat Entri Jurnal dan Jurnal Pembalik di bawah baris, Jejak Dokumen di samping', async () => {
     await openDetail(manualJournal.voided());
 
-    expect(aside().getByRole('region', { name: cycle.journalEntryTitle })).toBeInTheDocument();
-    expect(aside().getByRole('region', { name: cycle.reversalTitle })).toBeInTheDocument();
+    const column = screen.getByRole('complementary');
+    for (const name of [cycle.journalEntryTitle, cycle.reversalTitle]) {
+      expect(column).not.toContainElement(screen.getByRole('region', { name }));
+    }
     expect(aside().getByRole('region', { name: cycle.trailTitle })).toBeInTheDocument();
   });
 });

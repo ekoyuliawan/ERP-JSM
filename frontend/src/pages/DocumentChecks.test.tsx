@@ -200,6 +200,18 @@ describe('Daftar "Perlu diperiksa"', () => {
     expect(screen.getByRole('row', { name: /Baris uji 3/ })).toHaveFocus();
   });
 
+  it('menampilkan dulu baris yang tersembunyi sebelum membawanya ke sana', async () => {
+    const lines = linesLike(15).map((each) =>
+      each.line_no === 14 ? { ...each, unit_price: '0' } : each,
+    );
+    const user = await open(invoice(salesInvoice.submitted({ lines })));
+    expect(screen.queryByRole('row', { name: /Baris uji 14/ })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: text.line(14) }));
+
+    expect(screen.getByRole('row', { name: /Baris uji 14/ })).toHaveFocus();
+  });
+
   it('tidak menahan Posting', async () => {
     const posted: string[] = [];
     server.use(

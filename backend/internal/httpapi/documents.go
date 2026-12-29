@@ -114,3 +114,11 @@ func toListSummary(s finance.ListSummary) gen.DocumentListSummary {
 	summary.Posted.Count, summary.Posted.Total, summary.Posted.Outstanding = int(s.Posted), s.Total, s.Outstanding
 	return summary
 }
+
+// textOf is a text parameter that was not sent as none.
+func textOf(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
+}

@@ -2,12 +2,12 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import type { KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { type DocumentTotal, DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { VendorPayment, VendorPaymentAllocation } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -31,7 +31,7 @@ export function VendorPaymentPage() {
           of: (payment) => shared.refLabel(payment.vendor.code, payment.vendor.name),
         },
         date: (payment) => payment.document_date,
-        figures: paymentFigures,
+        facts: paymentFacts,
         sheet: (payment) => <PaymentSheet payment={payment} />,
         useActions: usePaymentActions,
       }}
@@ -51,19 +51,17 @@ function usePaymentActions(payment: VendorPayment): DocumentActions {
   };
 }
 
-function paymentFigures(payment: VendorPayment): KeyFigures {
+function paymentFacts(payment: VendorPayment): DocumentFacts {
   return [
+    { label: text.dateLabel, value: formatDate(payment.document_date) },
     {
-      label: text.totalCashLabel,
-      lead: true,
-      value: (
-        <Amount
-          shown={formatAmount(payment.total_cash, payment.currency.minor_unit)}
-          struck={payment.status === 'VOIDED'}
-        />
-      ),
+      label: text.cashAccountLabel,
+      value: shared.refLabel(payment.cash_account.code, payment.cash_account.name),
     },
-    { label: text.cashAccountLabel, value: payment.cash_account.code },
+    payment.reference === undefined
+      ? undefined
+      : { label: text.referenceLabel, value: payment.reference },
+    { ...amountFigure(text.totalCashLabel, payment.total_cash, payment), lead: true },
   ];
 }
 
@@ -72,11 +70,6 @@ function PaymentSheet({ payment }: { payment: VendorPayment }) {
   const minorUnit = payment.currency.minor_unit;
   const bank = payment.vendor_bank;
   const facts = [
-    { label: text.dateLabel, value: formatDate(payment.document_date) },
-    {
-      label: text.cashAccountLabel,
-      value: shared.refLabel(payment.cash_account.code, payment.cash_account.name),
-    },
     {
       label: text.vendorBankLabel,
       value:
@@ -84,23 +77,20 @@ function PaymentSheet({ payment }: { payment: VendorPayment }) {
           ? undefined
           : text.vendorBank(bank.bank_name, bank.account_number, bank.account_holder),
     },
-    { label: text.referenceLabel, value: payment.reference },
     ...feeFacts(payment),
     ...closingFacts(text, vendorPayments.label, payment),
   ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={<SheetParty label={text.vendorLabel} name={payment.vendor.name} />}
-      />
       <SheetLines<VendorPaymentAllocation>
         rowKey="line_no"
         columns={allocationColumns(minorUnit, isPositive(payment.total_discount))}
         dataSource={payment.allocations}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={payment.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={payment.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals minorUnit={minorUnit} rows={totalRows(payment)} />
       </SheetFoot>
     </>

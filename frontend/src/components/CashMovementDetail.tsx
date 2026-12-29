@@ -8,11 +8,11 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { isPrintable } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
-import { amountFigure, type KeyFigures } from './DocumentSheet';
+import { amountFigure, type DocumentFacts } from './DocumentSheet';
 import { DocumentTotals } from './DocumentTotals';
-import { closingFacts, SheetHead } from './SheetHead';
+import { closingFacts, SheetDetails } from './SheetDetails';
 import { LineAccount, LineCode, LineCostCenter, SheetFoot, SheetLines } from './SheetLines';
-import { SheetNotes, SheetParty } from './SheetParty';
+import { SheetNotes } from './SheetParty';
 import type { Arrangement, CycleDocument, Party } from './SourceDocumentPage';
 
 const shared = messages.documentForm;
@@ -61,16 +61,19 @@ export function cashMovementArrangement<Movement extends CashMovement>(
     lineChecks: (movement) => ({
       uncentred: uncentredResultLines(movement.lines),
     }),
-    figures: (movement): KeyFigures => [
+    facts: (movement): DocumentFacts => [
+      { label: text.dateLabel, value: formatDate(movement.document_date) },
+      {
+        label: text.cashAccountLabel,
+        value: shared.refLabel(movement.cash_account.code, movement.cash_account.name),
+      },
+      movement.reference === undefined
+        ? undefined
+        : { label: text.referenceLabel, value: movement.reference },
       { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
     ],
     sheet: (movement) => (
-      <MovementSheet
-        movement={movement}
-        text={text}
-        documentLabel={documentLabel}
-        party={{ label: counterparty.label, name: counterparty.of(movement) }}
-      />
+      <MovementSheet movement={movement} text={text} documentLabel={documentLabel} />
     ),
     useActions: (movement) => ({
       more: [],
@@ -79,43 +82,28 @@ export function cashMovementArrangement<Movement extends CashMovement>(
   };
 }
 
-/** The movement as a document: its account and party, each line, and the net total. */
+/** The movement as a document: each line and the net total, its account and party in the strip. */
 function MovementSheet({
   movement,
   text,
   documentLabel,
-  party,
 }: {
   movement: CashMovement;
   text: CashMovementDetailText;
   documentLabel: string;
-  party: { label: string; name: string | undefined };
 }) {
-  const { cash_account: cashAccount } = movement;
   const minorUnit = movement.currency.minor_unit;
-  const facts = [
-    { label: text.dateLabel, value: formatDate(movement.document_date) },
-    { label: text.cashAccountLabel, value: shared.refLabel(cashAccount.code, cashAccount.name) },
-    { label: text.referenceLabel, value: movement.reference },
-    ...closingFacts(text, documentLabel, movement),
-  ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={
-          party.name === undefined ? undefined : (
-            <SheetParty label={party.label} name={party.name} />
-          )
-        }
-      />
       <SheetLines<CashMovementLine>
         rowKey="line_no"
         columns={lineColumns(text, minorUnit)}
         dataSource={movement.lines}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={movement.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={movement.notes} />}
+        details={<SheetDetails facts={closingFacts(text, documentLabel, movement)} />}
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

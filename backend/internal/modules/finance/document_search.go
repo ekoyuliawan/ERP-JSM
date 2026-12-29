@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/shopspring/decimal"
 
@@ -25,6 +26,9 @@ const (
 
 // DocumentQueues are every queue, in the order a list shows them.
 var DocumentQueues = []DocumentQueue{QueueOpen, QueueOverdue, QueueSubmitted, QueueNoTaxInvoice}
+
+// UnowedQueues are the queues of a list whose documents are not owed: Menunggu Posting alone.
+var UnowedQueues = []DocumentQueue{QueueSubmitted}
 
 // ListSummary is what a list of documents that are owed adds up over every page of its filters.
 type ListSummary struct {
@@ -53,12 +57,16 @@ func (s ListSummary) Shown(queue *DocumentQueue) int64 {
 	return s.All
 }
 
-// CheckListOrder rejects a queue there is none of, and a sort that is not one of keys, ascending,
+// CheckListOrder rejects a queue the list does not have, and a sort that is not one of keys, ascending,
 // or with "-" before it, descending; an empty sort is the list's own order.
-func CheckListOrder(queue *DocumentQueue, sort string, keys ...string) error {
+func CheckListOrder(queue *DocumentQueue, queues []DocumentQueue, sort string, keys ...string) error {
 	var fields []core.FieldError
-	if queue != nil && !slices.Contains(DocumentQueues, *queue) {
-		fields = append(fields, core.FieldError{Field: "queue", Message: "harus OPEN, OVERDUE, SUBMITTED, atau NO_TAX_INVOICE"})
+	if queue != nil && !slices.Contains(queues, *queue) {
+		names := make([]string, len(queues))
+		for i, q := range queues {
+			names[i] = string(q)
+		}
+		fields = append(fields, core.FieldError{Field: "queue", Message: "harus " + strings.Join(names, ", ")})
 	}
 	if sort != "" && !slices.Contains(keys, strings.TrimPrefix(sort, "-")) {
 		fields = append(fields, core.FieldError{Field: "sort", Message: "harus " + strings.Join(keys, ", ") + `, boleh diawali "-"`})
@@ -67,6 +75,18 @@ func CheckListOrder(queue *DocumentQueue, sort string, keys ...string) error {
 		return &core.ValidationError{Fields: fields}
 	}
 	return nil
+}
+
+// DaysOverdue is how many days past due a POSTED document with a Sisa is on today; nil for any other.
+func DaysOverdue(status DocumentStatus, outstanding decimal.Decimal, due, today time.Time) *int {
+	if status != DocumentPosted || !outstanding.IsPositive() {
+		return nil
+	}
+	days, _ := Age(due, today)
+	if days <= 0 {
+		return nil
+	}
+	return &days
 }
 
 // A whole amount as a User types it: digits, or digits in thousands set apart by dots, and after a

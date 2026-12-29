@@ -212,6 +212,7 @@ export type UnreceivedWithholdingCertificates =
 export type UnreceivedWithholdingCertificateAging =
   components['schemas']['UnreceivedWithholdingCertificateAging'];
 export type InvoiceKind = components['schemas']['InvoiceKind'];
+export type BilledCustomer = components['schemas']['BilledCustomer'];
 export type Settlement = components['schemas']['Settlement'];
 export type SettlementStatus = components['schemas']['SettlementStatus'];
 export type CashMovementCashAccount = components['schemas']['CashMovementCashAccount'];

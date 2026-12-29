@@ -2,12 +2,11 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import { isSettling, openingFigures, OpeningSheet } from '../components/OpeningBalanceSheet';
+import { isSettling, openingFacts, OpeningSheet } from '../components/OpeningBalanceSheet';
 import { OldDocumentPayments } from '../components/Settlement';
-import { closingFacts } from '../components/SheetHead';
+import { closingFacts } from '../components/SheetDetails';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { OpeningReceivable, OpeningReceivableLine } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { customerPayments, openingReceivables } from '../lib/sourceDocuments';
@@ -24,9 +23,9 @@ export function OpeningReceivablePage() {
       id={openingReceivableId}
       arrangement={{
         date: (document) => document.document_date,
-        figures: (document) => openingFigures(document, text, settlementText.outstandingLabel),
+        facts: (document) => openingFacts(document, text, settlementText.outstandingLabel),
         sheet: (document) => <OpeningReceivableSheet document={document} />,
-        related: (document) => isSettling(document) && <Receipts document={document} />,
+        settlement: (document) => isSettling(document) && <Receipts document={document} />,
       }}
     />
   );
@@ -57,10 +56,7 @@ function OpeningReceivableSheet({ document }: { document: OpeningReceivable }) {
   return (
     <OpeningSheet<OpeningReceivableLine>
       document={document}
-      facts={[
-        { label: text.dateLabel, value: formatDate(document.document_date) },
-        ...closingFacts(text, openingReceivables.label, document),
-      ]}
+      facts={closingFacts(text, openingReceivables.label, document)}
       text={text}
       currentLabel={settlementText.outstandingLabel}
       totalId="opening-receivable-total"

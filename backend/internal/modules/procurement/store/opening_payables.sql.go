@@ -13,27 +13,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const countOpeningPayables = `-- name: CountOpeningPayables :one
-SELECT count(*)
-FROM prc_opening_payables o
-WHERE ($1::text IS NULL OR o.status = $1::text)
-  AND ($2::date IS NULL OR o.document_date >= $2::date)
-  AND ($3::date IS NULL OR o.document_date <= $3::date)
-`
-
-type CountOpeningPayablesParams struct {
-	Status   *string
-	DateFrom *time.Time
-	DateTo   *time.Time
-}
-
-func (q *Queries) CountOpeningPayables(ctx context.Context, arg CountOpeningPayablesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countOpeningPayables, arg.Status, arg.DateFrom, arg.DateTo)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedOpeningPayables = `-- name: CountSubmittedOpeningPayables :one
 SELECT count(*)
 FROM prc_opening_payables
@@ -317,22 +296,36 @@ func (q *Queries) ListOpeningPayableLines(ctx context.Context, openingPayableID 
 }
 
 const listOpeningPayables = `-- name: ListOpeningPayables :many
-SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total,
-       (SELECT count(*) FROM prc_opening_payable_lines l WHERE l.opening_payable_id = o.id)::bigint AS line_count
-FROM prc_opening_payables o
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count
+FROM prc_opening_payable_list o
 WHERE ($1::text IS NULL OR o.status = $1::text)
   AND ($2::date IS NULL OR o.document_date >= $2::date)
   AND ($3::date IS NULL OR o.document_date <= $3::date)
-ORDER BY o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $5::integer OFFSET $4::bigint
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($4::text IS NULL
+       OR o.search_text ILIKE $4::text
+       OR o.total = $5::numeric)
+  AND ($6::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $7::text = 'code' THEN o.code END,
+    CASE WHEN $7::text = '-code' THEN o.code END DESC,
+    CASE WHEN $7::text = 'date' THEN o.document_date END,
+    CASE WHEN $7::text = 'total' THEN o.total END,
+    CASE WHEN $7::text = '-total' THEN o.total END DESC,
+    o.document_date DESC, o.created_at DESC, o.id DESC
+LIMIT $9::integer OFFSET $8::bigint
 `
 
 type ListOpeningPayablesParams struct {
-	Status     *string
-	DateFrom   *time.Time
-	DateTo     *time.Time
-	PageOffset int64
-	PageSize   int32
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
+	PageOffset    int64
+	PageSize      int32
 }
 
 type ListOpeningPayablesRow struct {
@@ -346,11 +339,16 @@ type ListOpeningPayablesRow struct {
 	LineCount    int64
 }
 
+// The filters are those of SummarizeOpeningPayables: change both.
 func (q *Queries) ListOpeningPayables(ctx context.Context, arg ListOpeningPayablesParams) ([]ListOpeningPayablesRow, error) {
 	rows, err := q.db.Query(ctx, listOpeningPayables,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -669,6 +667,59 @@ func (q *Queries) SubmitOpeningPayable(ctx context.Context, arg SubmitOpeningPay
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeOpeningPayables = `-- name: SummarizeOpeningPayables :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM prc_opening_payable_list o
+WHERE ($2::text IS NULL OR o.status = $2::text)
+  AND ($3::date IS NULL OR o.document_date >= $3::date)
+  AND ($4::date IS NULL OR o.document_date <= $4::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($5::text IS NULL
+       OR o.search_text ILIKE $5::text
+       OR o.total = $6::numeric)
+`
+
+type SummarizeOpeningPayablesParams struct {
+	Queue         string
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeOpeningPayablesRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+// filters are those of ListOpeningPayables: change both.
+func (q *Queries) SummarizeOpeningPayables(ctx context.Context, arg SummarizeOpeningPayablesParams) (SummarizeOpeningPayablesRow, error) {
+	row := q.db.QueryRow(ctx, summarizeOpeningPayables,
+		arg.Queue,
+		arg.Status,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeOpeningPayablesRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateOpeningPayable = `-- name: UpdateOpeningPayable :execrows

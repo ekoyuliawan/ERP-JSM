@@ -130,7 +130,7 @@ describe('Catat Faktur Pajak', () => {
       ),
     );
     const user = await openDetail(salesInvoice.posted());
-    const figure = () => screen.getByRole('group', { name: text.taxInvoiceColumn });
+    const figure = () => screen.getByRole('region', { name: text.taxInvoiceColumn });
     expect(figure()).toHaveTextContent(text.taxInvoiceMissing);
 
     const dialog = await openDialog(user);
@@ -143,8 +143,8 @@ describe('Catat Faktur Pajak', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(figure()).toHaveTextContent(number);
     expect(figure()).toHaveTextContent(formatDate('2026-03-12'));
-    expect(screen.getByText(text.taxInvoiceRecordedLabel).nextElementSibling).toHaveTextContent(
-      text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.name),
+    expect(figure()).toHaveTextContent(
+      `${text.taxInvoiceRecordedLabel}: ${text.taxInvoiceRecordedBy(formatDateTime(taxInvoice.recorded_at), admin.name)}`,
     );
     // The button that opened the dialog is gone with the first record: the focus stays in the page.
     expect(screen.getByRole('main')).toHaveFocus();
@@ -283,7 +283,7 @@ describe('Catat Faktur Pajak', () => {
   it('tetap menampilkan nomor yang sudah dicatat pada faktur tanpa PPN', async () => {
     await openDetail(salesInvoice.posted({ total_ppn: '0', tax_invoice: taxInvoice }));
 
-    expect(screen.getByRole('group', { name: text.taxInvoiceColumn })).toHaveTextContent(number);
+    expect(screen.getByRole('region', { name: text.taxInvoiceColumn })).toHaveTextContent(number);
   });
 
   it('tidak menawarkan aksi kepada User tanpa faktur_pajak.update', async () => {

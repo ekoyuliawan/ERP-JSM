@@ -4,10 +4,10 @@
 }
 
 .label {
+  font-size: var(--ant-font-size-sm);
   color: var(--ant-color-text-secondary);
 }
 
 .name {
-  font-size: var(--ant-font-size-heading-5);
   font-weight: var(--ant-font-weight-strong);
 }
