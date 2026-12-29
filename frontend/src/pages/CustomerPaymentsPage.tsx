@@ -1,18 +1,14 @@
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { RefFilterSelect } from '../components/RefFilterSelect';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
+import type { RefFilter } from '../components/ChoiceFilter';
+import { amountColumn, dateColumn, refColumn } from '../components/documentColumns';
 import {
   fetchCustomerPayments,
   useCustomerPaymentFilterOptions,
 } from '../hooks/useCustomerPayments';
 import type { CustomerPaymentSummary } from '../lib/api/client';
 import { type CustomerPaymentSearch, customerPaymentDateRange } from '../lib/customerPaymentSearch';
-import { formatDate } from '../lib/dates';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { customerPayments } from '../lib/sourceDocuments';
 
@@ -20,32 +16,24 @@ const text = messages.customerPayments;
 const route = getRouteApi('/shell/sales/customer-payments');
 
 /** What a Penerimaan Pelanggan list narrows by besides status and dates: Pelanggan and rekening. */
-function CustomerPaymentFilters(props: DocumentFiltersProps<CustomerPaymentSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<CustomerPaymentSearch>>[] {
   const options = useCustomerPaymentFilterOptions();
-  return (
-    <>
-      <RefFilterSelect<CustomerPaymentSearch>
-        {...props}
-        filter={{
-          id: 'customer-payment-customer-filter',
-          label: text.customerLabel,
-          all: text.allCustomers,
-          field: 'customer_id',
-          choices: options.data?.customers ?? [],
-        }}
-      />
-      <RefFilterSelect<CustomerPaymentSearch>
-        {...props}
-        filter={{
-          id: 'customer-payment-cash-account-filter',
-          label: text.cashAccountLabel,
-          all: text.allCashAccounts,
-          field: 'cash_account_id',
-          choices: options.data?.cash_accounts ?? [],
-        }}
-      />
-    </>
-  );
+  return [
+    {
+      id: 'customer-payment-customer-filter',
+      label: text.customerLabel,
+      all: text.allCustomers,
+      field: 'customer_id',
+      choices: options.data?.customers,
+    },
+    {
+      id: 'customer-payment-cash-account-filter',
+      label: text.cashAccountLabel,
+      all: text.allCashAccounts,
+      field: 'cash_account_id',
+      choices: options.data?.cash_accounts,
+    },
+  ];
 }
 
 const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, CustomerPaymentSearch> =
@@ -53,18 +41,18 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
     document: customerPayments,
     text,
     idPrefix: 'customer-payment',
+    longCode: true,
     fetchList: fetchCustomerPayments,
     columns: [
-      {
-        title: text.dateLabel,
-        key: 'date',
-        render: (_, payment) => formatDate(payment.document_date),
-      },
-      refColumn('customer', text.customerLabel, ({ customer }) => customer),
-      refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
+      refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+      dateColumn('date', text.dateLabel, (payment) => payment.document_date),
+      refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
+        yields: 1,
+      }),
     ],
     amounts: [
-      amountColumn('cash-received', text.cashReceivedLabel, (payment) => payment.cash_received),
+      amountColumn('cash-received', text.cashReceivedLabel, (payment) => payment.cash_received, {}),
+      amountColumn('settled', text.settledTotalLabel, (payment) => payment.total_settled),
     ],
     dateRanges: [
       {
@@ -74,7 +62,7 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
         toLabel: text.dateToLabel,
       },
     ],
-    Filters: CustomerPaymentFilters,
+    useRefFilters,
   };
 
 export function CustomerPaymentsPage() {

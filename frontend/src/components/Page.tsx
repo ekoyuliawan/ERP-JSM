@@ -15,6 +15,11 @@ interface PageProps {
    * foot of the window below them, such as a document's form.
    */
   paper?: boolean;
+  /**
+   * From 1024px as tall as the window: the sheet takes what the title leaves, to the page's edges,
+   * and one part of it scrolls by itself, such as the rows of a list.
+   */
+  fill?: boolean;
   /** The figures a page leads with, which continue its head under the title. */
   band?: ReactNode;
   children: ReactNode;
@@ -25,7 +30,7 @@ interface PageProps {
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, paper = true, band, children }: PageProps) {
+export function Page({ title, actions, paper = true, fill = false, band, children }: PageProps) {
   return (
     <>
       <Flex
@@ -37,7 +42,7 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
       >
         <h1 className={styles.title}>{title}</h1>
         {actions !== undefined && (
-          <Flex wrap align="center" gap="small">
+          <Flex wrap align="center" gap="small" className={styles.actions ?? ''}>
             {actions}
           </Flex>
         )}
@@ -48,7 +53,9 @@ export function Page({ title, actions, paper = true, band, children }: PageProps
         </Flex>
       )}
       {paper ? (
-        <div data-sheet="">{children}</div>
+        <div data-sheet={fill ? 'fill' : ''} className={fill ? styles.fill : undefined}>
+          {children}
+        </div>
       ) : (
         <div data-stage="" className={styles.stage}>
           {children}

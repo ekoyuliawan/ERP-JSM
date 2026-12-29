@@ -6,6 +6,7 @@ import type { CustomerRefundSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, customerRefundReader, signedInAs, warehouseStaff } from '../test/auth';
+import { openDates, openFilters } from '../test/filters';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -76,13 +77,13 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
     expect(await menuEntry(messages.nav.sales, messages.nav.customerRefunds)).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(first.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
-    expect(first.getByText(refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
+    expect(first.getByText('PT Sinar Jaya')).toBeInTheDocument();
+    expect(first.getByText('Bank BCA Operasional')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '500.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('PDP/KAS/2026/12/0001'));
-    expect(done.getByText(refLabel('BUDI', 'CV Budi'))).toBeInTheDocument();
+    expect(done.getByText('CV Budi')).toBeInTheDocument();
     expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
@@ -92,8 +93,10 @@ describe('Daftar Pengembalian Dana Pelanggan', () => {
     await openListAs(admin, queries);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
+    await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
     await waitFor(() => {

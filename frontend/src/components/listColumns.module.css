@@ -4,8 +4,3 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-
-/* A list of documents that are owed has Sisa too, so its names give up room on a narrow screen. */
-.owed .text {
-  max-width: min(var(--ant-list-text-width), 22vw);
-}

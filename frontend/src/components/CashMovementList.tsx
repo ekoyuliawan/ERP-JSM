@@ -1,17 +1,11 @@
-import type { ComponentType } from 'react';
-
 import type { CashMovementFilterOptions } from '../lib/api/client';
 import { type CashMovementSearch, cashMovementDateRange } from '../lib/cashMovementSearch';
-import { formatDate } from '../lib/dates';
+import type { TextFilter } from '../lib/documentSearch';
 import type { CashMovementDetailText, Counterparty } from './CashMovementDetail';
-import type {
-  DocumentFiltersProps,
-  DocumentListDeclaration,
-  DocumentListText,
-  DocumentSummary,
-} from './DocumentListPage';
-import { amountColumn, refColumn, textColumn } from './listColumns';
-import { RefFilterSelect } from './RefFilterSelect';
+import type { DocumentListDeclaration, DocumentSummary } from './DocumentListPage';
+import { amountColumn, dateColumn, nameColumn, refColumn } from './documentColumns';
+import type { ListText } from './ListPage';
+import type { RefFilter } from './ChoiceFilter';
 
 /** What every row of a Kas Keluar or Kas Masuk list carries. */
 export interface CashMovementSummary extends DocumentSummary {
@@ -23,7 +17,7 @@ export interface CashMovementSummary extends DocumentSummary {
 /** The texts of a cash movement's list; each document's messages hold them under these names. */
 export interface CashMovementListText
   extends
-    DocumentListText,
+    ListText,
     Pick<CashMovementDetailText, 'cashAccountLabel' | 'dateLabel' | 'netTotalLabel'> {
   allCashAccounts: string;
   dateFromLabel: string;
@@ -49,28 +43,21 @@ interface CashAccountFilterSpec {
 }
 
 /** The Rekening Kas/Bank filter of a cash document's list, which every such list offers alike. */
-export function cashAccountFilter({
+export function useCashAccountFilter({
   text,
   idPrefix,
   useFilterOptions,
-}: CashAccountFilterSpec): ComponentType<DocumentFiltersProps<CashMovementSearch>> {
-  const filterId = `${idPrefix}-cash-account-filter`;
-
-  return function CashAccountFilter(props) {
-    const options = useFilterOptions();
-    return (
-      <RefFilterSelect<CashMovementSearch>
-        {...props}
-        filter={{
-          id: filterId,
-          label: text.cashAccountLabel,
-          all: text.allCashAccounts,
-          field: 'cash_account_id',
-          choices: options.data?.cash_accounts ?? [],
-        }}
-      />
-    );
-  };
+}: CashAccountFilterSpec): readonly RefFilter<TextFilter<CashMovementSearch>>[] {
+  const options = useFilterOptions();
+  return [
+    {
+      id: `${idPrefix}-cash-account-filter`,
+      label: text.cashAccountLabel,
+      all: text.allCashAccounts,
+      field: 'cash_account_id',
+      choices: options.data?.cash_accounts,
+    },
+  ];
 }
 
 /** The list declaration of a Kas Keluar or Kas Masuk, for the document list module. */
@@ -84,14 +71,11 @@ export function cashMovementList<Summary extends CashMovementSummary>(
     text,
     idPrefix,
     fetchList: spec.fetchList,
+    longCode: true,
     columns: [
-      {
-        title: text.dateLabel,
-        key: 'date',
-        render: (_, movement) => formatDate(movement.document_date),
-      },
+      nameColumn(counterparty.key, counterparty.label, counterparty.of, { always: true }),
+      dateColumn('date', text.dateLabel, (movement) => movement.document_date),
       refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
-      textColumn(counterparty.key, counterparty.label, counterparty.of),
     ],
     amounts: [amountColumn('net-total', text.netTotalLabel, (movement) => movement.net_total)],
     dateRanges: [
@@ -102,6 +86,6 @@ export function cashMovementList<Summary extends CashMovementSummary>(
         toLabel: text.dateToLabel,
       },
     ],
-    Filters: cashAccountFilter(spec),
+    useRefFilters: () => useCashAccountFilter(spec),
   };
 }

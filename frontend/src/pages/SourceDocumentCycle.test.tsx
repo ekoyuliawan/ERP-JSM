@@ -43,6 +43,7 @@ import {
 import { reconnectAndSettle } from '../test/reconnect';
 import { reloadApp, renderApp } from '../test/renderApp';
 import { server } from '../test/server';
+import { openFilters } from '../test/filters';
 
 const conflict = {
   type: 'about:blank',
@@ -551,7 +552,7 @@ describe('Siklus Source Document', () => {
     const user = userEvent.setup();
     const { router } = renderApp(`${page}/${id}`);
     await user.click(await screen.findByRole('link', { name: text.backToList }));
-    await screen.findByRole('table');
+    await screen.findByRole('button', { name: messages.documentList.filter });
 
     await router.navigate(document.routes.detail(id));
 
@@ -906,6 +907,7 @@ describe('Siklus Source Document', () => {
     {
       way: 'filter diganti',
       change: async (user: UserEvent) => {
+        await openFilters(user);
         await user.click(
           screen.getByRole('combobox', {
             name: messages.sourceDocument(document.label).statusLabel,

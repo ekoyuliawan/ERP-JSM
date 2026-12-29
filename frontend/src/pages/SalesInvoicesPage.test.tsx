@@ -7,6 +7,7 @@ import type { SalesInvoiceSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { deferred } from '../test/deferred';
+import { chooseQueue, openDates, openFilters } from '../test/filters';
 import { resultAnnouncement } from '../test/resultCount';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
 import { budi, idr, sinar } from '../test/fixtures';
@@ -97,7 +98,7 @@ describe('Daftar Faktur Penjualan', () => {
 
     expect(await menuEntry(messages.nav.sales, messages.nav.salesInvoices)).toBeInTheDocument();
     const draft = within(row('DRAFT-0002'));
-    expect(draft.getByText('SINAR — PT Sinar Jaya')).toBeInTheDocument();
+    expect(draft.getByText('PT Sinar Jaya')).toBeInTheDocument();
     expect(draft.getByText('10 Mar 2026')).toBeInTheDocument();
     expect(draft.getByText('9 Apr 2026')).toBeInTheDocument();
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
@@ -131,14 +132,16 @@ describe('Daftar Faktur Penjualan', () => {
     });
 
     // A different filter has different pages, so it starts from the first.
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: text.customerLabel }));
     await user.click(await screen.findByTitle('SINAR — PT Sinar Jaya'));
     await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
     await user.click(await screen.findByTitle(messages.documentStatus.DRAFT));
-    await typeDate(user, screen.getByLabelText(text.invoiceDateFromLabel), '1/3/2026');
-    await typeDate(user, screen.getByLabelText(text.invoiceDateToLabel), '31/3/2026');
     await typeDate(user, screen.getByLabelText(text.dueDateFromLabel), '1/4/2026');
     await typeDate(user, screen.getByLabelText(text.dueDateToLabel), '30/4/2026');
+    await openDates(user, text.invoiceDateLabel);
+    await typeDate(user, screen.getByLabelText(text.invoiceDateFromLabel), '1/3/2026');
+    await typeDate(user, screen.getByLabelText(text.invoiceDateToLabel), '31/3/2026');
     const filters = {
       customer_id: sinar.id,
       status: 'DRAFT',
@@ -155,6 +158,7 @@ describe('Daftar Faktur Penjualan', () => {
 
   it('menyebut nilai filter yang berlaku sebagai keterangan isiannya', async () => {
     const { user } = await openListAs();
+    await openFilters(user);
     const combobox = (name: string) => screen.getByRole('combobox', { name });
     expect(combobox(cycle.statusLabel)).toHaveAccessibleDescription(
       messages.documentForm.allStatuses,
@@ -196,6 +200,7 @@ describe('Daftar Faktur Penjualan', () => {
     const user = userEvent.setup();
     renderApp('/sales/invoices');
     const choose = async (status: string) => {
+      await openFilters(user);
       await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
       // The option, not a filter that already shows the same words.
       const options = await screen.findAllByTitle(status);
@@ -310,7 +315,7 @@ describe('Daftar Faktur Penjualan', () => {
     expect(within(row('INV/2026/03/0003')).getByText('04002600000012345')).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
 
-    await user.click(screen.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }));
+    await chooseQueue(user, messages.documentList.missingTaxInvoiceQueue);
 
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({
@@ -374,7 +379,7 @@ describe('Pelunasan di Daftar Faktur Penjualan', () => {
     }
     const draft = within(row('DRAFT-0002'));
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
-    expect(draft.getAllByRole('cell').at(-1)).toHaveTextContent(/^$/);
+    expect(draft.getAllByRole('cell').at(-1)).toHaveTextContent(/^–$/);
     expect(
       screen.getByRole('columnheader', { name: settlement.outstandingColumn }),
     ).toBeInTheDocument();
@@ -383,6 +388,7 @@ describe('Pelunasan di Daftar Faktur Penjualan', () => {
   it('menyaring menurut Pelunasan lewat filter Status, menyimpannya di URL, dan mencabutnya', async () => {
     const { user, queries } = await openPosted('/sales/invoices?status=DRAFT');
 
+    await openFilters(user);
     await chooseOption(user, document.body, cycle.statusLabel, settlement.status.PARTIAL);
 
     await waitFor(() => {
@@ -405,16 +411,17 @@ describe('Pelunasan di Daftar Faktur Penjualan', () => {
       expect(window.location.search).toContain('settlement_status=UNPAID');
     });
 
-    await user.click(screen.getByRole('button', { name: messages.documentForm.clearFilters }));
+    await user.click(screen.getByRole('button', { name: messages.documentList.clear }));
     await waitFor(() => {
       expect(window.location.search).not.toContain('settlement_status');
     });
   });
 
   it('membuka ulang alamat yang menyimpan saringan Pelunasan, dan mengabaikan nilai yang tidak dikenal', async () => {
-    const { queries } = await openPosted('/sales/invoices?settlement_status=PAID');
+    const { user, queries } = await openPosted('/sales/invoices?settlement_status=PAID');
 
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', settlement_status: 'PAID' });
+    await openFilters(user);
     expect(chosenIn(cycle.statusLabel)).toHaveTextContent(settlement.status.PAID);
   });
 });

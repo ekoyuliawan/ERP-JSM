@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { CashTransferSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashTransferReader, signedInAs, warehouseStaff } from '../test/auth';
+import { openFilters } from '../test/filters';
 import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -78,8 +79,8 @@ describe('Daftar Transfer Kas/Bank', () => {
     ).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(first.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
-    expect(first.getByText('KAS — Kas Kecil')).toBeInTheDocument();
+    expect(first.getByText('Bank BCA Operasional')).toBeInTheDocument();
+    expect(first.getByText('Kas Kecil')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
@@ -91,6 +92,7 @@ describe('Daftar Transfer Kas/Bank', () => {
   it('menyaring per rekening, asal maupun tujuan, dan menyimpannya di URL', async () => {
     const queries = await openListAs();
     const user = userEvent.setup();
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
     await user.click(await screen.findByTitle('BCA — Bank BCA Operasional'));
 
@@ -104,6 +106,7 @@ describe('Daftar Transfer Kas/Bank', () => {
     await openListAs(cashTransferReader);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
 
     expect(await screen.findByTitle('KAS — Kas Kecil')).toBeInTheDocument();

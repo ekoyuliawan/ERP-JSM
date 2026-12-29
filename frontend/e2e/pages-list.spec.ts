@@ -5,19 +5,13 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
-import {
-  clippedText,
-  onScreen,
-  openAt,
-  pageOverflow,
-  widths,
-  wcag,
-  scrolledDown,
-} from './browser.ts';
-import { longName, posted } from './fixtures.ts';
+import { workScrollerSelector } from '../src/lib/pageScroller.ts';
+import { busy, onScreen, openAt, pageOverflow, scrolledDown, wcag, widths } from './browser.ts';
+import { longName, posted, unbroken } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
+import { visits } from './visits.ts';
 
 // Rekonsiliasi Bank and Bukti Potong (#286), on the shared page components.
 test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
@@ -130,116 +124,26 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   }
 });
 
-// The list of a Source Document: its title and Buat on the canvas, then its filters and table on
-// a sheet. Faktur Penjualan stands for all nine, which one module draws.
+// The list of a Source Document (4B, ADR 0024): as tall as the window from 1024px, where only its
+// rows scroll. Faktur Penjualan stands for all of them, which one module draws.
 test.describe('daftar dokumen', () => {
+  const text = messages.documentList;
   const create = (page: Page) => page.getByRole('link', { name: messages.salesInvoices.create });
   const title = (page: Page) =>
     page.getByRole('heading', { level: 1, name: messages.salesInvoices.title });
-  // This month is filtered on, so the pressed Bulan ini and Hapus semua filter are on screen.
-  const filtered = '/sales/invoices?invoice_date_from=2026-04-01&invoice_date_to=2026-04-30';
-  const openList = async (page: Page, width: number, path = '/sales/invoices') => {
-    await page.setViewportSize({ width, height: 800 });
+  // A month and a filter are on, so a removable chip and Hapus semua are on screen.
+  const filtered =
+    '/sales/invoices?invoice_date_from=2026-04-01&invoice_date_to=2026-04-30&status=POSTED';
+  const openList = async (page: Page, width: number, path = '/sales/invoices', height = 800) => {
+    await page.setViewportSize({ width, height });
     await openAt(page, path, page.getByText(longName).first());
   };
-  for (const width of widths) {
-    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
-      await openList(page, width, filtered);
-      await expect(
-        page.getByRole('button', { name: messages.documentForm.clearFilters }),
-      ).toBeVisible();
-
-      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
-    });
-
-    test(`judul dan tombol Buat terbaca utuh pada ${String(width)}px, tanpa gulir ke samping`, async ({
-      page,
-    }) => {
-      await openList(page, width, filtered);
-
-      for (const part of [title(page), create(page)]) {
-        await expect(part).toBeInViewport({ ratio: 1 });
-        expect(await part.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
-      }
-      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-    });
-  }
-
-  test('tabel yang lebar bergulir di dalam kartunya dengan papan ketik', async ({ page }) => {
-    await openList(page, 800);
-    const link = page.getByRole('link', { name: 'DRAFT-0001' });
-    // How far the box that scrolls around the link has moved, and how far it could.
-    const scrolled = () =>
-      link.evaluate((el) => {
-        let box = el.parentElement;
-        while (box !== null && box.scrollWidth <= box.clientWidth) {
-          box = box.parentElement;
-        }
-        return box === null || box === document.documentElement ? -1 : box.scrollLeft;
-      });
-    expect(await scrolled()).toBe(0);
-
-    await link.focus();
-    await page.keyboard.press('ArrowRight');
-    await page.keyboard.press('ArrowRight');
-
-    await expect.poll(scrolled).toBeGreaterThan(0);
-    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-  });
-
-  // In a real browser the popup closes itself before the click reaches the row.
-  test('klik yang menutup pilihan atau kalender tidak membuka dokumen', async ({ page }) => {
-    await openList(page, 1200);
-    // The last cell of a row, clear of the calendar that opens over its middle.
-    const cell = page
-      .getByRole('cell', { name: 'DRAFT-0002' })
-      .locator('..')
-      .getByRole('cell')
-      .last();
-
-    await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
-    await expect(page.locator('.ant-select-dropdown')).toBeVisible();
-    await cell.click();
-    await expect(page.locator('.ant-select-dropdown')).toBeHidden();
-    await expect(page).toHaveURL(/\/sales\/invoices$/);
-
-    await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
-    await expect(page.locator('.ant-picker-dropdown')).toBeVisible();
-    await cell.click();
-    await expect(page.locator('.ant-picker-dropdown')).toBeHidden();
-    await expect(page).toHaveURL(/\/sales\/invoices$/);
-
-    await cell.click();
-    await expect(page).toHaveURL(/\/sales\/invoices\/.+/);
-  });
-
-  test('nama yang panjang turun ke baris kedua', async ({ page }) => {
-    await openList(page, 1200);
-    const lines = (text: Locator) =>
-      text.evaluate(
-        (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
-      );
-
-    expect(await lines(page.getByText(longName))).toBeGreaterThanOrEqual(1.9);
-    expect(
-      await lines(page.getByText('SINAR — PT Sinar Jaya', { exact: true }).first()),
-    ).toBeLessThan(1.5);
-  });
-
-  /** The controls of every filter of Faktur Penjualan, the list with the most of them. */
-  const filterControls = (page: Page) => {
-    const filters = page.locator('form');
-    const text = messages.salesInvoices;
-    return [
-      filters.getByRole('combobox', { name: text.customerLabel }),
-      filters.getByRole('checkbox', { name: text.taxInvoiceMissingLabel }),
-      filters.getByRole('combobox', { name: messages.statusFilter.label }),
-      filters.getByLabel(text.invoiceDateFromLabel),
-      filters.getByLabel(text.invoiceDateToLabel),
-      filters.getByLabel(text.dueDateFromLabel),
-      filters.getByLabel(text.dueDateToLabel),
-      filters.getByRole('button', { name: messages.documentForm.clearFilters }),
-    ];
+  /** The list of `path` with its rows at their worst: names of 100 letters, amounts of 13 digits. */
+  const openWorst = async (page: Page, path: string, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    const { worst } = visits.find(({ route }) => route === path) ?? {};
+    await openAt(page, path, page.locator('tbody a').first(), worst);
+    await expect(page.locator(busy)).toHaveCount(0);
   };
   const box = async (part: Locator) => {
     const found = await part.boundingBox();
@@ -248,172 +152,364 @@ test.describe('daftar dokumen', () => {
     }
     return found;
   };
-  /** How many rows the filters stand in: controls of one row share their middle. */
-  async function filterRows(page: Page) {
-    const middles: number[] = [];
-    for (const control of filterControls(page)) {
-      const { y, height } = await box(control);
-      middles.push(y + height / 2);
-    }
-    middles.sort((a, b) => a - b);
-    return middles.filter((middle, i) => i === 0 || middle - (middles[i - 1] ?? 0) > 20).length;
-  }
+  const head = (page: Page) => page.getByRole('columnheader').first();
+  const pages = (page: Page) => page.locator('.ant-pagination');
+  /** The rows seen whole, between the column heads and the foot. */
+  const seenRows = async (page: Page) => {
+    const top = await box(head(page));
+    const foot = await box(pages(page).locator('..'));
+    const rows = await page
+      .locator('tbody tr[data-row-key]')
+      .evaluateAll((all) =>
+        all.map((row) => row.getBoundingClientRect()).map((r) => [r.y, r.bottom]),
+      );
+    return rows.filter(([y = 0, end = 0]) => y >= top.y + top.height - 1 && end <= foot.y + 1)
+      .length;
+  };
 
-  for (const [width, most] of [
-    [1440, 1],
-    [1200, 2],
-  ] as const) {
-    test(`filter berada dalam paling banyak ${String(most)} baris pada ${String(width)}px`, async ({
+  for (const width of widths) {
+    test(`lolos axe WCAG A/AA pada ${String(width)}px, juga dengan panelnya terbuka`, async ({
       page,
     }) => {
+      const violations = async () =>
+        (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations;
       await openList(page, width, filtered);
+      await expect(page.getByRole('button', { name: text.clear })).toBeVisible();
+      expect(await violations()).toEqual([]);
 
-      expect(await filterRows(page)).toBeLessThanOrEqual(most);
-      expect(await clippedText(page)).toEqual([]);
-    });
-  }
-
-  // Every range at its longest date and the count of what filters the list: still one row.
-  test('filter terisi penuh tetap satu baris dan tanggalnya utuh pada 1440px', async ({ page }) => {
-    await openList(
-      page,
-      1440,
-      '/sales/invoices?invoice_date_from=2026-09-30&invoice_date_to=2026-09-30&due_date_from=2026-09-30&due_date_to=2026-09-30&status=VOIDED&tax_invoice_recorded=missing',
-    );
-
-    expect(await filterRows(page)).toBe(1);
-    const text = messages.salesInvoices;
-    for (const label of [
-      text.invoiceDateFromLabel,
-      text.invoiceDateToLabel,
-      text.dueDateFromLabel,
-      text.dueDateToLabel,
-    ]) {
-      const input = page.getByLabel(label);
-      await expect(input).toHaveValue('30 Sep 2026');
-      expect(await input.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
-    }
-  });
-
-  // Filtered to the longest choice of the status filter, which also offers the Pelunasan.
-  for (const [width, most] of [
-    [1440, 1],
-    [1200, 2],
-  ] as const) {
-    test(`filter Status memuat semua pilihannya utuh pada ${String(width)}px`, async ({ page }) => {
-      await openList(page, width, `${filtered}&settlement_status=PARTIAL`);
-      expect(await filterRows(page)).toBeLessThanOrEqual(most);
-      expect(await clippedText(page)).toEqual([]);
-
-      // Unfiltered, the last filter stands in the same row as the first.
-      await openList(page, width);
-      const status = page.getByRole('combobox', { name: messages.statusFilter.label });
-      const checkbox = page.getByRole('checkbox', {
-        name: messages.salesInvoices.taxInvoiceMissingLabel,
-      });
-      const middle = async (part: Locator) => {
-        const { y, height } = await box(part);
-        return y + height / 2;
-      };
-      expect(Math.abs((await middle(checkbox)) - (await middle(status)))).toBeLessThanOrEqual(20);
-      await status.click();
-      const popup = page.locator('.ant-select-dropdown');
-      for (const choice of [
-        ...Object.values(messages.settlement.status),
-        ...Object.values(messages.documentStatus),
-      ]) {
-        await expect(popup.getByTitle(choice, { exact: true })).toBeVisible();
+      for (const [button, panel] of [
+        [text.filter, text.filterTitle],
+        [text.view, text.view],
+      ] as const) {
+        await page.getByRole('button', { name: button, exact: true }).click();
+        await expect(page.getByRole('dialog', { name: panel })).toBeVisible();
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+        expect(await violations()).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.getByRole('dialog', { name: panel })).toBeHidden();
       }
-      expect(await clippedText(page)).toEqual([]);
     });
   }
 
-  test('label filter berada di atas isiannya', async ({ page }) => {
-    await openList(page, 1440);
-    const text = messages.salesInvoices;
-    for (const [label, control] of [
-      [text.customerLabel, page.getByRole('combobox', { name: text.customerLabel })],
-      [
-        messages.statusFilter.label,
-        page.getByRole('combobox', { name: messages.statusFilter.label }),
-      ],
-      [text.invoiceDateLabel, page.getByLabel(text.invoiceDateFromLabel)],
-      [text.dueDateLabel, page.getByLabel(text.dueDateFromLabel)],
-    ] as const) {
-      const above = await box(page.locator('form').getByText(label, { exact: true }));
-      expect(above.y + above.height).toBeLessThanOrEqual((await box(control)).y);
-    }
-  });
-
-  // The rail stands at the left of the page.
-  const rail = 80;
-  const margin = 16;
-  for (const width of [1440, 1199]) {
-    test(`filter dan tabel di atas kertas selebar halaman, berpinggir ${String(margin)}px pada ${String(width)}px`, async ({
+  for (const width of [1024, 1200, 1280, 1440]) {
+    test(`halaman tidak bergulir ke samping, dan tombolnya utuh, pada ${String(width)}px`, async ({
       page,
     }) => {
-      await openList(page, width);
-      const paper = page.locator('main > *');
-      const head = page.getByRole('columnheader').first();
+      await openWorst(page, '/sales/invoices', width, 800);
 
-      await expect(paper).toHaveCSS('background-color', 'rgb(255, 255, 255)');
-      // The strong rule over the column heads runs from one side of the page to the other.
-      await expect(head).toHaveCSS('border-top', '1px solid rgb(133, 123, 149)');
-      const { x, width: across } = await box(page.getByRole('table'));
-      expect([x, x + across]).toEqual([rail, width]);
-      const title = await box(page.getByRole('heading', { level: 1 }));
-      const firstFilter = await box(
-        page.locator('form').getByText(messages.salesInvoices.customerLabel, { exact: true }),
-      );
-      expect([title.x, firstFilter.x]).toEqual([rail + margin, rail + margin]);
-      // The first column's words start where the title does.
-      await expect(head).toHaveText(
-        messages.sourceDocument(messages.salesInvoices.title).codeLabel,
-      );
-      await expect(head).toHaveCSS('padding-left', `${String(margin)}px`);
-      // And the last column's end where Buat does.
-      await expect(page.getByRole('columnheader').last()).toHaveCSS(
-        'padding-right',
-        `${String(margin)}px`,
-      );
-      const next = await box(page.getByRole('list').last().getByRole('listitem').last());
-      expect(next.x + next.width).toBeLessThanOrEqual(width - margin + 1);
+      for (const part of [
+        title(page),
+        create(page),
+        page.getByRole('button', { name: /^Tanggal faktur: / }),
+        page.getByRole('button', { name: text.filter, exact: true }),
+        page.getByRole('button', { name: text.view }),
+      ]) {
+        await onScreen(part);
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(
+        await page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth),
+      ).toBe(0);
     });
   }
 
-  test('jumlah filter aktif dan Hapus semua filter sebaris, sejajar dengan isian', async ({
-    page,
-  }) => {
-    await openList(page, 1440, filtered);
-    const middle = async (part: Locator) => {
-      const { y, height } = await box(part);
-      return y + height / 2;
-    };
-    const form = page.locator('form');
+  for (const [width, height, least] of [
+    [1280, 600, 12],
+    [1440, 900, 18],
+  ] as const) {
+    test(`paling sedikit ${String(least)} baris terlihat pada ${String(width)} x ${String(height)}`, async ({
+      page,
+    }) => {
+      await openWorst(page, '/sales/invoices', width, height);
+      expect(await seenRows(page)).toBeGreaterThanOrEqual(least);
+    });
+  }
 
-    const clear = form.getByRole('button', { name: messages.documentForm.clearFilters });
-    const count = form.getByText(messages.documentForm.activeFilters(1));
-    expect(Math.abs((await middle(count)) - (await middle(clear)))).toBeLessThan(5);
-    const from = form.getByLabel(messages.salesInvoices.dueDateFromLabel);
-    expect(Math.abs((await middle(from)) - (await middle(clear)))).toBeLessThan(5);
+  test('hanya baris yang bergulir: kepala kolom dan kaki tetap', async ({ page }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    const before = [await box(head(page)), await box(pages(page))];
+
+    await page.locator('tbody').hover({ position: { x: 400, y: 100 } });
+    await page.mouse.wheel(0, 20_000);
+    await expect(page.locator('tbody tr[data-row-key]').last()).toBeInViewport({ ratio: 0.99 });
+
+    expect([await box(head(page)), await box(pages(page))]).toEqual(before);
+    await onScreen(pages(page));
+    expect(await page.getByRole('main').evaluate((main) => main.scrollTop)).toBe(0);
   });
 
-  test('kotak centang berada sesudah rentang tanggal, dan pilihan bulan cukup besar diklik', async ({
+  test('baris berfokus tidak tertutup kepala atau kaki, dan tabel satu perhentian Tab', async ({
+    page,
+  }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    const links = page.locator('tbody a');
+    /** That the row in focus is seen whole, between the column heads and the foot. */
+    const clear = async (link: Locator) => {
+      await expect(link).toBeFocused();
+      const top = await box(head(page));
+      const foot = await box(pages(page).locator('..'));
+      const row = await box(link.locator('xpath=ancestor::tr'));
+      expect(row.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+      expect(row.y + row.height).toBeLessThanOrEqual(foot.y + 1);
+    };
+    await page.getByRole('button', { name: text.view }).focus();
+
+    await page.keyboard.press('Tab');
+    await clear(links.first());
+    await page.keyboard.press('End');
+    await clear(links.last());
+    for (let row = 0; row < 25; row += 1) {
+      await page.keyboard.press('ArrowUp');
+    }
+    await clear(links.nth((await links.count()) - 26));
+    // A held arrow key passes a row every 30ms, faster than its cut names could be shown whole.
+    for (let row = 0; row < 60; row += 1) {
+      await page.keyboard.press(row < 30 ? 'ArrowUp' : 'ArrowDown');
+    }
+    await page.keyboard.press('Home');
+    await clear(links.first());
+
+    await page.keyboard.press('Tab');
+    await expect(pages(page).locator(':focus')).toHaveCount(1);
+  });
+
+  // A window of 1440 × 900 at a zoom of 200%.
+  test('tombol halaman terjangkau mouse dan Tab pada zoom 200%', async ({ page }) => {
+    const { worst } = visits.find(({ route }) => route === '/sales/invoices') ?? {};
+    await page.setViewportSize({ width: 720, height: 450 });
+    const listed = '/api/v1/sales-invoices';
+    await openAt(page, '/sales/invoices', page.locator('tbody a').first(), {
+      ...worst,
+      [listed]: Object.assign({}, worst?.[listed], { total: 120 }),
+    });
+    const next = pages(page)
+      .getByRole('button', { name: /right|next|berikut/i })
+      .last();
+    await onScreen(next);
+    await next.click();
+    await expect(page).toHaveURL(/page=2/);
+
+    await page.getByRole('button', { name: text.view }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('End');
+    const last = page.locator('tbody a').last();
+    await expect(last).toBeFocused();
+    const foot = await box(pages(page).locator('..'));
+    const focused = await box(last);
+    expect(focused.y + focused.height).toBeLessThanOrEqual(foot.y);
+
+    await page.keyboard.press('Tab');
+    await onScreen(pages(page).locator(':focus'));
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('nama 100 huruf tetap satu baris, dan utuh saat ditunjuk atau difokus', async ({ page }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    const row = page.locator('tbody tr[data-row-key]').nth(1);
+    expect((await box(row)).height).toBeLessThanOrEqual(31);
+    const whole = page.getByRole('tooltip').filter({ hasText: unbroken }).last();
+
+    await row.getByRole('cell').nth(1).hover();
+    await expect(whole).toBeVisible();
+    await onScreen(whole);
+    await page.mouse.move(0, 0);
+    await expect(whole).toBeHidden();
+
+    await page.getByRole('button', { name: text.view }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('ArrowDown');
+    await expect(row.getByRole('link')).toBeFocused();
+    await expect(whole).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(whole).toBeHidden();
+  });
+
+  const lists = [
+    ['/finance/manual-journals', 'DRAFT-0101'],
+    ['/sales/invoices', 'DRAFT-0002'],
+    ['/sales/deposits', 'DRAFT-0101'],
+    ['/sales/opening-receivables', 'DRAFT-0101'],
+    ['/sales/customer-payments', 'DRAFT-0101'],
+    ['/sales/credit-notes', 'DRAFT-0101'],
+    ['/sales/customer-refunds', 'DRAFT-0101'],
+    ['/purchasing/bills', 'DRAFT-0101'],
+    ['/purchasing/deposits', 'DRAFT-0101'],
+    ['/purchasing/payments', 'DRAFT-0101'],
+    ['/purchasing/opening-payables', 'DRAFT-0101'],
+    ['/cash-bank/receipts', 'DRAFT-0101'],
+    ['/cash-bank/disbursements', 'DRAFT-0101'],
+    ['/cash-bank/transfers', 'DRAFT-0101'],
+  ] as const;
+
+  for (const [path] of lists) {
+    test(`baris 36px dan tidak ada nominal, kode, tanggal, atau kepala kolom yang terpotong di ${path}`, async ({
+      page,
+    }) => {
+      await openWorst(page, path, 1440, 900);
+      const row = page.locator('tbody tr[data-row-key]').first();
+      expect(Math.abs((await box(row)).height - 36)).toBeLessThanOrEqual(1);
+
+      for (const width of [1440, 1200, 1024]) {
+        await page.setViewportSize({ width, height: 900 });
+        // Only words of the User's own may end in an ellipsis (CutText).
+        const cut = await page
+          .locator('main table :is(th, td)')
+          .evaluateAll((cells) =>
+            cells
+              .filter((cell) => cell.scrollWidth > cell.clientWidth)
+              .map((cell) => cell.textContent),
+          );
+        expect(cut, `${String(width)}px`).toEqual([]);
+        // An amount half past the edge reads as another amount: a column goes instead.
+        const aside = await page
+          .locator(workScrollerSelector)
+          .evaluate((rows) => rows.scrollWidth - rows.clientWidth);
+        expect(aside, `${String(width)}px`).toBeLessThanOrEqual(0);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      }
+    });
+  }
+
+  test('jarak baris Rapat bertahan sesudah dimuat ulang', async ({ page }) => {
+    await openList(page, 1440, undefined, 900);
+    const height = async () => (await box(page.locator('tbody tr[data-row-key]').first())).height;
+    await page.getByRole('button', { name: text.view }).click();
+    await page.getByRole('radio', { name: text.rowHeights.compact }).check();
+    await expect.poll(height).toBeLessThanOrEqual(31);
+
+    await page.reload();
+    await expect(page.getByText(longName).first()).toBeVisible();
+    await expect.poll(height).toBeLessThanOrEqual(31);
+  });
+
+  test('Kode tetap di tempatnya saat kolom lain digulir ke samping', async ({ page }) => {
+    await openWorst(page, '/sales/invoices', 900, 700);
+    const link = page.locator('tbody a').first();
+    const before = await box(link);
+    const last = page.getByRole('columnheader').last();
+    await last.scrollIntoViewIfNeeded();
+
+    await expect(last).toBeInViewport({ ratio: 0.99 });
+    expect((await box(link)).x).toBe(before.x);
+  });
+
+  test('panel ditutup Esc dan mengembalikan fokus, dan pilihan di dalamnya muncul di atasnya', async ({
+    page,
+  }) => {
+    await openList(page, 1200);
+    const button = page.getByRole('button', { name: text.filter, exact: true });
+    const panel = page.getByRole('dialog', { name: text.filterTitle });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('combobox').first()).toBeFocused();
+    await onScreen(panel);
+
+    await panel.getByRole('combobox', { name: messages.statusFilter.label }).click();
+    const popup = page.locator('.ant-select-dropdown');
+    for (const choice of [
+      ...Object.values(messages.settlement.status),
+      ...Object.values(messages.documentStatus),
+    ]) {
+      await expect(popup.getByTitle(choice, { exact: true })).toBeInViewport({ ratio: 1 });
+    }
+    // The choices close first, then the panel.
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+    await expect(button).toBeFocused();
+  });
+
+  // In a real browser the popup closes itself before the click reaches the row.
+  test('klik yang menutup panel, pilihan, atau kalender tidak membuka dokumen', async ({
+    page,
+  }) => {
+    await openList(page, 1200);
+    // Clear of the panel, which opens over the right of the rows.
+    const cell = page
+      .getByRole('cell', { name: 'DRAFT-0002' })
+      .locator('..')
+      .getByRole('cell')
+      .nth(1);
+    const filters = page.getByRole('button', { name: text.filter, exact: true });
+
+    await filters.click();
+    await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
+    await expect(page.locator('.ant-select-dropdown')).toBeVisible();
+    await cell.click();
+    await expect(page.locator('.ant-select-dropdown')).toBeHidden();
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+
+    await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
+    await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
+    await expect(page.locator('.ant-picker-dropdown')).toBeVisible();
+    await cell.click();
+    await expect(page.locator('.ant-picker-dropdown')).toBeHidden();
+    await expect(page).toHaveURL(/\/sales\/invoices$/);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    await cell.click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/.+/);
+  });
+
+  test('Ctrl P mencetak judul, filter aktif, dan semua baris tanpa rel, bilah, dan tombol', async ({
+    page,
+  }) => {
+    await openWorst(page, '/sales/invoices', 1280, 600);
+    await page.getByRole('radiogroup').getByText(text.submittedQueue).click();
+    await expect(page).toHaveURL(/status=SUBMITTED/);
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(title(page)).toBeVisible();
+    await expect(
+      page.getByText(`${text.submittedQueue} · Tanggal faktur: ${text.allDates}`),
+    ).toBeVisible();
+    await expect(page.locator('tbody tr[data-row-key]').last()).toBeVisible();
+    for (const hidden of [
+      page.getByRole('navigation', { name: messages.nav.menu }),
+      page.getByRole('button', { name: messages.search.button }),
+      create(page),
+      page.getByRole('radiogroup'),
+      page.getByRole('button', { name: text.filter, exact: true }),
+      pages(page),
+    ]) {
+      await expect(hidden).toBeHidden();
+    }
+    // Nothing is cut off by a box that scrolls on the screen.
+    const clipped = await page
+      .locator('tbody tr[data-row-key]')
+      .last()
+      .evaluate((row) => {
+        let around = row.parentElement;
+        while (around !== null) {
+          if (
+            getComputedStyle(around).overflowY !== 'visible' &&
+            around !== document.documentElement
+          ) {
+            return around.className;
+          }
+          around = around.parentElement;
+        }
+        return '';
+      });
+    expect(clipped).toBe('');
+  });
+
+  test('tabel selebar halaman, dan kolom tepinya sejajar judul dan tombol Buat', async ({
     page,
   }) => {
     await openList(page, 1440);
-    const form = page.locator('form');
-
-    const due = await box(form.getByLabel(messages.salesInvoices.dueDateToLabel));
-    const missing = await box(
-      form.getByRole('checkbox', { name: messages.salesInvoices.taxInvoiceMissingLabel }),
+    const [rail, margin] = [80, 16];
+    await expect(page.locator('main > *')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+    const { x, width } = await box(page.getByRole('table'));
+    expect([x, x + width]).toEqual([rail, 1440]);
+    expect((await box(title(page))).x).toBe(rail + margin);
+    await expect(head(page)).toHaveCSS('padding-left', `${String(margin)}px`);
+    await expect(page.getByRole('columnheader').last()).toHaveCSS(
+      'padding-right',
+      `${String(margin)}px`,
     );
-    expect(missing.x).toBeGreaterThan(due.x + due.width);
-    // WCAG 2.2, 2.5.8: a target is at least 24px high.
-    for (const name of [messages.documentForm.thisMonth, messages.documentForm.lastMonth]) {
-      const preset = await box(form.getByRole('button', { name }).first());
-      expect(preset.height).toBeGreaterThanOrEqual(24);
-    }
   });
 
   /** The edge of the box that holds both ends of a range, found from its `from`. */
@@ -428,71 +524,32 @@ test.describe('daftar dokumen', () => {
         : `${getComputedStyle(held).borderWidth} ${getComputedStyle(held).borderColor}`;
     }, toLabel);
 
-  test('rentang tanggal satu isian dengan satu garis tepi', async ({ page }) => {
-    await openList(page, 1440);
-    const text = messages.salesInvoices;
-    const from = page.getByLabel(text.invoiceDateFromLabel);
-    const to = page.getByLabel(text.invoiceDateToLabel);
-
-    expect(await rangeEdge(from, text.invoiceDateToLabel)).toBe('1px rgb(133, 123, 149)');
-    for (const input of [from, to]) {
-      const own = await input.evaluate((el) => {
-        const picker = el.closest('.ant-picker');
-        if (picker === null) {
-          return '';
-        }
-        const { borderBottomWidth, borderBottomColor } = getComputedStyle(picker);
-        return borderBottomWidth === '0px' || borderBottomColor === 'rgba(0, 0, 0, 0)'
-          ? 'none'
-          : `${borderBottomWidth} ${borderBottomColor}`;
-      });
-      expect(own).toBe('none');
-    }
-  });
-
   // The message is longer than one end of a range is wide: it takes the width of the range.
-  test('tanggal yang tidak terbaca dijelaskan selebar rentangnya', async ({ page }) => {
+  test('rentang tanggal satu isian bertepi satu, dan ketikan yang tidak terbaca dijelaskan', async ({
+    page,
+  }) => {
     await openList(page, 1440);
-    const text = messages.salesInvoices;
-    const from = page.getByLabel(text.invoiceDateFromLabel);
-    const due = page.locator('form').getByText(text.dueDateLabel, { exact: true });
-    const before = await box(due);
+    const own = messages.salesInvoices;
+    await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
+    const from = page.getByLabel(own.invoiceDateFromLabel);
+    expect(await rangeEdge(from, own.invoiceDateToLabel)).toBe('1px rgb(133, 123, 149)');
+    await onScreen(page.getByRole('dialog'));
+    // WCAG 2.2, 2.5.8: a target is at least 24px high.
+    const preset = page.getByRole('button', { name: messages.documentForm.thisMonth });
+    // It grows into its place as the panel opens.
+    await expect.poll(async () => (await box(preset)).height).toBeGreaterThanOrEqual(24);
+
     await from.fill('abc');
     await from.press('Enter');
-
     const message = page.getByText(messages.date.unreadable);
     const rows = await message.evaluate(
       (el) => el.getBoundingClientRect().height / parseFloat(getComputedStyle(el).lineHeight),
     );
     expect(rows).toBeLessThan(2.5);
-    // It does not push aside what stands after the range.
-    expect((await box(due)).x).toBe(before.x);
-    expect(await rangeEdge(from, text.invoiceDateToLabel)).toBe('1px rgb(179, 38, 30)');
+    expect(await rangeEdge(from, own.invoiceDateToLabel)).toBe('1px rgb(179, 38, 30)');
     await expect(from).toHaveAttribute('aria-invalid', 'true');
     await expect(from).toHaveAccessibleDescription(messages.date.unreadable);
   });
-
-  const lists = [
-    ['/finance/manual-journals', 'DRAFT-0101'],
-    ['/sales/invoices', 'DRAFT-0002'],
-    ['/sales/opening-receivables', 'DRAFT-0101'],
-    ['/sales/customer-payments', 'DRAFT-0101'],
-    ['/sales/credit-notes', 'DRAFT-0101'],
-    ['/sales/customer-refunds', 'DRAFT-0101'],
-    ['/cash-bank/receipts', 'DRAFT-0101'],
-    ['/cash-bank/disbursements', 'DRAFT-0101'],
-    ['/cash-bank/transfers', 'DRAFT-0101'],
-  ] as const;
-
-  for (const [path, code] of lists) {
-    test(`baris satu baris teks setinggi 36px di ${path}`, async ({ page }) => {
-      await page.setViewportSize({ width: 1440, height: 900 });
-      await openAt(page, path, page.getByRole('link', { name: code }));
-
-      const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: code }) });
-      expect(Math.abs((await box(row)).height - 36)).toBeLessThanOrEqual(1);
-    });
-  }
 
   test('status berupa ikon berwarna dan teks, dan dokumen Dibatalkan redup', async ({ page }) => {
     await openList(page, 1440);

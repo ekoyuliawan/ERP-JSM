@@ -6,6 +6,7 @@ import type { CustomerPaymentSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, customerPaymentReader, signedInAs, warehouseStaff } from '../test/auth';
+import { openDates, openFilters } from '../test/filters';
 import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -25,7 +26,7 @@ function summary(
     document_date: '2026-12-10',
     currency: idr,
     cash_received: '1000000',
-    total_settled: '1000000',
+    total_settled: '1020000',
     ...fields,
   };
 }
@@ -40,7 +41,7 @@ const posted = summary({
   cash_account: kasKecilRef,
   document_date: '2026-12-05',
   cash_received: '250000.5',
-  total_settled: '250000.5',
+  total_settled: '250500.5',
 });
 
 /** The queries the list asked the server, newest last. */
@@ -72,19 +73,21 @@ function row(code: string): HTMLElement {
 }
 
 describe('Daftar Penerimaan Pelanggan', () => {
-  it('menampilkan tanggal, Pelanggan, rekening, status, dan Tunai diterima, dengan menu di Penjualan', async () => {
+  it('menampilkan tanggal, Pelanggan, rekening, status, Tunai diterima, dan Total dilunasi, dengan menu di Penjualan', async () => {
     await openListAs();
 
     expect(await menuEntry(messages.nav.sales, messages.nav.customerPayments)).toBeInTheDocument();
     const first = within(row('DRAFT-0002'));
     expect(first.getByText('10 Des 2026')).toBeInTheDocument();
-    expect(first.getByText(refLabel('SINAR', 'PT Sinar Jaya'))).toBeInTheDocument();
-    expect(first.getByText(refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
+    expect(first.getByText('PT Sinar Jaya')).toBeInTheDocument();
+    expect(first.getByText('Bank BCA Operasional')).toBeInTheDocument();
     expect(first.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(first.getByRole('cell', { name: '1.000.000,00' })).toBeInTheDocument();
+    // With what was settled without cash, such as PPh 23.
+    expect(first.getByRole('cell', { name: '1.020.000,00' })).toBeInTheDocument();
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('PP/KAS/2026/12/0001'));
-    expect(done.getByText(refLabel('BUDI', 'CV Budi'))).toBeInTheDocument();
+    expect(done.getByText('CV Budi')).toBeInTheDocument();
     expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
     expect(screen.getByText(text.total(2))).toBeInTheDocument();
   });
@@ -94,8 +97,10 @@ describe('Daftar Penerimaan Pelanggan', () => {
     await openListAs(admin, queries);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.customerLabel, refLabel('BUDI', 'CV Budi'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
+    await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
     await screen.findByText(text.total(2));

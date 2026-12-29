@@ -1,0 +1,161 @@
+import { Typography } from 'antd';
+import type { ReactNode } from 'react';
+
+import { formatDate } from '../lib/dates';
+import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
+import type { ListColumnWidth } from '../theme';
+import { Amount } from './Amount';
+import { CutText } from './CutText';
+import styles from './documentColumns.module.css';
+
+/** A column of a list of documents, whose rows are one line of text each. */
+export interface ListColumn<Row> {
+  key: string;
+  title: string;
+  /** `name` also takes what the others leave. */
+  width: ListColumnWidth;
+  align?: 'right';
+  /** What a row is known by, which cannot be hidden: its party and its Total. */
+  always?: true;
+  /** Left out where the window has no room for it, the lowest first. */
+  yields?: number;
+  render: (row: Row) => ReactNode;
+}
+
+type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields'>;
+
+/** Where a row has nothing to say, such as the Sisa of a Draf. */
+const nothing = (
+  <Typography.Text type="secondary" aria-hidden>
+    –
+  </Typography.Text>
+);
+
+/** A name or description of the User's own, cut short where it does not fit. */
+export function nameColumn<Row>(
+  key: string,
+  title: string,
+  of: (row: Row) => string | undefined,
+  options: ColumnOptions & { width?: ListColumnWidth } = {},
+): ListColumn<Row> {
+  return {
+    key,
+    title,
+    width: 'name',
+    ...options,
+    render: (row) => {
+      const name = of(row) ?? '';
+      return name === '' ? nothing : <CutText whole={name} />;
+    },
+  };
+}
+
+/** A record such as a Pelanggan or a Rekening Kas/Bank, by its name; its code is in the whole. */
+export function refColumn<Row>(
+  key: string,
+  title: string,
+  of: (row: Row) => { code: string; name: string },
+  options: ColumnOptions = {},
+): ListColumn<Row> {
+  return {
+    key,
+    title,
+    width: 'name',
+    ...options,
+    render: (row) => {
+      const { code, name } = of(row);
+      return <CutText whole={messages.documentForm.refLabel(code, name)}>{name}</CutText>;
+    },
+  };
+}
+
+export function dateColumn<Row>(
+  key: string,
+  title: string,
+  of: (row: Row) => string | undefined,
+  options: ColumnOptions = {},
+): ListColumn<Row> {
+  return {
+    key,
+    title,
+    // As wide as its heading needs, such as "Tanggal pembukuan".
+    width: title.length > 14 ? 'longDate' : 'date',
+    ...options,
+    render: (row) => {
+      const date = of(row);
+      return date === undefined ? nothing : formatDate(date);
+    },
+  };
+}
+
+/** An amount of a document's list; a Dibatalkan Source Document's is struck through. */
+export function amountColumn<Row extends { status: string; currency: { minor_unit: number } }>(
+  key: string,
+  title: string,
+  of: (row: Row) => string,
+  options: ColumnOptions = { always: true },
+): ListColumn<Row> {
+  return {
+    key,
+    title,
+    width: 'amount',
+    align: 'right',
+    ...options,
+    render: (row) => (
+      <Amount
+        shown={formatAmount(of(row), row.currency.minor_unit)}
+        struck={row.status === 'VOIDED'}
+      />
+    ),
+  };
+}
+
+/** The Sisa of a list: what is left of a posted document, and nothing for any other. */
+export const outstandingColumn: ListColumn<{
+  outstanding?: string | undefined;
+  currency: { minor_unit: number };
+}> = {
+  key: 'outstanding',
+  title: messages.settlement.outstandingColumn,
+  width: 'amount',
+  align: 'right',
+  render: (row) =>
+    row.outstanding === undefined ? (
+      nothing
+    ) : (
+      <Amount shown={formatAmount(row.outstanding, row.currency.minor_unit)} />
+    ),
+};
+
+/** The Faktur Pajak column: its number, or that a posted document with PPN still waits for it. */
+export function taxInvoiceColumn(text: {
+  taxInvoiceColumn: string;
+  taxInvoiceMissing: string;
+}): ListColumn<{ tax_invoice_number?: string | undefined; awaiting_tax_invoice: boolean }> {
+  return {
+    key: 'tax-invoice',
+    title: text.taxInvoiceColumn,
+    width: 'taxInvoice',
+    yields: 1,
+    render: (row) =>
+      row.awaiting_tax_invoice ? (
+        <Typography.Text type="warning" className={styles.long ?? ''}>
+          {text.taxInvoiceMissing}
+        </Typography.Text>
+      ) : row.tax_invoice_number === undefined ? (
+        nothing
+      ) : (
+        <span className={styles.long}>{row.tax_invoice_number}</span>
+      ),
+  };
+}
+
+/** How many faktur a Saldo Awal holds. */
+export function countColumn<Row>(
+  key: string,
+  title: string,
+  of: (row: Row) => number,
+): ListColumn<Row> {
+  return { key, title, width: 'count', align: 'right', render: of };
+}

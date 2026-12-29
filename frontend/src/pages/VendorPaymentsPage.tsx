@@ -1,14 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { RefFilterSelect } from '../components/RefFilterSelect';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
+import type { RefFilter } from '../components/ChoiceFilter';
+import { amountColumn, dateColumn, refColumn } from '../components/documentColumns';
 import { fetchVendorPayments, useVendorPaymentFilterOptions } from '../hooks/useVendorPayments';
 import type { VendorPaymentSummary } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { vendorPayments } from '../lib/sourceDocuments';
 import { type VendorPaymentSearch, vendorPaymentDateRange } from '../lib/vendorPaymentSearch';
@@ -17,47 +13,38 @@ const text = messages.vendorPayments;
 const route = getRouteApi('/shell/purchasing/payments');
 
 /** What a Pembayaran Vendor list narrows by besides status and dates: Vendor and rekening. */
-function VendorPaymentFilters(props: DocumentFiltersProps<VendorPaymentSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<VendorPaymentSearch>>[] {
   const options = useVendorPaymentFilterOptions();
-  return (
-    <>
-      <RefFilterSelect<VendorPaymentSearch>
-        {...props}
-        filter={{
-          id: 'vendor-payment-vendor-filter',
-          label: text.vendorLabel,
-          all: text.allVendors,
-          field: 'vendor_id',
-          choices: options.data?.vendors ?? [],
-        }}
-      />
-      <RefFilterSelect<VendorPaymentSearch>
-        {...props}
-        filter={{
-          id: 'vendor-payment-cash-account-filter',
-          label: text.cashAccountLabel,
-          all: text.allCashAccounts,
-          field: 'cash_account_id',
-          choices: options.data?.cash_accounts ?? [],
-        }}
-      />
-    </>
-  );
+  return [
+    {
+      id: 'vendor-payment-vendor-filter',
+      label: text.vendorLabel,
+      all: text.allVendors,
+      field: 'vendor_id',
+      choices: options.data?.vendors,
+    },
+    {
+      id: 'vendor-payment-cash-account-filter',
+      label: text.cashAccountLabel,
+      all: text.allCashAccounts,
+      field: 'cash_account_id',
+      choices: options.data?.cash_accounts,
+    },
+  ];
 }
 
 const vendorPaymentList: DocumentListDeclaration<VendorPaymentSummary, VendorPaymentSearch> = {
   document: vendorPayments,
   text,
   idPrefix: 'vendor-payment',
+  longCode: true,
   fetchList: fetchVendorPayments,
   columns: [
-    {
-      title: text.dateLabel,
-      key: 'date',
-      render: (_, payment) => formatDate(payment.document_date),
-    },
-    refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor),
-    refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
+    refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, { always: true }),
+    dateColumn('date', text.dateLabel, (payment) => payment.document_date),
+    refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
+      yields: 1,
+    }),
   ],
   amounts: [amountColumn('total-cash', text.totalCashLabel, (payment) => payment.total_cash)],
   dateRanges: [
@@ -68,7 +55,7 @@ const vendorPaymentList: DocumentListDeclaration<VendorPaymentSummary, VendorPay
       toLabel: text.dateToLabel,
     },
   ],
-  Filters: VendorPaymentFilters,
+  useRefFilters,
 };
 
 export function VendorPaymentsPage() {

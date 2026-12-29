@@ -132,10 +132,12 @@ test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurang
 }) => {
   await open(page, '/sales/invoices');
 
+  await page.getByRole('button', { name: messages.documentList.filter, exact: true }).click();
   await page.getByRole('combobox', { name: messages.statusFilter.label }).click();
   await expect(page.locator('.ant-select-dropdown')).toBeInViewport();
   await page.keyboard.press('Escape');
 
+  await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
   await page.getByLabel(messages.salesInvoices.invoiceDateFromLabel).click();
   await expect(page.locator('.ant-picker-dropdown')).toBeInViewport();
 });
@@ -144,6 +146,7 @@ test('pilihan dan kalender muncul di dalam jendela saat perangkat meminta kurang
 // calendar must not leave it.
 test('hari yang diklik di kalender menang atas ketikan yang belum diterima', async ({ page }) => {
   await open(page, '/sales/invoices');
+  await page.getByRole('button', { name: /^Tanggal faktur: / }).click();
   const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
 
   await from.click();
@@ -367,6 +370,8 @@ test.describe('kerangka halaman', () => {
     await page.getByRole('main').hover();
     await page.mouse.wheel(0, 20_000);
     await expect.poll(() => scrolledDown(page)).toBeGreaterThan(500);
+    // Its title and its bar stand still too.
+    expect(await page.getByRole('main').evaluate((main) => main.scrollTop)).toBe(0);
 
     const { scrollHeight, clientHeight } = await page.evaluate(() => ({
       scrollHeight: document.documentElement.scrollHeight,

@@ -33,6 +33,20 @@ export function formatDate(date: string): string {
   return dateFormat.format(Date.UTC(year, month - 1, day));
 }
 
+/** "1 Feb – 30 Apr 2026": the year once when both ends share it. Either end may be open. */
+export function formatDateRange(from: string, to: string): string {
+  const text = messages.documentList;
+  if (!isDate(from)) {
+    return isDate(to) ? text.datesTo(formatDate(to)) : text.allDates;
+  }
+  if (!isDate(to)) {
+    return text.datesFrom(formatDate(from));
+  }
+  const start = formatDate(from);
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  return text.dateRange(sameYear ? start.slice(0, -5) : start, formatDate(to));
+}
+
 const longDateFormat = new Intl.DateTimeFormat('id-ID', {
   day: 'numeric',
   month: 'long',

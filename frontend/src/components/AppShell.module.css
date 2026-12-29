@@ -1,3 +1,10 @@
+/* Not on paper, where it would run on to a blank sheet. */
+@media screen {
+  .window {
+    min-height: 100vh;
+  }
+}
+
 /* Every page behind a Session: the rail at the left, and the bar over the page beside it. */
 .shell {
   display: flex;
@@ -106,6 +113,11 @@
   padding-bottom: 0;
 }
 
+/* The foot of a list is the end of its page. */
+.page:has([data-sheet='fill']) {
+  padding-bottom: 0;
+}
+
 @media (min-width: 1024px) {
   .tools .search {
     justify-content: flex-start;
@@ -137,10 +149,28 @@
     min-height: 0;
     overflow: auto;
   }
+
+  /* As tall as the window, but never so low that no row is left: then the page scrolls after all. */
+  .page:has([data-sheet='fill']) {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: calc(var(--ant-control-height) * 9);
+  }
+}
+
+/* A list has more columns than a sheet of paper is wide upright. */
+@page daftar {
+  size: landscape;
 }
 
 @media print {
   .bar {
     display: none;
+  }
+
+  /* The whole of it: a page of another kind after the list would be a blank sheet. */
+  :global(body):has(.page [data-sheet='fill']) {
+    page: daftar;
   }
 }

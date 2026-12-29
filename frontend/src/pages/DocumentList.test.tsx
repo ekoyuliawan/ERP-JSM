@@ -20,6 +20,7 @@ import {
 import { typeDate } from '../test/date';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
+import { chooseQueue, openDates, openFilters, openView } from '../test/filters';
 import {
   cashDisbursement,
   cashReceipt,
@@ -54,7 +55,7 @@ interface Case {
   /** One row of its list, shown by its draft code. */
   summary: { draft_code: string; [field: string]: unknown };
   /** Its date range: the search keys and the labels of their inputs. */
-  range: { from: string; to: string; fromLabel: string; toLabel: string };
+  range: { label: string; from: string; to: string; fromLabel: string; toLabel: string };
   emptyFiltered: string;
 }
 
@@ -74,6 +75,7 @@ const cases: Case[] = [
       total_credit: '1500000.5',
     },
     range: {
+      label: messages.manualJournals.dateLabel,
       from: 'date_from',
       to: 'date_to',
       fromLabel: messages.manualJournals.dateFromLabel,
@@ -96,6 +98,7 @@ const cases: Case[] = [
       total: '13320000',
     },
     range: {
+      label: messages.salesInvoices.invoiceDateLabel,
       from: 'invoice_date_from',
       to: 'invoice_date_to',
       fromLabel: messages.salesInvoices.invoiceDateFromLabel,
@@ -117,6 +120,7 @@ const cases: Case[] = [
       line_count: 2,
     },
     range: {
+      label: messages.openingReceivables.dateLabel,
       from: 'date_from',
       to: 'date_to',
       fromLabel: messages.openingReceivables.dateFromLabel,
@@ -138,6 +142,7 @@ const cases: Case[] = [
       net_total: '1000000.5',
     },
     range: {
+      label: messages.cashDisbursements.dateLabel,
       from: 'date_from',
       to: 'date_to',
       fromLabel: messages.cashDisbursements.dateFromLabel,
@@ -162,6 +167,7 @@ const cases: Case[] = [
       total: '11100000',
     },
     range: {
+      label: messages.apBills.postingDateLabel,
       from: 'posting_date_from',
       to: 'posting_date_to',
       fromLabel: messages.apBills.postingDateFromLabel,
@@ -186,6 +192,7 @@ const cases: Case[] = [
       total: '11100000',
     },
     range: {
+      label: messages.vendorDeposits.postingDateLabel,
       from: 'posting_date_from',
       to: 'posting_date_to',
       fromLabel: messages.vendorDeposits.postingDateFromLabel,
@@ -207,6 +214,7 @@ const cases: Case[] = [
       line_count: 2,
     },
     range: {
+      label: messages.openingPayables.dateLabel,
       from: 'date_from',
       to: 'date_to',
       fromLabel: messages.openingPayables.dateFromLabel,
@@ -229,6 +237,7 @@ const cases: Case[] = [
       total_cash: '10900000',
     },
     range: {
+      label: messages.vendorPayments.dateLabel,
       from: 'date_from',
       to: 'date_to',
       fromLabel: messages.vendorPayments.dateFromLabel,
@@ -278,8 +287,14 @@ describe.each(cases)(
         expect(lastQuery(queries)).toEqual({ page: '2', page_size: '50' });
       });
       // A different filter has different pages, so it starts from the first.
-      await user.click(screen.getByRole('combobox', { name: cycle.statusLabel }));
-      await user.click(await screen.findByTitle(messages.documentStatus.SUBMITTED));
+      await openFilters(user);
+      await chooseOption(
+        user,
+        window.document.body,
+        cycle.statusLabel,
+        messages.documentStatus.SUBMITTED,
+      );
+      await openDates(user, range.label);
       await typeDate(user, screen.getByLabelText(range.fromLabel), '1/12/2026');
       await typeDate(user, screen.getByLabelText(range.toLabel), '31/12/2026');
 
@@ -378,7 +393,7 @@ it.each(Object.values(sourceDocuments))(
     expect(await screen.findByText(cycle.loadFailed)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: listText.title })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: listText.create })).toBeInTheDocument();
-    expect(screen.getByRole('combobox', { name: cycle.statusLabel })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: messages.documentList.filter })).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText(listText.empty)).not.toBeInTheDocument();
 
@@ -449,6 +464,7 @@ describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
     await screen.findByText(fixtures.draft().draft_code);
 
     failing = true;
+    await openFilters(user);
     await chooseOption(user, document.body, cycle.statusLabel, messages.documentStatus.POSTED);
     await screen.findByText(cycle.loadFailed);
     // Back to a filter already loaded: its rows show at once, and reloading them fails.
@@ -496,6 +512,7 @@ describe('Daftar Source Document yang sedang atau gagal dimuat ulang', () => {
     const { emptyFiltered } = messages.salesInvoices;
     await screen.findByText(emptyFiltered);
 
+    await openFilters(user);
     await chooseOption(user, document.body, cycle.statusLabel, messages.documentForm.allStatuses);
 
     await waitFor(() => {
@@ -529,6 +546,8 @@ describe('Daftar Faktur Penjualan', () => {
   const address = () => Object.fromEntries(new URLSearchParams(window.location.search));
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
   });
 
   it('membuka dokumen dari mana saja di barisnya, dan nomornya tetap tautan', async () => {
@@ -568,11 +587,11 @@ describe('Daftar Faktur Penjualan', () => {
     const user = userEvent.setup();
     renderApp(page);
 
-    const select = await screen.findByRole('combobox', {
-      name: messages.salesInvoices.customerLabel,
-    });
     await screen.findByRole('row', { name: new RegExp(salesInvoice.draft().draft_code) });
-    await user.click(select);
+    const filters = await openFilters(user);
+    await user.click(
+      within(filters).getByRole('combobox', { name: messages.salesInvoices.customerLabel }),
+    );
     await screen.findAllByText('C0 — PT Pelanggan 0');
 
     expect(document.querySelectorAll('.ant-select-item-option').length).toBeLessThan(50);
@@ -592,50 +611,139 @@ describe('Daftar Faktur Penjualan', () => {
     expect((await row(draft.draft_code)).queryByRole('deletion')).not.toBeInTheDocument();
   });
 
-  it('menyebut jumlah filter yang aktif dan menghapus semuanya sekaligus', async () => {
+  const chips = () =>
+    within(screen.getByRole('list', { name: messages.documentList.filtersOn }))
+      .getAllByRole('listitem')
+      .map((chip) => chip.textContent);
+  const removeFilter = (label: string, value: string) =>
+    screen.getByRole('button', { name: `Hapus filter ${label}: ${value}` });
+
+  it('menampilkan filter yang aktif sebagai keping, dan menghapusnya satu per satu', async () => {
     const queries = serveInvoices();
     const user = userEvent.setup();
     renderApp(
-      `${page}?status=POSTED&customer_id=${sinar.id}&due_date_from=2026-12-01&due_date_to=2026-12-31&tax_invoice_recorded=missing`,
+      `${page}?status=POSTED&customer_id=${sinar.id}&due_date_from=2026-12-01&due_date_to=2026-12-31`,
+    );
+    await screen.findByText(`Pelanggan: ${sinar.name}`);
+
+    expect(chips()).toEqual([
+      `Pelanggan: ${sinar.name}`,
+      'Status: Diposting',
+      'Jatuh tempo: 1 Des – 31 Des 2026',
+    ]);
+    await user.click(removeFilter('Status', 'Diposting'));
+
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({
+        page: '1',
+        page_size: '50',
+        customer_id: sinar.id,
+        due_date_from: '2026-12-01',
+        due_date_to: '2026-12-31',
+      });
+    });
+    expect(chips()).toEqual([`Pelanggan: ${sinar.name}`, 'Jatuh tempo: 1 Des – 31 Des 2026']);
+    // Kepingnya hilang: fokus pindah ke tombol yang mengisinya, tidak kembali ke awal halaman.
+    expect(screen.getByRole('button', { name: messages.documentList.filter })).toHaveFocus();
+
+    await user.click(removeFilter('Jatuh tempo', '1 Des – 31 Des 2026'));
+    await waitFor(() => {
+      expect(address()).toEqual({ customer_id: sinar.id });
+    });
+  });
+
+  it('menghapus semua filter sekaligus, juga antrean dan rentang tanggalnya', async () => {
+    const queries = serveInvoices();
+    const user = userEvent.setup();
+    renderApp(
+      `${page}?customer_id=${sinar.id}&invoice_date_from=2026-12-01&tax_invoice_recorded=missing`,
+    );
+    await screen.findByText(`Pelanggan: ${sinar.name}`);
+    expect(screen.getByRole('button', { name: /^Tanggal faktur: / })).toHaveTextContent(
+      'Sejak 1 Des 2026',
     );
 
-    expect(await screen.findByText(text.activeFilters(4))).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: text.clearFilters }));
+    await user.click(screen.getByRole('button', { name: messages.documentList.clear }));
 
     await waitFor(() => {
       expect(queries.at(-1)).toEqual({ page: '1', page_size: '50' });
     });
     expect(address()).toEqual({});
-    expect(screen.getByLabelText(list.dueDateFromLabel)).toHaveValue('');
-    expect(screen.queryByRole('button', { name: text.clearFilters })).not.toBeInTheDocument();
-    expect(screen.queryByText(text.activeFilters(0))).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('list', { name: messages.documentList.filtersOn }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Tanggal faktur: / })).toHaveTextContent(
+      messages.documentList.allDates,
+    );
     // Tombolnya hilang: fokus tinggal di isi halaman, tidak kembali ke awal.
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('membuang ketikan yang bukan tanggal saat filter dihapus atau Bulan ini ditekan', async () => {
+  it('menawarkan Hapus semua filter bila tidak ada yang cocok', async () => {
+    serveInvoices([]);
+    const user = userEvent.setup();
+    renderApp(`${page}?status=SUBMITTED`);
+    await screen.findByText(list.emptyFiltered);
+
+    await user.click(screen.getByRole('button', { name: text.clearFilters }));
+
+    expect(await screen.findByText(list.empty)).toBeInTheDocument();
+    expect(address()).toEqual({});
+  });
+
+  it('berpindah antrean tanpa melepas filter lain, dan tidak mengulangnya sebagai keping', async () => {
+    const queries = serveInvoices();
+    const user = userEvent.setup();
+    renderApp(`${page}?customer_id=${sinar.id}&settlement_status=PAID`);
+    await screen.findByText(`Pelanggan: ${sinar.name}`);
+    const queue = (name: string) => screen.getByRole('radio', { name });
+    expect(queue(messages.documentList.allQueue)).toBeChecked();
+
+    await chooseQueue(user, messages.documentList.submittedQueue);
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({
+        page: '1',
+        page_size: '50',
+        customer_id: sinar.id,
+        status: 'SUBMITTED',
+      });
+    });
+    expect(queue(messages.documentList.submittedQueue)).toBeChecked();
+    expect(chips()).toEqual([`Pelanggan: ${sinar.name}`]);
+
+    await chooseQueue(user, messages.documentList.missingTaxInvoiceQueue);
+    await waitFor(() => {
+      expect(address()).toEqual({ customer_id: sinar.id, tax_invoice_recorded: 'missing' });
+    });
+
+    await chooseQueue(user, messages.documentList.allQueue);
+    await waitFor(() => {
+      expect(address()).toEqual({ customer_id: sinar.id });
+    });
+  });
+
+  it('membuang ketikan yang bukan tanggal saat Bulan ini atau Semua tanggal ditekan', async () => {
     serveInvoices();
     const user = userEvent.setup();
-    renderApp(`${page}?status=POSTED`);
+    renderApp(page);
     await screen.findByText(salesInvoice.draft().draft_code);
+    const dates = await openDates(user, list.invoiceDateLabel);
     const from = () => screen.getByLabelText(list.invoiceDateFromLabel);
 
     await typeDate(user, from(), 'abc');
     expect(screen.getByText(messages.date.unreadable)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: text.clearFilters }));
-    expect(from()).toHaveValue('');
-    expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
-
-    await typeDate(user, from(), 'abc');
-    await user.click(
-      within(screen.getByRole('group', { name: list.invoiceDateLabel })).getByRole('button', {
-        name: text.thisMonth,
-      }),
-    );
+    await user.click(within(dates).getByRole('button', { name: text.thisMonth }));
     await waitFor(() => {
       expect(from()).not.toHaveValue('abc');
     });
     expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
+
+    await typeDate(user, from(), 'abc');
+    await user.click(within(dates).getByRole('button', { name: messages.documentList.allDates }));
+    await waitFor(() => {
+      expect(from()).toHaveValue('');
+    });
+    expect(address()).toEqual({});
   });
 
   it('tidak membuka dokumen dengan klik yang menutup pilihan atau kalender', async () => {
@@ -647,12 +755,14 @@ describe('Daftar Faktur Penjualan', () => {
     await screen.findByText(draft.draft_code);
     const cell = () => screen.getByRole('cell', { name: /Sinar/ });
 
+    await openFilters(user);
     const status = screen.getByRole('combobox', { name: /Status/ });
     await user.click(status);
     expect(status).toHaveAttribute('aria-expanded', 'true');
     await user.click(cell());
     expect(window.location.pathname).toBe(page);
 
+    await openDates(user, list.invoiceDateLabel);
     await user.click(screen.getByLabelText(list.invoiceDateFromLabel));
     await screen.findByText('Hari ini');
     await user.click(cell());
@@ -673,8 +783,8 @@ describe('Daftar Faktur Penjualan', () => {
     const user = userEvent.setup();
     renderApp(page);
     await screen.findByText(salesInvoice.draft().draft_code);
-    const range = (name: string) => within(screen.getByRole('group', { name }));
-    const invoiceDate = () => range(list.invoiceDateLabel);
+    const dates = await openDates(user, list.invoiceDateLabel);
+    const invoiceDate = () => within(within(dates).getByRole('group'));
     const button = (name: string) => invoiceDate().getByRole('button', { name, pressed: false });
 
     await user.click(button(text.thisMonth));
@@ -684,10 +794,6 @@ describe('Daftar Faktur Penjualan', () => {
     });
     expect(screen.getByLabelText(list.invoiceDateFromLabel)).toHaveValue('1 Mar 2027');
     expect(invoiceDate().getByRole('button', { pressed: true })).toHaveTextContent(text.thisMonth);
-    // Rentang yang lain tidak ikut terisi.
-    expect(
-      range(list.dueDateLabel).queryByRole('button', { pressed: true }),
-    ).not.toBeInTheDocument();
 
     await user.click(button(text.lastMonth));
     const february = { invoice_date_from: '2027-02-01', invoice_date_to: '2027-02-28' };
@@ -699,5 +805,106 @@ describe('Daftar Faktur Penjualan', () => {
     await waitFor(() => {
       expect(address()).toEqual({});
     });
+  });
+
+  const invoices = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      ...salesInvoice.draft(),
+      id: `0190f1d2-0000-7000-8000-00000000f0${String(index + 10)}`,
+      draft_code: `DRAFT-00${String(index + 10)}`,
+    }));
+  const code = (name: string) => screen.getByRole('link', { name });
+
+  it('memberi tabel satu perhentian Tab: panah, Home, dan End berpindah baris, Enter membuka', async () => {
+    const items = invoices(4);
+    serveInvoices(items);
+    server.use(http.get(`${api}/:id`, () => HttpResponse.json(items[2])));
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText('DRAFT-0010');
+
+    screen.getByRole('button', { name: messages.documentList.view }).focus();
+    await user.tab();
+    expect(code('DRAFT-0010')).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(code('DRAFT-0012')).toHaveFocus();
+    await user.keyboard('{End}{ArrowDown}');
+    expect(code('DRAFT-0013')).toHaveFocus();
+    await user.keyboard('{Home}{ArrowUp}');
+    expect(code('DRAFT-0010')).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    // Satu Tab melewati semua baris, dan Shift Tab kembali ke baris yang tadi.
+    await user.tab();
+    expect(document.activeElement?.closest('table')).toBeNull();
+    await user.tab({ shift: true });
+    expect(code('DRAFT-0012')).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(window.location.pathname).toBe(`${page}/${items[2]?.id ?? ''}`);
+    });
+  });
+
+  const heads = () => screen.getAllByRole('columnheader').map((head) => head.textContent);
+
+  it('mengingat kolom dan jarak baris pilihan pengguna di peramban, untuk daftar itu saja', async () => {
+    serveInvoices();
+    const user = userEvent.setup();
+    const { unmount } = renderApp(page);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    expect(heads()).toContain(list.taxInvoiceColumn);
+
+    const view = within(await openView(user));
+    // Yang mengenali satu baris tidak bisa disembunyikan.
+    for (const always of ['Kode', list.customerLabel, list.totalLabel]) {
+      expect(view.getByRole('checkbox', { name: always })).toBeDisabled();
+    }
+    await user.click(view.getByRole('checkbox', { name: list.taxInvoiceColumn }));
+    await user.click(view.getByRole('radio', { name: messages.documentList.rowHeights.compact }));
+    expect(heads()).not.toContain(list.taxInvoiceColumn);
+    unmount();
+
+    renderApp(page);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    expect(heads()).not.toContain(list.taxInvoiceColumn);
+    const again = within(await openView(user));
+    expect(again.getByRole('checkbox', { name: list.taxInvoiceColumn })).not.toBeChecked();
+    expect(again.getByRole('radio', { name: 'Rapat' })).toBeChecked();
+
+    await user.click(again.getByRole('checkbox', { name: list.taxInvoiceColumn }));
+    expect(heads()).toContain(list.taxInvoiceColumn);
+    expect(Object.keys(window.localStorage)).toEqual(['erp-jsm.list.sales-invoice']);
+  });
+
+  it('tetap terbuka bila simpanan kolomnya rusak', async () => {
+    window.localStorage.setItem('erp-jsm.list.sales-invoice', '{"columns":');
+    serveInvoices();
+    renderApp(page);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    expect(heads()).toContain(list.taxInvoiceColumn);
+  });
+
+  it('mendahulukan kolom pilihan pengguna atas kolom yang dilepas jendela sempit', async () => {
+    // Jendela 1200px, tempat kolom Faktur Pajak dilepas.
+    const real = window.matchMedia.bind(window);
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const most = /max-width: ([\d.]+)px/.exec(query)?.[1];
+      return Object.assign(real(query), {
+        matches: most !== undefined && Number(most) >= 1200,
+      });
+    });
+    serveInvoices();
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText(salesInvoice.draft().draft_code);
+    expect(heads()).not.toContain(list.taxInvoiceColumn);
+
+    const taxInvoice = async () =>
+      within(await openView(user)).getByRole('checkbox', { name: list.taxInvoiceColumn });
+    // Panelnya menyebut yang benar-benar tampil, bukan pilihan awal.
+    expect(await taxInvoice()).not.toBeChecked();
+    await user.click(await taxInvoice());
+    expect(heads()).toContain(list.taxInvoiceColumn);
+    expect(await taxInvoice()).toBeChecked();
   });
 });

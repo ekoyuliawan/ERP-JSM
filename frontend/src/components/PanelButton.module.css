@@ -1,0 +1,9 @@
+.place {
+  position: relative;
+  display: inline-flex;
+}
+
+.panel {
+  width: var(--ant-list-panel-width);
+  max-width: 80vw;
+}

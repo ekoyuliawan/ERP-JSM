@@ -1,16 +1,12 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import {
-  type DocumentFiltersProps,
-  type DocumentListDeclaration,
-  DocumentListPage,
-} from '../components/DocumentListPage';
-import { RefFilterSelect } from '../components/RefFilterSelect';
-import { amountColumn, refColumn } from '../components/listColumns';
+import { type DocumentListDeclaration, DocumentListPage } from '../components/DocumentListPage';
+import type { RefFilter } from '../components/ChoiceFilter';
+import { amountColumn, dateColumn, nameColumn, refColumn } from '../components/documentColumns';
 import { fetchCreditNotes, useCreditNoteFilterOptions } from '../hooks/useCreditNotes';
 import type { CreditNoteSummary } from '../lib/api/client';
 import { type CreditNoteSearch, creditNoteDateRange } from '../lib/creditNoteSearch';
-import { formatDate } from '../lib/dates';
+import type { TextFilter } from '../lib/documentSearch';
 import { messages } from '../lib/messages';
 import { creditNotes } from '../lib/sourceDocuments';
 
@@ -18,20 +14,17 @@ const text = messages.creditNotes;
 const route = getRouteApi('/shell/sales/credit-notes');
 
 /** What a Nota Kredit list narrows by besides status and dates: Pelanggan. */
-function CreditNoteFilters(props: DocumentFiltersProps<CreditNoteSearch>) {
+function useRefFilters(): readonly RefFilter<TextFilter<CreditNoteSearch>>[] {
   const options = useCreditNoteFilterOptions();
-  return (
-    <RefFilterSelect<CreditNoteSearch>
-      {...props}
-      filter={{
-        id: 'credit-note-customer-filter',
-        label: text.customerLabel,
-        all: text.allCustomers,
-        field: 'customer_id',
-        choices: options.data?.customers ?? [],
-      }}
-    />
-  );
+  return [
+    {
+      id: 'credit-note-customer-filter',
+      label: text.customerLabel,
+      all: text.allCustomers,
+      field: 'customer_id',
+      choices: options.data?.customers,
+    },
+  ];
 }
 
 const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearch> = {
@@ -40,17 +33,11 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
   idPrefix: 'credit-note',
   fetchList: fetchCreditNotes,
   columns: [
-    {
-      title: text.dateLabel,
-      key: 'date',
-      render: (_, note) => formatDate(note.document_date),
-    },
-    refColumn('customer', text.customerLabel, ({ customer }) => customer),
-    {
-      title: text.invoiceLabel,
-      key: 'invoice',
-      render: (_, { sales_invoice }) => sales_invoice.number,
-    },
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    dateColumn('date', text.dateLabel, (note) => note.document_date),
+    nameColumn('invoice', text.invoiceLabel, ({ sales_invoice }) => sales_invoice.number, {
+      width: 'reference',
+    }),
   ],
   amounts: [amountColumn('total', text.totalLabel, (note) => note.total)],
   dateRanges: [
@@ -61,7 +48,7 @@ const creditNoteList: DocumentListDeclaration<CreditNoteSummary, CreditNoteSearc
       toLabel: text.dateToLabel,
     },
   ],
-  Filters: CreditNoteFilters,
+  useRefFilters,
 };
 
 export function CreditNotesPage() {

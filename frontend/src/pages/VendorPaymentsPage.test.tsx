@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { VendorPaymentSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, warehouseStaff } from '../test/auth';
+import { openFilters } from '../test/filters';
 import { bcaRef, idr, kasKecilRef, mitra } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
@@ -53,8 +54,8 @@ describe('Daftar Pembayaran Vendor', () => {
       throw new Error('no row');
     }
     expect(within(row).getByText('20 Mar 2026')).toBeInTheDocument();
-    expect(within(row).getByText(refLabel('MT-01', 'PT Mitra Teknik'))).toBeInTheDocument();
-    expect(within(row).getByText(refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
+    expect(within(row).getByText('PT Mitra Teknik')).toBeInTheDocument();
+    expect(within(row).getByText('Bank BCA Operasional')).toBeInTheDocument();
     expect(within(row).getByRole('cell', { name: '10.900.000,00' })).toBeInTheDocument();
   });
 
@@ -63,6 +64,7 @@ describe('Daftar Pembayaran Vendor', () => {
     await openList(queries);
     const user = userEvent.setup();
 
+    await openFilters(user);
     await chooseOption(user, document.body, text.vendorLabel, refLabel('MT-01', 'PT Mitra Teknik'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
 

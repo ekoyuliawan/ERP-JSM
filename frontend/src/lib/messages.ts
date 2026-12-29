@@ -1,6 +1,10 @@
 // Seluruh teks UI dipusatkan di sini agar kelak mudah dipindah ke library i18n.
 const appName = 'ERP-JSM';
 
+/** How many there are, such as 12.840. */
+const count = (total: number) => counts.format(total);
+const counts = new Intl.NumberFormat('id-ID');
+
 /** What closes a letter, above its signature. */
 const regards = 'Hormat kami,';
 
@@ -203,7 +207,6 @@ const vendorBillText = {
     'Salin nomor dan tanggal dari Faktur Pajak Vendor. Mencatat ini tidak menjurnal dan tidak mengubah status tagihan; mencatat lagi mengganti yang sebelumnya.',
   taxInvoiceFormHelp: 'Boleh dikosongkan dan dicatat sesudah tagihan diposting.',
   taxInvoiceMissing: 'Belum diterima',
-  taxInvoiceMissingLabel: 'Faktur Pajak belum diterima',
 };
 
 /** The columns Umur Piutang and Umur Utang share. */
@@ -284,7 +287,7 @@ export const messages = {
     activeLabel: 'Aktif',
     active: 'Aktif',
     inactive: 'Nonaktif',
-    total: (total: number) => `${String(total)} User`,
+    total: (total: number) => `${count(total)} User`,
     searchLabel: 'Cari',
     searchPlaceholder: 'Nama atau email',
     nameRequired: 'Nama wajib diisi',
@@ -448,6 +451,33 @@ export const messages = {
     thisMonth: 'Bulan ini',
     lastMonth: 'Bulan lalu',
   },
+  /** The list of documents every document module shows alike (4B). */
+  documentList: {
+    queues: 'Antrean',
+    allQueue: 'Semua',
+    submittedQueue: 'Menunggu Posting',
+    missingTaxInvoiceQueue: 'Tanpa Faktur Pajak',
+    allDates: 'Semua tanggal',
+    dateRange: (from: string, to: string) => `${from} – ${to}`,
+    datesFrom: (from: string) => `Sejak ${from}`,
+    datesTo: (to: string) => `Sampai ${to}`,
+    filter: 'Saring',
+    filterTitle: 'Saring daftar',
+    /** A filter and what it is set to, as on a chip. */
+    filterValue: (label: string, value: string) => `${label}: ${value}`,
+    removeFilter: (filter: string) => `Hapus filter ${filter}`,
+    filtersOn: 'Filter aktif',
+    clear: 'Hapus semua',
+    /** On a chip while what it is set to is still being loaded. */
+    loadingChoice: '…',
+    view: 'Atur kolom dan jarak baris',
+    columns: 'Kolom yang tampil',
+    rowHeight: 'Jarak baris',
+    rowHeights: { medium: 'Sedang', compact: 'Rapat' },
+    /** Before the number of all documents. */
+    rowsOf: (from: number, to: number) => `${count(from)}–${count(to)} dari`,
+    createHint: (create: string) => `Mulai dengan tombol ${create}.`,
+  },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   /** Written for a chosen value that is not among its field's options, never the raw id. */
   unknownChoice: 'Pilihan belum dikenal',
@@ -486,6 +516,15 @@ export const messages = {
       newLineHint: 'baris baru di catatan',
       saveHint: 'simpan draf',
       submitHint: 'simpan & ajukan',
+    },
+    rows: {
+      title: 'Di daftar dokumen',
+      move: 'Pindah ke baris lain',
+      ends: 'Ke baris pertama atau terakhir',
+      open: 'Buka dokumennya',
+      // Beside the keys at the foot of the list, after them.
+      moveHint: 'pindah',
+      openHint: 'buka',
     },
   },
   nav: {
@@ -604,7 +643,7 @@ export const messages = {
     balanceLabel: 'Saldo',
     sideShort: { DEBIT: 'D', CREDIT: 'K' },
     refLabel: (code: string, name: string) => `${code} — ${name}`,
-    total: (total: number) => `${String(total)} baris`,
+    total: (total: number) => `${count(total)} baris`,
     ledgerEmpty: 'Tidak ada baris Entri Jurnal dalam rentang ini.',
     trialBalanceEmpty: 'Belum ada saldo maupun mutasi sampai tanggal akhir rentang ini.',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
@@ -930,7 +969,7 @@ export const messages = {
     inactive: 'Nonaktif',
     codeRequired: 'Kode wajib diisi',
     nameRequired: 'Nama wajib diisi',
-    total: (total: number) => `${String(total)} Pusat Biaya`,
+    total: (total: number) => `${count(total)} Pusat Biaya`,
   },
   taxCodes: {
     title: 'Kode Pajak',
@@ -973,7 +1012,7 @@ export const messages = {
     wholeNumber: 'Isi bilangan bulat 1 atau lebih',
     denominatorBelowNumerator: 'Penyebut tidak boleh lebih kecil dari pembilang',
     percentInvalid: 'Isi persen 0 sampai di bawah 100, misal 12 atau 11,5',
-    total: (total: number) => `${String(total)} Kode Pajak`,
+    total: (total: number) => `${count(total)} Kode Pajak`,
   },
   cashAccounts: {
     title: 'Rekening Kas/Bank',
@@ -1022,7 +1061,7 @@ export const messages = {
     accountNumberRequired: 'Nomor rekening wajib diisi untuk rekening Bank',
     accountNumberDigits: 'Nomor rekening hanya boleh berisi angka',
     accountHolderRequired: 'Atas nama wajib diisi untuk rekening Bank',
-    total: (total: number) => `${String(total)} Rekening Kas/Bank`,
+    total: (total: number) => `${count(total)} Rekening Kas/Bank`,
   },
   bankReconciliations: {
     title: 'Rekonsiliasi Bank',
@@ -1051,7 +1090,7 @@ export const messages = {
     actionsLabel: 'Aksi',
     open: 'Buka',
     openLabel: (code: string, date: string) => `Buka rekonsiliasi ${code} ${date}`,
-    total: (total: number) => `${String(total)} Rekonsiliasi Bank`,
+    total: (total: number) => `${count(total)} Rekonsiliasi Bank`,
     cashAccountRequired: 'Rekening Kas/Bank wajib dipilih',
     statementDateRequired: 'Tanggal rekening koran wajib diisi',
     statementBalanceInvalid: 'Saldo rekening koran harus berupa angka, misal 1.500.000,50',
@@ -1150,7 +1189,7 @@ export const messages = {
     paymentTermRequired: 'Termin pembayaran wajib dipilih',
     searchLabel: 'Cari Pelanggan',
     searchPlaceholder: 'Kode, nama, atau NPWP',
-    total: (total: number) => `${String(total)} Pelanggan`,
+    total: (total: number) => `${count(total)} Pelanggan`,
   },
   vendors: {
     title: 'Vendor',
@@ -1210,7 +1249,7 @@ export const messages = {
     bankIncomplete: 'Isi bersama isian rekening bank lainnya, atau kosongkan ketiganya',
     searchLabel: 'Cari Vendor',
     searchPlaceholder: 'Kode, nama, atau NPWP',
-    total: (total: number) => `${String(total)} Vendor`,
+    total: (total: number) => `${count(total)} Vendor`,
   },
   paymentTerms: {
     title: 'Termin pembayaran',
@@ -1253,7 +1292,7 @@ export const messages = {
     discountPercentInvalid: 'Isi di atas 0 dan di bawah 100, mis. 2 atau 2,5',
     discountDaysInvalid: 'Isi 0 sampai Net hari',
     discountTogether: 'Isi diskon dan batas harinya bersama, atau kosongkan keduanya',
-    total: (total: number) => `${String(total)} Termin pembayaran`,
+    total: (total: number) => `${count(total)} Termin pembayaran`,
   },
   items: {
     title: 'Barang & Jasa',
@@ -1297,7 +1336,7 @@ export const messages = {
     revenueAccountRequired: 'Akun Pendapatan wajib dipilih',
     searchLabel: 'Cari Barang/Jasa',
     searchPlaceholder: 'Kode atau nama',
-    total: (total: number) => `${String(total)} Barang/Jasa`,
+    total: (total: number) => `${count(total)} Barang/Jasa`,
   },
   fiscalPeriods: {
     title: 'Tahun Fiskal & Periode Fiskal',
@@ -1342,13 +1381,13 @@ export const messages = {
     closingEntries: (numbers: string[]) => `Jurnal Penutup: ${numbers.join(', ')}`,
     conflict: 'Periode Fiskal sudah diubah orang lain. Daftar sudah dimuat ulang; coba lagi.',
     changeFailed: 'Status Periode Fiskal gagal diubah. Coba lagi beberapa saat lagi.',
-    total: (total: number) => `${String(total)} Tahun Fiskal`,
+    total: (total: number) => `${count(total)} Tahun Fiskal`,
   },
   manualJournals: {
     title: 'Jurnal Umum',
     empty: 'Belum ada Jurnal Umum.',
     emptyFiltered: 'Tidak ada Jurnal Umum yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Jurnal Umum`,
+    total: (total: number) => `${count(total)} Jurnal Umum`,
     create: 'Buat Jurnal Umum',
     newTitle: 'Jurnal Umum baru',
     editTitle: (code: string) => `Ubah Jurnal Umum ${code}`,
@@ -1387,7 +1426,7 @@ export const messages = {
     title: 'Kas Keluar',
     empty: 'Belum ada Kas Keluar.',
     emptyFiltered: 'Tidak ada Kas Keluar yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Kas Keluar`,
+    total: (total: number) => `${count(total)} Kas Keluar`,
     create: 'Buat Kas Keluar',
     newTitle: 'Kas Keluar baru',
     editTitle: (code: string) => `Ubah Kas Keluar ${code}`,
@@ -1428,7 +1467,7 @@ export const messages = {
     title: 'Kas Masuk',
     empty: 'Belum ada Kas Masuk.',
     emptyFiltered: 'Tidak ada Kas Masuk yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Kas Masuk`,
+    total: (total: number) => `${count(total)} Kas Masuk`,
     create: 'Buat Kas Masuk',
     newTitle: 'Kas Masuk baru',
     editTitle: (code: string) => `Ubah Kas Masuk ${code}`,
@@ -1469,7 +1508,7 @@ export const messages = {
     title: 'Transfer Kas/Bank',
     empty: 'Belum ada Transfer Kas/Bank.',
     emptyFiltered: 'Tidak ada Transfer Kas/Bank yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Transfer Kas/Bank`,
+    total: (total: number) => `${count(total)} Transfer Kas/Bank`,
     create: 'Buat Transfer Kas/Bank',
     newTitle: 'Transfer Kas/Bank baru',
     editTitle: (code: string) => `Ubah Transfer Kas/Bank ${code}`,
@@ -1664,7 +1703,7 @@ export const messages = {
     create: 'Buat Tanda Terima',
     empty: 'Belum ada Tanda Terima Faktur.',
     emptyFiltered: 'Tidak ada Tanda Terima Faktur yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Tanda Terima Faktur`,
+    total: (total: number) => `${count(total)} Tanda Terima Faktur`,
     loadFailed: 'Tanda Terima Faktur gagal dimuat. Coba lagi beberapa saat lagi.',
     notFound: 'Tanda Terima Faktur tidak ditemukan.',
     backToList: 'Kembali ke daftar',
@@ -1678,7 +1717,6 @@ export const messages = {
     },
     numberLabel: 'Nomor',
     searchNumberLabel: 'Cari nomor',
-    searchNumberPlaceholder: 'mis. TTF/2026/03',
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua',
     statusLabel: 'Status',
@@ -1792,7 +1830,7 @@ export const messages = {
     title: 'Tagihan Vendor',
     empty: 'Belum ada Tagihan Vendor.',
     emptyFiltered: 'Tidak ada Tagihan Vendor yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Tagihan Vendor`,
+    total: (total: number) => `${count(total)} Tagihan Vendor`,
     create: 'Buat Tagihan Vendor',
     newTitle: 'Tagihan Vendor baru',
     editTitle: (code: string) => `Ubah Tagihan Vendor ${code}`,
@@ -1829,7 +1867,7 @@ export const messages = {
     title: 'Uang Muka Vendor',
     empty: 'Belum ada Uang Muka Vendor.',
     emptyFiltered: 'Tidak ada Uang Muka Vendor yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Uang Muka Vendor`,
+    total: (total: number) => `${count(total)} Uang Muka Vendor`,
     create: 'Buat Uang Muka Vendor',
     newTitle: 'Uang Muka Vendor baru',
     editTitle: (code: string) => `Ubah Uang Muka Vendor ${code}`,
@@ -1851,7 +1889,7 @@ export const messages = {
     title: 'Pembayaran Vendor',
     empty: 'Belum ada Pembayaran Vendor.',
     emptyFiltered: 'Tidak ada Pembayaran Vendor yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Pembayaran Vendor`,
+    total: (total: number) => `${count(total)} Pembayaran Vendor`,
     create: 'Buat Pembayaran Vendor',
     createFromBill: 'Buat Pembayaran',
     newTitle: 'Pembayaran Vendor baru',
@@ -1957,7 +1995,7 @@ export const messages = {
     title: 'Uang Muka Pelanggan',
     empty: 'Belum ada Uang Muka Pelanggan.',
     emptyFiltered: 'Tidak ada Uang Muka Pelanggan yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Uang Muka Pelanggan`,
+    total: (total: number) => `${count(total)} Uang Muka Pelanggan`,
     create: 'Buat Uang Muka Pelanggan',
     newTitle: 'Uang Muka Pelanggan baru',
     editTitle: (code: string) => `Ubah Uang Muka Pelanggan ${code}`,
@@ -2010,7 +2048,6 @@ export const messages = {
     ...taxInvoiceText,
     taxInvoiceHelp:
       'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status uang muka; mencatat lagi mengganti yang sebelumnya.',
-    taxInvoiceMissingLabel: 'Faktur Pajak belum dicatat',
     taxInvoiceConflict: 'Uang Muka Pelanggan berubah. Muat ulang halaman ini.',
     optionsFailed: 'Pilihan Pelanggan dan Kode Pajak gagal dimuat. Coba lagi beberapa saat lagi.',
     depositRemainingLabel: 'Sisa uang muka',
@@ -2022,7 +2059,7 @@ export const messages = {
     title: 'Faktur Penjualan',
     empty: 'Belum ada Faktur Penjualan.',
     emptyFiltered: 'Tidak ada Faktur Penjualan yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Faktur Penjualan`,
+    total: (total: number) => `${count(total)} Faktur Penjualan`,
     create: 'Buat Faktur Penjualan',
     voidPaidTitle: 'Faktur ini belum bisa dibatalkan',
     voidPaidHelp:
@@ -2132,7 +2169,6 @@ export const messages = {
     cancelledLabel: cancelledValueLabel,
     taxInvoiceHelp:
       'Salin nomor dan tanggal Faktur Pajak dari Coretax. Mencatat ini tidak menjurnal dan tidak mengubah status faktur; mencatat lagi mengganti yang sebelumnya.',
-    taxInvoiceMissingLabel: 'Faktur Pajak belum dicatat',
     taxInvoiceConflict: 'Faktur Penjualan berubah. Muat ulang halaman ini.',
     optionsFailed:
       'Pilihan Pelanggan, Barang & Jasa, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
@@ -2141,7 +2177,7 @@ export const messages = {
     title: 'Saldo Awal Piutang',
     empty: 'Belum ada Saldo Awal Piutang.',
     emptyFiltered: 'Tidak ada Saldo Awal Piutang yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Saldo Awal Piutang`,
+    total: (total: number) => `${count(total)} Saldo Awal Piutang`,
     create: 'Buat Saldo Awal Piutang',
     newTitle: 'Saldo Awal Piutang baru',
     editTitle: (code: string) => `Ubah Saldo Awal Piutang ${code}`,
@@ -2183,7 +2219,7 @@ export const messages = {
     title: 'Saldo Awal Utang',
     empty: 'Belum ada Saldo Awal Utang.',
     emptyFiltered: 'Tidak ada Saldo Awal Utang yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Saldo Awal Utang`,
+    total: (total: number) => `${count(total)} Saldo Awal Utang`,
     create: 'Buat Saldo Awal Utang',
     newTitle: 'Saldo Awal Utang baru',
     editTitle: (code: string) => `Ubah Saldo Awal Utang ${code}`,
@@ -2224,7 +2260,7 @@ export const messages = {
     title: 'Nota Kredit',
     empty: 'Belum ada Nota Kredit.',
     emptyFiltered: 'Tidak ada Nota Kredit yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Nota Kredit`,
+    total: (total: number) => `${count(total)} Nota Kredit`,
     create: 'Buat Nota Kredit',
     newTitle: 'Nota Kredit baru',
     editTitle: (code: string) => `Ubah Nota Kredit ${code}`,
@@ -2293,7 +2329,7 @@ export const messages = {
     title: 'Penerimaan Pelanggan',
     empty: 'Belum ada Penerimaan Pelanggan.',
     emptyFiltered: 'Tidak ada Penerimaan Pelanggan yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Penerimaan Pelanggan`,
+    total: (total: number) => `${count(total)} Penerimaan Pelanggan`,
     create: 'Buat Penerimaan Pelanggan',
     createFromInvoice: 'Buat Penerimaan',
     ...customerReceiptSource('Faktur Penjualan', 'fakturnya'),
@@ -2380,7 +2416,7 @@ export const messages = {
     title: 'Pengembalian Dana Pelanggan',
     empty: 'Belum ada Pengembalian Dana Pelanggan.',
     emptyFiltered: 'Tidak ada Pengembalian Dana Pelanggan yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Pengembalian Dana Pelanggan`,
+    total: (total: number) => `${count(total)} Pengembalian Dana Pelanggan`,
     create: 'Buat Pengembalian Dana Pelanggan',
     newTitle: 'Pengembalian Dana Pelanggan baru',
     editTitle: (code: string) => `Ubah Pengembalian Dana Pelanggan ${code}`,
@@ -2425,7 +2461,7 @@ export const messages = {
     title: 'Bukti Potong Vendor',
     empty: 'Belum ada PPh 23 yang dipotong pada rentang ini.',
     emptyFiltered: 'Tidak ada PPh 23 yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} tagihan`,
+    total: (total: number) => `${count(total)} tagihan`,
     loadFailed: 'Daftar Bukti Potong Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
     vendorLabel: 'Vendor',
@@ -2468,7 +2504,7 @@ export const messages = {
     title: 'Bukti Potong',
     empty: 'Belum ada Bukti Potong.',
     emptyFiltered: 'Tidak ada Bukti Potong yang cocok dengan filter.',
-    total: (total: number) => `${String(total)} Bukti Potong`,
+    total: (total: number) => `${count(total)} Bukti Potong`,
     loadFailed: 'Daftar Bukti Potong gagal dimuat. Coba lagi beberapa saat lagi.',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
     statusLabel: 'Status',

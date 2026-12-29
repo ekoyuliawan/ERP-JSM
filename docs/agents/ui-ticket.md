@@ -6,16 +6,16 @@
 
 - **Pictures**, one PNG per board: `/mnt/project-files/desain-opsi/gambar-4b/<board>.png` in a cloud thread of the Project. On the laptop, the page "Opsi 4B hasil audit" of the user's private canvas, https://claude.ai/artifact/L96WjrBVAiZUo911Tf1ihi#page-opsi-4b. They are 1440 × 900 unless the name ends in a width (`Daftar-1280` is 1280 × 600). They stay out of this repo, which is public.
 
-  | Page | Boards |
-  | --- | --- |
-  | Frame and menu | Menu, PetaMenu (what each module holds; not a page) |
-  | List | Daftar, Tagih, Pilih, Rapat, DaftarTerima, Daftar-1280, Rapat-1920 |
-  | Detail | Detail, Panjang, Periksa (Diajukan), Void, Kembali, Periksa-1280 |
-  | Form | Form, FormSalah, FormKembali, Penerimaan, Tagihan, Jurnal, Form-1280, Tagihan-1280 |
-  | Master, Role | Pelanggan, Role |
-  | Report | LabaRugi, BukuBesar |
-  | Beranda | Beranda, Beranda-1366 |
-  | Search, help, states, messages | Cari, CariAwal, CariKosong, Bantuan, Keadaan, Umpan |
+  | Page                           | Boards                                                                             |
+  | ------------------------------ | ---------------------------------------------------------------------------------- |
+  | Frame and menu                 | Menu, PetaMenu (what each module holds; not a page)                                |
+  | List                           | Daftar, Tagih, Pilih, Rapat, DaftarTerima, Daftar-1280, Rapat-1920                 |
+  | Detail                         | Detail, Panjang, Periksa (Diajukan), Void, Kembali, Periksa-1280                   |
+  | Form                           | Form, FormSalah, FormKembali, Penerimaan, Tagihan, Jurnal, Form-1280, Tagihan-1280 |
+  | Master, Role                   | Pelanggan, Role                                                                    |
+  | Report                         | LabaRugi, BukuBesar                                                                |
+  | Beranda                        | Beranda, Beranda-1366                                                              |
+  | Search, help, states, messages | Cari, CariAwal, CariKosong, Bantuan, Keadaan, Umpan                                |
 
 - **Values**: `frontend/src/theme.ts`. A measurement no token says is in the board's source beside the pictures, `project/Galeri4B-<board>.dc.html` and `project/galeri-4b.css`: grep the class, read no file whole. Its code is not copied.
 - **A page without a board** takes its arrangement from the board of its page type.
@@ -48,6 +48,9 @@
 3. **A ticket that adds or redraws the reference image of a page type** (list, detail, form, master, report, Beranda, login) also gets both of these. A ticket that repeats a finished pattern stops at step 2.
    - **Worst-case data**, with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type, so the tickets after it are held without the skill.
    - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
+
+   **Done when the PR has a section "Uji tampilan" with what each of the two found and what became of it**, or "tidak ada temuan"; #519 was merged with neither done, and nobody could tell from its PR.
+
 4. **Reference images**, below, before the PR.
 
 ### Prompt of the Tampilan reviewer

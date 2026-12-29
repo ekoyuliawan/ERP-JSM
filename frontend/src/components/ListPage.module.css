@@ -1,0 +1,16 @@
+.notice {
+  flex: none;
+  margin: var(--ant-margin-xs) var(--ant-page-padding);
+}
+
+/* What the list is narrowed by, which its buttons say on the screen. */
+.printed {
+  display: none;
+}
+
+@media print {
+  .printed {
+    display: block;
+    margin: var(--ant-margin-xs) var(--ant-page-padding);
+  }
+}

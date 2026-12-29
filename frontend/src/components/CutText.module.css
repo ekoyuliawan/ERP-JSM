@@ -1,0 +1,19 @@
+.cut {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* A name with no space turns to the next line instead of leaving its box. */
+.whole {
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .cut {
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}
