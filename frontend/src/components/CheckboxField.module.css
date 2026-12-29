@@ -1,0 +1,25 @@
+/* The note beside its box, where a row of its own would take one from the lines of a document. Named
+   with the item's own class as well, to outweigh Ant Design's rules added after this file. */
+.beside:global(.ant-form-item) {
+  margin-bottom: var(--ant-padding-xs);
+}
+
+.beside:global(.ant-form-item) :global(.ant-form-item-control) {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: var(--ant-margin);
+}
+
+.beside:global(.ant-form-item) :global(.ant-form-item-control-input),
+.beside:global(.ant-form-item) :global(.ant-form-item-additional) {
+  flex: none;
+  width: max-content;
+  max-width: 100%;
+}
+
+/* Holds the line of a box that is not offered yet. */
+.room {
+  height: var(--ant-control-height);
+  margin-bottom: var(--ant-padding-xs);
+}

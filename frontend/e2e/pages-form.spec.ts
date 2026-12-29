@@ -602,6 +602,89 @@ test.describe('form dokumen', () => {
     expect(await rowHeights(rows(page))).toEqual([36]);
   });
 
+  for (const width of widths) {
+    // break-ui: PPN dipungut Pelanggan with 13 digits, then chosen otherwise than the fill-in.
+    test(`PPN dipungut 13 digit dan peringatannya muat di bilah pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const [first] = draftLines;
+      const [offered] = formOptions.customers;
+      await page.setViewportSize({ width, height: 900 });
+      await openAt(
+        page,
+        `/sales/invoices/${draft.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...asWriter,
+          '/api/v1/sales-invoices/form-options': {
+            ...formOptions,
+            customers: [{ ...offered, vat_collector: 'OTHER' }],
+          },
+          [`/api/v1/sales-invoices/${draft.id}`]: {
+            ...draft,
+            lines: [
+              { ...first, quantity: '1', unit_price: '8000000000000', amount: '8000000000000' },
+            ],
+            vat_collector: 'OTHER',
+            ppn_collected_by_customer: true,
+          },
+        },
+      );
+      const collected = page.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel });
+      await expect(collected).toBeChecked();
+      await expect(page.getByText(text.fakturCodeNote('03'))).toBeInViewport({ ratio: 1 });
+      const net = bar(page).getByLabel(text.netTotalLabel);
+      await expect(net).toHaveText('8.000.000.000.000,00');
+      await expect(net).toBeInViewport({ ratio: 1 });
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      await collected.uncheck();
+      const warning = bar(page).getByText(text.otherCollectorLimit('10.000.000'));
+      await expect(warning).toBeInViewport({ ratio: 1 });
+      for (const name of [shared.save, shared.saveAndSubmit]) {
+        await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+  }
+
+  test('kisi tidak bergeser saat baris pertama ber-PPN memunculkan pilihan PPN dipungut', async ({
+    page,
+  }) => {
+    const [first] = draftLines;
+    const [offered] = formOptions.customers;
+    await page.setViewportSize({ width: 1200, height: 900 });
+    await openAt(
+      page,
+      `/sales/invoices/${draft.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...asWriter,
+        '/api/v1/sales-invoices/form-options': {
+          ...formOptions,
+          customers: [{ ...offered, vat_collector: 'OTHER' }],
+        },
+        [`/api/v1/sales-invoices/${draft.id}`]: {
+          ...draft,
+          lines: [{ ...first, tax_code: undefined, dpp_amount: '0', ppn_amount: '0' }],
+          vat_collector: 'OTHER',
+          // Nothing to collect yet, so the choice is still the fill-in's.
+          total_ppn: '0',
+        },
+      },
+    );
+    const collected = page.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel });
+    await expect(collected).toBeHidden();
+    const before = await columnName(page).boundingBox();
+
+    await page.getByRole('combobox', { name: shared.inLine(text.taxCodeLabel, 1) }).click();
+    await page.getByTitle(/PPN12/).last().click();
+
+    await expect(collected).toBeChecked();
+    expect(await columnName(page).boundingBox()).toEqual(before);
+  });
+
   test('form tanpa satu pun pilihan tetap utuh', async ({ page }) => {
     await page.setViewportSize({ width: 1024, height: 900 });
     await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {

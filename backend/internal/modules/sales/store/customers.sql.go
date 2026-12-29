@@ -36,7 +36,7 @@ func (q *Queries) CountCustomers(ctx context.Context, arg CountCustomersParams) 
 
 const getCustomer = `-- name: GetCustomer :one
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.vat_collector, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE c.id = $1
 `
@@ -50,6 +50,7 @@ type GetCustomerRow struct {
 	BillingAddress  string
 	PaymentTermID   uuid.UUID
 	WithholdsPph23  bool
+	VatCollector    string
 	IsActive        bool
 	Version         int32
 	CreatedAt       time.Time
@@ -70,6 +71,7 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow
 		&i.BillingAddress,
 		&i.PaymentTermID,
 		&i.WithholdsPph23,
+		&i.VatCollector,
 		&i.IsActive,
 		&i.Version,
 		&i.CreatedAt,
@@ -82,9 +84,9 @@ func (q *Queries) GetCustomer(ctx context.Context, id uuid.UUID) (GetCustomerRow
 
 const insertCustomer = `-- name: InsertCustomer :one
 INSERT INTO sls_customers (code, name, npwp, nitku, billing_address, payment_term_id,
-                           withholds_pph23, created_at, created_by_user_id, updated_at, updated_by_user_id)
+                           withholds_pph23, vat_collector, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $8, $9)
+        $7, $8, $9, $10, $9, $10)
 RETURNING id
 `
 
@@ -96,6 +98,7 @@ type InsertCustomerParams struct {
 	BillingAddress string
 	PaymentTermID  uuid.UUID
 	WithholdsPph23 bool
+	VatCollector   string
 	Now            time.Time
 	By             uuid.UUID
 }
@@ -109,6 +112,7 @@ func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) 
 		arg.BillingAddress,
 		arg.PaymentTermID,
 		arg.WithholdsPph23,
+		arg.VatCollector,
 		arg.Now,
 		arg.By,
 	)
@@ -119,7 +123,7 @@ func (q *Queries) InsertCustomer(ctx context.Context, arg InsertCustomerParams) 
 
 const listActiveCustomerRefs = `-- name: ListActiveCustomerRefs :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.payment_term_id,
-       c.withholds_pph23, c.billing_address
+       c.withholds_pph23, c.billing_address, c.vat_collector
 FROM sls_customers c
 WHERE c.is_active
 ORDER BY lower(c.code)
@@ -134,6 +138,7 @@ type ListActiveCustomerRefsRow struct {
 	PaymentTermID  uuid.UUID
 	WithholdsPph23 bool
 	BillingAddress string
+	VatCollector   string
 }
 
 func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCustomerRefsRow, error) {
@@ -154,6 +159,7 @@ func (q *Queries) ListActiveCustomerRefs(ctx context.Context) ([]ListActiveCusto
 			&i.PaymentTermID,
 			&i.WithholdsPph23,
 			&i.BillingAddress,
+			&i.VatCollector,
 		); err != nil {
 			return nil, err
 		}
@@ -200,7 +206,7 @@ func (q *Queries) ListAllCustomerRefs(ctx context.Context) ([]ListAllCustomerRef
 
 const listCustomers = `-- name: ListCustomers :many
 SELECT c.id, c.code, c.name, c.npwp, c.nitku, c.billing_address, c.payment_term_id,
-       c.withholds_pph23, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
+       c.withholds_pph23, c.vat_collector, c.is_active, c.version, c.created_at, c.created_by_user_id, c.updated_at, c.updated_by_user_id
 FROM sls_customers c
 WHERE ($1::boolean IS NULL OR c.is_active = $1)
   AND ($2::text IS NULL
@@ -227,6 +233,7 @@ type ListCustomersRow struct {
 	BillingAddress  string
 	PaymentTermID   uuid.UUID
 	WithholdsPph23  bool
+	VatCollector    string
 	IsActive        bool
 	Version         int32
 	CreatedAt       time.Time
@@ -259,6 +266,7 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 			&i.BillingAddress,
 			&i.PaymentTermID,
 			&i.WithholdsPph23,
+			&i.VatCollector,
 			&i.IsActive,
 			&i.Version,
 			&i.CreatedAt,
@@ -311,7 +319,7 @@ func (q *Queries) LockCustomerActivity(ctx context.Context, id uuid.UUID) (bool,
 }
 
 const lockCustomerToBill = `-- name: LockCustomerToBill :one
-SELECT name, npwp, nitku, billing_address, is_active, payment_term_id
+SELECT name, npwp, nitku, billing_address, is_active, payment_term_id, vat_collector
 FROM sls_customers
 WHERE id = $1
 FOR SHARE
@@ -324,6 +332,7 @@ type LockCustomerToBillRow struct {
 	BillingAddress string
 	IsActive       bool
 	PaymentTermID  uuid.UUID
+	VatCollector   string
 }
 
 // The Customer as a submitted invoice freezes it, held until the submit ends so it can neither be
@@ -338,6 +347,7 @@ func (q *Queries) LockCustomerToBill(ctx context.Context, id uuid.UUID) (LockCus
 		&i.BillingAddress,
 		&i.IsActive,
 		&i.PaymentTermID,
+		&i.VatCollector,
 	)
 	return i, err
 }
@@ -346,8 +356,8 @@ const updateCustomer = `-- name: UpdateCustomer :execrows
 UPDATE sls_customers
 SET name = $1, npwp = $2, nitku = $3,
     billing_address = $4, payment_term_id = $5,
-    withholds_pph23 = $6, is_active = $7, version = version + 1, updated_at = $8, updated_by_user_id = $9
-WHERE id = $10 AND version = $11
+    withholds_pph23 = $6, vat_collector = $7, is_active = $8, version = version + 1, updated_at = $9, updated_by_user_id = $10
+WHERE id = $11 AND version = $12
 `
 
 type UpdateCustomerParams struct {
@@ -357,6 +367,7 @@ type UpdateCustomerParams struct {
 	BillingAddress string
 	PaymentTermID  uuid.UUID
 	WithholdsPph23 bool
+	VatCollector   string
 	IsActive       bool
 	Now            time.Time
 	By             uuid.UUID
@@ -372,6 +383,7 @@ func (q *Queries) UpdateCustomer(ctx context.Context, arg UpdateCustomerParams) 
 		arg.BillingAddress,
 		arg.PaymentTermID,
 		arg.WithholdsPph23,
+		arg.VatCollector,
 		arg.IsActive,
 		arg.Now,
 		arg.By,

@@ -62,6 +62,12 @@ function CustomerIdentity({ form: { control } }: MasterFieldsProps<Customer, Cus
   );
 }
 
+const vatCollectorChoices = [
+  { value: 'NONE', label: text.vatCollectorNone },
+  { value: 'GOVERNMENT', label: text.vatCollectorGovernment },
+  { value: 'OTHER', label: text.vatCollectorOther },
+];
+
 /** The Payment Term is chosen from the active ones once their choices load. */
 function CustomerBilling({
   form: { control },
@@ -92,6 +98,16 @@ function CustomerBilling({
           heading={messages.masterPage.tax}
           label={text.withholdsPph23Label}
           note={text.withholdsPph23Help}
+        />
+      </Col>
+      <Col span={10}>
+        <SelectField
+          control={control}
+          idPrefix="customer"
+          name="vat_collector"
+          label={text.vatCollectorLabel}
+          extra={text.vatCollectorHelp}
+          options={vatCollectorChoices}
         />
       </Col>
     </Row>

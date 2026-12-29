@@ -14,7 +14,8 @@ func TestTheCreditNoteListNarrowsByStatusDateRangeAndCustomer(t *testing.T) {
 	sinarInvoice := w.postedPlainInvoice(t, "2026-03-10", "10000000")
 	otherDraft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, map[string]any{
 		"customer_id": other.ID, "invoice_date": "2026-03-10", "due_date": "2026-04-09",
-		"lines": []map[string]any{invoiceLine(w.jasa, "1", "500000", nil)},
+		"ppn_collected_by_customer": false,
+		"lines":                     []map[string]any{invoiceLine(w.jasa, "1", "500000", nil)},
 	}))
 	otherInvoice := decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, otherDraft.ID, otherDraft.Version))
 	mk := func(invoice submittedInvoice, date string) creditNote {

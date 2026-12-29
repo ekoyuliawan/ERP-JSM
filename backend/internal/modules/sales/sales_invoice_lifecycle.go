@@ -176,7 +176,8 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 		if err := q.FreezeBilledCustomer(ctx, store.FreezeBilledCustomerParams{
 			CustomerName: customer.Name, CustomerNpwp: customer.Npwp, CustomerNitku: customer.Nitku,
 			CustomerAddress: customer.BillingAddress, TermID: term.ID, TermNetDays: term.NetDays,
-			TermDiscountPercent: discountPercentOf(term), TermDiscountDays: discountDaysOf(term), ID: id, Kind: c.doc.kind(),
+			TermDiscountPercent: discountPercentOf(term), TermDiscountDays: discountDaysOf(term),
+			CustomerVatCollector: customer.VatCollector, ID: id, Kind: c.doc.kind(),
 		}); err != nil {
 			return finance.DocumentCheck{}, fmt.Errorf("freeze billed customer: %w", err)
 		}
@@ -184,6 +185,10 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 	var violations []finance.PostingViolation
 	if !customer.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "customer_id", Message: "Pelanggan nonaktif"})
+	}
+	// A posting goes by the collector frozen on submit, so it asks no more of the Customer.
+	if stage == finance.CheckSubmit && header.PpnCollectedByCustomer && VATCollector(customer.VatCollector) == VATCollectorNone {
+		violations = append(violations, finance.PostingViolation{Field: "ppn_collected_by_customer", Message: "Pelanggan ini bukan pemungut PPN"})
 	}
 	onDeposit, err := c.linesOnTheDepositAccount(ctx, tx, lines)
 	if err != nil {
@@ -214,6 +219,14 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			return finance.DocumentCheck{}, err
 		}
 		violations = append(violations, refused...)
+		if header.PpnCollectedByCustomer {
+			for i, l := range deducted.lines {
+				violations = append(violations, finance.PostingViolation{
+					Field:   depositField(i, "customer_deposit_id"),
+					Message: fmt.Sprintf("uang muka %s belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan; lepaskan dari faktur", l.Number),
+				})
+			}
+		}
 	}
 	incomplete := false
 	switch {
@@ -389,7 +402,8 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 }
 
 // invoiceJournal is the Journal Entry the document posts (spec #54): Debit Piutang Usaha by the
-// Total less what is deducted of Uang Muka Pelanggan (none when that is all of it), Debit each deposit's
+// Total less what is deducted of Uang Muka Pelanggan (none when that is all of it) and less the PPN the
+// Customer collects, which is debited to PPN Keluaran instead (ADR 0025), Debit each deposit's
 // Uang Muka Penjualan Account by its value and PPN Keluaran by the deducted PPN, Kredit each line's
 // Revenue Account by its amount when above zero (of a Uang Muka Pelanggan, Kredit Uang Muka Penjualan
 // by its Nominal), and Kredit PPN Keluaran by the total PPN when above zero. Piutang Usaha and PPN
@@ -398,7 +412,8 @@ func unpostedCostCenter(l store.ListSalesInvoiceLinesRow) *uuid.UUID {
 func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []store.ListSalesInvoiceLinesRow, totals finance.DocumentTotals, deducted deductedDeposits) finance.JournalRequest {
 	j := finance.JournalRequest{Date: header.InvoiceDate, DateField: "invoice_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
 	// Without a deposit the line stays at a total of zero, so that an unmapped Piutang Usaha is still reported.
-	if net := totals.Total.Sub(deducted.total).Sub(deducted.ppn); len(deducted.lines) == 0 || net.IsPositive() {
+	collected := collectedPPN(header.PpnCollectedByCustomer, totals.TotalPPN, deducted.ppn)
+	if net := totals.Total.Sub(deducted.total).Sub(deducted.ppn).Sub(collected); len(deducted.lines) == 0 || net.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
 			Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: net, Memo: db.TextOf(header.CustomerReference),
 		})
@@ -413,6 +428,9 @@ func invoiceJournal(doc arDocument, header store.GetSalesInvoiceRow, lines []sto
 	}
 	if deducted.ppn.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: deducted.ppn})
+	}
+	if collected.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: collected})
 	}
 	for i, l := range lines {
 		if !postsAmount(l) {

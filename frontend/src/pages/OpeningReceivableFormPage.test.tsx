@@ -95,6 +95,13 @@ async function fillRow(user: User, line: number, customer: string, number: strin
 }
 
 describe('Form Saldo Awal Piutang', () => {
+  it('mengingatkan bahwa Sisa tagihan Pelanggan pemungut PPN diisi tanpa PPN yang dipungutnya', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    await openNew();
+
+    expect(screen.getByText(text.collectorHelp)).toBeInTheDocument();
+  });
+
   it('menaruh baris di kisi berkepala kolom, Total di bilah bawah, dan menandai isian wajib', async () => {
     server.use(signedInAs(admin), serveOptions);
     await openNew();

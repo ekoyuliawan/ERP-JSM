@@ -5,6 +5,7 @@ import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
+import { CheckboxField, CheckboxRoom } from '../components/CheckboxField';
 import { DateField, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -47,6 +48,7 @@ import {
   sumAmounts,
 } from '../lib/money';
 import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
+import { fakturPajakCode, vatCollectorLimits } from '../lib/vatCollector';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -56,6 +58,8 @@ import {
   newSalesInvoiceValues,
   salesInvoiceCopy,
   salesInvoiceFields,
+  filledVatCollected,
+  invoiceVatCollector,
   salesInvoiceInput,
   salesInvoiceSchema,
   salesInvoiceValues,
@@ -128,8 +132,9 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           width="100%"
           offered={options.customers}
           onChosen={() => {
-            // The deposits chosen are the old Pelanggan's.
+            // The deposits chosen are the old Pelanggan's, and so is the choice of who collects the PPN.
             form.setValue('deposits', [], { shouldDirty: true });
+            form.setValue('ppn_collected_by_customer', null, { shouldDirty: true });
           }}
         />
       </HeaderField>
@@ -159,17 +164,47 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
   );
 }
 
-/** The Termin pembayaran of the Customer chosen, beside the fields. */
-function InvoiceAside({ form, options, saved }: PartProps) {
+/** The Termin pembayaran of the Customer chosen, and who pays the PPN, under the fields. */
+function InvoiceAside(props: PartProps) {
+  const { form, options, saved } = props;
   const catalog = useCatalog(options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
   const customer = catalog.customers.get(customerId);
   return (
-    <PaymentTermPanel
-      term={customer?.payment_term}
-      text={text}
-      note={customer?.billing_address}
-      missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
+    <>
+      <PaymentTermPanel
+        term={customer?.payment_term}
+        text={text}
+        note={customer?.billing_address}
+        missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
+      />
+      <CollectedChoice {...props} />
+    </>
+  );
+}
+
+/**
+ * PPN dipungut Pelanggan, on an invoice with PPN of a Pelanggan who collects it, or one already
+ * chosen for another: the User may undo it.
+ */
+function CollectedChoice({ form, options, saved, currency, idPrefix }: PartProps) {
+  const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
+  if (totals.collector === 'NONE' && !totals.collected) {
+    return null;
+  }
+  if (!totals.hasPpn) {
+    return <CheckboxRoom />;
+  }
+  const code = fakturPajakCode(totals.collector);
+  return (
+    <CheckboxField
+      control={form.control}
+      idPrefix={idPrefix}
+      name="ppn_collected_by_customer"
+      label={text.ppnCollectedChoiceLabel}
+      checked={totals.collected}
+      beside
+      note={totals.collected && code !== undefined ? text.fakturCodeNote(code) : undefined}
     />
   );
 }
@@ -250,9 +285,9 @@ function usePreview(
   currency: Currency,
   saved: SalesInvoice | undefined,
 ) {
-  const [customerId, lines, deposits] = useWatch({
+  const [customerId, lines, deposits, choice] = useWatch({
     control,
-    name: ['customer_id', 'lines', 'deposits'],
+    name: ['customer_id', 'lines', 'deposits', 'ppn_collected_by_customer'],
   });
   const open = useOpenCustomerDeposits(customerId).data;
   const shares = deposits.map((chosen) => chosenCustomerShare(chosen, open, saved, currency));
@@ -264,11 +299,24 @@ function usePreview(
   const totals = documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
   // What the deposits already carried was withheld when the Customer paid them.
   const estimate = subtractAmounts(totals.estimatedPph23, deducted.pph23);
+  const collector = invoiceVatCollector(customerId, catalog.customers.get(customerId), saved);
+  const hasPpn = isPositive(totals.totalPpn);
+  const filled = filledVatCollected(collector, totals);
+  const collected = hasPpn && (choice ?? filled);
+  const ppnCollected = collected ? subtractAmounts(totals.totalPpn, deducted.ppn) : '0';
   return {
     ...totals,
     estimatedPph23: compareAmounts(estimate, '0') > 0 ? estimate : '0',
     deposits: shares.length === 0 ? undefined : deducted,
-    netTotal: subtractAmounts(totals.total, sumAmounts([deducted.amount, deducted.ppn])),
+    collector,
+    hasPpn,
+    filled,
+    collected,
+    ppnCollected,
+    netTotal: subtractAmounts(
+      totals.total,
+      sumAmounts([deducted.amount, deducted.ppn, ppnCollected]),
+    ),
   };
 }
 
@@ -311,6 +359,15 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
             amount: totals.deposits.ppn,
           },
         ]),
+    ...(totals.collected
+      ? [
+          {
+            id: 'sales-invoice-ppn-collected',
+            label: text.ppnCollectedLabel,
+            amount: totals.ppnCollected,
+          },
+        ]
+      : []),
     ...(withholds ? [{ ...estimatedPph23Caption, amount: totals.estimatedPph23 }] : []),
   ];
   return rows.length === 0 ? null : (
@@ -322,12 +379,13 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
 
 /**
  * The invoice's Total in the bar with what it is worked out from, or its Tagihan bersih once it
- * deducts a Uang Muka; the saved invoice shows the server's own number.
+ * deducts a Uang Muka or the Pelanggan collects its PPN; the saved invoice shows the server's own
+ * number.
  */
 function InvoiceTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
   const total = { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total };
-  return totals.deposits === undefined ? (
+  return totals.deposits === undefined && !totals.collected ? (
     <TotalFigure before={taxFigures(totals)} {...total} minorUnit={currency.minor_unit} />
   ) : (
     <TotalFigure
@@ -340,10 +398,38 @@ function InvoiceTotal({ form, options, saved, currency }: PartProps) {
   );
 }
 
-/** A Total that is not above 0, or less than the Uang Muka deducted from it, is refused by Ajukan. */
+/**
+ * Ajukan refuses a Total that is not above 0 or is less than the Uang Muka deducted from it, and
+ * PPN dipungut Pelanggan for a Pelanggan who collects none or beside a Uang Muka. A choice other
+ * than the fill-in is only pointed out.
+ */
 function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
-  return { blocks: !isPositive(totals.total) || compareAmounts(totals.netTotal, '0') < 0 };
+  const notCollector = totals.collected && totals.collector === 'NONE';
+  const withDeposit = totals.collected && totals.deposits !== undefined;
+  const limit =
+    totals.collector !== 'NONE' && totals.collected !== totals.filled
+      ? vatCollectorLimits[totals.collector]
+      : undefined;
+  const notes = [
+    ...(notCollector ? [text.collectedNotCollector] : []),
+    ...(limit === undefined
+      ? []
+      : [
+          (totals.collector === 'GOVERNMENT' ? text.governmentLimit : text.otherCollectorLimit)(
+            formatAmount(limit.amount, 0),
+          ),
+        ]),
+    ...(withDeposit ? [text.collectedWithDeposit] : []),
+  ];
+  return {
+    blocks:
+      !isPositive(totals.total) ||
+      compareAmounts(totals.netTotal, '0') < 0 ||
+      notCollector ||
+      withDeposit,
+    notes,
+  };
 }
 
 const salesInvoiceForm: DocumentFormDeclaration<

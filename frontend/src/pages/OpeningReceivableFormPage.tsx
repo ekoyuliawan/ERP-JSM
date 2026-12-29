@@ -1,7 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
+import { Typography } from 'antd';
 
 import { RefSelect } from '../components/DocumentFormFields';
+import { HeaderNote } from '../components/HeaderFields';
 import {
   type DocumentFormDeclaration,
   type DocumentLineProps,
@@ -45,7 +47,14 @@ type PartProps = DocumentPartProps<
 >;
 
 function DocumentHeader({ form, idPrefix }: PartProps) {
-  return <OpeningHeader control={form.control} idPrefix={idPrefix} text={text} />;
+  return (
+    <>
+      <OpeningHeader control={form.control} idPrefix={idPrefix} text={text} />
+      <HeaderNote>
+        <Typography.Text type="secondary">{text.collectorHelp}</Typography.Text>
+      </HeaderNote>
+    </>
+  );
 }
 
 type LineCellProps = DocumentLineProps<

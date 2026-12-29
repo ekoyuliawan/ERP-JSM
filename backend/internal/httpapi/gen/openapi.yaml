@@ -11115,13 +11115,19 @@ components:
         version:
           description: "`version` Draf yang sedang diubah"
           type: integer
+    VATCollector:
+      description: >-
+        Pemungut PPN (GLOSSARY: VAT Collector): Pelanggan yang memungut dan menyetor sendiri PPN
+        fakturnya. NONE bukan pemungut, GOVERNMENT instansi pemerintah, OTHER BUMN atau pemungut lain
+      type: string
+      enum: [NONE, GOVERNMENT, OTHER]
     Customer:
       description: >
         Pelanggan (GLOSSARY: Customer). Tidak pernah dihapus, hanya dinonaktifkan; kodenya tidak
         berubah. Identitasnya dibekukan ke Faktur Penjualan saat diajukan.
       type: object
       additionalProperties: false
-      required: [id, code, name, billing_address, payment_term, withholds_pph23, is_active, version, created_at, created_by, updated_at, updated_by]
+      required: [id, code, name, billing_address, payment_term, withholds_pph23, vat_collector, is_active, version, created_at, created_by, updated_at, updated_by]
       properties:
         id:
           type: string
@@ -11144,6 +11150,8 @@ components:
         withholds_pph23:
           description: Pemotong PPh 23 (lihat GLOSSARY, Customer); Faktur Penjualannya menampilkan perkiraan PPh 23
           type: boolean
+        vat_collector:
+          $ref: "#/components/schemas/VATCollector"
         is_active:
           type: boolean
         version:
@@ -11195,6 +11203,10 @@ components:
         withholds_pph23:
           description: Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah
           type: boolean
+        vat_collector:
+          description: Pemungut PPN; tidak dikirim berarti NONE (bawaan), juga saat mengubah
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
     CustomerFormOptions:
       type: object
       additionalProperties: false
@@ -13129,8 +13141,15 @@ components:
         Header dan seluruh baris Faktur Penjualan. Error per baris memakai field
         `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.quantity`.
       type: object
-      required: [customer_id, invoice_date, due_date, lines]
+      required: [customer_id, invoice_date, due_date, lines, ppn_collected_by_customer]
       properties:
+        ppn_collected_by_customer:
+          description: >-
+            PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara.
+            Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat
+            diajukan
+          type: boolean
+          x-go-type: "*bool"
         customer_id:
           type: string
           format: uuid
@@ -13321,7 +13340,7 @@ components:
     InvoiceCustomer:
       type: object
       additionalProperties: false
-      required: [id, code, name, billing_address, payment_term, withholds_pph23]
+      required: [id, code, name, billing_address, payment_term, withholds_pph23, vat_collector]
       properties:
         id:
           type: string
@@ -13346,6 +13365,10 @@ components:
         withholds_pph23:
           description: Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini
           type: boolean
+        vat_collector:
+          description: Pemungut PPN; form mengisi PPN dipungut Pelanggan darinya
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
     InvoiceItem:
       type: object
       additionalProperties: false
@@ -13506,6 +13529,9 @@ components:
         - total_deposit
         - total_deposit_ppn
         - net_total
+        - vat_collector
+        - ppn_collected_by_customer
+        - ppn_collected
         - version
         - trail
       properties:
@@ -13568,7 +13594,21 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         net_total:
-          description: Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya
+          description: >-
+            Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya dan dikurangi
+            PPN dipungut Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        vat_collector:
+          description: >-
+            Pemungut PPN Pelanggan seperti yang dibekukan saat diajukan; pada DRAFT, seperti Pelanggan
+            sekarang
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
+        ppn_collected_by_customer:
+          type: boolean
+        ppn_collected:
+          description: PPN dipungut Pelanggan, yaitu PPN yang ia setor sendiri; 0 bila tidak dipungut
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         estimated_pph23:

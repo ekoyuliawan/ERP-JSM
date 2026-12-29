@@ -1,9 +1,11 @@
 import { Checkbox, Form } from 'antd';
 import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
+import styles from './CheckboxField.module.css';
+
 interface CheckboxFieldProps<
   Values extends FieldValues,
-  Name extends FieldPathByValue<Values, boolean>,
+  Name extends FieldPathByValue<Values, boolean | null>,
 > {
   control: Control<Values>;
   name: Name;
@@ -12,16 +14,38 @@ interface CheckboxFieldProps<
   idPrefix: string;
   /** Written under the box, and read with it. */
   note?: string | undefined;
+  /** Puts the note beside the box, on one line with it. */
+  beside?: boolean | undefined;
   /** Written over the box, level with the labels of the isian beside it. */
   heading?: string | undefined;
   disabled?: boolean | undefined;
+  /** What the box shows in place of the value, for a value that may follow something else. */
+  checked?: boolean | undefined;
+}
+
+/**
+ * The line of a `beside` box that has nothing to choose yet, kept so that the lines of the document
+ * do not move under the User when the box comes.
+ */
+export function CheckboxRoom() {
+  return <div className={styles.room} />;
 }
 
 /** A tick of a form, with its note and what is wrong with it tied to the box. */
 export function CheckboxField<
   Values extends FieldValues,
-  Name extends FieldPathByValue<Values, boolean>,
->({ control, name, label, idPrefix, note, heading, disabled }: CheckboxFieldProps<Values, Name>) {
+  Name extends FieldPathByValue<Values, boolean | null>,
+>({
+  control,
+  name,
+  label,
+  idPrefix,
+  note,
+  beside,
+  heading,
+  disabled,
+  checked,
+}: CheckboxFieldProps<Values, Name>) {
   return (
     <Controller
       name={name}
@@ -36,6 +60,7 @@ export function CheckboxField<
         ].filter((id) => id !== undefined);
         return (
           <Form.Item
+            {...(beside === true ? { className: styles.beside } : {})}
             label={heading}
             validateStatus={help === undefined ? '' : 'error'}
             help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
@@ -43,7 +68,7 @@ export function CheckboxField<
           >
             <Checkbox
               ref={field.ref}
-              checked={field.value}
+              checked={checked ?? field.value === true}
               onChange={(event) => {
                 field.onChange(event.target.checked);
               }}

@@ -72,6 +72,7 @@ func (w world) invoiceBody(invoiceDate, dueDate string, lines ...map[string]any)
 	}
 	return map[string]any{
 		"customer_id": w.sinar.ID, "invoice_date": invoiceDate, "due_date": dueDate, "lines": lines,
+		"ppn_collected_by_customer": false,
 	}
 }
 
