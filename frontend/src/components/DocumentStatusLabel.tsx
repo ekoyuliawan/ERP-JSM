@@ -3,6 +3,7 @@ import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 
 import type { DocumentStatus } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -22,9 +23,12 @@ const looks = {
 export function DocumentStatusLabel({
   status,
   returned = false,
+  provisional = false,
 }: {
   status: DocumentStatus;
   returned?: boolean | undefined;
+  /** A list says of a Draf saved incomplete that it is, unless it says it was sent back. */
+  provisional?: boolean | undefined;
 }) {
   if (returned && status === 'DRAFT') {
     return (
@@ -33,9 +37,25 @@ export function DocumentStatusLabel({
       </StatusLabel>
     );
   }
+  if (provisional && status === 'DRAFT') {
+    return (
+      <StatusLabel {...looks.DRAFT} status={status}>
+        {messages.documentForm.incompleteLabel}
+      </StatusLabel>
+    );
+  }
   return (
     <StatusLabel {...looks[status]} status={status}>
       {messages.documentStatus[status]}
+    </StatusLabel>
+  );
+}
+
+/** Beside a document's status, on its page: it is a Draf that cannot be submitted yet. */
+export function IncompleteLabel() {
+  return (
+    <StatusLabel Icon={WarningCircleIcon} tone="attention">
+      {messages.documentForm.incompleteLabel}
     </StatusLabel>
   );
 }

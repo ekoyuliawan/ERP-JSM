@@ -9,6 +9,7 @@ export const listed = {
   status: 'DRAFT' as const,
   currency: idr,
   returned: false,
+  provisional: false,
 };
 export const openingReceivables: Schemas['OpeningReceivableSummary'][] = [
   { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },
@@ -492,6 +493,7 @@ export const customerDeposit: Schemas['CustomerDeposit'] = {
   invoice_date: '2026-03-10',
   due_date: '2026-04-09',
   notes: 'Uang muka kontrak tahun 2026',
+  provisional: false,
   description: 'Uang muka jasa pemeliharaan gudang',
   amount: '12000000',
   tax_code: line.tax_code,

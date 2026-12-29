@@ -148,11 +148,18 @@ export interface PricedLineMessages {
   tooManyDecimals: (max: number) => string;
 }
 
-/** The draft rules of those fields, for a document's line schema to spread into its own. */
-export function pricedLineRules(text: PricedLineMessages) {
+/**
+ * The draft rules of those fields, for a document's line schema to spread into its own. A `partial`
+ * line may leave its Deskripsi, Kuantitas, and Harga satuan empty: the Draf is saved incomplete, and
+ * Ajukan says what is missing. What is filled in is held to the same rules.
+ */
+export function pricedLineRules(text: PricedLineMessages, { partial = false } = {}) {
   const decimalText = (messagesFor: { required: string; invalid: string }, positive: boolean) =>
     z.string().superRefine((value, ctx) => {
       const parsed = parseAmount(value);
+      if (partial && value.trim() === '') {
+        return;
+      }
       if (parsed === null) {
         ctx.addIssue({
           code: 'custom',
@@ -165,12 +172,25 @@ export function pricedLineRules(text: PricedLineMessages) {
       }
     });
   return {
-    description: documentText('long', text.descriptionRequired),
+    description: partial ? documentText('long') : documentText('long', text.descriptionRequired),
     quantity: decimalText({ required: text.quantityRequired, invalid: text.quantityInvalid }, true),
     unit_price: decimalText({ required: text.priceRequired, invalid: text.priceInvalid }, false),
     tax_code_id: z.string(),
     cost_center_id: z.string(),
   };
+}
+
+/** Whether nothing at all is filled in on a line, which a Draf does not keep. */
+export function isBlankLine(line: object): boolean {
+  return Object.values(line).every((value) => typeof value === 'string' && value.trim() === '');
+}
+
+/** Whether a line that is filled in still lacks one of the fields it needs to be submitted. */
+export function isIncompleteLine<Field extends string>(
+  line: Readonly<Record<Field, string>>,
+  required: readonly Field[],
+): boolean {
+  return !isBlankLine(line) && required.some((field) => line[field].trim() === '');
 }
 
 /** The header of a document that moves money, whatever else it holds. */
@@ -226,9 +246,19 @@ export function typedAmount(
   });
 }
 
-/** A line amount typed in id-ID form: more than 0, with no more decimals than the currency has. */
-export function positiveAmount({ code, minor_unit }: Currency, amountText: AmountText) {
+/**
+ * A line amount typed in id-ID form: more than 0, with no more decimals than the currency has. A
+ * `partial` one may be left empty, as on a Draf saved incomplete.
+ */
+export function positiveAmount(
+  { code, minor_unit }: Currency,
+  amountText: AmountText,
+  { partial = false } = {},
+) {
   return z.string().superRefine((value, ctx) => {
+    if (partial && value.trim() === '') {
+      return;
+    }
     const parsed = parseAmount(value);
     if (parsed === null) {
       ctx.addIssue({

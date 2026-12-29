@@ -233,14 +233,15 @@ export function invoiceAllocation(
 
 /** Whether any of the invoice lines still has value left to cancel, which is all a Nota Kredit needs of its invoice. */
 export function hasLeftToCancel(
-  lines: readonly Pick<CancellableLine, 'amount' | 'cancelled'>[],
+  lines: readonly { amount?: string | undefined; cancelled: string }[],
 ): boolean {
   return lines.some((line) => isPositive(leftOf(line)));
 }
 
 /** What is left of an invoice line to cancel: its value less what POSTED Nota Kredit cancelled. */
-export function leftOf(line: Pick<CancellableLine, 'amount' | 'cancelled'>): string {
-  return subtractAmounts(line.amount, line.cancelled);
+export function leftOf(line: { amount?: string | undefined; cancelled: string }): string {
+  // Only a Draf, which no Nota Kredit cancels, has a line without its amount.
+  return subtractAmounts(line.amount ?? '0', line.cancelled);
 }
 
 /** The invoice line a form line cancels, among the invoice's lines. */

@@ -136,6 +136,7 @@ const overdue = (
   number: `INV/2026/02/00${String(index).padStart(2, '0')}`,
   status: 'POSTED',
   returned: false,
+  provisional: false,
   customer: { ...customer, name },
   invoice_date: '2026-02-10',
   due_date: '2026-03-13',

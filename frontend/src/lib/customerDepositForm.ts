@@ -32,8 +32,9 @@ export function customerDepositSchema(currency: Currency) {
     invoice_date: requiredDate(text.invoiceDateRequired),
     customer_reference: documentText('short'),
     notes: documentText('long'),
-    description: documentText('long', text.descriptionRequired),
-    amount: positiveAmount(currency, text),
+    // A Draf may be saved without them; Ajukan asks for both.
+    description: documentText('long'),
+    amount: positiveAmount(currency, text, { partial: true }),
     tax_code_id: z.string(),
   }) satisfies z.ZodType<CustomerDepositValues>;
 }
@@ -68,7 +69,8 @@ export function customerDepositValues(deposit: CustomerDeposit): CustomerDeposit
     customer_reference: deposit.customer_reference ?? '',
     notes: deposit.notes ?? '',
     description: deposit.description,
-    amount: formatAmount(deposit.amount, deposit.currency.minor_unit),
+    amount:
+      deposit.amount === undefined ? '' : formatAmount(deposit.amount, deposit.currency.minor_unit),
     tax_code_id: deposit.tax_code?.id ?? '',
   };
 }
@@ -86,8 +88,8 @@ export function customerDepositInput(
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
-    description: values.description,
-    amount: parseAmount(values.amount) ?? values.amount,
+    ...(values.description === '' ? {} : { description: values.description }),
+    ...(values.amount.trim() === '' ? {} : { amount: parseAmount(values.amount) ?? values.amount }),
     ...(values.tax_code_id === '' ? {} : { tax_code_id: values.tax_code_id }),
   };
 }

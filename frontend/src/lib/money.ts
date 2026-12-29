@@ -174,3 +174,8 @@ export function amountParts(formatted: string): { whole: string; fraction: strin
     ? { whole: formatted, fraction: '' }
     : { whole: formatted.slice(0, comma), fraction: formatted.slice(comma) };
 }
+
+/** An amount of a document that may not have it, such as a line of a Draf saved incomplete: "–". */
+export function shownAmount(amount: string | undefined, minorUnit: number): string {
+  return amount === undefined ? '–' : formatAmount(amount, minorUnit);
+}

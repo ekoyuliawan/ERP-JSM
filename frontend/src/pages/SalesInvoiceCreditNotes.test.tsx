@@ -140,7 +140,7 @@ describe('Tombol Buat Nota Kredit di Faktur Penjualan', () => {
     const [line] = salesInvoice.posted().lines;
     const user = await openInvoice(
       salesInvoice.posted({
-        lines: line === undefined ? [] : [{ ...line, cancelled: line.amount }],
+        lines: line === undefined ? [] : [{ ...line, cancelled: line.amount ?? '0' }],
         settlement: { ...untouched, outstanding: '0', status: 'PAID' },
       }),
     );

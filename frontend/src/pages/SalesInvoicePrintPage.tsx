@@ -7,7 +7,7 @@ import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { Me, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount, formatQuantity } from '../lib/money';
+import { formatQuantity, shownAmount } from '../lib/money';
 import { percentText } from '../lib/paymentTermForm';
 import { salesInvoices } from '../lib/sourceDocuments';
 
@@ -34,7 +34,9 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
     {
       title: text.itemLabel,
       key: 'item',
-      render: (_, { item }) => <PrintedName>{text.itemRef(item.code, item.name)}</PrintedName>,
+      // Only a posted invoice is printed, whose lines are complete.
+      render: (_, { item }) =>
+        item !== undefined && <PrintedName>{text.itemRef(item.code, item.name)}</PrintedName>,
     },
     {
       title: text.descriptionLabel,
@@ -45,20 +47,20 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
       title: text.quantityLabel,
       key: 'quantity',
       align: 'right',
-      render: (_, { quantity }) => formatQuantity(quantity),
+      render: (_, { quantity }) => quantity !== undefined && formatQuantity(quantity),
     },
     { title: text.unitLabel, dataIndex: 'unit', key: 'unit' },
     {
       title: text.unitPriceLabel,
       key: 'unit-price',
       align: 'right',
-      render: (_, { unit_price }) => formatAmount(unit_price, minorUnit),
+      render: (_, { unit_price }) => shownAmount(unit_price, minorUnit),
     },
     {
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
-      render: (_, { amount }) => formatAmount(amount, minorUnit),
+      render: (_, { amount }) => shownAmount(amount, minorUnit),
     },
   ];
 }

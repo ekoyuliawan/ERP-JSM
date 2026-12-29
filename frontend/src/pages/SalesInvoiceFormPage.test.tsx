@@ -251,7 +251,7 @@ describe('Form Faktur Penjualan', () => {
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
   });
 
-  it('menolak baris tanpa Barang/Jasa dan angka yang salah tanpa memanggil server', async () => {
+  it('menolak angka yang salah tanpa memanggil server, tetapi tidak isian yang kosong', async () => {
     let posts = 0;
     server.use(
       signedInAs(admin),
@@ -269,9 +269,9 @@ describe('Form Faktur Penjualan', () => {
     await user.type(field(text.unitPriceLabel, 1), 'seribu');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(text.itemRequired)).toBeInTheDocument();
-    expect(screen.getByText(text.quantityPositive)).toBeInTheDocument();
+    expect(await screen.findByText(text.quantityPositive)).toBeInTheDocument();
     expect(screen.getByText(text.priceInvalid)).toBeInTheDocument();
+    expect(screen.queryByText(text.itemRequired)).not.toBeInTheDocument();
     expect(posts).toBe(0);
   });
 
@@ -805,48 +805,65 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     expect(within(bar()).getByRole('link', { name: cycle.cancel })).toBeInTheDocument();
   });
 
+  /** Customer left out, and the Kuantitas and Harga satuan typed wrong: three isian to put right. */
+  async function typeWrongLine(user: User) {
+    await user.type(field(text.quantityLabel, 1), '0');
+    await user.type(field(text.unitPriceLabel, 1), 'x');
+  }
+  /** Types over all the isian holds, which an emptied isian, no longer wrong, would not show. */
+  async function typeOver(user: User, label: string, typed: string) {
+    const isian = field(label, 1);
+    const held = isian.getAttribute('value') ?? isian.textContent;
+    await user.type(isian, typed, {
+      initialSelectionStart: 0,
+      initialSelectionEnd: held.length,
+    });
+  }
+
   it('menyebut jumlah kesalahan sesudah simpan yang gagal, berkurang saat diperbaiki', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
-    expect(within(bar()).queryByText(shared.errorCount(5))).not.toBeInTheDocument();
+    await typeWrongLine(user);
+    expect(within(bar()).queryByText(shared.errorCount(3))).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await within(bar()).findByRole('alert')).toHaveTextContent(shared.errorCount(5));
+    expect(await within(bar()).findByRole('alert')).toHaveTextContent(shared.errorCount(3));
     await waitFor(() => {
       expect(screen.getByLabelText(text.customerLabel)).toHaveFocus();
     });
 
-    await user.type(field(text.quantityLabel, 1), '1');
+    await typeOver(user, text.quantityLabel, '1');
     await waitFor(() => {
-      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(4));
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(2));
     });
   });
 
   it('mengganti jumlah kesalahan sesudah ketikan berhenti, kecuali saat simpan ditolak lagi', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
+    await typeWrongLine(user);
     await user.click(screen.getByRole('button', { name: shared.save }));
-    await within(bar()).findByText(shared.errorCount(5));
+    await within(bar()).findByText(shared.errorCount(3));
     const said = listenToRegions();
 
     // The keys come further apart than the field is put right, and for longer than the pause.
     const typist = userEvent.setup({ delay: 300 });
-    await typist.type(field(text.quantityLabel, 1), '12345');
+    await typeOver(typist, text.quantityLabel, '12345');
 
-    expect(said()).not.toContain(shared.errorCount(4));
-    expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(5));
+    expect(said()).not.toContain(shared.errorCount(2));
+    expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(3));
     await waitFor(() => {
-      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(4));
+      expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(2));
     });
-    expect(said().filter((sentence) => sentence === shared.errorCount(4))).toHaveLength(1);
+    expect(said().filter((sentence) => sentence === shared.errorCount(2))).toHaveLength(1);
 
     // A save refused again says its count without waiting.
-    await user.type(field(text.unitPriceLabel, 1), '1');
+    await typeOver(user, text.unitPriceLabel, '1');
     await user.click(screen.getByRole('button', { name: shared.save }));
     await waitFor(
       () => {
-        expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(3));
+        expect(within(bar()).getByRole('alert')).toHaveTextContent(shared.errorCount(1));
       },
       { timeout: 500 },
     );
@@ -857,11 +874,11 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     const user = userEvent.setup();
     renderApp(`/sales/invoices/${invoiceId}/edit`);
     await screen.findByRole('button', { name: shared.save });
-    await user.clear(field(text.quantityLabel, 1));
+    await typeOver(user, text.quantityLabel, '0');
     await user.click(screen.getByRole('button', { name: shared.save }));
     await within(bar()).findByText(shared.errorCount(1));
 
-    await user.type(field(text.quantityLabel, 1), '2');
+    await typeOver(user, text.quantityLabel, '2');
 
     expect(within(bar()).getByRole('alert')).toBeEmptyDOMElement();
   });
@@ -870,10 +887,10 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
 
-    await user.click(field(text.quantityLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
     await user.tab();
 
-    await screen.findByText(text.quantityRequired);
+    await screen.findByText(text.quantityPositive);
     expect(within(bar()).queryByRole('alert')).toBeEmptyDOMElement();
   });
 
@@ -910,6 +927,8 @@ describe('Kisi baris dan bilah bawah Faktur Penjualan', () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
     await user.click(screen.getByRole('button', { name: shared.addLine }));
+    // A line without its Barang/Jasa is not counted into the Total.
+    await choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel('REIMB', 'Reimbursement'));
     const before = drawn.get(2);
     expect(before).toBeGreaterThan(0);
 
@@ -1814,5 +1833,128 @@ describe('Harga terakhir di form Faktur Penjualan', () => {
     await user.click(within(offer()).getByRole('button', { name: messages.lastPrice.retry }));
 
     expect(await within(offer()).findByRole('button', { name: use })).toBeInTheDocument();
+  });
+});
+
+/** A Draf saved with its Barang/Jasa chosen on no line yet: one line has only its Kuantitas. */
+function incompleteDraft(): SalesInvoice {
+  return salesInvoice.draft({
+    provisional: true,
+    lines: [
+      {
+        line_no: 1,
+        description: '',
+        quantity: '2',
+        unit: '',
+        incomplete: true,
+        cancelled: '0',
+      },
+    ],
+    subtotal: '0',
+    total_dpp: '0',
+    total_ppn: '0',
+    total: '0',
+    net_total: '0',
+  });
+}
+
+describe('Draf Faktur Penjualan yang belum lengkap', () => {
+  const bar = () => screen.getByRole('group', { name: shared.barLabel });
+  const submitButton = () => within(bar()).getByRole('button', { name: shared.saveAndSubmit });
+
+  async function startInvoice() {
+    const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+    return user;
+  }
+
+  it('menyimpan baris yang baru terisi sebagian, tanpa baris yang kosong sama sekali', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(incompleteDraft());
+      }),
+      serveInvoice(incompleteDraft()),
+    );
+    const user = await startInvoice();
+    await user.type(field(text.quantityLabel, 1), '2');
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(user, shared.inLine(text.itemLabel, 3), shared.refLabel('REIMB', 'Reimbursement'));
+    await user.type(field(text.quantityLabel, 3), '1');
+    await user.type(field(text.unitPriceLabel, 3), '1000');
+
+    // Only the complete line counts, under a name that says more is to come.
+    expect(total(shared.provisionalTotalLabel)).toBe('1.000,00');
+    expect(screen.queryByLabelText(text.totalLabel)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(shared.inLine(text.amountLabel, 1))).toHaveTextContent(/^–$/);
+    expect(within(bar()).getByText(shared.incompleteLines([1]))).toBeInTheDocument();
+    expect(within(bar()).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(submitButton()).not.toHaveClass('ant-btn-primary');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        invoice_date: '2026-03-10',
+        due_date: '2026-04-09',
+        ppn_collected_by_customer: false,
+        lines: [
+          { quantity: '2' },
+          { item_id: reimb.id, description: 'Reimbursement', quantity: '1', unit_price: '1000' },
+        ],
+      },
+    ]);
+  });
+
+  it('menandai isian yang disebut server di baris yang benar sesudah baris kosong dibuang', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', ({ response }) => response(201).json(incompleteDraft())),
+      serveInvoice(incompleteDraft()),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'lines.0.unit_price',
+              code: 'VALIDATION_FAILED',
+              message: 'Harga satuan wajib diisi',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = await startInvoice();
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await user.type(field(text.quantityLabel, 2), '2');
+
+    await user.click(submitButton());
+
+    await waitFor(() => {
+      expect(field(text.unitPriceLabel, 1)).toHaveAccessibleDescription('Harga satuan wajib diisi');
+    });
+    expect(field(text.quantityLabel, 1)).toHaveValue('2');
+    expect(
+      screen.queryByRole('textbox', { name: shared.inLine(text.quantityLabel, 2) }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('membuka lagi Draf yang belum lengkap dengan isian yang tetap kosong', async () => {
+    server.use(signedInAs(admin), serveOptions, serveInvoice(incompleteDraft()));
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(field(text.quantityLabel, 1)).toHaveValue('2');
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('');
+    expect(field(text.descriptionLabel, 1)).toHaveValue('');
+    expect(within(bar()).getByText(shared.incompleteLines([1]))).toBeInTheDocument();
+    expect(total(shared.provisionalTotalLabel)).toBe('0,00');
   });
 });

@@ -112,6 +112,7 @@ export const summaries: Schemas['SalesInvoiceSummary'][] = (
     : {}),
   status,
   returned: false,
+  provisional: false,
   // One name as long as they come, which must turn to a second line.
   customer: index === 0 ? { ...customer, name: longName } : customer,
   invoice_date: '2026-03-10',
@@ -124,7 +125,22 @@ export const summaries: Schemas['SalesInvoiceSummary'][] = (
     : {}),
 }));
 
-export const line: Schemas['SalesInvoiceLine'] = {
+/** A line with everything filled in, as each line of a submitted Faktur Penjualan is. */
+export type CompleteLine = Schemas['SalesInvoiceLine'] &
+  Required<
+    Pick<
+      Schemas['SalesInvoiceLine'],
+      | 'item'
+      | 'quantity'
+      | 'unit_price'
+      | 'amount'
+      | 'dpp_amount'
+      | 'ppn_amount'
+      | 'revenue_account'
+    >
+  >;
+
+export const line: CompleteLine = {
   line_no: 1,
   item: { id: '0190f1d2-0000-7000-8000-0000000b0001', code: 'JASA', name: 'Jasa Outsourcing' },
   description: 'Jasa Outsourcing Maret',
@@ -142,6 +158,7 @@ export const line: Schemas['SalesInvoiceLine'] = {
   ppn_amount: '1320000',
   revenue_account: account('4101', 'Pendapatan Jasa'),
   cancelled: '0',
+  incomplete: false,
 };
 
 export const settlement: Schemas['Settlement'] = {
@@ -163,6 +180,7 @@ export const posted: Schemas['SalesInvoice'] = {
   draft_code: 'DRAFT-0003',
   number: 'INV/2026/03/0003',
   status: 'POSTED',
+  provisional: false,
   customer,
   invoice_date: '2026-03-10',
   due_date: '2026-04-09',
@@ -250,22 +268,20 @@ export const priced = [
   ['25', '385000', '9625000'],
 ] as const;
 
-export const draftLines: Schemas['SalesInvoiceLine'][] = soldAs.map(
-  ([code, name, description, unit], index) => {
-    const [quantity, unit_price, amount] = priced[index] ?? priced[0];
-    return {
-      ...line,
-      line_no: index + 1,
-      item: { id: `0190f1d2-0000-7000-8000-0000000b000${String(index + 1)}`, code, name },
-      description,
-      unit,
-      quantity,
-      unit_price,
-      amount,
-      cost_center: costCenterRef,
-    };
-  },
-);
+export const draftLines: CompleteLine[] = soldAs.map(([code, name, description, unit], index) => {
+  const [quantity, unit_price, amount] = priced[index] ?? priced[0];
+  return {
+    ...line,
+    line_no: index + 1,
+    item: { id: `0190f1d2-0000-7000-8000-0000000b000${String(index + 1)}`, code, name },
+    description,
+    unit,
+    quantity,
+    unit_price,
+    amount,
+    cost_center: costCenterRef,
+  };
+});
 
 export const draft: Schemas['SalesInvoice'] = {
   ...posted,

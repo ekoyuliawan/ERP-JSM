@@ -13,7 +13,7 @@ import { RelatedDocuments } from '../components/RelatedDocuments';
 import { ReceiptRow } from '../components/ReceiptRow';
 import { SettlementPayments, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineTax, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineTax, SheetFoot, SheetLines, LineNote } from '../components/SheetLines';
 import { BilledCustomerParty, SheetNotes } from '../components/SheetParty';
 import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -23,7 +23,7 @@ import { useRecordCustomerDepositTaxInvoice } from '../hooks/useCustomerDeposits
 import type { CustomerDeposit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive } from '../lib/money';
+import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
 import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
@@ -48,6 +48,7 @@ export function CustomerDepositPage() {
           deposit.settlement !== undefined && (
             <SettlementStanding status={deposit.settlement.status} />
           ),
+        incomplete: (deposit) => deposit.provisional,
         sheet: (deposit) => <DepositSheet deposit={deposit} />,
         settlement: (deposit) => <DepositSettlement deposit={deposit} />,
         related: (deposit) => (
@@ -55,7 +56,7 @@ export function CustomerDepositPage() {
             <TaxInvoiceRow
               text={text}
               taxInvoice={deposit.tax_invoice}
-              awaited={deposit.status === 'POSTED' && isPositive(deposit.ppn_amount)}
+              awaited={deposit.status === 'POSTED' && bearsPpn(deposit)}
             />
             <Uses deposit={deposit} />
             <InvoiceHandoversOfInvoice invoice={deposit} />
@@ -97,13 +98,17 @@ function DepositSettlement({ deposit }: { deposit: CustomerDeposit }) {
   );
 }
 
+function bearsPpn(deposit: CustomerDeposit): boolean {
+  return isPositive(deposit.ppn_amount ?? '0');
+}
+
 function useDepositActions(deposit: CustomerDeposit): DocumentActions {
   const record = useRecordCustomerDepositTaxInvoice();
   const taxInvoice = useTaxInvoiceAction(deposit, {
     permission: 'faktur_pajak.update',
     text,
     record,
-    awaits: isPositive(deposit.ppn_amount),
+    awaits: bearsPpn(deposit),
   });
   return {
     more: taxInvoice.more,
@@ -196,13 +201,18 @@ function depositFacts(deposit: CustomerDeposit): DocumentFacts {
     deposit.customer_reference === undefined
       ? undefined
       : { label: text.customerReferenceLabel, value: deposit.customer_reference },
-    { ...amountFigure(text.totalLabel, deposit.total, deposit), lead: true },
+    { ...amountFigure(totalLabel(deposit), deposit.total, deposit), lead: true },
     spent
       ? money(text.depositRemainingLabel, balance.remaining)
       : settlement === undefined
         ? undefined
         : money(text.outstandingLabel, settlement.outstanding),
   ];
+}
+
+/** Provisional while the Draf is incomplete. */
+function totalLabel({ provisional }: CustomerDeposit): string {
+  return provisional ? shared.provisionalTotalLabel : text.totalLabel;
 }
 
 /** What the strip of facts leaves out of the Uang Muka, then its value and totals. */
@@ -218,6 +228,8 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
     },
     ...closingFacts(text, customerDeposits.label, deposit),
   ];
+  // A provisional one has no complete line, so nothing counts into its figures yet.
+  const counted = (amount: string | undefined) => (deposit.provisional ? '0' : (amount ?? '0'));
   return (
     <>
       <SheetLines<CustomerDeposit>
@@ -239,12 +251,24 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[
-            { id: 'customer-deposit-amount', label: text.amountLabel, amount: deposit.amount },
-            { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: deposit.dpp_amount },
-            { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: deposit.ppn_amount },
+            {
+              id: 'customer-deposit-amount',
+              label: text.amountLabel,
+              amount: counted(deposit.amount),
+            },
+            {
+              id: 'customer-deposit-dpp',
+              label: text.totalDppLabel,
+              amount: counted(deposit.dpp_amount),
+            },
+            {
+              id: 'customer-deposit-ppn',
+              label: text.totalPpnLabel,
+              amount: counted(deposit.ppn_amount),
+            },
             {
               id: 'customer-deposit-total',
-              label: text.totalLabel,
+              label: totalLabel(deposit),
               amount: deposit.total,
               final: true,
             },
@@ -257,7 +281,16 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
 
 function valueColumns(minorUnit: number): TableColumnsType<CustomerDeposit> {
   return [
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
+    {
+      title: text.descriptionLabel,
+      key: 'description',
+      render: (_, deposit) => (
+        <>
+          <div>{deposit.description === '' ? '–' : deposit.description}</div>
+          {deposit.provisional && <LineNote>{shared.incompleteLabel}</LineNote>}
+        </>
+      ),
+    },
     {
       title: text.taxCodeLabel,
       key: 'tax-code',
@@ -268,7 +301,7 @@ function valueColumns(minorUnit: number): TableColumnsType<CustomerDeposit> {
       key: 'amount',
       align: 'right',
       fixed: 'end',
-      render: (_, deposit) => <Amount shown={formatAmount(deposit.amount, minorUnit)} />,
+      render: (_, deposit) => <Amount shown={shownAmount(deposit.amount, minorUnit)} />,
     },
   ];
 }

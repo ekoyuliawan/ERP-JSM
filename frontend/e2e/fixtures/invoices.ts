@@ -3,6 +3,7 @@ import {
   type Schemas,
   customer,
   draft,
+  type CompleteLine,
   draftLines,
   huge,
   line,
@@ -19,7 +20,7 @@ export const threeLines: Schemas['SalesInvoice'] = {
 };
 
 /** More lines than a window holds, for what stays on screen while they scroll. */
-export const long: Schemas['SalesInvoice'] = {
+export const long: Omit<Schemas['SalesInvoice'], 'lines'> & { lines: CompleteLine[] } = {
   ...posted,
   id: '0190f1d2-0000-7000-8000-00000000f006',
   lines: Array.from({ length: 60 }, (_, index) => ({ ...line, line_no: index + 1 })),
@@ -76,7 +77,7 @@ export const worstUnposted: Schemas['SalesInvoice'] = {
 };
 
 /** `draft` with 60 lines. */
-export const longDraft: Schemas['SalesInvoice'] = {
+export const longDraft: Omit<Schemas['SalesInvoice'], 'lines'> & { lines: CompleteLine[] } = {
   ...draft,
   id: '0190f1d2-0000-7000-8000-00000000f012',
   lines: Array.from({ length: 60 }, (_, index) => ({

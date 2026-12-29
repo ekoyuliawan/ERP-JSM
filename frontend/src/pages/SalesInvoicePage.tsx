@@ -45,7 +45,7 @@ import { messages } from '../lib/messages';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
 import { fakturPajakCode } from '../lib/vatCollector';
-import { formatAmount, formatQuantity, isPositive } from '../lib/money';
+import { formatAmount, formatQuantity, isPositive, shownAmount } from '../lib/money';
 import {
   creditNotes,
   customerDeposits,
@@ -72,7 +72,7 @@ export function SalesInvoicePage() {
         },
         date: (invoice) => invoice.invoice_date,
         lineChecks: (invoice) => ({
-          zeroPrice: lineNumbers(invoice.lines, (line) => !isPositive(line.unit_price)),
+          zeroPrice: lineNumbers(invoice.lines, (line) => !isPositive(line.unit_price ?? '0')),
           untaxed: lineNumbers(invoice.lines, (line) => line.tax_code === undefined),
           uncentred: uncentredLines(invoice.lines),
         }),
@@ -82,6 +82,7 @@ export function SalesInvoicePage() {
             <SettlementStanding status={invoice.settlement.status} />
           ),
         facts: invoiceFacts,
+        incomplete: (invoice) => invoice.provisional,
         sheet: (invoice) => <InvoiceSheet invoice={invoice} />,
         warnings: (invoice) => <UndeductedCustomerDeposits invoice={invoice} />,
         settlement: (invoice) => <InvoiceSettlement invoice={invoice} />,
@@ -209,6 +210,14 @@ function paidVoidBlock(
   };
 }
 
+/** What its Total, or with `net` its Tagihan bersih, is called: provisional while incomplete. */
+function totalLabel({ provisional }: SalesInvoice, net: boolean): string {
+  if (net) {
+    return provisional ? shared.provisionalNetTotalLabel : text.netTotalLabel;
+  }
+  return provisional ? shared.provisionalTotalLabel : text.totalLabel;
+}
+
 /** Its dates, No. PO, and Total; once posted, what it still owes. */
 function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
   const { settlement } = invoice;
@@ -227,7 +236,7 @@ function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
       ? undefined
       : { label: text.customerReferenceLabel, value: invoice.customer_reference },
     {
-      ...amountFigure(reduced ? text.netTotalLabel : text.totalLabel, invoice.net_total, invoice),
+      ...amountFigure(totalLabel(invoice, reduced), invoice.net_total, invoice),
       lead: true,
     },
     settlement === undefined
@@ -296,7 +305,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
             { id: 'sales-invoice-total-ppn', label: text.totalPpnLabel, amount: invoice.total_ppn },
             {
               id: 'sales-invoice-total',
-              label: text.totalLabel,
+              label: totalLabel(invoice, false),
               amount: invoice.total,
               final: true,
             },
@@ -328,7 +337,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
               : [
                   {
                     id: 'sales-invoice-net-total',
-                    label: text.netTotalLabel,
+                    label: totalLabel(invoice, true),
                     amount: invoice.net_total,
                   },
                 ]),
@@ -341,7 +350,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
 
 /** `cancelled` adds the Nilai dibatalkan column, which only an invoice a Nota Kredit cancelled part of has. */
 function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<SalesInvoiceLine> {
-  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  const money = (amount: string | undefined) => <Amount shown={shownAmount(amount, minorUnit)} />;
   const cancelledColumn: TableColumnsType<SalesInvoiceLine> = cancelled
     ? [
         {
@@ -361,13 +370,16 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       render: (_, line) => (
         <LineName>
           <Typography.Text strong>
-            {shared.refLabel(line.item.code, line.item.name)}
+            {line.item === undefined ? '–' : shared.refLabel(line.item.code, line.item.name)}
           </Typography.Text>
           <div>{line.description}</div>
-          <LineNote>
-            <span>{text.revenueAccountLabel}:</span>{' '}
-            <span>{shared.refLabel(line.revenue_account.code, line.revenue_account.name)}</span>
-          </LineNote>
+          {line.revenue_account !== undefined && (
+            <LineNote>
+              <span>{text.revenueAccountLabel}:</span>{' '}
+              <span>{shared.refLabel(line.revenue_account.code, line.revenue_account.name)}</span>
+            </LineNote>
+          )}
+          {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
         </LineName>
       ),
     },
@@ -375,11 +387,14 @@ function lineColumns(minorUnit: number, cancelled: boolean): TableColumnsType<Sa
       title: text.quantityLabel,
       key: 'quantity',
       align: 'right',
-      render: (_, line) => (
-        <>
-          <span>{formatQuantity(line.quantity)}</span> <span>{line.unit}</span>
-        </>
-      ),
+      render: (_, line) =>
+        line.quantity === undefined ? (
+          '–'
+        ) : (
+          <>
+            <span>{formatQuantity(line.quantity)}</span> <span>{line.unit}</span>
+          </>
+        ),
     },
     {
       title: text.unitPriceLabel,

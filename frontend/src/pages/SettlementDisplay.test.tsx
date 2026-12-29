@@ -182,7 +182,9 @@ describe('Pelunasan Faktur Penjualan', () => {
   });
 
   it('tidak menyarankan Nota Kredit bila tidak ada lagi yang bisa dikurangi', async () => {
-    const lines = salesInvoice.draft().lines.map((line) => ({ ...line, cancelled: line.amount }));
+    const lines = salesInvoice
+      .draft()
+      .lines.map((line) => ({ ...line, cancelled: line.amount ?? '0' }));
     server.use(serveInvoice(salesInvoice.posted({ settlement: partial, lines })));
     await chooseVoid();
 

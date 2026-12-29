@@ -148,6 +148,11 @@ function DepositAside({ form, options }: PartProps) {
   );
 }
 
+/** Whether the value lacks what Ajukan asks of it, which a Draf is saved without. */
+function lacksValue(description: string, amount: string): boolean {
+  return description.trim() === '' || amount.trim() === '';
+}
+
 /** The totals of the one value as the server will work them out, as the User types. */
 function usePreview(
   control: Control<CustomerDepositValues>,
@@ -158,8 +163,16 @@ function usePreview(
     () => new Map(options.tax_codes.map((t) => [t.id, taxRuleOf(t)])),
     [options],
   );
-  const [amount, taxCodeId] = useWatch({ control, name: ['amount', 'tax_code_id'] });
-  return documentTotals([previewLine('1', amount, rules.get(taxCodeId) ?? null, currency)]);
+  const [description, amount, taxCodeId] = useWatch({
+    control,
+    name: ['description', 'amount', 'tax_code_id'],
+  });
+  // Only a complete value counts, as on the saved Draf.
+  return documentTotals([
+    lacksValue(description, amount)
+      ? null
+      : previewLine('1', amount, rules.get(taxCodeId) ?? null, currency),
+  ]);
 }
 
 /** What a Customer that withholds PPh 23 is estimated to; nothing for another. */
@@ -183,8 +196,16 @@ function DepositTotals({ form, options, currency }: PartProps) {
 }
 
 /** The Total in the bar, with what it is worked out from; the saved Uang Muka shows the server's. */
-function DepositTotal({ form, options, currency }: PartProps) {
+function DepositTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, currency);
+  const [description, amount] = useWatch({
+    control: form.control,
+    name: ['description', 'amount'],
+  });
+  // A new form is not provisional before anything is typed.
+  const provisional =
+    lacksValue(description, amount) &&
+    (saved !== undefined || description.trim() !== '' || amount.trim() !== '');
   return (
     <TotalFigure
       before={[
@@ -193,11 +214,21 @@ function DepositTotal({ form, options, currency }: PartProps) {
         { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
       ]}
       id="customer-deposit-total"
-      label={text.totalLabel}
+      label={provisional ? messages.documentForm.provisionalTotalLabel : text.totalLabel}
       amount={totals.total}
       minorUnit={currency.minor_unit}
     />
   );
+}
+
+function useDepositStanding({ form }: PartProps) {
+  const [description, amount] = useWatch({
+    control: form.control,
+    name: ['description', 'amount'],
+  });
+  return lacksValue(description, amount)
+    ? { blocks: true, lacking: messages.documentForm.incompleteLabel }
+    : undefined;
 }
 
 const customerDepositForm: DocumentFormDeclaration<
@@ -219,6 +250,7 @@ const customerDepositForm: DocumentFormDeclaration<
   toInput: customerDepositInput,
   held: (deposit) => [deposit.customer, deposit.tax_code],
   focusFirstEmpty: ['customer_id', 'invoice_date', 'description', 'amount'],
+  useStanding: useDepositStanding,
   Header: DepositHeader,
   framed: { Aside: DepositAside, Total: DepositTotal },
   Totals: DepositTotals,

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -102,14 +102,41 @@ describe('Form Uang Muka Pelanggan', () => {
     ]);
   });
 
-  it('menunjukkan isian wajib yang kosong sebelum mengirim', async () => {
-    server.use(signedInAs(admin), serveOptions);
+  it('menyimpan Draf tanpa Keterangan dan Nominal, dan menyebut bahwa ia belum lengkap', async () => {
+    const bodies: CustomerDepositInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveDeposit,
+      http.post('/api/v1/customer-deposits', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerDeposit.draft());
+      }),
+    );
     const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await chooseCustomer(user);
+    await user.type(field(text.amountLabel), '12000000');
+
+    const bar = within(screen.getByRole('group', { name: shared.barLabel }));
+    expect(bar.getByText(shared.incompleteLabel)).toBeInTheDocument();
+    expect(bar.getByText(shared.draftStillSaves)).toBeInTheDocument();
+    // The Nominal counts once the value has its Keterangan too.
+    expect(figure(shared.provisionalTotalLabel)).toContain('0,00');
+    expect(bar.getByRole('button', { name: shared.saveAndSubmit })).not.toHaveClass(
+      'ant-btn-primary',
+    );
 
     await user.click(screen.getByRole('button', { name: shared.save }));
-
-    expect(field(text.descriptionLabel)).toHaveAccessibleDescription(text.descriptionRequired);
-    expect(field(text.amountLabel)).toHaveAccessibleDescription(text.amountRequired);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        customer_id: sinar.id,
+        invoice_date: '2026-03-10',
+        due_date: '2026-04-09',
+        amount: '12000000',
+      },
+    ]);
   });
 
   it('menampilkan penolakan server pada Nominal', async () => {

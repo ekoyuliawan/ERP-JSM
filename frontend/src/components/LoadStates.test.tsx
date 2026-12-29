@@ -28,6 +28,7 @@ const invoice = {
   total: '100000',
   awaiting_tax_invoice: false,
   returned: false,
+  provisional: false,
 };
 
 const filterOptions = http.get('/api/v1/sales-invoices/filter-options', ({ response }) =>

@@ -38,7 +38,7 @@ import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
 import { DocumentChecks, type DocumentReview, noReview } from './DocumentChecks';
 import { type DocumentFacts, DocumentSheet } from './DocumentSheet';
-import { DocumentStatusLabel } from './DocumentStatusLabel';
+import { DocumentStatusLabel, IncompleteLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
@@ -103,6 +103,8 @@ export interface Arrangement<Document> {
   useReview?: (current: Document) => DocumentReview;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
+  /** A Draf saved before it is complete: marked so, and Ajukan is not yet the step to take. */
+  incomplete?: (current: Document) => boolean;
   /** The strip of facts under its number, beside its party. */
   facts: (current: Document) => DocumentFacts;
   /**
@@ -355,9 +357,10 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     ...totals,
   ];
 
+  const incomplete = arrangement.incomplete?.(current) === true;
   const submitButton = actions.submittable && (
     <Button
-      type="primary"
+      type={incomplete ? 'default' : 'primary'}
       loading={submit.isPending}
       onClick={() => {
         start();
@@ -548,6 +551,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         standing={
           <>
             <DocumentStatusLabel status={current.status} />
+            {incomplete && <IncompleteLabel />}
             {arrangement.standing?.(current)}
           </>
         }
