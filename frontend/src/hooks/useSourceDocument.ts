@@ -43,6 +43,31 @@ export function useSourceDocument<Document>(document: SourceDocumentAdapter<Docu
   });
 }
 
+// Asked again on every visit: a mapping, an Account or a period may have changed since.
+export function useJournalPreview(
+  document: SourceDocumentAdapter<unknown>,
+  { id, version }: DocumentVersion,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: queryKeys[document.entity].preview(id, version),
+    queryFn: () => document.api.journalPreview(id),
+    enabled,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+export const queueQuery = (document: SourceDocumentAdapter<unknown>) => ({
+  queryKey: queryKeys[document.entity].queue,
+  queryFn: () => document.api.queue(),
+  retry: false as const,
+});
+
+export function useSubmittedQueue(document: SourceDocumentAdapter<unknown>, enabled: boolean) {
+  return useQuery({ ...queueQuery(document), enabled });
+}
+
 // A save or status change answers with the document as it now is, so its detail is written in
 // place rather than reloaded; reloading first would show a page that no longer fits it (such as
 // its edit form) before the caller moves on. Its lists reload. A failed change reloads

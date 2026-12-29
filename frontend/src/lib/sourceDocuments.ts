@@ -3,6 +3,7 @@ import { type LinkOptions, linkOptions } from '@tanstack/react-router';
 import type { DocumentStatus, Me, PendingDocument, Permission } from './api/client';
 import {
   type DocumentAt,
+  type QueueDateField,
   type SourceDocumentApi,
   type SourceDocumentPath,
   sourceDocumentApi,
@@ -30,6 +31,10 @@ export interface SourceDocumentAdapter<Document = DocumentAt<SourceDocumentPath>
   type: SourceDocumentType;
   /** Its Label UI (GLOSSARY), which every cycle message is built from. */
   label: string;
+  /** What a sentence about one of them calls it, e.g. "Lihat faktur". */
+  noun: string;
+  /** Which field of its list rows holds the date it is booked on. */
+  queueDate: QueueDateField;
   api: SourceDocumentApi<Document>;
   /** The queries its documents are cached under (lib/queryKeys). */
   entity: Entity;
@@ -51,12 +56,14 @@ function adapter<Base extends SourceDocumentPath>(
   path: Base,
   rest: Omit<SourceDocumentAdapter, 'api'>,
 ): SourceDocumentAdapter<DocumentAt<Base>> {
-  return { ...rest, api: sourceDocumentApi(path, rest.label) };
+  return { ...rest, api: sourceDocumentApi(path, rest.label, rest.queueDate) };
 }
 
 export const manualJournals = adapter('/api/v1/manual-journals', {
   type: 'MANUAL_JOURNAL',
   label: 'Jurnal Umum',
+  noun: 'jurnal',
+  queueDate: 'journal_date',
   entity: 'manualJournals',
   permissions: 'manual_journal',
   routes: {
@@ -83,6 +90,8 @@ export const manualJournals = adapter('/api/v1/manual-journals', {
 export const salesInvoices = adapter('/api/v1/sales-invoices', {
   type: 'SALES_INVOICE',
   label: 'Faktur Penjualan',
+  noun: 'faktur',
+  queueDate: 'invoice_date',
   entity: 'salesInvoices',
   permissions: 'sales_invoice',
   routes: {
@@ -103,6 +112,8 @@ export const salesInvoices = adapter('/api/v1/sales-invoices', {
 export const customerDeposits = adapter('/api/v1/customer-deposits', {
   type: 'CUSTOMER_DEPOSIT',
   label: 'Uang Muka Pelanggan',
+  noun: 'uang muka',
+  queueDate: 'invoice_date',
   entity: 'customerDeposits',
   permissions: 'customer_deposit',
   routes: {
@@ -126,6 +137,8 @@ export const customerDeposits = adapter('/api/v1/customer-deposits', {
 export const apBills = adapter('/api/v1/ap-bills', {
   type: 'AP_BILL',
   label: 'Tagihan Vendor',
+  noun: 'tagihan',
+  queueDate: 'posting_date',
   entity: 'apBills',
   permissions: 'ap_bill',
   // Posting or voiding one changes what is left of the Uang Muka Vendor it deducts.
@@ -146,6 +159,8 @@ export const apBills = adapter('/api/v1/ap-bills', {
 export const vendorDeposits = adapter('/api/v1/vendor-deposits', {
   type: 'VENDOR_DEPOSIT',
   label: 'Uang Muka Vendor',
+  noun: 'uang muka',
+  queueDate: 'posting_date',
   entity: 'vendorDeposits',
   permissions: 'vendor_deposit',
   routes: {
@@ -169,6 +184,8 @@ export const vendorDeposits = adapter('/api/v1/vendor-deposits', {
 export const vendorPayments = adapter('/api/v1/vendor-payments', {
   type: 'VENDOR_PAYMENT',
   label: 'Pembayaran Vendor',
+  noun: 'pembayaran',
+  queueDate: 'document_date',
   entity: 'vendorPayments',
   permissions: 'vendor_payment',
   settles: ['apBills', 'vendorDeposits', 'openingPayables'],
@@ -196,6 +213,8 @@ export const vendorPayments = adapter('/api/v1/vendor-payments', {
 export const openingPayables = adapter('/api/v1/opening-payables', {
   type: 'OPENING_PAYABLE',
   label: 'Saldo Awal Utang',
+  noun: 'saldo awal',
+  queueDate: 'document_date',
   entity: 'openingPayables',
   permissions: 'opening_payable',
   routes: {
@@ -222,6 +241,8 @@ export const openingPayables = adapter('/api/v1/opening-payables', {
 export const openingReceivables = adapter('/api/v1/opening-receivables', {
   type: 'OPENING_RECEIVABLE',
   label: 'Saldo Awal Piutang',
+  noun: 'saldo awal',
+  queueDate: 'document_date',
   entity: 'openingReceivables',
   permissions: 'opening_receivable',
   routes: {
@@ -248,6 +269,8 @@ export const openingReceivables = adapter('/api/v1/opening-receivables', {
 export const cashDisbursements = adapter('/api/v1/cash-disbursements', {
   type: 'CASH_DISBURSEMENT',
   label: 'Kas Keluar',
+  noun: 'kas keluar',
+  queueDate: 'document_date',
   entity: 'cashDisbursements',
   permissions: 'cash_disbursement',
   routes: {
@@ -274,6 +297,8 @@ export const cashDisbursements = adapter('/api/v1/cash-disbursements', {
 export const cashReceipts = adapter('/api/v1/cash-receipts', {
   type: 'CASH_RECEIPT',
   label: 'Kas Masuk',
+  noun: 'kas masuk',
+  queueDate: 'document_date',
   entity: 'cashReceipts',
   permissions: 'cash_receipt',
   routes: {
@@ -297,6 +322,8 @@ export const cashReceipts = adapter('/api/v1/cash-receipts', {
 export const cashTransfers = adapter('/api/v1/cash-transfers', {
   type: 'CASH_TRANSFER',
   label: 'Transfer Kas/Bank',
+  noun: 'transfer',
+  queueDate: 'document_date',
   entity: 'cashTransfers',
   permissions: 'cash_transfer',
   routes: {
@@ -320,6 +347,8 @@ export const cashTransfers = adapter('/api/v1/cash-transfers', {
 export const customerPayments = adapter('/api/v1/customer-payments', {
   type: 'CUSTOMER_PAYMENT',
   label: 'Penerimaan Pelanggan',
+  noun: 'penerimaan',
+  queueDate: 'document_date',
   entity: 'customerPayments',
   permissions: 'customer_payment',
   settles: ['salesInvoices', 'customerDeposits', 'openingReceivables'],
@@ -347,6 +376,8 @@ export const customerPayments = adapter('/api/v1/customer-payments', {
 export const creditNotes = adapter('/api/v1/credit-notes', {
   type: 'CREDIT_NOTE',
   label: 'Nota Kredit',
+  noun: 'nota kredit',
+  queueDate: 'document_date',
   entity: 'creditNotes',
   permissions: 'credit_note',
   // Posting or voiding one changes what its Faktur Penjualan still owes.
@@ -369,6 +400,8 @@ export const creditNotes = adapter('/api/v1/credit-notes', {
 export const customerRefunds = adapter('/api/v1/customer-refunds', {
   type: 'CUSTOMER_REFUND',
   label: 'Pengembalian Dana Pelanggan',
+  noun: 'pengembalian dana',
+  queueDate: 'document_date',
   entity: 'customerRefunds',
   permissions: 'customer_refund',
   routes: {

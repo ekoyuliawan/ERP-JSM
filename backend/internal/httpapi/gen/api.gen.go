@@ -4212,6 +4212,12 @@ type JournalEntryLine struct {
 	Side         JournalSide `json:"side"`
 }
 
+// JournalPreview Entri Jurnal yang akan ditulis Posting sebuah Source Document: belum ada nomor, penulis, atau waktu.
+type JournalPreview struct {
+	EntryDate openapi_types.Date `json:"entry_date"`
+	Lines     []JournalEntryLine `json:"lines"`
+}
+
 // JournalSide defines model for JournalSide.
 type JournalSide string
 
@@ -8480,6 +8486,9 @@ type ServerInterface interface {
 	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/ap-bills/{apBillId})
 	UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
+	// PreviewAPBillJournal Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
+	// (GET /api/v1/ap-bills/{apBillId}/journal-preview)
+	PreviewAPBillJournal(w http.ResponseWriter, r *http.Request, apBillId APBillId)
 	// PostAPBill Memposting Tagihan Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/ap-bills/{apBillId}/post)
 	PostAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId)
@@ -8555,6 +8564,9 @@ type ServerInterface interface {
 	// UpdateCashDisbursement Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-disbursements/{cashDisbursementId})
 	UpdateCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
+	// PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
+	// (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
+	PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
 	// PostCashDisbursement Memposting Kas Keluar SUBMITTED
 	// (POST /api/v1/cash-disbursements/{cashDisbursementId}/post)
 	PostCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId)
@@ -8588,6 +8600,9 @@ type ServerInterface interface {
 	// UpdateCashReceipt Mengganti header dan seluruh baris Kas Masuk DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-receipts/{cashReceiptId})
 	UpdateCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
+	// PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
+	// (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
+	PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
 	// PostCashReceipt Memposting Kas Masuk SUBMITTED
 	// (POST /api/v1/cash-receipts/{cashReceiptId}/post)
 	PostCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId)
@@ -8621,6 +8636,9 @@ type ServerInterface interface {
 	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-transfers/{cashTransferId})
 	UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
+	// PreviewCashTransferJournal Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
+	// (GET /api/v1/cash-transfers/{cashTransferId}/journal-preview)
+	PreviewCashTransferJournal(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
 	// PostCashTransfer Memposting Transfer Kas/Bank SUBMITTED
 	// (POST /api/v1/cash-transfers/{cashTransferId}/post)
 	PostCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId)
@@ -8681,6 +8699,9 @@ type ServerInterface interface {
 	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
 	// (PUT /api/v1/credit-notes/{creditNoteId})
 	UpdateCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
+	// PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
+	// (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
+	PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
 	// PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
 	// (POST /api/v1/credit-notes/{creditNoteId}/post)
 	PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId)
@@ -8714,6 +8735,9 @@ type ServerInterface interface {
 	// UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-deposits/{customerDepositId})
 	UpdateCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
+	// PreviewCustomerDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
+	// (GET /api/v1/customer-deposits/{customerDepositId}/journal-preview)
+	PreviewCustomerDepositJournal(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
 	// PostCustomerDeposit Memposting Uang Muka Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-deposits/{customerDepositId}/post)
 	PostCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId)
@@ -8753,6 +8777,9 @@ type ServerInterface interface {
 	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-payments/{customerPaymentId})
 	UpdateCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
+	// PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
+	// (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
+	PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
 	// PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-payments/{customerPaymentId}/post)
 	PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId)
@@ -8786,6 +8813,9 @@ type ServerInterface interface {
 	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-refunds/{customerRefundId})
 	UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
+	// PreviewCustomerRefundJournal Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
+	// (GET /api/v1/customer-refunds/{customerRefundId}/journal-preview)
+	PreviewCustomerRefundJournal(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
 	// PostCustomerRefund Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-refunds/{customerRefundId}/post)
 	PostCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId)
@@ -8879,6 +8909,9 @@ type ServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
+	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
+	PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 	// (POST /api/v1/manual-journals/{manualJournalId}/post)
 	PostManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
@@ -8915,6 +8948,9 @@ type ServerInterface interface {
 	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-payables/{openingPayableId})
 	UpdateOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
+	// PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
+	// (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
+	PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
 	// PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
 	// (POST /api/v1/opening-payables/{openingPayableId}/post)
 	PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId)
@@ -8945,6 +8981,9 @@ type ServerInterface interface {
 	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-receivables/{openingReceivableId})
 	UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
+	// PreviewOpeningReceivableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
+	// (GET /api/v1/opening-receivables/{openingReceivableId}/journal-preview)
+	PreviewOpeningReceivableJournal(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
 	// PostOpeningReceivable Memposting Saldo Awal Piutang SUBMITTED ke buku besar
 	// (POST /api/v1/opening-receivables/{openingReceivableId}/post)
 	PostOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId)
@@ -9068,6 +9107,9 @@ type ServerInterface interface {
 	// UpdateSalesInvoice Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/sales-invoices/{salesInvoiceId})
 	UpdateSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
+	// PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
+	// (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
+	PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
 	// PostSalesInvoice Memposting Faktur Penjualan SUBMITTED ke buku besar
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/post)
 	PostSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
@@ -9128,6 +9170,9 @@ type ServerInterface interface {
 	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
 	UpdateVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
+	// PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
+	// (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
+	PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
 	// PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
 	PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId)
@@ -9167,6 +9212,9 @@ type ServerInterface interface {
 	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
 	UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
+	// PreviewVendorPaymentJournal Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
+	// (GET /api/v1/vendor-payments/{vendorPaymentId}/journal-preview)
+	PreviewVendorPaymentJournal(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
 	// PostVendorPayment Memposting Pembayaran Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/vendor-payments/{vendorPaymentId}/post)
 	PostVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId)
@@ -9301,6 +9349,12 @@ func (_ Unimplemented) GetAPBill(w http.ResponseWriter, r *http.Request, apBillI
 // UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 // (PUT /api/v1/ap-bills/{apBillId})
 func (_ Unimplemented) UpdateAPBill(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewAPBillJournal Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
+// (GET /api/v1/ap-bills/{apBillId}/journal-preview)
+func (_ Unimplemented) PreviewAPBillJournal(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9454,6 +9508,12 @@ func (_ Unimplemented) UpdateCashDisbursement(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
+// (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
+func (_ Unimplemented) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostCashDisbursement Memposting Kas Keluar SUBMITTED
 // (POST /api/v1/cash-disbursements/{cashDisbursementId}/post)
 func (_ Unimplemented) PostCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
@@ -9520,6 +9580,12 @@ func (_ Unimplemented) UpdateCashReceipt(w http.ResponseWriter, r *http.Request,
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
+// (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
+func (_ Unimplemented) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostCashReceipt Memposting Kas Masuk SUBMITTED
 // (POST /api/v1/cash-receipts/{cashReceiptId}/post)
 func (_ Unimplemented) PostCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
@@ -9583,6 +9649,12 @@ func (_ Unimplemented) GetCashTransfer(w http.ResponseWriter, r *http.Request, c
 // UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 // (PUT /api/v1/cash-transfers/{cashTransferId})
 func (_ Unimplemented) UpdateCashTransfer(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewCashTransferJournal Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
+// (GET /api/v1/cash-transfers/{cashTransferId}/journal-preview)
+func (_ Unimplemented) PreviewCashTransferJournal(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9706,6 +9778,12 @@ func (_ Unimplemented) UpdateCreditNote(w http.ResponseWriter, r *http.Request, 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
+// (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
+func (_ Unimplemented) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
 // (POST /api/v1/credit-notes/{creditNoteId}/post)
 func (_ Unimplemented) PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
@@ -9769,6 +9847,12 @@ func (_ Unimplemented) GetCustomerDeposit(w http.ResponseWriter, r *http.Request
 // UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 // (PUT /api/v1/customer-deposits/{customerDepositId})
 func (_ Unimplemented) UpdateCustomerDeposit(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewCustomerDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
+// (GET /api/v1/customer-deposits/{customerDepositId}/journal-preview)
+func (_ Unimplemented) PreviewCustomerDepositJournal(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9850,6 +9934,12 @@ func (_ Unimplemented) UpdateCustomerPayment(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
+// (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
+func (_ Unimplemented) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
 // (POST /api/v1/customer-payments/{customerPaymentId}/post)
 func (_ Unimplemented) PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
@@ -9913,6 +10003,12 @@ func (_ Unimplemented) GetCustomerRefund(w http.ResponseWriter, r *http.Request,
 // UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 // (PUT /api/v1/customer-refunds/{customerRefundId})
 func (_ Unimplemented) UpdateCustomerRefund(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewCustomerRefundJournal Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
+// (GET /api/v1/customer-refunds/{customerRefundId}/journal-preview)
+func (_ Unimplemented) PreviewCustomerRefundJournal(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10102,6 +10198,12 @@ func (_ Unimplemented) UpdateManualJournal(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
+func (_ Unimplemented) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 // (POST /api/v1/manual-journals/{manualJournalId}/post)
 func (_ Unimplemented) PostManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
@@ -10174,6 +10276,12 @@ func (_ Unimplemented) UpdateOpeningPayable(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
+// (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
+func (_ Unimplemented) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
 // (POST /api/v1/opening-payables/{openingPayableId}/post)
 func (_ Unimplemented) PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
@@ -10231,6 +10339,12 @@ func (_ Unimplemented) GetOpeningReceivable(w http.ResponseWriter, r *http.Reque
 // UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 // (PUT /api/v1/opening-receivables/{openingReceivableId})
 func (_ Unimplemented) UpdateOpeningReceivable(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewOpeningReceivableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
+// (GET /api/v1/opening-receivables/{openingReceivableId}/journal-preview)
+func (_ Unimplemented) PreviewOpeningReceivableJournal(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10480,6 +10594,12 @@ func (_ Unimplemented) UpdateSalesInvoice(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
+// (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
+func (_ Unimplemented) PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostSalesInvoice Memposting Faktur Penjualan SUBMITTED ke buku besar
 // (POST /api/v1/sales-invoices/{salesInvoiceId}/post)
 func (_ Unimplemented) PostSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
@@ -10600,6 +10720,12 @@ func (_ Unimplemented) UpdateVendorDeposit(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
+// (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
+func (_ Unimplemented) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
 // (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
 func (_ Unimplemented) PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
@@ -10675,6 +10801,12 @@ func (_ Unimplemented) GetVendorPayment(w http.ResponseWriter, r *http.Request, 
 // UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 // (PUT /api/v1/vendor-payments/{vendorPaymentId})
 func (_ Unimplemented) UpdateVendorPayment(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// PreviewVendorPaymentJournal Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
+// (GET /api/v1/vendor-payments/{vendorPaymentId}/journal-preview)
+func (_ Unimplemented) PreviewVendorPaymentJournal(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11257,6 +11389,32 @@ func (siw *ServerInterfaceWrapper) UpdateAPBill(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateAPBill(w, r, apBillId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewAPBillJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewAPBillJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "apBillId" -------------
+	var apBillId APBillId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "apBillId", chi.URLParam(r, "apBillId"), &apBillId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "apBillId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewAPBillJournal(w, r, apBillId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12001,6 +12159,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashDisbursement(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewCashDisbursementJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashDisbursementId" -------------
+	var cashDisbursementId CashDisbursementId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashDisbursementId", chi.URLParam(r, "cashDisbursementId"), &cashDisbursementId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashDisbursementId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCashDisbursementJournal(w, r, cashDisbursementId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostCashDisbursement operation middleware
 func (siw *ServerInterfaceWrapper) PostCashDisbursement(w http.ResponseWriter, r *http.Request) {
 
@@ -12378,6 +12562,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashReceipt(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewCashReceiptJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashReceiptId" -------------
+	var cashReceiptId CashReceiptId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashReceiptId", chi.URLParam(r, "cashReceiptId"), &cashReceiptId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashReceiptId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCashReceiptJournal(w, r, cashReceiptId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostCashReceipt operation middleware
 func (siw *ServerInterfaceWrapper) PostCashReceipt(w http.ResponseWriter, r *http.Request) {
 
@@ -12746,6 +12956,32 @@ func (siw *ServerInterfaceWrapper) UpdateCashTransfer(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCashTransfer(w, r, cashTransferId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCashTransferJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCashTransferJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "cashTransferId" -------------
+	var cashTransferId CashTransferId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "cashTransferId", chi.URLParam(r, "cashTransferId"), &cashTransferId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cashTransferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCashTransferJournal(w, r, cashTransferId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13334,6 +13570,32 @@ func (siw *ServerInterfaceWrapper) UpdateCreditNote(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewCreditNoteJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "creditNoteId" -------------
+	var creditNoteId CreditNoteId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "creditNoteId", chi.URLParam(r, "creditNoteId"), &creditNoteId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "creditNoteId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCreditNoteJournal(w, r, creditNoteId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostCreditNote operation middleware
 func (siw *ServerInterfaceWrapper) PostCreditNote(w http.ResponseWriter, r *http.Request) {
 
@@ -13754,6 +14016,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerDeposit(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCustomerDeposit(w, r, customerDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCustomerDepositJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCustomerDepositJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerDepositId" -------------
+	var customerDepositId CustomerDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerDepositId", chi.URLParam(r, "customerDepositId"), &customerDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCustomerDepositJournal(w, r, customerDepositId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14225,6 +14513,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerPayment(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewCustomerPaymentJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerPaymentId" -------------
+	var customerPaymentId CustomerPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerPaymentId", chi.URLParam(r, "customerPaymentId"), &customerPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCustomerPaymentJournal(w, r, customerPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostCustomerPayment operation middleware
 func (siw *ServerInterfaceWrapper) PostCustomerPayment(w http.ResponseWriter, r *http.Request) {
 
@@ -14606,6 +14920,32 @@ func (siw *ServerInterfaceWrapper) UpdateCustomerRefund(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateCustomerRefund(w, r, customerRefundId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewCustomerRefundJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewCustomerRefundJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "customerRefundId" -------------
+	var customerRefundId CustomerRefundId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "customerRefundId", chi.URLParam(r, "customerRefundId"), &customerRefundId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customerRefundId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewCustomerRefundJournal(w, r, customerRefundId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15686,6 +16026,32 @@ func (siw *ServerInterfaceWrapper) UpdateManualJournal(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewManualJournalJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "manualJournalId" -------------
+	var manualJournalId ManualJournalId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "manualJournalId", chi.URLParam(r, "manualJournalId"), &manualJournalId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "manualJournalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewManualJournalJournal(w, r, manualJournalId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostManualJournal operation middleware
 func (siw *ServerInterfaceWrapper) PostManualJournal(w http.ResponseWriter, r *http.Request) {
 
@@ -16064,6 +16430,32 @@ func (siw *ServerInterfaceWrapper) UpdateOpeningPayable(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewOpeningPayableJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingPayableId" -------------
+	var openingPayableId OpeningPayableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingPayableId", chi.URLParam(r, "openingPayableId"), &openingPayableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingPayableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewOpeningPayableJournal(w, r, openingPayableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostOpeningPayable operation middleware
 func (siw *ServerInterfaceWrapper) PostOpeningPayable(w http.ResponseWriter, r *http.Request) {
 
@@ -16405,6 +16797,32 @@ func (siw *ServerInterfaceWrapper) UpdateOpeningReceivable(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateOpeningReceivable(w, r, openingReceivableId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewOpeningReceivableJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewOpeningReceivableJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "openingReceivableId" -------------
+	var openingReceivableId OpeningReceivableId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "openingReceivableId", chi.URLParam(r, "openingReceivableId"), &openingReceivableId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "openingReceivableId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewOpeningReceivableJournal(w, r, openingReceivableId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18090,6 +18508,32 @@ func (siw *ServerInterfaceWrapper) UpdateSalesInvoice(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewSalesInvoiceJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "salesInvoiceId" -------------
+	var salesInvoiceId SalesInvoiceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "salesInvoiceId", chi.URLParam(r, "salesInvoiceId"), &salesInvoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "salesInvoiceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewSalesInvoiceJournal(w, r, salesInvoiceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostSalesInvoice operation middleware
 func (siw *ServerInterfaceWrapper) PostSalesInvoice(w http.ResponseWriter, r *http.Request) {
 
@@ -18815,6 +19259,32 @@ func (siw *ServerInterfaceWrapper) UpdateVendorDeposit(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// PreviewVendorDepositJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorDepositId" -------------
+	var vendorDepositId VendorDepositId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorDepositId", chi.URLParam(r, "vendorDepositId"), &vendorDepositId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorDepositId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewVendorDepositJournal(w, r, vendorDepositId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // PostVendorDeposit operation middleware
 func (siw *ServerInterfaceWrapper) PostVendorDeposit(w http.ResponseWriter, r *http.Request) {
 
@@ -19268,6 +19738,32 @@ func (siw *ServerInterfaceWrapper) UpdateVendorPayment(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateVendorPayment(w, r, vendorPaymentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewVendorPaymentJournal operation middleware
+func (siw *ServerInterfaceWrapper) PreviewVendorPaymentJournal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "vendorPaymentId" -------------
+	var vendorPaymentId VendorPaymentId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "vendorPaymentId", chi.URLParam(r, "vendorPaymentId"), &vendorPaymentId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendorPaymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewVendorPaymentJournal(w, r, vendorPaymentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20176,6 +20672,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/post", wrapper.PostCustomerDeposit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/journal-preview", wrapper.PreviewCustomerDepositJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-deposits/{customerDepositId}/void", wrapper.VoidCustomerDeposit)
 	})
 	r.Group(func(r chi.Router) {
@@ -20210,6 +20709,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/post", wrapper.PostSalesInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/journal-preview", wrapper.PreviewSalesInvoiceJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/void", wrapper.VoidSalesInvoice)
@@ -20251,6 +20753,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/post", wrapper.PostAPBill)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/{apBillId}/journal-preview", wrapper.PreviewAPBillJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/ap-bills/{apBillId}/void", wrapper.VoidAPBill)
 	})
 	r.Group(func(r chi.Router) {
@@ -20287,6 +20792,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/post", wrapper.PostVendorDeposit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/journal-preview", wrapper.PreviewVendorDepositJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/vendor-deposits/{vendorDepositId}/void", wrapper.VoidVendorDeposit)
 	})
 	r.Group(func(r chi.Router) {
@@ -20320,6 +20828,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/post", wrapper.PostOpeningReceivable)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/journal-preview", wrapper.PreviewOpeningReceivableJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-receivables/{openingReceivableId}/void", wrapper.VoidOpeningReceivable)
 	})
 	r.Group(func(r chi.Router) {
@@ -20348,6 +20859,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/post", wrapper.PostOpeningPayable)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/journal-preview", wrapper.PreviewOpeningPayableJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/opening-payables/{openingPayableId}/void", wrapper.VoidOpeningPayable)
@@ -20386,6 +20900,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/post", wrapper.PostCustomerPayment)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/journal-preview", wrapper.PreviewCustomerPaymentJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments/{customerPaymentId}/void", wrapper.VoidCustomerPayment)
 	})
 	r.Group(func(r chi.Router) {
@@ -20422,6 +20939,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/post", wrapper.PostVendorPayment)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/journal-preview", wrapper.PreviewVendorPaymentJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/vendor-payments/{vendorPaymentId}/void", wrapper.VoidVendorPayment)
 	})
 	r.Group(func(r chi.Router) {
@@ -20453,6 +20973,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/post", wrapper.PostCustomerRefund)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/journal-preview", wrapper.PreviewCustomerRefundJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-refunds/{customerRefundId}/void", wrapper.VoidCustomerRefund)
@@ -20489,6 +21012,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/post", wrapper.PostCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/journal-preview", wrapper.PreviewCreditNoteJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes/{creditNoteId}/void", wrapper.VoidCreditNote)
@@ -20557,6 +21083,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/post", wrapper.PostCashDisbursement)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/journal-preview", wrapper.PreviewCashDisbursementJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-disbursements/{cashDisbursementId}/void", wrapper.VoidCashDisbursement)
 	})
 	r.Group(func(r chi.Router) {
@@ -20590,6 +21119,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/post", wrapper.PostCashReceipt)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/journal-preview", wrapper.PreviewCashReceiptJournal)
+	})
+	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-receipts/{cashReceiptId}/void", wrapper.VoidCashReceipt)
 	})
 	r.Group(func(r chi.Router) {
@@ -20621,6 +21153,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/post", wrapper.PostCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/journal-preview", wrapper.PreviewCashTransferJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-transfers/{cashTransferId}/void", wrapper.VoidCashTransfer)
@@ -20666,6 +21201,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/post", wrapper.PostManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/journal-preview", wrapper.PreviewManualJournalJournal)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals/{manualJournalId}/void", wrapper.VoidManualJournal)
@@ -21828,6 +22366,124 @@ func (response UpdateAPBill422ApplicationProblemPlusJSONResponse) VisitUpdateAPB
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournalRequestObject struct {
+	ApBillId APBillId `json:"apBillId"`
+}
+
+type PreviewAPBillJournalResponseObject interface {
+	VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewAPBillJournal200JSONResponse JournalPreview
+
+func (response PreviewAPBillJournal200JSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal400ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal401ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal403ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal404ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal409ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewAPBillJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewAPBillJournal422ApplicationProblemPlusJSONResponse) VisitPreviewAPBillJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -24100,6 +24756,124 @@ func (response UpdateCashDisbursement422ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type PreviewCashDisbursementJournalRequestObject struct {
+	CashDisbursementId CashDisbursementId `json:"cashDisbursementId"`
+}
+
+type PreviewCashDisbursementJournalResponseObject interface {
+	VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCashDisbursementJournal200JSONResponse JournalPreview
+
+func (response PreviewCashDisbursementJournal200JSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashDisbursementJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashDisbursementJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCashDisbursementJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostCashDisbursementRequestObject struct {
 	CashDisbursementId CashDisbursementId `json:"cashDisbursementId"`
 	Body               *PostCashDisbursementJSONRequestBody
@@ -25172,6 +25946,124 @@ func (response UpdateCashReceipt422ApplicationProblemPlusJSONResponse) VisitUpda
 	return err
 }
 
+type PreviewCashReceiptJournalRequestObject struct {
+	CashReceiptId CashReceiptId `json:"cashReceiptId"`
+}
+
+type PreviewCashReceiptJournalResponseObject interface {
+	VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCashReceiptJournal200JSONResponse JournalPreview
+
+func (response PreviewCashReceiptJournal200JSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashReceiptJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashReceiptJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCashReceiptJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostCashReceiptRequestObject struct {
 	CashReceiptId CashReceiptId `json:"cashReceiptId"`
 	Body          *PostCashReceiptJSONRequestBody
@@ -26236,6 +27128,124 @@ func (response UpdateCashTransfer422ApplicationProblemPlusJSONResponse) VisitUpd
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournalRequestObject struct {
+	CashTransferId CashTransferId `json:"cashTransferId"`
+}
+
+type PreviewCashTransferJournalResponseObject interface {
+	VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCashTransferJournal200JSONResponse JournalPreview
+
+func (response PreviewCashTransferJournal200JSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCashTransferJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCashTransferJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCashTransferJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -28058,6 +29068,124 @@ func (response UpdateCreditNote422ApplicationProblemPlusJSONResponse) VisitUpdat
 	return err
 }
 
+type PreviewCreditNoteJournalRequestObject struct {
+	CreditNoteId CreditNoteId `json:"creditNoteId"`
+}
+
+type PreviewCreditNoteJournalResponseObject interface {
+	VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCreditNoteJournal200JSONResponse JournalPreview
+
+func (response PreviewCreditNoteJournal200JSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCreditNoteJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCreditNoteJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCreditNoteJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostCreditNoteRequestObject struct {
 	CreditNoteId CreditNoteId `json:"creditNoteId"`
 	Body         *PostCreditNoteJSONRequestBody
@@ -29106,6 +30234,124 @@ func (response UpdateCustomerDeposit422ApplicationProblemPlusJSONResponse) Visit
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournalRequestObject struct {
+	CustomerDepositId CustomerDepositId `json:"customerDepositId"`
+}
+
+type PreviewCustomerDepositJournalResponseObject interface {
+	VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCustomerDepositJournal200JSONResponse JournalPreview
+
+func (response PreviewCustomerDepositJournal200JSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerDepositJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerDepositJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCustomerDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -30375,6 +31621,124 @@ func (response UpdateCustomerPayment422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type PreviewCustomerPaymentJournalRequestObject struct {
+	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
+}
+
+type PreviewCustomerPaymentJournalResponseObject interface {
+	VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCustomerPaymentJournal200JSONResponse JournalPreview
+
+func (response PreviewCustomerPaymentJournal200JSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerPaymentJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerPaymentJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCustomerPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostCustomerPaymentRequestObject struct {
 	CustomerPaymentId CustomerPaymentId `json:"customerPaymentId"`
 	Body              *PostCustomerPaymentJSONRequestBody
@@ -31439,6 +32803,124 @@ func (response UpdateCustomerRefund422ApplicationProblemPlusJSONResponse) VisitU
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournalRequestObject struct {
+	CustomerRefundId CustomerRefundId `json:"customerRefundId"`
+}
+
+type PreviewCustomerRefundJournalResponseObject interface {
+	VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewCustomerRefundJournal200JSONResponse JournalPreview
+
+func (response PreviewCustomerRefundJournal200JSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal400ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal401ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal403ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal404ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal409ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewCustomerRefundJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewCustomerRefundJournal422ApplicationProblemPlusJSONResponse) VisitPreviewCustomerRefundJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -34340,6 +35822,124 @@ func (response UpdateManualJournal422ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type PreviewManualJournalJournalRequestObject struct {
+	ManualJournalId ManualJournalId `json:"manualJournalId"`
+}
+
+type PreviewManualJournalJournalResponseObject interface {
+	VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewManualJournalJournal200JSONResponse JournalPreview
+
+func (response PreviewManualJournalJournal200JSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal400ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal401ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal403ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal404ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal409ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewManualJournalJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewManualJournalJournal422ApplicationProblemPlusJSONResponse) VisitPreviewManualJournalJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostManualJournalRequestObject struct {
 	ManualJournalId ManualJournalId `json:"manualJournalId"`
 	Body            *PostManualJournalJSONRequestBody
@@ -35458,6 +37058,124 @@ func (response UpdateOpeningPayable422ApplicationProblemPlusJSONResponse) VisitU
 	return err
 }
 
+type PreviewOpeningPayableJournalRequestObject struct {
+	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
+}
+
+type PreviewOpeningPayableJournalResponseObject interface {
+	VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewOpeningPayableJournal200JSONResponse JournalPreview
+
+func (response PreviewOpeningPayableJournal200JSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal400ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal401ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal403ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal404ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal409ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningPayableJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningPayableJournal422ApplicationProblemPlusJSONResponse) VisitPreviewOpeningPayableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostOpeningPayableRequestObject struct {
 	OpeningPayableId OpeningPayableId `json:"openingPayableId"`
 	Body             *PostOpeningPayableJSONRequestBody
@@ -36469,6 +38187,124 @@ func (response UpdateOpeningReceivable422ApplicationProblemPlusJSONResponse) Vis
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournalRequestObject struct {
+	OpeningReceivableId OpeningReceivableId `json:"openingReceivableId"`
+}
+
+type PreviewOpeningReceivableJournalResponseObject interface {
+	VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewOpeningReceivableJournal200JSONResponse JournalPreview
+
+func (response PreviewOpeningReceivableJournal200JSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal400ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal401ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal403ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal404ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal409ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewOpeningReceivableJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewOpeningReceivableJournal422ApplicationProblemPlusJSONResponse) VisitPreviewOpeningReceivableJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -40255,6 +42091,124 @@ func (response UpdateSalesInvoice422ApplicationProblemPlusJSONResponse) VisitUpd
 	return err
 }
 
+type PreviewSalesInvoiceJournalRequestObject struct {
+	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
+}
+
+type PreviewSalesInvoiceJournalResponseObject interface {
+	VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewSalesInvoiceJournal200JSONResponse JournalPreview
+
+func (response PreviewSalesInvoiceJournal200JSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal400ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal401ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal403ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal404ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal409ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewSalesInvoiceJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewSalesInvoiceJournal422ApplicationProblemPlusJSONResponse) VisitPreviewSalesInvoiceJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostSalesInvoiceRequestObject struct {
 	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
 	Body           *PostSalesInvoiceJSONRequestBody
@@ -42259,6 +44213,124 @@ func (response UpdateVendorDeposit422ApplicationProblemPlusJSONResponse) VisitUp
 	return err
 }
 
+type PreviewVendorDepositJournalRequestObject struct {
+	VendorDepositId VendorDepositId `json:"vendorDepositId"`
+}
+
+type PreviewVendorDepositJournalResponseObject interface {
+	VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewVendorDepositJournal200JSONResponse JournalPreview
+
+func (response PreviewVendorDepositJournal200JSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal400ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal401ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal403ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal404ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal409ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorDepositJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorDepositJournal422ApplicationProblemPlusJSONResponse) VisitPreviewVendorDepositJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PostVendorDepositRequestObject struct {
 	VendorDepositId VendorDepositId `json:"vendorDepositId"`
 	Body            *PostVendorDepositJSONRequestBody
@@ -43512,6 +45584,124 @@ func (response UpdateVendorPayment422ApplicationProblemPlusJSONResponse) VisitUp
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournalRequestObject struct {
+	VendorPaymentId VendorPaymentId `json:"vendorPaymentId"`
+}
+
+type PreviewVendorPaymentJournalResponseObject interface {
+	VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error
+}
+
+type PreviewVendorPaymentJournal200JSONResponse JournalPreview
+
+func (response PreviewVendorPaymentJournal200JSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal400ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal401ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal403ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal404ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal409ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PreviewVendorPaymentJournal422ApplicationProblemPlusJSONResponse struct {
+	PostingRejectedApplicationProblemPlusJSONResponse
+}
+
+func (response PreviewVendorPaymentJournal422ApplicationProblemPlusJSONResponse) VisitPreviewVendorPaymentJournalResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -45145,6 +47335,9 @@ type StrictServerInterface interface {
 	// UpdateAPBill Mengganti header dan seluruh baris Tagihan Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/ap-bills/{apBillId})
 	UpdateAPBill(ctx context.Context, request UpdateAPBillRequestObject) (UpdateAPBillResponseObject, error)
+	// PreviewAPBillJournal Entri Jurnal yang akan ditulis Posting Tagihan Vendor SUBMITTED
+	// (GET /api/v1/ap-bills/{apBillId}/journal-preview)
+	PreviewAPBillJournal(ctx context.Context, request PreviewAPBillJournalRequestObject) (PreviewAPBillJournalResponseObject, error)
 	// PostAPBill Memposting Tagihan Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/ap-bills/{apBillId}/post)
 	PostAPBill(ctx context.Context, request PostAPBillRequestObject) (PostAPBillResponseObject, error)
@@ -45220,6 +47413,9 @@ type StrictServerInterface interface {
 	// UpdateCashDisbursement Mengganti header dan seluruh baris Kas Keluar DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-disbursements/{cashDisbursementId})
 	UpdateCashDisbursement(ctx context.Context, request UpdateCashDisbursementRequestObject) (UpdateCashDisbursementResponseObject, error)
+	// PreviewCashDisbursementJournal Entri Jurnal yang akan ditulis Posting Kas Keluar SUBMITTED
+	// (GET /api/v1/cash-disbursements/{cashDisbursementId}/journal-preview)
+	PreviewCashDisbursementJournal(ctx context.Context, request PreviewCashDisbursementJournalRequestObject) (PreviewCashDisbursementJournalResponseObject, error)
 	// PostCashDisbursement Memposting Kas Keluar SUBMITTED
 	// (POST /api/v1/cash-disbursements/{cashDisbursementId}/post)
 	PostCashDisbursement(ctx context.Context, request PostCashDisbursementRequestObject) (PostCashDisbursementResponseObject, error)
@@ -45253,6 +47449,9 @@ type StrictServerInterface interface {
 	// UpdateCashReceipt Mengganti header dan seluruh baris Kas Masuk DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-receipts/{cashReceiptId})
 	UpdateCashReceipt(ctx context.Context, request UpdateCashReceiptRequestObject) (UpdateCashReceiptResponseObject, error)
+	// PreviewCashReceiptJournal Entri Jurnal yang akan ditulis Posting Kas Masuk SUBMITTED
+	// (GET /api/v1/cash-receipts/{cashReceiptId}/journal-preview)
+	PreviewCashReceiptJournal(ctx context.Context, request PreviewCashReceiptJournalRequestObject) (PreviewCashReceiptJournalResponseObject, error)
 	// PostCashReceipt Memposting Kas Masuk SUBMITTED
 	// (POST /api/v1/cash-receipts/{cashReceiptId}/post)
 	PostCashReceipt(ctx context.Context, request PostCashReceiptRequestObject) (PostCashReceiptResponseObject, error)
@@ -45286,6 +47485,9 @@ type StrictServerInterface interface {
 	// UpdateCashTransfer Mengganti isi Transfer Kas/Bank DRAFT, dengan optimistic locking
 	// (PUT /api/v1/cash-transfers/{cashTransferId})
 	UpdateCashTransfer(ctx context.Context, request UpdateCashTransferRequestObject) (UpdateCashTransferResponseObject, error)
+	// PreviewCashTransferJournal Entri Jurnal yang akan ditulis Posting Transfer Kas/Bank SUBMITTED
+	// (GET /api/v1/cash-transfers/{cashTransferId}/journal-preview)
+	PreviewCashTransferJournal(ctx context.Context, request PreviewCashTransferJournalRequestObject) (PreviewCashTransferJournalResponseObject, error)
 	// PostCashTransfer Memposting Transfer Kas/Bank SUBMITTED
 	// (POST /api/v1/cash-transfers/{cashTransferId}/post)
 	PostCashTransfer(ctx context.Context, request PostCashTransferRequestObject) (PostCashTransferResponseObject, error)
@@ -45346,6 +47548,9 @@ type StrictServerInterface interface {
 	// UpdateCreditNote Mengganti header dan seluruh baris Nota Kredit DRAFT, dengan optimistic locking
 	// (PUT /api/v1/credit-notes/{creditNoteId})
 	UpdateCreditNote(ctx context.Context, request UpdateCreditNoteRequestObject) (UpdateCreditNoteResponseObject, error)
+	// PreviewCreditNoteJournal Entri Jurnal yang akan ditulis Posting Nota Kredit SUBMITTED
+	// (GET /api/v1/credit-notes/{creditNoteId}/journal-preview)
+	PreviewCreditNoteJournal(ctx context.Context, request PreviewCreditNoteJournalRequestObject) (PreviewCreditNoteJournalResponseObject, error)
 	// PostCreditNote Memposting Nota Kredit SUBMITTED ke buku besar
 	// (POST /api/v1/credit-notes/{creditNoteId}/post)
 	PostCreditNote(ctx context.Context, request PostCreditNoteRequestObject) (PostCreditNoteResponseObject, error)
@@ -45379,6 +47584,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerDeposit Mengganti isi Uang Muka Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-deposits/{customerDepositId})
 	UpdateCustomerDeposit(ctx context.Context, request UpdateCustomerDepositRequestObject) (UpdateCustomerDepositResponseObject, error)
+	// PreviewCustomerDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Pelanggan SUBMITTED
+	// (GET /api/v1/customer-deposits/{customerDepositId}/journal-preview)
+	PreviewCustomerDepositJournal(ctx context.Context, request PreviewCustomerDepositJournalRequestObject) (PreviewCustomerDepositJournalResponseObject, error)
 	// PostCustomerDeposit Memposting Uang Muka Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-deposits/{customerDepositId}/post)
 	PostCustomerDeposit(ctx context.Context, request PostCustomerDepositRequestObject) (PostCustomerDepositResponseObject, error)
@@ -45418,6 +47626,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerPayment Mengganti header dan seluruh alokasi Penerimaan Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-payments/{customerPaymentId})
 	UpdateCustomerPayment(ctx context.Context, request UpdateCustomerPaymentRequestObject) (UpdateCustomerPaymentResponseObject, error)
+	// PreviewCustomerPaymentJournal Entri Jurnal yang akan ditulis Posting Penerimaan Pelanggan SUBMITTED
+	// (GET /api/v1/customer-payments/{customerPaymentId}/journal-preview)
+	PreviewCustomerPaymentJournal(ctx context.Context, request PreviewCustomerPaymentJournalRequestObject) (PreviewCustomerPaymentJournalResponseObject, error)
 	// PostCustomerPayment Memposting Penerimaan Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-payments/{customerPaymentId}/post)
 	PostCustomerPayment(ctx context.Context, request PostCustomerPaymentRequestObject) (PostCustomerPaymentResponseObject, error)
@@ -45451,6 +47662,9 @@ type StrictServerInterface interface {
 	// UpdateCustomerRefund Mengganti Pengembalian Dana Pelanggan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/customer-refunds/{customerRefundId})
 	UpdateCustomerRefund(ctx context.Context, request UpdateCustomerRefundRequestObject) (UpdateCustomerRefundResponseObject, error)
+	// PreviewCustomerRefundJournal Entri Jurnal yang akan ditulis Posting Pengembalian Dana Pelanggan SUBMITTED
+	// (GET /api/v1/customer-refunds/{customerRefundId}/journal-preview)
+	PreviewCustomerRefundJournal(ctx context.Context, request PreviewCustomerRefundJournalRequestObject) (PreviewCustomerRefundJournalResponseObject, error)
 	// PostCustomerRefund Memposting Pengembalian Dana Pelanggan SUBMITTED ke buku besar
 	// (POST /api/v1/customer-refunds/{customerRefundId}/post)
 	PostCustomerRefund(ctx context.Context, request PostCustomerRefundRequestObject) (PostCustomerRefundResponseObject, error)
@@ -45544,6 +47758,9 @@ type StrictServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(ctx context.Context, request UpdateManualJournalRequestObject) (UpdateManualJournalResponseObject, error)
+	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
+	PreviewManualJournalJournal(ctx context.Context, request PreviewManualJournalJournalRequestObject) (PreviewManualJournalJournalResponseObject, error)
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
 	// (POST /api/v1/manual-journals/{manualJournalId}/post)
 	PostManualJournal(ctx context.Context, request PostManualJournalRequestObject) (PostManualJournalResponseObject, error)
@@ -45580,6 +47797,9 @@ type StrictServerInterface interface {
 	// UpdateOpeningPayable Mengganti header dan seluruh baris Saldo Awal Utang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-payables/{openingPayableId})
 	UpdateOpeningPayable(ctx context.Context, request UpdateOpeningPayableRequestObject) (UpdateOpeningPayableResponseObject, error)
+	// PreviewOpeningPayableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Utang SUBMITTED
+	// (GET /api/v1/opening-payables/{openingPayableId}/journal-preview)
+	PreviewOpeningPayableJournal(ctx context.Context, request PreviewOpeningPayableJournalRequestObject) (PreviewOpeningPayableJournalResponseObject, error)
 	// PostOpeningPayable Memposting Saldo Awal Utang SUBMITTED ke buku besar
 	// (POST /api/v1/opening-payables/{openingPayableId}/post)
 	PostOpeningPayable(ctx context.Context, request PostOpeningPayableRequestObject) (PostOpeningPayableResponseObject, error)
@@ -45610,6 +47830,9 @@ type StrictServerInterface interface {
 	// UpdateOpeningReceivable Mengganti header dan seluruh baris Saldo Awal Piutang DRAFT, dengan optimistic locking
 	// (PUT /api/v1/opening-receivables/{openingReceivableId})
 	UpdateOpeningReceivable(ctx context.Context, request UpdateOpeningReceivableRequestObject) (UpdateOpeningReceivableResponseObject, error)
+	// PreviewOpeningReceivableJournal Entri Jurnal yang akan ditulis Posting Saldo Awal Piutang SUBMITTED
+	// (GET /api/v1/opening-receivables/{openingReceivableId}/journal-preview)
+	PreviewOpeningReceivableJournal(ctx context.Context, request PreviewOpeningReceivableJournalRequestObject) (PreviewOpeningReceivableJournalResponseObject, error)
 	// PostOpeningReceivable Memposting Saldo Awal Piutang SUBMITTED ke buku besar
 	// (POST /api/v1/opening-receivables/{openingReceivableId}/post)
 	PostOpeningReceivable(ctx context.Context, request PostOpeningReceivableRequestObject) (PostOpeningReceivableResponseObject, error)
@@ -45733,6 +47956,9 @@ type StrictServerInterface interface {
 	// UpdateSalesInvoice Mengganti header dan seluruh baris Faktur Penjualan DRAFT, dengan optimistic locking
 	// (PUT /api/v1/sales-invoices/{salesInvoiceId})
 	UpdateSalesInvoice(ctx context.Context, request UpdateSalesInvoiceRequestObject) (UpdateSalesInvoiceResponseObject, error)
+	// PreviewSalesInvoiceJournal Entri Jurnal yang akan ditulis Posting Faktur Penjualan SUBMITTED
+	// (GET /api/v1/sales-invoices/{salesInvoiceId}/journal-preview)
+	PreviewSalesInvoiceJournal(ctx context.Context, request PreviewSalesInvoiceJournalRequestObject) (PreviewSalesInvoiceJournalResponseObject, error)
 	// PostSalesInvoice Memposting Faktur Penjualan SUBMITTED ke buku besar
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/post)
 	PostSalesInvoice(ctx context.Context, request PostSalesInvoiceRequestObject) (PostSalesInvoiceResponseObject, error)
@@ -45793,6 +48019,9 @@ type StrictServerInterface interface {
 	// UpdateVendorDeposit Mengganti isi Uang Muka Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-deposits/{vendorDepositId})
 	UpdateVendorDeposit(ctx context.Context, request UpdateVendorDepositRequestObject) (UpdateVendorDepositResponseObject, error)
+	// PreviewVendorDepositJournal Entri Jurnal yang akan ditulis Posting Uang Muka Vendor SUBMITTED
+	// (GET /api/v1/vendor-deposits/{vendorDepositId}/journal-preview)
+	PreviewVendorDepositJournal(ctx context.Context, request PreviewVendorDepositJournalRequestObject) (PreviewVendorDepositJournalResponseObject, error)
 	// PostVendorDeposit Memposting Uang Muka Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/vendor-deposits/{vendorDepositId}/post)
 	PostVendorDeposit(ctx context.Context, request PostVendorDepositRequestObject) (PostVendorDepositResponseObject, error)
@@ -45832,6 +48061,9 @@ type StrictServerInterface interface {
 	// UpdateVendorPayment Mengganti header dan seluruh alokasi Pembayaran Vendor DRAFT, dengan optimistic locking
 	// (PUT /api/v1/vendor-payments/{vendorPaymentId})
 	UpdateVendorPayment(ctx context.Context, request UpdateVendorPaymentRequestObject) (UpdateVendorPaymentResponseObject, error)
+	// PreviewVendorPaymentJournal Entri Jurnal yang akan ditulis Posting Pembayaran Vendor SUBMITTED
+	// (GET /api/v1/vendor-payments/{vendorPaymentId}/journal-preview)
+	PreviewVendorPaymentJournal(ctx context.Context, request PreviewVendorPaymentJournalRequestObject) (PreviewVendorPaymentJournalResponseObject, error)
 	// PostVendorPayment Memposting Pembayaran Vendor SUBMITTED ke buku besar
 	// (POST /api/v1/vendor-payments/{vendorPaymentId}/post)
 	PostVendorPayment(ctx context.Context, request PostVendorPaymentRequestObject) (PostVendorPaymentResponseObject, error)
@@ -46287,6 +48519,32 @@ func (sh *strictHandler) UpdateAPBill(w http.ResponseWriter, r *http.Request, ap
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateAPBillResponseObject); ok {
 		if err := validResponse.VisitUpdateAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewAPBillJournal operation middleware
+func (sh *strictHandler) PreviewAPBillJournal(w http.ResponseWriter, r *http.Request, apBillId APBillId) {
+	var request PreviewAPBillJournalRequestObject
+
+	request.ApBillId = apBillId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewAPBillJournal(ctx, request.(PreviewAPBillJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewAPBillJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewAPBillJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewAPBillJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -47025,6 +49283,32 @@ func (sh *strictHandler) UpdateCashDisbursement(w http.ResponseWriter, r *http.R
 	}
 }
 
+// PreviewCashDisbursementJournal operation middleware
+func (sh *strictHandler) PreviewCashDisbursementJournal(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
+	var request PreviewCashDisbursementJournalRequestObject
+
+	request.CashDisbursementId = cashDisbursementId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCashDisbursementJournal(ctx, request.(PreviewCashDisbursementJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCashDisbursementJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCashDisbursementJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCashDisbursementJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostCashDisbursement operation middleware
 func (sh *strictHandler) PostCashDisbursement(w http.ResponseWriter, r *http.Request, cashDisbursementId CashDisbursementId) {
 	var request PostCashDisbursementRequestObject
@@ -47348,6 +49632,32 @@ func (sh *strictHandler) UpdateCashReceipt(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// PreviewCashReceiptJournal operation middleware
+func (sh *strictHandler) PreviewCashReceiptJournal(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
+	var request PreviewCashReceiptJournalRequestObject
+
+	request.CashReceiptId = cashReceiptId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCashReceiptJournal(ctx, request.(PreviewCashReceiptJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCashReceiptJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCashReceiptJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCashReceiptJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostCashReceipt operation middleware
 func (sh *strictHandler) PostCashReceipt(w http.ResponseWriter, r *http.Request, cashReceiptId CashReceiptId) {
 	var request PostCashReceiptRequestObject
@@ -47664,6 +49974,32 @@ func (sh *strictHandler) UpdateCashTransfer(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCashTransferResponseObject); ok {
 		if err := validResponse.VisitUpdateCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCashTransferJournal operation middleware
+func (sh *strictHandler) PreviewCashTransferJournal(w http.ResponseWriter, r *http.Request, cashTransferId CashTransferId) {
+	var request PreviewCashTransferJournalRequestObject
+
+	request.CashTransferId = cashTransferId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCashTransferJournal(ctx, request.(PreviewCashTransferJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCashTransferJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCashTransferJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCashTransferJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -48239,6 +50575,32 @@ func (sh *strictHandler) UpdateCreditNote(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// PreviewCreditNoteJournal operation middleware
+func (sh *strictHandler) PreviewCreditNoteJournal(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
+	var request PreviewCreditNoteJournalRequestObject
+
+	request.CreditNoteId = creditNoteId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCreditNoteJournal(ctx, request.(PreviewCreditNoteJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCreditNoteJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCreditNoteJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCreditNoteJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostCreditNote operation middleware
 func (sh *strictHandler) PostCreditNote(w http.ResponseWriter, r *http.Request, creditNoteId CreditNoteId) {
 	var request PostCreditNoteRequestObject
@@ -48555,6 +50917,32 @@ func (sh *strictHandler) UpdateCustomerDeposit(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCustomerDepositResponseObject); ok {
 		if err := validResponse.VisitUpdateCustomerDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCustomerDepositJournal operation middleware
+func (sh *strictHandler) PreviewCustomerDepositJournal(w http.ResponseWriter, r *http.Request, customerDepositId CustomerDepositId) {
+	var request PreviewCustomerDepositJournalRequestObject
+
+	request.CustomerDepositId = customerDepositId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCustomerDepositJournal(ctx, request.(PreviewCustomerDepositJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCustomerDepositJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCustomerDepositJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCustomerDepositJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -48944,6 +51332,32 @@ func (sh *strictHandler) UpdateCustomerPayment(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// PreviewCustomerPaymentJournal operation middleware
+func (sh *strictHandler) PreviewCustomerPaymentJournal(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
+	var request PreviewCustomerPaymentJournalRequestObject
+
+	request.CustomerPaymentId = customerPaymentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCustomerPaymentJournal(ctx, request.(PreviewCustomerPaymentJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCustomerPaymentJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCustomerPaymentJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCustomerPaymentJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostCustomerPayment operation middleware
 func (sh *strictHandler) PostCustomerPayment(w http.ResponseWriter, r *http.Request, customerPaymentId CustomerPaymentId) {
 	var request PostCustomerPaymentRequestObject
@@ -49260,6 +51674,32 @@ func (sh *strictHandler) UpdateCustomerRefund(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateCustomerRefundResponseObject); ok {
 		if err := validResponse.VisitUpdateCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewCustomerRefundJournal operation middleware
+func (sh *strictHandler) PreviewCustomerRefundJournal(w http.ResponseWriter, r *http.Request, customerRefundId CustomerRefundId) {
+	var request PreviewCustomerRefundJournalRequestObject
+
+	request.CustomerRefundId = customerRefundId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewCustomerRefundJournal(ctx, request.(PreviewCustomerRefundJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewCustomerRefundJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewCustomerRefundJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewCustomerRefundJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -50169,6 +52609,32 @@ func (sh *strictHandler) UpdateManualJournal(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// PreviewManualJournalJournal operation middleware
+func (sh *strictHandler) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
+	var request PreviewManualJournalJournalRequestObject
+
+	request.ManualJournalId = manualJournalId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewManualJournalJournal(ctx, request.(PreviewManualJournalJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewManualJournalJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewManualJournalJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewManualJournalJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostManualJournal operation middleware
 func (sh *strictHandler) PostManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	var request PostManualJournalRequestObject
@@ -50523,6 +52989,32 @@ func (sh *strictHandler) UpdateOpeningPayable(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// PreviewOpeningPayableJournal operation middleware
+func (sh *strictHandler) PreviewOpeningPayableJournal(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
+	var request PreviewOpeningPayableJournalRequestObject
+
+	request.OpeningPayableId = openingPayableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewOpeningPayableJournal(ctx, request.(PreviewOpeningPayableJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewOpeningPayableJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewOpeningPayableJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewOpeningPayableJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostOpeningPayable operation middleware
 func (sh *strictHandler) PostOpeningPayable(w http.ResponseWriter, r *http.Request, openingPayableId OpeningPayableId) {
 	var request PostOpeningPayableRequestObject
@@ -50815,6 +53307,32 @@ func (sh *strictHandler) UpdateOpeningReceivable(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateOpeningReceivableResponseObject); ok {
 		if err := validResponse.VisitUpdateOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewOpeningReceivableJournal operation middleware
+func (sh *strictHandler) PreviewOpeningReceivableJournal(w http.ResponseWriter, r *http.Request, openingReceivableId OpeningReceivableId) {
+	var request PreviewOpeningReceivableJournalRequestObject
+
+	request.OpeningReceivableId = openingReceivableId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewOpeningReceivableJournal(ctx, request.(PreviewOpeningReceivableJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewOpeningReceivableJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewOpeningReceivableJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewOpeningReceivableJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -51944,6 +54462,32 @@ func (sh *strictHandler) UpdateSalesInvoice(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// PreviewSalesInvoiceJournal operation middleware
+func (sh *strictHandler) PreviewSalesInvoiceJournal(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	var request PreviewSalesInvoiceJournalRequestObject
+
+	request.SalesInvoiceId = salesInvoiceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewSalesInvoiceJournal(ctx, request.(PreviewSalesInvoiceJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewSalesInvoiceJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewSalesInvoiceJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewSalesInvoiceJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostSalesInvoice operation middleware
 func (sh *strictHandler) PostSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
 	var request PostSalesInvoiceRequestObject
@@ -52539,6 +55083,32 @@ func (sh *strictHandler) UpdateVendorDeposit(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// PreviewVendorDepositJournal operation middleware
+func (sh *strictHandler) PreviewVendorDepositJournal(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
+	var request PreviewVendorDepositJournalRequestObject
+
+	request.VendorDepositId = vendorDepositId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewVendorDepositJournal(ctx, request.(PreviewVendorDepositJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewVendorDepositJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewVendorDepositJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewVendorDepositJournalResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // PostVendorDeposit operation middleware
 func (sh *strictHandler) PostVendorDeposit(w http.ResponseWriter, r *http.Request, vendorDepositId VendorDepositId) {
 	var request PostVendorDepositRequestObject
@@ -52914,6 +55484,32 @@ func (sh *strictHandler) UpdateVendorPayment(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateVendorPaymentResponseObject); ok {
 		if err := validResponse.VisitUpdateVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PreviewVendorPaymentJournal operation middleware
+func (sh *strictHandler) PreviewVendorPaymentJournal(w http.ResponseWriter, r *http.Request, vendorPaymentId VendorPaymentId) {
+	var request PreviewVendorPaymentJournalRequestObject
+
+	request.VendorPaymentId = vendorPaymentId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PreviewVendorPaymentJournal(ctx, request.(PreviewVendorPaymentJournalRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PreviewVendorPaymentJournal")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PreviewVendorPaymentJournalResponseObject); ok {
+		if err := validResponse.VisitPreviewVendorPaymentJournalResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

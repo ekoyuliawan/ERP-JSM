@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { Table, type TableColumnsType } from 'antd';
-import { useId } from 'react';
+import { type ReactNode, useId } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
@@ -18,9 +18,10 @@ interface JournalEntryCardProps {
   title: string;
   /** Beside the title, e.g. when a Jurnal Pembalik was made. */
   help?: string;
-  ledgerText: string;
+  /** Without it, an entry that is not in the ledger yet: nothing leads into the Buku Besar. */
+  ledgerText?: string | undefined;
   totalText: string;
-  entry: JournalEntry;
+  entry: Pick<JournalEntry, 'entry_date' | 'lines'>;
   /** Decimals of the Base Currency, which every amount_base is in. */
   minorUnit: number;
 }
@@ -43,6 +44,30 @@ interface NumberedLine extends JournalEntryLine {
   no: number;
 }
 
+/** The card of a journal under its title, with `help` beside it. */
+export function JournalCard({
+  title,
+  help,
+  children,
+}: {
+  title: string;
+  help?: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className={styles.card}>
+      <div className={styles.head}>
+        <h2 id={id} className={styles.title}>
+          {title}
+        </h2>
+        {help}
+      </div>
+      {children}
+    </section>
+  );
+}
+
 /**
  * A posted document's Journal Entry under its sheet: each line's Account and Pusat Biaya, then what
  * it debits or credits, with both totals. A User who may read the Buku Besar gets each Account as a
@@ -56,9 +81,9 @@ export function JournalEntryCard({
   entry,
   minorUnit,
 }: JournalEntryCardProps) {
-  const id = useId();
   const me = useMe();
-  const reads = me.data !== undefined && can(me.data, 'journal_entry.read');
+  const reads =
+    ledgerText !== undefined && me.data !== undefined && can(me.data, 'journal_entry.read');
   const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
   const lines = entry.lines.map((line, index) => ({ ...line, no: index + 1 }));
   const sideTotal = (side: JournalEntryLine['side']) =>
@@ -67,24 +92,25 @@ export function JournalEntryCard({
     );
   const first = entry.lines[0];
   return (
-    <section aria-labelledby={id} className={styles.card}>
-      <div className={styles.head}>
-        <h2 id={id} className={styles.title}>
-          {title}
-        </h2>
-        {help !== undefined && <span className={styles.help}>{help}</span>}
-        {isForeignEntry(entry) && <span className={styles.help}>{text.baseAmounts}</span>}
-        {reads && first !== undefined && (
-          <Link
-            {...ledgerOf(first.account, entry.entry_date)}
-            className={styles.ledger}
-            // A Buku Besar is of one Akun: the first line's, which the document is about.
-            title={text.refLabel(first.account.code, first.account.name)}
-          >
-            {ledgerText}
-          </Link>
-        )}
-      </div>
+    <JournalCard
+      title={title}
+      help={
+        <>
+          {help !== undefined && <span className={styles.help}>{help}</span>}
+          {isForeignEntry(entry) && <span className={styles.help}>{text.baseAmounts}</span>}
+          {reads && first !== undefined && (
+            <Link
+              {...ledgerOf(first.account, entry.entry_date)}
+              className={styles.ledger}
+              // A Buku Besar is of one Akun: the first line's, which the document is about.
+              title={text.refLabel(first.account.code, first.account.name)}
+            >
+              {ledgerText}
+            </Link>
+          )}
+        </>
+      }
+    >
       <SheetLines<NumberedLine>
         rowKey="no"
         label={title}
@@ -108,12 +134,12 @@ export function JournalEntryCard({
           </Table.Summary.Row>
         )}
       />
-    </section>
+    </JournalCard>
   );
 }
 
 function columns(
-  entry: JournalEntry,
+  entry: Pick<JournalEntry, 'entry_date'>,
   minorUnit: number,
   reads: boolean,
 ): TableColumnsType<NumberedLine> {
