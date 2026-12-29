@@ -29,3 +29,9 @@
 .action {
   margin-top: var(--ant-margin-xxs);
 }
+
+@media print {
+  .action {
+    display: none;
+  }
+}

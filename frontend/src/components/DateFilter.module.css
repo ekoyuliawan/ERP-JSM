@@ -2,9 +2,10 @@
   position: relative;
 }
 
-/* On the line of the range's label. */
+/* On the line of the range's label, and over it: the label is as wide as the range. */
 .presets {
   position: absolute;
+  z-index: 1;
   inset-block-start: calc(var(--ant-line-width-bold) - var(--ant-padding-xxs));
   inset-inline-end: 0;
 }

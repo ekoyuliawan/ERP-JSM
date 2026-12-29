@@ -6,6 +6,7 @@ import { Alert, Button } from 'antd';
 import { type ReactNode, useId, useMemo } from 'react';
 
 import { useListWidths } from '../hooks/useContentTheme';
+import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
 import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -107,6 +108,7 @@ export function ListPage<Row extends { id: string }>({
     () => columns.filter(({ key }) => shownKeys.split(' ').includes(key)),
     [columns, shownKeys],
   );
+  const keepFocus = useKeepFocusInPage();
   const total = valid ? (query.data?.total ?? 0) : 0;
   const empty = filtered ? own.emptyFiltered : own.empty;
 
@@ -159,10 +161,35 @@ export function ListPage<Row extends { id: string }>({
           const rows = valid ? listRows(query) : [];
           const loading = valid && busy;
           if (rows?.length === 0 && !loading) {
+            // Its last document may have left the list, such as one posted from Menunggu Posting.
+            if (total > 0) {
+              return (
+                <CenteredNotice
+                  Icon={TrayIcon}
+                  action={
+                    <span ref={keepFocus}>
+                      <Button
+                        onClick={() => {
+                          onPage(Math.ceil(total / pageSize));
+                        }}
+                      >
+                        {text.lastPage}
+                      </Button>
+                    </span>
+                  }
+                >
+                  {text.emptyPage}
+                </CenteredNotice>
+              );
+            }
             return filtered ? (
               <CenteredNotice
                 Icon={FunnelIcon}
-                action={<Button onClick={onClear}>{messages.documentForm.clearFilters}</Button>}
+                action={
+                  <span ref={keepFocus}>
+                    <Button onClick={onClear}>{messages.documentForm.clearFilters}</Button>
+                  </span>
+                }
               >
                 {empty}
               </CenteredNotice>

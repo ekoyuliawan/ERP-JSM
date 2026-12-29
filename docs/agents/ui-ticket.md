@@ -49,7 +49,7 @@
    - **Worst-case data**, with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type, so the tickets after it are held without the skill.
    - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
 
-   **Done when the PR has a section "Uji tampilan" with what each of the two found and what became of it**, or "tidak ada temuan"; #519 was merged with neither done, and nobody could tell from its PR.
+   **Done when the PR body has a section "Uji tampilan" that says under `break-ui` and under `Tinjauan Tampilan`, in those words, what each found and what became of it**, or "tidak ada temuan". #519 was merged with neither done, and its PR did not say so.
 
 4. **Reference images**, below, before the PR.
 

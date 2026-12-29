@@ -458,6 +458,8 @@ export const messages = {
     submittedQueue: 'Menunggu Posting',
     missingTaxInvoiceQueue: 'Tanpa Faktur Pajak',
     allDates: 'Semua tanggal',
+    emptyPage: 'Halaman ini sudah kosong.',
+    lastPage: 'Buka halaman terakhir',
     dateRange: (from: string, to: string) => `${from} – ${to}`,
     datesFrom: (from: string) => `Sejak ${from}`,
     datesTo: (to: string) => `Sampai ${to}`,

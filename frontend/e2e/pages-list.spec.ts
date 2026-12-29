@@ -419,6 +419,15 @@ test.describe('daftar dokumen', () => {
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
     await expect(button).toBeFocused();
+
+    // Going on past its button closes it too, so it does not stay over the rows.
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('combobox').first()).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(button).toBeFocused();
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Shift+Tab');
+    await expect(panel).toBeHidden();
   });
 
   // In a real browser the popup closes itself before the click reaches the row.
@@ -459,7 +468,13 @@ test.describe('daftar dokumen', () => {
     await openWorst(page, '/sales/invoices', 1280, 600);
     await page.getByRole('radiogroup').getByText(text.submittedQueue).click();
     await expect(page).toHaveURL(/status=SUBMITTED/);
+    // The whole of a cut name stands over the rows while one is in focus.
+    await page.getByRole('button', { name: text.view }).focus();
+    await page.keyboard.press('Tab');
+    const whole = page.getByRole('tooltip').first();
+    await expect(whole).toBeVisible();
     await page.emulateMedia({ media: 'print' });
+    await expect(whole).toBeHidden();
 
     await expect(title(page)).toBeVisible();
     await expect(
@@ -538,6 +553,10 @@ test.describe('daftar dokumen', () => {
     const preset = page.getByRole('button', { name: messages.documentForm.thisMonth });
     // It grows into its place as the panel opens.
     await expect.poll(async () => (await box(preset)).height).toBeGreaterThanOrEqual(24);
+    await preset.click();
+    await expect(page).toHaveURL(/invoice_date_from=/);
+    await page.getByRole('button', { name: text.allDates, exact: true }).click();
+    await expect(page).not.toHaveURL(/invoice_date_from=/);
 
     await from.fill('abc');
     await from.press('Enter');

@@ -1,6 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Input } from 'antd';
-import { useState } from 'react';
+import { Input, Typography } from 'antd';
 
 import {
   ChoiceFilter,
@@ -22,6 +21,7 @@ import type { ListRange } from '../components/ListRange';
 import { RowLink } from '../components/ListTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
+import { useDraftOver } from '../hooks/useDraftOver';
 import { useInvoiceHandoverFilterOptions, useInvoiceHandovers } from '../hooks/useInvoiceHandovers';
 import type { InvoiceHandoverSummary } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
@@ -89,8 +89,8 @@ function InvoiceHandoverList() {
   const navigate = route.useNavigate();
   const me = useMe();
   const options = useInvoiceHandoverFilterOptions();
-  // Counts Hapus semua filter, which also drops a number typed and not yet searched for.
-  const [cleared, setCleared] = useState(0);
+  // Over the number searched for, so a new URL, such as the browser's back button, replaces it.
+  const [typed, setTyped] = useDraftOver(search.number);
   const valid =
     search.date_from === '' || search.date_to === '' || search.date_from <= search.date_to;
   const query = useInvoiceHandovers(search, valid);
@@ -132,6 +132,18 @@ function InvoiceHandoverList() {
     filter({ status: '' });
   };
   const activeFilters: ActiveFilter[] = [
+    ...(search.number === ''
+      ? []
+      : [
+          {
+            key: 'number',
+            label: text.numberLabel,
+            value: search.number,
+            onRemove: () => {
+              filter({ number: '' });
+            },
+          },
+        ]),
     ...(search.customer_id === ''
       ? []
       : [
@@ -168,15 +180,17 @@ function InvoiceHandoverList() {
       muted={isCancelled}
       lead={
         <Input.Search
-          // A new URL, such as the browser's back button, resets what is typed to it.
-          key={`${search.number}-${String(cleared)}`}
           id="invoice-handover-number"
           aria-label={text.searchNumberLabel}
-          placeholder={text.searchNumberLabel}
-          defaultValue={search.number}
+          // Beside what is typed, so it is still named once filled.
+          prefix={<Typography.Text type="secondary">{text.searchNumberLabel}</Typography.Text>}
+          value={typed ?? search.number}
           allowClear
-          onSearch={(typed) => {
-            filter({ number: typed.trim() });
+          onChange={({ target }) => {
+            setTyped(target.value);
+          }}
+          onSearch={(number) => {
+            filter({ number: number.trim() });
           }}
         />
       }
@@ -205,7 +219,7 @@ function InvoiceHandoverList() {
       activeFilters={activeFilters}
       filtered={handoverFilterCount(search) > 0}
       onClear={() => {
-        setCleared((times) => times + 1);
+        setTyped();
         filter(invoiceHandoverSearchDefaults);
       }}
       page={search.page}

@@ -531,13 +531,13 @@ describe('Daftar Faktur Penjualan', () => {
   const page = salesInvoices.routes.list.to;
   const api = `${window.location.origin}/api/v1/sales-invoices`;
 
-  function serveInvoices(items: object[] = [salesInvoice.draft()]) {
+  function serveInvoices(items: object[] = [salesInvoice.draft()], total = items.length) {
     const queries: Record<string, string>[] = [];
     server.use(
       signedInAs(admin),
       http.get(api, ({ request }) => {
         queries.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
-        return HttpResponse.json({ items, total: items.length });
+        return HttpResponse.json({ items, total });
       }),
       http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [sinar] })),
     );
@@ -689,6 +689,23 @@ describe('Daftar Faktur Penjualan', () => {
 
     expect(await screen.findByText(list.empty)).toBeInTheDocument();
     expect(address()).toEqual({});
+    // Tombolnya hilang: fokus tetap di isi halaman, tidak kembali ke awal dokumen.
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
+  it('menawarkan halaman terakhir bila halaman yang dibuka sudah kosong', async () => {
+    // Dokumen terakhir di halaman 3 baru saja diposting dari antrean ini.
+    const queries = serveInvoices([], 67);
+    const user = userEvent.setup();
+    renderApp(`${page}?status=SUBMITTED&page=3`);
+    await screen.findByText(messages.documentList.emptyPage);
+    expect(screen.queryByText(list.emptyFiltered)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: messages.documentList.lastPage }));
+
+    await waitFor(() => {
+      expect(queries.at(-1)).toEqual({ page: '2', page_size: '50', status: 'SUBMITTED' });
+    });
   });
 
   it('berpindah antrean tanpa melepas filter lain, dan tidak mengulangnya sebagai keping', async () => {
@@ -730,20 +747,28 @@ describe('Daftar Faktur Penjualan', () => {
     const dates = await openDates(user, list.invoiceDateLabel);
     const from = () => screen.getByLabelText(list.invoiceDateFromLabel);
 
+    const allDates = within(dates).getByRole('button', { name: messages.documentList.allDates });
+
+    // Rentangnya masih kosong, jadi nilainya sendiri tidak berubah.
     await typeDate(user, from(), 'abc');
     expect(screen.getByText(messages.date.unreadable)).toBeInTheDocument();
+    await user.click(allDates);
+    await waitFor(() => {
+      expect(from()).toHaveValue('');
+    });
+    expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
+
+    await typeDate(user, from(), 'abc');
     await user.click(within(dates).getByRole('button', { name: text.thisMonth }));
     await waitFor(() => {
       expect(from()).not.toHaveValue('abc');
     });
     expect(screen.queryByText(messages.date.unreadable)).not.toBeInTheDocument();
 
-    await typeDate(user, from(), 'abc');
-    await user.click(within(dates).getByRole('button', { name: messages.documentList.allDates }));
+    await user.click(allDates);
     await waitFor(() => {
-      expect(from()).toHaveValue('');
+      expect(address()).toEqual({});
     });
-    expect(address()).toEqual({});
   });
 
   it('tidak membuka dokumen dengan klik yang menutup pilihan atau kalender', async () => {

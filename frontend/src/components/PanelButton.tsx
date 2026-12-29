@@ -19,12 +19,12 @@ interface PanelButtonProps extends Pick<ButtonProps, 'icon' | 'type' | 'children
 export function PanelButton({ label, buttonLabel, panel, children, ...button }: PanelButtonProps) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
-  const held = useRef<HTMLDivElement>(null);
+  const place = useRef<HTMLSpanElement>(null);
   const first = useFocusOnOpen();
   const change = (next: boolean) => {
     first.onOpenChange(next);
     setOpen(next);
-    if (!next && held.current?.contains(document.activeElement) === true) {
+    if (!next && place.current?.contains(document.activeElement) === true) {
       trigger.current?.focus();
     }
   };
@@ -33,14 +33,13 @@ export function PanelButton({ label, buttonLabel, panel, children, ...button }: 
     if (
       relatedTarget instanceof HTMLElement &&
       relatedTarget.closest('main') !== null &&
-      relatedTarget !== trigger.current &&
-      held.current?.contains(relatedTarget) === false
+      place.current?.contains(relatedTarget) === false
     ) {
       setOpen(false);
     }
   };
   return (
-    <span className={styles.place}>
+    <span ref={place} className={styles.place} onBlur={leave}>
       <Popover
         trigger="click"
         placement="bottomRight"
@@ -53,7 +52,6 @@ export function PanelButton({ label, buttonLabel, panel, children, ...button }: 
         content={
           <div
             ref={(element) => {
-              held.current = element;
               first.ref(
                 element?.querySelector<HTMLElement>('input:not(:disabled), button') ?? null,
               );
@@ -61,7 +59,6 @@ export function PanelButton({ label, buttonLabel, panel, children, ...button }: 
             role="dialog"
             aria-label={label}
             className={styles.panel}
-            onBlur={leave}
           >
             {panel}
           </div>

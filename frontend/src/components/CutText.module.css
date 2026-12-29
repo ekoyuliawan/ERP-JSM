@@ -11,6 +11,10 @@
 }
 
 @media print {
+  .whole {
+    display: none;
+  }
+
   .cut {
     overflow: visible;
     overflow-wrap: anywhere;

@@ -70,6 +70,30 @@ describe('Daftar Tanda Terima Faktur', () => {
     });
   });
 
+  it('mencari nomor tanpa melepas fokus, dan menyebutnya sebagai keping', async () => {
+    const user = userEvent.setup();
+    const asked = serve();
+    renderApp('/sales/invoice-handovers');
+    await screen.findByRole('link', { name: 'TTF/2026/03/0001' });
+    const number = () => screen.getByLabelText(text.searchNumberLabel);
+
+    await user.type(number(), ' TTF/2026/03 {Enter}');
+    const lift = await screen.findByRole('button', {
+      name: messages.documentList.removeFilter(`${text.numberLabel}: TTF/2026/03`),
+    });
+    expect(asked.at(-1)?.get('number')).toBe('TTF/2026/03');
+    expect(number()).toHaveFocus();
+    expect(number()).toHaveValue('TTF/2026/03');
+    // Namanya tetap terbaca sesudah diisi.
+    expect(screen.getByText(text.searchNumberLabel)).toBeInTheDocument();
+
+    await user.click(lift);
+    await waitFor(() => {
+      expect(asked.at(-1)?.has('number')).toBe(false);
+    });
+    expect(number()).toHaveValue('');
+  });
+
   it('membuka Tanda Terima dari mana saja di barisnya', async () => {
     const user = userEvent.setup();
     serve();

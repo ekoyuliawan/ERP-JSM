@@ -11,7 +11,7 @@ import { messages } from '../lib/messages';
 import { listBarTheme } from '../theme';
 import { FilterPanel } from './FilterPanel';
 import styles from './ListBar.module.css';
-import { AllDatesButton, type ListRange, ListRangeFilter } from './ListRange';
+import { type ListRange, ListRangeFilter } from './ListRange';
 import { PanelButton } from './PanelButton';
 
 const text = messages.documentList;
@@ -73,8 +73,7 @@ export function ListBar({
             buttonLabel={text.filterValue(range.label, dates)}
             panel={
               <FilterPanel>
-                <ListRangeFilter range={range} />
-                <AllDatesButton range={range} />
+                <ListRangeFilter range={range} liftable />
               </FilterPanel>
             }
           >
