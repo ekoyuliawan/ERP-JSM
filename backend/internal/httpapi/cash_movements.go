@@ -100,12 +100,14 @@ func (s *Server) SubmitCashReceipt(ctx context.Context, r gen.SubmitCashReceiptR
 }
 
 func (s *Server) ReturnCashDisbursementToDraft(ctx context.Context, r gen.ReturnCashDisbursementToDraftRequestObject) (gen.ReturnCashDisbursementToDraftResponseObject, error) {
-	document, err := s.cashDisbursements().move(ctx, finance.Service.ReturnDocumentToDraft, r.CashDisbursementId, r.Body)
+	version, reason := returnedBody(r.Body)
+	document, err := s.cashDisbursements().move(ctx, ledgerReturn(reason), r.CashDisbursementId, version)
 	return gen.ReturnCashDisbursementToDraft200JSONResponse(document), err
 }
 
 func (s *Server) ReturnCashReceiptToDraft(ctx context.Context, r gen.ReturnCashReceiptToDraftRequestObject) (gen.ReturnCashReceiptToDraftResponseObject, error) {
-	document, err := s.cashReceipts().move(ctx, finance.Service.ReturnDocumentToDraft, r.CashReceiptId, r.Body)
+	version, reason := returnedBody(r.Body)
+	document, err := s.cashReceipts().move(ctx, ledgerReturn(reason), r.CashReceiptId, version)
 	return gen.ReturnCashReceiptToDraft200JSONResponse(document), err
 }
 
@@ -144,7 +146,8 @@ type (
 
 func toCashMovementSummaryWire(d finance.CashMovementSummary) cashMovementSummaryWire {
 	return cashMovementSummaryWire{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Returned: d.Returned,
+		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Counterparty: optionalString(d.Counterparty), Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), NetTotal: d.NetTotal,
 	}

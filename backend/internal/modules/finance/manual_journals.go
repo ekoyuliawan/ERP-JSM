@@ -151,23 +151,18 @@ func (s *service) VoidManualJournal(ctx context.Context, by uuid.UUID, id uuid.U
 	return s.journalAfter(ctx, id, s.VoidDocument(ctx, by, s.journalRef(id, version), void))
 }
 
-func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error) {
-	return s.journalAfter(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version)))
+func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (ManualJournal, error) {
+	return s.journalAfter(ctx, id, s.ReturnDocumentToDraft(ctx, by, s.journalRef(id, version), reason))
 }
 
 // manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own
 // check finds nothing the Posting Engine does not: a Manual Journal names only Accounts and Cost
 // Centers, which the engine checks.
 func manualJournalDocument(q *store.Queries) SourceDocument {
-	statusWrite := func(from, to DocumentStatus) func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
-		return func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
-			change := store.ChangeManualJournalStatusParams{
-				ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
-			}
-			if to == DocumentSubmitted {
-				change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
-			}
-			return q.WithTx(tx).ChangeManualJournalStatus(ctx, change)
+	// statusChange is the status write that moves the document from one status to another.
+	statusChange := func(from, to DocumentStatus, w DocumentWrite) store.ChangeManualJournalStatusParams {
+		return store.ChangeManualJournalStatusParams{
+			ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
 		}
 	}
 	return SourceDocument{
@@ -177,7 +172,7 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 		ErrNotFound: ErrManualJournalNotFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
 			row, err := q.WithTx(tx).LockManualJournal(ctx, id)
-			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 		},
 		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ CheckStage) (DocumentCheck, error) {
 			request, description, err := journalRequestOf(ctx, q.WithTx(tx), id)
@@ -186,8 +181,16 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 			}
 			return DocumentCheck{Journal: request, Describe: func(string) string { return description }}, nil
 		},
-		MarkSubmitted: statusWrite(DocumentDraft, DocumentSubmitted),
-		MarkDraft:     statusWrite(DocumentSubmitted, DocumentDraft),
+		MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			change := statusChange(DocumentDraft, DocumentSubmitted, w)
+			change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
+			return q.WithTx(tx).ChangeManualJournalStatus(ctx, change)
+		},
+		MarkDraft: func(ctx context.Context, tx pgx.Tx, w ReturnedWrite) (int64, error) {
+			change := statusChange(DocumentSubmitted, DocumentDraft, w.DocumentWrite)
+			change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
+			return q.WithTx(tx).ChangeManualJournalStatus(ctx, change)
+		},
 		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
 			return q.WithTx(tx).PostManualJournal(ctx, store.PostManualJournalParams{
 				ID: w.ID, Version: w.Version, Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By,
@@ -399,6 +402,7 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	})
 	if err != nil {
 		return ManualJournal{}, fmt.Errorf("manual journal %s: %w", row.ID, err)
@@ -511,6 +515,7 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 		return ManualJournalSummary{}, err
 	}
 	return ManualJournalSummary{
+		Returned:          row.Returned,
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,

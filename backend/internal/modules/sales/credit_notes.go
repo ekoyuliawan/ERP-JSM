@@ -126,6 +126,8 @@ type CreditNoteFilter struct {
 
 // CreditNoteSummary is one row of the Credit Note list.
 type CreditNoteSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -530,7 +532,8 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 			return CreditNotePage{}, err
 		}
 		items = append(items, CreditNoteSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber)},
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
@@ -622,5 +625,6 @@ func creditNoteTrailRecord(row store.GetCreditNoteRow) finance.DocumentTrailReco
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

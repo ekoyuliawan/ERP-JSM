@@ -22,6 +22,7 @@ function summary(
   fields: Partial<CreditNoteSummary> & Pick<CreditNoteSummary, 'id' | 'draft_code'>,
 ): CreditNoteSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     customer: sinar,
     sales_invoice: {

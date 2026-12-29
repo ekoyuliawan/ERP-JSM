@@ -116,7 +116,7 @@ type BillDocuments interface {
 	// Submit, ReturnToDraft, Post and Void move a document along its Document Status
 	// (finance.SourceDocumentLifecycle).
 	Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
-	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
+	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (APBill, error)
 	Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error)
 	Void(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (APBill, error)
 	// RecordTaxInvoice records, or replaces, the Faktur Pajak of a POSTED document, without

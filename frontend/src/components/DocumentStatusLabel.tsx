@@ -1,4 +1,5 @@
 import { ArrowCircleUpIcon } from '@phosphor-icons/react/dist/csr/ArrowCircleUp';
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleDashedIcon } from '@phosphor-icons/react/dist/csr/CircleDashed';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
@@ -14,8 +15,24 @@ const looks = {
   VOIDED: { Icon: ProhibitIcon, tone: 'voided' },
 } as const satisfies Record<DocumentStatus, object>;
 
-/** A document's Document Status: an icon and its name, the same for every kind of document. */
-export function DocumentStatusLabel({ status }: { status: DocumentStatus }) {
+/**
+ * A document's Document Status: an icon and its name, the same for every kind of document. A list
+ * says of a Draf sent back that it was, which waits for someone.
+ */
+export function DocumentStatusLabel({
+  status,
+  returned = false,
+}: {
+  status: DocumentStatus;
+  returned?: boolean | undefined;
+}) {
+  if (returned && status === 'DRAFT') {
+    return (
+      <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention" status={status}>
+        {messages.sourceDocument('').returnedLabel}
+      </StatusLabel>
+    );
+  }
   return (
     <StatusLabel {...looks[status]} status={status}>
       {messages.documentStatus[status]}

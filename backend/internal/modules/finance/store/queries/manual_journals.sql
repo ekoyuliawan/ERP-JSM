@@ -28,7 +28,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        currency_code, exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM fin_manual_journals
 WHERE id = @id;
 
@@ -41,7 +42,7 @@ WHERE l.manual_journal_id = @manual_journal_id
 ORDER BY l.line_no;
 
 -- name: LockManualJournal :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM fin_manual_journals
 WHERE id = @id
 FOR UPDATE;
@@ -53,6 +54,11 @@ UPDATE fin_manual_journals SET
     status               = @to_status,
     submitted_at         = sqlc.narg(submitted_at),
     submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
+    returned_at          = COALESCE(sqlc.narg(returned_at), returned_at),
+    returned_by_user_id  = COALESCE(sqlc.narg(returned_by_user_id), returned_by_user_id),
+    return_reason        = CASE WHEN sqlc.narg(returned_at)::timestamptz IS NULL THEN return_reason
+                                ELSE sqlc.narg(return_reason) END,
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
@@ -109,7 +115,10 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- name: ListManualJournals :many
 -- The filters are those of SummarizeManualJournals: change both.
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code, j.total_debit, j.total_credit
+       j.status, j.currency_code, j.total_debit, j.total_credit,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM fin_manual_journals back
+               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM fin_manual_journal_list j
 WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)

@@ -1,0 +1,5 @@
+.said {
+  /* The reason keeps its lines, and a long unbroken one stays in the window. */
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

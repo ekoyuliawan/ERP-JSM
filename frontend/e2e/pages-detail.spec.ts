@@ -750,3 +750,61 @@ test.describe('detail dokumen lain', () => {
     );
   });
 });
+
+// Why a document was returned to Draf (#532): the dialog that asks for it, and the banner that says
+// it. `setiap halaman` reads the banner at the two desktop widths; these go narrower and open the
+// dialog.
+test.describe('alasan dikembalikan', () => {
+  const cycle = messages.sourceDocument(messages.salesInvoices.title);
+  const title = (page: Page) => page.getByRole('heading', { level: 1 });
+  const sentBack = visits.find((each) => each.state === 'Dikembalikan');
+  const examined = visits.find((each) => each.state === 'Diajukan');
+
+  // break-ui: a reason at the server's limit, opening with a word nothing breaks, on a phone too.
+  for (const width of [320, ...widths]) {
+    test(`alasan terpanjang terbaca utuh di banner pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, sentBack?.path ?? '', title(page), sentBack?.worst ?? {});
+      const banner = page.getByRole('note');
+      await expect(banner).toBeVisible();
+
+      expect(await banner.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  for (const width of [320, ...widths]) {
+    test(`dialog Kembalikan ke Draf lolos axe dan terbaca utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const answers = examined?.worst ?? {};
+      const asked = `/api/v1/sales-invoices/${submitted.id}`;
+      const held = answers[asked] as Schemas['SalesInvoice'];
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, examined?.path ?? '', title(page), {
+        ...answers,
+        // Submitted by someone else with the longest name, whom the dialog names.
+        [asked]: {
+          ...held,
+          trail: {
+            ...held.trail,
+            submitted_by: { ...held.trail.created_by, id: 'x', name: unbroken },
+          },
+        },
+      });
+      await page.getByRole('button', { name: cycle.returnToDraft }).click();
+      const dialog = page.getByRole('dialog');
+      await expect(dialog).not.toHaveClass(/ant-zoom-appear/);
+      await expect(dialog.getByText(cycle.returnHelp(unbroken))).toBeVisible();
+      const reason = dialog.getByLabel(messages.returnForm.reasonLabel);
+      await reason.fill(`${unbroken} ${'harga belum sesuai PO '.repeat(20)}`);
+      await dialog.getByRole('button', { name: cycle.returnToDraft }).click();
+      await expect(dialog.getByText(messages.returnForm.tooLong(500))).toBeVisible();
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      await onScreen(dialog.getByRole('button', { name: cycle.returnToDraft }));
+    });
+  }
+});

@@ -48,7 +48,7 @@ func TestAManualJournalRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("withdrawn = %s by %s, want a DRAFT the accountant withdrew", withdrawn.Status, withdrawn.Trail.UpdatedBy.Email)
 	}
 	resubmittedOnce := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, accountant, "submit", withdrawn.ID, withdrawn.Version))
-	rejected := decodeInto[manualJournal](t, manualJournals.mustTransition(t, srv.URL, reviewer, "return-to-draft", resubmittedOnce.ID, resubmittedOnce.Version))
+	rejected := decodeInto[manualJournal](t, manualJournals.must(t, http.StatusOK, "return", manualJournals.returnToDraft(t, srv.URL, reviewer, resubmittedOnce.ID, resubmittedOnce.Version, "Salah akun")))
 	if rejected.Status != "DRAFT" || rejected.Trail.SubmittedBy != nil || rejected.Trail.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned = %s submitted by %v updated by %s, want a DRAFT the reviewer sent back", rejected.Status, rejected.Trail.SubmittedBy, rejected.Trail.UpdatedBy.Email)
 	}

@@ -83,7 +83,7 @@ func (s *Server) SubmitCustomerDeposit(ctx context.Context, request gen.SubmitCu
 }
 
 func (s *Server) ReturnCustomerDepositToDraft(ctx context.Context, request gen.ReturnCustomerDepositToDraftRequestObject) (gen.ReturnCustomerDepositToDraftResponseObject, error) {
-	return transition(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnCustomerDepositToDraftResponseObject {
+	return returnToDraft(ctx, request.CustomerDepositId, request.Body, s.sales.CustomerDeposits().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnCustomerDepositToDraftResponseObject {
 		return gen.ReturnCustomerDepositToDraft200JSONResponse(toCustomerDeposit(i))
 	})
 }

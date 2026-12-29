@@ -62,6 +62,7 @@ import { ErrorSteps, type FormMistake } from './ErrorSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
 import { FormBar } from './FormBar';
+import { ReturnedBanner } from './ReturnedBanner';
 import { KeyHints } from './KeyHints';
 import { type LineColumn, LineGrid } from './LineGrid';
 import type { LineActions } from './LineMenu';
@@ -745,6 +746,9 @@ function DocumentForm<
   const isWrong = mistakes.length > 0;
   return (
     <Page title={title} fill>
+      {saved?.status === 'DRAFT' && changedDocument === undefined && (
+        <ReturnedBanner trail={saved.trail} banner />
+      )}
       <div className={styles.messages}>{messagesAbove}</div>
       {/* Saved by its buttons only: Enter in an input would leave a form half filled in. So no
           submit button and no onFinish, which a browser still reaches by Enter in a form with a
@@ -890,6 +894,11 @@ function DocumentForm<
               isValid={form.formState.isValid}
               lacksLines={hasGrid && edits.lineIds.length === 0}
               canSubmit={canSubmit}
+              untouchedSinceReturn={
+                !form.formState.isDirty &&
+                saved?.trail.returned_at !== undefined &&
+                saved.trail.updated_at === saved.trail.returned_at
+              }
               hints={<KeyHints hints={shortcuts.saveHints} />}
               actions={actions}
             />
@@ -915,6 +924,8 @@ interface DocumentBarProps<
   /** Whether a document made of lines has none. */
   lacksLines: boolean;
   canSubmit: boolean;
+  /** Whether the Draf stands as it was returned: nothing saved or typed since. */
+  untouchedSinceReturn: boolean;
   hints: ReactNode;
   actions: (isReady: boolean) => ReactNode;
 }
@@ -938,6 +949,7 @@ function DocumentBar<
   isValid,
   lacksLines,
   canSubmit,
+  untouchedSinceReturn,
   hints,
   actions,
 }: DocumentBarProps<Document, Options, Values, Input>) {
@@ -946,6 +958,7 @@ function DocumentBar<
   const standing = useStanding(parts);
   const isReady = isValid && errorCount === 0 && !lacksLines && standing?.blocks !== true;
   const said = [
+    ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
     ...(isReady
       ? [canSubmit ? text.readyToSubmit : text.readyToSave]

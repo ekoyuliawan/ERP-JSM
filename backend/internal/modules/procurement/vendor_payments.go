@@ -141,6 +141,8 @@ var paymentSortKeys = []string{"code", "vendor", "date", "total"}
 
 // VendorPaymentSummary is one row of the Vendor Payment list.
 type VendorPaymentSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -571,7 +573,8 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 			return VendorPaymentPage{}, fmt.Errorf("vendor payment %s: %w", row.ID, finance.ErrCashAccountNotFound)
 		}
 		items = append(items, VendorPaymentSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Vendor:      VendorRef{ID: row.VendorID, Code: row.VendorCode, Name: row.VendorName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, TotalCash: row.TotalCash,
 		})
@@ -644,5 +647,6 @@ func vendorPaymentTrailRecord(row store.GetVendorPaymentRow) finance.DocumentTra
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

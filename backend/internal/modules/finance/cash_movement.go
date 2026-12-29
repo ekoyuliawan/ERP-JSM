@@ -176,6 +176,8 @@ type CashMovementLine struct {
 
 // CashMovementSummary is a Kas Keluar or Kas Masuk as a list shows it, without its lines.
 type CashMovementSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -446,6 +448,7 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	})
 	if err != nil {
 		return CashMovement{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
@@ -547,7 +550,8 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			return CashMovementPage{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
 		}
 		items = append(items, CashMovementSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
 				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,

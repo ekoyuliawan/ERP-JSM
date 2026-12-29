@@ -24,6 +24,7 @@ function summary(
   fields: Partial<SalesInvoiceSummary> & Pick<SalesInvoiceSummary, 'id' | 'draft_code'>,
 ): SalesInvoiceSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     customer: sinar,
     invoice_date: '2026-03-10',
@@ -93,6 +94,17 @@ function lastQuery(queries: URLSearchParams[]): Record<string, string> {
 }
 
 describe('Daftar Faktur Penjualan', () => {
+  it('menandai Draf yang dikembalikan dan belum diajukan lagi', async () => {
+    await openListAs(admin, '/sales/invoices', [march, { ...early, returned: true }]);
+
+    const row = (code: string) => within(screen.getByRole('row', { name: new RegExp(code) }));
+    expect(
+      await row('DRAFT-0001').findByText(cycleText(salesInvoices).returnedLabel),
+    ).toBeInTheDocument();
+    expect(row('DRAFT-0001').queryByText(messages.documentStatus.DRAFT)).not.toBeInTheDocument();
+    expect(row('DRAFT-0002').getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
+  });
+
   it('menampilkan Faktur Penjualan dengan Pelanggan, tanggal, jatuh tempo, status, dan total di menu Penjualan', async () => {
     const { queries } = await openListAs();
 

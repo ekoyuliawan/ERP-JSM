@@ -98,6 +98,8 @@ type OpeningReceivableFilter struct {
 
 // OpeningReceivableSummary is one row of the Opening Receivable list.
 type OpeningReceivableSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -436,7 +438,8 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 			return OpeningReceivablePage{}, err
 		}
 		items = append(items, OpeningReceivableSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 			DaysOverdue: daysPastDue(row.DaysOverdue),
 		})
@@ -492,5 +495,6 @@ func openingTrailRecord(row store.GetOpeningReceivableRow) finance.DocumentTrail
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

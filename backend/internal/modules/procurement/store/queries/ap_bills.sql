@@ -52,7 +52,8 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.tax_invoice_recorded_by_user_id,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
-       b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
+       b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id,
+       b.returned_at, b.returned_by_user_id, b.return_reason
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.id = @id AND b.kind = @kind;
@@ -80,7 +81,7 @@ WHERE vendor_id = @vendor_id AND lower(vendor_bill_number) = lower(@vendor_bill_
 ORDER BY created_at, id;
 
 -- name: LockAPBill :one
-SELECT status, version, journal_entry_id, tax_invoice_number, tax_invoice_first_date
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
 FROM prc_ap_bills
 WHERE id = @id AND kind = @kind
 FOR UPDATE;
@@ -151,7 +152,10 @@ WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 -- The filters are those of SummarizeAPBills, and its queues those counted there: change both.
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total,
-       b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled
+       b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM prc_ap_bills back
+               WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM prc_bill_list b
 WHERE b.kind = @kind
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR b.vendor_id = sqlc.narg(vendor_id)::uuid)
@@ -282,6 +286,9 @@ UPDATE prc_ap_bills SET
     term_discount_days    = NULL,
     submitted_at          = NULL,
     submitted_by_user_id  = NULL,
+    returned_at          = sqlc.arg(now)::timestamptz,
+    returned_by_user_id  = sqlc.arg(by)::uuid,
+    return_reason        = sqlc.narg(return_reason),
     updated_at            = @now,
     updated_by_user_id    = @by,
     version               = version + 1

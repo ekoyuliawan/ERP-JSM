@@ -47,8 +47,8 @@ func (s *service) VoidCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.
 	return s.refundAfter(ctx, id, s.finance.VoidDocument(ctx, by, refundRef(id, version), void))
 }
 
-func (s *service) ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error) {
-	return s.refundAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, refundRef(id, version)))
+func (s *service) ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerRefund, error) {
+	return s.refundAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, refundRef(id, version), reason))
 }
 
 func (s *service) DeleteCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -61,15 +61,10 @@ func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 	return func(ledger finance.Service) finance.SourceDocument {
 		q := store.New(pool)
 		checker := refundChecker{q: q, finance: ledger}
-		statusWrite := func(from, to finance.DocumentStatus) func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-			return func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				change := store.ChangeCustomerRefundStatusParams{
-					ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
-				}
-				if to == finance.DocumentSubmitted {
-					change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
-				}
-				return q.WithTx(tx).ChangeCustomerRefundStatus(ctx, change)
+		// statusChange is the status write that moves the document from one status to another.
+		statusChange := func(from, to finance.DocumentStatus, w finance.DocumentWrite) store.ChangeCustomerRefundStatusParams {
+			return store.ChangeCustomerRefundStatusParams{
+				ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
 			}
 		}
 		return finance.SourceDocument{
@@ -82,11 +77,19 @@ func CustomerRefundDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrCustomerRefundNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockCustomerRefund(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
-			Check:         checker.check,
-			MarkSubmitted: statusWrite(finance.DocumentDraft, finance.DocumentSubmitted),
-			MarkDraft:     statusWrite(finance.DocumentSubmitted, finance.DocumentDraft),
+			Check: checker.check,
+			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
+				change := statusChange(finance.DocumentDraft, finance.DocumentSubmitted, w)
+				change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
+				return q.WithTx(tx).ChangeCustomerRefundStatus(ctx, change)
+			},
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				change := statusChange(finance.DocumentSubmitted, finance.DocumentDraft, w.DocumentWrite)
+				change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
+				return q.WithTx(tx).ChangeCustomerRefundStatus(ctx, change)
+			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostCustomerRefund(ctx, store.PostCustomerRefundParams{
 					Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By, ID: w.ID, Version: w.Version,

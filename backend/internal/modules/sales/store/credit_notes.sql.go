@@ -95,7 +95,8 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS i
        n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
-       n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
+       n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
+       n.returned_at, n.returned_by_user_id, n.return_reason
 FROM sls_credit_notes n
 JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
 JOIN sls_customers c ON c.id = n.customer_id
@@ -145,6 +146,9 @@ type GetCreditNoteRow struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNoteRow, error) {
@@ -193,6 +197,9 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -458,7 +465,10 @@ func (q *Queries) ListCreditNoteLines(ctx context.Context, creditNoteID uuid.UUI
 
 const listCreditNotes = `-- name: ListCreditNotes :many
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
-       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_credit_notes back
+               WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_credit_note_list n
 WHERE ($1::text IS NULL OR n.status = $1::text)
   AND ($2::uuid IS NULL OR n.customer_id = $2::uuid)
@@ -507,6 +517,7 @@ type ListCreditNotesRow struct {
 	DocumentDate   time.Time
 	CurrencyCode   string
 	Total          decimal.Decimal
+	Returned       bool
 }
 
 // The filters are those of SummarizeCreditNotes: change both.
@@ -543,6 +554,7 @@ func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams
 			&i.DocumentDate,
 			&i.CurrencyCode,
 			&i.Total,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -659,22 +671,28 @@ func (q *Queries) ListPostedCreditNoteNumbersOfSalesInvoice(ctx context.Context,
 }
 
 const lockCreditNote = `-- name: LockCreditNote :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM sls_credit_notes
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockCreditNoteRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockCreditNote(ctx context.Context, id uuid.UUID) (LockCreditNoteRow, error) {
 	row := q.db.QueryRow(ctx, lockCreditNote, id)
 	var i LockCreditNoteRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 
@@ -785,23 +803,28 @@ UPDATE sls_credit_notes SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnCreditNoteToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Version      int32
 }
 
 func (q *Queries) ReturnCreditNoteToDraft(ctx context.Context, arg ReturnCreditNoteToDraftParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnCreditNoteToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Version,
 	)

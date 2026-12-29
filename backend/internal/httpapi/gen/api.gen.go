@@ -1491,7 +1491,7 @@ type APBill struct {
 	// Example: 1250000.5000
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail            DocumentTrail `json:"trail"`
 	Vendor           VendorRef     `json:"vendor"`
 	VendorBillNumber string        `json:"vendor_bill_number"`
@@ -1760,6 +1760,9 @@ type APBillSummary struct {
 	// Outstanding Sisa yang belum lunas; hanya ada pada dokumen POSTED
 	Outstanding *Decimal4          `json:"outstanding,omitempty"`
 	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// SettlementStatus Status pelunasan; hanya ada pada dokumen POSTED
 	SettlementStatus *SettlementStatus `json:"settlement_status,omitempty"`
@@ -2291,7 +2294,7 @@ type CashDisbursement struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -2343,6 +2346,9 @@ type CashDisbursementSummary struct {
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payee,omitempty"`
 	Reference    *string `json:"reference,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2480,7 +2486,7 @@ type CashReceipt struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -2532,6 +2538,9 @@ type CashReceiptSummary struct {
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payer,omitempty"`
 	Reference    *string `json:"reference,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2585,7 +2594,7 @@ type CashTransfer struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -2666,6 +2675,9 @@ type CashTransferSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number    *string `json:"number,omitempty"`
 	Reference *string `json:"reference,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// SourceCashAccount Rekening Kas/Bank sebagaimana sebuah Kas Keluar atau Kas Masuk menyebutnya; bentuk bersama keduanya, lebih ringkas dari CashAccount karena dokumen tak perlu saldo atau versi.
 	SourceCashAccount CashMovementCashAccount `json:"source_cash_account"`
@@ -2988,7 +3000,7 @@ type CreditNote struct {
 	TotalDpp Decimal4 `json:"total_dpp"`
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3099,6 +3111,9 @@ type CreditNoteSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// SalesInvoice Faktur Penjualan yang dibatalkan sebuah Nota Kredit
 	SalesInvoice CreditNoteInvoiceRef `json:"sales_invoice"`
@@ -3263,7 +3278,7 @@ type CustomerDeposit struct {
 	// Total Nominal + PPN
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3424,7 +3439,7 @@ type CustomerPayment struct {
 	// TotalSettled Σ Dilunasi alokasi
 	TotalSettled Decimal4 `json:"total_settled"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3550,6 +3565,9 @@ type CustomerPaymentSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -3596,7 +3614,7 @@ type CustomerRefund struct {
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -3667,6 +3685,9 @@ type CustomerRefundSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 }
@@ -3713,10 +3734,18 @@ type DocumentListSummary struct {
 // DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
 type DocumentQueue string
 
+// DocumentReturnRequest Kembalikan ke Draf pada Source Document SUBMITTED. Alasannya (Return Reason) wajib bila yang mengembalikan bukan pengajunya, dan boleh kosong bila pengaju menarik dokumennya sendiri; spasi di awal dan akhir dibuang. Panjangnya sebatas alasan Void. Pelaku, waktu, dan alasan terakhir tersimpan di Document Trail.
+type DocumentReturnRequest struct {
+	Reason *string `json:"reason,omitempty"`
+
+	// Version `version` dokumen yang dibaca pengirim
+	Version int `json:"version"`
+}
+
 // DocumentStatus Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 type DocumentStatus string
 
-// DocumentTrail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+// DocumentTrail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 type DocumentTrail struct {
 	CreatedAt time.Time `json:"created_at"`
 	CreatedBy UserRef   `json:"created_by"`
@@ -3727,6 +3756,13 @@ type DocumentTrail struct {
 	// PostedAt Kapan diposting; hanya ada sejak POSTED
 	PostedAt *time.Time `json:"posted_at,omitempty"`
 	PostedBy *UserRef   `json:"posted_by,omitempty"`
+
+	// ReturnReason Alasan pengembalian terakhir; tidak ada bila pengaju menariknya tanpa alasan
+	ReturnReason *string `json:"return_reason,omitempty"`
+
+	// ReturnedAt Kapan terakhir dikembalikan ke Draf; hanya ada bila pernah, dan tetap ada sesudah diajukan lagi
+	ReturnedAt *time.Time `json:"returned_at,omitempty"`
+	ReturnedBy *UserRef   `json:"returned_by,omitempty"`
 
 	// ReversalJournalEntry Jurnal Pembalik; hanya ada sejak VOIDED
 	ReversalJournalEntry *JournalEntry `json:"reversal_journal_entry,omitempty"`
@@ -4259,7 +4295,7 @@ type ManualJournal struct {
 	// Example: 1250000.5000
 	TotalDebit Decimal4 `json:"total_debit"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -4338,6 +4374,9 @@ type ManualJournalSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -4557,7 +4596,7 @@ type OpeningPayable struct {
 	// Total Σ sisa tagihan baris
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -4639,6 +4678,9 @@ type OpeningPayableSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -4672,7 +4714,7 @@ type OpeningReceivable struct {
 	// Total Σ sisa piutang baris
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -4766,6 +4808,9 @@ type OpeningReceivableSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -5214,7 +5259,7 @@ type SalesInvoice struct {
 	// Example: 1250000.5000
 	TotalPpn Decimal4 `json:"total_ppn"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail   DocumentTrail `json:"trail"`
 	Version int           `json:"version"`
 }
@@ -5342,6 +5387,9 @@ type SalesInvoiceSummary struct {
 
 	// Outstanding Sisa yang belum lunas; hanya ada pada dokumen POSTED
 	Outstanding *Decimal4 `json:"outstanding,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// SettlementStatus Status pelunasan; hanya ada pada dokumen POSTED
 	SettlementStatus *SettlementStatus `json:"settlement_status,omitempty"`
@@ -6536,7 +6584,7 @@ type VendorDeposit struct {
 	// Total Total tagihan = Nominal + PPN
 	Total Decimal4 `json:"total"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail            DocumentTrail `json:"trail"`
 	Vendor           VendorRef     `json:"vendor"`
 	VendorBillNumber string        `json:"vendor_bill_number"`
@@ -6701,7 +6749,7 @@ type VendorPayment struct {
 	// TotalDiscount Total Potongan, jumlah Potongan alokasi
 	TotalDiscount Decimal4 `json:"total_discount"`
 
-	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
+	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
 	Trail  DocumentTrail `json:"trail"`
 	Vendor VendorRef     `json:"vendor"`
 
@@ -6812,6 +6860,9 @@ type VendorPaymentSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
+	Returned bool `json:"returned"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -8527,7 +8578,7 @@ type UpdateAPBillJSONRequestBody = UpdateAPBillRequest
 type PostAPBillJSONRequestBody = DocumentTransitionRequest
 
 // ReturnAPBillToDraftJSONRequestBody defines body for ReturnAPBillToDraft for application/json ContentType.
-type ReturnAPBillToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnAPBillToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitAPBillJSONRequestBody defines body for SubmitAPBill for application/json ContentType.
 type SubmitAPBillJSONRequestBody = DocumentTransitionRequest
@@ -8569,7 +8620,7 @@ type UpdateCashDisbursementJSONRequestBody = UpdateCashDisbursementRequest
 type PostCashDisbursementJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCashDisbursementToDraftJSONRequestBody defines body for ReturnCashDisbursementToDraft for application/json ContentType.
-type ReturnCashDisbursementToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCashDisbursementToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCashDisbursementJSONRequestBody defines body for SubmitCashDisbursement for application/json ContentType.
 type SubmitCashDisbursementJSONRequestBody = DocumentTransitionRequest
@@ -8587,7 +8638,7 @@ type UpdateCashReceiptJSONRequestBody = UpdateCashReceiptRequest
 type PostCashReceiptJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCashReceiptToDraftJSONRequestBody defines body for ReturnCashReceiptToDraft for application/json ContentType.
-type ReturnCashReceiptToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCashReceiptToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCashReceiptJSONRequestBody defines body for SubmitCashReceipt for application/json ContentType.
 type SubmitCashReceiptJSONRequestBody = DocumentTransitionRequest
@@ -8605,7 +8656,7 @@ type UpdateCashTransferJSONRequestBody = UpdateCashTransferRequest
 type PostCashTransferJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCashTransferToDraftJSONRequestBody defines body for ReturnCashTransferToDraft for application/json ContentType.
-type ReturnCashTransferToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCashTransferToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCashTransferJSONRequestBody defines body for SubmitCashTransfer for application/json ContentType.
 type SubmitCashTransferJSONRequestBody = DocumentTransitionRequest
@@ -8632,7 +8683,7 @@ type UpdateCreditNoteJSONRequestBody = UpdateCreditNoteRequest
 type PostCreditNoteJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCreditNoteToDraftJSONRequestBody defines body for ReturnCreditNoteToDraft for application/json ContentType.
-type ReturnCreditNoteToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCreditNoteToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCreditNoteJSONRequestBody defines body for SubmitCreditNote for application/json ContentType.
 type SubmitCreditNoteJSONRequestBody = DocumentTransitionRequest
@@ -8650,7 +8701,7 @@ type UpdateCustomerDepositJSONRequestBody = UpdateCustomerDepositRequest
 type PostCustomerDepositJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCustomerDepositToDraftJSONRequestBody defines body for ReturnCustomerDepositToDraft for application/json ContentType.
-type ReturnCustomerDepositToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCustomerDepositToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCustomerDepositJSONRequestBody defines body for SubmitCustomerDeposit for application/json ContentType.
 type SubmitCustomerDepositJSONRequestBody = DocumentTransitionRequest
@@ -8671,7 +8722,7 @@ type UpdateCustomerPaymentJSONRequestBody = UpdateCustomerPaymentRequest
 type PostCustomerPaymentJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCustomerPaymentToDraftJSONRequestBody defines body for ReturnCustomerPaymentToDraft for application/json ContentType.
-type ReturnCustomerPaymentToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCustomerPaymentToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCustomerPaymentJSONRequestBody defines body for SubmitCustomerPayment for application/json ContentType.
 type SubmitCustomerPaymentJSONRequestBody = DocumentTransitionRequest
@@ -8689,7 +8740,7 @@ type UpdateCustomerRefundJSONRequestBody = UpdateCustomerRefundRequest
 type PostCustomerRefundJSONRequestBody = DocumentTransitionRequest
 
 // ReturnCustomerRefundToDraftJSONRequestBody defines body for ReturnCustomerRefundToDraft for application/json ContentType.
-type ReturnCustomerRefundToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnCustomerRefundToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitCustomerRefundJSONRequestBody defines body for SubmitCustomerRefund for application/json ContentType.
 type SubmitCustomerRefundJSONRequestBody = DocumentTransitionRequest
@@ -8737,7 +8788,7 @@ type UpdateManualJournalJSONRequestBody = UpdateManualJournalRequest
 type PostManualJournalJSONRequestBody = DocumentTransitionRequest
 
 // ReturnManualJournalToDraftJSONRequestBody defines body for ReturnManualJournalToDraft for application/json ContentType.
-type ReturnManualJournalToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnManualJournalToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitManualJournalJSONRequestBody defines body for SubmitManualJournal for application/json ContentType.
 type SubmitManualJournalJSONRequestBody = DocumentTransitionRequest
@@ -8758,7 +8809,7 @@ type UpdateOpeningPayableJSONRequestBody = UpdateOpeningPayableRequest
 type PostOpeningPayableJSONRequestBody = DocumentTransitionRequest
 
 // ReturnOpeningPayableToDraftJSONRequestBody defines body for ReturnOpeningPayableToDraft for application/json ContentType.
-type ReturnOpeningPayableToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnOpeningPayableToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitOpeningPayableJSONRequestBody defines body for SubmitOpeningPayable for application/json ContentType.
 type SubmitOpeningPayableJSONRequestBody = DocumentTransitionRequest
@@ -8776,7 +8827,7 @@ type UpdateOpeningReceivableJSONRequestBody = UpdateOpeningReceivableRequest
 type PostOpeningReceivableJSONRequestBody = DocumentTransitionRequest
 
 // ReturnOpeningReceivableToDraftJSONRequestBody defines body for ReturnOpeningReceivableToDraft for application/json ContentType.
-type ReturnOpeningReceivableToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnOpeningReceivableToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitOpeningReceivableJSONRequestBody defines body for SubmitOpeningReceivable for application/json ContentType.
 type SubmitOpeningReceivableJSONRequestBody = DocumentTransitionRequest
@@ -8806,7 +8857,7 @@ type UpdateSalesInvoiceJSONRequestBody = UpdateSalesInvoiceRequest
 type PostSalesInvoiceJSONRequestBody = DocumentTransitionRequest
 
 // ReturnSalesInvoiceToDraftJSONRequestBody defines body for ReturnSalesInvoiceToDraft for application/json ContentType.
-type ReturnSalesInvoiceToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnSalesInvoiceToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitSalesInvoiceJSONRequestBody defines body for SubmitSalesInvoice for application/json ContentType.
 type SubmitSalesInvoiceJSONRequestBody = DocumentTransitionRequest
@@ -8842,7 +8893,7 @@ type UpdateVendorDepositJSONRequestBody = UpdateVendorDepositRequest
 type PostVendorDepositJSONRequestBody = DocumentTransitionRequest
 
 // ReturnVendorDepositToDraftJSONRequestBody defines body for ReturnVendorDepositToDraft for application/json ContentType.
-type ReturnVendorDepositToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnVendorDepositToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitVendorDepositJSONRequestBody defines body for SubmitVendorDeposit for application/json ContentType.
 type SubmitVendorDepositJSONRequestBody = DocumentTransitionRequest
@@ -8863,7 +8914,7 @@ type UpdateVendorPaymentJSONRequestBody = UpdateVendorPaymentRequest
 type PostVendorPaymentJSONRequestBody = DocumentTransitionRequest
 
 // ReturnVendorPaymentToDraftJSONRequestBody defines body for ReturnVendorPaymentToDraft for application/json ContentType.
-type ReturnVendorPaymentToDraftJSONRequestBody = DocumentTransitionRequest
+type ReturnVendorPaymentToDraftJSONRequestBody = DocumentReturnRequest
 
 // SubmitVendorPaymentJSONRequestBody defines body for SubmitVendorPayment for application/json ContentType.
 type SubmitVendorPaymentJSONRequestBody = DocumentTransitionRequest
@@ -29140,13 +29191,13 @@ func (response ReturnCashReceiptToDraft409ApplicationProblemPlusJSONResponse) Vi
 }
 
 type ReturnCashReceiptToDraft422ApplicationProblemPlusJSONResponse struct {
-	PostingRejectedApplicationProblemPlusJSONResponse
+	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
 func (response ReturnCashReceiptToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCashReceiptToDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -30428,13 +30479,13 @@ func (response ReturnCashTransferToDraft409ApplicationProblemPlusJSONResponse) V
 }
 
 type ReturnCashTransferToDraft422ApplicationProblemPlusJSONResponse struct {
-	PostingRejectedApplicationProblemPlusJSONResponse
+	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
 func (response ReturnCashTransferToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCashTransferToDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -32453,6 +32504,22 @@ func (response ReturnCreditNoteToDraft409ApplicationProblemPlusJSONResponse) Vis
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReturnCreditNoteToDraft422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ReturnCreditNoteToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCreditNoteToDraftResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -35207,13 +35274,13 @@ func (response ReturnCustomerPaymentToDraft409ApplicationProblemPlusJSONResponse
 }
 
 type ReturnCustomerPaymentToDraft422ApplicationProblemPlusJSONResponse struct {
-	PostingRejectedApplicationProblemPlusJSONResponse
+	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
 func (response ReturnCustomerPaymentToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCustomerPaymentToDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -36495,13 +36562,13 @@ func (response ReturnCustomerRefundToDraft409ApplicationProblemPlusJSONResponse)
 }
 
 type ReturnCustomerRefundToDraft422ApplicationProblemPlusJSONResponse struct {
-	PostingRejectedApplicationProblemPlusJSONResponse
+	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
 func (response ReturnCustomerRefundToDraft422ApplicationProblemPlusJSONResponse) VisitReturnCustomerRefundToDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
@@ -49864,13 +49931,13 @@ func (response ReturnVendorPaymentToDraft409ApplicationProblemPlusJSONResponse) 
 }
 
 type ReturnVendorPaymentToDraft422ApplicationProblemPlusJSONResponse struct {
-	PostingRejectedApplicationProblemPlusJSONResponse
+	ValidationFailedApplicationProblemPlusJSONResponse
 }
 
 func (response ReturnVendorPaymentToDraft422ApplicationProblemPlusJSONResponse) VisitReturnVendorPaymentToDraftResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := runtime.JSONMarshalWrite(&buf, response.PostingRejectedApplicationProblemPlusJSONResponse); err != nil {
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/problem+json")

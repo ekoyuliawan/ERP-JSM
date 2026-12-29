@@ -45,8 +45,8 @@ func (s *service) VoidOpeningReceivable(ctx context.Context, by uuid.UUID, id uu
 	return s.openingAfter(ctx, id, s.finance.VoidDocument(ctx, by, openingRef(id, version), void))
 }
 
-func (s *service) ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error) {
-	return s.openingAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingRef(id, version)))
+func (s *service) ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningReceivable, error) {
+	return s.openingAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingRef(id, version), reason))
 }
 
 func (s *service) DeleteOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -66,7 +66,7 @@ func OpeningReceivableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrOpeningReceivableNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockOpeningReceivable(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 				return checkOpeningReceivable(ctx, q.WithTx(tx), id, stage)
@@ -77,8 +77,8 @@ func OpeningReceivableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitOpeningReceivable(ctx, store.SubmitOpeningReceivableParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnOpeningReceivableToDraft(ctx, store.ReturnOpeningReceivableToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnOpeningReceivableToDraft(ctx, store.ReturnOpeningReceivableToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostOpeningReceivable(ctx, store.PostOpeningReceivableParams{

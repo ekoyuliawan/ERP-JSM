@@ -73,7 +73,7 @@ func (s *Server) SubmitAPBill(ctx context.Context, request gen.SubmitAPBillReque
 }
 
 func (s *Server) ReturnAPBillToDraft(ctx context.Context, request gen.ReturnAPBillToDraftRequestObject) (gen.ReturnAPBillToDraftResponseObject, error) {
-	return transition(ctx, request.ApBillId, request.Body, s.procurement.APBills().ReturnToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
+	return returnToDraft(ctx, request.ApBillId, request.Body, s.procurement.APBills().ReturnToDraft, func(b procurement.APBill) gen.ReturnAPBillToDraftResponseObject {
 		return gen.ReturnAPBillToDraft200JSONResponse(toAPBill(b))
 	})
 }
@@ -153,6 +153,7 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 	items := mapSlice(page.Items, func(b procurement.APBillSummary) gen.APBillSummary {
 		outstanding, settlementStatus := standingFields(b.Settlement)
 		return gen.APBillSummary{
+			Returned:         b.Returned,
 			Id:               b.ID,
 			DraftCode:        b.DraftCode,
 			Number:           b.Number,

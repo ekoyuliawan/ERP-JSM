@@ -23,7 +23,8 @@ SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS i
        n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
-       n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id
+       n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
+       n.returned_at, n.returned_by_user_id, n.return_reason
 FROM sls_credit_notes n
 JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
 JOIN sls_customers c ON c.id = n.customer_id
@@ -41,7 +42,7 @@ WHERE l.credit_note_id = @credit_note_id
 ORDER BY l.line_no;
 
 -- name: LockCreditNote :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM sls_credit_notes
 WHERE id = @id
 FOR UPDATE;
@@ -95,7 +96,10 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- name: ListCreditNotes :many
 -- The filters are those of SummarizeCreditNotes: change both.
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
-       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_credit_notes back
+               WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_credit_note_list n
 WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
@@ -150,6 +154,9 @@ UPDATE sls_credit_notes SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = sqlc.arg(now)::timestamptz,
+    returned_by_user_id  = sqlc.arg(by)::uuid,
+    return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1

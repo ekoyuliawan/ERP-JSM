@@ -79,7 +79,8 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 	items := make([]gen.CustomerPaymentSummary, 0, len(page.Items))
 	for _, d := range page.Items {
 		items = append(items, gen.CustomerPaymentSummary{
-			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Returned: d.Returned,
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), CashReceived: d.CashReceived, TotalSettled: d.TotalSettled,
@@ -153,7 +154,7 @@ func (s *Server) SubmitCustomerPayment(ctx context.Context, request gen.SubmitCu
 }
 
 func (s *Server) ReturnCustomerPaymentToDraft(ctx context.Context, request gen.ReturnCustomerPaymentToDraftRequestObject) (gen.ReturnCustomerPaymentToDraftResponseObject, error) {
-	return transition(ctx, request.CustomerPaymentId, request.Body, s.sales.ReturnCustomerPaymentToDraft, func(d sales.CustomerPayment) gen.ReturnCustomerPaymentToDraftResponseObject {
+	return returnToDraft(ctx, request.CustomerPaymentId, request.Body, s.sales.ReturnCustomerPaymentToDraft, func(d sales.CustomerPayment) gen.ReturnCustomerPaymentToDraftResponseObject {
 		return gen.ReturnCustomerPaymentToDraft200JSONResponse(toCustomerPayment(d))
 	})
 }

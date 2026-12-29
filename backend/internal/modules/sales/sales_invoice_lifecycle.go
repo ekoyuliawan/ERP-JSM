@@ -51,8 +51,8 @@ func (s invoiceDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, 
 	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
 }
 
-func (s invoiceDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error) {
-	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version)))
+func (s invoiceDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (SalesInvoice, error) {
+	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version), reason))
 }
 
 func (s invoiceDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -86,7 +86,7 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockSalesInvoice(ctx, store.LockSalesInvoiceParams{ID: id, Kind: kind})
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check: checker.check,
 			CheckVoid: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, void finance.DocumentVoid) (finance.VoidCheck, error) {
@@ -95,8 +95,8 @@ func invoiceAdapter(pool *pgxpool.Pool, coreService core.Service, doc arDocument
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitSalesInvoice(ctx, store.SubmitSalesInvoiceParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnSalesInvoiceToDraft(ctx, store.ReturnSalesInvoiceToDraftParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnSalesInvoiceToDraft(ctx, store.ReturnSalesInvoiceToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostSalesInvoice(ctx, store.PostSalesInvoiceParams{

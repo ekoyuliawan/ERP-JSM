@@ -731,6 +731,8 @@ var invoiceSortKeys = []string{"code", "customer", "date", "due_date", "total", 
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
 type SalesInvoiceSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned         bool
 	ID               uuid.UUID
 	DraftCode        string
 	Number           *string
@@ -841,6 +843,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 			return SalesInvoicePage{}, err
 		}
 		items = append(items, SalesInvoiceSummary{
+			Returned:           row.Returned,
 			DaysOverdue:        finance.DaysOverdue(finance.DocumentStatus(row.Status), row.Outstanding, row.DueDate, today),
 			ID:                 row.ID,
 			DraftCode:          row.DraftCode,
@@ -907,6 +910,7 @@ func invoiceTrailRecord(row store.GetSalesInvoiceRow) finance.DocumentTrailRecor
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }
 

@@ -230,7 +230,7 @@ type Service interface {
 	SubmitManualJournal(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
 	// ReturnManualJournalToDraft sends a SUBMITTED journal back to DRAFT, withdrawn by its
 	// submitter or rejected by its reviewer.
-	ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (ManualJournal, error)
+	ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (ManualJournal, error)
 	// PostManualJournal posts a SUBMITTED journal in one transaction: every Posting Engine
 	// rule is checked again, the journal takes the next official number for its date, and
 	// the Posting Engine writes its Journal Entry. A journal breaking any rule stays
@@ -516,6 +516,8 @@ type ManualJournalLine struct {
 
 // ManualJournalSummary is a Manual Journal as a list shows it, without its lines.
 type ManualJournalSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned          bool
 	ID                uuid.UUID
 	DraftCode         string
 	Number            *string

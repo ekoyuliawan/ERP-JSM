@@ -77,7 +77,8 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 	items := make([]gen.CustomerRefundSummary, 0, len(page.Items))
 	for _, d := range page.Items {
 		items = append(items, gen.CustomerRefundSummary{
-			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Returned: d.Returned,
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			Customer:    gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), Amount: d.Amount,
@@ -113,7 +114,7 @@ func (s *Server) SubmitCustomerRefund(ctx context.Context, request gen.SubmitCus
 }
 
 func (s *Server) ReturnCustomerRefundToDraft(ctx context.Context, request gen.ReturnCustomerRefundToDraftRequestObject) (gen.ReturnCustomerRefundToDraftResponseObject, error) {
-	return transition(ctx, request.CustomerRefundId, request.Body, s.sales.ReturnCustomerRefundToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
+	return returnToDraft(ctx, request.CustomerRefundId, request.Body, s.sales.ReturnCustomerRefundToDraft, func(d sales.CustomerRefund) gen.ReturnCustomerRefundToDraftResponseObject {
 		return gen.ReturnCustomerRefundToDraft200JSONResponse(toCustomerRefund(d))
 	})
 }

@@ -150,6 +150,28 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
   }
 });
 
+/**
+ * `answers` with every Draf of its lists marked as sent back (#532): "Dikembalikan" is the widest
+ * word the status column says for one.
+ */
+const sentBack = (answers: Record<string, unknown>) =>
+  Object.fromEntries(
+    Object.entries(answers).map(([path, body]) => {
+      const { items } = (body ?? {}) as { items?: { status?: string }[] };
+      return [
+        path,
+        items === undefined
+          ? body
+          : {
+              ...(body as object),
+              items: items.map((row) =>
+                row.status === 'DRAFT' ? { ...row, returned: true } : row,
+              ),
+            },
+      ];
+    }),
+  );
+
 // The list of a Source Document (4B, ADR 0024): as tall as the window from 1024px, where only its
 // rows scroll. Faktur Penjualan stands for all of them, which one module draws.
 test.describe('daftar dokumen', () => {
@@ -167,8 +189,8 @@ test.describe('daftar dokumen', () => {
   /** The list of `path` with its rows at their worst: names of 100 letters, amounts of 13 digits. */
   const openWorst = async (page: Page, path: string, width: number, height: number) => {
     await page.setViewportSize({ width, height });
-    const { worst } = visits.find(({ route }) => route === path) ?? {};
-    await openAt(page, path, page.locator('tbody a').first(), worst);
+    const { worst = {} } = visits.find(({ route }) => route === path) ?? {};
+    await openAt(page, path, page.locator('tbody a').first(), sentBack(worst));
     await expect(page.locator(busy)).toHaveCount(0);
   };
   const box = async (part: Locator) => {

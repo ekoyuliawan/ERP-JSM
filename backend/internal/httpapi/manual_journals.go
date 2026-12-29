@@ -25,6 +25,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 	items := make([]gen.ManualJournalSummary, 0, len(page.Items))
 	for _, j := range page.Items {
 		items = append(items, gen.ManualJournalSummary{
+			Returned:          j.Returned,
 			Id:                j.ID,
 			DraftCode:         j.DraftCode,
 			Number:            j.Number,
@@ -142,7 +143,7 @@ func (s *Server) VoidManualJournal(ctx context.Context, request gen.VoidManualJo
 }
 
 func (s *Server) ReturnManualJournalToDraft(ctx context.Context, request gen.ReturnManualJournalToDraftRequestObject) (gen.ReturnManualJournalToDraftResponseObject, error) {
-	return transition(ctx, request.ManualJournalId, request.Body, s.finance.ReturnManualJournalToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
+	return returnToDraft(ctx, request.ManualJournalId, request.Body, s.finance.ReturnManualJournalToDraft, func(j finance.ManualJournal) gen.ReturnManualJournalToDraftResponseObject {
 		return gen.ReturnManualJournalToDraft200JSONResponse(toManualJournal(j))
 	})
 }

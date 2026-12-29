@@ -30,7 +30,7 @@ func completeDocument(t finance.JournalSourceType) finance.SourceDocument {
 			return finance.DocumentCheck{}, nil
 		},
 		MarkSubmitted:  write,
-		MarkDraft:      write,
+		MarkDraft:      func(context.Context, pgx.Tx, finance.ReturnedWrite) (int64, error) { return 1, nil },
 		MarkPosted:     func(context.Context, pgx.Tx, finance.PostedWrite) (int64, error) { return 1, nil },
 		MarkVoided:     func(context.Context, pgx.Tx, finance.VoidedWrite) (int64, error) { return 1, nil },
 		Delete:         write,

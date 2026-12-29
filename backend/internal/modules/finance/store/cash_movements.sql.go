@@ -41,16 +41,24 @@ UPDATE fin_cash_movements SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
-    updated_at           = $4,
-    updated_by_user_id   = $5,
+    -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
+    returned_at          = COALESCE($4, returned_at),
+    returned_by_user_id  = COALESCE($5, returned_by_user_id),
+    return_reason        = CASE WHEN $4::timestamptz IS NULL THEN return_reason
+                                ELSE $6 END,
+    updated_at           = $7,
+    updated_by_user_id   = $8,
     version              = version + 1
-WHERE kind = $6 AND id = $7 AND version = $8 AND status = $9
+WHERE kind = $9 AND id = $10 AND version = $11 AND status = $12
 `
 
 type ChangeCashMovementStatusParams struct {
 	ToStatus          string
 	SubmittedAt       *time.Time
 	SubmittedByUserID *uuid.UUID
+	ReturnedAt        *time.Time
+	ReturnedByUserID  *uuid.UUID
+	ReturnReason      *string
 	Now               time.Time
 	By                uuid.UUID
 	Kind              string
@@ -66,6 +74,9 @@ func (q *Queries) ChangeCashMovementStatus(ctx context.Context, arg ChangeCashMo
 		arg.ToStatus,
 		arg.SubmittedAt,
 		arg.SubmittedByUserID,
+		arg.ReturnedAt,
+		arg.ReturnedByUserID,
+		arg.ReturnReason,
 		arg.Now,
 		arg.By,
 		arg.Kind,
@@ -140,7 +151,8 @@ SELECT id, draft_code, number, status, cash_account_id, document_date, counterpa
        currency_code, exchange_rate, net_total, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM fin_cash_movements
 WHERE kind = $1 AND id = $2
 `
@@ -178,6 +190,9 @@ type GetCashMovementRow struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 func (q *Queries) GetCashMovement(ctx context.Context, arg GetCashMovementParams) (GetCashMovementRow, error) {
@@ -211,6 +226,9 @@ func (q *Queries) GetCashMovement(ctx context.Context, arg GetCashMovementParams
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -348,7 +366,10 @@ const listCashMovements = `-- name: ListCashMovements :many
 SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash_account_code,
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
        a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
-       d.currency_code, d.net_total
+       d.currency_code, d.net_total,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM fin_cash_movements back
+               WHERE back.id = d.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM fin_cash_movement_list d
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
@@ -407,6 +428,7 @@ type ListCashMovementsRow struct {
 	Reference       *string
 	CurrencyCode    string
 	NetTotal        decimal.Decimal
+	Returned        bool
 }
 
 // The filters are those of SummarizeCashMovements: change both.
@@ -450,6 +472,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 			&i.Reference,
 			&i.CurrencyCode,
 			&i.NetTotal,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -462,7 +485,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 }
 
 const lockCashMovement = `-- name: LockCashMovement :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM fin_cash_movements
 WHERE kind = $1 AND id = $2
 FOR UPDATE
@@ -474,15 +497,21 @@ type LockCashMovementParams struct {
 }
 
 type LockCashMovementRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockCashMovement(ctx context.Context, arg LockCashMovementParams) (LockCashMovementRow, error) {
 	row := q.db.QueryRow(ctx, lockCashMovement, arg.Kind, arg.ID)
 	var i LockCashMovementRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 

@@ -15,6 +15,7 @@ import {
   useDeleteDocument,
   queueQuery,
   useDocumentTransition,
+  useReturnDocument,
   useSourceDocument,
   useSubmittedQueue,
   useVoidDocument,
@@ -48,6 +49,8 @@ import { type MoreAction, MoreActions } from './MoreActions';
 import { PostingRecap, type RecapRow } from './PostingRecap';
 import { QueueNav } from './QueueNav';
 import { RequirePermission } from './RequirePermission';
+import { ReturnDialog } from './ReturnDialog';
+import { ReturnedBanner } from './ReturnedBanner';
 import { refusalAlert } from './RefusalAlert';
 import { SideGroup, SideSection } from './SideSection';
 import { SuccessMessage } from './SuccessMessage';
@@ -176,6 +179,7 @@ function SourceDocumentContent<Document extends CycleDocument>(
       current={query.data}
       actions={cycleActions(document, query.data.status, me.data)}
       usesCostCenters={me.data.uses_cost_centers}
+      userId={me.data.id}
       reloadFailure={failure}
     />
   );
@@ -187,6 +191,8 @@ type DocumentDetailProps<Document extends CycleDocument> = SourceDocumentPagePro
   current: Document;
   actions: CycleActions;
   usesCostCenters: boolean;
+  /** Who is looking at it, to tell one's own submission. */
+  userId: string;
   /** Why the document on screen could not be loaded again, if it could not. */
   reloadFailure: LoadFailure | undefined;
 };
@@ -201,11 +207,16 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const navigate = useNavigate();
   const router = useRouter();
   const submit = useDocumentTransition(document, 'submit');
-  const returnToDraft = useDocumentTransition(document, 'return-to-draft');
+  const returnToDraft = useReturnDocument(document);
   const post = useDocumentTransition(document, 'post');
   const voidDocument = useVoidDocument(document);
   const remove = useDeleteDocument(document);
   const [voiding, setVoiding] = useState(false);
+  // The return dialog, holding who had submitted the document when it opened: the reload after a
+  // conflict takes that off, and the dialog must not change what it says under the User.
+  const [returning, setReturning] = useState<{
+    submitter: CycleDocument['trail']['submitted_by'];
+  }>();
   const { sentFrom, mayFocus } = useActionFocus();
   const arrival = useSaveOutcome();
   const postedBefore = useQueueNotice();
@@ -238,18 +249,17 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       rejected: text.postRejected,
       failed: text.postFailed,
     },
-    {
-      mutation: returnToDraft,
-      done: text.returned,
-      rejected: text.returnRejected,
-      failed: text.returnFailed,
-    },
   ];
-  const outcomes = [...transitions, { mutation: voidDocument, done: text.voided }];
-  // The dialog of a Void is still open when its request succeeds, and holds the focus until then.
+  // The dialogs of a return and a Void tell their own failures.
+  const outcomes = [
+    ...transitions,
+    { mutation: returnToDraft, done: text.returned },
+    { mutation: voidDocument, done: text.voided },
+  ];
+  // A dialog is still open when its request succeeds, and holds the focus until then.
   const saveDone = { saved: text.draftSaved, submitted: text.submitted };
   const done =
-    voiding || movingOn
+    voiding || returning !== undefined || movingOn
       ? undefined
       : (finished ??
         outcomes.find(({ mutation }) => mutation.isSuccess)?.done ??
@@ -319,6 +329,10 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     void navigate({ ...document.routes.list, state: { notice: text.deleted(current.draft_code) } });
   };
 
+  const startReturn = () => {
+    start();
+    setReturning({ submitter: current.trail.submitted_by });
+  };
   const startVoid = () => {
     start();
     setVoiding(true);
@@ -363,15 +377,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     </ConfirmButton>
   );
   const returnButton = actions.returnable && (
-    <Button
-      loading={returnToDraft.isPending}
-      onClick={() => {
-        start();
-        returnToDraft.mutate(version);
-      }}
-    >
-      {text.returnToDraft}
-    </Button>
+    <Button onClick={startReturn}>{text.returnToDraft}</Button>
   );
   const editButtons = actions.editable && (
     <>
@@ -474,6 +480,32 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       <VoidBlockedDialog {...voidBlock} closeLabel={text.cancel} onClose={closeVoid} />
     ));
 
+  // One's own submission may be withdrawn without a reason; the server holds others to one.
+  const submitter = returning?.submitter;
+  const withdrawing = submitter?.id === props.userId;
+  const returnDialog = returning !== undefined && (
+    <ReturnDialog
+      title={text.returnTitle(current.draft_code)}
+      help={
+        withdrawing || submitter === undefined
+          ? text.returnOwnHelp
+          : text.returnHelp(submitter.name)
+      }
+      note={text.returnReasonNote}
+      required={!withdrawing}
+      confirmLabel={text.returnToDraft}
+      cancelLabel={text.cancel}
+      conflictMessage={text.conflict}
+      failedMessage={text.returnFailed}
+      onReturn={({ reason }) => returnToDraft.mutateAsync({ ...version, reason })}
+      pending={returnToDraft.isPending}
+      error={returnToDraft.error}
+      onClose={() => {
+        setReturning(undefined);
+      }}
+    />
+  );
+
   const voidAction: MoreAction | undefined = actions.voidable
     ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
     : undefined;
@@ -544,6 +576,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         notices={
           <>
             {notices}
+            {current.status === 'DRAFT' && (
+              <ReturnedBanner trail={current.trail} style={{ marginBottom: token.marginMD }} />
+            )}
             {arrangement.warnings?.(current)}
           </>
         }
@@ -593,6 +628,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         {arrangement.sheet(current)}
       </DocumentSheet>
       {dialogs}
+      {returnDialog}
       {voidDialog}
     </>
   );

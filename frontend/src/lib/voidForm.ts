@@ -6,7 +6,7 @@ import { messages } from './messages';
 const text = messages.voidForm;
 
 // The reason becomes the description of the Jurnal Pembalik, so it has a description's limit.
-const maxReasonLength = 500;
+export const maxReasonLength = 500;
 
 /** A void of a posted document: the date of its Jurnal Pembalik and why. */
 export const voidSchema = z.object({

@@ -16,15 +16,10 @@ import (
 // control account: only the documents of the receivables and payables change those.
 func cashTransferDocument(s *service) SourceDocument {
 	q := s.q
-	statusWrite := func(from, to DocumentStatus) func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
-		return func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
-			change := store.ChangeCashTransferStatusParams{
-				ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
-			}
-			if to == DocumentSubmitted {
-				change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
-			}
-			return q.WithTx(tx).ChangeCashTransferStatus(ctx, change)
+	// statusChange is the status write that moves the document from one status to another.
+	statusChange := func(from, to DocumentStatus, w DocumentWrite) store.ChangeCashTransferStatusParams {
+		return store.ChangeCashTransferStatusParams{
+			ID: w.ID, Version: w.Version, FromStatus: string(from), ToStatus: string(to), Now: w.At, By: w.By,
 		}
 	}
 	return SourceDocument{
@@ -35,11 +30,19 @@ func cashTransferDocument(s *service) SourceDocument {
 		ErrNotFound:    ErrCashTransferNotFound,
 		Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (LockedDocument, error) {
 			row, err := q.WithTx(tx).LockCashTransfer(ctx, id)
-			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 		},
-		Check:         s.checkCashTransfer,
-		MarkSubmitted: statusWrite(DocumentDraft, DocumentSubmitted),
-		MarkDraft:     statusWrite(DocumentSubmitted, DocumentDraft),
+		Check: s.checkCashTransfer,
+		MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
+			change := statusChange(DocumentDraft, DocumentSubmitted, w)
+			change.SubmittedAt, change.SubmittedByUserID = &w.At, &w.By
+			return q.WithTx(tx).ChangeCashTransferStatus(ctx, change)
+		},
+		MarkDraft: func(ctx context.Context, tx pgx.Tx, w ReturnedWrite) (int64, error) {
+			change := statusChange(DocumentSubmitted, DocumentDraft, w.DocumentWrite)
+			change.ReturnedAt, change.ReturnedByUserID, change.ReturnReason = &w.At, &w.By, w.Reason
+			return q.WithTx(tx).ChangeCashTransferStatus(ctx, change)
+		},
 		MarkPosted: func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error) {
 			return q.WithTx(tx).PostCashTransfer(ctx, store.PostCashTransferParams{
 				ID: w.ID, Version: w.Version, Number: w.Number, JournalEntryID: w.JournalEntryID, Now: w.At, By: w.By,

@@ -49,8 +49,8 @@ func (s *service) VoidCustomerPayment(ctx context.Context, by uuid.UUID, id uuid
 	return s.paymentAfter(ctx, id, s.finance.VoidDocument(ctx, by, paymentRef(id, version), void))
 }
 
-func (s *service) ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error) {
-	return s.paymentAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, paymentRef(id, version)))
+func (s *service) ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerPayment, error) {
+	return s.paymentAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, paymentRef(id, version), reason))
 }
 
 func (s *service) DeleteCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -73,14 +73,14 @@ func CustomerPaymentDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrCustomerPaymentNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockCustomerPayment(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitCustomerPayment(ctx, store.SubmitCustomerPaymentParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnCustomerPaymentToDraft(ctx, store.ReturnCustomerPaymentToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnCustomerPaymentToDraft(ctx, store.ReturnCustomerPaymentToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostCustomerPayment(ctx, store.PostCustomerPaymentParams{

@@ -45,8 +45,8 @@ func (s *service) VoidOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.
 	return s.openingPayableAfter(ctx, id, s.finance.VoidDocument(ctx, by, openingPayableRef(id, version), void))
 }
 
-func (s *service) ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error) {
-	return s.openingPayableAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingPayableRef(id, version)))
+func (s *service) ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningPayable, error) {
+	return s.openingPayableAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, openingPayableRef(id, version), reason))
 }
 
 func (s *service) DeleteOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -66,7 +66,7 @@ func OpeningPayableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrOpeningPayableNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockOpeningPayable(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ finance.CheckStage) (finance.DocumentCheck, error) {
 				return checkOpeningPayable(ctx, q.WithTx(tx), id)
@@ -77,8 +77,8 @@ func OpeningPayableDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitOpeningPayable(ctx, store.SubmitOpeningPayableParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnOpeningPayableToDraft(ctx, store.ReturnOpeningPayableToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnOpeningPayableToDraft(ctx, store.ReturnOpeningPayableToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostOpeningPayable(ctx, store.PostOpeningPayableParams{

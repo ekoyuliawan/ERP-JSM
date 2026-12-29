@@ -93,7 +93,7 @@ func (s *Server) SubmitVendorDeposit(ctx context.Context, request gen.SubmitVend
 }
 
 func (s *Server) ReturnVendorDepositToDraft(ctx context.Context, request gen.ReturnVendorDepositToDraftRequestObject) (gen.ReturnVendorDepositToDraftResponseObject, error) {
-	return transition(ctx, request.VendorDepositId, request.Body, s.procurement.VendorDeposits().ReturnToDraft, func(b procurement.APBill) gen.ReturnVendorDepositToDraftResponseObject {
+	return returnToDraft(ctx, request.VendorDepositId, request.Body, s.procurement.VendorDeposits().ReturnToDraft, func(b procurement.APBill) gen.ReturnVendorDepositToDraftResponseObject {
 		return gen.ReturnVendorDepositToDraft200JSONResponse(toVendorDeposit(b))
 	})
 }

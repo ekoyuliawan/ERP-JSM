@@ -44,8 +44,8 @@ func (s billDocuments) Void(ctx context.Context, by uuid.UUID, id uuid.UUID, ver
 	return s.after(ctx, id, s.finance.VoidDocument(ctx, by, s.doc.ref(id, version), void))
 }
 
-func (s billDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (APBill, error) {
-	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version)))
+func (s billDocuments) ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (APBill, error) {
+	return s.after(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, s.doc.ref(id, version), reason))
 }
 
 func (s billDocuments) Delete(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -78,7 +78,7 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 			ErrNotFound:     doc.notFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockAPBill(ctx, store.LockAPBillParams{ID: id, Kind: kind})
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check: checker.check,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
@@ -91,8 +91,8 @@ func billAdapter(pool *pgxpool.Pool, coreService core.Service, doc apDocument) f
 				}
 				return rows, err
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnAPBillToDraft(ctx, store.ReturnAPBillToDraftParams{Now: w.At, By: w.By, ID: w.ID, Kind: kind, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnAPBillToDraft(ctx, store.ReturnAPBillToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Kind: kind, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostAPBill(ctx, store.PostAPBillParams{

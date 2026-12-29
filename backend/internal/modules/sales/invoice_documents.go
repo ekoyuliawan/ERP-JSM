@@ -116,7 +116,7 @@ type InvoiceDocuments interface {
 	// the ledger. The Customer is frozen on it, and each line takes its Item's Revenue Account again.
 	Submit(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
 	// ReturnToDraft sends a SUBMITTED document back to DRAFT, dropping the frozen Customer.
-	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)
+	ReturnToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (SalesInvoice, error)
 	// Post moves a SUBMITTED document to POSTED: every submit check runs again, it takes its gapless
 	// number by its date, and the Posting Engine writes its Journal Entry.
 	Post(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (SalesInvoice, error)

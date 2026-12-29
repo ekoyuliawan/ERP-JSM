@@ -22,6 +22,7 @@ const summary = (): APBillSummary => {
     id: bill.id,
     draft_code: bill.draft_code,
     status: bill.status,
+    returned: false,
     vendor: bill.vendor,
     vendor_bill_number: bill.vendor_bill_number,
     bill_date: bill.bill_date,

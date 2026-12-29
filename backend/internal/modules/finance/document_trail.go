@@ -15,7 +15,7 @@ import (
 
 // DocumentTrail is the Document Trail of a Source Document (GLOSSARY): who created, last changed,
 // submitted, posted and voided it, and when, with the date and reason of its void, its Journal
-// Entry and its Reversing Journal Entry. Its status, draft code, number and version belong to the
+// Entry and its Reversing Journal Entry, and who last returned it to DRAFT and why. Its status, draft code, number and version belong to the
 // document itself.
 type DocumentTrail struct {
 	CreatedAt time.Time
@@ -36,6 +36,11 @@ type DocumentTrail struct {
 	VoidDate             *time.Time
 	VoidReason           string
 	ReversalJournalEntry *JournalEntry
+	// The last return to DRAFT, kept once the document is submitted again; ReturnReason is empty
+	// when the submitter withdrew it without one.
+	ReturnedAt   *time.Time
+	ReturnedBy   *core.UserRef
+	ReturnReason string
 }
 
 // DocumentTrailRecord is a Document Trail as a document's own table stores it, before the Users
@@ -55,6 +60,9 @@ type DocumentTrailRecord struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 // ReadWithTrail reads a Source Document in one snapshot, so its header, its lines and its Document
@@ -79,7 +87,7 @@ func ReadWithTrail(
 
 func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentTrailRecord) (DocumentTrail, error) {
 	userIDs := []uuid.UUID{record.CreatedByUserID, record.UpdatedByUserID}
-	for _, id := range []*uuid.UUID{record.SubmittedByUserID, record.PostedByUserID, record.VoidedByUserID} {
+	for _, id := range []*uuid.UUID{record.SubmittedByUserID, record.PostedByUserID, record.VoidedByUserID, record.ReturnedByUserID} {
 		if id != nil {
 			userIDs = append(userIDs, *id)
 		}
@@ -89,18 +97,21 @@ func (s *service) DocumentTrail(ctx context.Context, tx pgx.Tx, record DocumentT
 		return DocumentTrail{}, fmt.Errorf("resolve who changed the document: %w", err)
 	}
 	trail := DocumentTrail{
-		CreatedAt:   record.CreatedAt,
-		CreatedBy:   users[record.CreatedByUserID],
-		UpdatedAt:   record.UpdatedAt,
-		UpdatedBy:   users[record.UpdatedByUserID],
-		SubmittedAt: record.SubmittedAt,
-		SubmittedBy: userRefOf(users, record.SubmittedByUserID),
-		PostedAt:    record.PostedAt,
-		PostedBy:    userRefOf(users, record.PostedByUserID),
-		VoidedAt:    record.VoidedAt,
-		VoidedBy:    userRefOf(users, record.VoidedByUserID),
-		VoidDate:    record.VoidDate,
-		VoidReason:  db.TextOf(record.VoidReason),
+		CreatedAt:    record.CreatedAt,
+		CreatedBy:    users[record.CreatedByUserID],
+		UpdatedAt:    record.UpdatedAt,
+		UpdatedBy:    users[record.UpdatedByUserID],
+		SubmittedAt:  record.SubmittedAt,
+		SubmittedBy:  userRefOf(users, record.SubmittedByUserID),
+		PostedAt:     record.PostedAt,
+		PostedBy:     userRefOf(users, record.PostedByUserID),
+		VoidedAt:     record.VoidedAt,
+		VoidedBy:     userRefOf(users, record.VoidedByUserID),
+		VoidDate:     record.VoidDate,
+		VoidReason:   db.TextOf(record.VoidReason),
+		ReturnedAt:   record.ReturnedAt,
+		ReturnedBy:   userRefOf(users, record.ReturnedByUserID),
+		ReturnReason: db.TextOf(record.ReturnReason),
 	}
 	if trail.JournalEntry, err = s.optionalJournalEntryIn(ctx, tx, record.JournalEntryID); err != nil {
 		return DocumentTrail{}, err

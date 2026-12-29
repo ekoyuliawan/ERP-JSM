@@ -53,8 +53,13 @@ export interface QueuedDocument {
   date: string;
 }
 
+/** Kembalikan ke Draf: the version, and why (the Return Reason), empty when not said. */
+export interface DocumentReturn extends DocumentVersion {
+  reason: string;
+}
+
 /** A status change of the cycle that needs nothing but the version. */
-export type Transition = 'submit' | 'return-to-draft' | 'post';
+export type Transition = 'submit' | 'post';
 
 // Every Source Document serves the same cycle endpoints under its own collection, with the same
 // bodies, which the typed client cannot express for a collection chosen at run time. The
@@ -80,6 +85,7 @@ function itemUrl(base: SourceDocumentPath, id: string): string {
 export interface SourceDocumentApi<Document> {
   get(id: string): Promise<Document>;
   transition(transition: Transition, current: DocumentVersion): Promise<Document>;
+  returnToDraft(change: DocumentReturn): Promise<Document>;
   void(change: DocumentVoid): Promise<Document>;
   remove(current: DocumentVersion): Promise<void>;
   /** How many documents are Diajukan, waiting to be posted. */
@@ -115,6 +121,14 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
       return unwrap(
         await cycleClient.POST(`${itemUrl(base, id)}/${transition}`, { body: { version } }),
         `${transition} ${subject}`,
+      ) as Document;
+    },
+    async returnToDraft({ id, version, reason }: DocumentReturn): Promise<Document> {
+      return unwrap(
+        await cycleClient.POST(`${itemUrl(base, id)}/return-to-draft`, {
+          body: { version, ...(reason !== '' && { reason }) },
+        }),
+        `return-to-draft ${subject}`,
       ) as Document;
     },
     async void({ id, version, void_date, reason }: DocumentVoid): Promise<Document> {

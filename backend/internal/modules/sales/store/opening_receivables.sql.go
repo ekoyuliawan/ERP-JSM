@@ -67,7 +67,8 @@ const getOpeningReceivable = `-- name: GetOpeningReceivable :one
 SELECT id, draft_code, number, status, document_date, notes, currency_code, exchange_rate, total, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM sls_opening_receivables
 WHERE id = $1
 `
@@ -97,6 +98,9 @@ type GetOpeningReceivableRow struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 func (q *Queries) GetOpeningReceivable(ctx context.Context, id uuid.UUID) (GetOpeningReceivableRow, error) {
@@ -127,6 +131,9 @@ func (q *Queries) GetOpeningReceivable(ctx context.Context, id uuid.UUID) (GetOp
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -255,7 +262,10 @@ const listOpeningReceivables = `-- name: ListOpeningReceivables :many
 SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
        -- Of the oldest old invoice still owed; 0 when none is past due.
        COALESCE(CASE WHEN o.status = 'POSTED' AND o.oldest_due < $1::date
-                     THEN $1::date - o.oldest_due END, 0)::integer AS days_overdue
+                     THEN $1::date - o.oldest_due END, 0)::integer AS days_overdue,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_opening_receivables back
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_opening_receivable_list o
 WHERE ($2::text IS NULL OR o.status = $2::text)
   AND ($3::date IS NULL OR o.document_date >= $3::date)
@@ -305,6 +315,7 @@ type ListOpeningReceivablesRow struct {
 	Total        decimal.Decimal
 	LineCount    int64
 	DaysOverdue  int32
+	Returned     bool
 }
 
 // The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
@@ -338,6 +349,7 @@ func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningRec
 			&i.Total,
 			&i.LineCount,
 			&i.DaysOverdue,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -472,22 +484,28 @@ func (q *Queries) LockOpeningCustomersShared(ctx context.Context, ids []uuid.UUI
 }
 
 const lockOpeningReceivable = `-- name: LockOpeningReceivable :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM sls_opening_receivables
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockOpeningReceivableRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockOpeningReceivable(ctx context.Context, id uuid.UUID) (LockOpeningReceivableRow, error) {
 	row := q.db.QueryRow(ctx, lockOpeningReceivable, id)
 	var i LockOpeningReceivableRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 
@@ -545,23 +563,28 @@ UPDATE sls_opening_receivables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnOpeningReceivableToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Version      int32
 }
 
 func (q *Queries) ReturnOpeningReceivableToDraft(ctx context.Context, arg ReturnOpeningReceivableToDraftParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnOpeningReceivableToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Version,
 	)

@@ -137,6 +137,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
+       i.returned_at, i.returned_by_user_id, i.return_reason,
        i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_first_date, i.tax_invoice_recorded_at,
        i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
@@ -194,6 +195,9 @@ type GetSalesInvoiceRow struct {
 	VoidDate                   *time.Time
 	VoidReason                 *string
 	ReversalJournalEntryID     *uuid.UUID
+	ReturnedAt                 *time.Time
+	ReturnedByUserID           *uuid.UUID
+	ReturnReason               *string
 	TaxInvoiceNumber           *string
 	TaxInvoiceDate             *time.Time
 	TaxInvoiceFirstDate        *time.Time
@@ -249,6 +253,9 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceDate,
 		&i.TaxInvoiceFirstDate,
@@ -461,7 +468,10 @@ func (q *Queries) ListSalesInvoiceLines(ctx context.Context, salesInvoiceID uuid
 const listSalesInvoices = `-- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
-       i.outstanding, i.settled
+       i.outstanding, i.settled,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_sales_invoices back
+               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_invoice_list i
 WHERE i.kind = $1
   AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
@@ -539,6 +549,7 @@ type ListSalesInvoicesRow struct {
 	AwaitingTaxInvoice bool
 	Outstanding        decimal.Decimal
 	Settled            bool
+	Returned           bool
 }
 
 // The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
@@ -586,6 +597,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.AwaitingTaxInvoice,
 			&i.Outstanding,
 			&i.Settled,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -598,7 +610,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, tax_invoice_number, tax_invoice_first_date
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
 FROM sls_sales_invoices
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -613,6 +625,7 @@ type LockSalesInvoiceRow struct {
 	Status              string
 	Version             int32
 	JournalEntryID      *uuid.UUID
+	SubmittedByUserID   *uuid.UUID
 	TaxInvoiceNumber    *string
 	TaxInvoiceFirstDate *time.Time
 }
@@ -624,6 +637,7 @@ func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoicePara
 		&i.Status,
 		&i.Version,
 		&i.JournalEntryID,
+		&i.SubmittedByUserID,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceFirstDate,
 	)
@@ -745,18 +759,22 @@ UPDATE sls_sales_invoices SET
     term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'SUBMITTED'
+WHERE id = $4 AND kind = $5 AND version = $6 AND status = 'SUBMITTED'
 `
 
 type ReturnSalesInvoiceToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Kind    string
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Kind         string
+	Version      int32
 }
 
 // The frozen Customer and Payment Term are dropped and taken again on the next submit.
@@ -764,6 +782,7 @@ func (q *Queries) ReturnSalesInvoiceToDraft(ctx context.Context, arg ReturnSales
 	result, err := q.db.Exec(ctx, returnSalesInvoiceToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Kind,
 		arg.Version,
