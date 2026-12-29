@@ -126,6 +126,20 @@ test.describe('form dokumen', () => {
       expect(await faintPlaceholders(page)).toEqual([]);
     });
 
+    test(`nama isian kepala tetap satu baris pada ${String(width)}px, juga dengan huruf yang lebih lebar`, async ({
+      page,
+    }) => {
+      await openForm(page, width);
+      // As the same font is drawn on another machine: CI put the longest of them on two lines.
+      await page.addStyleTag({ content: 'label { letter-spacing: 0.5px }' });
+
+      const names = page.locator('form label:visible');
+      await expect(names).not.toHaveCount(0);
+      const heights = await names.evaluateAll((all) => all.map((name) => name.clientHeight));
+      expect(new Set(heights).size).toBe(1);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
     test(`setiap baris dokumen setinggi satu baris teks, dan yang terpotong menyebut utuhnya, pada ${String(width)}px`, async ({
       page,
     }) => {

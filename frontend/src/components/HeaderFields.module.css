@@ -11,12 +11,13 @@
   min-width: 0;
 }
 
-/* A date's name may be longer than the date. */
-.field[data-holds='date'] {
+/* A name may be longer than what the isian holds. On two lines it would push its isian below those
+   beside it, so the field widens for it instead. */
+.field:is([data-holds='date'], [data-holds='number'], [data-holds='amount']) {
   min-width: min-content;
 }
 
-.field[data-holds='date'] label {
+.field label {
   white-space: nowrap;
 }
 
