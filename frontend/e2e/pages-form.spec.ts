@@ -291,7 +291,7 @@ test.describe('form dokumen', () => {
   }) => {
     await openForm(page, 1200, longDraft.id);
     const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 30) });
-    await quantity.fill('');
+    await quantity.fill('0');
     // In the window already, but under the bar: a browser left to itself would not scroll to it.
     await scrollUnderFoot(quantity);
     expect(await uncovered(quantity)).toBe(false);
@@ -379,9 +379,9 @@ test.describe('form dokumen', () => {
       page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 3), exact: true }),
       page.getByRole('textbox', { name: shared.inLine(text.unitPriceLabel, 50), exact: true }),
     ] as const;
-    for (const field of wrong) {
-      await field.fill('');
-    }
+    // Wrong, not empty: a Draf may leave an isian empty.
+    await wrong[0].fill('0');
+    await wrong[1].fill('x');
     await bar(page).getByRole('button', { name: shared.save }).click();
     const steps = page.getByRole('group', { name: shared.errorsLabel });
     const [first, last] = wrong;
@@ -407,7 +407,7 @@ test.describe('form dokumen', () => {
     expect(await message(last)).toBe(true);
     await steps.getByRole('button', { name: shared.allErrors }).click();
     await page
-      .getByRole('menuitem', { name: shared.errorOnLine(3, text.quantityRequired) })
+      .getByRole('menuitem', { name: shared.errorOnLine(3, text.quantityPositive) })
       .click();
     await expect(first).toBeFocused();
     expect(await uncovered(first)).toBe(true);
@@ -701,16 +701,14 @@ test.describe('form dokumen', () => {
       exact: true,
     });
     await price.fill('');
-    // Left once and come back to, the empty price is also wrong, which is said under it.
     await price.press('Tab');
     await price.focus();
-    await expect(price).toHaveAttribute('aria-invalid', 'true');
 
     const use = page.getByRole('button', { name: messages.lastPrice.use('9.999.999.999.999,00') });
     await expect(use).toBeInViewport({ ratio: 1 });
     // A click that lands proves nothing lies over it, such as the column names over the first line.
     await use.click({ trial: true });
-    // Above its isian: the message under it and the line filled in next stay in sight.
+    // Above its isian: what is under it and the line filled in next stay in sight.
     const [cell, offer] = [await price.boundingBox(), await use.boundingBox()];
     expect((offer?.y ?? 0) + (offer?.height ?? 0)).toBeLessThanOrEqual(cell?.y ?? 0);
     // The offer stands over the lines below, which do not move for it: 30px in a short window.
@@ -1483,6 +1481,8 @@ test.describe('isian salah yang berfokus', () => {
     const date = page.getByLabel(text.invoiceDateLabel);
     await date.fill('');
     await date.press('Tab');
+    const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
+    await quantity.fill('0');
 
     await page.getByRole('button', { name: shared.save }).click();
 
@@ -1494,7 +1494,6 @@ test.describe('isian salah yang berfokus', () => {
     await expectMarkedOnFocus(customerField);
     await expectMarkedOnFocus(date);
 
-    const quantity = page.getByRole('textbox', { name: shared.inLine(text.quantityLabel, 1) });
     await expect(quantity).toHaveAttribute('aria-invalid', 'true');
     await quantity.focus();
     expect(
