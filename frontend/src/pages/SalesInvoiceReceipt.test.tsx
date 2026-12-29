@@ -164,6 +164,10 @@ function invoiceOf(line: number): HTMLElement {
   return screen.getByLabelText(shared.inLine(text.invoiceLabel, line));
 }
 
+function checkOf(number: string): HTMLElement {
+  return screen.getByRole('checkbox', { name: text.pickLabel(number) });
+}
+
 describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
   it('terisi Pelanggan dan faktur itu dengan diskon dan perkiraan PPh 23-nya, Tunai masih kosong', async () => {
     let saved: CustomerPaymentInput | undefined;
@@ -183,18 +187,18 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(screen.getByText(text.sourceFilled(source.number, '12.980.000,00'))).toBeInTheDocument();
     expect(sourceLink()).toHaveAttribute('href', `/sales/invoices/${invoiceId}`);
     expect(screen.getByTitle(shared.refLabel(sinar.code, sinar.name))).toBeInTheDocument();
-    expect(invoiceOf(1)).toHaveTextContent(source.number);
-    expect(lineField(text.discountLabel, 1)).toHaveValue('100.000,00');
-    expect(lineField(text.pph23Label, 1)).toHaveValue('240.000,00');
-    expect(lineField(text.cashLabel, 1)).toHaveValue('');
+    expect(invoiceOf(2)).toHaveTextContent(source.number);
+    expect(lineField(text.discountLabel, 2)).toHaveValue('100.000,00');
+    expect(lineField(text.pph23Label, 2)).toHaveValue('240.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('');
     expect(screen.getByRole('textbox', { name: text.cashReceivedLabel })).toHaveValue('');
-    expect(
-      screen.queryByRole('textbox', { name: shared.inLine(text.cashLabel, 2) }),
-    ).not.toBeInTheDocument();
+    // The older invoice is listed too, not checked.
+    expect(checkOf(source.number)).toBeChecked();
+    expect(checkOf(other.number)).not.toBeChecked();
 
     await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
     await user.click(await screen.findByTitle(shared.refLabel(bcaRef.code, bcaRef.name)));
-    await user.type(lineField(text.cashLabel, 1), '12980000');
+    await user.type(lineField(text.cashLabel, 2), '12980000');
     await user.type(screen.getByRole('textbox', { name: text.cashReceivedLabel }), '12980000');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -224,7 +228,7 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
 
     await user.type(receivedField(), received);
 
-    expect(lineField(text.cashLabel, 1)).toHaveValue(cash);
+    expect(lineField(text.cashLabel, 2)).toHaveValue(cash);
     expect(figure(text.overpaymentLabel)).toBe(overpayment);
   });
 
@@ -232,49 +236,49 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '13320000');
 
-    await user.clear(lineField(text.discountLabel, 1));
-    expect(lineField(text.cashLabel, 1)).toHaveValue('13.080.000,00');
-    await user.clear(lineField(text.pph23Label, 1));
-    expect(lineField(text.cashLabel, 1)).toHaveValue('13.320.000,00');
-    await user.type(lineField(text.creditUsedLabel, 1), '1000000');
-    expect(lineField(text.cashLabel, 1)).toHaveValue('12.320.000,00');
+    await user.clear(lineField(text.discountLabel, 2));
+    expect(lineField(text.cashLabel, 2)).toHaveValue('13.080.000,00');
+    await user.clear(lineField(text.pph23Label, 2));
+    expect(lineField(text.cashLabel, 2)).toHaveValue('13.320.000,00');
+    await user.type(lineField(text.creditUsedLabel, 2), '1000000');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('12.320.000,00');
     // Potongan that pass the sisa faktur leave no Tunai, not a negative one.
-    await user.type(lineField(text.creditUsedLabel, 1), '00');
-    expect(lineField(text.cashLabel, 1)).toHaveValue('0,00');
+    await user.type(lineField(text.creditUsedLabel, 2), '00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('0,00');
     await user.clear(receivedField());
-    expect(lineField(text.cashLabel, 1)).toHaveValue('');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('');
   });
 
   it('tidak menimpa Tunai baris yang diketik sendiri', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '5000000');
 
-    await user.clear(lineField(text.cashLabel, 1));
-    await user.type(lineField(text.cashLabel, 1), '4000000');
+    await user.clear(lineField(text.cashLabel, 2));
+    await user.type(lineField(text.cashLabel, 2), '4000000');
     await user.clear(receivedField());
     await user.type(receivedField(), '6000000');
-    await user.clear(lineField(text.discountLabel, 1));
+    await user.clear(lineField(text.discountLabel, 2));
 
-    expect(lineField(text.cashLabel, 1)).toHaveValue('4.000.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('4.000.000,00');
   });
 
-  it('berhenti mengisi Tunai baris begitu baris lain ditambah, juga sesudah baris itu dihapus', async () => {
+  it('berhenti mengisi Tunai baris begitu baris lain dicentang, juga sesudah baris itu dilepas', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '5000000');
 
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(screen.getByRole('button', { name: shared.removeLine(2) }));
+    await user.click(checkOf(other.number));
+    await user.click(checkOf(other.number));
     await user.clear(receivedField());
     await user.type(receivedField(), '6000000');
 
-    expect(lineField(text.cashLabel, 1)).toHaveValue('5.000.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('5.000.000,00');
   });
 
-  it('memuat faktur terbuka tetap menurut jatuh tempo, tanpa Tunai baris yang diubah sesudahnya', async () => {
+  it('mengisi dari yang terlama menurut jatuh tempo, tanpa Tunai baris yang diubah sesudahnya', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '500000');
 
-    await user.click(screen.getByRole('button', { name: text.loadOpenInvoices }));
+    await user.click(screen.getByRole('button', { name: text.fillFromOldest }));
 
     expect(invoiceOf(1)).toHaveTextContent(other.number);
     expect(lineField(text.cashLabel, 1)).toHaveValue('400.000,00');
@@ -315,6 +319,7 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
         '10.000.000,00',
       );
     });
+    // The other invoice is no longer open, so the invoice is the first row.
     expect(lineField(text.cashLabel, 1)).toHaveValue('12.980.000,00');
     expect(screen.getByText('Melebihi sisa')).toBeInTheDocument();
   });
@@ -332,22 +337,27 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     });
   });
 
-  it('mengisi lagi Tunai baris faktur asal yang dihapus lalu dipilih ulang', async () => {
+  it('mengisi lagi Tunai baris faktur asal yang dilepas lalu dicentang lagi', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '5000000');
 
-    await user.click(screen.getByRole('button', { name: shared.removeLine(1) }));
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 1) }));
-    await user.click(
-      await screen.findByTitle(
-        text.openInvoiceOption(source.number, text.invoiceKind[source.kind], '13.320.000,00'),
-      ),
-    );
+    await user.click(checkOf(source.number));
+    await user.click(checkOf(source.number));
 
     await waitFor(() => {
-      expect(lineField(text.cashLabel, 1)).toHaveValue('5.000.000,00');
+      expect(lineField(text.cashLabel, 2)).toHaveValue('5.000.000,00');
     });
+  });
+
+  it('tidak menimpa Tunai yang diketik di baris faktur asal yang sudah dilepas', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '5000000');
+    await user.click(checkOf(source.number));
+
+    await user.type(lineField(text.cashLabel, 2), '250000');
+    await user.tab();
+
+    expect(lineField(text.cashLabel, 2)).toHaveValue('250.000,00');
   });
 
   it('menghapus galat Tunai baris yang kosong begitu Tunai diterima mengisinya', async () => {
@@ -420,9 +430,8 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(screen.getByText(explanation)).toBeInTheDocument();
     expect(sourceLink()).toHaveAttribute('href', `/sales/invoices/${invoiceId}`);
     expect(screen.getByTitle(shared.refLabel(sinar.code, sinar.name))).toBeInTheDocument();
-    expect(
-      screen.queryByRole('textbox', { name: shared.inLine(text.cashLabel, 1) }),
-    ).not.toBeInTheDocument();
+    // What is still open is listed, with nothing checked.
+    expect(screen.queryAllByRole('checkbox', { checked: true })).toEqual([]);
   });
 
   it('mengisi Pelanggan nonaktif yang masih ditawarkan beserta fakturnya', async () => {
@@ -435,22 +444,17 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     );
 
     expect(screen.getByTitle(shared.refLabel(retired.code, retired.name))).toBeInTheDocument();
-    expect(lineField(text.cashLabel, 1)).toBeInTheDocument();
+    expect(lineField(text.cashLabel, 2)).toBeInTheDocument();
   });
 
-  it('masih bisa ditambah faktur lain dari Pelanggan yang sama', async () => {
+  it('masih bisa dicentang faktur lain dari Pelanggan yang sama', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
 
-    await user.click(screen.getByRole('button', { name: shared.addLine }));
-    await user.click(screen.getByRole('combobox', { name: shared.inLine(text.invoiceLabel, 2) }));
-    await user.click(
-      await screen.findByTitle(
-        text.openInvoiceOption(other.number, text.invoiceKind[other.kind], '400.000,00'),
-      ),
-    );
+    await user.click(checkOf(other.number));
 
-    expect(invoiceOf(1)).toHaveTextContent(source.number);
-    expect(invoiceOf(2)).toHaveTextContent(other.number);
+    expect(checkOf(source.number)).toBeChecked();
+    expect(checkOf(other.number)).toBeChecked();
+    expect(lineField(text.cashLabel, 1)).toHaveValue('400.000,00');
   });
 
   it.each([
@@ -480,7 +484,7 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     await user.click(retryButton());
 
     expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
-    expect(invoiceOf(1)).toHaveTextContent(source.number);
+    expect(invoiceOf(2)).toHaveTextContent(source.number);
   });
 
   it('menawarkan jalan kembali ke fakturnya bila pilihan form gagal dimuat, dan mengisi form sesudah Coba lagi', async () => {
@@ -505,7 +509,7 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     await user.click(retryButton());
 
     expect(await screen.findByRole('form', { name: text.newTitle })).toBeInTheDocument();
-    expect(invoiceOf(1)).toHaveTextContent(source.number);
+    expect(invoiceOf(2)).toHaveTextContent(source.number);
   });
 
   it('tidak mengubah pemberitahuan faktur asal saat pilihan form dimuat ulang sesudah simpan ditolak', async () => {

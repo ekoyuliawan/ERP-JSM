@@ -120,10 +120,13 @@ export function creditNoteValues(document: CreditNote): CreditNoteValues {
     buyer_note_number: document.buyer_note_number ?? '',
     buyer_note_date: document.buyer_note_date ?? '',
     notes: document.notes ?? '',
-    lines: document.lines.map((line) => ({
-      invoice_line_no: String(line.invoice_line_no),
-      amount: formatAmount(line.amount, minorUnit),
-    })),
+    // In the order of the form's rows, that of the invoice.
+    lines: document.lines
+      .toSorted((a, b) => a.invoice_line_no - b.invoice_line_no)
+      .map((line) => ({
+        invoice_line_no: String(line.invoice_line_no),
+        amount: formatAmount(line.amount, minorUnit),
+      })),
   };
 }
 

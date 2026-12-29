@@ -15,6 +15,7 @@ type Change =
   | { kind: 'removed'; isMore: boolean; index: number; line: object }
   | { kind: 'copied' | 'inserted'; index: number }
   | { kind: 'moved'; from: number; to: number }
+  | { kind: 'cleared'; lines: readonly object[] }
   | { kind: 'cell'; index: number; line: object };
 
 /** `after` is what the form held once it was done: while it still does, Ctrl Z takes it back. */
@@ -67,7 +68,7 @@ export function useLineEdits<Values extends FieldValues>(
     [getValues],
   );
 
-  const { append, insert, move, remove } = lines;
+  const { append, insert, move, remove, replace } = lines;
   const { append: appendMore, insert: insertMore, remove: removeMore } = moreRows;
   const removeRow = useCallback(
     (isMore: boolean, index: number) => {
@@ -100,6 +101,32 @@ export function useLineEdits<Values extends FieldValues>(
     },
     [move, note],
   );
+  /**
+   * A line picked from a list, or a run of them, at its place among the lines. What was done before
+   * is no longer offered back: putting a line back beside it could repeat one.
+   */
+  const pickLine = useCallback(
+    (index: number, line: object | object[]) => {
+      insert(index, line, { shouldFocus: false });
+      forget();
+    },
+    [forget, insert],
+  );
+  /** Every line put anew, such as those a Tunai diterima reaches. */
+  const replaceLines = useCallback(
+    (all: readonly object[]) => {
+      replace(all);
+      forget();
+    },
+    [forget, replace],
+  );
+  /** Every line taken out at once, which is offered back as a whole. */
+  const clearLines = useCallback(() => {
+    const count = (getValues('lines' as Path<Values>) as readonly unknown[]).length;
+    const all = Array.from({ length: count }, (_, index) => lineCopy(getValues(), 'lines', index));
+    replaceLines([]);
+    note({ kind: 'cleared', lines: all });
+  }, [getValues, note, replaceLines]);
   /**
    * Hands `take` what the line above holds of the field `name`, as if the User had put it there;
    * nothing for a field that has no line above it.
@@ -144,6 +171,9 @@ export function useLineEdits<Values extends FieldValues>(
       case 'moved':
         move(last.to, last.from);
         break;
+      case 'cleared':
+        replace([...last.lines]);
+        break;
       case 'cell':
         for (const [field, value] of Object.entries(last.line)) {
           fillValue(
@@ -166,6 +196,9 @@ export function useLineEdits<Values extends FieldValues>(
     copyLine,
     insertLine,
     moveLine,
+    pickLine,
+    replaceLines,
+    clearLines,
     copyAbove,
     isUndoable,
     undo,

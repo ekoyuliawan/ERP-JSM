@@ -93,6 +93,14 @@
   font-size: var(--ant-font-size-sm);
 }
 
+/* A figure said in a sentence of the strip stays in it: a Form gives every output a block. */
+.strip output {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+  font-size: inherit;
+}
+
 /* Its words begin where the names of the fields do. */
 .strip > button {
   padding-inline: 0;

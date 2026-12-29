@@ -66,9 +66,18 @@ export interface KeyHint {
 
 /**
  * The shortcuts of a document's form: its list, the hints under a line grid, and those beside
- * the save buttons. `grid` for a form whose lines are a grid, `submit` for a User who may.
+ * the save buttons. `grid` for a form whose lines are a grid, `picked` for one whose lines are
+ * checked in a list instead of added, `submit` for a User who may.
  */
-export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean }): {
+export function formShortcuts({
+  grid,
+  picked = false,
+  submit,
+}: {
+  grid: boolean;
+  picked?: boolean;
+  submit: boolean;
+}): {
   list: ShortcutList;
   lineHints: readonly KeyHint[];
   undoKeys: string;
@@ -88,9 +97,13 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
         ...(grid
           ? [
               { keys: ['Alt ↑', 'Alt ↓'], does: form.move },
-              { keys: ['Alt Delete'], does: form.remove },
-              { keys: [copy], does: form.copyAbove },
-              { keys: ['Shift F10'], does: form.menu },
+              { keys: ['Alt Delete'], does: picked ? form.uncheck : form.remove },
+              ...(picked
+                ? []
+                : [
+                    { keys: [copy], does: form.copyAbove },
+                    { keys: ['Shift F10'], does: form.menu },
+                  ]),
               { keys: [`${command} Z`], does: form.undo },
             ]
           : []),
@@ -100,9 +113,11 @@ export function formShortcuts({ grid, submit }: { grid: boolean; submit: boolean
     },
     lineHints: [
       { keys: 'Enter', does: form.next },
-      { keys: copy, does: form.copyAboveHint },
+      ...(picked
+        ? [{ keys: form.spaceKey, does: form.checkHint }]
+        : [{ keys: copy, does: form.copyAboveHint }]),
       { keys: 'Alt ↑↓', does: form.moveHint },
-      { keys: 'Alt Delete', does: form.removeHint },
+      { keys: 'Alt Delete', does: picked ? form.uncheckHint : form.removeHint },
     ],
     undoKeys: `${command} Z`,
     saveHints: [
