@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { HttpResponse, http as anyRequest } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { PaymentTermRef, Vendor } from '../lib/api/client';
+import type { Me, PaymentTermRef, Vendor } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, vendorReader, warehouseStaff } from '../test/auth';
-import { net30, net45 } from '../test/fixtures';
+import { net30, net45, noListSummary } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { expectRequired } from '../test/required';
@@ -89,6 +90,29 @@ async function openVendorsAs(me = admin, items = [mitra, budi]) {
   await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
   return { user, queries: list.queries };
 }
+
+/** A queue of the Tagihan of one Vendor: its count and what is left of them, at the list's foot. */
+function serveDebts(party: string, queues: Record<string, [number, string]>) {
+  return anyRequest.get('*/api/v1/ap-bills', ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    const [total, outstanding] = queues[query.get('queue') ?? ''] ?? [0, '0'];
+    return query.get('vendor_id') === party
+      ? HttpResponse.json({
+          items: [],
+          total,
+          summary: {
+            ...noListSummary,
+            posted: { count: total, total: outstanding, outstanding },
+          },
+        })
+      : undefined;
+  });
+}
+
+// The record page asks what is still owed; a test about the figures answers for itself.
+beforeEach(() => {
+  server.use(serveDebts(mitra.id, {}));
+});
 
 function row(code: string): HTMLElement {
   const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
@@ -390,5 +414,39 @@ describe('Halaman Vendor', () => {
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(window.location.pathname).toBe('/purchasing/vendors');
     expect(posts).toBe(1);
+  });
+});
+
+describe('Halaman Vendor: Utang', () => {
+  const debts = messages.partyDebts;
+
+  const card = () => screen.findByRole('region', { name: debts.payable });
+  /** The figure written under `label`. */
+  const figure = (region: HTMLElement, label: string) =>
+    within(region).getByText(label, { selector: 'dt' }).nextElementSibling;
+
+  it('menulis Belum lunas dan Lewat jatuh tempo sama dengan daftar yang dibukanya', async () => {
+    const { user } = await openVendorsAs();
+    server.use(serveDebts(mitra.id, { OPEN: [2, '8000000'], OVERDUE: [0, '0'] }));
+    await openEdit(user, mitra);
+
+    const region = await card();
+    await waitFor(() => {
+      expect(figure(region, debts.unpaid)).toHaveTextContent('8.000.000,00');
+    });
+    expect(figure(region, debts.overdue)).toHaveTextContent('0,00');
+    const open = within(region).getByRole('link', { name: debts.bills(2) });
+    expect(open.getAttribute('href')).toContain(`vendor_id=${mitra.id}`);
+    expect(open.getAttribute('href')).toContain('queue=OPEN');
+    // Nothing is overdue, so there is no list to open.
+    expect(within(region).getAllByRole('link')).toHaveLength(1);
+  });
+
+  it('tidak ada bagi User yang tidak boleh membaca Tagihan Vendor', async () => {
+    const editor: Me = { ...vendorReader, permissions: ['vendor.read', 'vendor.update'] };
+    const { user } = await openVendorsAs(editor);
+    await openEdit(user, mitra);
+
+    expect(screen.queryByRole('region', { name: debts.payable })).not.toBeInTheDocument();
   });
 });

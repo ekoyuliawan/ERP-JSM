@@ -43,7 +43,7 @@ import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
 import { long as longInvoice, worst as worstInvoice } from './fixtures/invoices.ts';
 import * as userData from './fixtures/users.ts';
-import { responses, summed } from './fixtures/responses.ts';
+import { homeOverdue, responses, summed } from './fixtures/responses.ts';
 
 type Schemas = components['schemas'];
 
@@ -631,8 +631,12 @@ export const visits: Visit[] = [
   {
     route: '/',
     path: '/',
-    instead: { '/api/v1/me': everything },
-    worst: worstOf({ ...responses, '/api/v1/me': everything }),
+    instead: { '/api/v1/me': everything, '/api/v1/sales-invoices': homeOverdue },
+    worst: worstOf({
+      ...responses,
+      '/api/v1/me': everything,
+      '/api/v1/sales-invoices': homeOverdue,
+    }),
     checkedWorst: true,
   },
   {

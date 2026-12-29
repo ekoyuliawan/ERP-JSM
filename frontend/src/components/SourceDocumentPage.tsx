@@ -489,7 +489,10 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
       help={
         withdrawing || submitter === undefined
           ? text.returnOwnHelp
-          : text.returnHelp(submitter.name)
+          : // Beranda lists it under the User who made it.
+            current.trail.created_by.id === submitter.id
+            ? text.returnHelpOnHome(submitter.name)
+            : text.returnHelp(submitter.name)
       }
       note={text.returnReasonNote}
       required={!withdrawing}

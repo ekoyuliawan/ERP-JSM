@@ -1,14 +1,17 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 
-import { PayablesSummary, ReceivablesSummary } from '../components/AgingSummary';
-import { ButtonLink } from '../components/ButtonLink';
+import { AgingSummary } from '../components/AgingSummary';
 import { CashPosition } from '../components/CashPosition';
+import { DuePayables } from '../components/DuePayables';
 import { HomeLinks } from '../components/HomeLinks';
-import { HomeParts } from '../components/HomeSection';
+import { HomeColumns } from '../components/HomeSection';
+import { MoreActions } from '../components/MoreActions';
+import { OverdueInvoices } from '../components/OverdueInvoices';
 import { Page } from '../components/Page';
 import { PendingWork } from '../components/PendingWork';
 import { useMe } from '../hooks/useAuth';
-import { readsWork } from '../hooks/usePendingWork';
+import { documentsInMenuOrder, readsWork } from '../hooks/usePendingWork';
+import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import {
   can,
@@ -16,7 +19,25 @@ import {
   payablesAgingPermissions,
   receivablesAgingPermissions,
 } from '../lib/permissions';
-import { salesInvoices } from '../lib/sourceDocuments';
+import { documentPermission } from '../lib/sourceDocuments';
+
+/** The one button of Beranda: a new document of any kind the User may make. */
+function CreateDocument({ me }: { me: Me }) {
+  return (
+    <MoreActions
+      primary
+      icon={<PlusIcon aria-hidden />}
+      label={messages.home.createDocument}
+      actions={documentsInMenuOrder
+        .filter((document) => can(me, documentPermission(document, 'create')))
+        .map((document) => ({
+          key: document.type,
+          label: document.label,
+          link: document.routes.create,
+        }))}
+    />
+  );
+}
 
 /** Beranda: what the company has and what waits, each part only for who may read its source. */
 export function HomePage() {
@@ -26,28 +47,31 @@ export function HomePage() {
   }
   const cash = can(me, 'cash_account.read');
   const work = readsWork(me);
+  const overdue = can(me, 'sales_invoice.read');
   const receivables = canAny(me, receivablesAgingPermissions);
   const payables = canAny(me, payablesAgingPermissions);
   return (
-    <Page
-      title={messages.nav.home}
-      actions={
-        can(me, 'sales_invoice.create') ? (
-          <ButtonLink {...salesInvoices.routes.create} primary icon={<PlusIcon aria-hidden />}>
-            {messages.salesInvoices.create}
-          </ButtonLink>
-        ) : undefined
-      }
-      band={cash ? <CashPosition ledger={can(me, 'journal_entry.read')} /> : undefined}
-    >
-      {cash || work || receivables || payables ? (
-        <HomeParts>
-          {work && <PendingWork me={me} />}
-          {receivables && <ReceivablesSummary />}
-          {payables && <PayablesSummary />}
-        </HomeParts>
+    <Page title={messages.nav.home} actions={<CreateDocument me={me} />} paper={false}>
+      {cash && <CashPosition ledger={can(me, 'journal_entry.read')} />}
+      {work || overdue || receivables || payables ? (
+        <HomeColumns
+          wide={
+            <>
+              {overdue && <OverdueInvoices />}
+              {(receivables || payables) && (
+                <AgingSummary receivables={receivables} payables={payables} />
+              )}
+            </>
+          }
+          narrow={
+            <>
+              {work && <PendingWork me={me} />}
+              {payables && <DuePayables />}
+            </>
+          }
+        />
       ) : (
-        <HomeLinks me={me} />
+        !cash && <HomeLinks me={me} />
       )}
     </Page>
   );
