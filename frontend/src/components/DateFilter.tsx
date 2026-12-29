@@ -111,7 +111,7 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
         gap="small"
         className={`${styles.ends ?? ''} ${invalidFocus.range ?? ''}`}
         data-invalid={invalid}
-        // The range draws the one line under both inputs, so it is marked and they are not.
+        // The range draws the one edge around both inputs, so it is marked and they are not.
         data-marks-invalid
       >
         {inputs.map(({ id, label: name, placeholder, text, message, change }, index) => (

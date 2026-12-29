@@ -168,11 +168,20 @@ export function brokenFigures(page: Page) {
   });
 }
 
-/** How far the window scrolls sideways. */
+/** How far the page scrolls sideways: the window, or the box beside the rail it scrolls in. */
 export function pageOverflow(page: Page) {
-  return page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  return page.evaluate(() =>
+    Math.max(
+      ...[document.documentElement, ...document.querySelectorAll('main')].map(
+        (box) => box.scrollWidth - box.clientWidth,
+      ),
+    ),
   );
+}
+
+/** How far down the page behind a Session is scrolled. */
+export function scrolledDown(page: Page) {
+  return page.getByRole('main').evaluate((main) => main.scrollTop);
 }
 
 /** Text that runs past its box, or past the window, and can only be read by scrolling sideways. */
@@ -213,7 +222,7 @@ export function rowSlack(rows: Locator) {
   return rows.evaluateAll((all) =>
     all.map((row) => {
       const text = row.querySelector('textarea')?.getBoundingClientRect().height;
-      return row.getBoundingClientRect().height - (text ?? 38);
+      return row.getBoundingClientRect().height - (text ?? 36);
     }),
   );
 }

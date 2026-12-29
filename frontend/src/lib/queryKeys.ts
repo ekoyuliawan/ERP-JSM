@@ -51,7 +51,11 @@ export const queryKeys = {
   },
   paymentTerms: entityKeys('payment-terms'),
   items: entityKeys('items'),
-  fiscalYears: entityKeys('fiscal-years'),
+  fiscalYears: {
+    ...entityKeys('fiscal-years'),
+    /** Which Fiscal Period is the earliest still open, for the bar over every page. */
+    open: ['fiscal-years', 'open'] as const,
+  },
   roles: entityKeys('roles'),
   users: entityKeys('users'),
   manualJournals: entityKeys('manual-journals'),

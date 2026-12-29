@@ -21,26 +21,35 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
-/* One line under both inputs, which marks the range as hovered, focused or wrong. */
+/* One edge around both inputs, which marks the range as hovered, focused or wrong. */
 .ends {
+  box-sizing: border-box;
   height: var(--ant-control-height);
-  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+  border: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-container);
 }
 
 .ends:hover {
-  border-bottom-color: var(--ant-color-text-secondary);
+  border-color: var(--ant-color-text);
 }
 
 .ends:focus-within {
-  border-bottom-color: var(--ant-color-primary);
+  border-color: var(--ant-color-primary);
+  box-shadow: 0 0 0 var(--ant-line-width) var(--ant-color-primary);
 }
 
 .ends[data-invalid='true'] {
-  border-bottom-color: var(--ant-color-error);
+  border-color: var(--ant-color-error);
 }
 
 .end {
   width: var(--ant-filter-date-width);
+}
+
+/* With room for the calendar mark. */
+.end:last-child {
+  width: calc(var(--ant-filter-date-width) + var(--ant-margin-lg));
 }
 
 /* As wide as the range, without widening it. */

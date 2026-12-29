@@ -8,7 +8,7 @@ interface AmountProps {
   struck?: boolean;
 }
 
-/** A formatted amount with its sen faded (Klasik, #263). */
+/** A formatted amount with its sen faded (#263). */
 export function Amount({ shown, struck = false }: AmountProps) {
   const { whole, fraction } = amountParts(shown);
   const parts = (

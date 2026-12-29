@@ -1,10 +1,10 @@
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
-import { ConfigProvider, Empty, Flex, theme } from 'antd';
+import { Empty, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
-import { frameTheme } from '../theme';
 import styles from './Page.module.css';
+import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
@@ -15,41 +15,38 @@ interface PageProps {
    * foot of the window below them, such as a document's form.
    */
   paper?: boolean;
-  /** The figures a page leads with, which continue the frame under the title. */
+  /** The figures a page leads with, which continue its head under the title. */
   band?: ReactNode;
   children: ReactNode;
 }
 
 /**
- * A page behind a Session: its title and actions in the frame, its content on a sheet of paper as
+ * A page behind a Session: its title and actions on the canvas, its content on a sheet of paper as
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
 export function Page({ title, actions, paper = true, band, children }: PageProps) {
   return (
     <>
-      <ConfigProvider theme={frameTheme}>
-        <Flex
-          wrap
-          justify="space-between"
-          align="center"
-          gap="middle"
-          rootClassName={styles.head ?? ''}
-        >
-          <h1 className={styles.title}>{title}</h1>
-          {actions !== undefined && (
-            <Flex wrap align="center" gap="small">
-              {actions}
-            </Flex>
-          )}
-        </Flex>
-        {/* A component of its own, so what is in it reads the frame's variables. */}
-        {band !== undefined && (
-          <Flex vertical rootClassName={styles.band ?? ''}>
-            {band}
+      <Flex
+        wrap
+        justify="space-between"
+        align="center"
+        gap="middle"
+        rootClassName={`${pageHead.head ?? ''} ${styles.head ?? ''}`}
+      >
+        <h1 className={styles.title}>{title}</h1>
+        {actions !== undefined && (
+          <Flex wrap align="center" gap="small">
+            {actions}
           </Flex>
         )}
-      </ConfigProvider>
+      </Flex>
+      {band !== undefined && (
+        <Flex vertical rootClassName={styles.band ?? ''}>
+          {band}
+        </Flex>
+      )}
       {paper ? (
         <div data-sheet="">{children}</div>
       ) : (

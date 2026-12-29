@@ -500,7 +500,9 @@ describe('Siklus Source Document', () => {
     const held = deferred();
     serveListAndDraft(held.promise);
     renderApp(`${page}/${id}`);
-    const search = await screen.findByRole('button', { name: /^Cari/ });
+    const search = await screen.findByRole('button', {
+      name: new RegExp(`^${messages.search.button}`),
+    });
     search.focus();
 
     held.resolve();
@@ -1020,7 +1022,9 @@ describe('Siklus Source Document', () => {
   it('tidak menarik User yang sudah pindah halaman saat Hapus Draf selesai', async () => {
     const { router, answer } = await deleteHeld();
     await act(() => router.navigate({ to: '/sales/customers' }));
-    const chosen = await screen.findByRole('button', { name: /^Cari/ });
+    const chosen = await screen.findByRole('button', {
+      name: new RegExp(`^${messages.search.button}`),
+    });
     chosen.focus();
 
     await answer();

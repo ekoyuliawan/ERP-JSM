@@ -1,6 +1,6 @@
 # ADR 0024: Menu di Rel Kiri, Kepala Terang, dan Tabel Selebar Jendela (Tampilan 4B)
 
-_Status: diputuskan `ekoyuliawan` 28 Desember 2026, belum diterapkan (spec #518). Mengganti bingkai gelap, menu atas, dan kepala dokumen gelap di ADR 0018; bagian lain ADR 0018 tetap._
+_Status: diputuskan `ekoyuliawan` 28 Desember 2026, diterapkan bertahap (spec #518). Mengganti bingkai gelap, menu atas, dan kepala dokumen gelap di ADR 0018; bagian lain ADR 0018 tetap._
 
 Demo pertama dinilai terlalu polos, dan tampilan Klasik tidak lagi menjadi keharusan. Pengguna memilih arah "Galeri" lalu meminta audit ketat untuk pemakaian ERP, dengan syarat seleranya kalah bila audit berkata lain. Rancangan pertama mendapat 50 dari 108, dan hasil perbaikannya, **4B**, mendapat 94. Penilaian itu atas gambar rancangan, bukan atas aplikasi. Yang dipilih di sini tetap susunan dan cara kerja, sedangkan huruf, warna, dan ukuran hanya ditulis di berkas tema.
 

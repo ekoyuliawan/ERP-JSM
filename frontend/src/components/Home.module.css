@@ -16,7 +16,7 @@
   font-size: var(--ant-font-size-heading-5);
 }
 
-/* The frame's figures, under a rule as a document's head has them. */
+/* Under a rule, as a document's head has its figures. */
 .cash {
   padding-top: var(--ant-padding-sm);
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
@@ -26,7 +26,6 @@
 section.cash h2.cashTitle {
   margin: 0;
   color: var(--ant-color-text-secondary);
-  font-family: var(--ant-font-family);
   font-size: var(--ant-font-size);
   font-weight: inherit;
 }
@@ -56,9 +55,8 @@ section.cash h2.cashTitle {
 }
 
 .figure {
-  font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-figure);
-  font-weight: var(--ant-font-weight-page-title);
+  font-weight: var(--ant-font-weight-strong);
   letter-spacing: var(--ant-letter-spacing-title);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
@@ -104,9 +102,8 @@ section.cash h2.cashTitle {
 }
 
 .accountBalance {
-  font-family: var(--ant-font-family-heading);
   font-size: var(--ant-font-size-figure-minor);
-  font-weight: var(--ant-font-weight-figure-minor);
+  font-weight: var(--ant-font-weight-strong);
   font-variant-numeric: tabular-nums;
 }
 
@@ -157,7 +154,7 @@ section.cash h2.cashTitle {
 .bar {
   display: block;
   height: var(--ant-meter-height);
-  background: var(--ant-color-primary);
+  background: var(--ant-color-meter);
 }
 
 .workGroup {

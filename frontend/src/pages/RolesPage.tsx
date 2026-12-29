@@ -89,7 +89,7 @@ function RoleList() {
             params={{ roleId: role.id }}
             className={rowActionClass}
             variant="link"
-            color="primary"
+            color="default"
             aria-label={text.editRow(role.name)}
           >
             {text.edit}

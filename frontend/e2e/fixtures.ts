@@ -36,6 +36,7 @@ export const me: Schemas['Me'] = {
     'account.read',
     'cash_account.read',
     'financial_report.read',
+    'fiscal_period.read',
     'customer.read',
     'customer.create',
     'customer.update',

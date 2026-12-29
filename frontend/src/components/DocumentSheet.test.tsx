@@ -2,6 +2,7 @@ import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { useStickyOffset } from '../hooks/useStickyHead';
+import { contentId } from '../lib/pageScroller';
 import { DocumentSheet } from './DocumentSheet';
 
 /** A ResizeObserver a test fires, for a head whose height jsdom cannot lay out. */
@@ -38,22 +39,25 @@ function Offset() {
   return <p>{`offset ${String(useStickyOffset())}`}</p>;
 }
 
+/** In the box the page scrolls in (AppShell). */
 function sheet() {
   return (
-    <DocumentSheet
-      title="Faktur Penjualan INV/1"
-      standing={<span>Diposting</span>}
-      party="PT Sinar Jaya"
-      figures={[
-        { label: 'Sisa faktur', value: '1.000', note: '45% dilunasi', lead: true },
-        undefined,
-        { label: 'Jatuh tempo', value: '10 Apr 2026' },
-      ]}
-      actions={<button type="button">Cetak</button>}
-      aside={<p>jejak</p>}
-    >
-      <Offset />
-    </DocumentSheet>
+    <main id={contentId}>
+      <DocumentSheet
+        title="Faktur Penjualan INV/1"
+        standing={<span>Diposting</span>}
+        party="PT Sinar Jaya"
+        figures={[
+          { label: 'Sisa faktur', value: '1.000', note: '45% dilunasi', lead: true },
+          undefined,
+          { label: 'Jatuh tempo', value: '10 Apr 2026' },
+        ]}
+        actions={<button type="button">Cetak</button>}
+        aside={<p>jejak</p>}
+      >
+        <Offset />
+      </DocumentSheet>
+    </main>
   );
 }
 
@@ -85,14 +89,15 @@ describe('DocumentSheet', () => {
 
   it('memberi tahu isi setinggi apa kepala yang menempel, dan menggeser fokus ke bawahnya', () => {
     const resize = resizing(200);
-    const { unmount } = render(sheet());
+    const { rerender } = render(sheet());
     resize();
+    const page = screen.getByRole('main');
 
     expect(screen.getByText('offset 200')).toBeInTheDocument();
-    expect(document.documentElement.style.scrollPaddingTop).toBe('200px');
+    expect(page.style.scrollPaddingTop).toBe('200px');
 
-    unmount();
-    expect(document.documentElement.style.scrollPaddingTop).toBe('');
+    rerender(<main id={contentId} />);
+    expect(page.style.scrollPaddingTop).toBe('');
   });
 
   it('tidak menempel di layar sempit, jadi tidak ada yang digeser', () => {
@@ -105,6 +110,6 @@ describe('DocumentSheet', () => {
     resize();
 
     expect(screen.getByText('offset 0')).toBeInTheDocument();
-    expect(document.documentElement.style.scrollPaddingTop).toBe('');
+    expect(screen.getByRole('main').style.scrollPaddingTop).toBe('');
   });
 });

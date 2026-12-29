@@ -81,11 +81,16 @@ const bothYears: FiscalYearPage = {
   next_start_year: 2027,
 };
 
-/** Serves a list and records the query string of every list request. */
+/** Whether the page asks: the bar asks for the open period on its own, without a page. */
+const isPaged = (request: Request) => new URL(request.url).searchParams.has('page');
+
+/** Serves a list and records the query string of every request of the page. */
 function serveYears(page: FiscalYearPage) {
   const queries: URLSearchParams[] = [];
   const handler = http.get('/api/v1/fiscal-years', ({ request, response }) => {
-    queries.push(new URL(request.url).searchParams);
+    if (isPaged(request)) {
+      queries.push(new URL(request.url).searchParams);
+    }
     return response(200).json(page);
   });
   return { handler, queries };
@@ -146,7 +151,10 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
     let requests = 0;
     server.use(
       signedInAs(admin),
-      http.get('/api/v1/fiscal-years', ({ response }) => {
+      http.get('/api/v1/fiscal-years', ({ request, response }) => {
+        if (!isPaged(request)) {
+          return response(200).json(bothYears);
+        }
         requests += 1;
         return requests === 1
           ? response.untyped(new Response(null, { status: 500 }))

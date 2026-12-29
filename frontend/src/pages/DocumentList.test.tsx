@@ -336,6 +336,10 @@ const everyDocument: Readonly<Record<SourceDocumentType, Listed>> = {
 function serveEveryList(answer: (info: { request: Request }) => Response | Promise<Response>) {
   server.use(
     signedInAs(admin),
+    // Asked by the bar over the list, not by the list.
+    http.get(`${window.location.origin}/api/v1/fiscal-years`, () =>
+      HttpResponse.json({ items: [], total: 0 }),
+    ),
     http.get(`${window.location.origin}/api/v1/:documents`, answer),
     http.get(`${window.location.origin}/api/v1/:documents/filter-options`, () =>
       HttpResponse.json({ customers: [], cash_accounts: [], vendors: [] }),

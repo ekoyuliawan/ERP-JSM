@@ -7,7 +7,7 @@ import { messages } from '../lib/messages';
 import { StatusLabel } from './StatusLabel';
 
 const looks = {
-  AWAITING: { Icon: ClockIcon, tone: 'submitted' },
+  AWAITING: { Icon: ClockIcon, tone: 'attention' },
   RECEIVED: { Icon: CheckCircleIcon, tone: 'posted' },
   CANCELLED: { Icon: XCircleIcon, tone: 'voided' },
 } as const satisfies Record<InvoiceHandoverStatus, object>;

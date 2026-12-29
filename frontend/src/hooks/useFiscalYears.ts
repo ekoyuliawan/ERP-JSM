@@ -28,6 +28,30 @@ export function useFiscalYears(search: FiscalYearSearch) {
   });
 }
 
+// The largest page the API serves, so every Fiscal Year is in it.
+const allYears = 200;
+
+/**
+ * The first day of the earliest Fiscal Period still open, or null when none is. Asked only by a
+ * User who may read Fiscal Periods.
+ */
+export function useOpenSince(allowed: boolean) {
+  return useQuery({
+    queryKey: queryKeys.fiscalYears.open,
+    queryFn: async () =>
+      unwrap(
+        await api.GET('/api/v1/fiscal-years', { params: { query: { page_size: allYears } } }),
+        'Periode Fiskal yang terbuka',
+      ),
+    // Closing goes from the earliest on: the one that may be closed next is the earliest open.
+    select: ({ items, closable_period_id }) =>
+      items.flatMap((year) => year.periods).find(({ id }) => id === closable_period_id)
+        ?.start_date ?? null,
+    enabled: allowed,
+    retry: false,
+  });
+}
+
 async function createFiscalYear(body: CreateFiscalYearRequest): Promise<FiscalYear> {
   return unwrap(await api.POST('/api/v1/fiscal-years', { body }), 'buat Tahun Fiskal');
 }

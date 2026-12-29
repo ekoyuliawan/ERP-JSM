@@ -54,7 +54,7 @@ const statusOptions = withholdingCertificateStatusFilters.map((status) => ({
 }));
 
 const statusLooks = {
-  PENDING: { Icon: ClockIcon, tone: 'submitted' },
+  PENDING: { Icon: ClockIcon, tone: 'attention' },
   RECEIVED: { Icon: CheckCircleIcon, tone: 'posted' },
   CORRECTION_PENDING: { Icon: ArrowCounterClockwiseIcon, tone: 'info' },
 } as const satisfies Record<WithholdingCertificate['status'], object>;

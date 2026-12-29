@@ -24,7 +24,7 @@ interface SelectAction extends NamedAction {
 
 export type MoreAction = LinkAction | SelectAction;
 
-/** The actions of a page that are rarely the next step, under one button (Klasik, #263). */
+/** The actions of a page that are rarely the next step, under one button (#263). */
 export function MoreActions({ label, actions }: { label: string; actions: readonly MoreAction[] }) {
   const router = useRouter();
   const trigger = useRef<HTMLButtonElement>(null);

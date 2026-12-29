@@ -10,8 +10,9 @@
   align-items: center;
   gap: var(--ant-margin-xs) var(--ant-margin);
   margin-top: auto;
-  margin-inline: calc(-1 * var(--ant-padding-lg));
-  padding: var(--ant-padding-sm) var(--ant-padding-lg);
+  margin-inline: calc(-1 * var(--ant-page-padding));
+  min-height: var(--ant-foot-height);
+  padding: var(--ant-padding-xs) var(--ant-page-padding);
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
   background: var(--ant-color-bg-container);
 }
@@ -42,11 +43,4 @@
 .actions a {
   color: var(--ant-color-text);
   font-weight: var(--ant-font-weight-strong);
-}
-
-@media (min-width: 1200px) {
-  .bar {
-    margin-inline: calc(-1 * var(--ant-page-padding));
-    padding-inline: var(--ant-page-padding);
-  }
 }

@@ -193,7 +193,7 @@ function accountLabel({ code, name }: AccountRef): string {
 
 function Unmapped({ mapping }: { mapping: AccountMapping }) {
   return mapping.account === null ? (
-    <StatusLabel Icon={WarningIcon} tone="submitted">
+    <StatusLabel Icon={WarningIcon} tone="attention">
       {text.unmapped}
     </StatusLabel>
   ) : null;

@@ -70,7 +70,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
         <Flex gap="small" align="center" wrap>
           <SourceLink line={line} />
           {line.entry_kind === 'REVERSAL' && (
-            <StatusLabel Icon={ArrowUUpLeftIcon} tone="submitted">
+            <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention">
               {text.reversal}
             </StatusLabel>
           )}

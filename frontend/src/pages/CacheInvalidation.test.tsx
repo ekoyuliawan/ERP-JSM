@@ -207,8 +207,11 @@ describe('Invalidasi lintas entitas', () => {
         requests.trialBalance += 1;
         return response(200).json(trialBalance);
       }),
-      http.get('/api/v1/fiscal-years', ({ response }) => {
-        requests.fiscalYears += 1;
+      http.get('/api/v1/fiscal-years', ({ request, response }) => {
+        // The bar asks for the open period on its own, without a page.
+        if (new URL(request.url).searchParams.has('page')) {
+          requests.fiscalYears += 1;
+        }
         return response(200).json({ items: [], total: 0 });
       }),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>

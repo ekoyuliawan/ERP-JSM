@@ -15,6 +15,7 @@ import {
   rowSlack,
   widths,
   wcag,
+  scrolledDown,
 } from './browser.ts';
 import {
   type Schemas,
@@ -136,7 +137,7 @@ test.describe('form dokumen', () => {
       // A short one is a single line, as tall as the isian beside it.
       await description.fill('Jasa');
       const single = await height();
-      expect(single).toBe((await quantity.boundingBox())?.height);
+      expect(single).toBeCloseTo((await quantity.boundingBox())?.height ?? 0, 0);
       // It grows while it is typed in.
       await description.pressSequentially(' pengamanan gudang Desember 2026');
       await expect(description).toHaveValue('Jasa pengamanan gudang Desember 2026');
@@ -214,7 +215,8 @@ test.describe('form dokumen', () => {
     await quantity.fill('');
     // In the window already, but under the bar: a browser left to itself would not scroll to it.
     await quantity.evaluate((field) => {
-      window.scrollBy(0, field.getBoundingClientRect().top - (window.innerHeight - 50));
+      const down = field.getBoundingClientRect().top - (window.innerHeight - 50);
+      field.closest('main')?.scrollBy(0, down);
     });
     expect(await uncovered(quantity)).toBe(false);
 
@@ -582,7 +584,7 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
 
         await expect(texts.first()).toBeVisible();
         const heights = await texts.evaluateAll((all) => all.map((each) => each.clientHeight));
-        expect(new Set(heights)).toEqual(new Set([38]));
+        expect(new Set(heights)).toEqual(new Set([36]));
       });
     }
   }
@@ -672,14 +674,15 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
   });
 
   for (const width of [1439, ...widths]) {
-    test(`kolom potongan tetap selebar sebelumnya pada ${String(width)}px`, async ({ page }) => {
+    test(`potongan 999.999.999,99 terbaca utuh pada ${String(width)}px`, async ({ page }) => {
       await openForm(page, width, forms[0][1]);
 
       for (const label of deductionLabels) {
-        const cell = lines(page)
-          .locator('tbody td')
-          .filter({ has: deductionInput(page, label) });
-        expect((await cell.boundingBox())?.width).toBeCloseTo(112, 0);
+        const input = deductionInput(page, label);
+        await input.fill('999999999,99');
+        await input.blur();
+        await expect(input).toHaveValue('999.999.999,99');
+        expect(await input.evaluate((each) => each.scrollWidth - each.clientWidth)).toBe(0);
       }
     });
   }
@@ -705,7 +708,7 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
     const row = await rows(page).first().boundingBox();
     const under = await bar(page).boundingBox();
     expect((row?.y ?? 0) + (row?.height ?? 0)).toBeLessThanOrEqual(under?.y ?? 0);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await scrolledDown(page)).toBe(0);
   });
 
   for (const [kind, path] of forms) {
@@ -752,11 +755,11 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
   }
 });
 
-// An underlined isian that is wrong draws the same red line with and without the focus (#324).
+// An isian that is wrong has the same red edge with and without the focus (#324).
 test.describe('isian salah yang berfokus', () => {
-  /** The red of a wrong isian drawn again, 2px lower: the line thickened. */
+  /** The red of a wrong isian drawn again around it: the edge thickened. */
   const thickened = 'thickened';
-  /** The shadow under the line of the isian holding `input`: on the input, or on what boxes it. */
+  /** The shadow around the edge of the isian holding `input`: on the input, or on what boxes it. */
   const mark = (input: Locator) =>
     input.evaluate((element, name) => {
       let lined: Element = element;
@@ -764,7 +767,7 @@ test.describe('isian salah yang berfokus', () => {
         lined = lined.parentElement;
       }
       const { borderBottomColor, boxShadow } = getComputedStyle(lined);
-      return boxShadow === `${borderBottomColor} 0px 2px 0px 0px` ? name : boxShadow;
+      return boxShadow === `${borderBottomColor} 0px 0px 0px 1px` ? name : boxShadow;
     }, thickened);
   /** Focused, a wrong isian is marked and stays where it was; left, the mark goes with it. */
   const expectMarkedOnFocus = async (input: Locator) => {
@@ -892,7 +895,7 @@ test.describe('isian salah yang berfokus', () => {
     await expectMarkedOnFocus(dialog.getByRole('combobox', { name: text.reportLineLabel }));
   });
 
-  test('di halaman masuk, pada bingkai gelap', async ({ page }) => {
+  test('di halaman masuk', async ({ page }) => {
     await page.route('**/api/v1/me', (route) =>
       route.fulfill({
         status: 401,
@@ -912,7 +915,7 @@ test.describe('isian salah yang berfokus', () => {
     await expectMarkedOnFocus(page.locator('input[type="password"]'));
   });
 
-  test('di rentang tanggal filter, yang garisnya satu', async ({ page }) => {
+  test('di rentang tanggal filter, yang tepinya satu', async ({ page }) => {
     await openAt(page, '/sales/invoices', page.getByRole('link', { name: 'DRAFT-0002' }));
     const from = page.getByLabel(messages.salesInvoices.invoiceDateFromLabel);
     await from.fill('abc');

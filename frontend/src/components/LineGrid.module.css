@@ -3,6 +3,7 @@
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
+  font-size: var(--ant-grid-font-size);
 }
 
 /* The names of the columns stay at the top of the window while the lines scroll under them. */
@@ -10,7 +11,7 @@
   position: sticky;
   top: 0;
   z-index: 1;
-  padding: var(--ant-padding-xs) var(--ant-padding-xs);
+  padding: var(--ant-padding-xs) var(--ant-grid-cell-padding);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border);
   background: var(--ant-color-bg-container);
   color: var(--ant-color-text-secondary);
@@ -51,15 +52,16 @@
 /* A mistake is said under its isian, lined up with what is typed there. */
 .cell [id$='-help'] {
   display: block;
-  padding-inline: var(--ant-padding-xs);
+  padding-inline: var(--ant-grid-cell-padding);
 }
 
-/* A Form gives every output a block of its own, lower than the isian beside it. */
+/* A Form gives every output a block and a size of text of its own, unlike the isian beside it. */
 .grid td output {
   display: block;
   overflow: hidden;
   min-height: var(--ant-control-height);
-  padding: 0 var(--ant-padding-xs);
+  padding: 0 var(--ant-grid-cell-padding);
+  font-size: inherit;
   line-height: var(--ant-control-height);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -68,7 +70,7 @@
 /* What is said under a line, such as a warning about a figure; a line that speaks shares its rule
    with what is said. */
 .grid .note > td {
-  padding: 0 var(--ant-padding-xs) var(--ant-padding-xxs);
+  padding: 0 var(--ant-grid-cell-padding) var(--ant-padding-xxs);
 }
 
 /* A line with nothing to say has a second row of no height: it keeps the warnings' regions on the
@@ -83,8 +85,8 @@
 }
 
 /* The number of the line and its Hapus button, level with the isian. */
-.number {
-  padding-inline: var(--ant-padding-xs);
+.grid .number {
+  padding-inline: var(--ant-grid-cell-padding);
   color: var(--ant-color-text-secondary);
   line-height: var(--ant-control-height);
 }
@@ -111,7 +113,7 @@
 }
 
 .deductionColumn {
-  width: var(--ant-deduction-column-width);
+  width: var(--ant-tight-deduction-column-width);
 }
 
 @media (min-width: 1200px) {
@@ -121,6 +123,10 @@
 
   .figureColumn {
     width: var(--ant-amount-column-width);
+  }
+
+  .deductionColumn {
+    width: var(--ant-deduction-column-width);
   }
 }
 

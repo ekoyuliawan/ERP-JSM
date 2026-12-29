@@ -327,11 +327,11 @@ describe('Neraca', () => {
       messages.nav.profitAndLoss,
       messages.nav.balanceSheet,
       messages.nav.cashFlow,
-      messages.nav.vatReport,
-      messages.nav.trialBalance,
       messages.nav.generalLedger,
+      messages.nav.trialBalance,
       messages.nav.receivablesAging,
       messages.nav.payablesAging,
+      messages.nav.vatReport,
     ]);
   });
 

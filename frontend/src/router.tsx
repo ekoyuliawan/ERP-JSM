@@ -47,6 +47,7 @@ import {
   unreceivedReportSearchDefaults,
   unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
+import { contentSelector } from './lib/pageScroller';
 import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
 import {
   vendorWithholdingSearchDefaults,
@@ -1078,7 +1079,15 @@ const routeTree = rootRoute.addChildren([
 export type AppRouter = ReturnType<typeof createAppRouter>;
 
 export function createAppRouter(queryClient: QueryClient) {
-  return createRouter({ routeTree, context: { queryClient }, defaultPreloadStaleTime: 0 });
+  return createRouter({
+    routeTree,
+    context: { queryClient },
+    defaultPreloadStaleTime: 0,
+    // Beside the rail the page scrolls in its own box, which the browser does not bring back itself:
+    // a new page starts at its top, and Back returns to where it was.
+    scrollRestoration: true,
+    scrollToTopSelectors: [contentSelector],
+  });
 }
 
 declare module '@tanstack/react-router' {
