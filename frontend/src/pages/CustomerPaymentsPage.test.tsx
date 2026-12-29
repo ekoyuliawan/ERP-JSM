@@ -20,6 +20,7 @@ function summary(
   fields: Partial<CustomerPaymentSummary> & Pick<CustomerPaymentSummary, 'id' | 'draft_code'>,
 ): CustomerPaymentSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     customer: sinar,
     cash_account: bcaRef,

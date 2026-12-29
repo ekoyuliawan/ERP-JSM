@@ -554,6 +554,48 @@ function examinationVisits(): Visit[] {
   ];
 }
 
+/**
+ * A Draf sent back, its reason above the detail and the form (#532). The worst is the longest name
+ * one has, and a reason at the server's limit that opens with a word nothing can break.
+ */
+function returnedVisits(): Visit[] {
+  // An id of its own, so `npm run shoot` opens this state by its address.
+  const id = '0190f1d2-0000-7000-8000-00000000f012';
+  const listed = `/api/v1/sales-invoices/${id}`;
+  const sentBack = (name: string, reason: string): Schemas['SalesInvoice'] => ({
+    ...draft,
+    id,
+    draft_code: 'DRAFT-0012',
+    trail: {
+      ...draft.trail,
+      posted_at: undefined,
+      posted_by: undefined,
+      journal_entry: undefined,
+      returned_at: draft.trail.updated_at,
+      returned_by: { ...draft.trail.updated_by, name },
+      return_reason: reason,
+    },
+  });
+  const ordinary = sentBack(
+    'Dewi Anggraini',
+    'Harga baris 2 belum sesuai PO-SJ/2026/1204, mohon dicocokkan dengan penawaran terakhir.',
+  );
+  const worst = sentBack(
+    longName,
+    `${unbroken} ${'harga belum sesuai PO '.repeat(20)}`.slice(0, 500),
+  );
+  return [
+    { route: '/sales/invoices/$salesInvoiceId', path: `/sales/invoices/${id}` },
+    { route: '/sales/invoices/$salesInvoiceId/edit', path: `/sales/invoices/${id}/edit` },
+  ].map((visit) => ({
+    ...visit,
+    state: 'Dikembalikan',
+    instead: { ...formAnswers, [listed]: ordinary },
+    worst: { ...formAnswers, [listed]: worst },
+    checkedWorst: true,
+  }));
+}
+
 /** Two Faktur printed in one go (#536); the worst is two of the longest there is. */
 function batchPrintVisits(): Visit[] {
   const route = '/print/documents';
@@ -575,6 +617,7 @@ function batchPrintVisits(): Visit[] {
 
 export const visits: Visit[] = [
   ...examinationVisits(),
+  ...returnedVisits(),
   ...batchPrintVisits(),
   ...handoverVisits(),
   ...reconciliationVisits(),

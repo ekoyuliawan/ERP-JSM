@@ -76,7 +76,8 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 	}
 	items := mapSlice(page.Items, func(d sales.CreditNoteSummary) gen.CreditNoteSummary {
 		return gen.CreditNoteSummary{
-			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Returned: d.Returned,
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), Total: d.Total,
@@ -142,7 +143,7 @@ func (s *Server) SubmitCreditNote(ctx context.Context, request gen.SubmitCreditN
 }
 
 func (s *Server) ReturnCreditNoteToDraft(ctx context.Context, request gen.ReturnCreditNoteToDraftRequestObject) (gen.ReturnCreditNoteToDraftResponseObject, error) {
-	return transition(ctx, request.CreditNoteId, request.Body, s.sales.ReturnCreditNoteToDraft, func(d sales.CreditNote) gen.ReturnCreditNoteToDraftResponseObject {
+	return returnToDraft(ctx, request.CreditNoteId, request.Body, s.sales.ReturnCreditNoteToDraft, func(d sales.CreditNote) gen.ReturnCreditNoteToDraftResponseObject {
 		return gen.ReturnCreditNoteToDraft200JSONResponse(toCreditNote(d))
 	})
 }

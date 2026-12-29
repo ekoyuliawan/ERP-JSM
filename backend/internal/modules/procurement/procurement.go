@@ -70,7 +70,7 @@ type Service interface {
 	// SubmitOpeningPayable, ReturnOpeningPayableToDraft, PostOpeningPayable and VoidOpeningPayable move
 	// a document along its Document Status (finance.SourceDocumentLifecycle).
 	SubmitOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
-	ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
+	ReturnOpeningPayableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningPayable, error)
 	PostOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningPayable, error)
 	VoidOpeningPayable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningPayable, error)
 
@@ -93,7 +93,7 @@ type Service interface {
 	// SubmitVendorPayment, ReturnVendorPaymentToDraft, PostVendorPayment and VoidVendorPayment move
 	// a payment along its Document Status (finance.SourceDocumentLifecycle).
 	SubmitVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
-	ReturnVendorPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
+	ReturnVendorPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (VendorPayment, error)
 	PostVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (VendorPayment, error)
 	VoidVendorPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (VendorPayment, error)
 }

@@ -2,7 +2,12 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 
 import type { FieldError, JournalPreview } from '../lib/api/client';
 import { ServerValidationError, VersionConflictError } from '../lib/api/errors';
-import type { DocumentVersion, DocumentVoid, Transition } from '../lib/api/sourceDocumentApi';
+import type {
+  DocumentReturn,
+  DocumentVersion,
+  DocumentVoid,
+  Transition,
+} from '../lib/api/sourceDocumentApi';
 import { invalidateEntity, invalidateLedger, queryKeys } from '../lib/queryKeys';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
 
@@ -136,6 +141,14 @@ export function useDocumentTransition<Document extends { id: string }>(
     document,
     (current: DocumentVersion) => document.api.transition(transition, current),
     { movesLedger: transition === 'post' },
+  );
+}
+
+export function useReturnDocument<Document extends { id: string }>(
+  document: SourceDocumentAdapter<Document>,
+) {
+  return useDocumentChange(document, (change: DocumentReturn) =>
+    document.api.returnToDraft(change),
   );
 }
 

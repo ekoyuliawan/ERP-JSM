@@ -96,7 +96,8 @@ func (s *Server) SubmitCashTransfer(ctx context.Context, r gen.SubmitCashTransfe
 }
 
 func (s *Server) ReturnCashTransferToDraft(ctx context.Context, r gen.ReturnCashTransferToDraftRequestObject) (gen.ReturnCashTransferToDraftResponseObject, error) {
-	document, err := s.moveCashTransfer(ctx, finance.Service.ReturnDocumentToDraft, r.CashTransferId, r.Body)
+	version, reason := returnedBody(r.Body)
+	document, err := s.moveCashTransfer(ctx, ledgerReturn(reason), r.CashTransferId, version)
 	return gen.ReturnCashTransferToDraft200JSONResponse(document), err
 }
 
@@ -189,7 +190,8 @@ func toCashTransfer(d finance.CashTransfer) gen.CashTransfer {
 
 func toCashTransferSummary(d finance.CashTransferSummary) gen.CashTransferSummary {
 	return gen.CashTransferSummary{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Returned: d.Returned,
+		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		SourceCashAccount: toCashMovementCashAccount(d.SourceCashAccount), DestinationCashAccount: toCashMovementCashAccount(d.DestinationCashAccount),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), Amount: d.Amount,
 	}

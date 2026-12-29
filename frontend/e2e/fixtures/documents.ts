@@ -8,6 +8,7 @@ export const listed = {
   draft_code: 'DRAFT-0101',
   status: 'DRAFT' as const,
   currency: idr,
+  returned: false,
 };
 export const openingReceivables: Schemas['OpeningReceivableSummary'][] = [
   { ...listed, document_date: '2026-01-01', total: '5000000', line_count: 2 },

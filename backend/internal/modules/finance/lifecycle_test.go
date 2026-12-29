@@ -121,7 +121,9 @@ func (f *fakeDocument) registration(b books) finance.SourceDocument {
 			}
 			return move(finance.DocumentSubmitted)(ctx, tx, w)
 		},
-		MarkDraft: move(finance.DocumentDraft),
+		MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+			return move(finance.DocumentDraft)(ctx, tx, w.DocumentWrite)
+		},
 		MarkPosted: func(_ context.Context, _ pgx.Tx, w finance.PostedWrite) (int64, error) {
 			if len(f.postedWrites) > 0 {
 				rows := f.postedWrites[0]

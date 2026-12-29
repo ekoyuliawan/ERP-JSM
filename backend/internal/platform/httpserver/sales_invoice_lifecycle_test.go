@@ -59,7 +59,7 @@ func TestASalesInvoiceRunsItsLifecycleOverHTTP(t *testing.T) {
 		t.Errorf("post with only sales_invoice.submit: status %d, want 403", res.status)
 	}
 
-	rejected := decodeInto[submittedInvoice](t, salesInvoices.mustTransition(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version))
+	rejected := decodeInto[submittedInvoice](t, salesInvoices.must(t, http.StatusOK, "return", salesInvoices.returnToDraft(t, srv.URL, reviewer, draft.ID, submitted.Version, "Salah harga")))
 	if rejected.Status != "DRAFT" || rejected.BilledCustomer != nil || rejected.Trail.SubmittedBy != nil ||
 		rejected.Trail.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned = %s billed %v submitted by %v updated by %s, want a DRAFT the reviewer sent back, with neither",

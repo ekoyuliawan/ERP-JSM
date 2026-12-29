@@ -619,7 +619,7 @@ func actions(in instance, doc sourceDocument) []struct {
 	}{
 		{"Ajukan", "DRAFT", "SUBMITTED", submit(in)},
 		{"Kembalikan ke Draf", "SUBMITTED", "DRAFT", func(r finance.DocumentRef) error {
-			return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r)
+			return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r, "")
 		}},
 		{"Posting", "SUBMITTED", "POSTED", post(in)},
 		{"Void", "POSTED", "VOIDED", voidOn(in, date(time.March, 31))},
@@ -749,7 +749,7 @@ func TestPostChecksEverythingAgainAndARejectedDocumentStaysSubmittedWithoutANumb
 		if after := doc.read(t, in, submitted.ID); after != submitted {
 			t.Errorf("rejected, yet the document became %+v", after)
 		}
-		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version)); err != nil {
+		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version), ""); err != nil {
 			t.Fatalf("return the rejected document to draft: %v", err)
 		}
 		repair(t)
@@ -793,7 +793,7 @@ func TestAPeriodDoesNotCloseWhileADocumentDatedInItIsSubmitted(t *testing.T) {
 		if !ok || !slices.Equal(pending.Documents, want) {
 			t.Errorf("close March: %v, want it refused for %v", err, want)
 		}
-		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version)); err != nil {
+		if err := in.Finance.ReturnDocumentToDraft(ctx, in.By(), ref(doc, submitted.ID, submitted.Version), ""); err != nil {
 			t.Fatalf("return to draft: %v", err)
 		}
 		if _, err := in.Finance.CloseFiscalPeriod(ctx, in.By(), march.ID, int(march.Version)); err != nil {
@@ -899,7 +899,7 @@ func TestTheDocumentTrailRecordsWhoTookEachActionWhenAndTheEntriesItPosted(t *te
 			state = step("Ajukan", submit(in), state, trailView{Created: created, Updated: submitted, Submitted: submitted})
 			returned := at(3)
 			state = step("Kembalikan ke Draf", func(r finance.DocumentRef) error {
-				return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r)
+				return in.Finance.ReturnDocumentToDraft(ctx, in.By(), r, "")
 			}, state, trailView{Created: created, Updated: returned})
 			resubmitted := at(4)
 			state = step("Ajukan lagi", submit(in), state, trailView{Created: created, Updated: resubmitted, Submitted: resubmitted})

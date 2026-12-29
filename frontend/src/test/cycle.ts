@@ -11,6 +11,14 @@ export async function confirmPosting(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: text.confirmPost }));
 }
 
+/** Returns the Diajukan document on screen: its button opens the dialog, and the dialog sends. */
+export async function confirmReturn(user: UserEvent) {
+  const text = messages.sourceDocument('');
+  await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
+  const dialog = within(await screen.findByRole('dialog'));
+  await user.click(dialog.getByRole('button', { name: text.returnToDraft }));
+}
+
 /**
  * Opens a menu and waits until it has the focus. AntD moves it there some frames after opening, so
  * on a slow machine a dialog opened from the menu earlier loses the focus back to it mid-typing.

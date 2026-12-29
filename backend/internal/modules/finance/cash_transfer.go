@@ -107,6 +107,8 @@ type CashTransferFee struct {
 
 // CashTransferSummary is a Transfer as a list shows it.
 type CashTransferSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned               bool
 	ID                     uuid.UUID
 	DraftCode              string
 	Number                 *string
@@ -424,6 +426,7 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	})
 	if err != nil {
 		return CashTransfer{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
@@ -526,7 +529,8 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 			return CashTransferPage{}, fmt.Errorf("cash transfer %s: %w", row.ID, err)
 		}
 		items = append(items, CashTransferSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 			SourceCashAccount: refs[row.SourceCashAccountID], DestinationCashAccount: refs[row.DestinationCashAccountID],
 			DocumentDate: row.DocumentDate, Reference: db.TextOf(row.Reference), Currency: currency, Amount: row.Amount,
 		})

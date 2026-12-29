@@ -20,6 +20,7 @@ const posted: VendorPaymentSummary = {
   draft_code: 'DRAFT-0001',
   number: 'PV/BCA/2026/03/0001',
   status: 'POSTED',
+  returned: false,
   vendor: mitra,
   cash_account: bcaRef,
   document_date: '2026-03-20',

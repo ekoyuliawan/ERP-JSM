@@ -1,3 +1,4 @@
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 
@@ -11,8 +12,8 @@ import { SideSection } from './SideSection';
 type CycleText = ReturnType<typeof messages.sourceDocument>;
 
 /**
- * The Document Trail beside a document's sheet: who created and last changed it, who submitted,
- * posted and voided it and when, and the void date and reason.
+ * The Document Trail beside a document's sheet: who created and last changed it, who returned it
+ * to Draf and why, who submitted, posted and voided it and when, and the void date and reason.
  */
 export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: DocumentTrail }) {
   const voidDetails = [
@@ -26,8 +27,8 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
   return (
     <SideSection title={text.trailTitle}>
       <ol className={styles.steps}>
-        {trailSteps(text, trail).map(({ label, at, by, voiding }) => {
-          const Icon = voiding ? ProhibitIcon : CheckCircleIcon;
+        {trailSteps(text, trail).map(({ label, at, by, voiding, returning }) => {
+          const Icon = voiding ? ProhibitIcon : returning ? ArrowUUpLeftIcon : CheckCircleIcon;
           return (
             <li key={label} className={styles.step}>
               <Icon aria-hidden className={styles.icon} />
@@ -35,6 +36,11 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
                 <strong>{label}</strong> <span className={styles.detail}>{by.name}</span>
               </span>
               <span className={styles.when}>{formatDateTime(at)}</span>
+              {returning && trail.return_reason !== undefined && (
+                <div className={styles.why}>
+                  {`${text.returnReasonShownLabel}: ${trail.return_reason}`}
+                </div>
+              )}
               {voiding &&
                 voidDetails.map(
                   (detail) =>

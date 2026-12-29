@@ -15,13 +15,14 @@ SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer
        r.cash_account_id, r.document_date, r.amount, r.reference, r.notes, r.currency_code, r.exchange_rate,
        r.version, r.created_at, r.created_by_user_id, r.updated_at, r.updated_by_user_id,
        r.submitted_at, r.submitted_by_user_id, r.posted_at, r.posted_by_user_id, r.journal_entry_id,
-       r.voided_at, r.voided_by_user_id, r.void_date, r.void_reason, r.reversal_journal_entry_id
+       r.voided_at, r.voided_by_user_id, r.void_date, r.void_reason, r.reversal_journal_entry_id,
+       r.returned_at, r.returned_by_user_id, r.return_reason
 FROM sls_customer_refunds r
 JOIN sls_customers c ON c.id = r.customer_id
 WHERE r.id = @id;
 
 -- name: LockCustomerRefund :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM sls_customer_refunds
 WHERE id = @id
 FOR UPDATE;
@@ -46,7 +47,10 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- name: ListCustomerRefunds :many
 -- The filters are those of SummarizeCustomerRefunds: change both.
 SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r.customer_name,
-       r.cash_account_id, r.document_date, r.currency_code, r.amount
+       r.cash_account_id, r.document_date, r.currency_code, r.amount,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_customer_refunds back
+               WHERE back.id = r.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_customer_refund_list r
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
@@ -95,6 +99,11 @@ UPDATE sls_customer_refunds SET
     status               = @to_status,
     submitted_at         = sqlc.narg(submitted_at),
     submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
+    returned_at          = COALESCE(sqlc.narg(returned_at), returned_at),
+    returned_by_user_id  = COALESCE(sqlc.narg(returned_by_user_id), returned_by_user_id),
+    return_reason        = CASE WHEN sqlc.narg(returned_at)::timestamptz IS NULL THEN return_reason
+                                ELSE sqlc.narg(return_reason) END,
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1

@@ -17,6 +17,7 @@ function summary(
   fields: Partial<CashDisbursementSummary> & Pick<CashDisbursementSummary, 'id' | 'draft_code'>,
 ): CashDisbursementSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     cash_account: bcaRef,
     document_date: '2026-12-10',

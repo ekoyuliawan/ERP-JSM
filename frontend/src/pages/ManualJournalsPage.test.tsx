@@ -23,6 +23,7 @@ function summary(
     journal_date: '2026-12-10',
     description: 'Gaji Desember',
     status: 'DRAFT',
+    returned: false,
     currency: idr,
     total_debit: '1500000.5',
     total_credit: '1000000',

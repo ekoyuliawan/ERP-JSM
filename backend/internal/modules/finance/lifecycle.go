@@ -29,8 +29,10 @@ type SourceDocumentLifecycle interface {
 	// it wrote stays.
 	SubmitDocument(ctx context.Context, by uuid.UUID, ref DocumentRef) error
 	// ReturnDocumentToDraft sends a SUBMITTED document back to DRAFT, withdrawn by its submitter
-	// or rejected by its reviewer.
-	ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error
+	// or rejected by its reviewer, and records who did it, when, and why (the Return Reason).
+	// reason is trimmed, at most core.MaxLongText characters, and required unless by submitted the
+	// document; either failing is a *core.ValidationError on reason.
+	ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef, reason string) error
 	// PostDocument posts a SUBMITTED document: every submit check runs again, then the document
 	// takes the next official number for its date, the Posting Engine writes its Journal Entry, and
 	// the document's Posting effect runs (DocumentCheck.AfterPost). A document failing anywhere
@@ -100,6 +102,8 @@ type LockedDocument struct {
 	Version int32
 	// JournalEntryID is the Journal Entry a POSTED document posted; nil before.
 	JournalEntryID *uuid.UUID
+	// SubmittedByUserID is who submitted a document that has left DRAFT; nil in DRAFT.
+	SubmittedByUserID *uuid.UUID
 }
 
 // DocumentCheck is what a SourceDocument.Check finds: the journal the document posts, each field
@@ -158,6 +162,13 @@ type DocumentWrite struct {
 	By      uuid.UUID
 }
 
+// ReturnedWrite marks a document DRAFT again, returned by the User of its DocumentWrite for
+// Reason, which is nil when the submitter withdrew it without one.
+type ReturnedWrite struct {
+	DocumentWrite
+	Reason *string
+}
+
 // PostedWrite marks a document POSTED under Number with the Journal Entry it posted.
 type PostedWrite struct {
 	DocumentWrite
@@ -203,7 +214,7 @@ type SourceDocument struct {
 	// write, e.g. freezing what the document names; a rejection rolls that back with tx.
 	Check          func(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage CheckStage) (DocumentCheck, error)
 	MarkSubmitted  func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
-	MarkDraft      func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
+	MarkDraft      func(ctx context.Context, tx pgx.Tx, w ReturnedWrite) (int64, error)
 	MarkPosted     func(ctx context.Context, tx pgx.Tx, w PostedWrite) (int64, error)
 	MarkVoided     func(ctx context.Context, tx pgx.Tx, w VoidedWrite) (int64, error)
 	Delete         func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error)
@@ -335,9 +346,17 @@ func (s *service) SubmitDocument(ctx context.Context, by uuid.UUID, ref Document
 	})
 }
 
-func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef) error {
-	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, _ LockedDocument, w DocumentWrite) error {
-		rows, err := doc.MarkDraft(ctx, tx, w)
+func (s *service) ReturnDocumentToDraft(ctx context.Context, by uuid.UUID, ref DocumentRef, reason string) error {
+	reason = strings.TrimSpace(reason)
+	if fields := core.AppendTooLong(nil, "reason", reason, core.MaxLongText); len(fields) > 0 {
+		return &core.ValidationError{Fields: fields}
+	}
+	return s.act(ctx, by, ref, DocumentSubmitted, func(tx pgx.Tx, doc SourceDocument, locked LockedDocument, w DocumentWrite) error {
+		why := core.OptionalText(reason)
+		if why == nil && (locked.SubmittedByUserID == nil || *locked.SubmittedByUserID != by) {
+			return core.InvalidField("reason", "wajib diisi karena bukan Anda yang mengajukan")
+		}
+		rows, err := doc.MarkDraft(ctx, tx, ReturnedWrite{DocumentWrite: w, Reason: why})
 		return changedOne(rows, err, fmt.Sprintf("return %s to draft", doc.Type))
 	})
 }

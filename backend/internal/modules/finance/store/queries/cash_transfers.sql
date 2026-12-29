@@ -24,13 +24,14 @@ SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.desti
        t.currency_code, t.exchange_rate, t.version,
        t.created_at, t.created_by_user_id, t.updated_at, t.updated_by_user_id,
        t.submitted_at, t.submitted_by_user_id, t.posted_at, t.posted_by_user_id, t.journal_entry_id,
-       t.voided_at, t.voided_by_user_id, t.void_date, t.void_reason, t.reversal_journal_entry_id
+       t.voided_at, t.voided_by_user_id, t.void_date, t.void_reason, t.reversal_journal_entry_id,
+       t.returned_at, t.returned_by_user_id, t.return_reason
 FROM fin_cash_transfers t
 LEFT JOIN fin_accounts fa ON fa.id = t.fee_account_id
 WHERE t.id = @id;
 
 -- name: LockCashTransfer :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM fin_cash_transfers
 WHERE id = @id
 FOR UPDATE;
@@ -42,6 +43,11 @@ UPDATE fin_cash_transfers SET
     status               = @to_status,
     submitted_at         = sqlc.narg(submitted_at),
     submitted_by_user_id = sqlc.narg(submitted_by_user_id),
+    -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
+    returned_at          = COALESCE(sqlc.narg(returned_at), returned_at),
+    returned_by_user_id  = COALESCE(sqlc.narg(returned_by_user_id), returned_by_user_id),
+    return_reason        = CASE WHEN sqlc.narg(returned_at)::timestamptz IS NULL THEN return_reason
+                                ELSE sqlc.narg(return_reason) END,
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1
@@ -98,7 +104,10 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- cash_account_id keeps the transfers that leave from it or arrive at it.
 -- The filters are those of SummarizeCashTransfers: change both.
 SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.destination_cash_account_id,
-       t.document_date, t.reference, t.currency_code, t.amount
+       t.document_date, t.reference, t.currency_code, t.amount,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM fin_cash_transfers back
+               WHERE back.id = t.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM fin_cash_transfer_list t
 WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL

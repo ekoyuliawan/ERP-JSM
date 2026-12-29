@@ -32,6 +32,33 @@ func transition[D, R any](
 	return respond(doc), nil
 }
 
+// returnToDraft answers Kembalikan ke Draf as transition does, handing run the Return Reason the
+// body names.
+func returnToDraft[D, R any](
+	ctx context.Context, id uuid.UUID, body *gen.DocumentReturnRequest,
+	run func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (D, error), respond func(D) R,
+) (R, error) {
+	version, reason := returnedBody(body)
+	return transition(ctx, id, version, func(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (D, error) {
+		return run(ctx, by, id, version, reason)
+	}, respond)
+}
+
+// returnedBody is a return's body as its version, the form every status action takes, and reason.
+func returnedBody(body *gen.DocumentReturnRequest) (*gen.DocumentTransitionRequest, string) {
+	if body == nil {
+		return nil, ""
+	}
+	return &gen.DocumentTransitionRequest{Version: body.Version}, textOf(body.Reason)
+}
+
+// ledgerReturn is the ledger's return for reason, shaped as its other status actions are.
+func ledgerReturn(reason string) func(finance.Service, context.Context, uuid.UUID, finance.DocumentRef) error {
+	return func(ledger finance.Service, ctx context.Context, by uuid.UUID, ref finance.DocumentRef) error {
+		return ledger.ReturnDocumentToDraft(ctx, by, ref, reason)
+	}
+}
+
 // mapSlice converts every element of in on its own, for a wire list that is just its domain
 // slice's elements converted one by one.
 func mapSlice[In, Out any](in []In, convert func(In) Out) []Out {
@@ -69,6 +96,9 @@ func toDocumentTrail(t finance.DocumentTrail) gen.DocumentTrail {
 		VoidDate:             optionalDate(t.VoidDate),
 		VoidReason:           optionalString(t.VoidReason),
 		ReversalJournalEntry: optionalJournalEntry(t.ReversalJournalEntry),
+		ReturnedAt:           t.ReturnedAt,
+		ReturnedBy:           optionalUserRef(t.ReturnedBy),
+		ReturnReason:         optionalString(t.ReturnReason),
 	}
 }
 

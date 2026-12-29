@@ -97,7 +97,7 @@ type Service interface {
 	// VoidOpeningReceivable voids a POSTED document with a Jurnal Pembalik on void.Date.
 	VoidOpeningReceivable(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (OpeningReceivable, error)
 	// ReturnOpeningReceivableToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (OpeningReceivable, error)
+	ReturnOpeningReceivableToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (OpeningReceivable, error)
 	// OpeningReceivableFormOptions lists what an Opening Receivable form may choose.
 	OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error)
 	// CreateCustomerPayment saves draft as a new DRAFT Customer Payment (Penerimaan Pelanggan) with
@@ -129,7 +129,7 @@ type Service interface {
 	// not leave the Cash Account below zero; the invoices it settled get their balance back.
 	VoidCustomerPayment(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerPayment, error)
 	// ReturnCustomerPaymentToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerPayment, error)
+	ReturnCustomerPaymentToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerPayment, error)
 	// CustomerPaymentFormOptions lists what a Customer Payment form may choose.
 	CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error)
 	// CustomerPaymentFilterOptions lists what the Customer Payment list may filter by.
@@ -170,7 +170,7 @@ type Service interface {
 	// its balance back.
 	VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CreditNote, error)
 	// ReturnCreditNoteToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error)
+	ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CreditNote, error)
 	// CreditNoteFormOptions lists what a Credit Note form may choose.
 	CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error)
 	// CancellableLines lists the lines of a POSTED Sales Invoice with what POSTED Credit Notes cancelled of
@@ -200,7 +200,7 @@ type Service interface {
 	// it drew back to its sources.
 	VoidCustomerRefund(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, void finance.DocumentVoid) (CustomerRefund, error)
 	// ReturnCustomerRefundToDraft sends a SUBMITTED document back to DRAFT.
-	ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CustomerRefund, error)
+	ReturnCustomerRefundToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CustomerRefund, error)
 	// CustomerRefundFormOptions lists what a Customer Refund form may choose.
 	CustomerRefundFormOptions(ctx context.Context) (CustomerRefundFormOptions, error)
 	// CustomerRefundFilterOptions lists what the Customer Refund list may filter by.

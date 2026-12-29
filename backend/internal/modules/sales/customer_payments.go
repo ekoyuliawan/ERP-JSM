@@ -134,6 +134,8 @@ type CustomerPaymentFilter struct {
 
 // CustomerPaymentSummary is one row of the Customer Payment list.
 type CustomerPaymentSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -515,7 +517,8 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 			return CustomerPaymentPage{}, fmt.Errorf("customer payment %s: %w", row.ID, finance.ErrCashAccountNotFound)
 		}
 		items = append(items, CustomerPaymentSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency,
 			CashReceived: row.CashReceived, TotalSettled: row.TotalSettled,
@@ -671,5 +674,6 @@ func paymentTrailRecord(row store.GetCustomerPaymentRow) finance.DocumentTrailRe
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

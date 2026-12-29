@@ -18,16 +18,24 @@ UPDATE fin_manual_journals SET
     status               = $1,
     submitted_at         = $2,
     submitted_by_user_id = $3,
-    updated_at           = $4,
-    updated_by_user_id   = $5,
+    -- Set by a return to DRAFT alone, which keeps what the last one recorded otherwise.
+    returned_at          = COALESCE($4, returned_at),
+    returned_by_user_id  = COALESCE($5, returned_by_user_id),
+    return_reason        = CASE WHEN $4::timestamptz IS NULL THEN return_reason
+                                ELSE $6 END,
+    updated_at           = $7,
+    updated_by_user_id   = $8,
     version              = version + 1
-WHERE id = $6 AND version = $7 AND status = $8
+WHERE id = $9 AND version = $10 AND status = $11
 `
 
 type ChangeManualJournalStatusParams struct {
 	ToStatus          string
 	SubmittedAt       *time.Time
 	SubmittedByUserID *uuid.UUID
+	ReturnedAt        *time.Time
+	ReturnedByUserID  *uuid.UUID
+	ReturnReason      *string
 	Now               time.Time
 	By                uuid.UUID
 	ID                uuid.UUID
@@ -42,6 +50,9 @@ func (q *Queries) ChangeManualJournalStatus(ctx context.Context, arg ChangeManua
 		arg.ToStatus,
 		arg.SubmittedAt,
 		arg.SubmittedByUserID,
+		arg.ReturnedAt,
+		arg.ReturnedByUserID,
+		arg.ReturnReason,
 		arg.Now,
 		arg.By,
 		arg.ID,
@@ -90,7 +101,8 @@ SELECT id, draft_code, number, journal_date, description, external_reference, st
        currency_code, exchange_rate, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id,
        submitted_at, submitted_by_user_id, posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM fin_manual_journals
 WHERE id = $1
 `
@@ -123,6 +135,9 @@ func (q *Queries) GetManualJournal(ctx context.Context, id uuid.UUID) (FinManual
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -283,7 +298,10 @@ func (q *Queries) ListManualJournalLines(ctx context.Context, manualJournalID uu
 
 const listManualJournals = `-- name: ListManualJournals :many
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code, j.total_debit, j.total_credit
+       j.status, j.currency_code, j.total_debit, j.total_credit,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM fin_manual_journals back
+               WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM fin_manual_journal_list j
 WHERE ($1::text IS NULL OR j.status = $1::text)
   AND ($2::date IS NULL OR j.journal_date >= $2::date)
@@ -326,6 +344,7 @@ type ListManualJournalsRow struct {
 	CurrencyCode      string
 	TotalDebit        decimal.Decimal
 	TotalCredit       decimal.Decimal
+	Returned          bool
 }
 
 // The filters are those of SummarizeManualJournals: change both.
@@ -359,6 +378,7 @@ func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournals
 			&i.CurrencyCode,
 			&i.TotalDebit,
 			&i.TotalCredit,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -405,22 +425,28 @@ func (q *Queries) ListPostableAccountRefs(ctx context.Context) ([]ListPostableAc
 }
 
 const lockManualJournal = `-- name: LockManualJournal :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM fin_manual_journals
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockManualJournalRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockManualJournal(ctx context.Context, id uuid.UUID) (LockManualJournalRow, error) {
 	row := q.db.QueryRow(ctx, lockManualJournal, id)
 	var i LockManualJournalRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 

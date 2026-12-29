@@ -2282,7 +2282,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Uang Muka Pelanggan yang kembali DRAFT
@@ -2944,7 +2944,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Faktur Penjualan yang kembali DRAFT
@@ -3465,7 +3465,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Tagihan Vendor yang kembali DRAFT
@@ -3950,7 +3950,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Uang Muka Vendor yang kembali DRAFT
@@ -4337,7 +4337,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Saldo Awal Piutang yang kembali DRAFT
@@ -4727,7 +4727,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Saldo Awal Utang yang kembali DRAFT
@@ -5215,7 +5215,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Penerimaan Pelanggan yang kembali DRAFT
@@ -5234,7 +5234,7 @@ paths:
         "409":
           $ref: "#/components/responses/VersionConflict"
         "422":
-          $ref: "#/components/responses/PostingRejected"
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/vendor-payments:
     get:
       operationId: listVendorPayments
@@ -5679,7 +5679,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Pembayaran Vendor yang kembali DRAFT
@@ -5698,7 +5698,7 @@ paths:
         "409":
           $ref: "#/components/responses/VersionConflict"
         "422":
-          $ref: "#/components/responses/PostingRejected"
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customer-refunds:
     get:
       operationId: listCustomerRefunds
@@ -6107,7 +6107,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Pengembalian Dana Pelanggan yang kembali DRAFT
@@ -6126,7 +6126,7 @@ paths:
         "409":
           $ref: "#/components/responses/VersionConflict"
         "422":
-          $ref: "#/components/responses/PostingRejected"
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/credit-notes:
     get:
       operationId: listCreditNotes
@@ -6575,7 +6575,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Nota Kredit yang kembali DRAFT
@@ -6593,6 +6593,8 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/vendor-withholding-certificates:
     get:
       operationId: listVendorWithholdings
@@ -7304,7 +7306,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Kas Keluar yang kembali DRAFT
@@ -7716,7 +7718,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Kas Masuk yang kembali DRAFT
@@ -7735,7 +7737,7 @@ paths:
         "409":
           $ref: "#/components/responses/VersionConflict"
         "422":
-          $ref: "#/components/responses/PostingRejected"
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/cash-transfers:
     get:
       operationId: listCashTransfers
@@ -8134,7 +8136,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Transfer Kas/Bank yang kembali DRAFT
@@ -8153,7 +8155,7 @@ paths:
         "409":
           $ref: "#/components/responses/VersionConflict"
         "422":
-          $ref: "#/components/responses/PostingRejected"
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/fiscal-years:
     get:
       operationId: listFiscalYears
@@ -8539,7 +8541,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/DocumentTransitionRequest"
+              $ref: "#/components/schemas/DocumentReturnRequest"
       responses:
         "200":
           description: Jurnal Umum yang kembali DRAFT
@@ -12256,8 +12258,11 @@ components:
     APBillSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, vendor, vendor_bill_number, bill_date, posting_date, due_date, currency, total, awaiting_tax_invoice]
+      required: [id, draft_code, status, vendor, vendor_bill_number, bill_date, posting_date, due_date, currency, total, awaiting_tax_invoice, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -12597,8 +12602,11 @@ components:
     VendorPaymentSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, vendor, cash_account, document_date, currency, total_cash]
+      required: [id, draft_code, status, vendor, cash_account, document_date, currency, total_cash, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -13329,8 +13337,11 @@ components:
     SalesInvoiceSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total, awaiting_tax_invoice]
+      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total, awaiting_tax_invoice, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -13705,8 +13716,11 @@ components:
     OpeningReceivableSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, document_date, currency, total, line_count]
+      required: [id, draft_code, status, document_date, currency, total, line_count, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -13874,8 +13888,11 @@ components:
     OpeningPayableSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, document_date, currency, total, line_count]
+      required: [id, draft_code, status, document_date, currency, total, line_count, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -14293,8 +14310,11 @@ components:
     CustomerPaymentSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, cash_account, document_date, currency, cash_received, total_settled]
+      required: [id, draft_code, status, customer, cash_account, document_date, currency, cash_received, total_settled, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -14458,8 +14478,11 @@ components:
     CustomerRefundSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, cash_account, document_date, currency, amount]
+      required: [id, draft_code, status, customer, cash_account, document_date, currency, amount, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -14757,8 +14780,11 @@ components:
     CreditNoteSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, document_date, currency, total]
+      required: [id, draft_code, status, customer, sales_invoice, document_date, currency, total, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -15094,8 +15120,11 @@ components:
     CashDisbursementSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, net_total]
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -15220,8 +15249,11 @@ components:
     CashReceiptSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, net_total]
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -15745,8 +15777,11 @@ components:
     CashTransferSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, source_cash_account, destination_cash_account, document_date, currency, amount]
+      required: [id, draft_code, status, source_cash_account, destination_cash_account, document_date, currency, amount, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid
@@ -16001,6 +16036,20 @@ components:
         version:
           description: "`version` dokumen yang dibaca pengirim"
           type: integer
+    DocumentReturnRequest:
+      description: >
+        Kembalikan ke Draf pada Source Document SUBMITTED. Alasannya (Return Reason) wajib bila
+        yang mengembalikan bukan pengajunya, dan boleh kosong bila pengaju menarik dokumennya
+        sendiri; spasi di awal dan akhir dibuang. Panjangnya sebatas alasan Void. Pelaku, waktu,
+        dan alasan terakhir tersimpan di Document Trail.
+      type: object
+      required: [version]
+      properties:
+        version:
+          description: "`version` dokumen yang dibaca pengirim"
+          type: integer
+        reason:
+          type: string
     UserRef:
       type: object
       additionalProperties: false
@@ -16242,8 +16291,8 @@ components:
       description: >
         Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan
         kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal
-        dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi
-        milik dokumen itu sendiri.
+        dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf.
+        Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
       type: object
       additionalProperties: false
       required: [created_at, created_by, updated_at, updated_by]
@@ -16290,6 +16339,17 @@ components:
           description: Jurnal Pembalik; hanya ada sejak VOIDED
           allOf:
             - $ref: "#/components/schemas/JournalEntry"
+        returned_at:
+          description: >
+            Kapan terakhir dikembalikan ke Draf; hanya ada bila pernah, dan tetap ada sesudah
+            diajukan lagi
+          type: string
+          format: date-time
+        returned_by:
+          $ref: "#/components/schemas/UserRef"
+        return_reason:
+          description: Alasan pengembalian terakhir; tidak ada bila pengaju menariknya tanpa alasan
+          type: string
     JournalSide:
       type: string
       enum: [DEBIT, CREDIT]
@@ -16400,8 +16460,11 @@ components:
     ManualJournalSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, journal_date, description, status, currency, total_debit, total_credit]
+      required: [id, draft_code, journal_date, description, status, currency, total_debit, total_credit, returned]
       properties:
+        returned:
+          description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
+          type: boolean
         id:
           type: string
           format: uuid

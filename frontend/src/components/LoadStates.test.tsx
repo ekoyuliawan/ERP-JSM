@@ -27,6 +27,7 @@ const invoice = {
   currency: idr,
   total: '100000',
   awaiting_tax_invoice: false,
+  returned: false,
 };
 
 const filterOptions = http.get('/api/v1/sales-invoices/filter-options', ({ response }) =>

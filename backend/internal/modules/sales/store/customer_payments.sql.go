@@ -134,7 +134,8 @@ SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer
        p.cash_account_id, p.document_date, p.cash_received, p.reference, p.notes, p.currency_code, p.exchange_rate,
        p.version, p.created_at, p.created_by_user_id, p.updated_at, p.updated_by_user_id,
        p.submitted_at, p.submitted_by_user_id, p.posted_at, p.posted_by_user_id, p.journal_entry_id,
-       p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id
+       p.voided_at, p.voided_by_user_id, p.void_date, p.void_reason, p.reversal_journal_entry_id,
+       p.returned_at, p.returned_by_user_id, p.return_reason
 FROM sls_customer_payments p
 JOIN sls_customers c ON c.id = p.customer_id
 WHERE p.id = $1
@@ -170,6 +171,9 @@ type GetCustomerPaymentRow struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCustomerPaymentRow, error) {
@@ -205,6 +209,9 @@ func (q *Queries) GetCustomerPayment(ctx context.Context, id uuid.UUID) (GetCust
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -607,7 +614,10 @@ func (q *Queries) ListCustomerPaymentAllocations(ctx context.Context, customerPa
 
 const listCustomerPayments = `-- name: ListCustomerPayments :many
 SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p.customer_name,
-       p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled
+       p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_customer_payments back
+               WHERE back.id = p.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_customer_payment_list p
 WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($2::uuid IS NULL OR p.customer_id = $2::uuid)
@@ -658,6 +668,7 @@ type ListCustomerPaymentsRow struct {
 	CurrencyCode  string
 	CashReceived  decimal.Decimal
 	TotalSettled  decimal.Decimal
+	Returned      bool
 }
 
 // The filters are those of SummarizeCustomerPayments: change both.
@@ -695,6 +706,7 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 			&i.CurrencyCode,
 			&i.CashReceived,
 			&i.TotalSettled,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -891,22 +903,28 @@ func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceI
 }
 
 const lockCustomerPayment = `-- name: LockCustomerPayment :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM sls_customer_payments
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockCustomerPaymentRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockCustomerPayment(ctx context.Context, id uuid.UUID) (LockCustomerPaymentRow, error) {
 	row := q.db.QueryRow(ctx, lockCustomerPayment, id)
 	var i LockCustomerPaymentRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 
@@ -1159,23 +1177,28 @@ UPDATE sls_customer_payments SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnCustomerPaymentToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Version      int32
 }
 
 func (q *Queries) ReturnCustomerPaymentToDraft(ctx context.Context, arg ReturnCustomerPaymentToDraftParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnCustomerPaymentToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Version,
 	)

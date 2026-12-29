@@ -22,7 +22,7 @@ import {
 } from '../lib/sourceDocuments';
 import { admin, permissionDenied, revocablePermissions, signedInAs, without } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
-import { chooseAction, confirmPosting } from '../test/cycle';
+import { chooseAction, confirmPosting, confirmReturn } from '../test/cycle';
 import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
 import {
@@ -197,10 +197,12 @@ async function expectAnnounced(message: string) {
   });
 }
 
-/** Starts one cycle action from its button, confirming the one that asks first. */
+/** Starts one cycle action from its button, confirming the ones that ask first. */
 async function startAction(user: UserEvent, action: string, label: string): Promise<void> {
   if (action === 'post') {
     await confirmPosting(user);
+  } else if (action === 'return-to-draft') {
+    await confirmReturn(user);
   } else {
     await user.click(await screen.findByRole('button', { name: label }));
   }
@@ -304,7 +306,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(await screen.findByText(text.postRejected)).toBeInTheDocument();
     expect(screen.queryByText(text.conflict)).not.toBeInTheDocument();
 
-    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
+    await confirmReturn(user);
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(screen.queryByText(text.postRejected)).not.toBeInTheDocument();
   });
@@ -437,7 +439,7 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     await user.click(submit);
     await expectAnnounced(text.submitted);
 
-    await user.click(await screen.findByRole('button', { name: text.returnToDraft }));
+    await confirmReturn(user);
     await expectAnnounced(text.returned);
 
     await user.click(await screen.findByRole('button', { name: text.submit }));
@@ -672,7 +674,8 @@ describe('Siklus Source Document', () => {
     await startAction(user, action, label);
 
     expect(await screen.findByText(text.conflict)).toBeInTheDocument();
-    expect(await screen.findByRole('button', { name: label })).toBeInTheDocument();
+    // A refused return keeps its dialog open over the button that opened it: both carry the name.
+    expect(await screen.findAllByRole('button', { name: label })).not.toHaveLength(0);
   });
 
   it.each([
@@ -1150,14 +1153,6 @@ describe('Aksi dokumen yang ditolak', () => {
       label: text.submit,
       asks: false,
       shown: text.submitRejected,
-    },
-    {
-      action: 'Kembalikan ke Draf',
-      current: () => salesInvoice.submitted(),
-      handler: answer(api, 'return-to-draft', 422, postingRejected),
-      label: text.returnToDraft,
-      asks: false,
-      shown: text.returnRejected,
     },
     {
       action: 'Posting',

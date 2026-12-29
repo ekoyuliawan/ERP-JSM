@@ -82,4 +82,7 @@ type FinManualJournal struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }

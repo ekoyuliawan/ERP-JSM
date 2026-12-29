@@ -5806,6 +5806,8 @@ export interface components {
       cost_centers: components['schemas']['CostCenterRef'][];
     };
     APBillSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -5994,6 +5996,8 @@ export interface components {
       version: number;
     };
     VendorPaymentSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -6369,6 +6373,8 @@ export interface components {
       cost_centers: components['schemas']['CostCenterRef'][];
     };
     SalesInvoiceSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -6566,6 +6572,8 @@ export interface components {
       customers: components['schemas']['CustomerRef'][];
     };
     OpeningReceivableSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -6662,6 +6670,8 @@ export interface components {
       vendors: components['schemas']['VendorRef'][];
     };
     OpeningPayableSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -6878,6 +6888,8 @@ export interface components {
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
     CustomerPaymentSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -6963,6 +6975,8 @@ export interface components {
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
     CustomerRefundSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -7125,6 +7139,8 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     CreditNoteSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -7303,6 +7319,8 @@ export interface components {
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
     CashDisbursementSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -7370,6 +7388,8 @@ export interface components {
       version: number;
     };
     CashReceiptSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -7662,6 +7682,8 @@ export interface components {
       cost_centers: components['schemas']['CostCenterRef'][];
     };
     CashTransferSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;
@@ -7819,6 +7841,12 @@ export interface components {
       /** @description `version` dokumen yang dibaca pengirim */
       version: number;
     };
+    /** @description Kembalikan ke Draf pada Source Document SUBMITTED. Alasannya (Return Reason) wajib bila yang mengembalikan bukan pengajunya, dan boleh kosong bila pengaju menarik dokumennya sendiri; spasi di awal dan akhir dibuang. Panjangnya sebatas alasan Void. Pelaku, waktu, dan alasan terakhir tersimpan di Document Trail. */
+    DocumentReturnRequest: {
+      /** @description `version` dokumen yang dibaca pengirim */
+      version: number;
+      reason?: string;
+    };
     UserRef: {
       /** Format: uuid */
       id: string;
@@ -7931,7 +7959,7 @@ export interface components {
      * @enum {string}
      */
     DocumentStatus: 'DRAFT' | 'SUBMITTED' | 'POSTED' | 'VOIDED';
-    /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
+    /** @description Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri. */
     DocumentTrail: {
       /** Format: date-time */
       created_at: string;
@@ -7967,6 +7995,14 @@ export interface components {
       void_reason?: string;
       /** @description Jurnal Pembalik; hanya ada sejak VOIDED */
       reversal_journal_entry?: components['schemas']['JournalEntry'];
+      /**
+       * Format: date-time
+       * @description Kapan terakhir dikembalikan ke Draf; hanya ada bila pernah, dan tetap ada sesudah diajukan lagi
+       */
+      returned_at?: string;
+      returned_by?: components['schemas']['UserRef'];
+      /** @description Alasan pengembalian terakhir; tidak ada bila pengaju menariknya tanpa alasan */
+      return_reason?: string;
     };
     /** @enum {string} */
     JournalSide: 'DEBIT' | 'CREDIT';
@@ -8022,6 +8058,8 @@ export interface components {
       memo?: string;
     };
     ManualJournalSummary: {
+      /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
+      returned: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -10883,7 +10921,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -11469,7 +11507,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -11932,7 +11970,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -12370,7 +12408,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -12735,7 +12773,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -13100,7 +13138,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -13523,7 +13561,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -13541,7 +13579,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
-      422: components['responses']['PostingRejected'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listVendorPayments: {
@@ -13946,7 +13984,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -13964,7 +14002,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
-      422: components['responses']['PostingRejected'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listCustomerRefunds: {
@@ -14341,7 +14379,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -14359,7 +14397,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
-      422: components['responses']['PostingRejected'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listCreditNotes: {
@@ -14760,7 +14798,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -14778,6 +14816,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listVendorWithholdings: {
@@ -15453,7 +15492,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -15844,7 +15883,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -15862,7 +15901,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
-      422: components['responses']['PostingRejected'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listCashTransfers: {
@@ -16235,7 +16274,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {
@@ -16253,7 +16292,7 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
-      422: components['responses']['PostingRejected'];
+      422: components['responses']['ValidationFailed'];
     };
   };
   listFiscalYears: {
@@ -16629,7 +16668,7 @@ export interface operations {
     };
     requestBody: {
       content: {
-        'application/json': components['schemas']['DocumentTransitionRequest'];
+        'application/json': components['schemas']['DocumentReturnRequest'];
       };
     };
     responses: {

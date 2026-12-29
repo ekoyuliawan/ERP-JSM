@@ -299,11 +299,19 @@ describe('Detail Faktur Penjualan', () => {
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
+    const dialog = within(
+      await screen.findByRole('dialog', { name: cycle.returnTitle('DRAFT-0001') }),
+    );
+    expect(dialog.getByText(cycle.returnHelp(admin.name))).toBeInTheDocument();
+    const reason = dialog.getByLabelText(messages.returnForm.reasonLabel);
+    expect(reason).toBeRequired();
+    await user.type(reason, ' Harga baris 2 belum sesuai PO ');
+    await user.click(dialog.getByRole('button', { name: cycle.returnToDraft }));
 
     expect(
       await screen.findByText(messages.documentStatus.DRAFT, { selector: '[data-status]' }),
     ).toBeInTheDocument();
-    expect(sent).toEqual([{ version: 4 }]);
+    expect(sent).toEqual([{ version: 4, reason: 'Harga baris 2 belum sesuai PO' }]);
     expect(screen.queryByText(text.billedCustomerLabel)).not.toBeInTheDocument();
     expect(screen.queryByText('Jl. Gatot Subroto 1, Jakarta')).not.toBeInTheDocument();
   });

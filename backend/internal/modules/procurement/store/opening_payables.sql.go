@@ -67,7 +67,8 @@ const getOpeningPayable = `-- name: GetOpeningPayable :one
 SELECT id, draft_code, number, status, document_date, notes, currency_code, exchange_rate, total, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM prc_opening_payables
 WHERE id = $1
 `
@@ -97,6 +98,9 @@ type GetOpeningPayableRow struct {
 	VoidDate               *time.Time
 	VoidReason             *string
 	ReversalJournalEntryID *uuid.UUID
+	ReturnedAt             *time.Time
+	ReturnedByUserID       *uuid.UUID
+	ReturnReason           *string
 }
 
 func (q *Queries) GetOpeningPayable(ctx context.Context, id uuid.UUID) (GetOpeningPayableRow, error) {
@@ -127,6 +131,9 @@ func (q *Queries) GetOpeningPayable(ctx context.Context, id uuid.UUID) (GetOpeni
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -296,7 +303,10 @@ func (q *Queries) ListOpeningPayableLines(ctx context.Context, openingPayableID 
 }
 
 const listOpeningPayables = `-- name: ListOpeningPayables :many
-SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM prc_opening_payables back
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM prc_opening_payable_list o
 WHERE ($1::text IS NULL OR o.status = $1::text)
   AND ($2::date IS NULL OR o.document_date >= $2::date)
@@ -337,6 +347,7 @@ type ListOpeningPayablesRow struct {
 	CurrencyCode string
 	Total        decimal.Decimal
 	LineCount    int64
+	Returned     bool
 }
 
 // The filters are those of SummarizeOpeningPayables: change both.
@@ -368,6 +379,7 @@ func (q *Queries) ListOpeningPayables(ctx context.Context, arg ListOpeningPayabl
 			&i.CurrencyCode,
 			&i.Total,
 			&i.LineCount,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -465,22 +477,28 @@ func (q *Queries) ListPostedOpeningBillNumbers(ctx context.Context, arg ListPost
 }
 
 const lockOpeningPayable = `-- name: LockOpeningPayable :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM prc_opening_payables
 WHERE id = $1
 FOR UPDATE
 `
 
 type LockOpeningPayableRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockOpeningPayable(ctx context.Context, id uuid.UUID) (LockOpeningPayableRow, error) {
 	row := q.db.QueryRow(ctx, lockOpeningPayable, id)
 	var i LockOpeningPayableRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 
@@ -612,23 +630,28 @@ UPDATE prc_opening_payables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at           = $1,
     updated_by_user_id   = $2,
     version              = version + 1
-WHERE id = $3 AND version = $4 AND status = 'SUBMITTED'
+WHERE id = $4 AND version = $5 AND status = 'SUBMITTED'
 `
 
 type ReturnOpeningPayableToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Version      int32
 }
 
 func (q *Queries) ReturnOpeningPayableToDraft(ctx context.Context, arg ReturnOpeningPayableToDraftParams) (int64, error) {
 	result, err := q.db.Exec(ctx, returnOpeningPayableToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Version,
 	)

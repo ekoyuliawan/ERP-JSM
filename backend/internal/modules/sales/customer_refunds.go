@@ -80,6 +80,8 @@ type CustomerRefundFilter struct {
 
 // CustomerRefundSummary is one row of the Customer Refund list.
 type CustomerRefundSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -306,7 +308,8 @@ func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilt
 			return CustomerRefundPage{}, fmt.Errorf("customer refund %s: %w", row.ID, finance.ErrCashAccountNotFound)
 		}
 		items = append(items, CustomerRefundSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Customer:    CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, Amount: row.Amount,
 		})
@@ -335,5 +338,6 @@ func refundTrailRecord(row store.GetCustomerRefundRow) finance.DocumentTrailReco
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

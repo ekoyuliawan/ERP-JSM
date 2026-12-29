@@ -38,6 +38,7 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.submitted_at, i.submitted_by_user_id,
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
+       i.returned_at, i.returned_by_user_id, i.return_reason,
        i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
@@ -63,7 +64,7 @@ FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL;
 
 -- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, tax_invoice_number
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number
 FROM sls_sales_invoices
 WHERE id = @id AND kind = @kind
 FOR UPDATE;
@@ -99,7 +100,10 @@ WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 -- The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
-       i.outstanding, i.settled
+       i.outstanding, i.settled,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM sls_sales_invoices back
+               WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM sls_invoice_list i
 WHERE i.kind = @kind
   AND (sqlc.narg(customer_id)::uuid IS NULL OR i.customer_id = sqlc.narg(customer_id)::uuid)
@@ -231,6 +235,9 @@ UPDATE sls_sales_invoices SET
     term_discount_days   = NULL,
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = sqlc.arg(now)::timestamptz,
+    returned_by_user_id  = sqlc.arg(by)::uuid,
+    return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1

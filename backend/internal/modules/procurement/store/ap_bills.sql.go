@@ -140,7 +140,8 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.tax_invoice_number, b.tax_invoice_date, b.tax_invoice_recorded_at, b.tax_invoice_recorded_by_user_id,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
-       b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id
+       b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id,
+       b.returned_at, b.returned_by_user_id, b.return_reason
 FROM prc_ap_bills b
 JOIN prc_vendors v ON v.id = b.vendor_id
 WHERE b.id = $1 AND b.kind = $2
@@ -209,6 +210,9 @@ type GetAPBillRow struct {
 	VoidDate                   *time.Time
 	VoidReason                 *string
 	ReversalJournalEntryID     *uuid.UUID
+	ReturnedAt                 *time.Time
+	ReturnedByUserID           *uuid.UUID
+	ReturnReason               *string
 }
 
 // The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
@@ -273,6 +277,9 @@ func (q *Queries) GetAPBill(ctx context.Context, arg GetAPBillParams) (GetAPBill
 		&i.VoidDate,
 		&i.VoidReason,
 		&i.ReversalJournalEntryID,
+		&i.ReturnedAt,
+		&i.ReturnedByUserID,
+		&i.ReturnReason,
 	)
 	return i, err
 }
@@ -534,7 +541,10 @@ func (q *Queries) ListAPBillLines(ctx context.Context, apBillID uuid.UUID) ([]Li
 const listAPBills = `-- name: ListAPBills :many
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total,
-       b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled
+       b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM prc_ap_bills back
+               WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM prc_bill_list b
 WHERE b.kind = $1
   AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
@@ -614,6 +624,7 @@ type ListAPBillsRow struct {
 	AwaitingTaxInvoice bool
 	Outstanding        decimal.Decimal
 	Settled            bool
+	Returned           bool
 }
 
 // The filters are those of SummarizeAPBills, and its queues those counted there: change both.
@@ -663,6 +674,7 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 			&i.AwaitingTaxInvoice,
 			&i.Outstanding,
 			&i.Settled,
+			&i.Returned,
 		); err != nil {
 			return nil, err
 		}
@@ -725,7 +737,7 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 }
 
 const lockAPBill = `-- name: LockAPBill :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM prc_ap_bills
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -737,15 +749,21 @@ type LockAPBillParams struct {
 }
 
 type LockAPBillRow struct {
-	Status         string
-	Version        int32
-	JournalEntryID *uuid.UUID
+	Status            string
+	Version           int32
+	JournalEntryID    *uuid.UUID
+	SubmittedByUserID *uuid.UUID
 }
 
 func (q *Queries) LockAPBill(ctx context.Context, arg LockAPBillParams) (LockAPBillRow, error) {
 	row := q.db.QueryRow(ctx, lockAPBill, arg.ID, arg.Kind)
 	var i LockAPBillRow
-	err := row.Scan(&i.Status, &i.Version, &i.JournalEntryID)
+	err := row.Scan(
+		&i.Status,
+		&i.Version,
+		&i.JournalEntryID,
+		&i.SubmittedByUserID,
+	)
 	return i, err
 }
 
@@ -896,18 +914,22 @@ UPDATE prc_ap_bills SET
     term_discount_days    = NULL,
     submitted_at          = NULL,
     submitted_by_user_id  = NULL,
+    returned_at          = $1::timestamptz,
+    returned_by_user_id  = $2::uuid,
+    return_reason        = $3,
     updated_at            = $1,
     updated_by_user_id    = $2,
     version               = version + 1
-WHERE id = $3 AND kind = $4 AND version = $5 AND status = 'SUBMITTED'
+WHERE id = $4 AND kind = $5 AND version = $6 AND status = 'SUBMITTED'
 `
 
 type ReturnAPBillToDraftParams struct {
-	Now     time.Time
-	By      uuid.UUID
-	ID      uuid.UUID
-	Kind    string
-	Version int32
+	Now          time.Time
+	By           uuid.UUID
+	ReturnReason *string
+	ID           uuid.UUID
+	Kind         string
+	Version      int32
 }
 
 // The frozen Vendor and Payment Term are dropped and taken again on the next submit.
@@ -915,6 +937,7 @@ func (q *Queries) ReturnAPBillToDraft(ctx context.Context, arg ReturnAPBillToDra
 	result, err := q.db.Exec(ctx, returnAPBillToDraft,
 		arg.Now,
 		arg.By,
+		arg.ReturnReason,
 		arg.ID,
 		arg.Kind,
 		arg.Version,

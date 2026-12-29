@@ -78,7 +78,8 @@ func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpenin
 
 func toOpeningPayableSummary(d procurement.OpeningPayableSummary) gen.OpeningPayableSummary {
 	return gen.OpeningPayableSummary{
-		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Returned: d.Returned,
+		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
 		Total: d.Total, LineCount: int(d.LineCount),
 	}
@@ -99,7 +100,7 @@ func (s *Server) SubmitOpeningPayable(ctx context.Context, request gen.SubmitOpe
 }
 
 func (s *Server) ReturnOpeningPayableToDraft(ctx context.Context, request gen.ReturnOpeningPayableToDraftRequestObject) (gen.ReturnOpeningPayableToDraftResponseObject, error) {
-	return transition(ctx, request.OpeningPayableId, request.Body, s.procurement.ReturnOpeningPayableToDraft, func(d procurement.OpeningPayable) gen.ReturnOpeningPayableToDraftResponseObject {
+	return returnToDraft(ctx, request.OpeningPayableId, request.Body, s.procurement.ReturnOpeningPayableToDraft, func(d procurement.OpeningPayable) gen.ReturnOpeningPayableToDraftResponseObject {
 		return gen.ReturnOpeningPayableToDraft200JSONResponse(toOpeningPayable(d))
 	})
 }

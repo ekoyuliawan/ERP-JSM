@@ -264,6 +264,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 	for _, i := range page.Items {
 		outstanding, settlementStatus := standingFields(i.Settlement)
 		items = append(items, gen.SalesInvoiceSummary{
+			Returned:           i.Returned,
 			Id:                 i.ID,
 			DraftCode:          i.DraftCode,
 			Number:             i.Number,
@@ -335,7 +336,7 @@ func recordInvoiceTaxInvoice(ctx context.Context, docs sales.InvoiceDocuments, i
 }
 
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {
-	return transition(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnSalesInvoiceToDraftResponseObject {
+	return returnToDraft(ctx, request.SalesInvoiceId, request.Body, s.sales.SalesInvoices().ReturnToDraft, func(i sales.SalesInvoice) gen.ReturnSalesInvoiceToDraftResponseObject {
 		return gen.ReturnSalesInvoiceToDraft200JSONResponse(toSalesInvoice(i))
 	})
 }

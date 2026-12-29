@@ -75,7 +75,8 @@ func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpe
 	items := make([]gen.OpeningReceivableSummary, 0, len(page.Items))
 	for _, d := range page.Items {
 		items = append(items, gen.OpeningReceivableSummary{
-			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Returned: d.Returned,
+			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
 			Total: d.Total, LineCount: int(d.LineCount), DaysOverdue: d.DaysOverdue,
 		})
@@ -102,7 +103,7 @@ func (s *Server) SubmitOpeningReceivable(ctx context.Context, request gen.Submit
 }
 
 func (s *Server) ReturnOpeningReceivableToDraft(ctx context.Context, request gen.ReturnOpeningReceivableToDraftRequestObject) (gen.ReturnOpeningReceivableToDraftResponseObject, error) {
-	return transition(ctx, request.OpeningReceivableId, request.Body, s.sales.ReturnOpeningReceivableToDraft, func(d sales.OpeningReceivable) gen.ReturnOpeningReceivableToDraftResponseObject {
+	return returnToDraft(ctx, request.OpeningReceivableId, request.Body, s.sales.ReturnOpeningReceivableToDraft, func(d sales.OpeningReceivable) gen.ReturnOpeningReceivableToDraftResponseObject {
 		return gen.ReturnOpeningReceivableToDraft200JSONResponse(toOpeningReceivable(d))
 	})
 }

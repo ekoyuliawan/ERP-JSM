@@ -389,6 +389,39 @@ describe('Form Faktur Penjualan', () => {
     ]);
   });
 
+  it.each([
+    { saved: 'belum disimpan lagi', updatedAt: '2026-04-15T01:20:00Z', unchanged: true },
+    { saved: 'sudah disimpan lagi', updatedAt: '2026-04-15T03:00:00Z', unchanged: false },
+  ])(
+    'menampilkan alasan dikembalikan di atas form Draf yang $saved',
+    async ({ updatedAt, unchanged }) => {
+      const draft = salesInvoice.draft();
+      const returned = salesInvoice.draft({
+        trail: {
+          ...draft.trail,
+          updated_at: updatedAt,
+          returned_at: '2026-04-15T01:20:00Z',
+          returned_by: { id: admin.id, email: admin.email, name: 'Dewi Anggraini' },
+          return_reason: 'Harga baris 1 belum sesuai PO',
+        },
+      });
+      server.use(signedInAs(admin), serveOptions, serveInvoice(returned));
+      const user = userEvent.setup();
+      renderApp(`/sales/invoices/${invoiceId}/edit`);
+      await screen.findByRole('button', { name: shared.save });
+
+      expect(screen.getByRole('note')).toHaveTextContent(
+        `${cycle.returnedBy('Dewi Anggraini')} Harga baris 1 belum sesuai PO`,
+      );
+      const said = () => screen.queryByText(shared.unchangedSinceReturn, { exact: false });
+      expect(said() !== null).toBe(unchanged);
+
+      await user.type(field(text.descriptionLabel, 1), ' April');
+      expect(said()).not.toBeInTheDocument();
+      expect(screen.getByRole('note')).toBeInTheDocument();
+    },
+  );
+
   it('tidak membuka form ubah untuk Faktur Penjualan yang bukan Draf', async () => {
     server.use(signedInAs(admin), serveOptions, serveInvoice(salesInvoice.submitted()));
     renderApp(`/sales/invoices/${invoiceId}/edit`);

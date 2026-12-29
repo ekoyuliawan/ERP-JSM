@@ -45,8 +45,8 @@ func (s *service) VoidCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID
 	return s.creditNoteAfter(ctx, id, s.finance.VoidDocument(ctx, by, creditNoteRef(id, version), void))
 }
 
-func (s *service) ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) (CreditNote, error) {
-	return s.creditNoteAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, creditNoteRef(id, version)))
+func (s *service) ReturnCreditNoteToDraft(ctx context.Context, by uuid.UUID, id uuid.UUID, version int, reason string) (CreditNote, error) {
+	return s.creditNoteAfter(ctx, id, s.finance.ReturnDocumentToDraft(ctx, by, creditNoteRef(id, version), reason))
 }
 
 func (s *service) DeleteCreditNote(ctx context.Context, by uuid.UUID, id uuid.UUID, version int) error {
@@ -67,15 +67,15 @@ func CreditNoteDocument(pool *pgxpool.Pool) finance.DocumentAdapter {
 			ErrNotFound:     ErrCreditNoteNotFound,
 			Lock: func(ctx context.Context, tx pgx.Tx, id uuid.UUID) (finance.LockedDocument, error) {
 				row, err := q.WithTx(tx).LockCreditNote(ctx, id)
-				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID}, err
+				return finance.LockedDocument{Status: finance.DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 			},
 			Check:     checker.check,
 			CheckVoid: checker.checkVoid,
 			MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
 				return q.WithTx(tx).SubmitCreditNote(ctx, store.SubmitCreditNoteParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
 			},
-			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.DocumentWrite) (int64, error) {
-				return q.WithTx(tx).ReturnCreditNoteToDraft(ctx, store.ReturnCreditNoteToDraftParams{Now: w.At, By: w.By, ID: w.ID, Version: w.Version})
+			MarkDraft: func(ctx context.Context, tx pgx.Tx, w finance.ReturnedWrite) (int64, error) {
+				return q.WithTx(tx).ReturnCreditNoteToDraft(ctx, store.ReturnCreditNoteToDraftParams{Now: w.At, By: w.By, ReturnReason: w.Reason, ID: w.ID, Version: w.Version})
 			},
 			MarkPosted: func(ctx context.Context, tx pgx.Tx, w finance.PostedWrite) (int64, error) {
 				return q.WithTx(tx).PostCreditNote(ctx, store.PostCreditNoteParams{

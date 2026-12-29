@@ -737,9 +737,12 @@ describe('Detail Jurnal Umum', () => {
     await screen.findByText(messages.documentStatus.SUBMITTED, statusLabel);
 
     await user.click(screen.getByRole('button', { name: cycle.returnToDraft }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByLabelText(messages.returnForm.reasonLabel), 'Akun beban keliru');
+    await user.click(dialog.getByRole('button', { name: cycle.returnToDraft }));
 
     expect(await screen.findByText(messages.documentStatus.DRAFT, statusLabel)).toBeInTheDocument();
-    expect(returns).toEqual([{ version: 4 }]);
+    expect(returns).toEqual([{ version: 4, reason: 'Akun beban keliru' }]);
     // Reviewing is not submitting: the reviewer cannot submit the draft again.
     expect(screen.queryByRole('button', { name: cycle.submit })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: cycle.returnToDraft })).not.toBeInTheDocument();

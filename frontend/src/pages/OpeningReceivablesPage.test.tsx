@@ -15,6 +15,7 @@ function summary(
   fields: Partial<OpeningReceivableSummary> & Pick<OpeningReceivableSummary, 'id' | 'draft_code'>,
 ): OpeningReceivableSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     document_date: '2026-01-01',
     currency: idr,

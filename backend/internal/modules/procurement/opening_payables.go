@@ -89,6 +89,8 @@ var openingSortKeys = []string{"code", "date", "total"}
 
 // OpeningPayableSummary is one row of the Opening Payable list.
 type OpeningPayableSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned     bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -412,7 +414,8 @@ func (s *service) OpeningPayables(ctx context.Context, filter OpeningPayableFilt
 			return OpeningPayablePage{}, err
 		}
 		items = append(items, OpeningPayableSummary{
-			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned,
+			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
 		})
 	}
@@ -458,5 +461,6 @@ func openingPayableTrailRecord(row store.GetOpeningPayableRow) finance.DocumentT
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }

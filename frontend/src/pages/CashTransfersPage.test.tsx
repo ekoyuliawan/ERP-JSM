@@ -17,6 +17,7 @@ function summary(
   fields: Partial<CashTransferSummary> & Pick<CashTransferSummary, 'id' | 'draft_code'>,
 ): CashTransferSummary {
   return {
+    returned: false,
     status: 'DRAFT',
     source_cash_account: bcaRef,
     destination_cash_account: kasKecilRef,

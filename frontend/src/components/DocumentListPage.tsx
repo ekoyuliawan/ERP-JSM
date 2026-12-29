@@ -76,6 +76,8 @@ export interface DocumentSummary {
   currency: { minor_unit: number };
   /** Of a posted document that is owed, shown in place of its Document Status (ADR 0019). */
   settlement_status?: SettlementStatus | undefined;
+  /** Of a Draf sent back and not submitted since. */
+  returned?: boolean | undefined;
   /** How long past its due date, where the server says so. */
   days_overdue?: number | undefined;
 }
@@ -231,9 +233,9 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       key: 'status',
       title: cycle.statusLabel,
       width: settles ? 'settlement' : 'status',
-      render: ({ status, settlement_status: settlement }) =>
+      render: ({ status, settlement_status: settlement, returned }) =>
         settlement === undefined ? (
-          <DocumentStatusLabel status={status} />
+          <DocumentStatusLabel status={status} returned={returned} />
         ) : (
           <SettlementStanding status={settlement} />
         ),

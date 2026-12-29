@@ -295,7 +295,7 @@ func TestOpeningReceivablesNeedTheirPermissionsAndTheAdministratorHasThemAll(t *
 		}
 	}
 	submitted := decodeInto[openingReceivable](t, openingReceivables.mustTransition(t, srv.URL, seller, "submit", draft.ID, draft.Version))
-	rejected := decodeInto[openingReceivable](t, openingReceivables.mustTransition(t, srv.URL, reviewer, "return-to-draft", draft.ID, submitted.Version))
+	rejected := decodeInto[openingReceivable](t, openingReceivables.must(t, http.StatusOK, "return", openingReceivables.returnToDraft(t, srv.URL, reviewer, draft.ID, submitted.Version, "Salah jumlah")))
 	if rejected.Status != "DRAFT" || rejected.Trail.SubmittedBy != nil || rejected.Trail.UpdatedBy.Email != "pemeriksa@jsm.co.id" {
 		t.Errorf("returned by the reviewer = %s submitted by %v updated by %s, want a DRAFT the reviewer sent back", rejected.Status, rejected.Trail.SubmittedBy, rejected.Trail.UpdatedBy.Email)
 	}

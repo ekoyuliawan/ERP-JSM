@@ -18,7 +18,8 @@ VALUES (@opening_payable_id, @line_no, @vendor_id, @vendor_bill_number, @bill_da
 SELECT id, draft_code, number, status, document_date, notes, currency_code, exchange_rate, total, version,
        created_at, created_by_user_id, updated_at, updated_by_user_id, submitted_at, submitted_by_user_id,
        posted_at, posted_by_user_id, journal_entry_id,
-       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id
+       voided_at, voided_by_user_id, void_date, void_reason, reversal_journal_entry_id,
+       returned_at, returned_by_user_id, return_reason
 FROM prc_opening_payables
 WHERE id = @id;
 
@@ -31,7 +32,7 @@ WHERE l.opening_payable_id = @opening_payable_id
 ORDER BY l.line_no;
 
 -- name: LockOpeningPayable :one
-SELECT status, version, journal_entry_id
+SELECT status, version, journal_entry_id, submitted_by_user_id
 FROM prc_opening_payables
 WHERE id = @id
 FOR UPDATE;
@@ -59,7 +60,10 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListOpeningPayables :many
 -- The filters are those of SummarizeOpeningPayables: change both.
-SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
+       -- A Draf sent back and not submitted since (the list marks it).
+       EXISTS (SELECT 1 FROM prc_opening_payables back
+               WHERE back.id = o.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
 FROM prc_opening_payable_list o
 WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
@@ -161,6 +165,9 @@ UPDATE prc_opening_payables SET
     status               = 'DRAFT',
     submitted_at         = NULL,
     submitted_by_user_id = NULL,
+    returned_at          = sqlc.arg(now)::timestamptz,
+    returned_by_user_id  = sqlc.arg(by)::uuid,
+    return_reason        = sqlc.narg(return_reason),
     updated_at           = @now,
     updated_by_user_id   = @by,
     version              = version + 1

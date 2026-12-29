@@ -946,6 +946,7 @@ func apBillTrailRecord(row store.GetAPBillRow) finance.DocumentTrailRecord {
 		PostedAt: row.PostedAt, PostedByUserID: row.PostedByUserID, JournalEntryID: row.JournalEntryID,
 		VoidedAt: row.VoidedAt, VoidedByUserID: row.VoidedByUserID, VoidDate: row.VoidDate, VoidReason: row.VoidReason,
 		ReversalJournalEntryID: row.ReversalJournalEntryID,
+		ReturnedAt:             row.ReturnedAt, ReturnedByUserID: row.ReturnedByUserID, ReturnReason: row.ReturnReason,
 	}
 }
 
@@ -1103,6 +1104,8 @@ var billSortKeys = []string{"code", "vendor", "date", "due_date", "total", "outs
 
 // APBillSummary is one row of the AP Bill list.
 type APBillSummary struct {
+	// Returned marks a Draf sent back and not submitted since.
+	Returned         bool
 	ID               uuid.UUID
 	DraftCode        string
 	Number           *string
@@ -1215,6 +1218,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			return APBillPage{}, err
 		}
 		items = append(items, APBillSummary{
+			Returned:         row.Returned,
 			ID:               row.ID,
 			DraftCode:        row.DraftCode,
 			Number:           row.Number,

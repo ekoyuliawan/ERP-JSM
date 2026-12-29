@@ -363,10 +363,20 @@ export const messages = {
     voidedLabel: 'Dibatalkan',
     voidDateLabel: 'Tanggal void',
     voidReasonShownLabel: 'Alasan void',
+    returnedLabel: 'Dikembalikan',
+    returnReasonShownLabel: 'Alasan dikembalikan',
+    returnedBy: (name: string) => `Dikembalikan oleh ${name}.`,
     trailTitle: 'Jejak Dokumen',
     moreActions: 'Aksi lain',
     submit: 'Ajukan',
     returnToDraft: 'Kembalikan ke Draf',
+    returnTitle: (code: string) => `Kembalikan ${code} ke Draf`,
+    /** Who will read the reason, of a return by someone else than the submitter. */
+    returnHelp: (submitter: string) => `${submitter} akan melihat alasan ini di atas formnya.`,
+    /** Of a submitter withdrawing their own, who need not say why. */
+    returnOwnHelp:
+      'Anda mengajukannya sendiri, jadi alasan boleh dikosongkan. Bila diisi, tampil di atas form sampai diajukan lagi.',
+    returnReasonNote: 'Tercatat di Jejak Dokumen.',
     post: 'Posting',
     postConfirm: (code: string) => `Posting ${label} ${code}?`,
     postHelp:
@@ -388,7 +398,6 @@ export const messages = {
     returned: `${label} sudah dikembalikan ke Draf.`,
     voided: `${label} sudah dibatalkan.`,
     submitRejected: `${label} belum dapat diajukan`,
-    returnRejected: `${label} belum dapat dikembalikan ke Draf`,
     postRejected: `${label} belum dapat diposting`,
     submitFailed: `${label} gagal diajukan. Coba lagi beberapa saat lagi.`,
     returnFailed: `${label} gagal dikembalikan ke Draf. Coba lagi beberapa saat lagi.`,
@@ -480,6 +489,7 @@ export const messages = {
     wrongUnchosen: 'Pilih…',
     notesFilled: 'sudah diisi',
     readyToSubmit: 'Siap diajukan',
+    unchangedSinceReturn: 'Belum ada perubahan sejak dikembalikan',
     readyToSave: 'Siap disimpan',
     incomplete: 'Belum lengkap',
     notSubmittable: 'Belum bisa diajukan',
@@ -1997,6 +2007,10 @@ export const messages = {
     cancelled: 'DIBATALKAN',
     notFound: documentNotFound('Tanda Terima Faktur'),
     loadFailed: 'Tanda Terima Faktur gagal dimuat. Coba lagi beberapa saat lagi.',
+  },
+  returnForm: {
+    reasonLabel: 'Alasan dikembalikan',
+    tooLong: (max: number) => `Paling banyak ${String(max)} karakter`,
   },
   voidForm: {
     dateLabel: 'Tanggal void',
