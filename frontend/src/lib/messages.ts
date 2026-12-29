@@ -2653,7 +2653,8 @@ export const messages = {
     outstandingColumn: 'Sisa',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
-    noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
+    // Under the heading "Nota Kredit" of Dokumen terkait, which says the rest.
+    noCreditNotes: 'Belum ada',
     noOldInvoicePayments:
       'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
     noOldBillPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan di dokumen ini.',
