@@ -1,6 +1,6 @@
 # Skills copied from other projects
 
-Cloud threads see only what is in this repository, so the skills its workflow uses are copied here, unchanged. `docs/agents/workflow.md` says how to update them.
+Cloud threads see only what is in this repository, so the skills its workflow uses are copied here, unchanged. `docs/agents/workflow.md` says how to update them. `rancang-tampilan` is not a copy: it was written for this repository.
 
 | Skills | Source | License |
 |---|---|---|

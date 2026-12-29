@@ -36,7 +36,7 @@
 
 `ui-research`, `emil-design-eng`, `learn-taste`, `impeccable` and `frontend-design` help, and lose wherever they differ from this file, `GLOSSARY.md` or `coding-standards.md`:
 
-- `frontend-design` asks for a distinctive palette and typeface and for aesthetic risk. Here the look is 4B; it applies only where the user asks for a new look.
+- `frontend-design` asks for a distinctive palette and typeface and for aesthetic risk. Here the look is 4B; it applies only in `/rancang-tampilan`, the skill that made 4B and replaces it when the user asks for a new look.
 - `emil-design-eng` writes CSS or a motion library. Here use Ant Design's components and tokens first, and add no library for motion.
 - `learn-taste` (runs only when the user types `/learn-taste`) writes `DESIGN.md`. Here its approved rules go in this file or `coding-standards.md`.
 - Some name sibling skills that are not copied (`choreograph`, `gestures`, `improve-animations`, `pick-ui-library`, `animate-expo`, `animation-vocabulary`); go on without them.
