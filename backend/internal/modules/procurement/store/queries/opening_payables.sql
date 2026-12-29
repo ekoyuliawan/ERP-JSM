@@ -72,6 +72,12 @@ WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR o.search_text ILIKE sqlc.narg(search_pattern)::text
        OR o.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN o.code END,
@@ -97,7 +103,13 @@ WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   -- A searched word is part of one of the texts, or is the Total exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR o.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR o.total = sqlc.narg(search_amount)::numeric);
+       OR o.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: LockVendorsOfOpeningPayable :many
 -- The Vendors a draft names, in id order, held until it is saved so none is deactivated meanwhile.

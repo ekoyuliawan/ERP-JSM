@@ -262,7 +262,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
 	}
-	filter := salesInvoiceFilter(params)
+	filter := salesInvoiceFilter(ctx, params)
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
@@ -374,8 +374,9 @@ func voidInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID,
 }
 
 // salesInvoiceFilter is what the list and its export keep.
-func salesInvoiceFilter(p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
+func salesInvoiceFilter(ctx context.Context, p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
 	return sales.SalesInvoiceFilter{
+		Own:                ownFilterOf(ctx, p.Mine, p.Returned),
 		CustomerID:         p.CustomerId,
 		Status:             documentStatusOf(p.Status),
 		InvoiceDateFrom:    dateOf(p.InvoiceDateFrom),

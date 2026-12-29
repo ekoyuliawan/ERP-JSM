@@ -274,22 +274,28 @@ WHERE ($2::text IS NULL OR o.status = $2::text)
   AND ($5::text IS NULL
        OR o.search_text ILIKE $5::text
        OR o.total = $6::numeric)
-  AND CASE $7::text
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($7::uuid IS NULL AND NOT $8::boolean)
+       OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
+                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
+                  AND (NOT $8::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND CASE $9::text
           WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
           WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < $1::date
           WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED'
           ELSE true
       END
 ORDER BY
-    CASE WHEN $8::text = 'code' THEN o.code END,
-    CASE WHEN $8::text = '-code' THEN o.code END DESC,
-    CASE WHEN $8::text = 'date' THEN o.document_date END,
-    CASE WHEN $8::text = 'total' THEN o.total END,
-    CASE WHEN $8::text = '-total' THEN o.total END DESC,
-    CASE WHEN $8::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
-    CASE WHEN $8::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
+    CASE WHEN $10::text = 'code' THEN o.code END,
+    CASE WHEN $10::text = '-code' THEN o.code END DESC,
+    CASE WHEN $10::text = 'date' THEN o.document_date END,
+    CASE WHEN $10::text = 'total' THEN o.total END,
+    CASE WHEN $10::text = '-total' THEN o.total END DESC,
+    CASE WHEN $10::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
+    CASE WHEN $10::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
     o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $10::integer OFFSET $9::bigint
+LIMIT $12::integer OFFSET $11::bigint
 `
 
 type ListOpeningReceivablesParams struct {
@@ -299,6 +305,8 @@ type ListOpeningReceivablesParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -327,6 +335,8 @@ func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningRec
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -650,6 +660,12 @@ WHERE ($3::text IS NULL OR o.status = $3::text)
   AND ($6::text IS NULL
        OR o.search_text ILIKE $6::text
        OR o.total = $7::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
+       OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeOpeningReceivablesParams struct {
@@ -660,6 +676,8 @@ type SummarizeOpeningReceivablesParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeOpeningReceivablesRow struct {
@@ -683,6 +701,8 @@ func (q *Queries) SummarizeOpeningReceivables(ctx context.Context, arg Summarize
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeOpeningReceivablesRow
 	err := row.Scan(

@@ -7037,8 +7037,14 @@ type CustomerPaymentId = openapi_types.UUID
 // CustomerRefundId defines model for CustomerRefundId.
 type CustomerRefundId = openapi_types.UUID
 
+// DocumentMine defines model for DocumentMine.
+type DocumentMine = bool
+
 // DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank, dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
 type DocumentQueueFilter = DocumentQueue
+
+// DocumentReturned defines model for DocumentReturned.
+type DocumentReturned = bool
 
 // DocumentSearch defines model for DocumentSearch.
 type DocumentSearch = string
@@ -7176,6 +7182,12 @@ type ListAPBillsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportAPBillsParams defines parameters for ExportAPBills.
@@ -7212,6 +7224,12 @@ type ExportAPBillsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7280,6 +7298,12 @@ type ListCashDisbursementsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCashDisbursementsParams defines parameters for ExportCashDisbursements.
@@ -7304,6 +7328,12 @@ type ExportCashDisbursementsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7343,6 +7373,12 @@ type ListCashReceiptsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCashReceiptsParams defines parameters for ExportCashReceipts.
@@ -7367,6 +7403,12 @@ type ExportCashReceiptsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7406,6 +7448,12 @@ type ListCashTransfersParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCashTransfersParams defines parameters for ExportCashTransfers.
@@ -7430,6 +7478,12 @@ type ExportCashTransfersParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7481,6 +7535,12 @@ type ListCreditNotesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCreditNotesParams defines parameters for ExportCreditNotes.
@@ -7505,6 +7565,12 @@ type ExportCreditNotesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7561,6 +7627,12 @@ type ListCustomerDepositsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCustomerDepositsParams defines parameters for ExportCustomerDeposits.
@@ -7597,6 +7669,12 @@ type ExportCustomerDepositsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7639,6 +7717,12 @@ type ListCustomerPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCustomerPaymentsParams defines parameters for ExportCustomerPayments.
@@ -7666,6 +7750,12 @@ type ExportCustomerPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7716,6 +7806,12 @@ type ListCustomerRefundsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportCustomerRefundsParams defines parameters for ExportCustomerRefunds.
@@ -7743,6 +7839,12 @@ type ExportCustomerRefundsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7859,6 +7961,12 @@ type ListManualJournalsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportManualJournalsParams defines parameters for ExportManualJournals.
@@ -7880,6 +7988,12 @@ type ExportManualJournalsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7916,6 +8030,12 @@ type ListOpeningPayablesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportOpeningPayablesParams defines parameters for ExportOpeningPayables.
@@ -7937,6 +8057,12 @@ type ExportOpeningPayablesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -7973,6 +8099,12 @@ type ListOpeningReceivablesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportOpeningReceivablesParams defines parameters for ExportOpeningReceivables.
@@ -7994,6 +8126,12 @@ type ExportOpeningReceivablesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -8253,6 +8391,12 @@ type ListSalesInvoicesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportSalesInvoicesParams defines parameters for ExportSalesInvoices.
@@ -8289,6 +8433,12 @@ type ExportSalesInvoicesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -8378,6 +8528,12 @@ type ListVendorDepositsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportVendorDepositsParams defines parameters for ExportVendorDeposits.
@@ -8414,6 +8570,12 @@ type ExportVendorDepositsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -8456,6 +8618,12 @@ type ListVendorPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 }
 
 // ExportVendorPaymentsParams defines parameters for ExportVendorPayments.
@@ -8483,6 +8651,12 @@ type ExportVendorPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Mine true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+	Mine *DocumentMine `form:"mine,omitempty" json:"mine,omitempty"`
+
+	// Returned true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`); semua dokumen bila tidak dikirim atau false
+	Returned *DocumentReturned `form:"returned,omitempty" json:"returned,omitempty"`
 
 	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
@@ -11842,6 +12016,32 @@ func (siw *ServerInterfaceWrapper) ListAPBills(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAPBills(w, r, params)
 	}))
@@ -12015,6 +12215,32 @@ func (siw *ServerInterfaceWrapper) ExportAPBills(w http.ResponseWriter, r *http.
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -12812,6 +13038,32 @@ func (siw *ServerInterfaceWrapper) ListCashDisbursements(w http.ResponseWriter, 
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCashDisbursements(w, r, params)
 	}))
@@ -12933,6 +13185,32 @@ func (siw *ServerInterfaceWrapper) ExportCashDisbursements(w http.ResponseWriter
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -13339,6 +13617,32 @@ func (siw *ServerInterfaceWrapper) ListCashReceipts(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCashReceipts(w, r, params)
 	}))
@@ -13460,6 +13764,32 @@ func (siw *ServerInterfaceWrapper) ExportCashReceipts(w http.ResponseWriter, r *
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -13866,6 +14196,32 @@ func (siw *ServerInterfaceWrapper) ListCashTransfers(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCashTransfers(w, r, params)
 	}))
@@ -13987,6 +14343,32 @@ func (siw *ServerInterfaceWrapper) ExportCashTransfers(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -14562,6 +14944,32 @@ func (siw *ServerInterfaceWrapper) ListCreditNotes(w http.ResponseWriter, r *htt
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCreditNotes(w, r, params)
 	}))
@@ -14683,6 +15091,32 @@ func (siw *ServerInterfaceWrapper) ExportCreditNotes(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -15174,6 +15608,32 @@ func (siw *ServerInterfaceWrapper) ListCustomerDeposits(w http.ResponseWriter, r
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCustomerDeposits(w, r, params)
 	}))
@@ -15347,6 +15807,32 @@ func (siw *ServerInterfaceWrapper) ExportCustomerDeposits(w http.ResponseWriter,
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -15792,6 +16278,32 @@ func (siw *ServerInterfaceWrapper) ListCustomerPayments(w http.ResponseWriter, r
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCustomerPayments(w, r, params)
 	}))
@@ -15926,6 +16438,32 @@ func (siw *ServerInterfaceWrapper) ExportCustomerPayments(w http.ResponseWriter,
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -16391,6 +16929,32 @@ func (siw *ServerInterfaceWrapper) ListCustomerRefunds(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCustomerRefunds(w, r, params)
 	}))
@@ -16525,6 +17089,32 @@ func (siw *ServerInterfaceWrapper) ExportCustomerRefunds(w http.ResponseWriter, 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -17639,6 +18229,32 @@ func (siw *ServerInterfaceWrapper) ListManualJournals(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListManualJournals(w, r, params)
 	}))
@@ -17747,6 +18363,32 @@ func (siw *ServerInterfaceWrapper) ExportManualJournals(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -18154,6 +18796,32 @@ func (siw *ServerInterfaceWrapper) ListOpeningPayables(w http.ResponseWriter, r 
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListOpeningPayables(w, r, params)
 	}))
@@ -18262,6 +18930,32 @@ func (siw *ServerInterfaceWrapper) ExportOpeningPayables(w http.ResponseWriter, 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -18641,6 +19335,32 @@ func (siw *ServerInterfaceWrapper) ListOpeningReceivables(w http.ResponseWriter,
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListOpeningReceivables(w, r, params)
 	}))
@@ -18749,6 +19469,32 @@ func (siw *ServerInterfaceWrapper) ExportOpeningReceivables(w http.ResponseWrite
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -20407,6 +21153,32 @@ func (siw *ServerInterfaceWrapper) ListSalesInvoices(w http.ResponseWriter, r *h
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListSalesInvoices(w, r, params)
 	}))
@@ -20580,6 +21352,32 @@ func (siw *ServerInterfaceWrapper) ExportSalesInvoices(w http.ResponseWriter, r 
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -21367,6 +22165,32 @@ func (siw *ServerInterfaceWrapper) ListVendorDeposits(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVendorDeposits(w, r, params)
 	}))
@@ -21540,6 +22364,32 @@ func (siw *ServerInterfaceWrapper) ExportVendorDeposits(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}
@@ -21985,6 +22835,32 @@ func (siw *ServerInterfaceWrapper) ListVendorPayments(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListVendorPayments(w, r, params)
 	}))
@@ -22119,6 +22995,32 @@ func (siw *ServerInterfaceWrapper) ExportVendorPayments(w http.ResponseWriter, r
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "mine" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "mine", r.URL.Query(), &params.Mine, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "mine"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mine", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "returned" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "returned", r.URL.Query(), &params.Returned, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "returned"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "returned", Err: err})
 		}
 		return
 	}

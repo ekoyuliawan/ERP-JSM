@@ -467,6 +467,7 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 	match := store.SummarizeManualJournalsParams{
 		Status: statusFilterOf(filter.Status), DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Queue != nil {
 		match.Queue = string(*filter.Queue)
@@ -476,7 +477,8 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 		func(tx pgx.Tx) ([]store.ListManualJournalsRow, error) {
 			rows, err := s.q.WithTx(tx).ListManualJournals(ctx, store.ListManualJournalsParams{
 				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				SearchAmount: match.SearchAmount,
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

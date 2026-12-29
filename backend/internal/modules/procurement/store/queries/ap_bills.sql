@@ -175,6 +175,12 @@ WHERE b.kind = @kind
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR b.search_text ILIKE sqlc.narg(search_pattern)::text
        OR b.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
           WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < sqlc.arg(today)::date
@@ -238,7 +244,13 @@ WHERE b.kind = @kind
   -- A searched word is part of one of the texts, or is the Total exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR b.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR b.total = sqlc.narg(search_amount)::numeric);
+       OR b.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_ap_bills own WHERE own.id = b.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: SetAPBillLinePPh23 :exec
 -- The submit works out PPh 23 again from the Vendor it freezes, on the lines the User left to it.

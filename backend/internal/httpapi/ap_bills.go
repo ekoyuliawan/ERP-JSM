@@ -146,7 +146,7 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
-	page, err := bills.List(ctx, apBillFilter(params), window)
+	page, err := bills.List(ctx, apBillFilter(ctx, params), window)
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
@@ -366,8 +366,9 @@ func (s *Server) ListOpenVendorDeposits(ctx context.Context, request gen.ListOpe
 }
 
 // apBillFilter is what the list and its export keep.
-func apBillFilter(p gen.ListAPBillsParams) procurement.APBillFilter {
+func apBillFilter(ctx context.Context, p gen.ListAPBillsParams) procurement.APBillFilter {
 	return procurement.APBillFilter{
+		Own:             ownFilterOf(ctx, p.Mine, p.Returned),
 		VendorID:        p.VendorId,
 		Status:          documentStatusOf(p.Status),
 		PostingDateFrom: dateOf(p.PostingDateFrom),
