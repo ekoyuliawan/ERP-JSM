@@ -60,8 +60,8 @@ describe('Detail Kas Masuk', () => {
 
     expect(screen.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
     expect(screen.getByText('10 Des 2026')).toBeInTheDocument();
-    // Once under the number, once as the party of the sheet.
-    expect(screen.getAllByText('Bank BCA')).toHaveLength(2);
+    // Once, in the strip of facts.
+    expect(screen.getAllByText('Bank BCA')).toHaveLength(1);
     expect(screen.getByText(text.payerLabel)).toBeInTheDocument();
     expect(screen.getByText('REK-001')).toBeInTheDocument();
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
@@ -102,9 +102,9 @@ describe('Detail Kas Masuk', () => {
     const revenueLink = entry.getByRole('link', {
       name: shared.refLabel(revenue.code, revenue.name),
     });
-    expect(revenueLink.closest('li')).toHaveTextContent('250.000,00');
+    expect(revenueLink.closest('tr')).toHaveTextContent('250.000,00');
     const bank = entry.getByRole('link', { name: shared.refLabel(bankBca.code, bankBca.name) });
-    expect(bank.closest('li')).toHaveTextContent('200.000,00');
+    expect(bank.closest('tr')).toHaveTextContent('200.000,00');
     expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
       'href',
       `/print/cash-bank/receipts/${documentId}`,

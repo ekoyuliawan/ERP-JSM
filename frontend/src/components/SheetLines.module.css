@@ -61,7 +61,7 @@
   align-items: flex-start;
   gap: var(--ant-margin) var(--ant-margin-xl);
   padding: var(--ant-padding-sm) var(--ant-padding);
-  background: var(--ant-table-header-bg, var(--ant-color-fill-tertiary));
+  background: var(--ant-color-fill-quaternary);
 }
 
 .about {

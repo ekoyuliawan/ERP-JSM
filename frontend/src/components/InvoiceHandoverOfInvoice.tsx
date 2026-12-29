@@ -39,11 +39,7 @@ export function InvoiceHandoversOfInvoice({ invoice }: { invoice: Handed }) {
     );
   }
   const free = query.data.items.every(({ status }) => status === 'CANCELLED');
-  const offered =
-    free &&
-    invoice.status === 'POSTED' &&
-    me.data !== undefined &&
-    can(me.data, 'invoice_handover.create');
+  const offered = free && invoice.status === 'POSTED' && can(me.data, 'invoice_handover.create');
   return (
     <RelatedDocuments
       title={text.title}

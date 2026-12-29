@@ -23,11 +23,11 @@
 /* Read out, but not drawn: the bar above the page already names the kind. */
 .unseen {
   position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
   overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
   clip-path: inset(50%);
+  opacity: 0;
   white-space: nowrap;
 }
 

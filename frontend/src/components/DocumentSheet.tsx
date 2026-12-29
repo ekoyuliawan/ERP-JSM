@@ -110,7 +110,9 @@ export function DocumentSheet({
               tabIndex={titleRef === undefined ? undefined : -1}
               className={styles.title}
             >
-              {kind !== undefined && <span className={styles.unseen}>{kind} </span>}
+              {kind !== undefined && <span className={styles.unseen}>{kind}</span>}
+              {/* The space outside the hidden part, so that the name keeps the two words apart. */}
+              {kind !== undefined && ' '}
               {title}
             </h1>
             <div className={styles.standing}>{standing}</div>

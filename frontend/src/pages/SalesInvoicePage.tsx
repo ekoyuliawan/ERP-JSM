@@ -29,7 +29,7 @@ import {
   SheetLines,
   LineTax,
 } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { BilledCustomerParty, SheetNotes } from '../components/SheetParty';
 import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { UndeductedCustomerDeposits } from '../components/UndeductedDeposits';
@@ -239,7 +239,6 @@ function invoiceFacts(invoice: SalesInvoice): DocumentFacts {
 
 /** What the strip of facts leaves out of the Faktur, then its lines and totals. */
 function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
-  const billed = invoice.billed_customer;
   const facts = [
     {
       label: messages.customers.paymentTermLabel,
@@ -278,23 +277,7 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
         details={
           <SheetDetails
             facts={facts}
-            party={
-              billed === undefined ? undefined : (
-                <SheetParty
-                  label={text.billedCustomerLabel}
-                  name={billed.name}
-                  lines={[
-                    billed.billing_address,
-                    ...(billed.npwp === undefined
-                      ? []
-                      : [`${text.billedNpwpLabel} ${billed.npwp}`]),
-                    ...(billed.nitku === undefined
-                      ? []
-                      : [`${text.billedNitkuLabel} ${billed.nitku}`]),
-                  ]}
-                />
-              )
-            }
+            party={<BilledCustomerParty billed={invoice.billed_customer} text={text} />}
           />
         }
       >

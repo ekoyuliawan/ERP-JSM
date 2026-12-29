@@ -14,7 +14,7 @@ import { ReceiptRow } from '../components/ReceiptRow';
 import { SettlementPayments, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineTax, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { BilledCustomerParty, SheetNotes } from '../components/SheetParty';
 import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { TaxInvoiceRow, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
@@ -207,7 +207,6 @@ function depositFacts(deposit: CustomerDeposit): DocumentFacts {
 
 /** What the strip of facts leaves out of the Uang Muka, then its value and totals. */
 function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
-  const billed = deposit.billed_customer;
   const minorUnit = deposit.currency.minor_unit;
   const facts = [
     {
@@ -233,23 +232,7 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
         details={
           <SheetDetails
             facts={facts}
-            party={
-              billed === undefined ? undefined : (
-                <SheetParty
-                  label={text.billedCustomerLabel}
-                  name={billed.name}
-                  lines={[
-                    billed.billing_address,
-                    ...(billed.npwp === undefined
-                      ? []
-                      : [`${text.billedNpwpLabel} ${billed.npwp}`]),
-                    ...(billed.nitku === undefined
-                      ? []
-                      : [`${text.billedNitkuLabel} ${billed.nitku}`]),
-                  ]}
-                />
-              )
-            }
+            party={<BilledCustomerParty billed={deposit.billed_customer} text={text} />}
           />
         }
       >

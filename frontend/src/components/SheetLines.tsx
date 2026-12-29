@@ -162,9 +162,10 @@ export function SheetLines<Row extends object>({
     flushSync(() => {
       setAll(true);
     });
-    around.current
-      ?.querySelectorAll<HTMLElement>('tbody > tr[data-row-key]')
-      [sheetRows]?.focus({ preventScroll: true });
+    const rows = around.current?.querySelectorAll<HTMLElement>('tbody > tr[data-row-key]');
+    Array.from(rows ?? [])
+      .at(sheetRows)
+      ?.focus({ preventScroll: true });
   };
   return (
     <ConfigProvider theme={sheetLinesTheme}>
