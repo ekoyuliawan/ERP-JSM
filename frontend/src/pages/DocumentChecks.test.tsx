@@ -315,6 +315,19 @@ describe('Catatan server pada faktur Diajukan', () => {
     expect(screen.getByText(text.nonBlocking)).toBeInTheDocument();
   });
 
+  it('menyebut kemungkinan tagihan ganda sebelum catatan barisnya', async () => {
+    const lines = linesLike(1, { unit_price: '0' });
+    await open(invoice(salesInvoice.submitted({ lines })), admin, {
+      ...nothing,
+      duplicates: [another(2)],
+    });
+
+    expect(doubts()).toEqual([
+      `${text.duplicate}${text.duplicateHelp} INV/2026/02/0002.`,
+      lineList(text.zeroPrice, 1),
+    ]);
+  });
+
   it('menyebut arah selisih, selisih di bawah 0,1%, dan selisih tanpa persen', async () => {
     const lines = linesLike(3);
     const overZero = difference(3, {});
