@@ -4,6 +4,7 @@ import { Typography } from 'antd';
 import { useCallback, useMemo } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
+import { ColumnSum } from '../components/ColumnSum';
 import { DateField } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -24,7 +25,6 @@ import { NotesField } from '../components/NotesField';
 import { PickAmount } from '../components/PickAmount';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
 import { PickSearch } from '../components/PickSearch';
-import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { TextField } from '../components/TextField';
@@ -368,11 +368,6 @@ function LineWarnings({
   );
 }
 
-/** The sum under a column. */
-function Sum({ label, amount, currency }: { label: string; amount: string; currency: Currency }) {
-  return <ReadValue aria-label={label}>{formatAmount(amount, currency.minor_unit)}</ReadValue>;
-}
-
 function LineCount({ candidates, isListed }: CellShared) {
   return isListed ? text.openCount(candidates.length) : null;
 }
@@ -384,7 +379,7 @@ function leftTotal(candidates: readonly InvoiceLineCandidate[]): string {
 
 function LeftSum({ candidates, currency, isListed }: CellShared) {
   return !isListed ? null : (
-    <Sum label={text.leftTotalLabel} amount={leftTotal(candidates)} currency={currency} />
+    <ColumnSum label={text.leftTotalLabel} amount={leftTotal(candidates)} currency={currency} />
   );
 }
 
@@ -403,7 +398,7 @@ function CancelledSum({
     lines,
     currency,
   );
-  return isListed ? <Sum label={label} amount={totals[total]} currency={currency} /> : null;
+  return isListed ? <ColumnSum label={label} amount={totals[total]} currency={currency} /> : null;
 }
 
 const noteColumns: readonly PickColumn<CellShared, NoteRow>[] = [

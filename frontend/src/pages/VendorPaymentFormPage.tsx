@@ -4,6 +4,8 @@ import { Typography } from 'antd';
 import { useCallback, useMemo, useState } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
+import { openDocumentColumns } from '../components/openDocumentColumns';
+import { ColumnSum } from '../components/ColumnSum';
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -24,7 +26,6 @@ import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { PickAmount } from '../components/PickAmount';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
 import { PickSearch } from '../components/PickSearch';
-import { ReadValue } from '../components/ReadValue';
 import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SourceNotice } from '../components/SourceNotice';
@@ -390,31 +391,12 @@ function VendorLineWarnings({
   );
 }
 
-/** The sum under a column. */
-function Sum({ label, amount, currency }: { label: string; amount: string; currency: Currency }) {
-  return <ReadValue aria-label={label}>{formatAmount(amount, currency.minor_unit)}</ReadValue>;
-}
-
 function useLines(control: Control<VendorPaymentValues>) {
   return useWatch({ control, name: 'lines' });
 }
 
 function outstandingTotal(candidates: readonly BillCandidate[]): string {
   return sumAmounts(candidates.map(({ bill }) => bill.outstanding));
-}
-
-function OpenCount({ candidates, isListed }: CellShared) {
-  return isListed ? text.openCount(candidates.length) : null;
-}
-
-function OutstandingSum({ candidates, currency, isListed }: CellShared) {
-  return !isListed ? null : (
-    <Sum
-      label={text.outstandingTotalLabel}
-      amount={outstandingTotal(candidates)}
-      currency={currency}
-    />
-  );
 }
 
 /** The sum of one of the amounts typed on the rows. */
@@ -424,7 +406,7 @@ function TypedSum({
   label,
   total,
 }: CellShared & { label: string; total: (lines: readonly Line[]) => string }) {
-  return <Sum label={label} amount={total(useLines(form.control))} currency={currency} />;
+  return <ColumnSum label={label} amount={total(useLines(form.control))} currency={currency} />;
 }
 
 function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
@@ -432,7 +414,7 @@ function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
   // Of the bills open on the date: a row not checked keeps all of its own.
   const paid = lines.filter(({ bill_id }) => candidates.some(({ id }) => id === bill_id));
   return !isListed ? null : (
-    <Sum
+    <ColumnSum
       label={text.remainingTotalLabel}
       amount={subtractAmounts(
         outstandingTotal(candidates),
@@ -443,31 +425,36 @@ function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
   );
 }
 
+/** A column of amounts typed on the rows, with their sum under it. */
+function typedColumn(
+  name: 'cash' | 'discount',
+  title: string,
+  sumLabel: string,
+  total: (lines: readonly Line[]) => string,
+  required = false,
+): PickColumn<CellShared, BillRow> {
+  return {
+    key: name,
+    title,
+    holds: 'amount',
+    Cell: (props) => <AmountCell {...props} name={name} label={title} required={required} />,
+    Foot: (props) => <TypedSum {...props} label={sumLabel} total={total} />,
+  };
+}
+
 const billColumns: readonly PickColumn<CellShared, BillRow>[] = [
-  { key: 'bill', title: text.billLabel, holds: 'name', Cell: BillNameCell, Foot: OpenCount },
-  { key: 'due', title: text.dueDateLabel, holds: 'date', Cell: DueDateCell },
-  {
-    key: 'outstanding',
-    title: text.outstandingLabel,
-    holds: 'amount',
-    reads: true,
-    Cell: OutstandingCell,
-    Foot: OutstandingSum,
-  },
-  {
-    key: 'discount',
-    title: text.discountLabel,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="discount" label={text.discountLabel} />,
-    Foot: (props) => <TypedSum {...props} label={text.discountTotalLabel} total={totalDiscount} />,
-  },
-  {
-    key: 'cash',
-    title: text.cashLabel,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="cash" label={text.cashLabel} required />,
-    Foot: (props) => <TypedSum {...props} label={text.cashTotalLabel} total={totalCash} />,
-  },
+  ...openDocumentColumns<BillCandidate, CellShared, BillRow>({
+    name: { title: text.billLabel, Cell: BillNameCell, count: text.openCount },
+    due: { title: text.dueDateLabel, Cell: DueDateCell },
+    outstanding: {
+      title: text.outstandingLabel,
+      Cell: OutstandingCell,
+      sumLabel: text.outstandingTotalLabel,
+      total: outstandingTotal,
+    },
+  }),
+  typedColumn('discount', text.discountLabel, text.discountTotalLabel, totalDiscount),
+  typedColumn('cash', text.cashLabel, text.cashTotalLabel, totalCash, true),
   {
     key: 'remaining',
     title: text.remainingAfterLabel,

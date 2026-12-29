@@ -4,6 +4,8 @@ import { Button, Typography } from 'antd';
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
 import { type Control, type UseFormReturn, useWatch } from 'react-hook-form';
 
+import { openDocumentColumns } from '../components/openDocumentColumns';
+import { ColumnSum } from '../components/ColumnSum';
 import { NumberInput, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -439,31 +441,12 @@ function CustomerLineWarnings({
   );
 }
 
-/** The sum under a column. */
-function Sum({ label, amount, currency }: { label: string; amount: string; currency: Currency }) {
-  return <ReadValue aria-label={label}>{formatAmount(amount, currency.minor_unit)}</ReadValue>;
-}
-
 function useLines(control: Control<CustomerPaymentValues>) {
   return useWatch({ control, name: 'lines' });
 }
 
 function outstandingTotal(candidates: readonly InvoiceCandidate[]): string {
   return sumAmounts(candidates.map(({ invoice }) => invoice.outstanding));
-}
-
-function OpenCount({ candidates, isListed }: CellShared) {
-  return isListed ? text.openCount(candidates.length) : null;
-}
-
-function OutstandingSum({ candidates, currency, isListed }: CellShared) {
-  return !isListed ? null : (
-    <Sum
-      label={text.outstandingTotalLabel}
-      amount={outstandingTotal(candidates)}
-      currency={currency}
-    />
-  );
 }
 
 /** The sum of one of the amounts typed on the rows. */
@@ -473,7 +456,7 @@ function TypedSum({
   label,
   total,
 }: CellShared & { label: string; total: (lines: readonly Line[]) => string }) {
-  return <Sum label={label} amount={total(useLines(form.control))} currency={currency} />;
+  return <ColumnSum label={label} amount={total(useLines(form.control))} currency={currency} />;
 }
 
 function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
@@ -483,7 +466,7 @@ function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
     lines.filter(({ invoice_id }) => candidates.some(({ id }) => id === invoice_id)).map(settledOf),
   );
   return !isListed ? null : (
-    <Sum
+    <ColumnSum
       label={text.remainingTotalLabel}
       amount={subtractAmounts(outstandingTotal(candidates), settled)}
       currency={currency}
@@ -491,53 +474,38 @@ function RemainingSum({ form, currency, candidates, isListed }: CellShared) {
   );
 }
 
+/** A column of amounts typed on the rows, with their sum under it. */
+function typedColumn(
+  name: 'cash' | 'discount' | 'pph23_withheld' | 'credit_used',
+  title: string,
+  sumLabel: string,
+  total: (lines: readonly Line[]) => string,
+  required = false,
+): PickColumn<CellShared, InvoiceRow> {
+  return {
+    key: name,
+    title,
+    holds: 'amount',
+    Cell: (props) => <AmountCell {...props} name={name} label={title} required={required} />,
+    Foot: (props) => <TypedSum {...props} label={sumLabel} total={total} />,
+  };
+}
+
 const invoiceColumns: readonly PickColumn<CellShared, InvoiceRow>[] = [
-  {
-    key: 'invoice',
-    title: text.invoiceLabel,
-    holds: 'name',
-    Cell: InvoiceNameCell,
-    Foot: OpenCount,
-  },
-  { key: 'due', title: text.dueDateLabel, holds: 'date', Cell: DueDateCell },
-  {
-    key: 'outstanding',
-    title: text.outstandingLabel,
-    holds: 'amount',
-    reads: true,
-    Cell: OutstandingCell,
-    Foot: OutstandingSum,
-  },
-  {
-    key: 'discount',
-    title: text.discountLabel,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="discount" label={text.discountLabel} />,
-    Foot: (props) => <TypedSum {...props} label={text.discountTotalLabel} total={discountTotal} />,
-  },
-  {
-    key: 'pph23',
-    title: text.pph23Label,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="pph23_withheld" label={text.pph23Label} />,
-    Foot: (props) => <TypedSum {...props} label={text.pph23TotalLabel} total={withheldTotal} />,
-  },
-  {
-    key: 'credit-used',
-    title: text.creditUsedLabel,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="credit_used" label={text.creditUsedLabel} />,
-    Foot: (props) => (
-      <TypedSum {...props} label={text.creditUsedTotalLabel} total={creditUsedTotal} />
-    ),
-  },
-  {
-    key: 'cash',
-    title: text.cashLabel,
-    holds: 'amount',
-    Cell: (props) => <AmountCell {...props} name="cash" label={text.cashLabel} required />,
-    Foot: (props) => <TypedSum {...props} label={text.allocatedLabel} total={allocatedCash} />,
-  },
+  ...openDocumentColumns<InvoiceCandidate, CellShared, InvoiceRow>({
+    name: { title: text.invoiceLabel, Cell: InvoiceNameCell, count: text.openCount },
+    due: { title: text.dueDateLabel, Cell: DueDateCell },
+    outstanding: {
+      title: text.outstandingLabel,
+      Cell: OutstandingCell,
+      sumLabel: text.outstandingTotalLabel,
+      total: outstandingTotal,
+    },
+  }),
+  typedColumn('discount', text.discountLabel, text.discountTotalLabel, discountTotal),
+  typedColumn('pph23_withheld', text.pph23Label, text.pph23TotalLabel, withheldTotal),
+  typedColumn('credit_used', text.creditUsedLabel, text.creditUsedTotalLabel, creditUsedTotal),
+  typedColumn('cash', text.cashLabel, text.allocatedLabel, allocatedCash, true),
   {
     key: 'remaining',
     title: text.remainingAfterLabel,

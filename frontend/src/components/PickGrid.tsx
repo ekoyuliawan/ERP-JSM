@@ -11,6 +11,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { useLineGridTheme } from '../hooks/useContentTheme';
+import { rowKey } from '../lib/gridKeys';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import lineStyles from './LineGrid.module.css';
@@ -169,30 +170,16 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
     [onPick, onUnpick],
   );
   const onKeyDown = (event: KeyboardEvent<HTMLTableSectionElement>) => {
-    const { target, key } = event;
-    if (!event.altKey || event.ctrlKey || event.metaKey || !(target instanceof Element)) {
+    const asked = rowKey(event);
+    if (asked === null) {
       return;
     }
-    const cell = target.closest('td');
-    const row = cell?.parentElement;
-    const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
-    if (
-      !(row instanceof HTMLTableRowElement) ||
-      (row.dataset.line ?? row.dataset.note) === undefined ||
-      cell === null ||
-      (step === 0 && key !== 'Delete')
-    ) {
-      return;
-    }
-    // Ahead of the isian, which would delete a character.
-    event.preventDefault();
-    event.stopPropagation();
+    const { row, column, step } = asked;
     const lineRows = () => [
       ...(body.current?.querySelectorAll<HTMLTableRowElement>(':scope > tr[data-line]') ?? []),
     ];
     const key_ = row.dataset.key ?? row.dataset.note;
     const at = lineRows().findIndex((each) => each.dataset.key === key_);
-    const column = cell.cellIndex;
     const focusCell = (index: number) => {
       const next = lineRows()[index];
       next?.cells[column]?.querySelector<HTMLElement>('input, textarea, output[tabindex]')?.focus();

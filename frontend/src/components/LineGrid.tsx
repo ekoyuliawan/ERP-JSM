@@ -15,6 +15,7 @@ import {
 import { flushSync } from 'react-dom';
 
 import { useLineGridTheme } from '../hooks/useContentTheme';
+import { rowKey } from '../lib/gridKeys';
 import { InGrid } from '../lib/lineCells';
 import { messages } from '../lib/messages';
 import { Amount } from './Amount';
@@ -342,28 +343,14 @@ function Rows({
       }
       return;
     }
-    if (!event.altKey || event.ctrlKey || event.metaKey || !(target instanceof Element)) {
+    const asked = rowKey(event);
+    if (asked === null) {
       return;
     }
-    // None for a key from a dropdown, which sits outside the table.
-    const cell = target.closest('td');
-    const row = cell?.parentElement;
-    const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
-    if (
-      !(row instanceof HTMLTableRowElement) ||
-      // The note under a line belongs to it, and so do the isian in that note.
-      (row.dataset.line ?? row.dataset.note) === undefined ||
-      cell === null ||
-      (step === 0 && key !== 'Delete')
-    ) {
-      return;
-    }
-    // Ahead of the isian, which would open its list or delete a character.
-    event.preventDefault();
-    event.stopPropagation();
+    const { row, column, step } = asked;
     const index = Number(row.dataset.line ?? row.dataset.note);
     if (step !== 0) {
-      focusCell(index + step, cell.cellIndex);
+      focusCell(index + step, column);
       return;
     }
     flushSync(() => {
@@ -373,7 +360,7 @@ function Rows({
     if (left === 0) {
       onEmptied();
     } else {
-      focusCell(Math.min(index, left - 1), cell.cellIndex);
+      focusCell(Math.min(index, left - 1), column);
     }
   };
   // The line whose isian, or whose note's, took the focus is the one the lane shows.
