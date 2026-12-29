@@ -1,0 +1,41 @@
+.heading {
+  margin: 0 0 var(--ant-margin-sm);
+  font-size: var(--ant-font-size-heading-5);
+}
+
+/* The Kode beside the Nama, which has twice its room. */
+.code {
+  flex: 1;
+  min-width: 0;
+}
+
+.name {
+  flex: 2;
+  min-width: 0;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--ant-margin-xs);
+}
+
+/* A long name turns to a second line before the date does. */
+.who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.when {
+  white-space: nowrap;
+}

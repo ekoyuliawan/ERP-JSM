@@ -183,8 +183,11 @@ describe('Daftar User', () => {
     await waitFor(() => {
       expect(asked.at(-1)).toBe('?page=1&page_size=50&q=jok');
     });
-    await user.click(screen.getByRole('combobox', { name: messages.statusFilter.label }));
-    await user.click(await screen.findByTitle(messages.statusFilter.inactive));
+    await user.click(
+      within(screen.getByRole('radiogroup', { name: messages.statusFilter.label })).getByText(
+        messages.statusFilter.inactive,
+      ),
+    );
     await waitFor(() => {
       expect(asked.at(-1)).toBe('?page=1&page_size=50&is_active=false&q=jok');
     });
@@ -792,7 +795,7 @@ describe('Reset password', () => {
     await waitFor(() => {
       expect(router.state.location.search).toMatchObject({ q: 'rin' });
     });
-    const status = screen.getByRole('combobox', { name: messages.statusFilter.label });
+    const status = screen.getByRole('radio', { name: messages.statusFilter.all });
     status.focus();
     gate.resolve();
 

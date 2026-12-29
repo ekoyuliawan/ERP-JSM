@@ -25,6 +25,7 @@ import {
   widths,
   wcag,
 } from './browser.ts';
+import * as masterData from './fixtures/masters.ts';
 import { me, posted, submitted, user } from './fixtures.ts';
 import { visits } from './visits.ts';
 import * as ownPages from './fixtures/ownPages.ts';
@@ -115,9 +116,9 @@ test.describe('halaman login', () => {
 
 // A dialog is what moves most: it must stand still and still open and close.
 test('dialog tetap terbuka dan tertutup saat perangkat meminta kurangi gerak', async ({ page }) => {
-  await open(page, '/sales/customers');
-  await page.getByRole('button', { name: messages.customers.add }).click();
-  const dialog = page.getByRole('dialog', { name: messages.customers.addTitle });
+  await open(page, '/finance/tax-codes', masterData.answers(masterData.short));
+  await page.getByRole('button', { name: messages.taxCodes.add }).click();
+  const dialog = page.getByRole('dialog', { name: messages.taxCodes.addTitle });
   await expect(dialog).toBeVisible();
   expect(await moving(page)).toEqual([]);
 
@@ -434,7 +435,11 @@ test.describe('pencarian dan daftar pintasan', () => {
   const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
   const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
   const openList = (page: Page) =>
-    openAt(page, '/sales/customers', page.getByRole('cell', { name: 'SINAR', exact: true }));
+    openAt(
+      page,
+      '/sales/customers',
+      page.getByRole('link', { name: messages.masterRecords.editRow('SINAR') }),
+    );
 
   for (const width of widths) {
     test(`lolos axe WCAG A/AA dan utuh pada ${String(width)}px`, async ({ page }) => {
@@ -458,11 +463,16 @@ test.describe('pencarian dan daftar pintasan', () => {
   }
 
   test('pencarian terbuka di atas dialog, dan fokus kembali ke isian asalnya', async ({ page }) => {
-    await openList(page);
-    await page.getByRole('button', { name: messages.customers.add }).click();
+    await openAt(
+      page,
+      '/finance/tax-codes',
+      page.getByRole('heading', { level: 1 }),
+      masterData.answers(masterData.short),
+    );
+    await page.getByRole('button', { name: messages.taxCodes.add }).click();
     const name = page
-      .getByRole('dialog', { name: messages.customers.addTitle })
-      .getByLabel(messages.customers.nameLabel, { exact: true });
+      .getByRole('dialog', { name: messages.taxCodes.addTitle })
+      .getByLabel(messages.taxCodes.nameLabel, { exact: true });
     await name.fill('PT Baru');
 
     await page.keyboard.press('Control+k');
@@ -478,7 +488,7 @@ test.describe('pencarian dan daftar pintasan', () => {
 
     await expect(name).toBeFocused();
     await expect(name).toHaveValue('PT Baru');
-    await expect(page).toHaveURL(/\/sales\/customers$/);
+    await expect(page).toHaveURL(/\/finance\/tax-codes$/);
   });
 
   test('pencarian menutupi konfirmasi Posting yang sedang terbuka', async ({ page }) => {

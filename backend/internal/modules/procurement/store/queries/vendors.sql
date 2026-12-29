@@ -1,7 +1,7 @@
 -- name: ListVendors :many
 SELECT v.id, v.code, v.name, v.vendor_type, v.npwp, v.nitku, v.is_pkp, v.address, v.payment_term_id,
        v.bank_name, v.bank_account_number, v.bank_account_holder, v.is_active, v.version,
-       v.updated_at, v.updated_by_user_id
+       v.updated_at, v.updated_by_user_id, v.created_at, v.created_by_user_id
 FROM prc_vendors v
 WHERE (sqlc.narg(is_active)::boolean IS NULL OR v.is_active = sqlc.narg(is_active))
   AND (sqlc.narg(search)::text IS NULL
@@ -24,7 +24,7 @@ WHERE (sqlc.narg(is_active)::boolean IS NULL OR is_active = sqlc.narg(is_active)
 -- name: GetVendor :one
 SELECT v.id, v.code, v.name, v.vendor_type, v.npwp, v.nitku, v.is_pkp, v.address, v.payment_term_id,
        v.bank_name, v.bank_account_number, v.bank_account_holder, v.is_active, v.version,
-       v.updated_at, v.updated_by_user_id
+       v.updated_at, v.updated_by_user_id, v.created_at, v.created_by_user_id
 FROM prc_vendors v
 WHERE v.id = @id;
 

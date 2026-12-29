@@ -1,18 +1,25 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
-import { Table, type TableColumnsType, Typography } from 'antd';
+import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
+import { linkOptions } from '@tanstack/react-router';
+import { Typography } from 'antd';
 
 import { ButtonLink } from '../components/ButtonLink';
+import { CenteredNotice } from '../components/CenteredNotice';
+import { CutText } from '../components/CutText';
+import { type ListColumn, nameColumn } from '../components/documentColumns';
 import { Forbidden } from '../components/Forbidden';
-import { ListContent } from '../components/ListContent';
-import { tableContent } from '../components/LoadOutline';
-import { NoData, Page } from '../components/Page';
-import { nameClass, pageTableLook, rowActionClass, wholeClass } from '../components/pageTable';
+import { ListFoot } from '../components/ListFoot';
+import { ListTable, RowLink } from '../components/ListTable';
+import { LoadedContent } from '../components/LoadedContent';
+import { ListNotices } from '../components/MasterList';
+import { Page } from '../components/Page';
 import { RequirePermission } from '../components/RequirePermission';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { useMe } from '../hooks/useAuth';
+import { useListWidths } from '../hooks/useContentTheme';
+import { useListView } from '../hooks/useListView';
 import { useRoles } from '../hooks/useRoles';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
-import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { Role } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDateTime } from '../lib/dates';
@@ -30,11 +37,63 @@ export function RolesPage() {
   );
 }
 
+const roleRecord = (role: Role) =>
+  linkOptions({ to: '/settings/roles/$roleId', params: { roleId: role.id } });
+
+/** Administrator holds every Permission and cannot change, so there is nothing to open of it. */
+const openable = (role: Role) => !role.is_system;
+
+function lastChange(role: Role): string {
+  const at = formatDateTime(role.updated_at);
+  return role.updated_by === undefined ? at : text.updatedBy(at, role.updated_by.name);
+}
+
 function RoleList() {
   const query = useRoles();
   const me = useMe();
   const { notice } = useArrivalNotice();
-  const scrollRegion = useScrollRegion(text.title);
+  const editable = me.data !== undefined && can(me.data, 'role.update');
+  const widths = useListWidths();
+
+  const columns: ListColumn<Role>[] = [
+    {
+      key: 'name',
+      title: text.nameLabel,
+      width: 'name',
+      always: true,
+      render: (role) => {
+        const name = <CutText whole={roleName(role)} />;
+        if (role.is_system) {
+          return (
+            <>
+              {roleName(role)}{' '}
+              <Typography.Text type="secondary">{text.allPermissions}</Typography.Text>
+            </>
+          );
+        }
+        return editable ? (
+          <RowLink id={role.id} to={roleRecord(role)} label={text.editRow(role.name)}>
+            {name}
+          </RowLink>
+        ) : (
+          name
+        );
+      },
+    },
+    {
+      key: 'users',
+      title: text.userCountLabel,
+      width: 'count',
+      align: 'right',
+      render: (role) => role.user_count,
+    },
+    nameColumn<Role>('updated', text.updatedLabel, lastChange, { yields: 1 }),
+  ];
+  const listView = useListView(
+    'master-role',
+    columns.map((column) => ({ ...column, width: widths[column.width] })),
+  );
+
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
   }
@@ -43,63 +102,9 @@ function RoleList() {
     return null;
   }
 
-  const columns: TableColumnsType<Role> = [
-    {
-      title: text.nameLabel,
-      key: 'name',
-      render: (_, role) => (
-        <>
-          <span className={nameClass}>{roleName(role)}</span>
-          {role.is_system && (
-            <div>
-              <Typography.Text type="secondary">{text.allPermissions}</Typography.Text>
-            </div>
-          )}
-        </>
-      ),
-    },
-    {
-      title: text.userCountLabel,
-      key: 'users',
-      align: 'right',
-      render: (_, role) => role.user_count,
-    },
-    {
-      title: text.updatedLabel,
-      key: 'updated',
-      render: (_, role) => {
-        const at = formatDateTime(role.updated_at);
-        return (
-          <span className={wholeClass}>
-            {role.updated_by === undefined ? at : text.updatedBy(at, role.updated_by.name)}
-          </span>
-        );
-      },
-    },
-  ];
-  if (can(me.data, 'role.update')) {
-    columns.push({
-      title: text.actionsLabel,
-      key: 'actions',
-      fixed: 'end',
-      render: (_, role) =>
-        !role.is_system && (
-          <ButtonLink
-            to="/settings/roles/$roleId"
-            params={{ roleId: role.id }}
-            className={rowActionClass}
-            variant="link"
-            color="default"
-            aria-label={text.editRow(role.name)}
-          >
-            {text.edit}
-          </ButtonLink>
-        ),
-    });
-  }
-
   return (
     <Page
+      fill
       title={text.title}
       actions={
         can(me.data, 'role.create') && (
@@ -109,21 +114,39 @@ function RoleList() {
         )
       }
     >
-      {notice !== undefined && <SuccessMessage message={notice} />}
-      <ListContent message={text.loadFailed} query={query}>
-        {(shown) => (
-          <div ref={scrollRegion}>
-            <Table<Role>
-              {...tableContent(shown, <NoData>{text.empty}</NoData>)}
-              rowKey="id"
-              columns={columns}
-              scroll={{ x: true }}
-              {...pageTableLook}
-              pagination={false}
-            />
-          </div>
-        )}
-      </ListContent>
+      <ListNotices>{notice !== undefined && <SuccessMessage message={notice} />}</ListNotices>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {(loading) => {
+          const roles = query.data?.items;
+          if (roles?.length === 0 && !loading) {
+            return <CenteredNotice Icon={TrayIcon}>{text.empty}</CenteredNotice>;
+          }
+          return (
+            <>
+              <ListTable
+                label={text.title}
+                rows={roles}
+                loading={loading}
+                columns={columns.filter(({ key }) => listView.shows(key))}
+                rowHeight={listView.rows}
+                detail={editable ? roleRecord : undefined}
+                openable={openable}
+                muted={() => false}
+              />
+              {roles !== undefined && (
+                <ListFoot
+                  page={1}
+                  pageSize={roles.length}
+                  total={roles.length}
+                  totalText={text.total}
+                  keys={editable}
+                  onPage={() => undefined}
+                />
+              )}
+            </>
+          );
+        }}
+      </LoadedContent>
     </Page>
   );
 }

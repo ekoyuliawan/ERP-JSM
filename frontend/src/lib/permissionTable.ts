@@ -18,17 +18,25 @@ export interface PermissionRow<P extends Permission = Permission> {
   note?: string;
   /** Stands under the row above it, as part of that page. */
   nested?: boolean;
+  /** A master record's page; the other rows of a module that has both are its documents. */
+  master?: boolean;
 }
 
 function row<const P extends Permission>(
   label: string,
   permissions: readonly P[],
-  extra: Pick<PermissionRow, 'note' | 'nested'> = {},
+  extra: Pick<PermissionRow, 'note' | 'nested' | 'master'> = {},
 ): PermissionRow<P> {
   return { label, permissions, ...extra };
 }
 
 const sourceDocument = { note: text.documentNote };
+const master = { master: true };
+
+export interface PermissionGroup {
+  module: string;
+  rows: readonly PermissionRow[];
+}
 
 export const permissionGroups = [
   {
@@ -112,8 +120,8 @@ export const permissionGroups = [
         ],
         sourceDocument,
       ),
-      row(nav.customers, ['customer.read', 'customer.create', 'customer.update']),
-      row(nav.items, ['item.read', 'item.create', 'item.update']),
+      row(nav.customers, ['customer.read', 'customer.create', 'customer.update'], master),
+      row(nav.items, ['item.read', 'item.create', 'item.update'], master),
     ],
   },
   {
@@ -159,7 +167,7 @@ export const permissionGroups = [
         ],
         sourceDocument,
       ),
-      row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update']),
+      row(nav.vendors, ['vendor.read', 'vendor.create', 'vendor.update'], master),
     ],
   },
   {
@@ -208,7 +216,11 @@ export const permissionGroups = [
         ],
         { note: text.bankReconciliationNote },
       ),
-      row(nav.cashAccounts, ['cash_account.read', 'cash_account.create', 'cash_account.update']),
+      row(
+        nav.cashAccounts,
+        ['cash_account.read', 'cash_account.create', 'cash_account.update'],
+        master,
+      ),
     ],
   },
   {
@@ -225,14 +237,23 @@ export const permissionGroups = [
         ],
         sourceDocument,
       ),
-      row(nav.chartOfAccounts, ['account.read', 'account.create', 'account.update']),
-      row(nav.costCenters, ['cost_center.read', 'cost_center.create', 'cost_center.update']),
-      row(nav.taxCodes, ['tax_code.read', 'tax_code.create', 'tax_code.update']),
-      row(nav.paymentTerms, ['payment_term.read', 'payment_term.create', 'payment_term.update']),
+      row(nav.chartOfAccounts, ['account.read', 'account.create', 'account.update'], master),
+      row(
+        nav.costCenters,
+        ['cost_center.read', 'cost_center.create', 'cost_center.update'],
+        master,
+      ),
+      row(nav.taxCodes, ['tax_code.read', 'tax_code.create', 'tax_code.update'], master),
+      row(
+        nav.paymentTerms,
+        ['payment_term.read', 'payment_term.create', 'payment_term.update'],
+        master,
+      ),
       row(nav.fiscalYears, ['fiscal_period.read', 'fiscal_period.create', 'fiscal_period.update'], {
         note: text.fiscalYearNote,
+        master: true,
       }),
-      row(nav.accountMappings, ['account_mapping.read', 'account_mapping.update']),
+      row(nav.accountMappings, ['account_mapping.read', 'account_mapping.update'], master),
     ],
   },
   {

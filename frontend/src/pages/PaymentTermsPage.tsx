@@ -4,6 +4,7 @@ import { Flex, theme } from 'antd';
 
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
+import { nameColumn } from '../components/documentColumns';
 import { TextField } from '../components/TextField';
 import { paymentTermApi, usePaymentTerms } from '../hooks/usePaymentTerms';
 import type { PaymentTermFields, UpdatePaymentTermRequest } from '../lib/api/client';
@@ -76,8 +77,8 @@ const paymentTerms: MasterRecordDeclaration<
   // The name is the code and may be corrected; the server keeps it unique.
   codeLocked: false,
   columns: [
-    { title: text.netColumn, key: 'net', render: (_, term) => netText(term) },
-    { title: text.discountColumn, key: 'discount', render: (_, term) => discountText(term) },
+    { key: 'net', title: text.netColumn, width: 'count', render: netText },
+    nameColumn('discount', text.discountColumn, discountText),
   ],
   resolver: () => zodResolver(paymentTermSchema),
   defaults: paymentTermDefaults,

@@ -1,5 +1,14 @@
 import type { Control } from 'react-hook-form';
 
+import type { RecordStatus } from './recordSearch';
+
+declare module '@tanstack/react-router' {
+  interface HistoryState {
+    /** The list a record's page was opened from, as it was filtered, which leads back to it. */
+    listSearch?: { page: number; status: RecordStatus; q?: string } | undefined;
+  }
+}
+
 /** The form values of every master: its status, and its code if it has one, beside its own fields. */
 export interface MasterValues {
   code?: string;
@@ -21,6 +30,13 @@ export function codeAndStatusControl<Values extends MasterValues>(
   control: Control<Values>,
 ): Control<SharedValues> {
   return control as unknown as Control<SharedValues>;
+}
+
+/** The same for a form on a page, which also binds the name that stands beside the code. */
+export function pageControl<Values extends MasterValues & { name: string }>(
+  control: Control<Values>,
+): Control<SharedValues & { name: string }> {
+  return control as unknown as Control<SharedValues & { name: string }>;
 }
 
 /**

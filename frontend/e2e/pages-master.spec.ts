@@ -9,6 +9,7 @@ import {
   clippedText,
   onScreen,
   openAt,
+  open,
   pageOverflow,
   busy,
   widths,
@@ -24,7 +25,8 @@ import * as userData from './fixtures/users.ts';
 
 // The table of a Role is longer than the window, so its column headings stay in sight (#393).
 test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', async ({ page }) => {
-  await page.setViewportSize({ width: 1200, height: 800 });
+  // Short enough that the rows of the one module shown run past the window.
+  await page.setViewportSize({ width: 1200, height: 500 });
   await openAt(page, '/settings/roles/new', page.getByRole('heading', { level: 1 }), {
     '/api/v1/me': roleData.manager,
   });
@@ -32,7 +34,7 @@ test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', asy
   await last.check();
 
   await expect(last).toBeInViewport();
-  expect(await scrolledDown(page)).toBeGreaterThan(500);
+  expect(await scrolledDown(page)).toBeGreaterThan(200);
   const column = page.getByRole('columnheader', { name: messages.roles.actions.void, exact: true });
   await expect(column).toBeInViewport({ ratio: 1 });
 });
@@ -186,6 +188,14 @@ test.describe('master', () => {
   const violations = async (page: Page) =>
     (await new AxeBuilder({ page }).withTags(wcag).analyze()).violations;
 
+  // Pelanggan and Vendor have pages of their own; the others a dialog.
+  const paged = [
+    { path: '/sales/customers', text: messages.customers },
+    { path: '/purchasing/vendors', text: messages.vendors },
+  ];
+  const dialogs = masters.filter(({ path }) => !paged.some((each) => each.path === path));
+  const rowButtons = (page: Page) => page.locator('tbody :is(a, button)');
+
   for (const width of widths) {
     for (const { path, text } of masters) {
       test(`${text.title} lolos axe dan Aksinya terlihat pada ${String(width)}px, juga untuk data terburuk`, async ({
@@ -197,18 +207,57 @@ test.describe('master', () => {
         expect(await violations(page)).toEqual([]);
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
         await onScreen(title(page));
-        await onScreen(page.getByRole('button', { name: text.add }));
-        // The last column stays at the end of the table, so no row has to be scrolled to.
-        const edit = page.getByRole('button', {
-          name: messages.masterRecords.editRow(''),
-          exact: false,
-        });
-        await expect(edit).toHaveCount(3);
-        for (const button of await edit.all()) {
+        await onScreen(
+          page
+            .locator('main')
+            .getByRole(paged.some((each) => each.path === path) ? 'link' : 'button', {
+              name: text.add,
+            }),
+        );
+        // The column of actions stays at the end of the table, so no row has to be scrolled to.
+        for (const button of await rowButtons(page).all()) {
           await expect(button).toBeInViewport({ ratio: 1 });
         }
+        expect(await rowButtons(page).count()).toBeGreaterThanOrEqual(3);
       });
+    }
 
+    for (const { path, text } of paged) {
+      test(`halaman tambah dan ubah ${text.title} utuh pada ${String(width)}px, juga untuk data terburuk`, async ({
+        page,
+      }) => {
+        await openMaster(page, `${path}/new`, width, answers(worst));
+        const form = page.getByRole('form', { name: text.addTitle });
+        await expect(form.getByLabel(text.codeLabel, { exact: true })).toBeFocused();
+        expect(await violations(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
+
+        // A row of the list opens its record's page, and Batal leads back to the list as it was.
+        await openMaster(page, `${path}?status=active`, width, answers(worst));
+        await rowsIn(page).first().locator('a').first().press('Enter');
+        const save = page.getByRole('button', { name: text.submit });
+        await expect(page.getByLabel(text.nameLabel, { exact: true })).toBeFocused();
+        await onScreen(save);
+        expect(await violations(page)).toEqual([]);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        await page.getByRole('link', { name: text.cancel }).click();
+        await expect(page).toHaveURL(new RegExp(`${path}\\?status=active$`));
+      });
+    }
+
+    test(`izin Role utuh dengan nama terpanjang pada ${String(width)}px`, async ({ page }) => {
+      await openMaster(page, `/settings/roles/${roleData.sales.id}`, width, {
+        '/api/v1/me': roleData.manager,
+        [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+      });
+      await expect(
+        page.getByRole('button', { name: messages.roles.save, exact: true }),
+      ).toBeInViewport();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    for (const { path, text } of dialogs) {
       test(`dialog tambah ${text.title} lolos axe dan berfokus di isian pertama pada ${String(width)}px`, async ({
         page,
       }) => {
@@ -286,7 +335,9 @@ test.describe('master', () => {
     for (const { path, text } of masters) {
       await openMaster(page, path, 1024, empty);
       // The table's words; the page also says them to screen readers only.
-      await expect(page.getByRole('cell').getByText(text.empty)).toBeVisible();
+      await expect(
+        page.locator('main').getByText(text.empty).filter({ visible: true }).first(),
+      ).toBeVisible();
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await violations(page)).toEqual([]);
     }
@@ -308,6 +359,39 @@ test.describe('master', () => {
 });
 
 // The four pages with an arrangement of their own (#285), on the shared page components.
+// A window of 1440 × 900 at a zoom of 200%.
+test.describe('master pada zoom 200%', () => {
+  const { answers, worst } = masterData;
+  const pages = [
+    {
+      path: `/sales/customers/${worst.customers.items[0]?.id ?? ''}`,
+      submit: messages.customers.submit,
+      instead: answers(worst),
+    },
+    {
+      path: `/purchasing/vendors/${worst.vendors.items[0]?.id ?? ''}`,
+      submit: messages.vendors.submit,
+      instead: answers(worst),
+    },
+    {
+      path: `/settings/roles/${roleData.sales.id}`,
+      submit: messages.roles.save,
+      instead: {
+        '/api/v1/me': roleData.manager,
+        [`/api/v1/roles/${roleData.sales.id}`]: roleData.worstRole,
+      },
+    },
+  ];
+  for (const { path, submit, instead } of pages) {
+    test(`Simpan ${path.split('/')[2] ?? ''} tetap terjangkau`, async ({ page }) => {
+      await page.setViewportSize({ width: 720, height: 450 });
+      await open(page, path, instead);
+      await expect(page.getByRole('button', { name: submit })).toBeInViewport();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+});
+
 test.describe('halaman berpola sendiri', () => {
   const { instead, pages } = ownPages;
   const openPage = async (page: Page, path: string, shown: string, width: number) => {

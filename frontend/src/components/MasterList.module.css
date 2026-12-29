@@ -1,0 +1,14 @@
+.search {
+  /* Wide enough for "Kode, nama, atau NPWP". */
+  width: calc(var(--ant-search-width) * 1.3);
+}
+
+/* What the page says of what was saved or done, over the bar. */
+.notices {
+  flex: none;
+  padding-inline: var(--ant-page-padding);
+}
+
+.notices :global(.ant-alert) {
+  margin-block: var(--ant-margin-xs);
+}

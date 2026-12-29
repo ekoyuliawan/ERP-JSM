@@ -8,6 +8,8 @@ import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
+  /** What is said of the subject beside its title, such as how many use it. */
+  note?: string;
   /** What searches the page's content, which stands beside the title. */
   search?: ReactNode;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
@@ -34,6 +36,7 @@ interface PageProps {
  */
 export function Page({
   title,
+  note,
   search,
   actions,
   paper = true,
@@ -41,7 +44,15 @@ export function Page({
   band,
   children,
 }: PageProps) {
-  const heading = <h1 className={styles.title}>{title}</h1>;
+  const heading =
+    note === undefined ? (
+      <h1 className={styles.title}>{title}</h1>
+    ) : (
+      <div className={styles.named}>
+        <h1 className={styles.title}>{title}</h1>
+        <span className={styles.note}>{note}</span>
+      </div>
+    );
   return (
     <>
       <Flex

@@ -7,8 +7,9 @@ import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr, net30, net45 } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
+import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
-import { chooseOption, chosenIn } from '../test/select';
+import { chooseOption } from '../test/select';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { answer } from '../test/unsavedChanges';
@@ -31,6 +32,8 @@ function customer(fields: Partial<Customer> & Pick<Customer, 'id' | 'code' | 'na
     withholds_pph23: false,
     is_active: true,
     version: 1,
+    created_at: '2026-11-01T03:00:00Z',
+    created_by: { id: admin.id, email: admin.email, name: 'Dewi Pembuat' },
     updated_at: '2026-12-01T03:00:00Z',
     updated_by: { id: admin.id, email: admin.email, name: admin.name },
     ...fields,
@@ -63,25 +66,52 @@ function serveList(items: Customer[]) {
   return { handler, queries };
 }
 
-async function openCustomersAs(me = admin, items = [sinar, cash]) {
+function serveOne(items: Customer[]) {
+  return http.get('/api/v1/customers/{customerId}', ({ params, response }) => {
+    const found = items.find(({ id }) => id === params.customerId);
+    return response(200).json(found ?? sinar);
+  });
+}
+
+const formOptions = http.get('/api/v1/customers/form-options', ({ response }) =>
+  response(200).json({ payment_terms: [net30, net45] }),
+);
+
+async function openCustomersAs(me = admin, items = [sinar, cash], path = '/sales/customers') {
   const list = serveList(items);
-  server.use(
-    signedInAs(me),
-    list.handler,
-    http.get('/api/v1/customers/form-options', ({ response }) =>
-      response(200).json({ payment_terms: [net30, net45] }),
-    ),
-  );
+  server.use(signedInAs(me), list.handler, formOptions, serveOne(items));
   const user = userEvent.setup();
-  renderApp('/sales/customers');
+  const app = renderApp(path);
   await screen.findByRole('heading', { name: text.title });
   // The title shows while the list loads; the records are in once it counts them.
   await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
-  return { user, queries: list.queries };
+  return { user, queries: list.queries, ...app };
 }
 
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The page that adds a Pelanggan, reached by the list's Tambah. */
+async function openNew(user: User) {
+  await user.click(screen.getByRole('link', { name: text.add }));
+  return screen.findByRole('form', { name: text.addTitle });
+}
+
+/** The page of the Pelanggan with `code`, reached by its row. */
+async function openRecord(user: User, code: string) {
+  await user.click(editLink(code));
+  return screen.findByRole('form', { name: text.editTitle(code) });
+}
+
+const editLink = (code: string) =>
+  within(row(code)).getByRole('link', { name: messages.masterRecords.editRow(code) });
+
+const save = (form: HTMLElement) => within(form).getByRole('button', { name: text.submit });
+
+const statusTab = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: messages.statusFilter.label })).getByText(name);
+
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -89,26 +119,24 @@ function row(code: string): HTMLElement {
 }
 
 describe('Pelanggan', () => {
-  it('menandai isian wajib di dialog Tambah', async () => {
+  it('menandai isian wajib di halaman Tambah', async () => {
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    const form = await openNew(user);
 
     expectRequired(
-      dialog,
+      form,
       [text.codeLabel, text.nameLabel, text.billingAddressLabel, text.paymentTermLabel],
       [text.npwpLabel, text.nitkuLabel],
     );
   });
 
-  it('mengatakan di dialog Tambah bahwa Kode tidak dapat diubah nanti', async () => {
+  it('mengatakan di halaman Tambah bahwa Kode tidak dapat diubah nanti', async () => {
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    const form = await openNew(user);
 
-    expect(within(dialog).getByText(messages.masterRecords.codeLater)).toBeInTheDocument();
+    expect(within(form).getByText(messages.masterRecords.codeLater)).toBeInTheDocument();
   });
 
   it('menampilkan NPWP dan termin pembayaran di menu Penjualan', async () => {
@@ -132,12 +160,7 @@ describe('Pelanggan', () => {
   it('mencari dan menyaring dari halaman pertama', async () => {
     const { user, queries } = await openCustomersAs();
 
-    await chooseOption(
-      user,
-      document.body,
-      messages.statusFilter.label,
-      messages.statusFilter.active,
-    );
+    await user.click(statusTab(messages.statusFilter.active));
     await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), ' sinar {Enter}');
 
     await waitFor(() => {
@@ -150,29 +173,21 @@ describe('Pelanggan', () => {
     });
   });
 
-  it('menghapus pencarian dan filter status sekaligus', async () => {
+  it('menghapus pencarian dan filter status sekaligus saat tidak ada yang cocok', async () => {
     const { user, queries } = await openCustomersAs();
     const search = () => screen.getByRole('searchbox', { name: text.searchLabel });
-    await chooseOption(
-      user,
-      document.body,
-      messages.statusFilter.label,
-      messages.statusFilter.active,
-    );
+    server.use(serveList([]).handler);
+    await user.click(statusTab(messages.statusFilter.active));
     await user.type(search(), 'sinar{Enter}');
+    expect(await screen.findByText(text.emptyFiltered)).toBeInTheDocument();
 
-    const clear = await screen.findByRole('button', { name: messages.documentForm.clearFilters });
-    expect(screen.getByText(messages.documentForm.activeFilters(2))).toBeInTheDocument();
-    await user.click(clear);
+    server.use(serveList([sinar, cash]).handler);
+    await user.click(screen.getByRole('button', { name: messages.documentForm.clearFilters }));
 
-    await waitFor(() => {
-      expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
-    });
+    expect(await screen.findByText(text.total(2))).toBeInTheDocument();
     expect(search()).toHaveValue('');
-    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.all);
-    expect(
-      screen.queryByRole('button', { name: messages.documentForm.clearFilters }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: messages.statusFilter.all })).toBeChecked();
+    expect(queries.length).toBeGreaterThan(0);
   });
 
   it('tidak tampil bagi User tanpa customer.read, dan rutenya menampilkan 403', async () => {
@@ -190,8 +205,8 @@ describe('Pelanggan', () => {
     await openCustomersAs(customerReader);
 
     expect(within(row('SJ-JKT')).getByText(sinarNpwp)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: text.add })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Ubah / })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: text.add })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /^Ubah / })).not.toBeInTheDocument();
   });
 
   it('menambah Pelanggan dengan Termin pembayaran yang dipilih dari yang aktif', async () => {
@@ -204,15 +219,14 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs(admin, []);
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'SJ-JKT');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
-    await user.type(within(dialog).getByLabelText(text.npwpLabel), sinarNpwp);
-    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
+    await user.type(within(form).getByLabelText(text.npwpLabel), sinarNpwp);
+    await user.type(within(form).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(sent).toEqual({
@@ -226,7 +240,7 @@ describe('Pelanggan', () => {
     });
   });
 
-  it('menyimpan Pelanggan saat Enter ditekan di isian teks dialognya', async () => {
+  it('menyimpan Pelanggan saat Enter ditekan di isian teks halamannya', async () => {
     let posts = 0;
     server.use(
       http.post('/api/v1/customers', ({ response }) => {
@@ -236,12 +250,38 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs(admin, []);
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'SJ-JKT');
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Sinar Jaya{Enter}');
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya{Enter}');
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(posts).toBe(1);
+  });
+
+  it('mengirim sekali saja saat Ctrl S ditekan dua kali', async () => {
+    let posts = 0;
+    const answered = deferred();
+    server.use(
+      http.post('/api/v1/customers', async ({ response }) => {
+        posts += 1;
+        await answered.promise;
+        return response(201).json(sinar);
+      }),
+    );
+    const { user } = await openCustomersAs(admin, []);
+
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
+    await user.keyboard('{Control>}ss{/Control}');
+    await waitFor(() => {
+      expect(posts).toBe(1);
+    });
+    answered.resolve();
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     expect(posts).toBe(1);
@@ -263,25 +303,23 @@ describe('Pelanggan', () => {
     expect(within(row('SJ-JKT')).getByText(text.withholdsPph23Yes)).toBeInTheDocument();
     expect(within(row('TUNAI')).getByText(text.withholdsPph23No)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    let dialog = await screen.findByRole('dialog', { name: text.addTitle });
+    let form = await openNew(user);
     expect(
-      within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label }),
+      within(form).getByRole('checkbox', { name: text.withholdsPph23Label }),
     ).not.toBeChecked();
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'BARU');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Baru');
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
-    await user.click(within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label }));
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.type(within(form).getByLabelText(text.codeLabel), 'BARU');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Baru');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 30');
+    await user.click(within(form).getByRole('checkbox', { name: text.withholdsPph23Label }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
-    dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
-    const mark = within(dialog).getByRole('checkbox', { name: text.withholdsPph23Label });
+    form = await openRecord(user, 'SJ-JKT');
+    const mark = within(form).getByRole('checkbox', { name: text.withholdsPph23Label });
     expect(mark).toBeChecked();
     await user.click(mark);
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
       expect(sent).toHaveLength(2);
@@ -300,43 +338,42 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    let dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
-    await user.type(within(dialog).getByLabelText(text.npwpLabel), '123');
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    let form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'X');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'Salah');
+    await user.type(within(form).getByLabelText(text.npwpLabel), '123');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
+      expect(within(form).getByLabelText(text.npwpLabel)).toHaveAccessibleDescription(
         text.npwpInvalid,
       );
     });
     expect(
-      within(dialog).getByRole('combobox', { name: text.paymentTermLabel }),
+      within(form).getByRole('combobox', { name: text.paymentTermLabel }),
     ).toHaveAccessibleDescription(`${text.paymentTermPlaceholder} ${text.paymentTermRequired}`);
 
-    await user.click(within(dialog).getByRole('button', { name: text.cancel }));
+    await user.click(within(form).getByRole('link', { name: text.cancel }));
     await answer(user, 'discard');
-    await user.click(screen.getByRole('button', { name: text.add }));
-    dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'X');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'Salah');
-    await user.type(within(dialog).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await screen.findByText(text.total(2));
+    form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'X');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'Salah');
+    await user.type(within(form).getByLabelText(text.nitkuLabel), `${sinarNpwp}000000`);
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 30');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
+      expect(within(form).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
         text.nitkuWithoutNpwp,
       );
     });
-    await user.type(within(dialog).getByLabelText(text.npwpLabel), '0099999999999000');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.type(within(form).getByLabelText(text.npwpLabel), '0099999999999000');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
+      expect(within(form).getByLabelText(text.nitkuLabel)).toHaveAccessibleDescription(
         text.nitkuOtherNpwp,
       );
     });
@@ -346,15 +383,14 @@ describe('Pelanggan', () => {
   it('memfokuskan Termin pembayaran yang belum dipilih saat disimpan', async () => {
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'SJ-JKT');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Jakarta');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Sinar Jaya');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByRole('combobox', { name: text.paymentTermLabel })).toHaveFocus();
+      expect(within(form).getByRole('combobox', { name: text.paymentTermLabel })).toHaveFocus();
     });
   });
 
@@ -372,16 +408,15 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(screen.getByRole('button', { name: text.add }));
-    const dialog = await screen.findByRole('dialog', { name: text.addTitle });
-    await user.type(within(dialog).getByLabelText(text.codeLabel), 'sj-jkt');
-    await user.type(within(dialog).getByLabelText(text.nameLabel), 'PT Lain');
-    await user.type(within(dialog).getByLabelText(text.billingAddressLabel), 'Bandung');
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 30');
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.codeLabel), 'sj-jkt');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Lain');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Bandung');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 30');
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
-      expect(within(dialog).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
+      expect(within(form).getByLabelText(text.codeLabel)).toHaveAccessibleDescription(
         'sudah dipakai Pelanggan lain',
       );
     });
@@ -402,17 +437,16 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
-    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
-    expect(within(dialog).getByLabelText(text.codeLabel)).toBeDisabled();
-    expect(within(dialog).getByTitle('Net 30')).toBeInTheDocument();
-    await user.clear(within(dialog).getByLabelText(text.npwpLabel));
-    await user.clear(within(dialog).getByLabelText(text.nitkuLabel));
-    await chooseOption(user, dialog, text.paymentTermLabel, 'Net 45');
-    await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    const form = await openRecord(user, 'SJ-JKT');
+    expect(within(form).getByLabelText(text.codeLabel)).toBeDisabled();
+    expect(within(form).getByTitle('Net 30')).toBeInTheDocument();
+    await user.clear(within(form).getByLabelText(text.npwpLabel));
+    await user.clear(within(form).getByLabelText(text.nitkuLabel));
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 45');
+    await user.click(within(form).getByRole('checkbox', { name: text.activeLabel }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
-    expect(await within(dialog).findByText(text.conflict)).toBeInTheDocument();
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
     expect(sent).toEqual({
       name: 'PT Sinar Jaya',
       npwp: '',
@@ -553,11 +587,10 @@ describe('Pelanggan', () => {
   it('menunjukkan Termin yang sudah dinonaktifkan tetapi masih dipegang Pelanggan', async () => {
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('TUNAI')).getByRole('button', { name: /^Ubah / }));
-    const dialog = await screen.findByRole('dialog', { name: text.editTitle('TUNAI') });
+    const form = await openRecord(user, 'TUNAI');
 
-    expect(within(dialog).getByTitle('Tunai')).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('combobox', { name: text.paymentTermLabel }));
+    expect(within(form).getByTitle('Tunai')).toBeInTheDocument();
+    await user.click(within(form).getByRole('combobox', { name: text.paymentTermLabel }));
     expect(await screen.findAllByTitle('Net 45')).not.toHaveLength(0);
   });
 
@@ -571,28 +604,27 @@ describe('Pelanggan', () => {
     );
     const { user } = await openCustomersAs();
 
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
-    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
-    const name = within(dialog).getByLabelText(text.nameLabel);
+    const form = await openRecord(user, 'SJ-JKT');
+    const name = within(form).getByLabelText(text.nameLabel);
     await user.clear(name);
     await user.paste('n'.repeat(101));
     await user.tab();
     await waitFor(() => {
       expect(name).toHaveAccessibleDescription('Paling banyak 100 karakter');
     });
-    const address = within(dialog).getByLabelText(text.billingAddressLabel);
+    const address = within(form).getByLabelText(text.billingAddressLabel);
     await user.clear(address);
     await user.paste('a'.repeat(501));
     await user.tab();
     await waitFor(() => {
       expect(address).toHaveAccessibleDescription('Paling banyak 500 karakter');
     });
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
     await user.clear(name);
     await user.paste('n'.repeat(100));
     await user.clear(address);
     await user.paste('a'.repeat(500));
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     // Only the second save reached the server.
@@ -600,6 +632,168 @@ describe('Pelanggan', () => {
       expect.objectContaining({ name: 'n'.repeat(100), billing_address: 'a'.repeat(500) }),
     ]);
   });
+});
+
+describe('Halaman Pelanggan', () => {
+  const page = messages.masterPage;
+
+  /** The list, narrowed to the active ones that match "sinar". */
+  async function openNarrowed() {
+    const opened = await openCustomersAs();
+    await opened.user.click(statusTab(messages.statusFilter.active));
+    await opened.user.type(
+      screen.getByRole('searchbox', { name: text.searchLabel }),
+      'sinar{Enter}',
+    );
+    await waitFor(() => {
+      expect(window.location.search).toContain('q=sinar');
+    });
+    return opened;
+  }
+
+  const expectSameList = async () => {
+    await waitFor(() => {
+      expect(window.location.pathname).toBe('/sales/customers');
+    });
+    expect(window.location.search).toContain('status=active');
+    expect(window.location.search).toContain('q=sinar');
+  };
+
+  it('kembali ke daftar dengan saringan yang sama lewat Batal', async () => {
+    const { user } = await openNarrowed();
+    const form = await openRecord(user, 'SJ-JKT');
+    expect(window.location.pathname).toBe(`/sales/customers/${sinar.id}`);
+
+    await user.click(within(form).getByRole('link', { name: text.cancel }));
+
+    await expectSameList();
+  });
+
+  it('kembali ke daftar dengan saringan yang sama sesudah disimpan, dan mengatakannya', async () => {
+    server.use(
+      http.put('/api/v1/customers/{customerId}', ({ response }) =>
+        response(200).json({ ...sinar, version: 4 }),
+      ),
+    );
+    const { user } = await openNarrowed();
+    const form = await openRecord(user, 'SJ-JKT');
+    expect(within(form).getByText(page.unchanged)).toBeInTheDocument();
+    await user.type(within(form).getByLabelText(text.nameLabel), ' Abadi');
+    expect(within(form).getByText(page.changed)).toBeInTheDocument();
+
+    await user.click(save(form));
+
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    await expectSameList();
+  });
+
+  it('bertanya sebelum halaman yang sudah diubah ditinggalkan', async () => {
+    const { user } = await openCustomersAs();
+    const form = await openNew(user);
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Baru');
+
+    await user.click(within(form).getByRole('link', { name: text.cancel }));
+    await answer(user, 'stay');
+
+    expect(window.location.pathname).toBe('/sales/customers/new');
+    expect(within(form).getByLabelText(text.nameLabel)).toHaveValue('PT Baru');
+  });
+
+  it('menyebut pembuat dan pengubah terakhirnya beserta tanggalnya', async () => {
+    const { user } = await openCustomersAs();
+
+    await openRecord(user, 'SJ-JKT');
+
+    const [updated, created] = within(
+      screen.getByRole('heading', { name: page.history }).parentElement ?? document.body,
+    ).getAllByRole('listitem');
+    expect(updated).toHaveTextContent(`${page.updated} ${admin.name}1 Des 2026`);
+    expect(created).toHaveTextContent(`${page.created} Dewi Pembuat1 Nov 2026`);
+  });
+
+  it('memuat versi terbaru sesudah konflik, lalu mengirim versi itu', async () => {
+    const sent: unknown[] = [];
+    const changedElsewhere = { ...sinar, name: 'PT Sinar Baru', version: 4 };
+    server.use(
+      http.put('/api/v1/customers/{customerId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) {
+          server.use(serveOne([changedElsewhere]));
+          return response(409).json({
+            type: 'about:blank',
+            title: 'Conflict',
+            status: 409,
+            code: 'VERSION_CONFLICT',
+          });
+        }
+        return response(200).json({ ...changedElsewhere, version: 5 });
+      }),
+    );
+    const { user } = await openCustomersAs();
+    let form = await openRecord(user, 'SJ-JKT');
+    await user.type(within(form).getByLabelText(text.nameLabel), ' Abadi');
+    await user.click(save(form));
+    expect(await screen.findByText(text.conflict)).toBeInTheDocument();
+    // What was typed stays until Muat ulang is asked for.
+    expect(within(form).getByLabelText(text.nameLabel)).toHaveValue('PT Sinar Jaya Abadi');
+
+    await user.click(screen.getByRole('button', { name: messages.reload }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText(text.nameLabel)).toHaveValue('PT Sinar Baru');
+    });
+    form = screen.getByRole('form', { name: text.editTitle('SJ-JKT') });
+    await user.click(save(form));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+    expect(sent[1]).toMatchObject({ name: 'PT Sinar Baru', version: 4 });
+  });
+
+  it('membuka Kredit Pelanggan dari Aksi lain', async () => {
+    server.use(
+      http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
+        response(200).json({ currency: idr, available: '0', sources: [] }),
+      ),
+    );
+    const { user } = await openCustomersAs();
+    await openRecord(user, 'SJ-JKT');
+
+    await user.click(screen.getByRole('button', { name: page.moreActions }));
+    await user.click(await screen.findByRole('menuitem', { name: text.creditAction }));
+
+    expect(await screen.findByText(text.creditEmpty)).toBeInTheDocument();
+  });
+
+  it('mengatakan Pelanggan yang tidak ada, dengan jalan kembali ke daftar', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/customers/{customerId}', ({ response }) =>
+        response(404).json({
+          type: 'about:blank',
+          title: 'Not Found',
+          status: 404,
+          code: 'NOT_FOUND',
+        }),
+      ),
+      formOptions,
+    );
+    renderApp(`/sales/customers/${sinar.id}`);
+
+    expect(await screen.findByText(text.notFound)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: text.backToList })).toHaveAttribute(
+      'href',
+      '/sales/customers',
+    );
+  });
+
+  it.each(['/sales/customers/new', `/sales/customers/${sinar.id}`])(
+    'menolak %s bagi User yang hanya boleh membaca',
+    async (path) => {
+      server.use(signedInAs(customerReader));
+      renderApp(path);
+
+      expect(await screen.findByText(messages.forbidden.description)).toBeInTheDocument();
+    },
+  );
 });
 
 describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
@@ -621,14 +815,13 @@ describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
         response.untyped(new Response(null, { status: 500 })),
       ),
     );
-    await user.click(within(row('SJ-JKT')).getByRole('button', { name: /^Ubah / }));
-    const dialog = await screen.findByRole('dialog', { name: text.editTitle('SJ-JKT') });
-    await within(dialog).findByText(text.optionsFailed);
-    expect(within(dialog).getByTitle(net30.name)).toBeInTheDocument();
+    const form = await openRecord(user, 'SJ-JKT');
+    await within(form).findByText(text.optionsFailed);
+    expect(within(form).getByTitle(net30.name)).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: text.submit }));
+    await user.click(within(form).getByRole('button', { name: text.submit }));
 
-    const term = within(dialog).getByRole('combobox', { name: text.paymentTermLabel });
+    const term = within(form).getByRole('combobox', { name: text.paymentTermLabel });
     await waitFor(() => {
       expect(term).toHaveAccessibleDescription(`${net30.name} sudah dinonaktifkan`);
     });

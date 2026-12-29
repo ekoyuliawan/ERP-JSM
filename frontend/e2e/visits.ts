@@ -411,6 +411,23 @@ function masterVisits(): Visit[] {
   }));
 }
 
+/** The pages that add and change a Pelanggan or a Vendor. */
+function masterPageVisits(): Visit[] {
+  const { answers, short, worst } = masterData;
+  return (
+    [
+      ['/sales/customers', '$customerId', short.customers],
+      ['/purchasing/vendors', '$vendorId', short.vendors],
+    ] as const
+  ).flatMap(([at, param, listed]) => {
+    const shown = { instead: answers(short), worst: answers(worst), checkedWorst: true as const };
+    return [
+      { route: `${at}/new`, path: `${at}/new`, ...shown },
+      { route: `${at}/${param}`, path: `${at}/${listed.items[0]?.id ?? ''}`, ...shown },
+    ];
+  });
+}
+
 function ownPageVisits(): Visit[] {
   // The fixtures hold a name without spaces already, which an ordinary day does not.
   const ordinary = JSON.parse(
@@ -492,6 +509,7 @@ export const visits: Visit[] = [
   ...reconciliationVisits(),
   ...reportVisits(),
   ...masterVisits(),
+  ...masterPageVisits(),
   ...ownPageVisits(),
   { route: '/login', path: '/login' },
   {

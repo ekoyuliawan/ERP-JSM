@@ -70,13 +70,13 @@ export const vendorFields = [
   'vendor_type',
   'npwp',
   'nitku',
-  'is_pkp',
   'address',
+  'is_active',
   'payment_term_id',
+  'is_pkp',
   'bank_name',
   'bank_account_number',
   'bank_account_holder',
-  'is_active',
 ] as const;
 
 const newVendorDefaults: VendorValues = {

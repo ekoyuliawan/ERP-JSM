@@ -474,19 +474,20 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   const customers = messages.customers;
   const customer = { code: 'SINAR', name: 'PT Sinar Jaya Smoke' };
   await visit(page, messages.nav.sales, messages.nav.customers);
-  await page.getByRole('button', { name: customers.add }).click();
-  const customerDialog = page.getByRole('dialog', { name: customers.addTitle });
+  // A Pelanggan has a page of its own, which leads back to the list once saved.
+  await page.getByRole('link', { name: customers.add }).click();
+  const customerForm = page.getByRole('form', { name: customers.addTitle });
   for (const [label, value] of [
     [customers.codeLabel, customer.code],
     [customers.nameLabel, customer.name],
     [customers.npwpLabel, '0012345678901000'],
     [customers.billingAddressLabel, 'Jl. Gatot Subroto 1, Jakarta'],
   ] as const) {
-    await customerDialog.getByLabel(label, { exact: true }).fill(value);
+    await customerForm.getByLabel(label, { exact: true }).fill(value);
   }
   await choose(page, customers.paymentTermLabel, term.name);
-  await customerDialog.getByRole('button', { name: customers.submit }).click();
-  await expect(customerDialog).toBeHidden();
+  await customerForm.getByRole('button', { name: customers.submit }).click();
+  await expect(page.getByText(customers.saved)).toBeVisible();
 
   // The Items form lists Accounts and Tax Codes as "code - name".
   const items = messages.items;

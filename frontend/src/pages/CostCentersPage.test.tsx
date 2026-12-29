@@ -15,7 +15,6 @@ import {
 } from '../test/auth';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
-import { chooseOption, chosenIn } from '../test/select';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
@@ -72,8 +71,16 @@ async function openCostCentersAs(
   return { user, queries: list.queries };
 }
 
+const statuses = () =>
+  within(screen.getByRole('radiogroup', { name: messages.statusFilter.label }));
+
+// By its label: the radio itself takes no pointer.
+const statusTab = (name: string) => statuses().getByText(name);
+
+const statusRadio = (name: string) => statuses().getByRole('radio', { name });
+
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -138,9 +145,9 @@ describe('Pusat Biaya', () => {
     );
     const user = userEvent.setup();
     const { queryClient } = renderApp('/finance/cost-centers', { staleTime: Infinity });
-    await screen.findByText('BPO', { selector: 'td > span' });
+    await screen.findByText('BPO', { selector: 'td span' });
     await user.click(
-      within(row('BPO')).getByRole('button', { name: messages.masterRecords.editRow(bpo.name) }),
+      within(row('BPO')).getByRole('button', { name: messages.masterRecords.editRow(bpo.code) }),
     );
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('BPO') });
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
@@ -163,12 +170,7 @@ describe('Pusat Biaya', () => {
     expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
 
     // Changing the filter starts again from the first page.
-    await chooseOption(
-      user,
-      document.body,
-      messages.statusFilter.label,
-      messages.statusFilter.inactive,
-    );
+    await user.click(statusTab(messages.statusFilter.inactive));
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', is_active: 'false' });
     });
@@ -189,7 +191,7 @@ describe('Pusat Biaya', () => {
     await waitFor(() => {
       expect(lastQuery(queries)).toEqual({ page: '3', page_size: '50', is_active: 'true' });
     });
-    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.active);
+    expect(statusRadio(messages.statusFilter.active)).toBeChecked();
   });
 
   it('memakai halaman pertama dan semua status bila search params di URL tidak sah', async () => {
@@ -199,7 +201,7 @@ describe('Pusat Biaya', () => {
     );
 
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
-    expect(chosenIn(messages.statusFilter.label)).toHaveTextContent(messages.statusFilter.all);
+    expect(statusRadio(messages.statusFilter.all)).toBeChecked();
   });
 
   it('menambah Pusat Biaya lalu menampilkannya di daftar', async () => {

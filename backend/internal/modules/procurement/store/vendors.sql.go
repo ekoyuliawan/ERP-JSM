@@ -37,7 +37,7 @@ func (q *Queries) CountVendors(ctx context.Context, arg CountVendorsParams) (int
 const getVendor = `-- name: GetVendor :one
 SELECT v.id, v.code, v.name, v.vendor_type, v.npwp, v.nitku, v.is_pkp, v.address, v.payment_term_id,
        v.bank_name, v.bank_account_number, v.bank_account_holder, v.is_active, v.version,
-       v.updated_at, v.updated_by_user_id
+       v.updated_at, v.updated_by_user_id, v.created_at, v.created_by_user_id
 FROM prc_vendors v
 WHERE v.id = $1
 `
@@ -59,6 +59,8 @@ type GetVendorRow struct {
 	Version           int32
 	UpdatedAt         time.Time
 	UpdatedByUserID   uuid.UUID
+	CreatedAt         time.Time
+	CreatedByUserID   uuid.UUID
 }
 
 func (q *Queries) GetVendor(ctx context.Context, id uuid.UUID) (GetVendorRow, error) {
@@ -81,6 +83,8 @@ func (q *Queries) GetVendor(ctx context.Context, id uuid.UUID) (GetVendorRow, er
 		&i.Version,
 		&i.UpdatedAt,
 		&i.UpdatedByUserID,
+		&i.CreatedAt,
+		&i.CreatedByUserID,
 	)
 	return i, err
 }
@@ -249,7 +253,7 @@ func (q *Queries) ListBillableVendors(ctx context.Context) ([]ListBillableVendor
 const listVendors = `-- name: ListVendors :many
 SELECT v.id, v.code, v.name, v.vendor_type, v.npwp, v.nitku, v.is_pkp, v.address, v.payment_term_id,
        v.bank_name, v.bank_account_number, v.bank_account_holder, v.is_active, v.version,
-       v.updated_at, v.updated_by_user_id
+       v.updated_at, v.updated_by_user_id, v.created_at, v.created_by_user_id
 FROM prc_vendors v
 WHERE ($1::boolean IS NULL OR v.is_active = $1)
   AND ($2::text IS NULL
@@ -284,6 +288,8 @@ type ListVendorsRow struct {
 	Version           int32
 	UpdatedAt         time.Time
 	UpdatedByUserID   uuid.UUID
+	CreatedAt         time.Time
+	CreatedByUserID   uuid.UUID
 }
 
 // Case-insensitive, like the uniqueness of codes.
@@ -318,6 +324,8 @@ func (q *Queries) ListVendors(ctx context.Context, arg ListVendorsParams) ([]Lis
 			&i.Version,
 			&i.UpdatedAt,
 			&i.UpdatedByUserID,
+			&i.CreatedAt,
+			&i.CreatedByUserID,
 		); err != nil {
 			return nil, err
 		}

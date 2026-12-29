@@ -1,21 +1,32 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Card, Form, Typography, theme } from 'antd';
+import { Alert, Button, Card, Flex, Form, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 
+import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
+import { useOneSave } from '../hooks/useOneSave';
+
+import { useSaveKeys } from '../hooks/useSaveKeys';
 import { useSaveRole } from '../hooks/useRoles';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { RoleDetail } from '../lib/api/client';
+import type { Permission, RoleDetail } from '../lib/api/client';
 import { VersionConflictError } from '../lib/api/errors';
 import { formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { type RoleValues, roleDefaults, roleFields, roleSchema } from '../lib/roleForm';
+import {
+  type RoleValues,
+  changedPermissions,
+  roleDefaults,
+  roleFields,
+  roleSchema,
+} from '../lib/roleForm';
 import { placeServerErrors } from '../lib/serverErrors';
 import styles from './DocumentFormPage.module.css';
 import { FormBar } from './FormBar';
 import { FormColumn } from './FormColumn';
-import { PermissionTable } from './PermissionTable';
+import { PermissionModules } from './PermissionTable';
 import { ReloadableConflict } from './ReloadableConflict';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -28,6 +39,8 @@ const permissionsErrorId = 'role-permissions-error';
 interface RoleFormProps {
   /** The Role to change; a new one when left out. */
   role?: RoleDetail | undefined;
+  /** The Permissions a new Role starts with, copied from another. */
+  copied?: readonly Permission[] | undefined;
   /** Loads the Role again and starts the form over, after someone else saved it first. */
   onReload?: (() => void) | undefined;
   reloading?: boolean;
@@ -36,19 +49,22 @@ interface RoleFormProps {
 }
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
-export function RoleForm({ role, onReload, reloading = false, children }: RoleFormProps) {
+export function RoleForm({ role, copied, onReload, reloading = false, children }: RoleFormProps) {
   const save = useSaveRole();
-  const { token } = theme.useToken();
   const navigate = useNavigate();
   // What the input on screen started from, its version included. Newer data takes its place only
   // while nothing is unsaved: a save then sends the version the edit started from, so what someone
   // else saved meanwhile is reported as a conflict instead of being overwritten.
   const [start, setStart] = useState(role);
-  const { control, handleSubmit, setError, formState } = useForm<RoleValues>({
+  const form = useForm<RoleValues>({
     resolver: zodResolver(roleSchema),
     mode: 'onTouched',
-    values: roleDefaults(start),
+    values: roleDefaults(start, copied),
   });
+  const { control, handleSubmit, setError, formState } = form;
+  const held = useWatch({ control, name: 'permissions' });
+  const changed = start === undefined ? 0 : changedPermissions(start.permissions, held);
+  useFocusFirstEmpty(form, ['name']);
   if (!formState.isDirty && role !== undefined && start?.version !== role.version) {
     setStart(role);
   }
@@ -74,6 +90,17 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
     }
   });
 
+  const submit = useOneSave(onSubmit);
+  useSaveKeys({ save: submit });
+  let summary = text.selectedCount(held.length);
+  if (start !== undefined) {
+    if (changed > 0) {
+      summary = text.changedCount(changed);
+    } else {
+      summary = formState.isDirty ? messages.masterPage.changed : messages.masterPage.unchanged;
+    }
+  }
+
   return (
     <>
       <UnsavedChangesDialog changes={unsaved} />
@@ -96,7 +123,7 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
         layout="vertical"
         requiredMark={requiredMark}
         aria-label={start === undefined ? text.newTitle : text.editPageTitle}
-        onFinish={() => void onSubmit()}
+        onFinish={submit}
         noValidate
         className={styles.form ?? ''}
       >
@@ -118,13 +145,7 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
           control={control}
           name="permissions"
           render={({ field, fieldState }) => (
-            <Card
-              title={
-                <h2 style={{ fontSize: token.fontSizeHeading5, margin: 0 }}>
-                  {text.permissionsTitle}
-                </h2>
-              }
-            >
+            <Card>
               {/* Where a refused save puts the focus. */}
               <div
                 ref={field.ref}
@@ -141,7 +162,7 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
                     title={fieldState.error.message}
                   />
                 )}
-                <PermissionTable value={field.value} onChange={field.onChange} />
+                <PermissionModules value={field.value} onChange={field.onChange} />
               </div>
             </Card>
           )}
@@ -149,17 +170,25 @@ export function RoleForm({ role, onReload, reloading = false, children }: RoleFo
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}
-          hints={null}
-          total={
-            <Controller
-              control={control}
-              name="permissions"
-              render={({ field }) => <span>{text.selectedCount(field.value.length)}</span>}
-            />
+          hints={
+            <Flex align="center" gap="small">
+              <PencilSimpleIcon aria-hidden />
+              <Flex vertical>
+                <span>{summary}</span>
+                {changed > 0 && (
+                  <Typography.Text type="secondary">{text.appliesLater}</Typography.Text>
+                )}
+              </Flex>
+            </Flex>
           }
+          total={null}
         >
           <Link to="/settings/roles">{text.cancel}</Link>
-          <Button type="primary" htmlType="submit" loading={save.isPending}>
+          <Button
+            type={formState.isDirty ? 'primary' : 'default'}
+            htmlType="submit"
+            loading={save.isPending}
+          >
             {text.save}
           </Button>
         </FormBar>

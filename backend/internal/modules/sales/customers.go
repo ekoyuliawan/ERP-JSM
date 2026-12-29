@@ -37,6 +37,18 @@ func (s *service) customerListing() core.Listing[*store.Queries, store.ListCusto
 	}
 }
 
+// Customer reads one Customer, ErrCustomerNotFound when there is none.
+func (s *service) Customer(ctx context.Context, id uuid.UUID) (Customer, error) {
+	row, err := s.q.GetCustomer(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Customer{}, ErrCustomerNotFound
+	}
+	if err != nil {
+		return Customer{}, fmt.Errorf("read customer: %w", err)
+	}
+	return s.toCustomer(ctx, row)
+}
+
 func (s *service) CreateCustomer(ctx context.Context, by uuid.UUID, in NewCustomer) (Customer, error) {
 	in.Code = strings.TrimSpace(in.Code)
 	fields, violations := cleanCustomerFields(in.CustomerFields)
@@ -180,12 +192,12 @@ func (s *service) toCustomer(ctx context.Context, row store.GetCustomerRow) (Cus
 	return customers[0], nil
 }
 
-// toCustomers resolves who last changed each Customer through core, in one call.
+// toCustomers resolves who made and last changed each Customer through core, in one call.
 func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) ([]Customer, error) {
-	ids := make([]uuid.UUID, 0, len(rows))
+	ids := make([]uuid.UUID, 0, 2*len(rows))
 	termIDs := make([]uuid.UUID, 0, len(rows))
 	for _, row := range rows {
-		ids = append(ids, row.UpdatedByUserID)
+		ids = append(ids, row.CreatedByUserID, row.UpdatedByUserID)
 		termIDs = append(termIDs, row.PaymentTermID)
 	}
 	refs, err := s.core.UserRefs(ctx, ids)
@@ -198,6 +210,10 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 	}
 	customers := make([]Customer, 0, len(rows))
 	for _, row := range rows {
+		maker, ok := refs[row.CreatedByUserID]
+		if !ok {
+			return nil, fmt.Errorf("customer %s: maker %s is not a User", row.ID, row.CreatedByUserID)
+		}
 		by, ok := refs[row.UpdatedByUserID]
 		if !ok {
 			return nil, fmt.Errorf("customer %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
@@ -213,6 +229,8 @@ func (s *service) toCustomers(ctx context.Context, rows []store.GetCustomerRow) 
 			WithholdsPPh23: row.WithholdsPph23,
 			IsActive:       row.IsActive,
 			Version:        row.Version,
+			CreatedAt:      row.CreatedAt,
+			CreatedBy:      maker,
 			UpdatedAt:      row.UpdatedAt,
 			UpdatedBy:      by,
 		})

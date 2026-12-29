@@ -45,6 +45,8 @@ type Vendor struct {
 	BankAccountHolder *string
 	IsActive          bool
 	Version           int32
+	CreatedAt         time.Time
+	CreatedBy         core.UserRef
 	UpdatedAt         time.Time
 	UpdatedBy         core.UserRef
 }
@@ -111,6 +113,18 @@ func (s *service) vendorListing() core.Listing[*store.Queries, store.ListVendors
 		AsRow:   func(row store.ListVendorsRow) store.GetVendorRow { return store.GetVendorRow(row) },
 		ToItems: s.toVendors,
 	}
+}
+
+// Vendor reads one Vendor, ErrVendorNotFound when there is none.
+func (s *service) Vendor(ctx context.Context, id uuid.UUID) (Vendor, error) {
+	row, err := s.q.GetVendor(ctx, id)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Vendor{}, ErrVendorNotFound
+	}
+	if err != nil {
+		return Vendor{}, fmt.Errorf("read vendor: %w", err)
+	}
+	return s.toVendor(ctx, row)
 }
 
 func (s *service) CreateVendor(ctx context.Context, by uuid.UUID, in NewVendor) (Vendor, error) {
@@ -292,13 +306,13 @@ func (s *service) toVendor(ctx context.Context, row store.GetVendorRow) (Vendor,
 	return vendors[0], nil
 }
 
-// toVendors resolves who last changed each Vendor through core and its Payment Term through
+// toVendors resolves who made and last changed each Vendor through core and its Payment Term through
 // finance, one call each.
 func (s *service) toVendors(ctx context.Context, rows []store.GetVendorRow) ([]Vendor, error) {
-	editors := make([]uuid.UUID, 0, len(rows))
+	editors := make([]uuid.UUID, 0, 2*len(rows))
 	termIDs := make([]uuid.UUID, 0, len(rows))
 	for _, row := range rows {
-		editors = append(editors, row.UpdatedByUserID)
+		editors = append(editors, row.CreatedByUserID, row.UpdatedByUserID)
 		termIDs = append(termIDs, row.PaymentTermID)
 	}
 	refs, err := s.core.UserRefs(ctx, editors)
@@ -311,6 +325,10 @@ func (s *service) toVendors(ctx context.Context, rows []store.GetVendorRow) ([]V
 	}
 	vendors := make([]Vendor, 0, len(rows))
 	for _, row := range rows {
+		maker, ok := refs[row.CreatedByUserID]
+		if !ok {
+			return nil, fmt.Errorf("vendor %s: maker %s is not a User", row.ID, row.CreatedByUserID)
+		}
 		by, ok := refs[row.UpdatedByUserID]
 		if !ok {
 			return nil, fmt.Errorf("vendor %s: editor %s is not a User", row.ID, row.UpdatedByUserID)
@@ -330,6 +348,8 @@ func (s *service) toVendors(ctx context.Context, rows []store.GetVendorRow) ([]V
 			BankAccountHolder: row.BankAccountHolder,
 			IsActive:          row.IsActive,
 			Version:           row.Version,
+			CreatedAt:         row.CreatedAt,
+			CreatedBy:         maker,
 			UpdatedAt:         row.UpdatedAt,
 			UpdatedBy:         by,
 		})

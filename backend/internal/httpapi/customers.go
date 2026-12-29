@@ -26,6 +26,14 @@ func (s *Server) ListCustomers(ctx context.Context, request gen.ListCustomersReq
 	return gen.ListCustomers200JSONResponse{Items: items, Total: int(page.Total)}, nil
 }
 
+func (s *Server) GetCustomer(ctx context.Context, request gen.GetCustomerRequestObject) (gen.GetCustomerResponseObject, error) {
+	found, err := s.sales.Customer(ctx, request.CustomerId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.GetCustomer200JSONResponse(toCustomer(found)), nil
+}
+
 func (s *Server) CreateCustomer(ctx context.Context, request gen.CreateCustomerRequestObject) (gen.CreateCustomerResponseObject, error) {
 	user, err := currentUser(ctx)
 	if err != nil {
@@ -99,6 +107,8 @@ func toCustomer(c sales.Customer) gen.Customer {
 		WithholdsPph23: c.WithholdsPPh23,
 		IsActive:       c.IsActive,
 		Version:        int(c.Version),
+		CreatedAt:      c.CreatedAt,
+		CreatedBy:      *toUserRef(c.CreatedBy),
 		UpdatedAt:      c.UpdatedAt,
 		UpdatedBy:      *toUserRef(c.UpdatedBy),
 	}

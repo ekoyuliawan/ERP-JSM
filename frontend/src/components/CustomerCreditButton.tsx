@@ -103,7 +103,13 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
 }
 
 /** Reads the credit once its dialog is open, so a list of Pelanggan asks for none of them. */
-function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose: () => void }) {
+export function CreditDialog({
+  customer,
+  onClose,
+}: {
+  customer: CreditCustomer;
+  onClose: () => void;
+}) {
   const credit = useCustomerCredit(customer.id);
   const failure = useLoadFailure(credit);
   useReturnFocus();
@@ -143,13 +149,20 @@ function CreditDialog({ customer, onClose }: { customer: CreditCustomer; onClose
 }
 
 /** The action of a Pelanggan's row that opens its Kredit Pelanggan: where it came from and who used it. */
-export function CustomerCreditButton({ customer }: { customer: CreditCustomer }) {
+export function CustomerCreditButton({
+  customer,
+  tabIndex,
+}: {
+  customer: CreditCustomer;
+  tabIndex?: number;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
         type="link"
         className={rowActionClass}
+        {...(tabIndex !== undefined && { tabIndex })}
         aria-label={text.creditTitle(customer.name)}
         onClick={() => {
           setOpen(true);

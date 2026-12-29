@@ -7,7 +7,6 @@ import { messages } from '../lib/messages';
 import { admin, paymentTermReader, signedInAs, warehouseStaff } from '../test/auth';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
-import { chooseOption } from '../test/select';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 
@@ -65,8 +64,14 @@ async function openPaymentTermsAs(me = admin, items = [net30, cash, early]) {
   return { user, queries: list.queries };
 }
 
+const statuses = () =>
+  within(screen.getByRole('radiogroup', { name: messages.statusFilter.label }));
+
+// By its label: the radio itself takes no pointer.
+const statusTab = (name: string) => statuses().getByText(name);
+
 function row(name: string): HTMLElement {
-  const tr = screen.getByText(name, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(name, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${name}`);
   }
@@ -120,12 +125,7 @@ describe('Termin pembayaran', () => {
   it('menyaring menurut status dari halaman pertama', async () => {
     const { user, queries } = await openPaymentTermsAs();
 
-    await chooseOption(
-      user,
-      document.body,
-      messages.statusFilter.label,
-      messages.statusFilter.inactive,
-    );
+    await user.click(statusTab(messages.statusFilter.inactive));
 
     await waitFor(() => {
       expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({

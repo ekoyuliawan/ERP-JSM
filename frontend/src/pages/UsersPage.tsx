@@ -5,7 +5,7 @@ import { useState } from 'react';
 
 import { CheckboxGroupField } from '../components/CheckboxGroupField';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { textColumn } from '../components/listColumns';
+import { nameColumn } from '../components/documentColumns';
 import type { AfterSaveProps, MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
 import { rowActionClass } from '../components/pageTable';
@@ -118,15 +118,16 @@ function userMaster(ownId: string | undefined, rowActions: UserMaster['rowAction
     searchable: true,
     codeLocked: false,
     columns: [
-      textColumn<User>('email', text.emailLabel, (user) => user.email),
-      textColumn<User>('roles', text.rolesLabel, (user) => user.roles.map(roleName).join(', ')),
-      {
-        title: text.lastLoginLabel,
-        key: 'last_login',
-        render: (_, { last_login_at }) =>
+      nameColumn<User>('email', text.emailLabel, (user) => user.email),
+      nameColumn<User>('roles', text.rolesLabel, (user) => user.roles.map(roleName).join(', ')),
+      nameColumn<User>(
+        'last_login',
+        text.lastLoginLabel,
+        ({ last_login_at }) =>
           last_login_at === undefined ? text.neverLoggedIn : formatDateTime(last_login_at),
-      },
-      textColumn<User>('updated', text.updatedLabel, lastChange),
+        { width: 'moment', yields: 2 },
+      ),
+      nameColumn<User>('updated', text.updatedLabel, lastChange, { width: 'moment', yields: 1 }),
     ],
     ...(rowActions === undefined ? {} : { rowActions }),
     resolver: () => zodResolver(userSchema),
@@ -174,13 +175,14 @@ export function UsersPage() {
     sentFrom(request.opener);
     return reset.mutateAsync(request);
   };
-  const rowActions = (user: User) =>
+  const rowActions = (user: User, tabIndex: number) =>
     // Their own password a User changes with Ganti password, and an inactive User has none to reset.
     user.is_active &&
     user.id !== me.data?.id && (
       <ConfirmButton
         type="link"
         className={rowActionClass}
+        tabIndex={tabIndex}
         aria-label={text.resetRow(user.name)}
         title={text.resetTitle(user.name)}
         description={text.resetHelp}

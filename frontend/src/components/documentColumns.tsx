@@ -20,6 +20,8 @@ export interface ListColumn<Row> {
   always?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** Stays at the end of a table wider than its page, as what can be done to a row does. */
+  fixed?: 'end';
   /** What the server sorts by for this column, in a list it sorts; absent for a column it cannot. */
   sortKey?: string;
   /** The first press sorts it downwards, such as a date or an amount. */

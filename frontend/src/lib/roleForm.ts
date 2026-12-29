@@ -7,6 +7,9 @@ import { rowsMissingRead } from './permissionTable';
 
 const text = messages.roles;
 
+/** The search of the page of a new Role: the Role it copies, when it starts from another. */
+export const newRoleSearchSchema = z.object({ from: z.string().optional().catch(undefined) });
+
 export const roleSchema = z.object({
   name: documentText('short', text.nameRequired),
   // The table ticks each Lihat with the box that needs it, so only a Role written without the
@@ -25,10 +28,25 @@ export type RoleValues = z.infer<typeof roleSchema>;
 
 export const roleFields = ['name', 'permissions'] as const;
 
-export function roleDefaults(role: RoleDetail | undefined): RoleValues {
+/** A Role's own values; a new one starts with `copied`, the Permissions of the Role it copies. */
+export function roleDefaults(
+  role: RoleDetail | undefined,
+  copied: readonly Permission[] = [],
+): RoleValues {
   return role === undefined
-    ? { name: '', permissions: [] }
+    ? { name: '', permissions: [...copied].sort() }
     : { name: role.name, permissions: [...role.permissions].sort() };
+}
+
+/** How many Permissions were ticked or cleared. */
+export function changedPermissions(
+  before: readonly Permission[],
+  after: readonly Permission[],
+): number {
+  const was = new Set(before);
+  const now = new Set(after);
+  const cleared = before.filter((permission) => !now.has(permission));
+  return cleared.length + after.filter((permission) => !was.has(permission)).length;
 }
 
 /** The name a Role goes by on screen: ADMINISTRATOR has a Label UI of its own. */
