@@ -17,7 +17,7 @@ import { PrintLink } from '../components/PrintLink';
 import { RequirePermission } from '../components/RequirePermission';
 import { requiredMark } from '../components/RequiredMark';
 import { SaveErrors } from '../components/SaveErrors';
-import { SheetHead, type SheetFact } from '../components/SheetHead';
+import { SheetDetails, type SheetFact } from '../components/SheetDetails';
 import { SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideSection } from '../components/SideSection';
@@ -125,19 +125,23 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
   return (
     <>
       <DocumentSheet
-        title={text.detailTitle(handover.number)}
+        title={handover.number}
+        kind={text.title}
         standing={<InvoiceHandoverStatusLabel status={handover.status} />}
-        party={messages.documentForm.refLabel(handover.customer.code, handover.customer.name)}
-        figures={[
-          {
-            label: text.totalLabel,
-            lead: true,
-            value: <Amount shown={money(handover.total)} struck={cancelled} />,
-          },
+        party={{
+          label: text.customerLabel,
+          name: messages.documentForm.refLabel(handover.customer.code, handover.customer.name),
+        }}
+        facts={[
           { label: text.handoverDateLabel, value: formatDate(handover.handover_date) },
           {
             label: text.receivedDateLabel,
             value: receipt === undefined ? text.notReceived : formatDate(receipt.received_date),
+          },
+          {
+            label: text.totalLabel,
+            money: true,
+            value: <Amount shown={money(handover.total)} struck={cancelled} />,
           },
         ]}
         actions={
@@ -243,13 +247,7 @@ function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
 function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) {
   const minorUnit = handover.currency.minor_unit;
   const facts: SheetFact[] = [
-    { label: text.handoverDateLabel, value: formatDate(handover.handover_date) },
     { label: text.recipientLabel, value: handover.receipt?.recipient_name },
-    {
-      label: text.receivedDateLabel,
-      value:
-        handover.receipt === undefined ? undefined : formatDate(handover.receipt.received_date),
-    },
     {
       label: text.enclosuresLabel,
       value:
@@ -261,24 +259,27 @@ function HandoverSheet({ handover, me }: { handover: InvoiceHandover; me: Me }) 
   ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={
-          <SheetParty
-            label={text.customerLabel}
-            name={handover.customer.name}
-            lines={[handover.billing_address]}
-          />
-        }
-      />
       <SheetLines<InvoiceHandoverInvoice>
         rowKey="id"
         label={text.invoicesLabel}
         columns={invoiceColumns(minorUnit, me)}
         dataSource={handover.invoices}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={handover.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={handover.notes} />}
+        details={
+          <SheetDetails
+            facts={facts}
+            party={
+              <SheetParty
+                label={text.customerLabel}
+                name={handover.customer.name}
+                lines={[handover.billing_address]}
+              />
+            }
+          />
+        }
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

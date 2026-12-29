@@ -2,12 +2,13 @@ import { Link, getRouteApi } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import type { KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { ReceiptRow } from '../components/ReceiptRow';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerPayment, CustomerPaymentAllocation } from '../lib/api/client';
 import {
@@ -41,7 +42,7 @@ export function CustomerPaymentPage() {
           of: (payment) => shared.refLabel(payment.customer.code, payment.customer.name),
         },
         date: (payment) => payment.document_date,
-        figures: paymentFigures,
+        facts: paymentFacts,
         // What it settles is more than the cash with a discount, PPh 23, or Kredit used.
         totals: (payment) =>
           [
@@ -52,6 +53,14 @@ export function CustomerPaymentPage() {
             value: <Amount shown={formatAmount(amount, payment.currency.minor_unit)} />,
           })),
         sheet: (payment) => <PaymentSheet payment={payment} />,
+        related: (payment) =>
+          hasPaymentReceipt(payment) &&
+          isPrintable(payment) && (
+            <ReceiptRow
+              to="/print/sales/customer-payments/$customerPaymentId/receipt"
+              params={{ customerPaymentId: payment.id }}
+            />
+          ),
         useActions: usePaymentActions,
       }}
     />
@@ -62,38 +71,33 @@ function usePaymentActions(payment: CustomerPayment): DocumentActions {
   return {
     more: [],
     buttons: isPrintable(payment) && (
-      <>
-        <PrintLink
-          to="/print/sales/customer-payments/$customerPaymentId"
-          params={{ customerPaymentId: payment.id }}
-        />
-        {hasPaymentReceipt(payment) && (
-          <PrintLink
-            to="/print/sales/customer-payments/$customerPaymentId/receipt"
-            params={{ customerPaymentId: payment.id }}
-          >
-            {messages.officialReceipt.print}
-          </PrintLink>
-        )}
-      </>
+      <PrintLink
+        to="/print/sales/customer-payments/$customerPaymentId"
+        params={{ customerPaymentId: payment.id }}
+      />
     ),
   };
 }
 
-/** What came in, what it settled, and what of it became Kredit Pelanggan. */
-function paymentFigures(payment: CustomerPayment): KeyFigures {
+/** When and by what reference it came in, what came in, what it settled, and any excess. */
+function paymentFacts(payment: CustomerPayment): DocumentFacts {
   const minorUnit = payment.currency.minor_unit;
-  const money = (amount: string) => formatAmount(amount, minorUnit);
+  const money = (label: string, amount: string) => ({
+    label,
+    money: true,
+    value: <Amount shown={formatAmount(amount, minorUnit)} />,
+  });
   return [
+    { label: text.dateLabel, value: formatDate(payment.document_date) },
+    payment.reference === undefined
+      ? undefined
+      : { label: text.referenceLabel, value: payment.reference },
     {
-      label: text.cashReceivedLabel,
+      ...amountFigure(text.cashReceivedLabel, payment.cash_received, payment),
       lead: true,
-      value: <Amount shown={money(payment.cash_received)} struck={payment.status === 'VOIDED'} />,
     },
-    { label: text.settledTotalLabel, value: <Amount shown={money(payment.total_settled)} /> },
-    isPositive(payment.overpayment)
-      ? { label: text.overpaymentLabel, value: <Amount shown={money(payment.overpayment)} /> }
-      : undefined,
+    money(text.settledTotalLabel, payment.total_settled),
+    isPositive(payment.overpayment) ? money(text.overpaymentLabel, payment.overpayment) : undefined,
   ];
 }
 
@@ -101,27 +105,23 @@ function paymentFigures(payment: CustomerPayment): KeyFigures {
 function PaymentSheet({ payment }: { payment: CustomerPayment }) {
   const minorUnit = payment.currency.minor_unit;
   const facts = [
-    { label: text.dateLabel, value: formatDate(payment.document_date) },
     {
       label: text.cashAccountLabel,
       value: shared.refLabel(payment.cash_account.code, payment.cash_account.name),
     },
-    { label: text.referenceLabel, value: payment.reference },
     ...closingFacts(text, customerPayments.label, payment),
   ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={<SheetParty label={text.customerLabel} name={payment.customer.name} />}
-      />
       <SheetLines<CustomerPaymentAllocation>
         rowKey="line_no"
         columns={allocationColumns(minorUnit)}
         dataSource={payment.allocations}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={payment.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={payment.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

@@ -15,7 +15,7 @@ import {
   useSourceDocument,
   useVoidDocument,
 } from '../hooks/useSourceDocument';
-import type { Currency, DocumentStatus, DocumentTrail } from '../lib/api/client';
+import type { Currency, DocumentStatus, DocumentTrail, JournalEntry } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import type { LineChecks } from '../lib/lineChecks';
@@ -30,17 +30,18 @@ import {
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
 import { DocumentChecks } from './DocumentChecks';
-import { type KeyFigures, DocumentSheet } from './DocumentSheet';
+import { type DocumentFacts, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { FailureMessage } from './FailureMessage';
 import { Forbidden } from './Forbidden';
-import { JournalEntryList } from './JournalEntryList';
+import { JournalEntryCard } from './JournalEntryCard';
 import { LoadFailed, type LoadFailure } from './LoadFailed';
 import { type MoreAction, MoreActions } from './MoreActions';
 import { PostingRecap, type RecapRow } from './PostingRecap';
 import { RequirePermission } from './RequirePermission';
 import { refusalAlert } from './RefusalAlert';
+import { SideGroup, SideSection } from './SideSection';
 import { SuccessMessage } from './SuccessMessage';
 import { TransitionErrors } from './TransitionErrors';
 import { Loading, Unavailable } from './Unavailable';
@@ -89,18 +90,23 @@ export interface Arrangement<Document> {
   lineChecks?: (current: Document) => LineChecks;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
-  figures: (current: Document) => KeyFigures;
+  /** The strip of facts under its number, beside its party. */
+  facts: (current: Document) => DocumentFacts;
   /**
-   * What the question before its Posting reads back as its Total; the `lead` figure where this is
+   * What the question before its Posting reads back as its Total; the `lead` fact where this is
    * left out.
    */
   totals?: (current: Document) => RecapRow[];
-  /** Its header data, lines, and totals. */
+  /** Its lines and totals, with the facts the strip leaves out. */
   sheet: (current: Document) => ReactNode;
-  /** The documents it relates to, beside the sheet. */
+  /** Above the sheet: what a Draf is warned about. */
+  warnings?: (current: Document) => ReactNode;
+  /** The card of what settled it, beside the sheet. */
+  settlement?: (current: Document) => ReactNode;
+  /** The rows of Dokumen terkait, beside the sheet. */
   related?: (current: Document) => ReactNode;
-  /** Under the Document Trail, e.g. an estimate the document carries. */
-  afterTrail?: (current: Document) => ReactNode;
+  /** What a void of it leaves the User to do elsewhere. */
+  voidWarning?: (current: Document) => string | undefined;
   /** A hook, called by the page of the loaded document. */
   useActions?: (current: Document) => DocumentActions;
 }
@@ -114,9 +120,9 @@ interface SourceDocumentPageProps<Document extends CycleDocument> {
 }
 
 /**
- * The detail page of a Source Document, arranged as DocumentSheet: its head and sheet, Document
- * Trail, Journal Entry and Jurnal Pembalik, and the cycle actions its status and the User's
- * Permissions allow.
+ * The detail page of a Source Document, arranged as DocumentSheet: its head and facts, its sheet
+ * with the Journal Entry and Jurnal Pembalik under it, the column beside it, and the cycle actions
+ * its status and the User's Permissions allow.
  */
 export function SourceDocumentPage<Document extends CycleDocument>(
   props: SourceDocumentPageProps<Document>,
@@ -263,8 +269,9 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   };
   const party = arrangement.party?.of(current);
   const date = arrangement.date(current);
-  // Before Posting the figure the page is read for is the document's Total.
-  const lead = arrangement.figures(current).find((figure) => figure?.lead === true);
+  const facts = arrangement.facts(current);
+  // Before Posting the fact the page is read for is the document's Total.
+  const lead = facts.find((fact) => fact?.lead === true);
   const totals = arrangement.totals?.(current) ?? (lead === undefined ? [] : [lead]);
   const recap = [
     ...(arrangement.party === undefined || party === undefined
@@ -373,6 +380,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         confirmLabel={text.confirmVoid}
         conflictMessage={text.conflict}
         failedMessage={text.voidFailed}
+        summary={recap}
+        warning={arrangement.voidWarning?.(current)}
+        {...(entry !== undefined && {
+          reversal: { title: text.reversalPreviewTitle, entry, minorUnit },
+        })}
         onVoid={(values) => voidDocument.mutateAsync({ ...version, ...values })}
         pending={voidDocument.isPending}
         error={voidDocument.error}
@@ -386,10 +398,22 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
     ? { key: 'void', label: text.void, danger: true, onSelect: startVoid }
     : undefined;
 
+  const checked = current.status === 'SUBMITTED';
+  const journal = (title: string, help: string | undefined, of: JournalEntry) => (
+    <JournalEntryCard
+      title={title}
+      {...(help !== undefined && { help })}
+      ledgerText={text.ledgerLink}
+      totalText={text.journalTotalLabel}
+      entry={of}
+      minorUnit={minorUnit}
+    />
+  );
   return (
     <>
       <DocumentSheet
-        title={text.detailTitle(code)}
+        title={code}
+        kind={document.label}
         titleRef={titleRef}
         standing={
           <>
@@ -397,8 +421,12 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             {arrangement.standing?.(current)}
           </>
         }
-        party={party}
-        figures={arrangement.figures(current)}
+        party={
+          arrangement.party === undefined || party === undefined
+            ? undefined
+            : { label: arrangement.party.label, name: party }
+        }
+        facts={facts}
         actions={
           <>
             <MoreActions
@@ -415,36 +443,38 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         notices={
           <>
             {notices}
-            {current.status === 'SUBMITTED' && (
-              <DocumentChecks
-                date={date}
-                lines={arrangement.lineChecks?.(current) ?? {}}
-                usesCostCenters={props.usesCostCenters}
-              />
-            )}
+            {arrangement.warnings?.(current)}
           </>
         }
+        asideLeads={checked}
         aside={
           <>
-            {arrangement.related?.(current)}
+            {checked && (
+              <>
+                <DocumentChecks
+                  date={date}
+                  lines={arrangement.lineChecks?.(current) ?? {}}
+                  usesCostCenters={props.usesCostCenters}
+                />
+                <SideSection title={text.afterPostingTitle}>{text.afterPostingHelp}</SideSection>
+              </>
+            )}
+            {arrangement.settlement?.(current)}
+            {arrangement.related !== undefined && (
+              <SideGroup title={text.relatedTitle}>{arrangement.related(current)}</SideGroup>
+            )}
             <DocumentTrailSteps text={text} trail={current.trail} />
-            {arrangement.afterTrail?.(current)}
-            {entry !== undefined && (
-              <JournalEntryList
-                title={text.journalEntryTitle}
-                help={text.journalEntryHelp}
-                entry={entry}
-                minorUnit={minorUnit}
-              />
-            )}
-            {reversal !== undefined && (
-              <JournalEntryList
-                title={text.reversalTitle}
-                help={text.reversalHelp(formatDate(reversal.entry_date))}
-                entry={reversal}
-                minorUnit={minorUnit}
-              />
-            )}
+          </>
+        }
+        below={
+          <>
+            {entry !== undefined && journal(text.journalEntryTitle, undefined, entry)}
+            {reversal !== undefined &&
+              journal(
+                text.reversalTitle,
+                text.reversalHelp(formatDate(reversal.entry_date)),
+                reversal,
+              )}
           </>
         }
       >

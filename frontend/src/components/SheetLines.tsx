@@ -1,4 +1,6 @@
-import { ConfigProvider, Table, type TableProps, Typography } from 'antd';
+import { Button, ConfigProvider, Table, type TableProps, Typography } from 'antd';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { useStickyOffset } from '../hooks/useStickyHead';
@@ -93,56 +95,112 @@ export function LineNote({ figure, children }: { figure?: boolean; children: Rea
   return <div className={figure === true ? styles.figureNote : styles.note}>{children}</div>;
 }
 
-/** Under the lines: what the document says in words at the start, its totals at the end. */
-export function SheetFoot({ children }: { children: React.ReactNode }) {
-  return <div className={styles.foot}>{children}</div>;
+/** Under the lines: what the document says in words and its other facts, then its totals. */
+export function SheetFoot({
+  notes,
+  details,
+  children,
+}: {
+  notes?: React.ReactNode;
+  details?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={styles.foot}>
+      <div className={styles.about}>
+        {notes}
+        {details}
+      </div>
+      <div className={styles.totals}>{children}</div>
+    </div>
+  );
 }
+
+/** The most lines a sheet shows before the User asks for all of them (spec #518). */
+const sheetRows = 12;
 
 interface SheetLinesProps<Row> extends Pick<
   TableProps<Row>,
-  'rowKey' | 'columns' | 'dataSource' | 'locale'
+  'rowKey' | 'columns' | 'dataSource' | 'locale' | 'summary' | 'tableLayout'
 > {
   /** Names, to the keyboard, the box the table scrolls sideways in. */
   label?: string;
   /** False for a second table of a sheet, whose rows are not the lines its checks lead to. */
   anchored?: boolean;
+  /** False for a table that always shows every row, such as a Journal Entry. */
+  collapsible?: boolean;
+  /** How wide the table is at the least; a box narrower than that scrolls. */
+  minWidth?: number;
 }
 
 /**
  * A document's lines on its sheet: ruled above and below their column heads, which stay under the
- * page's head however many lines there are. Columns that do not fit scroll, also by keyboard.
+ * page's head however many lines there are. Columns that do not fit scroll, also by keyboard. A
+ * document of more than `sheetRows` lines shows the first of them until asked for all; a print has
+ * every one.
  */
 export function SheetLines<Row extends object>({
   rowKey,
   columns,
   dataSource,
   locale,
+  summary,
+  tableLayout,
   label = messages.documentForm.linesTitle,
   anchored = true,
+  collapsible = true,
+  minWidth,
 }: SheetLinesProps<Row>) {
   const offsetHeader = useStickyOffset();
   const scrollRegion = useScrollRegion(label);
+  const [all, setAll] = useState(false);
+  const around = useRef<HTMLDivElement>(null);
+  const count = dataSource?.length ?? 0;
+  const collapsed = collapsible && !all && count > sheetRows;
+  const showAll = () => {
+    // Drawn at once: the focus goes to the first line shown, in place of the button that leaves.
+    flushSync(() => {
+      setAll(true);
+    });
+    around.current
+      ?.querySelectorAll<HTMLElement>('tbody > tr[data-row-key]')
+      [sheetRows]?.focus({ preventScroll: true });
+  };
   return (
     <ConfigProvider theme={sheetLinesTheme}>
-      <div ref={scrollRegion}>
-        <Table<Row>
-          // AntD takes each of these only when it has one.
-          {...(rowKey !== undefined && { rowKey })}
-          {...(columns !== undefined && { columns })}
-          {...(dataSource !== undefined && { dataSource })}
-          {...(locale !== undefined && { locale })}
-          size="small"
-          pagination={false}
-          // Its rows are in the order of the line numbers.
-          {...(anchored && { onRow: (_, index) => lineRow((index ?? 0) + 1) })}
-          scroll={{ x: true }}
-          sticky={{ offsetHeader }}
-          className={styles.lines ?? ''}
-          classNames={{
-            header: { cell: styles.headCell ?? '' },
-            body: { cell: styles.cell ?? '' },
-          }}
-        />
+      <div ref={around} data-sheet-lines="">
+        <div ref={scrollRegion}>
+          <Table<Row>
+            // AntD takes each of these only when it has one.
+            {...(rowKey !== undefined && { rowKey })}
+            {...(columns !== undefined && { columns })}
+            {...(dataSource !== undefined && { dataSource })}
+            {...(locale !== undefined && { locale })}
+            {...(summary !== undefined && { summary })}
+            {...(tableLayout !== undefined && { tableLayout })}
+            size="small"
+            pagination={false}
+            onRow={(_, index) => ({
+              // Its rows are in the order of the line numbers.
+              ...(anchored ? lineRow((index ?? 0) + 1) : { tabIndex: -1 }),
+              ...(collapsed && (index ?? 0) >= sheetRows && { hidden: true }),
+            })}
+            scroll={{ x: minWidth ?? true }}
+            sticky={{ offsetHeader }}
+            className={styles.lines ?? ''}
+            classNames={{
+              header: { cell: styles.headCell ?? '' },
+              body: { cell: styles.cell ?? '' },
+            }}
+          />
+        </div>
+        {collapsed && (
+          <div className={styles.more}>
+            <Button type="link" data-show-all="" onClick={showAll}>
+              {messages.documentForm.showAllLines(count)}
+            </Button>
+          </div>
+        )}
       </div>
     </ConfigProvider>
   );

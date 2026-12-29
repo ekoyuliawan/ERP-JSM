@@ -292,18 +292,24 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     <DocumentSheet
       title={heading}
       standing={<BankReconciliationStatusLabel status={reconciliation.status} />}
-      figures={[
+      facts={[
         {
+          money: true,
           label: text.differenceLabel,
           value: difference,
           lead: true,
           wrong: figures !== undefined && !balanced,
         },
         {
+          money: true,
           label: text.statementBalanceLabel,
           value: statementBalance === null ? '' : format(statementBalance),
         },
-        { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
+        {
+          money: true,
+          label: text.bookBalanceLabel,
+          value: format(reconciliation.book_balance),
+        },
       ]}
       actions={actions}
       notices={notices}

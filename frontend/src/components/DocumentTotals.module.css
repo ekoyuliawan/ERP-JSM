@@ -5,14 +5,16 @@
   align-items: flex-end;
   gap: var(--ant-margin-xxs);
   margin-inline-start: auto;
-  margin-bottom: var(--ant-margin);
+  max-width: 100%;
 }
 
+/* In a window too narrow for both, an amount turns to a line of its own, at its end. */
 .row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: var(--ant-margin-xl);
-  min-width: var(--ant-totals-width);
+  gap: 0 var(--ant-margin-xl);
+  min-width: min(var(--ant-totals-width), 100%);
 }
 
 .label {
@@ -20,6 +22,7 @@
 }
 
 .amount {
+  margin-inline-start: auto;
   text-align: end;
   white-space: nowrap;
 }

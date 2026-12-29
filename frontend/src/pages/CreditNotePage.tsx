@@ -1,17 +1,16 @@
-import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import { BuyerNoteWarning } from '../components/BuyerNoteWarning';
-import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFact, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineName, SheetFoot, SheetLines } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
-import { SideNote } from '../components/SideSection';
+import { SheetNotes } from '../components/SheetParty';
+import { SideSection } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CreditNote, CreditNoteLine } from '../lib/api/client';
 import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
@@ -37,32 +36,28 @@ export function CreditNotePage() {
           of: (note) => shared.refLabel(note.customer.code, note.customer.name),
         },
         date: (note) => note.document_date,
-        figures: creditNoteFigures,
+        facts: creditNoteFacts,
         sheet: (note) => <CreditNoteSheet note={note} />,
         related: (note) => (
-          <RelatedDocuments
-            title={text.invoiceLabel}
-            entries={[
-              {
-                id: note.sales_invoice.id,
-                icon: ReceiptIcon,
-                link: salesInvoices.routes.detail(note.sales_invoice.id),
-                number: note.sales_invoice.number,
-                detail: formatDate(note.sales_invoice.invoice_date),
-              },
-            ]}
-          />
-        ),
-        afterTrail: (note) =>
-          note.pph23_correction !== undefined &&
-          isPositive(note.pph23_correction) && (
-            <SideNote>
-              <span>{text.pph23CorrectionLabel}</span>
-              <span>
+          <>
+            <RelatedDocuments
+              title={text.invoiceLabel}
+              entries={[
+                {
+                  id: note.sales_invoice.id,
+                  link: salesInvoices.routes.detail(note.sales_invoice.id),
+                  number: note.sales_invoice.number,
+                  detail: formatDate(note.sales_invoice.invoice_date),
+                },
+              ]}
+            />
+            {note.pph23_correction !== undefined && isPositive(note.pph23_correction) && (
+              <SideSection title={text.pph23CorrectionLabel}>
                 <Amount shown={formatAmount(note.pph23_correction, note.currency.minor_unit)} />
-              </span>
-            </SideNote>
-          ),
+              </SideSection>
+            )}
+          </>
+        ),
         useActions: useCreditNoteActions,
       }}
     />
@@ -79,16 +74,18 @@ function useCreditNoteActions(note: CreditNote): DocumentActions {
 }
 
 /** Its Total, and once posted how much comes off the invoice and how much becomes Kredit Pelanggan. */
-function creditNoteFigures(note: CreditNote): KeyFigures {
-  const money = (amount: string) => formatAmount(amount, note.currency.minor_unit);
-  const share = (label: string, amount: string | undefined): KeyFigure | undefined =>
-    amount === undefined ? undefined : { label, value: <Amount shown={money(amount)} /> };
+function creditNoteFacts(note: CreditNote): DocumentFacts {
+  const share = (label: string, amount: string | undefined): DocumentFact | undefined =>
+    amount === undefined
+      ? undefined
+      : {
+          label,
+          money: true,
+          value: <Amount shown={formatAmount(amount, note.currency.minor_unit)} />,
+        };
   return [
-    {
-      label: text.totalLabel,
-      lead: true,
-      value: <Amount shown={money(note.total)} struck={note.status === 'VOIDED'} />,
-    },
+    { label: text.dateLabel, value: formatDate(note.document_date) },
+    { ...amountFigure(text.totalLabel, note.total, note), lead: true },
     share(text.reductionLabel, note.invoice_reduction),
     share(text.creditMadeLabel, note.credit_amount),
   ];
@@ -98,7 +95,6 @@ function creditNoteFigures(note: CreditNote): KeyFigures {
 function CreditNoteSheet({ note }: { note: CreditNote }) {
   const minorUnit = note.currency.minor_unit;
   const facts = [
-    { label: text.dateLabel, value: formatDate(note.document_date) },
     { label: text.reasonLabel, value: note.reason },
     { label: text.buyerNoteNumberLabel, value: note.buyer_note_number },
     {
@@ -110,17 +106,15 @@ function CreditNoteSheet({ note }: { note: CreditNote }) {
   return (
     <>
       <BuyerNoteWhileWaiting note={note} />
-      <SheetHead
-        facts={facts}
-        party={<SheetParty label={text.customerLabel} name={note.customer.name} />}
-      />
       <SheetLines<CreditNoteLine>
         rowKey="line_no"
         columns={lineColumns(minorUnit)}
         dataSource={note.lines}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={note.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={note.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

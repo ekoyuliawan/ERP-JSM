@@ -10,13 +10,15 @@ import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
 import pageHead from './PageHead.module.css';
 
-/** One of the figures a document is read for, under its number. */
-export interface KeyFigure {
+/** One thing a document is read for, in the strip under its number. */
+export interface DocumentFact {
   label: string;
   value: ReactNode;
   /** What qualifies the value, such as the days left until a due date. */
   note?: ReactNode;
-  /** The one the page is read for, written larger. */
+  /** A figure of money: at the end of the strip and larger. */
+  money?: boolean;
+  /** The one read back before a Posting. */
   lead?: boolean;
   /** Written as wrong, such as a Selisih that is not 0. */
   wrong?: boolean;
@@ -27,9 +29,10 @@ export function amountFigure(
   label: string,
   amount: string,
   document: { currency: { minor_unit: number }; status: DocumentStatus },
-): KeyFigure {
+): DocumentFact {
   return {
     label,
+    money: true,
     value: (
       <Amount
         shown={formatAmount(amount, document.currency.minor_unit)}
@@ -39,85 +42,98 @@ export function amountFigure(
   };
 }
 
-/** At most three (ADR 0018); a place holds undefined where the document's status has none. */
-export type KeyFigures = readonly [
-  (KeyFigure | undefined)?,
-  (KeyFigure | undefined)?,
-  (KeyFigure | undefined)?,
-];
+/**
+ * The facts of a document, at most five beside its party (spec #518); a place holds undefined where
+ * the document's status has none.
+ */
+export type DocumentFacts = readonly (DocumentFact | undefined)[];
 
 interface DocumentSheetProps {
   title: string;
+  /** What the title says before the number, read out but not drawn: the bar above names it. */
+  kind?: string | undefined;
   /** Given by a page that moves the focus to the title. */
   titleRef?: Ref<HTMLHeadingElement>;
   /** Beside the title: where the document stands. */
   standing?: ReactNode;
-  /** Under the title: who the document is with. */
-  party?: string | undefined;
-  figures: KeyFigures;
+  /** Who the document is with, first in the strip. */
+  party?: { label: string; name: string } | undefined;
+  facts: DocumentFacts;
   actions?: ReactNode;
   /** What the last action ended with, above the sheet. */
   notices?: ReactNode;
-  /** Beside the sheet: what the document is related to and its Document Trail. */
+  /** Beside the sheet: what to look at, what is related, and the Document Trail. */
   aside: ReactNode;
   /** Keeps the column under the head while the sheet scrolls, for one that is read with it. */
   asideStays?: boolean;
-  /** The sheet itself: the document's header data, lines, and totals. */
+  /** Set while the column carries something to decide by, so it leads once the columns stack. */
+  asideLeads?: boolean;
+  /** The sheet itself: the document's lines and what is read with them. */
   children: ReactNode;
+  /** Cards under the sheet, as wide as it, such as the Journal Entry. */
+  below?: ReactNode;
 }
 
 /**
- * The arrangement of a Source Document's detail (#262): a head that stays at the top with
- * the number, status, figures, and actions, a sheet of paper, and a column beside it.
+ * The arrangement of a Source Document's detail (spec #518, ADR 0024): a head that stays at the top
+ * with the number, status, actions, and the strip of facts, then the sheet and what stands under it
+ * beside a column of cards.
  */
 export function DocumentSheet({
   title,
+  kind,
   titleRef,
   standing,
   party,
-  figures,
+  facts,
   actions,
   notices,
   aside,
   asideStays = false,
+  asideLeads = false,
   children,
+  below,
 }: DocumentSheetProps) {
   const { token } = theme.useToken();
   // Narrower, a head as tall as this would leave little of the window to read in (ADR 0018).
   const [head, height] = useStickyHead(!useMediaQuery(narrowScreen));
-  const shown = figures.filter((figure) => figure !== undefined);
+  const shown = facts.filter((fact) => fact !== undefined);
+  // Money closes the strip, however a page lists its facts.
+  const ordered = [...shown.filter((fact) => !fact.money), ...shown.filter((fact) => fact.money)];
   return (
     <StickyOffsetContext value={height}>
       <header ref={head} className={`${pageHead.head ?? ''} ${styles.head ?? ''}`}>
         <div className={styles.top}>
-          <div className={styles.name}>
-            <Flex wrap align="center" gap="middle">
-              <h1
-                ref={titleRef}
-                tabIndex={titleRef === undefined ? undefined : -1}
-                className={styles.title}
-              >
-                {title}
-              </h1>
-              {standing}
-            </Flex>
-            {party !== undefined && <div className={styles.party}>{party}</div>}
-          </div>
+          <Flex wrap align="center" gap="small" className={styles.name ?? ''}>
+            <h1
+              ref={titleRef}
+              tabIndex={titleRef === undefined ? undefined : -1}
+              className={styles.title}
+            >
+              {kind !== undefined && <span className={styles.unseen}>{kind} </span>}
+              {title}
+            </h1>
+            <div className={styles.standing}>{standing}</div>
+          </Flex>
           <Flex wrap gap="small" className={styles.actions ?? ''}>
             {actions}
           </Flex>
         </div>
-        {shown.length > 0 && (
-          <div className={styles.figures}>
-            {shown.map((figure) => (
-              <Figure key={figure.label} {...figure} />
+        {(party !== undefined || ordered.length > 0) && (
+          <div className={styles.strip}>
+            {party !== undefined && <Fact label={party.label} value={party.name} party />}
+            {ordered.map((fact) => (
+              <Fact key={fact.label} {...fact} />
             ))}
           </div>
         )}
       </header>
       {notices}
-      <div className={styles.body}>
-        <div className={styles.sheet}>{children}</div>
+      <div className={`${styles.body ?? ''} ${asideLeads ? (styles.leads ?? '') : ''}`}>
+        <div className={styles.main}>
+          <div className={styles.sheet}>{children}</div>
+          {below}
+        </div>
         <aside
           className={`${styles.aside ?? ''} ${asideStays ? (styles.stays ?? '') : ''}`}
           // Where it stops, under the head; without effect where it does not stay.
@@ -130,18 +146,24 @@ export function DocumentSheet({
   );
 }
 
-function Figure({ label, value, note, lead = false, wrong = false }: KeyFigure) {
+function Fact({
+  label,
+  value,
+  note,
+  money = false,
+  wrong = false,
+  party = false,
+}: DocumentFact & { party?: boolean }) {
   const id = useId();
+  const kind = party ? styles.party : money ? styles.money : styles.fact;
   return (
-    <div role="group" aria-labelledby={id} className={lead ? styles.leadFigure : styles.figure}>
-      <div id={id} className={styles.figureLabel}>
+    <div role="group" aria-labelledby={id} className={kind}>
+      <div id={id} className={styles.factLabel}>
         {label}
       </div>
-      <div className={styles.figureLine}>
-        <span className={`${styles.figureValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}>
-          {value}
-        </span>
-        {note !== undefined && <span className={styles.figureNote}>{note}</span>}
+      <div className={`${styles.factValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}>
+        {value}
+        {note !== undefined && <span className={styles.factNote}> ({note})</span>}
       </div>
     </div>
   );

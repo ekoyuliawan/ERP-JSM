@@ -94,6 +94,10 @@ const shape = {
   // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
   recapWidth: 360,
   lineNoteWidth: 88,
+  // Not an AntD token: the least room a document's party keeps in the strip of facts.
+  partyWidth: 208,
+  // Not an AntD token: how wide the words and facts beside a document's totals may run.
+  aboutWidth: 420,
   // Not an AntD token: the column of a line's number in a line grid.
   lineNumberWidth: 44,
   nameColumnWidth: 208,
@@ -167,6 +171,9 @@ const primary = {
 const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
+
+/** How wide a dialog that shows a table opens, such as a Void with its Jurnal Pembalik. */
+export const wideDialogWidth = 680;
 
 /** How wide the options of a list's filter open: the isian cuts a long name short. */
 export const filterPopupWidth = 320;

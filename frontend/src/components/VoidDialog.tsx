@@ -1,18 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, theme } from 'antd';
+import { Alert, Button, Flex, Form, Table, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
+import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
+import { Amount } from './Amount';
 import { DateField } from './DocumentFormFields';
 import { FormDialog } from './FormDialog';
+import type { RecapRow } from './PostingRecap';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
+import styles from './VoidDialog.module.css';
 
 const text = messages.voidForm;
 const voidDateId = 'void-date';
@@ -22,6 +27,12 @@ interface VoidDialogProps {
   title: string;
   /** What a void does to this kind of document. */
   help: string;
+  /** What is being voided, read back above the form. */
+  summary: readonly RecapRow[];
+  /** What the User still has to do elsewhere, e.g. for a recorded Faktur Pajak. */
+  warning?: string | undefined;
+  /** The Journal Entry the void reverses, and how the Jurnal Pembalik will read. */
+  reversal?: { title: string; entry: JournalEntry; minorUnit: number } | undefined;
   confirmLabel: string;
   conflictMessage: string;
   failedMessage: string;
@@ -37,6 +48,9 @@ interface VoidDialogProps {
 export function VoidDialog({
   title,
   help,
+  summary,
+  warning,
+  reversal,
   confirmLabel,
   conflictMessage,
   failedMessage,
@@ -65,10 +79,26 @@ export function VoidDialog({
   });
 
   return (
-    <FormDialog title={title} unsaved={unsaved} onClose={onClose}>
+    <FormDialog title={title} unsaved={unsaved} onClose={onClose} wide>
       {(close) => (
         <>
+          <dl className={styles.summary}>
+            {summary.map(({ label, value }) => (
+              <div key={label} className={styles.fact}>
+                <dt className={styles.label}>{label}</dt>
+                <dd className={styles.value}>{value}</dd>
+              </div>
+            ))}
+          </dl>
           <p style={{ color: token.colorTextSecondary }}>{help}</p>
+          {warning !== undefined && (
+            <Alert
+              type="warning"
+              showIcon
+              style={{ marginBottom: token.marginMD }}
+              title={warning}
+            />
+          )}
           <SaveErrors
             error={error}
             fields={voidFields}
@@ -99,6 +129,7 @@ export function VoidDialog({
               required
               multiline
             />
+            {reversal !== undefined && <Reversal {...reversal} />}
             <Flex justify="end" gap={token.marginSM}>
               <Button onClick={close}>{text.cancel}</Button>
               <Button type="primary" danger htmlType="submit" loading={pending}>
@@ -109,5 +140,50 @@ export function VoidDialog({
         </>
       )}
     </FormDialog>
+  );
+}
+
+/** The Jurnal Pembalik a void will make: each line of the Journal Entry with its side swapped. */
+function Reversal({
+  title,
+  entry,
+  minorUnit,
+}: {
+  title: string;
+  entry: JournalEntry;
+  minorUnit: number;
+}) {
+  const journal = messages.journalEntry;
+  const swapped: Record<JournalEntryLine['side'], JournalEntryLine['side']> = {
+    DEBIT: 'CREDIT',
+    CREDIT: 'DEBIT',
+  };
+  return (
+    <Table<JournalEntryLine & { no: number }>
+      className={styles.reversal ?? ''}
+      size="small"
+      rowKey="no"
+      pagination={false}
+      scroll={{ x: true }}
+      dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
+      columns={[
+        {
+          title,
+          key: 'account',
+          render: (_, { account }) => journal.refLabel(account.code, account.name),
+        },
+        ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
+          title: journal.side[side],
+          key: side.toLowerCase(),
+          align: 'right' as const,
+          render: (_: unknown, line: JournalEntryLine) =>
+            swapped[line.side] === side ? (
+              <Amount shown={formatAmount(line.amount_base, minorUnit)} />
+            ) : (
+              '–'
+            ),
+        })),
+      ]}
+    />
   );
 }

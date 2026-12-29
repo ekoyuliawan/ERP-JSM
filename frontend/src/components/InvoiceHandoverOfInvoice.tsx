@@ -1,4 +1,4 @@
-import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
+import { Link } from '@tanstack/react-router';
 
 import { useMe } from '../hooks/useAuth';
 import { useHandoversOfInvoice } from '../hooks/useInvoiceHandovers';
@@ -7,7 +7,6 @@ import type { CustomerDeposit, InvoiceHandoverSummary, SalesInvoice } from '../l
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
-import { ButtonLink } from './ButtonLink';
 import { LoadFailed } from './LoadFailed';
 import { RelatedDocuments } from './RelatedDocuments';
 import { SideSection } from './SideSection';
@@ -17,7 +16,10 @@ const text = messages.invoiceHandovers;
 /** What a Tanda Terima holds: a Faktur Penjualan or a Uang Muka Pelanggan. */
 type Handed = Pick<SalesInvoice | CustomerDeposit, 'id' | 'status' | 'customer'>;
 
-/** The Tanda Terima that hold a bill, beside its sheet; a draft has none. */
+/**
+ * The Tanda Terima that hold a bill, among its related documents; a draft has none. A posted one in
+ * no Tanda Terima offers Buat Tanda Terima to a User who may create one.
+ */
 export function InvoiceHandoversOfInvoice({ invoice }: { invoice: Handed }) {
   const me = useMe();
   const asked =
@@ -36,13 +38,28 @@ export function InvoiceHandoversOfInvoice({ invoice }: { invoice: Handed }) {
       )
     );
   }
+  const free = query.data.items.every(({ status }) => status === 'CANCELLED');
+  const offered =
+    free &&
+    invoice.status === 'POSTED' &&
+    me.data !== undefined &&
+    can(me.data, 'invoice_handover.create');
   return (
     <RelatedDocuments
       title={text.title}
+      foot={
+        offered ? (
+          <Link
+            to="/sales/invoice-handovers/new"
+            search={{ customer_id: invoice.customer.id, invoice_id: invoice.id }}
+          >
+            {text.create}
+          </Link>
+        ) : undefined
+      }
       empty={text.none}
       entries={query.data.items.map((handover) => ({
         id: handover.id,
-        icon: ReceiptIcon,
         link: {
           to: '/sales/invoice-handovers/$invoiceHandoverId',
           params: { invoiceHandoverId: handover.id },
@@ -59,30 +76,4 @@ function standingOf({ status, received_date: received }: InvoiceHandoverSummary)
   return status === 'RECEIVED' && received !== undefined
     ? text.relatedReceived(text.status[status], formatDate(received))
     : text.status[status];
-}
-
-/**
- * Buat Tanda Terima: opens the form with this bill filled in. Only a posted one
- * in no Tanda Terima is offered it, and only to a User who may create one.
- */
-export function CreateHandoverButton({ invoice }: { invoice: Handed }) {
-  const me = useMe();
-  const allowed =
-    me.data !== undefined &&
-    can(me.data, 'invoice_handover.read') &&
-    can(me.data, 'invoice_handover.create') &&
-    invoice.status === 'POSTED';
-  const query = useHandoversOfInvoice(invoice.id, allowed);
-  const holds = query.data?.items.some(({ status }) => status !== 'CANCELLED');
-  if (!allowed || holds !== false) {
-    return null;
-  }
-  return (
-    <ButtonLink
-      to="/sales/invoice-handovers/new"
-      search={{ customer_id: invoice.customer.id, invoice_id: invoice.id }}
-    >
-      {text.create}
-    </ButtonLink>
-  );
 }

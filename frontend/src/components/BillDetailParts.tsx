@@ -1,4 +1,3 @@
-import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { Link } from '@tanstack/react-router';
 import { Alert } from 'antd';
 
@@ -10,14 +9,14 @@ import { paymentTermName } from '../lib/paymentTermName';
 import { sourceDocuments, vendorPayments } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
-import type { KeyFigure, KeyFigures } from './DocumentSheet';
+import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentSheet';
 import { RelatedDocuments } from './RelatedDocuments';
 import { PaidShare } from './Settlement';
-import { closingFacts, type SheetFact, SheetHead } from './SheetHead';
+import { closingFacts, type SheetFact, SheetDetails } from './SheetDetails';
 import { LineNote, LineTax } from './SheetLines';
 import { SheetParty } from './SheetParty';
 import type { DocumentActions } from './SourceDocumentPage';
-import { taxInvoiceFact, taxInvoiceRecordedFact, useTaxInvoiceAction } from './TaxInvoiceAction';
+import { TaxInvoiceRow, useTaxInvoiceAction } from './TaxInvoiceAction';
 import type { VoidBlock } from './VoidBlockedDialog';
 
 // What the pages of a Tagihan Vendor and a Uang Muka Vendor share: they are the Vendor's own bill,
@@ -111,9 +110,13 @@ function Payments({ bill, text }: { bill: Bill; text: BillText }) {
     <RelatedDocuments
       title={vendorPayments.label}
       empty={text.noPayments}
+      foot={
+        bill.settlement !== undefined && bill.settlement.payments.length > 0 ? (
+          <PaidShare settlement={bill.settlement} total={bill.net_payable} minorUnit={minorUnit} />
+        ) : undefined
+      }
       entries={(bill.settlement?.payments ?? []).map((payment) => ({
         id: payment.vendor_payment_id,
-        icon: WalletIcon,
         link: vendorPayments.routes.detail(payment.vendor_payment_id),
         number: payment.number,
         detail: formatDate(payment.document_date),
@@ -151,70 +154,86 @@ function Duplicates({ bill, text }: { bill: Bill; text: BillText }) {
   );
 }
 
-/** Beside the sheet of a bill: its duplicates and its payments. */
-export function BillRelated({ bill, text }: { bill: Bill; text: BillText }) {
+/** The Pembayaran Vendor of a posted bill, beside its sheet. */
+export function BillSettlement({ bill, text }: { bill: Bill; text: BillText }) {
+  return bill.settlement === undefined ? null : <Payments bill={bill} text={text} />;
+}
+
+/** Above the sheet of a bill: the other documents with its number. */
+export function BillWarnings({ bill, text }: { bill: Bill; text: BillText }) {
+  return bill.duplicates.length > 0 ? <Duplicates bill={bill} text={text} /> : null;
+}
+
+/** The Vendor's Faktur Pajak among the related documents. */
+export function BillTaxInvoiceRow({
+  bill,
+  text,
+  bearsPpn,
+}: {
+  bill: Bill;
+  text: BillText;
+  bearsPpn: boolean;
+}) {
   return (
-    <>
-      {bill.duplicates.length > 0 && <Duplicates bill={bill} text={text} />}
-      {bill.settlement !== undefined && <Payments bill={bill} text={text} />}
-    </>
+    <TaxInvoiceRow
+      text={text}
+      taxInvoice={bill.tax_invoice}
+      awaited={bill.status === 'POSTED' && bearsPpn}
+    />
   );
 }
 
+/** What a void of a bill leaves to do about the Vendor's Faktur Pajak. */
+export const billVoidWarning = (bill: Bill) =>
+  bill.tax_invoice && messages.taxInvoiceVoid.received(bill.tax_invoice.number);
+
 /**
- * What is still owed on a posted bill, or what it owes to the Vendor otherwise; when it falls due,
- * and the number on the Vendor's own invoice.
+ * Its dates and number on the Vendor's own invoice, what it owes to the Vendor, and once posted
+ * what it still owes; `left` is what a Uang Muka has left, in place of the number.
  */
-export function billFigures(bill: Bill, text: BillText, last?: KeyFigure): KeyFigures {
+export function billFacts(bill: Bill, text: BillText, left?: DocumentFact): DocumentFacts {
   const minorUnit = bill.currency.minor_unit;
   const { settlement } = bill;
   return [
+    { label: text.postingDateLabel, value: formatDate(bill.posting_date) },
+    { label: text.dueDateLabel, value: formatDate(bill.due_date) },
+    // Also at the foot of the sheet, where a Uang Muka's balance takes its place.
+    left === undefined
+      ? { label: text.billNumberLabel, value: bill.vendor_bill_number }
+      : undefined,
+    { ...amountFigure(text.netPayableLabel, bill.net_payable, bill), lead: true },
     settlement === undefined
-      ? {
-          label: text.netPayableLabel,
-          lead: true,
-          value: (
-            <Amount
-              shown={formatAmount(bill.net_payable, minorUnit)}
-              struck={bill.status === 'VOIDED'}
-            />
-          ),
-        }
+      ? undefined
       : {
           label: text.outstandingLabel,
-          lead: true,
+          money: true,
           value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
-          note: (
-            <PaidShare settlement={settlement} total={bill.net_payable} minorUnit={minorUnit} />
-          ),
         },
-    { label: text.dueDateLabel, value: formatDate(bill.due_date) },
-    // The number is at the head of the sheet too, so a figure of its own takes its place.
-    last ?? { label: text.billNumberLabel, value: bill.vendor_bill_number },
+    left,
   ];
 }
 
-/** Who the bill is from and its own dates and numbers, at the head of its sheet. */
-export function BillSheetHead({
+/** At the foot of a bill's sheet: who it is from, and the facts the strip leaves out. */
+export function BillSheetDetails({
   bill,
   text,
   label,
-  bearsPpn,
   discounted,
+  numbered,
 }: {
   bill: Bill;
   text: BillText;
   /** The kind of document, as its Label UI. */
   label: string;
-  bearsPpn: boolean;
   /** Whether paying it early takes the Termin's discount, which a Uang Muka never does. */
   discounted: boolean;
+  /** Set when the strip has no room for the Vendor's number. */
+  numbered: boolean;
 }) {
   const vendor = bill.billed_vendor;
   const facts: SheetFact[] = [
-    { label: text.billNumberLabel, value: bill.vendor_bill_number },
+    { label: text.billNumberLabel, value: numbered ? bill.vendor_bill_number : undefined },
     { label: text.billDateLabel, value: formatDate(bill.bill_date) },
-    { label: text.postingDateLabel, value: formatDate(bill.posting_date) },
     {
       label: messages.customers.paymentTermLabel,
       value: paymentTermName(
@@ -223,12 +242,9 @@ export function BillSheetHead({
       ),
     },
     ...closingFacts(text, label, bill),
-    ...(bill.tax_invoice !== undefined || (bill.status === 'POSTED' && bearsPpn)
-      ? [taxInvoiceFact(text, bill.tax_invoice), taxInvoiceRecordedFact(text, bill.tax_invoice)]
-      : []),
   ];
   return (
-    <SheetHead
+    <SheetDetails
       facts={facts}
       party={
         <SheetParty

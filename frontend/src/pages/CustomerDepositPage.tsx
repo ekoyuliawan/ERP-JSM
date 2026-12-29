@@ -1,26 +1,23 @@
-import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
-import { billDueFigure, taxInvoiceFigure } from '../components/BillFigures';
+import { billDueFigure } from '../components/BillFigures';
 import { CreateReceiptButton } from '../components/CreateReceiptButton';
-import type { KeyFigure, KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { EstimatedPph23 } from '../components/EstimatedPph23';
-import {
-  CreateHandoverButton,
-  InvoiceHandoversOfInvoice,
-} from '../components/InvoiceHandoverOfInvoice';
+import { InvoiceHandoversOfInvoice } from '../components/InvoiceHandoverOfInvoice';
 import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
-import { PaidShare, SettlementRelated, SettlementStanding } from '../components/Settlement';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { ReceiptRow } from '../components/ReceiptRow';
+import { SettlementPayments, SettlementStanding } from '../components/Settlement';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { LineTax, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes, SheetParty } from '../components/SheetParty';
-import { SideNote } from '../components/SideSection';
+import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
-import { taxInvoiceRecordedFact, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
+import { TaxInvoiceRow, useTaxInvoiceAction } from '../components/TaxInvoiceAction';
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import { useRecordCustomerDepositTaxInvoice } from '../hooks/useCustomerDeposits';
 import type { CustomerDeposit } from '../lib/api/client';
@@ -46,37 +43,56 @@ export function CustomerDepositPage() {
           of: (deposit) => shared.refLabel(deposit.customer.code, deposit.customer.name),
         },
         date: (deposit) => deposit.invoice_date,
-        figures: depositFigures,
+        facts: depositFacts,
         standing: (deposit) =>
           deposit.settlement !== undefined && (
             <SettlementStanding status={deposit.settlement.status} />
           ),
         sheet: (deposit) => <DepositSheet deposit={deposit} />,
+        settlement: (deposit) => <DepositSettlement deposit={deposit} />,
         related: (deposit) => (
           <>
-            {deposit.settlement !== undefined && (
-              <SettlementRelated
-                settlement={deposit.settlement}
-                minorUnit={deposit.currency.minor_unit}
-                creditable={false}
-                noPayments={text.noPayments}
-              />
-            )}
+            <TaxInvoiceRow
+              text={text}
+              taxInvoice={deposit.tax_invoice}
+              awaited={deposit.status === 'POSTED' && isPositive(deposit.ppn_amount)}
+            />
             <Uses deposit={deposit} />
             <InvoiceHandoversOfInvoice invoice={deposit} />
+            {deposit.settlement !== undefined && (
+              <ReceiptRow
+                to="/print/sales/deposits/$customerDepositId/receipt"
+                params={{ customerDepositId: deposit.id }}
+              />
+            )}
           </>
         ),
-        afterTrail: (deposit) =>
-          deposit.estimated_pph23 !== undefined && (
-            <SideNote>
-              <EstimatedPph23
-                amount={deposit.estimated_pph23}
-                minorUnit={deposit.currency.minor_unit}
-              />
-            </SideNote>
-          ),
+        voidWarning: (deposit) =>
+          deposit.tax_invoice && messages.taxInvoiceVoid.issued(deposit.tax_invoice.number),
         useActions: useDepositActions,
       }}
+    />
+  );
+}
+
+/** What settled it, with the PPh 23 expected to be withheld; the estimate alone before Posting. */
+function DepositSettlement({ deposit }: { deposit: CustomerDeposit }) {
+  const minorUnit = deposit.currency.minor_unit;
+  const estimate = deposit.estimated_pph23 !== undefined && (
+    <SideNote>
+      <EstimatedPph23 amount={deposit.estimated_pph23} minorUnit={minorUnit} />
+    </SideNote>
+  );
+  if (deposit.settlement === undefined) {
+    return estimate === false ? null : <SideCard>{estimate}</SideCard>;
+  }
+  return (
+    <SettlementPayments
+      settlement={deposit.settlement}
+      total={deposit.total}
+      minorUnit={minorUnit}
+      noPayments={text.noPayments}
+      foot={estimate}
     />
   );
 }
@@ -99,16 +115,7 @@ function useDepositActions(deposit: CustomerDeposit): DocumentActions {
             params={{ customerDepositId: deposit.id }}
           />
         )}
-        {deposit.settlement !== undefined && (
-          <PrintLink
-            to="/print/sales/deposits/$customerDepositId/receipt"
-            params={{ customerDepositId: deposit.id }}
-          >
-            {messages.officialReceipt.print}
-          </PrintLink>
-        )}
         {taxInvoice.button}
-        <CreateHandoverButton invoice={deposit} />
         <CreateReceiptButton deposit={deposit} />
       </>
     ),
@@ -157,7 +164,6 @@ function Uses({ deposit }: { deposit: CustomerDeposit }) {
       empty={text.noUses}
       entries={balance.uses.map((use) => ({
         id: use.sales_invoice_id,
-        icon: ReceiptIcon,
         link: salesInvoices.routes.detail(use.sales_invoice_id),
         number: use.number,
         detail: formatDate(use.invoice_date),
@@ -167,81 +173,54 @@ function Uses({ deposit }: { deposit: CustomerDeposit }) {
   );
 }
 
-/** What it still owes once posted, its Total before; when it falls due; and its Faktur Pajak. */
-function depositFigures(deposit: CustomerDeposit): KeyFigures {
+/** Its dates, No. PO, and Total; once posted, what it still owes or what is left of it. */
+function depositFacts(deposit: CustomerDeposit): DocumentFacts {
   const minorUnit = deposit.currency.minor_unit;
-  const { settlement, tax_invoice: taxInvoice } = deposit;
-  const lead: KeyFigure =
-    settlement === undefined
-      ? {
-          label: text.totalLabel,
-          lead: true,
-          value: (
-            <Amount
-              shown={formatAmount(deposit.total, minorUnit)}
-              struck={deposit.status === 'VOIDED'}
-            />
-          ),
-        }
-      : {
-          label: text.outstandingLabel,
-          lead: true,
-          value: <Amount shown={formatAmount(settlement.outstanding, minorUnit)} />,
-          note: <PaidShare settlement={settlement} total={deposit.total} minorUnit={minorUnit} />,
-        };
+  const { settlement, balance } = deposit;
   // Once it is received in full the due date no longer matters, and what is left of it does.
-  const due =
-    deposit.balance !== undefined && settlement?.status === 'PAID'
-      ? {
-          label: text.depositRemainingLabel,
-          value: <Amount shown={formatAmount(deposit.balance.remaining, minorUnit)} />,
-        }
-      : billDueFigure(text, deposit.due_date, settlement);
-  const faktur = taxInvoiceFigure(
-    text,
-    taxInvoice,
-    deposit.status === 'POSTED' && isPositive(deposit.ppn_amount),
-  );
-  return [lead, due, faktur];
+  const spent = balance !== undefined && settlement?.status === 'PAID';
+  const money = (label: string, amount: string) => ({
+    label,
+    money: true,
+    value: <Amount shown={formatAmount(amount, minorUnit)} />,
+  });
+  return [
+    { label: text.invoiceDateLabel, value: formatDate(deposit.invoice_date) },
+    spent ? undefined : billDueFigure(text, deposit.due_date, settlement),
+    settlement !== undefined || deposit.payment_term === undefined
+      ? undefined
+      : {
+          label: messages.customers.paymentTermLabel,
+          value: paymentTermName(deposit.payment_term, text),
+        },
+    deposit.customer_reference === undefined
+      ? undefined
+      : { label: text.customerReferenceLabel, value: deposit.customer_reference },
+    { ...amountFigure(text.totalLabel, deposit.total, deposit), lead: true },
+    spent
+      ? money(text.depositRemainingLabel, balance.remaining)
+      : settlement === undefined
+        ? undefined
+        : money(text.outstandingLabel, settlement.outstanding),
+  ];
 }
 
-/** The Uang Muka as a document: who it bills, its own dates and references, its value and totals. */
+/** What the strip of facts leaves out of the Uang Muka, then its value and totals. */
 function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
   const billed = deposit.billed_customer;
   const minorUnit = deposit.currency.minor_unit;
   const facts = [
-    { label: text.invoiceDateLabel, value: formatDate(deposit.invoice_date) },
     {
       label: messages.customers.paymentTermLabel,
       value:
-        deposit.payment_term === undefined
+        deposit.settlement === undefined || deposit.payment_term === undefined
           ? undefined
           : paymentTermName(deposit.payment_term, text),
     },
-    { label: text.customerReferenceLabel, value: deposit.customer_reference },
     ...closingFacts(text, customerDeposits.label, deposit),
-    taxInvoiceRecordedFact(text, deposit.tax_invoice),
   ];
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={
-          billed === undefined ? (
-            <SheetParty label={text.customerLabel} name={deposit.customer.name} />
-          ) : (
-            <SheetParty
-              label={text.billedCustomerLabel}
-              name={billed.name}
-              lines={[
-                billed.billing_address,
-                ...(billed.npwp === undefined ? [] : [`${text.billedNpwpLabel} ${billed.npwp}`]),
-                ...(billed.nitku === undefined ? [] : [`${text.billedNitkuLabel} ${billed.nitku}`]),
-              ]}
-            />
-          )
-        }
-      />
       <SheetLines<CustomerDeposit>
         rowKey="id"
         anchored={false}
@@ -249,8 +228,31 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
         columns={valueColumns(minorUnit)}
         dataSource={[deposit]}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={deposit.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={deposit.notes} />}
+        details={
+          <SheetDetails
+            facts={facts}
+            party={
+              billed === undefined ? undefined : (
+                <SheetParty
+                  label={text.billedCustomerLabel}
+                  name={billed.name}
+                  lines={[
+                    billed.billing_address,
+                    ...(billed.npwp === undefined
+                      ? []
+                      : [`${text.billedNpwpLabel} ${billed.npwp}`]),
+                    ...(billed.nitku === undefined
+                      ? []
+                      : [`${text.billedNitkuLabel} ${billed.nitku}`]),
+                  ]}
+                />
+              )
+            }
+          />
+        }
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

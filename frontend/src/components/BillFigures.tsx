@@ -1,9 +1,9 @@
 import { Typography } from 'antd';
 
-import type { SalesInvoice, Settlement } from '../lib/api/client';
+import type { Settlement } from '../lib/api/client';
 import { daysBetween, formatDate, today } from '../lib/dates';
 import { isPositive } from '../lib/money';
-import type { KeyFigure } from './DocumentSheet';
+import type { DocumentFact } from './DocumentSheet';
 
 /** When a bill to a Customer falls due, with the days left or past while it is still owed. */
 export function billDueFigure(
@@ -15,28 +15,12 @@ export function billDueFigure(
   },
   due: string,
   settlement: Settlement | undefined,
-): KeyFigure {
+): DocumentFact {
   return {
     label: text.dueDateLabel,
     value: formatDate(due),
     ...(settlement !== undefined &&
       isPositive(settlement.outstanding) && { note: <Countdown due={due} text={text} /> }),
-  };
-}
-
-/** The Faktur Pajak recorded on a bill, or that one is `awaited`; nothing for any other. */
-export function taxInvoiceFigure(
-  text: { taxInvoiceColumn: string; taxInvoiceMissing: string },
-  taxInvoice: SalesInvoice['tax_invoice'],
-  awaited: boolean,
-): KeyFigure | undefined {
-  if (taxInvoice === undefined && !awaited) {
-    return undefined;
-  }
-  return {
-    label: text.taxInvoiceColumn,
-    value: taxInvoice?.number ?? text.taxInvoiceMissing,
-    ...(taxInvoice !== undefined && { note: formatDate(taxInvoice.date) }),
   };
 }
 

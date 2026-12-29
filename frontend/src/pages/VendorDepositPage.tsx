@@ -1,13 +1,15 @@
-import { ReceiptIcon } from '@phosphor-icons/react/dist/csr/Receipt';
 import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
 import {
-  billFigures,
-  BillRelated,
-  BillSheetHead,
+  billFacts,
+  BillSettlement,
+  BillSheetDetails,
   BillTax,
+  BillTaxInvoiceRow,
+  billVoidWarning,
+  BillWarnings,
   useBillActions,
 } from '../components/BillDetailParts';
 import { DocumentTotals } from '../components/DocumentTotals';
@@ -39,18 +41,21 @@ export function VendorDepositPage() {
           of: (deposit) => shared.refLabel(deposit.vendor.code, deposit.vendor.name),
         },
         date: (deposit) => deposit.posting_date,
-        figures: (deposit) => billFigures(deposit, text, remainingFigure(deposit)),
+        facts: (deposit) => billFacts(deposit, text, remainingFact(deposit)),
         standing: (deposit) =>
           deposit.settlement !== undefined && (
             <SettlementStanding status={deposit.settlement.status} />
           ),
         sheet: (deposit) => <DepositSheet deposit={deposit} />,
+        warnings: (deposit) => <BillWarnings bill={deposit} text={text} />,
+        settlement: (deposit) => <BillSettlement bill={deposit} text={text} />,
         related: (deposit) => (
           <>
-            <BillRelated bill={deposit} text={text} />
+            <BillTaxInvoiceRow bill={deposit} text={text} bearsPpn={bearsPpn(deposit)} />
             <Uses deposit={deposit} />
           </>
         ),
+        voidWarning: billVoidWarning,
         useActions: useDepositActions,
       }}
     />
@@ -72,11 +77,12 @@ function useDepositActions(deposit: VendorDeposit): DocumentActions {
 }
 
 /** Sisa uang muka, which a Uang Muka has once posted. */
-function remainingFigure({ balance, currency }: VendorDeposit) {
+function remainingFact({ balance, currency }: VendorDeposit) {
   return balance === undefined
     ? undefined
     : {
         label: text.depositRemainingLabel,
+        money: true,
         value: <Amount shown={formatAmount(balance.remaining, currency.minor_unit)} />,
       };
 }
@@ -109,7 +115,6 @@ function Uses({ deposit }: { deposit: VendorDeposit }) {
       empty={text.noUses}
       entries={balance.uses.map((use) => ({
         id: use.ap_bill_id,
-        icon: ReceiptIcon,
         link: apBills.routes.detail(use.ap_bill_id),
         number: use.number,
         detail: formatDate(use.posting_date),
@@ -124,13 +129,6 @@ function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
   const minorUnit = deposit.currency.minor_unit;
   return (
     <>
-      <BillSheetHead
-        bill={deposit}
-        text={text}
-        label={vendorDeposits.label}
-        bearsPpn={bearsPpn(deposit)}
-        discounted={false}
-      />
       <SheetLines<VendorDeposit>
         rowKey="id"
         anchored={false}
@@ -138,8 +136,18 @@ function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
         columns={valueColumns(minorUnit)}
         dataSource={[deposit]}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={deposit.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={deposit.notes} />}
+        details={
+          <BillSheetDetails
+            bill={deposit}
+            text={text}
+            label={vendorDeposits.label}
+            discounted={false}
+            numbered={deposit.balance !== undefined}
+          />
+        }
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[

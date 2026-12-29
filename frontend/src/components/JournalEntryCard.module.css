@@ -1,0 +1,82 @@
+.card {
+  min-width: 0;
+  overflow: clip;
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin);
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ant-font-size-lg);
+}
+
+.help {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.ledger {
+  margin-inline-start: auto;
+}
+
+/* The Account on one line, its memo cut short after it. */
+.account {
+  display: flex;
+  gap: var(--ant-margin-xs);
+  min-width: 0;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}
+
+/* A link that reads as the text around it until it is pointed at or focused. */
+a.name {
+  color: var(--ant-color-text);
+}
+
+a.name:hover,
+a.name:focus-visible {
+  color: var(--ant-color-link);
+  text-decoration: underline;
+}
+
+.memo {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ant-color-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.centre {
+  width: var(--ant-short-name-width);
+  overflow-wrap: anywhere;
+}
+
+/* Holds 13 digits and the sen. */
+.amount {
+  width: var(--ant-amount-column-width);
+  white-space: nowrap;
+}
+
+.none {
+  color: var(--ant-color-text-secondary);
+}
+
+.total {
+  font-weight: var(--ant-font-weight-strong);
+  background: var(--ant-color-fill-tertiary);
+  white-space: nowrap;
+}

@@ -1,11 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { isSettling, openingFigures, OpeningSheet } from '../components/OpeningBalanceSheet';
+import { isSettling, openingFacts, OpeningSheet } from '../components/OpeningBalanceSheet';
 import { OldDocumentPayments } from '../components/Settlement';
-import { closingFacts } from '../components/SheetHead';
+import { closingFacts } from '../components/SheetDetails';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { OpeningPayable, OpeningPayableLine } from '../lib/api/client';
-import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { openingPayables, vendorPayments } from '../lib/sourceDocuments';
 
@@ -20,9 +19,9 @@ export function OpeningPayablePage() {
       id={openingPayableId}
       arrangement={{
         date: (document) => document.document_date,
-        figures: (document) => openingFigures(document, text, text.currentLabel),
+        facts: (document) => openingFacts(document, text, text.currentLabel),
         sheet: (document) => <OpeningPayableSheet document={document} />,
-        related: (document) => isSettling(document) && <Payments document={document} />,
+        settlement: (document) => isSettling(document) && <Payments document={document} />,
       }}
     />
   );
@@ -53,10 +52,7 @@ function OpeningPayableSheet({ document }: { document: OpeningPayable }) {
   return (
     <OpeningSheet<OpeningPayableLine>
       document={document}
-      facts={[
-        { label: text.dateLabel, value: formatDate(document.document_date) },
-        ...closingFacts(text, openingPayables.label, document),
-      ]}
+      facts={closingFacts(text, openingPayables.label, document)}
       text={text}
       currentLabel={text.currentLabel}
       totalId="opening-payable-total"

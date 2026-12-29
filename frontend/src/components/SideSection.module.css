@@ -1,12 +1,91 @@
+.card {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
 .title {
-  margin: 0 0 var(--ant-margin-sm);
-  font-size: var(--ant-font-size-heading-5);
+  margin: 0;
+  font-size: var(--ant-font-size);
+}
+
+.count {
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-medium);
+  color: var(--ant-color-warning);
+}
+
+.body {
+  min-width: 0;
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  overflow-wrap: anywhere;
+}
+
+.foot {
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+/* A group with nothing in any of its rows is not drawn at all. */
+.group:not(:has(.row)) {
+  display: none;
+}
+
+/* In a group a part is a row: its heading at the start, its value at the end, a list under both. */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  padding: var(--ant-padding-xs) var(--ant-padding);
+}
+
+.row + .row {
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.row .head {
+  padding: 0;
+  border: 0;
+}
+
+.row .title {
+  font-weight: var(--ant-font-weight);
+}
+
+.row .body,
+.row .foot {
+  padding: 0;
+  border: 0;
+}
+
+.row .body {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.row .body:has(ul) {
+  flex: 1 0 100%;
+  text-align: start;
 }
 
 .note {
   display: flex;
-  flex-direction: column;
-  gap: var(--ant-margin-xxs);
-  padding-top: var(--ant-padding);
-  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  color: var(--ant-color-text-secondary);
 }
