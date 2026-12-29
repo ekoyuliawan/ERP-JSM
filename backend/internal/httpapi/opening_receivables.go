@@ -68,10 +68,7 @@ func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpe
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.OpeningReceivables(ctx, sales.OpeningReceivableFilter{
-		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.sales.OpeningReceivables(ctx, openingReceivableFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -180,5 +177,13 @@ func toOpeningReceivable(d sales.OpeningReceivable) gen.OpeningReceivable {
 		Total:        d.Total,
 		Version:      int(d.Version),
 		Trail:        toDocumentTrail(d.Trail),
+	}
+}
+
+// openingReceivableFilter is what the list and its export keep.
+func openingReceivableFilter(p gen.ListOpeningReceivablesParams) sales.OpeningReceivableFilter {
+	return sales.OpeningReceivableFilter{
+		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

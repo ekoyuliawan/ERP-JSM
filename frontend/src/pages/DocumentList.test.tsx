@@ -18,8 +18,9 @@ import {
   vendorPayments,
 } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, without } from '../test/auth';
 import { deferred } from '../test/deferred';
+import { captureDownloads, xlsxResponse } from '../test/downloads';
 import { chooseQueue, openDates, openFilters, openView } from '../test/filters';
 import {
   cashDisbursement,
@@ -38,6 +39,7 @@ import {
   vendorPayment,
 } from '../test/documents';
 import { bcaRef, idr, mitra, sinar } from '../test/fixtures';
+import { linkSearch } from '../test/print';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { chooseOption } from '../test/select';
@@ -325,7 +327,7 @@ describe.each(cases)(
 
 // Every Source Document, not only those driven above: a new one does not type-check until listed.
 interface Listed {
-  text: { title: string; create: string; empty: string };
+  text: { title: string; create: string; empty: string; noun: string };
   /** Its Draf, shown as a row of its list. */
   fixtures: { draft(): { draft_code: string } };
 }
@@ -944,3 +946,298 @@ describe('Daftar Faktur Penjualan', () => {
     expect(await taxInvoice()).toBeChecked();
   });
 });
+
+describe('Memilih banyak dokumen di daftar, dan mengekspornya', () => {
+  const list = messages.salesInvoices;
+  const page = salesInvoices.routes.list.to;
+  const api = `${window.location.origin}/api/v1/sales-invoices`;
+  const row = messages.documentList;
+
+  const draft = salesInvoice.draft({
+    id: '0190f1d2-0000-7000-8000-00000000f011',
+    draft_code: 'DRAFT-0011',
+    total: '1000000',
+  });
+  const otherDraft = salesInvoice.draft({
+    id: '0190f1d2-0000-7000-8000-00000000f012',
+    draft_code: 'DRAFT-0012',
+    total: '2500000.5',
+  });
+  const posted = salesInvoice.posted({
+    id: '0190f1d2-0000-7000-8000-00000000f013',
+    draft_code: 'DRAFT-0013',
+    total: '4000000',
+  });
+  // Posting gives the fixture's own number, so the voided one is renamed after it.
+  const voided = {
+    ...salesInvoice.voided({
+      id: '0190f1d2-0000-7000-8000-00000000f014',
+      draft_code: 'DRAFT-0014',
+      total: '8000000',
+    }),
+    number: 'INV/2026/04/0014',
+  };
+
+  function serve(me = admin, items: object[] = [draft, otherDraft, posted, voided]) {
+    const lists: Record<string, string>[] = [];
+    const exports: URLSearchParams[] = [];
+    server.use(
+      signedInAs(me),
+      http.get(api, ({ request }) => {
+        lists.push(Object.fromEntries(new URL(request.url).searchParams.entries()));
+        return HttpResponse.json({ items, total: items.length });
+      }),
+      http.get(`${api}/filter-options`, () => HttpResponse.json({ customers: [sinar] })),
+      http.get(`${api}/export`, ({ request }) => {
+        exports.push(new URL(request.url).searchParams);
+        return xlsxResponse('Faktur-Penjualan_2026-12-29.xlsx');
+      }),
+    );
+    return { lists, exports };
+  }
+
+  const box = (code: string) => screen.getByRole('checkbox', { name: row.select(code) });
+  const everyBox = () => screen.getByRole('checkbox', { name: row.selectPage });
+  const bar = () => screen.getByRole('region', { name: row.selectionActions });
+  const noBar = () => screen.queryByRole('region', { name: row.selectionActions });
+  const loaded = () => screen.findByRole('link', { name: draft.draft_code });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it('menyebut jumlah dan Total yang dipilih, tanpa yang Dibatalkan, di tempat baris antrean', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    expect(screen.getByRole('radiogroup', { name: row.queues })).toBeInTheDocument();
+
+    await user.click(box(draft.draft_code));
+    await user.click(box(otherDraft.draft_code));
+    await user.click(box('INV/2026/04/0014'));
+
+    expect(bar()).toHaveTextContent(`${row.chosen(3, list.noun)}, total 3.500.000,50`);
+    expect(screen.queryByRole('radiogroup', { name: row.queues })).not.toBeInTheDocument();
+
+    await user.click(within(bar()).getByRole('button', { name: row.clearSelection }));
+    expect(noBar()).not.toBeInTheDocument();
+    expect(box(draft.draft_code)).not.toBeChecked();
+    expect(everyBox()).toHaveFocus();
+  });
+
+  it('memilih semua baris di halaman ini dari kotak kepala, dan melepasnya lagi', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+
+    await user.click(everyBox());
+    expect(bar()).toHaveTextContent(row.chosen(4, list.noun));
+    await user.click(everyBox());
+    expect(noBar()).not.toBeInTheDocument();
+  });
+
+  it('memilih baris yang difokus dengan Spasi, dan tabel tetap satu perhentian Tab', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderApp(page);
+    const first = await loaded();
+
+    first.focus();
+    await user.keyboard(' ');
+    expect(box(draft.draft_code)).toBeChecked();
+    expect(first).toHaveFocus();
+    await user.keyboard('{ArrowDown} ');
+    expect(bar()).toHaveTextContent(row.chosen(2, list.noun));
+    await user.keyboard(' ');
+    expect(bar()).toHaveTextContent(row.chosen(1, list.noun));
+    // No checkbox of a row is a stop of the Tab key.
+    expect(box(otherDraft.draft_code)).toHaveAttribute('tabindex', '-1');
+    expect(window.location.pathname).toBe(page);
+  });
+
+  it('melepas pilihan saat halaman atau pencarian berganti', async () => {
+    serve();
+    server.use(http.get(api, () => HttpResponse.json({ items: [draft], total: 120 })));
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+
+    await user.click(box(draft.draft_code));
+    expect(bar()).toBeInTheDocument();
+    await user.click(within(screen.getByTitle('2')).getByRole('button'));
+    await waitFor(() => {
+      expect(noBar()).not.toBeInTheDocument();
+    });
+    expect(box(draft.draft_code)).not.toBeChecked();
+
+    await user.click(box(draft.draft_code));
+    await user.type(screen.getByRole('searchbox'), 'Sinar');
+    await waitFor(() => {
+      expect(noBar()).not.toBeInTheDocument();
+    });
+  });
+
+  it('mengajukan Draf yang dipilih satu per satu, dan menyebut yang gagal beserta sebabnya', async () => {
+    const sent: string[] = [];
+    serve();
+    server.use(
+      http.get(`${api}/:id`, ({ params }) =>
+        HttpResponse.json([draft, otherDraft].find(({ id }) => id === params.id)),
+      ),
+      http.post(`${api}/:id/submit`, async ({ params, request }) => {
+        const body: unknown = await request.json();
+        sent.push(`${String(params.id)} ${JSON.stringify(body)}`);
+        return params.id === draft.id
+          ? HttpResponse.json(salesInvoice.submitted({ id: draft.id }))
+          : HttpResponse.json(
+              {
+                type: 'about:blank',
+                title: 'Unprocessable',
+                status: 422,
+                code: 'DIMENSION_REQUIRED',
+                errors: [{ field: 'lines.1.cost_center_id', message: 'Pusat Biaya kosong' }],
+              },
+              { status: 422 },
+            );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    await user.click(box(draft.draft_code));
+    await user.click(box(otherDraft.draft_code));
+    // Posted: not submitted again.
+    await user.click(box(posted.number ?? ''));
+
+    await user.click(within(bar()).getByRole('button', { name: row.submitChosen(2, list.noun) }));
+
+    const result = await screen.findByText(row.submitted(1, 2, list.noun));
+    expect(result).toBeInTheDocument();
+    expect(screen.getByText(/Baris 2: Pusat Biaya kosong/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: row.openFailed(otherDraft.draft_code) }),
+    ).toHaveAttribute('href', `${page}/${otherDraft.id}`);
+    expect(sent).toEqual([
+      `${draft.id} {"version":${String(draft.version)}}`,
+      `${otherDraft.id} {"version":${String(otherDraft.version)}}`,
+    ]);
+    expect(noBar()).not.toBeInTheDocument();
+  });
+
+  it('hanya menawarkan aksi yang berlaku untuk yang dipilih dan diizinkan', async () => {
+    serve(without(admin, 'sales_invoice.submit'));
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    const buttons = () =>
+      within(bar())
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    const prints = () => within(bar()).queryByRole('link', { name: /^Cetak/ });
+
+    await user.click(box(draft.draft_code));
+    expect(buttons()).toEqual([row.exportChosen(1, list.noun), row.clearSelection]);
+    expect(prints()).not.toBeInTheDocument();
+
+    await user.click(box(posted.number ?? ''));
+    await user.click(box('INV/2026/04/0014'));
+    // Only the posted and the voided are printed.
+    expect(prints()).toHaveAccessibleName(row.printChosen(2, list.noun));
+    expect(linkSearch(prints() ?? document.body)).toEqual({
+      path: '/print/documents',
+      type: 'SALES_INVOICE',
+      ids: JSON.stringify([posted.id, voided.id]),
+    });
+    expect(prints()).toHaveAttribute('target', '_blank');
+  });
+
+  it('mengekspor semua hasil saringan, atau hanya yang dipilih', async () => {
+    const { exports } = serve();
+    const saved = captureDownloads();
+    const user = userEvent.setup();
+    renderApp(`${page}?status=DRAFT&customer_id=${sinar.id}`);
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: row.exportList }));
+    await waitFor(() => {
+      expect(saved).toEqual(['Faktur-Penjualan_2026-12-29.xlsx']);
+    });
+    expect(Object.fromEntries(exports[0] ?? [])).toEqual({
+      customer_id: sinar.id,
+      status: 'DRAFT',
+    });
+
+    await user.click(box(draft.draft_code));
+    await user.click(box(otherDraft.draft_code));
+    expect(screen.getByRole('button', { name: row.exportAll })).toBeInTheDocument();
+    await user.click(within(bar()).getByRole('button', { name: row.exportChosen(2, list.noun) }));
+    await waitFor(() => {
+      expect(saved).toHaveLength(2);
+    });
+    expect(exports[1]?.getAll('ids')).toEqual([draft.id, otherDraft.id]);
+    expect(exports[1]?.get('status')).toBe('DRAFT');
+  });
+
+  it('mengatakan Excel sedang disiapkan, dan menyebut sebab server menolaknya', async () => {
+    serve();
+    const held = deferred();
+    server.use(
+      http.get(`${api}/export`, async () => {
+        await held.promise;
+        return HttpResponse.json(
+          {
+            type: 'about:blank',
+            title: 'Unprocessable',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'invoice_date_from', message: 'persempit rentang tanggalnya' }],
+          },
+          { status: 422 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: row.exportList }));
+    expect(await screen.findByText(row.preparingExport(4, list.noun))).toBeInTheDocument();
+    held.resolve();
+    expect(
+      await screen.findByText(messages.reports.exportRejected('persempit rentang tanggalnya')),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(row.preparingExport(4, list.noun))).not.toBeInTheDocument();
+  });
+});
+
+it.each(Object.values(sourceDocuments))(
+  'Daftar $label bisa diekspor dan barisnya bisa dipilih',
+  async (document) => {
+    const { text: listText, fixtures } = everyDocument[document.type];
+    serveEveryList(() => HttpResponse.json({ items: [fixtures.draft()], total: 1 }));
+    const user = userEvent.setup();
+    renderApp(document.routes.list.to);
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: messages.documentList.select(fixtures.draft().draft_code),
+      }),
+    );
+
+    const bar = screen.getByRole('region', { name: messages.documentList.selectionActions });
+    expect(
+      within(bar).getByRole('button', {
+        name: messages.documentList.submitChosen(1, listText.noun),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      within(bar).getByRole('button', {
+        name: messages.documentList.exportChosen(1, listText.noun),
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: messages.documentList.exportAll }),
+    ).toBeInTheDocument();
+  },
+);

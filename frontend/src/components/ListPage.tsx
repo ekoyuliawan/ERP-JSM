@@ -24,7 +24,7 @@ import { ListFoot } from './ListFoot';
 import styles from './ListPage.module.css';
 import type { ListRange } from './ListRange';
 import { ListSearch, type ListSearchControl } from './ListSearch';
-import { type ListSort, ListTable } from './ListTable';
+import { type ListSelection, type ListSort, ListTable } from './ListTable';
 import { LoadedContent } from './LoadedContent';
 import { Page } from './Page';
 import { ResultAnnouncement } from './ResultAnnouncement';
@@ -83,6 +83,17 @@ interface ListPageProps<Row extends { id: string }> {
   sort?: ListSort | undefined;
   /** What the list adds up over every page: the columns summed, by key, and how many they are. */
   sums?: ListSums | undefined;
+  /** What can be done to the list as a whole, before the way to make a new one. */
+  actions?: ReactNode;
+  /** What an action on the list answers, under its title. */
+  answers?: ReactNode;
+  /** Of a list whose rows can be chosen. */
+  selection?:
+    | (ListSelection<Row> & {
+        /** Stands in place of the queues while rows are chosen. */
+        bar: ReactNode;
+      })
+    | undefined;
 }
 
 export interface ListSums {
@@ -129,6 +140,9 @@ export function ListPage<Row extends { id: string }>({
   search,
   sort,
   sums,
+  actions,
+  answers,
+  selection,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
   const searchId = useId();
@@ -158,11 +172,14 @@ export function ListPage<Row extends { id: string }>({
       title={own.title}
       search={search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />}
       actions={
-        create !== undefined && (
-          <ButtonLink primary icon={<PlusIcon aria-hidden />} {...create}>
-            {own.create}
-          </ButtonLink>
-        )
+        <>
+          {actions}
+          {create !== undefined && (
+            <ButtonLink primary icon={<PlusIcon aria-hidden />} {...create}>
+              {own.create}
+            </ButtonLink>
+          )}
+        </>
       }
     >
       {notice !== undefined && (
@@ -170,16 +187,21 @@ export function ListPage<Row extends { id: string }>({
           <SuccessMessage message={notice} />
         </div>
       )}
-      <ListBar
-        queue={queue}
-        lead={lead}
-        range={range}
-        rangeIgnored={word !== ''}
-        filters={filters}
-        filterButtonId={filterButtonId}
-        columns={columns}
-        view={view}
-      />
+      {answers}
+      {selection === undefined || selection.keys.length === 0 ? (
+        <ListBar
+          queue={queue}
+          lead={lead}
+          range={range}
+          rangeIgnored={word !== ''}
+          filters={filters}
+          filterButtonId={filterButtonId}
+          columns={columns}
+          view={view}
+        />
+      ) : (
+        selection.bar
+      )}
       <FilterChips filters={activeFilters} focusTo={filterButtonId} onClear={onClear} />
       {word !== '' && search?.datesIgnored === true && (
         <Typography.Text type="secondary" className={styles.notice ?? ''}>
@@ -291,6 +313,7 @@ export function ListPage<Row extends { id: string }>({
                 muted={muted}
                 sort={sort}
                 boxRef={rowsBox}
+                selection={selection}
               />
               {total > 0 && (
                 <ListFoot
@@ -299,6 +322,7 @@ export function ListPage<Row extends { id: string }>({
                   total={total}
                   totalText={own.total}
                   onPage={onPage}
+                  checkWidth={selection === undefined ? undefined : widths.check}
                   totals={
                     sums === undefined
                       ? undefined

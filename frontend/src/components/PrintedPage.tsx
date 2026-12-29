@@ -1,10 +1,11 @@
 import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Button, ConfigProvider, Flex, Spin, theme } from 'antd';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 
 import { useContentTheme } from '../hooks/useContentTheme';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { PrintBatchContext } from '../lib/printBatch';
 import { CompanyLetterhead } from './CompanyLetterhead';
 import { nameClass } from './pageTable';
 
@@ -35,6 +36,15 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
   // The logo version that has finished loading, or failed to: printing sooner would miss it.
   const [settledLogo, setSettledLogo] = useState<string>();
   const awaitsLogo = company?.logo_version !== undefined && settledLogo !== company.logo_version;
+  // Among several documents each names its own sheet, so portrait and landscape keep theirs, and
+  // none is numbered: a browser counts the pages of the whole print, not of one document.
+  const batch = useContext(PrintBatchContext);
+  const sheet = `${orientation}Sheet`;
+  const numbered = `@bottom-right {
+        content: ${text.printPageNumber};
+        font-family: ${token.fontFamily};
+        font-size: 9pt;
+      }`;
   const page = `
     /* Paper does not scroll, and a browser shrinks a page only so far before it cuts the columns
        at the right. So text turns to the next line wherever it must; figures, dates and numbers
@@ -42,15 +52,12 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
     .printed-report { overflow-wrap: break-word; }
     .printed-report dd { overflow-wrap: anywhere; }
     .printed-report .${nameClass} { min-width: 12ch; overflow-wrap: anywhere; }
-    @page {
+    @page ${batch === undefined ? '' : sheet} {
       size: A4 ${orientation};
       margin: 15mm 12mm 18mm;
-      @bottom-right {
-        content: ${text.printPageNumber};
-        font-family: ${token.fontFamily};
-        font-size: 9pt;
-      }
+      ${batch === undefined ? numbered : ''}
     }
+    ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}
     ${company === undefined ? '' : closeLines}
@@ -62,7 +69,7 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
   `;
   return (
     <div
-      className="printed-report"
+      className={`printed-report printed-${orientation}`}
       style={{
         maxWidth: orientation === 'portrait' ? '210mm' : '297mm',
         margin: '0 auto',
@@ -71,25 +78,27 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
       }}
     >
       <style>{page}</style>
-      <Flex
-        className="printed-report-controls"
-        justify="end"
-        style={{ marginBottom: token.marginMD }}
-      >
-        {/* Not on paper, so it wears the application's look, whose text is readable. */}
-        <ConfigProvider theme={contentTheme}>
-          <Button
-            type="primary"
-            loading={awaitsLogo}
-            icon={<PrinterIcon aria-hidden />}
-            onClick={() => {
-              window.print();
-            }}
-          >
-            {text.print}
-          </Button>
-        </ConfigProvider>
-      </Flex>
+      {batch === undefined && (
+        <Flex
+          className="printed-report-controls"
+          justify="end"
+          style={{ marginBottom: token.marginMD }}
+        >
+          {/* Not on paper, so it wears the application's look, whose text is readable. */}
+          <ConfigProvider theme={contentTheme}>
+            <Button
+              type="primary"
+              loading={awaitsLogo}
+              icon={<PrinterIcon aria-hidden />}
+              onClick={() => {
+                window.print();
+              }}
+            >
+              {text.print}
+            </Button>
+          </ConfigProvider>
+        </Flex>
+      )}
       {/* Paper holds more of a page when its tables sit tight. */}
       <ConfigProvider
         componentSize="small"
@@ -101,7 +110,13 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
         }}
       >
         {company !== undefined && (
-          <CompanyLetterhead company={company} onLogoSettled={setSettledLogo} />
+          <CompanyLetterhead
+            company={company}
+            onLogoSettled={(version) => {
+              setSettledLogo(version);
+              batch?.settle(version);
+            }}
+          />
         )}
         {children}
       </ConfigProvider>

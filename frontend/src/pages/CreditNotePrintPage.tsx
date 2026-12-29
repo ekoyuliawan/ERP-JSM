@@ -107,8 +107,13 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
 
 export function CreditNotePrintPage() {
   const { creditNoteId } = route.useParams();
+  return <CreditNotePrint id={creditNoteId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function CreditNotePrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={creditNotes} id={creditNoteId} text={text}>
+    <PrintedSourceDocument document={creditNotes} id={id} text={text}>
       {(note, company) => <PrintedCreditNote note={note} company={company} />}
     </PrintedSourceDocument>
   );

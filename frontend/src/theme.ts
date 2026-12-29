@@ -411,6 +411,8 @@ export function lineGridThemeAt(size: WindowSize): ThemeConfig {
  */
 export function listWidthsAt({ below1240 }: WindowSize) {
   return {
+    // The checkbox of a row, with the page's own room before it.
+    check: 40,
     code: 148,
     // Of a number that names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011.
     longCode: 188,

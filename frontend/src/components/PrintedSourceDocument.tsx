@@ -1,13 +1,15 @@
 import { Alert, Flex, theme } from 'antd';
-import type { ReactNode } from 'react';
+import { type ReactNode, useContext } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useSettlesPrint } from '../hooks/useSettlesPrint';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type { Me } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatAmount } from '../lib/money';
+import { PrintBatchContext } from '../lib/printBatch';
 import { documentFailure } from '../lib/queryState';
 import {
   type SourceDocumentAdapter,
@@ -62,7 +64,10 @@ function LoadedDocument<Document extends CycleDocument>({
   const me = useMe();
   const error = useLoadFailure(query);
   const code = query.data?.number ?? query.data?.draft_code;
-  usePageSubject(code === undefined ? undefined : cycleText(document).detailTitle(code));
+  // Among several, the tab is named after them all.
+  const alone = useContext(PrintBatchContext) === undefined;
+  usePageSubject(alone && code !== undefined ? cycleText(document).detailTitle(code) : undefined);
+  useSettlesPrint(query.data !== undefined || error !== null ? id : undefined);
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;

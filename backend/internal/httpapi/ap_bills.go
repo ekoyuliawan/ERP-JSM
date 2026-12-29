@@ -143,20 +143,7 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
-	page, err := bills.List(ctx, procurement.APBillFilter{
-		VendorID:        params.VendorId,
-		Status:          documentStatusOf(params.Status),
-		PostingDateFrom: dateOf(params.PostingDateFrom),
-		PostingDateTo:   dateOf(params.PostingDateTo),
-		DueDateFrom:     dateOf(params.DueDateFrom),
-		DueDateTo:       dateOf(params.DueDateTo),
-
-		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
-		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
-		Search:             textOf(params.Search),
-		Queue:              documentQueueOf(params.Queue),
-		Sort:               textOf(params.Sort),
-	}, window)
+	page, err := bills.List(ctx, apBillFilter(params), window)
 	if err != nil {
 		return gen.APBillPage{}, err
 	}
@@ -372,4 +359,22 @@ func (s *Server) ListOpenVendorDeposits(ctx context.Context, request gen.ListOpe
 		return out
 	})
 	return gen.ListOpenVendorDeposits200JSONResponse{Items: items}, nil
+}
+
+// apBillFilter is what the list and its export keep.
+func apBillFilter(p gen.ListAPBillsParams) procurement.APBillFilter {
+	return procurement.APBillFilter{
+		VendorID:        p.VendorId,
+		Status:          documentStatusOf(p.Status),
+		PostingDateFrom: dateOf(p.PostingDateFrom),
+		PostingDateTo:   dateOf(p.PostingDateTo),
+		DueDateFrom:     dateOf(p.DueDateFrom),
+		DueDateTo:       dateOf(p.DueDateTo),
+
+		TaxInvoiceRecorded: p.TaxInvoiceRecorded,
+		SettlementStatus:   settlementStatusOf(p.SettlementStatus),
+		Search:             textOf(p.Search),
+		Queue:              documentQueueOf(p.Queue),
+		Sort:               textOf(p.Sort),
+	}
 }

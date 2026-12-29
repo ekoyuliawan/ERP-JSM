@@ -13,8 +13,13 @@ const payer = { label: text.payerLabel, of: (receipt: CashReceipt) => receipt.pa
 
 export function CashReceiptPrintPage() {
   const { cashReceiptId } = route.useParams();
+  return <CashReceiptPrint id={cashReceiptId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function CashReceiptPrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={cashReceipts} id={cashReceiptId} text={text}>
+    <PrintedSourceDocument document={cashReceipts} id={id} text={text}>
       {(receipt, company) => (
         <PrintedCashMovementVoucher
           movement={receipt}

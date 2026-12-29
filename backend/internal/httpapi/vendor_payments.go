@@ -71,11 +71,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.procurement.VendorPayments(ctx, procurement.VendorPaymentFilter{
-		Status: documentStatusOf(params.Status), VendorID: params.VendorId, CashAccountID: params.CashAccountId,
-		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -244,5 +240,14 @@ func toVendorPayment(d procurement.VendorPayment) gen.VendorPayment {
 		TotalDiscount: d.TotalDiscount,
 		Version:       int(d.Version),
 		Trail:         toDocumentTrail(d.Trail),
+	}
+}
+
+// vendorPaymentFilter is what the list and its export keep.
+func vendorPaymentFilter(p gen.ListVendorPaymentsParams) procurement.VendorPaymentFilter {
+	return procurement.VendorPaymentFilter{
+		Status: documentStatusOf(p.Status), VendorID: p.VendorId, CashAccountID: p.CashAccountId,
+		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

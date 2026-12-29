@@ -1,0 +1,24 @@
+.answer {
+  flex: none;
+  margin: var(--ant-margin-xs) var(--ant-page-padding);
+}
+
+/* Takes what its Alert takes; a long list of refusals scrolls instead of pushing the rows out. */
+.result {
+  flex: none;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.failures {
+  margin: 0;
+  padding-inline-start: var(--ant-padding-lg);
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .answer,
+  .result {
+    display: none;
+  }
+}

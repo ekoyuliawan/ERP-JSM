@@ -27,6 +27,8 @@ export interface ListColumn<Row> {
   /** The first press sorts it downwards, such as a date or an amount. */
   sortsDownFirst?: true;
   render: (row: Row) => ReactNode;
+  /** The amount an amount column shows, which the chosen rows are added up by. */
+  amountOf?: (row: Row) => string;
 }
 
 type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields' | 'sortKey' | 'sortsDownFirst'>;
@@ -108,6 +110,7 @@ export function amountColumn<Row extends { status: string; currency: { minor_uni
     title,
     width: 'amount',
     align: 'right',
+    amountOf: of,
     ...options,
     render: (row) => (
       <Amount

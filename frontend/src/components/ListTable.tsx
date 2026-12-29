@@ -10,6 +10,7 @@ import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { RowStopContext, useRowStop, useRowStops } from '../hooks/useRowStops';
 import type { RowHeight } from '../lib/listView';
+import { messages } from '../lib/messages';
 import { workScrollerId } from '../lib/pageScroller';
 import type { Destination } from '../lib/sourceDocuments';
 import styles from './ListTable.module.css';
@@ -37,6 +38,17 @@ interface ListTableProps<Row extends { id: string }> {
   sort?: ListSort | undefined;
   /** The ref of the box the rows scroll in. */
   boxRef?: Ref<HTMLDivElement>;
+  /** Of a list whose rows can be chosen. */
+  selection?: ListSelection<Row> | undefined;
+}
+
+export interface ListSelection<Row> {
+  keys: readonly string[];
+  onChange: (keys: string[]) => void;
+  /** The Kode of a row, which names its checkbox. */
+  rowCode: (row: Row) => string;
+  /** The id of the head's checkbox, where the focus goes when the choice is taken back. */
+  allId: string;
 }
 
 export interface ListSort {
@@ -140,7 +152,8 @@ function opensRow(event: RowClick): boolean {
     // React hands a click in a dialog or popup to the row that opened it.
     event.target instanceof Element &&
     event.currentTarget.contains(event.target) &&
-    event.target.closest('a, button, input, label') === null &&
+    // The cell of a row's checkbox chooses the row, however near the miss.
+    event.target.closest('a, button, input, label, .ant-table-selection-column') === null &&
     (window.getSelection()?.isCollapsed ?? true)
   );
 }
@@ -161,6 +174,7 @@ export function ListTable<Row extends { id: string }>({
   muted,
   sort,
   boxRef,
+  selection,
 }: ListTableProps<Row>) {
   const widths = useListWidths();
   const compact = useCompactRowsTheme();
@@ -170,11 +184,21 @@ export function ListTable<Row extends { id: string }>({
     (row: Row) => (detail ?? open) !== undefined && openable?.(row) !== false,
     [detail, open, openable],
   );
-  const { stop, ...stops } = useRowStops((rows ?? []).filter(opens).map(({ id }) => id));
+  const { stop, ...stops } = useRowStops(
+    (rows ?? []).filter(opens).map(({ id }) => id),
+    selection &&
+      ((id) => {
+        selection.onChange(
+          selection.keys.includes(id)
+            ? selection.keys.filter((key) => key !== id)
+            : [...selection.keys, id],
+        );
+      }),
+  );
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {
-    const shown: TableColumnsType<Row> = columns.map((column) => {
+    const shown: TableColumnsType<Row> = columns.map((column, at) => {
       const { key, title, width, align, fixed, render } = column;
       return {
         key,
@@ -182,6 +206,8 @@ export function ListTable<Row extends { id: string }>({
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
         ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
+        // The Kode stays beside the checkbox, which the table places by the width of that.
+        ...(at === 0 && selection !== undefined && { fixed: 'start' as const }),
         // A name takes what the others leave.
         ...(width !== 'name' && { width: widths[width] }),
         ...sorting(column, sort),
@@ -197,8 +223,32 @@ export function ListTable<Row extends { id: string }>({
         rowKey="id"
         columns={shown}
         tableLayout="fixed"
-        scroll={{ x: columns.reduce((sum, { width }) => sum + widths[width], 0) }}
-        className={styles.table ?? ''}
+        scroll={{
+          x: columns.reduce(
+            (sum, { width }) => sum + widths[width],
+            selection === undefined ? 0 : widths.check,
+          ),
+        }}
+        {...(selection !== undefined && {
+          rowSelection: {
+            selectedRowKeys: [...selection.keys],
+            onChange: (keys) => {
+              selection.onChange(keys.map(String));
+            },
+            columnWidth: widths.check,
+            fixed: true,
+            // No stop of the Tab key of their own: Spasi on the row does it.
+            getCheckboxProps: (row) => ({
+              'aria-label': messages.documentList.select(selection.rowCode(row)),
+              tabIndex: -1,
+            }),
+            getTitleCheckboxProps: () => ({
+              id: selection.allId,
+              'aria-label': messages.documentList.selectPage,
+            }),
+          },
+        })}
+        className={`${styles.table ?? ''} ${selection === undefined ? '' : (styles.selectable ?? '')}`}
         rowClassName={(row) =>
           [muted(row) ? mutedRowClass : '', opens(row) ? '' : (styles.still ?? '')]
             .filter(Boolean)
@@ -242,6 +292,7 @@ export function ListTable<Row extends { id: string }>({
     opens,
     popupWasOpen,
     rows,
+    selection,
     sort,
     widths,
   ]);

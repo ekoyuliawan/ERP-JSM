@@ -553,6 +553,34 @@ export const messages = {
     /** Before the number of all documents. */
     rowsOf: (from: number, to: number) => `${count(from)}–${count(to)} dari`,
     createHint: (create: string) => `Mulai dengan tombol ${create}.`,
+    exportList: 'Ekspor Excel',
+    /** The same button while some rows are chosen, which have an export of their own. */
+    exportAll: 'Ekspor semua',
+    preparingExport: (total: number, noun: string) =>
+      `Menyiapkan Excel, ${count(total)} ${noun}. Anda boleh lanjut bekerja.`,
+    select: (code: string) => `Pilih ${code}`,
+    selectPage: 'Pilih semua baris di halaman ini',
+    selectionActions: 'Aksi untuk yang dipilih',
+    chosen: (chosen: number, noun: string) => `${count(chosen)} ${noun} dipilih`,
+    chosenTotal: 'total',
+    submitChosen: (chosen: number, noun: string) => `Ajukan ${count(chosen)} ${noun}`,
+    printChosen: (chosen: number, noun: string) => `Cetak ${count(chosen)} ${noun}`,
+    exportChosen: (chosen: number, noun: string) => `Ekspor ${count(chosen)} ${noun}`,
+    clearSelection: 'Batalkan pilihan',
+    submitting: (at: number, of: number, noun: string) =>
+      `Mengajukan ${count(at)} dari ${count(of)} ${noun}…`,
+    submittedAll: (done: number, noun: string) => `${count(done)} ${noun} diajukan.`,
+    submitted: (done: number, of: number, noun: string) =>
+      `${count(done)} dari ${count(of)} ${noun} diajukan.`,
+    submitFailure: (code: string, reason: string) => `${code} gagal: ${reason}`,
+    open: 'Lihat',
+    openFailed: (code: string) => `Lihat ${code}`,
+    submitRefused: 'gagal diajukan. Coba lagi beberapa saat lagi',
+    submitConflict: 'sudah diubah orang lain',
+    submitGone: 'sudah tidak ada',
+    /** Heads the print of several documents, and names its tab. */
+    printTitle: (chosen: number, label: string) => `Cetak ${count(chosen)} ${label}`,
+    printNothing: 'Tidak ada dokumen yang dipilih untuk dicetak.',
   },
   statusFilter: { label: 'Status', all: 'Semua', active: 'Aktif', inactive: 'Nonaktif' },
   /** Written for a chosen value that is not among its field's options, never the raw id. */
@@ -633,6 +661,8 @@ export const messages = {
       // Beside the keys at the foot of the list, after them.
       moveHint: 'pindah',
       openHint: 'buka',
+      select: 'Pilih dokumennya',
+      selectHint: 'pilih',
     },
   },
   nav: {
@@ -1526,6 +1556,8 @@ export const messages = {
   },
   manualJournals: {
     title: 'Jurnal Umum',
+    /** One of its documents, after a count, such as "4 jurnal dipilih". */
+    noun: 'jurnal',
     empty: 'Belum ada Jurnal Umum.',
     emptyFiltered: 'Tidak ada Jurnal Umum yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Jurnal Umum`,
@@ -1565,6 +1597,8 @@ export const messages = {
   },
   cashDisbursements: {
     title: 'Kas Keluar',
+    /** One of its documents, after a count, such as "4 kas keluar dipilih". */
+    noun: 'kas keluar',
     empty: 'Belum ada Kas Keluar.',
     emptyFiltered: 'Tidak ada Kas Keluar yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Kas Keluar`,
@@ -1607,6 +1641,8 @@ export const messages = {
   },
   cashReceipts: {
     title: 'Kas Masuk',
+    /** One of its documents, after a count, such as "4 kas masuk dipilih". */
+    noun: 'kas masuk',
     empty: 'Belum ada Kas Masuk.',
     emptyFiltered: 'Tidak ada Kas Masuk yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Kas Masuk`,
@@ -1649,6 +1685,8 @@ export const messages = {
   },
   cashTransfers: {
     title: 'Transfer Kas/Bank',
+    /** One of its documents, after a count, such as "4 transfer dipilih". */
+    noun: 'transfer',
     empty: 'Belum ada Transfer Kas/Bank.',
     emptyFiltered: 'Tidak ada Transfer Kas/Bank yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Transfer Kas/Bank`,
@@ -1975,6 +2013,8 @@ export const messages = {
   apBills: {
     ...vendorBillText,
     title: 'Tagihan Vendor',
+    /** One of its documents, after a count, such as "4 tagihan dipilih". */
+    noun: 'tagihan',
     empty: 'Belum ada Tagihan Vendor.',
     emptyFiltered: 'Tidak ada Tagihan Vendor yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Tagihan Vendor`,
@@ -2013,6 +2053,8 @@ export const messages = {
   vendorDeposits: {
     ...vendorBillText,
     title: 'Uang Muka Vendor',
+    /** One of its documents, after a count, such as "4 uang muka dipilih". */
+    noun: 'uang muka',
     empty: 'Belum ada Uang Muka Vendor.',
     emptyFiltered: 'Tidak ada Uang Muka Vendor yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Uang Muka Vendor`,
@@ -2036,6 +2078,8 @@ export const messages = {
   },
   vendorPayments: {
     title: 'Pembayaran Vendor',
+    /** One of its documents, after a count, such as "4 pembayaran dipilih". */
+    noun: 'pembayaran',
     empty: 'Belum ada Pembayaran Vendor.',
     emptyFiltered: 'Tidak ada Pembayaran Vendor yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Pembayaran Vendor`,
@@ -2143,6 +2187,8 @@ export const messages = {
   },
   customerDeposits: {
     title: 'Uang Muka Pelanggan',
+    /** One of its documents, after a count, such as "4 uang muka dipilih". */
+    noun: 'uang muka',
     empty: 'Belum ada Uang Muka Pelanggan.',
     emptyFiltered: 'Tidak ada Uang Muka Pelanggan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Uang Muka Pelanggan`,
@@ -2207,6 +2253,8 @@ export const messages = {
   },
   salesInvoices: {
     title: 'Faktur Penjualan',
+    /** One of its documents, after a count, such as "4 faktur dipilih". */
+    noun: 'faktur',
     empty: 'Belum ada Faktur Penjualan.',
     emptyFiltered: 'Tidak ada Faktur Penjualan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Faktur Penjualan`,
@@ -2327,6 +2375,8 @@ export const messages = {
   },
   openingReceivables: {
     title: 'Saldo Awal Piutang',
+    /** One of its documents, after a count, such as "4 saldo awal dipilih". */
+    noun: 'saldo awal',
     empty: 'Belum ada Saldo Awal Piutang.',
     emptyFiltered: 'Tidak ada Saldo Awal Piutang yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Saldo Awal Piutang`,
@@ -2370,6 +2420,8 @@ export const messages = {
   },
   openingPayables: {
     title: 'Saldo Awal Utang',
+    /** One of its documents, after a count, such as "4 saldo awal dipilih". */
+    noun: 'saldo awal',
     empty: 'Belum ada Saldo Awal Utang.',
     emptyFiltered: 'Tidak ada Saldo Awal Utang yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Saldo Awal Utang`,
@@ -2412,6 +2464,8 @@ export const messages = {
   },
   creditNotes: {
     title: 'Nota Kredit',
+    /** One of its documents, after a count, such as "4 nota kredit dipilih". */
+    noun: 'nota kredit',
     empty: 'Belum ada Nota Kredit.',
     emptyFiltered: 'Tidak ada Nota Kredit yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Nota Kredit`,
@@ -2482,6 +2536,8 @@ export const messages = {
   },
   customerPayments: {
     title: 'Penerimaan Pelanggan',
+    /** One of its documents, after a count, such as "4 penerimaan dipilih". */
+    noun: 'penerimaan',
     empty: 'Belum ada Penerimaan Pelanggan.',
     emptyFiltered: 'Tidak ada Penerimaan Pelanggan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Penerimaan Pelanggan`,
@@ -2572,6 +2628,8 @@ export const messages = {
   },
   customerRefunds: {
     title: 'Pengembalian Dana Pelanggan',
+    /** One of its documents, after a count, such as "4 pengembalian dipilih". */
+    noun: 'pengembalian',
     empty: 'Belum ada Pengembalian Dana Pelanggan.',
     emptyFiltered: 'Tidak ada Pengembalian Dana Pelanggan yang cocok dengan filter.',
     total: (total: number) => `${count(total)} Pengembalian Dana Pelanggan`,

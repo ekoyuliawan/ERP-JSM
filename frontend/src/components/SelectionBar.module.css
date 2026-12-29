@@ -1,0 +1,21 @@
+.bar {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ant-margin-xs);
+  min-height: var(--ant-list-bar-height);
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
+  background: var(--ant-color-primary-bg);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.bar .clear {
+  margin-inline-start: auto;
+}
+
+@media print {
+  .bar {
+    display: none;
+  }
+}
