@@ -11724,6 +11724,10 @@ components:
           description: Tanggal Faktur Pajak; diisi bersama tax_invoice_number
           type: string
           format: date
+        tax_invoice_first_date:
+          description: Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+          type: string
+          format: date
         lines:
           type: array
           items:
@@ -11898,6 +11902,10 @@ components:
           type: string
         tax_invoice_date:
           description: Tanggal Faktur Pajak; diisi bersama tax_invoice_number
+          type: string
+          format: date
+        tax_invoice_first_date:
+          description: Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
           type: string
           format: date
         description:
@@ -13522,6 +13530,14 @@ components:
           description: Tanggal Faktur Pajak dibuat di Coretax
           type: string
           format: date
+        first_date:
+          description: >-
+            Tanggal Faktur Pajak pertama (berkode status 00) yang diganti, hanya bagi Faktur Pajak
+            Pengganti (digit ke-3 dan ke-4 nomor bukan 00); menentukan Masa Pajak di Laporan PPN.
+            Wajib bila dokumen belum memuat Faktur Pajak bernomor seri sama; bila sudah, tanggal yang
+            tersimpan dipertahankan dan isian ini hanya membetulkannya saat nomor yang sama dicatat lagi
+          type: string
+          format: date
     TaxInvoice:
       description: >
         Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan
@@ -13529,11 +13545,17 @@ components:
         `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
       type: object
       additionalProperties: false
-      required: [number, date, recorded_at, recorded_by]
+      required: [number, date, first_date, recorded_at, recorded_by]
       properties:
         number:
           type: string
         date:
+          type: string
+          format: date
+        first_date:
+          description: >-
+            Tanggal Faktur Pajak pertama, penentu Masa Pajak; sama dengan date kecuali bagi Faktur
+            Pajak Pengganti
           type: string
           format: date
         recorded_at:

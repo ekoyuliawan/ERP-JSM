@@ -36,6 +36,7 @@ export const worst: Schemas['SalesInvoice'] = {
   tax_invoice: {
     number: '04002600000012345',
     date: '2026-03-12',
+    first_date: '2026-03-12',
     recorded_at: '2026-03-12T02:00:00Z',
     recorded_by: user,
   },

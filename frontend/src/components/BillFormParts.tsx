@@ -9,7 +9,9 @@ import {
   termDueDate,
 } from '../lib/billForm';
 import { fillValue } from '../lib/documentForm';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { asksFirstDate } from '../lib/taxInvoiceForm';
 import { DateField, RefSelect } from './DocumentFormFields';
 import { DuplicateBills } from './DuplicateBills';
 import { HeaderField, HeaderFields } from './HeaderFields';
@@ -23,7 +25,10 @@ import { TextField } from './TextField';
 const text = messages.apBills;
 
 /** What of a saved bill the form reads about its Vendor. */
-type SavedBill = Pick<APBill, 'vendor' | 'billed_vendor' | 'vendor_bill_number' | 'duplicates'>;
+type SavedBill = Pick<
+  APBill,
+  'vendor' | 'billed_vendor' | 'vendor_bill_number' | 'duplicates' | 'tax_invoice'
+>;
 
 /** What the form knows of the Vendor chosen: as offered, or as the Draf holds one no longer. */
 export function chosenVendor(
@@ -88,9 +93,11 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   // other changes.
   const recheckTaxInvoice = () => {
     if (form.formState.isSubmitted) {
-      void trigger(['tax_invoice_number', 'tax_invoice_date']);
+      void trigger(['tax_invoice_number', 'tax_invoice_date', 'tax_invoice_first_date']);
     }
   };
+  const taxInvoiceNumber = useWatch({ control, name: 'tax_invoice_number' }).trim();
+  const held = saved?.tax_invoice;
   const [vendorId, number] = useWatch({ control, name: ['vendor_id', 'vendor_bill_number'] });
   const duplicates =
     vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
@@ -181,6 +188,23 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           onChanged={recheckTaxInvoice}
         />
       </HeaderField>
+      {asksFirstDate(taxInvoiceNumber, held?.number ?? '') && (
+        <HeaderField>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="tax_invoice_first_date"
+            label={text.taxInvoiceFirstDateLabel}
+            extra={
+              held?.number === taxInvoiceNumber
+                ? text.taxInvoiceFirstDateKept(formatDate(held.first_date))
+                : text.taxInvoiceFirstDateHelp
+            }
+            id={`${idPrefix}-tax-invoice-first-date`}
+            required={held?.number !== taxInvoiceNumber}
+          />
+        </HeaderField>
+      )}
       {children}
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>

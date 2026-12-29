@@ -5548,6 +5548,11 @@ export interface components {
        * @description Tanggal Faktur Pajak; diisi bersama tax_invoice_number
        */
       tax_invoice_date?: string;
+      /**
+       * Format: date
+       * @description Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+       */
+      tax_invoice_first_date?: string;
       lines: components['schemas']['APBillLineInput'][];
       /** @description Baris pengurang. Error per baris memakai field `deductions.<indeks>.<field>`, indeks mulai 0 */
       deductions?: components['schemas']['APBillDeductionInput'][];
@@ -5649,6 +5654,11 @@ export interface components {
        * @description Tanggal Faktur Pajak; diisi bersama tax_invoice_number
        */
       tax_invoice_date?: string;
+      /**
+       * Format: date
+       * @description Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+       */
+      tax_invoice_first_date?: string;
       /** @description Keterangan */
       description: string;
       /** @description Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan */
@@ -6456,12 +6466,22 @@ export interface components {
        * @description Tanggal Faktur Pajak dibuat di Coretax
        */
       date: string;
+      /**
+       * Format: date
+       * @description Tanggal Faktur Pajak pertama (berkode status 00) yang diganti, hanya bagi Faktur Pajak Pengganti (digit ke-3 dan ke-4 nomor bukan 00); menentukan Masa Pajak di Laporan PPN. Wajib bila dokumen belum memuat Faktur Pajak bernomor seri sama; bila sudah, tanggal yang tersimpan dipertahankan dan isian ini hanya membetulkannya saat nomor yang sama dicatat lagi
+       */
+      first_date?: string;
     };
     /** @description Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat. */
     TaxInvoice: {
       number: string;
       /** Format: date */
       date: string;
+      /**
+       * Format: date
+       * @description Tanggal Faktur Pajak pertama, penentu Masa Pajak; sama dengan date kecuali bagi Faktur Pajak Pengganti
+       */
+      first_date: string;
       /** Format: date-time */
       recorded_at: string;
       recorded_by: components['schemas']['UserRef'];
