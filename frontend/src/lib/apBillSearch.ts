@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   type DateRange,
@@ -48,3 +48,8 @@ export const billDueDateRange: DateRange<APBillSearch> = {
   from: 'due_date_from',
   to: 'due_date_to',
 };
+
+/** The Vendor a new Tagihan Vendor is opened for, if any. */
+export const newAPBillSearchSchema = z.object({
+  vendor_id: z.uuid().optional().catch(undefined),
+});

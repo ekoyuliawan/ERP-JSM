@@ -53,7 +53,11 @@ import {
   unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
 import { contentSelector, workScrollerSelector } from './lib/pageScroller';
-import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
+import {
+  apBillSearchDefaults,
+  apBillSearchSchema,
+  newAPBillSearchSchema,
+} from './lib/apBillSearch';
 import {
   vendorWithholdingSearchDefaults,
   vendorWithholdingSearchSchema,
@@ -357,6 +361,7 @@ const apBillsRoute = createRoute({
 const newAPBillRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/purchasing/bills/new',
+  validateSearch: newAPBillSearchSchema,
   component: NewAPBillPage,
 });
 

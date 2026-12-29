@@ -564,18 +564,47 @@ export const messages = {
     codeLater: 'Kode tidak dapat diubah setelah disimpan.',
   },
   search: {
-    title: 'Cari halaman',
+    title: 'Cari',
     button: 'Buka atau cari',
-    placeholder: 'Ketik nama halaman atau “Buat …”',
+    placeholder: 'Nomor, nama, jumlah, atau halaman',
     pages: 'Halaman',
     create: 'Buat',
-    none: (query: string) => `Tidak ada halaman atau aksi yang cocok dengan “${query}”.`,
+    recent: 'Terakhir dibuka',
+    createDocument: 'Buat dokumen',
+    documents: 'Dokumen, terbaru di atas',
+    customers: 'Pelanggan',
+    vendors: 'Vendor',
+    createForCustomer: 'Buat untuk Pelanggan ini',
+    createForVendor: 'Buat untuk Vendor ini',
+    report: 'Laporan',
+    voided: 'Dibatalkan',
+    inactive: 'Nonaktif',
+    all: (count: number, label: string) => `Lihat semua ${String(count)} ${label}`,
+    openList: (label: string) => `Buka daftar ${label}`,
+    searching: 'Mencari dokumen…',
+    failed: 'Pencarian data gagal.',
+    retry: 'Coba cari lagi',
+    found: (count: number) => `${String(count)} dokumen dan nama ditemukan`,
+    none: (query: string) => `Tidak ada yang cocok dengan “${query}”.`,
+    /** Says only what this User's search looked in. */
+    searched: (documents: boolean, parties: readonly string[]) => {
+      const named = parties.join(' dan ');
+      const what = documents
+        ? ['Nomor, nama, dan jumlah dokumen', named].filter((part) => part !== '').join(' serta ')
+        : named;
+      return `${what} juga sudah dicari.`;
+    },
+    tooShort: 'Ketik sedikitnya 2 huruf untuk mencari dokumen.',
+    tryThis: 'Coba ini',
+    escape: 'Esc',
+    choose: 'pilih',
+    open: 'buka',
   },
   shortcuts: {
     listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },
     title: 'Pintasan papan ketik',
     anywhere: 'Di mana saja',
-    search: 'Cari halaman atau buat dokumen baru',
+    search: 'Cari dokumen, Pelanggan, Vendor, atau halaman',
     list: 'Buka daftar pintasan ini',
     close: 'Tutup menu, pencarian, atau dialog',
     form: {

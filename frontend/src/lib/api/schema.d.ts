@@ -655,6 +655,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/search': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
+     * @description Paling banyak 5 pihak (Pelanggan dan Vendor) dan 8 dokumen terbaru dari semua jenis, dengan nomor yang persis sama di atas, serta jumlah seluruh yang cocok per jenis. Yang dicocokkan sama dengan pencarian di daftar. Tiap jenis hanya ikut bila User boleh membacanya; yang tidak boleh dibaca tidak dihitung dan tidak disebut.
+     */
+    get: operations['search'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customers': {
     parameters: {
       query?: never;
@@ -4830,6 +4850,64 @@ export interface components {
       revenue_accounts: components['schemas']['AccountRef'][];
       /** @description Kode Pajak yang aktif, urut kode */
       tax_codes: components['schemas']['TaxCodeRef'][];
+    };
+    /**
+     * @description Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+     * @enum {string}
+     */
+    SearchKind:
+      | 'CUSTOMER'
+      | 'VENDOR'
+      | 'SALES_INVOICE'
+      | 'CUSTOMER_DEPOSIT'
+      | 'INVOICE_HANDOVER'
+      | 'CUSTOMER_PAYMENT'
+      | 'CREDIT_NOTE'
+      | 'CUSTOMER_REFUND'
+      | 'OPENING_RECEIVABLE'
+      | 'AP_BILL'
+      | 'VENDOR_DEPOSIT'
+      | 'VENDOR_PAYMENT'
+      | 'OPENING_PAYABLE'
+      | 'CASH_RECEIPT'
+      | 'CASH_DISBURSEMENT'
+      | 'CASH_TRANSFER'
+      | 'MANUAL_JOURNAL';
+    SearchParty: {
+      kind: components['schemas']['SearchKind'];
+      /** Format: uuid */
+      id: string;
+      code: string;
+      name: string;
+      is_active: boolean;
+    };
+    SearchDocument: {
+      kind: components['schemas']['SearchKind'];
+      /** Format: uuid */
+      id: string;
+      /** @description Nomor resmi, atau kode draf bila belum bernomor */
+      code: string;
+      /** @description Pihak lawan, atau deskripsi dokumen; kosong bila tidak ada satu pihak */
+      subject: string;
+      /** Format: date */
+      date: string;
+      total: components['schemas']['Decimal4'];
+      currency: components['schemas']['Currency'];
+      voided: boolean;
+    };
+    SearchCount: {
+      kind: components['schemas']['SearchKind'];
+      /**
+       * Format: int64
+       * @description Semua yang cocok dari jenis ini, juga yang tidak ikut dikirim
+       */
+      count: number;
+    };
+    SearchResults: {
+      parties: components['schemas']['SearchParty'][];
+      documents: components['schemas']['SearchDocument'][];
+      /** @description Jumlah per jenis yang punya kecocokan */
+      counts: components['schemas']['SearchCount'][];
     };
     CustomerRef: {
       /** Format: uuid */
@@ -9394,6 +9472,33 @@ export interface operations {
       403: components['responses']['PermissionDenied'];
       404: components['responses']['NotFound'];
       409: components['responses']['VersionConflict'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  search: {
+    parameters: {
+      query: {
+        /** @description Kata yang dicari, sedikitnya 2 huruf tanpa spasi di ujungnya */
+        q: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Yang cocok di antara yang boleh dibaca User */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SearchResults'];
+        };
+      };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
       422: components['responses']['ValidationFailed'];
     };
   };

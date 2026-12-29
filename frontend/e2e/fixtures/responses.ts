@@ -42,6 +42,7 @@ import {
   waiting,
 } from './documents.ts';
 import { fiscalYears } from './ownPages.ts';
+import { found } from './search.ts';
 import { handover, handoverFormOptions, handovers } from './handovers.ts';
 
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
@@ -128,6 +129,7 @@ export const homePayables: Schemas['PayablesAging'] = {
 };
 
 export const responses: Record<string, unknown> = {
+  '/api/v1/search': found,
   '/api/v1/opening-receivables': summed(openingReceivables),
   '/api/v1/opening-payables': summed(openingPayables),
   '/api/v1/customer-payments': summed(customerPayments),

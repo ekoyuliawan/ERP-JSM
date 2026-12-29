@@ -19,6 +19,9 @@ import (
 )
 
 type Service interface {
+	// FindDocuments searches, for each kind of types this module keeps, what its list searches for
+	// word: the latest limit of them and how many match, in the order of types.
+	FindDocuments(ctx context.Context, word string, types []core.DocumentType, limit int) ([]FoundDocuments, error)
 	SourceDocumentLifecycle
 
 	// Accounts returns the Chart of Accounts as a tree, ordered by code at each level: the

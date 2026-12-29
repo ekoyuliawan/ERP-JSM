@@ -16,7 +16,7 @@ import { typeDate } from '../test/date';
 import { apBill } from '../test/documents';
 import { account, bpo, idr, mitra, net14, net30, ppn12, salaries } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
-import { chooseOption } from '../test/select';
+import { chooseOption, chosenIn } from '../test/select';
 import { http, server } from '../test/server';
 
 const text = messages.apBills;
@@ -786,6 +786,32 @@ describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
 
     expect(await screen.findByText(/DRAFT-0010/)).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /DRAFT-0010/ })).not.toBeInTheDocument();
+  });
+});
+
+describe('Form Tagihan Vendor yang dibuka untuk satu Vendor', () => {
+  const openFor = async (vendorId: string) => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/new?vendor_id=${vendorId}`);
+    await screen.findByRole('button', { name: shared.save });
+    return user;
+  };
+
+  it('sudah berisi Vendor dan Jatuh tempo menurut Terminnya, yang tetap mengikuti', async () => {
+    const user = await openFor(mitra.id);
+
+    expect(chosenIn(text.vendorLabel)).toHaveTextContent(mitra.name);
+    expect(dateInput(text.dueDateLabel)).not.toHaveValue('');
+    await typeDate(user, dateInput(text.billDateLabel), '20/3/2026');
+    expect(dateInput(text.dueDateLabel)).toHaveValue('19 Apr 2026');
+  });
+
+  it('mengabaikan Vendor yang tidak ditawarkan form', async () => {
+    await openFor('0190f1d2-0000-7000-8000-00000000dead');
+
+    expect(chosenIn(text.vendorLabel)).not.toHaveTextContent(messages.unknownChoice);
+    expect(dateInput(text.dueDateLabel)).toHaveValue('');
   });
 });
 
