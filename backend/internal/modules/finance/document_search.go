@@ -1,11 +1,14 @@
 package finance
 
 import (
+	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -111,4 +114,65 @@ func Search(word string) (pattern *string, amount decimal.NullDecimal) {
 		}
 	}
 	return &like, amount
+}
+
+// FoundDocument is one document a search finds, whichever module keeps it.
+type FoundDocument struct {
+	Type core.DocumentType
+	ID   uuid.UUID
+	// Code is its number, or its draft code while it has none.
+	Code string
+	// Subject is the party it is with, or what it says it is; empty when it has no one party.
+	Subject  string
+	Date     time.Time
+	Total    decimal.Decimal
+	Currency Currency
+	Voided   bool
+}
+
+// FoundDocuments is what a search finds of one kind: the latest of them, and how many match.
+type FoundDocuments struct {
+	Type  core.DocumentType
+	Count int64
+	Items []FoundDocument
+}
+
+// FoundIn is what the first page of a kind's searched list found, its rows described by found.
+func FoundIn[Item any](docType core.DocumentType, total int64, items []Item, found func(Item) FoundDocument) FoundDocuments {
+	out := FoundDocuments{Type: docType, Count: total, Items: make([]FoundDocument, len(items))}
+	for i, item := range items {
+		out.Items[i] = found(item)
+		out.Items[i].Type = docType
+	}
+	return out
+}
+
+// DocumentFinder searches the list of one kind of document.
+type DocumentFinder func(ctx context.Context, word string, page core.Page) (FoundDocuments, error)
+
+// FindAmong searches, in the order of types, each kind that finders has; the rest belong elsewhere.
+func FindAmong(
+	ctx context.Context, finders map[core.DocumentType]DocumentFinder, word string, types []core.DocumentType, limit int,
+) ([]FoundDocuments, error) {
+	var found []FoundDocuments
+	for _, docType := range types {
+		find, ok := finders[docType]
+		if !ok {
+			continue
+		}
+		documents, err := find(ctx, word, core.Page{Number: 1, Size: limit})
+		if err != nil {
+			return nil, fmt.Errorf("find %s: %w", docType, err)
+		}
+		found = append(found, documents)
+	}
+	return found, nil
+}
+
+// NumberOr is the number of a document, or its draft code while it has none.
+func NumberOr(number *string, draftCode string) string {
+	if number != nil {
+		return *number
+	}
+	return draftCode
 }

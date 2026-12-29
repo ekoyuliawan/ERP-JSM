@@ -13,6 +13,9 @@ import (
 )
 
 type Service interface {
+	// FindDocuments searches, for each kind of types this module keeps, what its list searches for
+	// word: the latest limit of them and how many match, in the order of types.
+	FindDocuments(ctx context.Context, word string, types []core.DocumentType, limit int) ([]finance.FoundDocuments, error)
 	// Customers lists the Customers matching filter, ordered by code, one page at a time.
 	Customers(ctx context.Context, filter CustomerFilter, page core.Page) (CustomerPage, error)
 	// Customer reads one Customer; ErrCustomerNotFound when there is none.

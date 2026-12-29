@@ -29,6 +29,7 @@ import { useMe } from '../hooks/useAuth';
 import { useChangeInvoiceHandover, useInvoiceHandover } from '../hooks/useInvoiceHandovers';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { InvoiceHandover, InvoiceHandoverInvoice, Me } from '../lib/api/client';
@@ -108,6 +109,7 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
   const [done, setDone] = useState<string>();
   const { notice, forget } = useArrivalNotice();
   usePageSubject(text.detailTitle(handover.number));
+  useRememberOpened(handover.id, handover.number);
   const minorUnit = handover.currency.minor_unit;
   const cancelled = handover.status === 'CANCELLED';
   const money = (amount: string) => formatAmount(amount, minorUnit);

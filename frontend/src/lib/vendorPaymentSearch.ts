@@ -40,6 +40,7 @@ export const vendorPaymentSearchDefaults: VendorPaymentSearch = {
 export const newVendorPaymentSearchSchema = z.object({
   ap_bill_id: z.uuid().optional().catch(undefined),
   vendor_deposit_id: z.uuid().optional().catch(undefined),
+  vendor_id: z.uuid().optional().catch(undefined),
 });
 
 export const vendorPaymentDateRange: DateRange<VendorPaymentSearch> = {

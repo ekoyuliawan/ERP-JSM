@@ -14,6 +14,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { openedFor } from '../components/openedFor';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import type { LineColumn } from '../components/LineGrid';
 import { LineTaxFields } from '../components/LineTaxFields';
@@ -41,6 +42,7 @@ import {
   restoreTax,
   restoreTaxes,
   taxRulesOf,
+  termDueDate,
   withTypedTaxes,
   taxControl,
 } from '../lib/billForm';
@@ -60,6 +62,7 @@ import { apBills } from '../lib/sourceDocuments';
 const text = messages.apBills;
 const { inLine } = messages.documentForm;
 const editRoute = getRouteApi('/shell/purchasing/bills/$apBillId/edit');
+const newRoute = getRouteApi('/shell/purchasing/bills/new');
 
 type PartProps = DocumentPartProps<APBill, APBillFormOptions, APBillValues>;
 
@@ -401,7 +404,24 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
 };
 
 export function NewAPBillPage() {
-  return <DocumentFormPage form={apBillForm} />;
+  const { vendor_id } = newRoute.useSearch();
+  return (
+    <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={vendor_id ?? ''}
+      form={
+        vendor_id === undefined
+          ? apBillForm
+          : openedFor(apBillForm, (options, empty) => {
+              const vendor = options.vendors.find(({ id }) => id === vendor_id);
+              // As choosing the Vendor by hand does: the Jatuh tempo follows their Termin.
+              return vendor === undefined
+                ? {}
+                : { vendor_id, due_date: termDueDate(vendor, empty.bill_date ?? '') ?? '' };
+            })
+      }
+    />
+  );
 }
 
 export function EditAPBillPage() {

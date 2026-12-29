@@ -7,6 +7,7 @@ import { useMe } from '../hooks/useAuth';
 import { useFocusOnArrival } from '../hooks/useFocusOnArrival';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useSaveOutcome } from '../hooks/useSaveOutcome';
 import { useScrollToWhenShown } from '../hooks/useScrollToWhenShown';
 import {
@@ -203,6 +204,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const minorUnit = current.currency.minor_unit;
   const code = current.number ?? current.draft_code;
   usePageSubject(text.detailTitle(code));
+  useRememberOpened(current.id, code);
 
   // What each status change says once it is through, and why it was refused or failed.
   const transitions = [

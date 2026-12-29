@@ -1257,6 +1257,69 @@ func (e ReportLineGroup) Valid() bool {
 	}
 }
 
+// Defines values for SearchKind.
+const (
+	SearchKindAPBill            SearchKind = "AP_BILL"
+	SearchKindCashDisbursement  SearchKind = "CASH_DISBURSEMENT"
+	SearchKindCashReceipt       SearchKind = "CASH_RECEIPT"
+	SearchKindCashTransfer      SearchKind = "CASH_TRANSFER"
+	SearchKindCreditNote        SearchKind = "CREDIT_NOTE"
+	SearchKindCustomer          SearchKind = "CUSTOMER"
+	SearchKindCustomerDeposit   SearchKind = "CUSTOMER_DEPOSIT"
+	SearchKindCustomerPayment   SearchKind = "CUSTOMER_PAYMENT"
+	SearchKindCustomerRefund    SearchKind = "CUSTOMER_REFUND"
+	SearchKindInvoiceHandover   SearchKind = "INVOICE_HANDOVER"
+	SearchKindManualJournal     SearchKind = "MANUAL_JOURNAL"
+	SearchKindOpeningPayable    SearchKind = "OPENING_PAYABLE"
+	SearchKindOpeningReceivable SearchKind = "OPENING_RECEIVABLE"
+	SearchKindSalesInvoice      SearchKind = "SALES_INVOICE"
+	SearchKindVendor            SearchKind = "VENDOR"
+	SearchKindVendorDeposit     SearchKind = "VENDOR_DEPOSIT"
+	SearchKindVendorPayment     SearchKind = "VENDOR_PAYMENT"
+)
+
+// Valid indicates whether the value is a known member of the SearchKind enum.
+func (e SearchKind) Valid() bool {
+	switch e {
+	case SearchKindAPBill:
+		return true
+	case SearchKindCashDisbursement:
+		return true
+	case SearchKindCashReceipt:
+		return true
+	case SearchKindCashTransfer:
+		return true
+	case SearchKindCreditNote:
+		return true
+	case SearchKindCustomer:
+		return true
+	case SearchKindCustomerDeposit:
+		return true
+	case SearchKindCustomerPayment:
+		return true
+	case SearchKindCustomerRefund:
+		return true
+	case SearchKindInvoiceHandover:
+		return true
+	case SearchKindManualJournal:
+		return true
+	case SearchKindOpeningPayable:
+		return true
+	case SearchKindOpeningReceivable:
+		return true
+	case SearchKindSalesInvoice:
+		return true
+	case SearchKindVendor:
+		return true
+	case SearchKindVendorDeposit:
+		return true
+	case SearchKindVendorPayment:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SettlementStatus.
 const (
 	SettlementStatusPaid    SettlementStatus = "PAID"
@@ -5299,6 +5362,59 @@ type SalesInvoiceVoidRequest struct {
 	VoidDate openapi_types.Date `json:"void_date"`
 }
 
+// SearchCount defines model for SearchCount.
+type SearchCount struct {
+	// Count Semua yang cocok dari jenis ini, juga yang tidak ikut dikirim
+	Count int64 `json:"count"`
+
+	// Kind Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+	Kind SearchKind `json:"kind"`
+}
+
+// SearchDocument defines model for SearchDocument.
+type SearchDocument struct {
+	// Code Nomor resmi, atau kode draf bila belum bernomor
+	Code     string             `json:"code"`
+	Currency Currency           `json:"currency"`
+	Date     openapi_types.Date `json:"date"`
+	Id       openapi_types.UUID `json:"id"`
+
+	// Kind Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+	Kind SearchKind `json:"kind"`
+
+	// Subject Pihak lawan, atau deskripsi dokumen; kosong bila tidak ada satu pihak
+	Subject string `json:"subject"`
+
+	// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	Total  Decimal4 `json:"total"`
+	Voided bool     `json:"voided"`
+}
+
+// SearchKind Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+type SearchKind string
+
+// SearchParty defines model for SearchParty.
+type SearchParty struct {
+	Code     string             `json:"code"`
+	Id       openapi_types.UUID `json:"id"`
+	IsActive bool               `json:"is_active"`
+
+	// Kind Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+	Kind SearchKind `json:"kind"`
+	Name string     `json:"name"`
+}
+
+// SearchResults defines model for SearchResults.
+type SearchResults struct {
+	// Counts Jumlah per jenis yang punya kecocokan
+	Counts    []SearchCount    `json:"counts"`
+	Documents []SearchDocument `json:"documents"`
+	Parties   []SearchParty    `json:"parties"`
+}
+
 // Settlement Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya
 type Settlement struct {
 	// CreditNotes Nota Kredit yang membatalkannya, menurut urutan posting; kosong untuk faktur lama Saldo Awal Piutang
@@ -7754,6 +7870,12 @@ type DeleteSalesInvoiceParams struct {
 	Version int `form:"version" json:"version"`
 }
 
+// SearchParams defines parameters for Search.
+type SearchParams struct {
+	// Q Kata yang dicari, sedikitnya 2 huruf tanpa spasi di ujungnya
+	Q string `form:"q" json:"q"`
+}
+
 // ListTaxCodesParams defines parameters for ListTaxCodes.
 type ListTaxCodesParams struct {
 	// Page Nomor halaman, mulai dari 1 (default 1). Konvensi semua daftar berhalaman, bersama `page_size`; respons berbentuk `{ items, total }`.
@@ -8961,6 +9083,9 @@ type ServerInterface interface {
 	// VoidSalesInvoice Mem-void Faktur Penjualan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/void)
 	VoidSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
+	// Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
+	// (GET /api/v1/search)
+	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
 	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(w http.ResponseWriter, r *http.Request, params ListTaxCodesParams)
@@ -10382,6 +10507,12 @@ func (_ Unimplemented) RecordSalesInvoiceTaxInvoice(w http.ResponseWriter, r *ht
 // VoidSalesInvoice Mem-void Faktur Penjualan POSTED dengan Jurnal Pembalik
 // (POST /api/v1/sales-invoices/{salesInvoiceId}/void)
 func (_ Unimplemented) VoidSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
+// (GET /api/v1/search)
+func (_ Unimplemented) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -18089,6 +18220,39 @@ func (siw *ServerInterfaceWrapper) VoidSalesInvoice(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// Search operation middleware
+func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchParams
+
+	// ------------- Required query parameter "q" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "q", r.URL.Query(), &params.Q, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "q"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "q", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.Search(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTaxCodes operation middleware
 func (siw *ServerInterfaceWrapper) ListTaxCodes(w http.ResponseWriter, r *http.Request) {
 
@@ -19923,6 +20087,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/bank-reconciliations/{bankReconciliationId}/reopen", wrapper.ReopenBankReconciliation)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/search", wrapper.Search)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customers", wrapper.ListCustomers)
@@ -40667,6 +40834,92 @@ func (response VoidSalesInvoice422ApplicationProblemPlusJSONResponse) VisitVoidS
 	return err
 }
 
+type SearchRequestObject struct {
+	Params SearchParams
+}
+
+type SearchResponseObject interface {
+	VisitSearchResponse(w http.ResponseWriter) error
+}
+
+type Search200JSONResponse SearchResults
+
+func (response Search200JSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response Search400ApplicationProblemPlusJSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response Search401ApplicationProblemPlusJSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response Search403ApplicationProblemPlusJSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Search422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response Search422ApplicationProblemPlusJSONResponse) VisitSearchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTaxCodesRequestObject struct {
 	Params ListTaxCodesParams
 }
@@ -45495,6 +45748,9 @@ type StrictServerInterface interface {
 	// VoidSalesInvoice Mem-void Faktur Penjualan POSTED dengan Jurnal Pembalik
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/void)
 	VoidSalesInvoice(ctx context.Context, request VoidSalesInvoiceRequestObject) (VoidSalesInvoiceResponseObject, error)
+	// Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
+	// (GET /api/v1/search)
+	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
 	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(ctx context.Context, request ListTaxCodesRequestObject) (ListTaxCodesResponseObject, error)
@@ -51846,6 +52102,32 @@ func (sh *strictHandler) VoidSalesInvoice(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VoidSalesInvoiceResponseObject); ok {
 		if err := validResponse.VisitVoidSalesInvoiceResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// Search operation middleware
+func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	var request SearchRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.Search(ctx, request.(SearchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "Search")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SearchResponseObject); ok {
+		if err := validResponse.VisitSearchResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

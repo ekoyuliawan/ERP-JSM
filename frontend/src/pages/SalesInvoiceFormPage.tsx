@@ -13,6 +13,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
+import { openedFor } from '../components/openedFor';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
@@ -407,9 +408,19 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
 }
 
 export function NewSalesInvoicePage() {
-  const { copy_of } = newRoute.useSearch();
+  const { copy_of, customer_id } = newRoute.useSearch();
   return copy_of === undefined ? (
-    <DocumentFormPage form={salesInvoiceForm} />
+    <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={customer_id ?? ''}
+      form={
+        customer_id === undefined
+          ? salesInvoiceForm
+          : openedFor(salesInvoiceForm, (options) =>
+              options.customers.some(({ id }) => id === customer_id) ? { customer_id } : {},
+            )
+      }
+    />
   ) : (
     // DocumentFormPage asks the same, but only after NewSalesInvoiceCopy has read the invoice.
     <RequirePermission permission={documentPermission(salesInvoices, 'create')}>
