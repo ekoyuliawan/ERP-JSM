@@ -24,7 +24,7 @@ function named(label: string, line: number | undefined) {
   return line === undefined ? label : inLine(label, line);
 }
 
-interface TaxFieldProps {
+interface TaxInputProps {
   control: Control<TaxFormValues>;
   name: FieldPath<TaxFormValues> & (TaxName | `lines.${number}.${TaxName}`);
   /** What the User typed, while it still holds (heldTax); null shows the computation. */
@@ -38,16 +38,10 @@ interface TaxFieldProps {
   /** What the Kode Pajak gives the line, which the field holds until the User types another. */
   computed: string;
   minorUnit: number;
-  restoreLabel: string;
-  differs: (computed: string) => string;
-  onRestore: () => void;
 }
 
-/**
- * One tax of a line, worked out until the User makes it something else. A figure that differs from
- * the computation says what that is, and can be put back to it; nothing is refused for it.
- */
-function TaxField({
+/** One tax of a line, worked out until the User makes it something else. */
+function TaxInput({
   control,
   name,
   held,
@@ -57,14 +51,9 @@ function TaxField({
   label,
   computed,
   minorUnit,
-  restoreLabel,
-  differs,
-  onRestore,
-}: TaxFieldProps) {
+}: TaxInputProps) {
   const { token } = theme.useToken();
   const format = (amount: string) => formatAmount(amount, minorUnit);
-  const typed = typedTax(held);
-  const isChanged = typed !== null && compareAmounts(typed, computed) !== 0;
   return (
     <Flex align="start" gap={token.marginXS}>
       <Typography.Text type="secondary" style={{ lineHeight: `${String(token.controlHeight)}px` }}>
@@ -105,11 +94,44 @@ function TaxField({
           />
         )}
       </FormField>
-      <div style={{ lineHeight: `${String(token.controlHeight)}px` }}>
-        <SettledWarning type="warning" message={isChanged ? differs(format(computed)) : null} />
-      </div>
+    </Flex>
+  );
+}
+
+interface TaxDifferenceProps {
+  held: string | null;
+  computed: string;
+  line: number | undefined;
+  minorUnit: number;
+  restoreLabel: string;
+  differs: (computed: string) => string;
+  onRestore: () => void;
+}
+
+/**
+ * Under a tax that differs from the computation: what that is, and the way back to it. Nothing is
+ * refused for it.
+ */
+function TaxDifference({
+  held,
+  computed,
+  line,
+  minorUnit,
+  restoreLabel,
+  differs,
+  onRestore,
+}: TaxDifferenceProps) {
+  const typed = typedTax(held);
+  const isChanged = typed !== null && compareAmounts(typed, computed) !== 0;
+  const { token } = theme.useToken();
+  return (
+    <Flex align="center" gap={token.marginXS}>
+      <SettledWarning
+        type="warning"
+        message={isChanged ? differs(formatAmount(computed, minorUnit)) : null}
+      />
       {isChanged && (
-        <Button type="link" aria-label={named(restoreLabel, line)} onClick={onRestore}>
+        <Button type="link" size="small" aria-label={named(restoreLabel, line)} onClick={onRestore}>
           {restoreLabel}
         </Button>
       )}
@@ -159,21 +181,69 @@ export function LineTaxFields({
   };
   const withheld =
     computed !== null && bears.pph23 ? (typedTax(held.pph23) ?? computed.pph23) : '0';
+  const showsPpn = computed !== null && bears.ppn;
+  const showsPph23 = computed !== null && bears.pph23;
+  // What is typed stands on the first row, what differs from the computation under it.
   return (
-    <Flex align="start" gap={token.marginLG} wrap>
-      {computed !== null && bears.ppn && (
-        <>
-          <TaxField
+    <Flex vertical align="start" gap={token.marginXXS}>
+      <Flex align="start" gap={token.marginLG} wrap>
+        {showsPpn && (
+          <>
+            <TaxInput
+              control={control}
+              name={taxPath(index, 'ppn_amount')}
+              held={held.ppn}
+              onType={() => {
+                onType('ppn_amount');
+              }}
+              idPrefix={idPrefix}
+              line={line}
+              label={text.ppnLabel}
+              computed={computed.ppn}
+              minorUnit={minorUnit}
+            />
+            <Controller
+              control={control}
+              name={taxPath(index, 'ppn_creditable')}
+              render={({ field }) => (
+                <Checkbox
+                  ref={field.ref}
+                  checked={field.value}
+                  style={{ lineHeight: `${String(token.controlHeight)}px` }}
+                  aria-label={named(text.ppnCreditableLabel, line)}
+                  onChange={(event) => {
+                    field.onChange(event.target.checked);
+                  }}
+                >
+                  {text.ppnCreditableLabel}
+                </Checkbox>
+              )}
+            />
+          </>
+        )}
+        {showsPph23 && (
+          <TaxInput
             control={control}
-            name={taxPath(index, 'ppn_amount')}
-            held={held.ppn}
+            name={taxPath(index, 'pph23_amount')}
+            held={held.pph23}
             onType={() => {
-              onType('ppn_amount');
+              onType('pph23_amount');
             }}
             idPrefix={idPrefix}
             line={line}
-            label={text.ppnLabel}
+            label={text.pph23Label}
+            computed={computed.pph23}
+            minorUnit={minorUnit}
+          />
+        )}
+      </Flex>
+      {/* Wrapped close, or the second difference would fall under the foot of the lane. */}
+      <Flex align="center" gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`} wrap>
+        {showsPpn && (
+          <TaxDifference
+            held={held.ppn}
             computed={computed.ppn}
+            line={line}
             minorUnit={minorUnit}
             restoreLabel={text.restorePpn}
             differs={text.ppnDiffers}
@@ -181,49 +251,25 @@ export function LineTaxFields({
               onRestore('ppn_amount');
             }}
           />
-          <Controller
-            control={control}
-            name={taxPath(index, 'ppn_creditable')}
-            render={({ field }) => (
-              <Checkbox
-                ref={field.ref}
-                checked={field.value}
-                style={{ lineHeight: `${String(token.controlHeight)}px` }}
-                aria-label={named(text.ppnCreditableLabel, line)}
-                onChange={(event) => {
-                  field.onChange(event.target.checked);
-                }}
-              >
-                {text.ppnCreditableLabel}
-              </Checkbox>
-            )}
+        )}
+        {showsPph23 && (
+          <TaxDifference
+            held={held.pph23}
+            computed={computed.pph23}
+            line={line}
+            minorUnit={minorUnit}
+            restoreLabel={text.restorePph23}
+            differs={text.pph23Differs}
+            onRestore={() => {
+              onRestore('pph23_amount');
+            }}
           />
-        </>
-      )}
-      {computed !== null && bears.pph23 && (
-        <TaxField
-          control={control}
-          name={taxPath(index, 'pph23_amount')}
-          held={held.pph23}
-          onType={() => {
-            onType('pph23_amount');
-          }}
-          idPrefix={idPrefix}
-          line={line}
-          label={text.pph23Label}
-          computed={computed.pph23}
-          minorUnit={minorUnit}
-          restoreLabel={text.restorePph23}
-          differs={text.pph23Differs}
-          onRestore={() => {
-            onRestore('pph23_amount');
-          }}
+        )}
+        <SettledWarning
+          type="warning"
+          message={isIndividual && compareAmounts(withheld, '0') > 0 ? text.pph23Individual : null}
         />
-      )}
-      <SettledWarning
-        type="warning"
-        message={isIndividual && compareAmounts(withheld, '0') > 0 ? text.pph23Individual : null}
-      />
+      </Flex>
     </Flex>
   );
 }

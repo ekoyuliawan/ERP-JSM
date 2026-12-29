@@ -1,0 +1,22 @@
+.lane {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ant-margin-lg);
+  text-align: start;
+}
+
+.lane > :last-child {
+  min-width: 0;
+}
+
+/* The name of the line stands level with the text of the isian after it. */
+.lane > :global(.ant-typography) {
+  flex: none;
+  line-height: var(--ant-control-height);
+}
+
+.mark {
+  flex: none;
+  padding-inline-end: var(--ant-padding-xxs);
+  color: var(--ant-color-warning);
+}

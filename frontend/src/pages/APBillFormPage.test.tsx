@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -100,6 +100,10 @@ function figure(label: string): string | null {
 }
 
 const dateInput = (label: string) => screen.getByLabelText(label);
+const bar = () => screen.getByRole('group', { name: shared.barLabel });
+const inBar = (label: string) => within(bar()).queryByLabelText(label);
+const linesTable = () => screen.getByRole('table', { name: shared.linesTitle });
+const taxLane = (line: number) => screen.getByRole('group', { name: text.taxLane(line) });
 
 async function retype(user: User, input: HTMLElement, value: string) {
   await user.clear(input);
@@ -156,7 +160,7 @@ describe('Form Tagihan Vendor', () => {
     await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV/2026/031');
     await fillLine(user, '10000000', ppn12);
     expect(figure(text.totalLabel)).toBe('11.100.000,00');
-    expect(figure(text.totalPph23Label)).toBe('200.000,00');
+    expect(figure(text.totalPph23Label)).toBe('-200.000,00');
     expect(figure(text.netPayableLabel)).toBe('10.900.000,00');
 
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -187,13 +191,13 @@ describe('Form Tagihan Vendor', () => {
     const user = await openNew();
     await chooseVendor(user, mitra);
     await fillLine(user, '1000000', ppn12);
-    expect(figure(text.totalPph23Label)).toBe('20.000,00');
+    expect(figure(text.totalPph23Label)).toBe('-20.000,00');
 
     await chooseVendor(user, person);
 
     expect(screen.getByText(text.notPkpHelp, { exact: false })).toBeInTheDocument();
     expect(await screen.findByText(text.notPkpTax)).toBeInTheDocument();
-    expect(figure(text.totalPph23Label)).toBe('40.000,00');
+    expect(figure(text.totalPph23Label)).toBe('-40.000,00');
 
     await chooseOption(
       user,
@@ -258,10 +262,10 @@ describe('Form Tagihan Vendor', () => {
     const user = userEvent.setup();
     renderApp(`/purchasing/bills/${draft.id}/edit`);
 
-    expect(await screen.findByText(text.duplicateTitle)).toBeInTheDocument();
+    expect(await screen.findByText(text.duplicateUnderField)).toBeInTheDocument();
     // Another Vendor's bills of that number are not these.
     await chooseVendor(user, person);
-    expect(screen.queryByText(text.duplicateTitle)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.duplicateUnderField)).not.toBeInTheDocument();
     await chooseVendor(user, mitra);
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -388,7 +392,7 @@ describe('Form Tagihan Vendor', () => {
     await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
     await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV-1');
     await fillLine(user, '1000000', ppn12);
-    expect(screen.queryByRole('table', { name: text.deductionsTitle })).not.toBeInTheDocument();
+    expect(screen.queryByRole('rowgroup', { name: text.deductionsTitle })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: text.addDeduction }));
     expect(
@@ -403,7 +407,7 @@ describe('Form Tagihan Vendor', () => {
     await user.type(field(text.deductionDescriptionLabel), 'PPh 4 ayat (2)');
     await user.type(field(text.deductionAmountLabel), '100000');
 
-    expect(screen.getByLabelText('PPh 4 ayat (2)')).toHaveTextContent('100.000,00');
+    expect(figure(text.totalDeductionsLabel)).toBe('-100.000,00');
     expect(figure(text.netPayableLabel)).toBe('990.000,00');
     await user.click(screen.getByRole('button', { name: text.removeDeduction(1) }));
     expect(figure(text.netPayableLabel)).toBe('1.090.000,00');
@@ -455,7 +459,7 @@ describe('Form Tagihan Vendor', () => {
     expect(field(text.ppnLabel)).toHaveValue('110.001,00');
     await retype(user, field(text.unitPriceLabel), '2000000');
     expect(field(text.ppnLabel)).toHaveValue('220.000,00');
-    expect(figure(text.totalPpnLabel)).toBe('220.000,00');
+    expect(figure(text.ppnLabel)).toBe('220.000,00');
   });
 
   it('memperlakukan isian pajak sebagai bagian barisnya dari keyboard, juga saat ada Baris pengurang', async () => {
@@ -621,10 +625,169 @@ const unpaid: OpenVendorDeposit = {
 const serveDeposits = (items: OpenVendorDeposit[]) =>
   http.get('/api/v1/ap-bills/open-deposits', ({ response }) => response(200).json({ items }));
 
+const openDeposits = async (user: User, available: string) =>
+  user.click(await screen.findByRole('button', { name: text.openDeposits(available) }));
 const deductBox = (number: string) =>
   screen.getByRole('checkbox', { name: text.deductDeposit(number) });
 const deductedAmount = () =>
   screen.getByRole('textbox', { name: text.depositAmountOf(deposit.number) });
+
+describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
+  it('menaruh pajak tiap baris di jalur bernama barisnya, dan menandai sel Kode Pajak yang pajaknya diubah', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '10000000', ppn12);
+
+    expect(
+      within(taxLane(1)).getByRole('textbox', { name: shared.inLine(text.ppnLabel, 1) }),
+    ).toHaveValue('1.100.000,00');
+    expect(screen.queryByRole('img', { name: text.ppnDiffersOnLine(1) })).not.toBeInTheDocument();
+    expect(within(bar()).queryByText(text.ppnDiffersOnLine(1))).not.toBeInTheDocument();
+
+    await retype(user, field(text.ppnLabel), '1100001');
+
+    expect(await screen.findByRole('img', { name: text.ppnDiffersOnLine(1) })).toBeInTheDocument();
+    expect(within(bar()).getByText(text.ppnDiffersOnLine(1))).toBeInTheDocument();
+
+    await retype(user, field(text.pph23Label), '1');
+    expect(within(bar()).getByText(text.pph23DiffersOnLine(1))).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.inLine(text.restorePpn, 1) }));
+    expect(screen.queryByRole('img', { name: text.ppnDiffersOnLine(1) })).not.toBeInTheDocument();
+  });
+
+  it('menyebut jumlah baris yang pajaknya berbeda bila lebih dari satu', async () => {
+    const [line] = apBill.draft().lines;
+    if (line === undefined) {
+      throw new Error('the fixture has a line');
+    }
+    const changed = { ...line, ppn_amount: '1100001', ppn_overridden: true };
+    const draft = apBill.draft({ lines: [changed, { ...changed, line_no: 2 }] });
+    server.use(signedInAs(admin), serveOptions, serveBill(draft));
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(await within(bar()).findByText(text.ppnDiffersOnLines(2))).toBeInTheDocument();
+  });
+
+  it('menaruh Baris pengurang di kisi yang sama, di bawah judulnya, dengan panah dan Alt Delete sendiri', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await fillLine(user, '1000000', ppn12);
+
+    await user.click(screen.getByRole('button', { name: text.addDeduction }));
+    await user.click(screen.getByRole('button', { name: text.addDeduction }));
+
+    const rows = within(linesTable()).getByRole('rowgroup', { name: text.deductionsTitle });
+    expect(within(rows).getAllByRole('button', { name: /Hapus baris pengurang/ })).toHaveLength(2);
+    const amount = (no: number) =>
+      screen.getByRole('textbox', { name: shared.inLine(text.deductionAmountLabel, no) });
+
+    await user.click(amount(2));
+    await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
+    expect(amount(1)).toHaveFocus();
+    await user.keyboard('{Alt>}{Delete}{/Alt}');
+    expect(screen.getByText(text.deductionRemoved(1))).toBeInTheDocument();
+    expect(within(rows).getAllByRole('button', { name: /Hapus baris pengurang/ })).toHaveLength(1);
+  });
+
+  it('menampilkan di bilah hanya angka yang dipakai, dengan yang mengurangi bertanda minus', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+
+    expect(inBar(text.subtotalLabel)).toBeInTheDocument();
+    expect(inBar(text.totalLabel)).toBeInTheDocument();
+    expect(inBar(text.netPayableLabel)).toBeInTheDocument();
+    for (const unused of [
+      text.ppnLabel,
+      text.totalPph23Label,
+      text.totalDeductionsLabel,
+      text.totalDepositLabel,
+    ]) {
+      expect(inBar(unused)).not.toBeInTheDocument();
+    }
+
+    await fillLine(user, '1000000', ppn12);
+    await user.click(screen.getByRole('button', { name: text.addDeduction }));
+    await user.type(field(text.deductionAmountLabel), '100000');
+
+    expect(figure(text.ppnLabel)).toBe('110.000,00');
+    expect(figure(text.totalPph23Label)).toBe('-20.000,00');
+    expect(figure(text.totalDeductionsLabel)).toBe('-100.000,00');
+    expect(inBar(text.totalDppLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.previewHelp)).not.toBeInTheDocument();
+  });
+
+  it('menaruh penolakan nomor tagihan di isiannya, dengan tautan ke tagihan yang memakainya', async () => {
+    const holder = {
+      id: '0190f1d2-0000-7000-8000-00000000b009',
+      draft_code: 'DRAFT-0009',
+      number: 'TV/2026/03/0001',
+      status: 'POSTED' as const,
+      kind: 'AP_BILL' as const,
+    };
+    const draft = apBill.draft({ duplicates: [holder] });
+    const taken = 'No. tagihan Vendor INV/1 sudah dipakai TV/2026/03/0001';
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveBill(draft),
+      http.put('/api/v1/ap-bills/{apBillId}', ({ response }) =>
+        response(422).json(
+          {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'vendor_bill_number', message: taken }],
+          },
+          { headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+    await user.click(await screen.findByRole('button', { name: shared.save }));
+
+    const number = screen.getByRole('textbox', { name: text.billNumberLabel });
+    await waitFor(() => {
+      expect(number).toHaveFocus();
+    });
+    expect(number).toHaveAccessibleDescription(taken);
+    expect(screen.getByRole('link', { name: /TV\/2026\/03\/0001/ })).toHaveAttribute(
+      'href',
+      `/purchasing/bills/${holder.id}`,
+    );
+  });
+
+  it('menyebut tagihan bernomor sama tanpa tautan bila User tidak boleh membacanya', async () => {
+    const draft = apBill.draft({
+      duplicates: [
+        {
+          id: '0190f1d2-0000-7000-8000-00000000b00a',
+          draft_code: 'DRAFT-0010',
+          status: 'DRAFT',
+          kind: 'VENDOR_DEPOSIT',
+        },
+      ],
+    });
+    server.use(
+      signedInAs({
+        ...admin,
+        permissions: admin.permissions.filter((each) => each !== 'vendor_deposit.read'),
+      }),
+      serveOptions,
+      serveBill(draft),
+    );
+    renderApp(`/purchasing/bills/${draft.id}/edit`);
+
+    expect(await screen.findByText(/DRAFT-0010/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /DRAFT-0010/ })).not.toBeInTheDocument();
+  });
+});
 
 describe('Potong uang muka di Form Tagihan Vendor', () => {
   it('memilih uang muka Vendor, mengubah nilainya, meringkasnya, dan mengirimnya', async () => {
@@ -645,7 +808,10 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     await fillLine(user, '100000000', ppn12);
     await user.type(screen.getByRole('textbox', { name: text.billNumberLabel }), 'INV/2026/031');
 
-    // The Vendor's deposits show with what is left, and a warning while none is deducted.
+    // Said in the bar while none is deducted; the section opens with what can be deducted.
+    expect(await within(bar()).findByText(text.depositsUndeductedShort)).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: text.depositsTitle })).not.toBeInTheDocument();
+    await openDeposits(user, '30.000.000,00');
     await screen.findByRole('group', { name: text.depositsTitle });
     expect(screen.getByText(text.depositsUndeducted)).toBeInTheDocument();
     expect(deductBox(unpaid.number)).toBeDisabled();
@@ -658,10 +824,10 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     expect(figure(text.netPayableLabel)).toContain('76.300.000,00');
 
     await retype(user, deductedAmount(), '10000000');
-    expect(figure(text.totalDepositLabel)).toContain('10.000.000,00');
-    expect(figure(text.totalDepositPpnLabel)).toContain('1.100.000,00');
+    expect(figure(text.totalDepositLabel)).toBe('-10.000.000,00');
+    expect(figure(text.totalDepositPpnLabel)).toBe('-1.100.000,00');
     // The bill's 2.000.000 less the 200.000 the deposit already withheld.
-    expect(figure(text.totalPph23Label)).toContain('1.800.000,00');
+    expect(figure(text.totalPph23Label)).toBe('-1.800.000,00');
     expect(figure(text.netPayableLabel)).toContain('98.100.000,00');
 
     await user.click(screen.getByRole('button', { name: shared.save }));
@@ -676,6 +842,7 @@ describe('Potong uang muka di Form Tagihan Vendor', () => {
     const user = await openNew();
     await typeDate(user, dateInput(text.billDateLabel), '3/3/2026');
     await chooseVendor(user, mitra);
+    await openDeposits(user, '0,00');
     await screen.findByRole('group', { name: text.depositsTitle });
     // Booked on 3 March, before the deposit was paid.
     expect(deductBox(deposit.number)).toBeDisabled();

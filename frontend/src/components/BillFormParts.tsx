@@ -11,6 +11,7 @@ import {
 import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import { DateField, RefSelect } from './DocumentFormFields';
+import { DuplicateBills } from './DuplicateBills';
 import { HeaderField, HeaderFields } from './HeaderFields';
 import { NotesField } from './NotesField';
 import { PaymentTermPanel } from './PaymentTermPanel';
@@ -118,7 +119,15 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           name="vendor_bill_number"
           label={text.billNumberLabel}
           required
-          extra={duplicates.length === 0 ? undefined : text.duplicateTitle}
+          // A refusal of the number stands on the field; the bill holding it is one of these.
+          extra={
+            duplicates.length === 0 ? undefined : (
+              <>
+                <span>{text.duplicateUnderField}</span>
+                <DuplicateBills duplicates={duplicates} text={text} compact />
+              </>
+            )
+          }
         />
       </HeaderField>
       <HeaderField>
