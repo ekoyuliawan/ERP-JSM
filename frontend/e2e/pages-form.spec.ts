@@ -1015,8 +1015,9 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
         .locator('thead th')
         .evaluateAll((all) => all.filter((each) => each.scrollWidth > each.clientWidth).length);
       expect(spilled).toBe(0);
-      // Every amount and sum, and the number of the invoice, is read whole.
-      expect(await cutFigures(page)).toEqual([]);
+      // Every amount and sum, and the number of the invoice, is read whole, once the list is in:
+      // the columns take the width its sums need.
+      await expect.poll(() => cutFigures(page)).toEqual([]);
     });
 
     test(`${kind} pada 1280 × 600 membaca utuh angka 13 digit, dengan nama baris tetap terlihat saat digulir ke samping`, async ({
@@ -1031,7 +1032,7 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
       await rows(page).first().locator('td').last().scrollIntoViewIfNeeded();
 
       expect((await name.boundingBox())?.x).toBe(before);
-      expect(await cutFigures(page)).toEqual([]);
+      await expect.poll(() => cutFigures(page)).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await expect(bar(page).getByRole('button', { name: shared.saveAndSubmit })).toBeInViewport({
         ratio: 1,
@@ -1120,7 +1121,7 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     const credit = page.getByRole('status', { name: text.creditAvailableLabel });
     expect((await credit.boundingBox())?.height).toBeLessThanOrEqual(24);
     // A sum of more digits than a column usually holds widens the columns instead of being cut.
-    expect(await cutFigures(page)).toEqual([]);
+    await expect.poll(() => cutFigures(page)).toEqual([]);
 
     await page.getByRole('searchbox', { name: text.searchLabel }).fill('1129');
 
