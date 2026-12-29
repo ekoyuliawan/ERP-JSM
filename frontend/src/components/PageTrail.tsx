@@ -4,7 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { formatWeekdayDate, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import type { findPage } from '../lib/navigation';
-import styles from './AppShell.module.css';
+import styles from './PageTrail.module.css';
 
 interface PageTrailProps {
   home: boolean;

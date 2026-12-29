@@ -12,9 +12,9 @@ function themeHook(themeAt: (size: WindowSize) => ThemeConfig) {
   return function useSizedTheme(): ThemeConfig {
     const size: WindowSize = {
       short: useMediaQuery(windowQueries.short),
-      narrow: useMediaQuery(windowQueries.narrow),
-      medium: useMediaQuery(windowQueries.medium),
-      wide: useMediaQuery(windowQueries.wide),
+      below1240: useMediaQuery(windowQueries.below1240),
+      below1366: useMediaQuery(windowQueries.below1366),
+      from1680: useMediaQuery(windowQueries.from1680),
     };
     const key = JSON.stringify(size);
     const theme = themes.get(key) ?? themeAt(size);

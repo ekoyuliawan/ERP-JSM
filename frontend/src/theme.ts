@@ -116,37 +116,37 @@ const shape = {
 /** The sizes of a window that change how much room things take, as media queries. */
 export const windowQueries = {
   short: '(max-height: 760px)',
-  narrow: '(max-width: 1239.98px)',
-  medium: '(max-width: 1365.98px)',
-  wide: '(min-width: 1680px)',
+  below1240: '(max-width: 1239.98px)',
+  below1366: '(max-width: 1365.98px)',
+  from1680: '(min-width: 1680px)',
 } as const;
 
 export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 
-const gridPadding = ({ narrow, medium }: Pick<WindowSize, 'narrow' | 'medium'>) =>
-  narrow ? 4 : medium ? 6 : 8;
+const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
+  below1240 ? 4 : below1366 ? 6 : 8;
 
 // Not AntD tokens: how tall a page's title and the bar at the foot of a form are, the gap between
 // the parts of a page, how wide the column beside a document's sheet is, how wide a name or
 // description may run in a list before it wraps, and the least room it keeps. Then a document's line
 // grid, whose text is a size smaller where its many columns would not fit: the text, the room at the
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
-function sized({ short, narrow, medium, wide }: WindowSize) {
+function sized({ short, below1240, below1366, from1680 }: WindowSize) {
   return {
     titleHeight: short ? 48 : 56,
     footHeight: short ? 52 : 60,
-    pageGap: short ? 12 : wide ? 20 : 16,
-    sideColumnWidth: narrow ? 288 : medium ? 304 : wide ? 400 : 336,
-    listTextWidth: narrow ? 240 : 320,
-    filterRefWidth: narrow ? 172 : 184,
-    lineNameWidth: narrow ? 160 : 200,
-    gridFontSize: medium ? '13px' : '14px',
-    gridCellPadding: gridPadding({ narrow, medium }),
-    amountColumnWidth: medium ? 146 : 162,
-    dateColumnWidth: narrow ? 132 : 160,
-    quantityColumnWidth: medium ? 80 : 88,
-    codeColumnWidth: medium ? 84 : 92,
-    unitColumnWidth: medium ? 58 : 64,
+    pageGap: short ? 12 : from1680 ? 20 : 16,
+    sideColumnWidth: below1240 ? 288 : below1366 ? 304 : from1680 ? 400 : 336,
+    listTextWidth: below1240 ? 240 : 320,
+    filterRefWidth: below1240 ? 172 : 184,
+    lineNameWidth: below1240 ? 160 : 200,
+    gridFontSize: below1366 ? '13px' : '14px',
+    gridCellPadding: gridPadding({ below1240, below1366 }),
+    amountColumnWidth: below1366 ? 146 : 162,
+    dateColumnWidth: below1240 ? 132 : 160,
+    quantityColumnWidth: below1366 ? 80 : 88,
+    codeColumnWidth: below1366 ? 84 : 92,
+    unitColumnWidth: below1366 ? 58 : 64,
   };
 }
 
@@ -178,7 +178,7 @@ const statusColors = {
   colorStatusDraft: muted,
   colorStatusSubmitted: purple,
   colorStatusPosted: green,
-  colorStatusWaiting: orange,
+  colorStatusAttention: orange,
   colorStatusVoided: muted,
 };
 
@@ -190,7 +190,7 @@ const marks = { colorPrimaryEdge: yellowEdge, colorMeter: purpleFaint, colorMete
 export function contentThemeAt(size: WindowSize): ThemeConfig {
   // A row of one line of text is 36px, or 30px in a short window, its rule included.
   const cellPaddingBlock = size.short ? 4.5 : 7.5;
-  const cellPaddingInline = size.narrow ? 8 : 10;
+  const cellPaddingInline = size.below1240 ? 8 : 10;
   return {
     // Nothing of the rail around the panel of a module reaches it.
     inherit: false,
@@ -338,7 +338,7 @@ export function lineGridThemeAt(size: WindowSize): ThemeConfig {
   return {
     token: {
       controlPaddingHorizontal: padding,
-      ...(size.medium && { fontSize: text.fontSizeSM, lineHeight: text.lineHeightSM }),
+      ...(size.below1366 && { fontSize: text.fontSizeSM, lineHeight: text.lineHeightSM }),
     },
     components: {
       Form: { itemMarginBottom: 0 },

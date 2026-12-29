@@ -47,6 +47,7 @@ import {
   unreceivedReportSearchDefaults,
   unreceivedReportSearchSchema,
 } from './lib/withholdingCertificateSearch';
+import { contentSelector } from './lib/pageScroller';
 import { apBillSearchDefaults, apBillSearchSchema } from './lib/apBillSearch';
 import {
   vendorWithholdingSearchDefaults,
@@ -1082,8 +1083,10 @@ export function createAppRouter(queryClient: QueryClient) {
     routeTree,
     context: { queryClient },
     defaultPreloadStaleTime: 0,
-    // Beside the rail the page scrolls in its own box, which a new page starts at the top of.
-    scrollToTopSelectors: ['main'],
+    // Beside the rail the page scrolls in its own box, which the browser does not bring back itself:
+    // a new page starts at its top, and Back returns to where it was.
+    scrollRestoration: true,
+    scrollToTopSelectors: [contentSelector],
   });
 }
 

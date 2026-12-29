@@ -23,67 +23,8 @@
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
-.today,
-.period {
-  color: var(--ant-color-text-secondary);
-}
-
-.trail {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.trail li + li::before {
-  margin-inline-start: var(--ant-margin-xs);
-  color: var(--ant-color-text-secondary);
-  content: '/' / '';
-}
-
-/* Its name starts where the page's text does; the room around it is for the mouse. */
-.trail li:first-child {
-  margin-inline-start: calc(-1 * var(--ant-padding-xs));
-}
-
-.trail .crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ant-margin-xs);
-  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
-  background: transparent;
-  border: 0;
-  border-radius: var(--ant-border-radius);
-  color: var(--ant-color-text);
-  font: inherit;
-  font-weight: var(--ant-font-weight-medium);
-}
-
-.trail button.crumb {
-  cursor: pointer;
-}
-
-.trail :is(a, button).crumb:hover {
-  background: var(--ant-color-bg-layout);
-}
-
-.trail :is(a, button).crumb:focus-visible {
-  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
-}
-
 .tools {
   margin-inline-start: auto;
-}
-
-.period {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ant-margin-xxs);
-  margin-inline-end: var(--ant-margin-xs);
-  font-size: var(--ant-font-size-sm);
-  white-space: nowrap;
 }
 
 /* The search looks like the isian it opens, its words at one end and its keys at the other. */
@@ -140,7 +81,9 @@
   transform: none;
 }
 
+/* Positioned, so what is hidden in the page for screen readers does not lengthen the window. */
 .content {
+  position: relative;
   display: flex;
   flex-direction: column;
   outline: none;

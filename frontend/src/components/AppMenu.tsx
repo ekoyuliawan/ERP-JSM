@@ -5,16 +5,19 @@ import { Link } from '@tanstack/react-router';
 import { Button, ConfigProvider, Drawer, Flex } from 'antd';
 import {
   type KeyboardEvent,
-  type MouseEvent,
   type MouseEventHandler,
   type ReactNode,
   type Ref,
   useId,
+  useImperativeHandle,
+  useRef,
   useState,
 } from 'react';
+import { flushSync } from 'react-dom';
 
 import { useContentTheme } from '../hooks/useContentTheme';
 import type { Me } from '../lib/api/client';
+import { whenFollowedHere } from '../lib/followedHere';
 import { messages } from '../lib/messages';
 import {
   type NavColour,
@@ -36,22 +39,6 @@ export interface MenuProps {
   current: NavPage | undefined;
   /** Told when a link of the menu is followed in this tab. */
   onFollow: () => void;
-}
-
-// A link's click handler. A click that opens the link elsewhere leaves this page, and the menu, as
-// they are.
-function whenFollowedHere(onFollow: () => void) {
-  return (event: MouseEvent) => {
-    if (
-      event.button === 0 &&
-      !event.ctrlKey &&
-      !event.metaKey &&
-      !event.shiftKey &&
-      !event.altKey
-    ) {
-      onFollow();
-    }
-  };
 }
 
 function holds(module: NavModule, page: NavPage | undefined) {
@@ -216,38 +203,51 @@ function ModulePanel({
   );
 }
 
+export interface RailHandle {
+  /** Opens the panel of the module called label, with the focus on its open page. */
+  openPanel: (label: string) => void;
+}
+
 interface RailMenuProps extends MenuProps {
   company: Me['company'];
-  ref?: Ref<HTMLElement>;
-  /** The label of the module whose panel is open. */
-  open: string | undefined;
-  onOpenChange: (label: string | undefined) => void;
+  ref?: Ref<RailHandle>;
 }
 
 /**
  * The rail at the left (ADR 0024): the way home, then one button for each module that opens the
  * panel of its pages beside the rail.
  */
-export function RailMenu({
-  modules,
-  current,
-  onFollow,
-  company,
-  ref,
-  open,
-  onOpenChange,
-}: RailMenuProps) {
+export function RailMenu({ modules, current, onFollow, company, ref }: RailMenuProps) {
   const panelId = useId();
+  const rail = useRef<HTMLElement>(null);
+  /** The label of the module whose panel is open. */
+  const [open, setOpen] = useState<string>();
+  useImperativeHandle(
+    ref,
+    () => ({
+      openPanel: (label) => {
+        flushSync(() => {
+          setOpen(label);
+        });
+        const pages = '[data-page]';
+        (
+          rail.current?.querySelector<HTMLElement>(`${pages}[aria-current]`) ??
+          rail.current?.querySelector<HTMLElement>(pages)
+        )?.focus();
+      },
+    }),
+    [],
+  );
   return (
     <ConfigProvider theme={frameTheme}>
       <Flex
         vertical
         component="nav"
-        ref={ref}
+        ref={rail}
         aria-label={nav.menu}
         rootClassName={styles.rail ?? ''}
       >
-        <BrandLink company={company} onClick={whenFollowedHere(onFollow)} />
+        <BrandLink company={company} onFollow={onFollow} />
         <Link
           {...homePage.to}
           activeOptions={exactPage}
@@ -267,7 +267,7 @@ export function RailMenu({
               // Leaving the module, by keyboard or by a click elsewhere, closes its panel.
               onBlur={(event) => {
                 if (expanded && !event.currentTarget.contains(event.relatedTarget)) {
-                  onOpenChange(undefined);
+                  setOpen(undefined);
                 }
               }}
               onKeyDown={(event) => {
@@ -275,7 +275,7 @@ export function RailMenu({
                   return;
                 }
                 if (event.key === 'Escape') {
-                  onOpenChange(undefined);
+                  setOpen(undefined);
                   focusModule(event.currentTarget);
                   return;
                 }
@@ -291,7 +291,7 @@ export function RailMenu({
                 onClick={(event) => {
                   // Safari does not focus a clicked button, and the panel closes when focus leaves.
                   event.currentTarget.focus();
-                  onOpenChange(expanded ? undefined : label);
+                  setOpen(expanded ? undefined : label);
                 }}
               >
                 <RailFace entry={module} />
@@ -302,14 +302,14 @@ export function RailMenu({
                   label={label}
                   onClose={(event) => {
                     focusModule(event.currentTarget.closest('[data-module]'));
-                    onOpenChange(undefined);
+                    setOpen(undefined);
                   }}
                 >
                   <ModulePages
                     module={module}
                     current={current}
                     onFollow={() => {
-                      onOpenChange(undefined);
+                      setOpen(undefined);
                       onFollow();
                     }}
                   />

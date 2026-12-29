@@ -311,6 +311,18 @@ describe('menu di bawah 1024px', () => {
     });
   });
 
+  it('logo di sampingnya membawa ke Beranda, dengan fokus di isi', async () => {
+    const { user, router } = open('/sales/invoices');
+    await findMainMenu();
+
+    await user.click(screen.getByRole('link', { name: nav.toHome(messages.appName) }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('tertutup saat halaman dibuka lewat pencarian di atasnya', async () => {
     const { user, router } = open('/');
     await openDrawer(user);

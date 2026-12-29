@@ -5,6 +5,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { StickyOffsetContext, useStickyHead } from '../hooks/useStickyHead';
 import type { DocumentStatus } from '../lib/api/client';
 import { formatAmount } from '../lib/money';
+import { narrowScreen } from '../lib/pageScroller';
 import { Amount } from './Amount';
 import styles from './DocumentSheet.module.css';
 import pageHead from './PageHead.module.css';
@@ -65,9 +66,6 @@ interface DocumentSheetProps {
   children: ReactNode;
 }
 
-/** Narrower, a head as tall as this would leave little of the window to read in (ADR 0018). */
-const narrow = '(max-width: 1023.98px)';
-
 /**
  * The arrangement of a Source Document's detail (#262): a head that stays at the top with
  * the number, status, figures, and actions, a sheet of paper, and a column beside it.
@@ -85,7 +83,8 @@ export function DocumentSheet({
   children,
 }: DocumentSheetProps) {
   const { token } = theme.useToken();
-  const [head, height] = useStickyHead(!useMediaQuery(narrow));
+  // Narrower, a head as tall as this would leave little of the window to read in (ADR 0018).
+  const [head, height] = useStickyHead(!useMediaQuery(narrowScreen));
   const shown = figures.filter((figure) => figure !== undefined);
   return (
     <StickyOffsetContext value={height}>

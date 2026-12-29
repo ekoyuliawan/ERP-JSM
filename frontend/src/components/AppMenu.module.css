@@ -4,7 +4,7 @@
   padding: 0 var(--ant-padding-xxs) var(--ant-padding-xs);
   overflow: hidden auto;
   background: linear-gradient(var(--ant-color-rail-top), var(--ant-color-rail-foot));
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 .rail > a:first-child {

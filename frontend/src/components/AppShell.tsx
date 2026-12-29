@@ -6,7 +6,6 @@ import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
 import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Avatar, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
 import { type MouseEvent, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -19,10 +18,11 @@ import { UnauthenticatedError } from '../lib/api/client';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
+import { contentId, narrowScreen } from '../lib/pageScroller';
 import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
 import type { Destination } from '../lib/sourceDocuments';
 import { instantTheme } from '../theme';
-import { DrawerMenu, RailMenu } from './AppMenu';
+import { DrawerMenu, type RailHandle, RailMenu } from './AppMenu';
 import styles from './AppShell.module.css';
 import { BrandLink } from './BrandLink';
 import { ChangePasswordDialog } from './ChangePasswordDialog';
@@ -35,10 +35,6 @@ import { PageTitle } from './PageTitle';
 import { PageTrail } from './PageTrail';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
-/** Below the narrowest width the rail and its panel are laid out for (ADR 0024). */
-const narrowScreen = '(max-width: 1023.98px)';
-const contentId = 'isi';
-
 export function AppShell() {
   const me = useMe();
   const handleLogout = useSignOut();
@@ -46,9 +42,9 @@ export function AppShell() {
   const router = useRouter();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   const narrow = useMediaQuery(narrowScreen);
+  const shell = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLElement>(null);
-  const rail = useRef<HTMLElement>(null);
-  const [openModule, setOpenModule] = useState<string>();
+  const rail = useRef<RailHandle>(null);
   const userButton = useRef<HTMLButtonElement>(null);
   const [searching, setSearching] = useState(false);
   const [listing, setListing] = useState(false);
@@ -57,7 +53,7 @@ export function AppShell() {
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
   const failure = useLoadFailure(me);
-  useScrollKeys(content);
+  useScrollKeys(shell, content);
   // Without the User there is nothing to search or list: a key pressed then must not open a
   // dialog over the failure, nor once the Session is read after all.
   // Nor over the change of a Temporary Password, which stands in for the whole application.
@@ -120,18 +116,6 @@ export function AppShell() {
     setSearching(true);
   };
 
-  // From the trail: the panel is not beside its button there, so the focus is taken to it.
-  const openPanel = (module: string) => {
-    flushSync(() => {
-      setOpenModule(module);
-    });
-    const pages = '[data-page]';
-    (
-      rail.current?.querySelector<HTMLElement>(`${pages}[aria-current]`) ??
-      rail.current?.querySelector<HTMLElement>(pages)
-    )?.focus();
-  };
-
   const modules = me.data === undefined ? [] : modulesFor(me.data);
   const here = findPage(modules, pathname);
   // A page me may not open still names its tab.
@@ -152,7 +136,7 @@ export function AppShell() {
         >
           {messages.nav.skip}
         </a>
-        <div className={styles.shell}>
+        <div ref={shell} className={styles.shell}>
           {me.data !== undefined && !narrow && (
             <RailMenu
               ref={rail}
@@ -160,8 +144,6 @@ export function AppShell() {
               current={here?.page}
               onFollow={focusContent}
               company={me.data.company}
-              open={openModule}
-              onOpenChange={setOpenModule}
             />
           )}
           <div className={styles.column}>
@@ -176,13 +158,17 @@ export function AppShell() {
                         current={here?.page}
                         onFollow={focusContent}
                       />
-                      <BrandLink company={me.data.company} />
+                      <BrandLink company={me.data.company} onFollow={focusContent} />
                     </>
                   )}
                   <PageTrail
                     home={pathname === homePage.to.to}
                     here={here}
-                    {...(!narrow && { onOpenModule: openPanel })}
+                    {...(!narrow && {
+                      onOpenModule: (label: string) => {
+                        rail.current?.openPanel(label);
+                      },
+                    })}
                   />
                   <Flex align="center" gap="small" className={styles.tools ?? ''}>
                     <OpenPeriod me={me.data} />
@@ -286,6 +272,7 @@ export function AppShell() {
             <Layout.Content
               ref={content}
               id={contentId}
+              data-scroll-restoration-id={contentId}
               tabIndex={-1}
               className={styles.content ?? ''}
             >

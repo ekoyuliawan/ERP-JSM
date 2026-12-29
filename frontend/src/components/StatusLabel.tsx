@@ -5,10 +5,10 @@ import styles from './StatusLabel.module.css';
 interface StatusLabelProps {
   Icon: PhosphorIcon;
   /**
-   * The colour of the icon, named after the Document Status that has it, or `info`; that of the
+   * The colour of the icon, named after the Document Status that has it, or what it asks for; that of the
    * text around them when left out.
    */
-  tone?: 'draft' | 'submitted' | 'posted' | 'waiting' | 'voided' | 'info';
+  tone?: 'draft' | 'submitted' | 'posted' | 'attention' | 'voided' | 'info';
   /** The status itself, for what reads the page rather than looks at it. */
   status?: string;
   children: React.ReactNode;

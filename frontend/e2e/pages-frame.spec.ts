@@ -340,6 +340,66 @@ test.describe('kerangka halaman', () => {
     await page.keyboard.press('PageDown');
 
     await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
+
+    // From the bar too, which keeps the focus.
+    await page.keyboard.press('Home');
+    await expect.poll(() => scrolledDown(page)).toBe(0);
+    const help = page.getByRole('button', { name: messages.shortcuts.title });
+    await help.focus();
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
+    await expect(help).toBeFocused();
+  });
+
+  const openLongList = async (page: Page) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    const { path, worst } = visits.find(({ route }) => route === '/sales/invoices') ?? {};
+    await openAt(page, path ?? '', page.locator('tbody a').first(), worst);
+    await expect(page.locator(busy)).toHaveCount(0);
+  };
+
+  test('daftar panjang hanya menggulir isinya, bukan rel dan bilahnya', async ({ page }) => {
+    await openLongList(page);
+    await page.getByRole('main').hover();
+    await page.mouse.wheel(0, 20_000);
+    await expect.poll(() => scrolledDown(page)).toBeGreaterThan(500);
+
+    const { scrollHeight, clientHeight } = await page.evaluate(() => ({
+      scrollHeight: document.documentElement.scrollHeight,
+      clientHeight: document.documentElement.clientHeight,
+    }));
+    expect(scrollHeight).toBe(clientHeight);
+  });
+
+  test('Kembali ke daftar membuka baris yang tadi ditinggalkan', async ({ page }) => {
+    await openLongList(page);
+    const row = page.locator('tbody a').nth(30);
+    await row.scrollIntoViewIfNeeded();
+    const left = await scrolledDown(page);
+    expect(left).toBeGreaterThan(500);
+    await row.click();
+    await expect(page).not.toHaveURL(/\/sales\/invoices$/);
+    await expect.poll(() => scrolledDown(page)).toBe(0);
+
+    await page.goBack();
+
+    await expect(row).toBeVisible();
+    await expect.poll(() => scrolledDown(page)).toBe(left);
+  });
+
+  test('panel tertutup saat jendela sempat lebih sempit dari 1024px', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await openDetail(page);
+    await menu(page).getByRole('button', { name: nav.sales }).click();
+    const panel = page.getByRole('group', { name: nav.sales });
+    await expect(panel).toBeVisible();
+
+    await page.setViewportSize({ width: 900, height: 800 });
+    await expect(page.getByRole('button', { name: nav.menuButton })).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 800 });
+
+    await expect(menu(page).getByRole('button', { name: nav.sales })).toBeVisible();
+    await expect(panel).toBeHidden();
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

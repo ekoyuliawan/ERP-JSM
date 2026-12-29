@@ -5,7 +5,7 @@ import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { shortMonthYear } from '../lib/months';
 import { can } from '../lib/permissions';
-import styles from './AppShell.module.css';
+import styles from './OpenPeriod.module.css';
 
 /** From which month on the books are open, to a User who may know. Nothing until it is known. */
 export function OpenPeriod({ me }: { me: Me }) {

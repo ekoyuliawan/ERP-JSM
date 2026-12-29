@@ -1,5 +1,7 @@
 import { createContext, useCallback, useContext, useState } from 'react';
 
+import { contentSelector } from '../lib/pageScroller';
+
 /** How tall the head that stays above the page's content is; 0 where nothing stays. */
 export const StickyOffsetContext = createContext(0);
 
@@ -20,7 +22,7 @@ export function useStickyHead(stays: boolean) {
         return;
       }
       // Where such a head stays, the page scrolls in its own box (AppShell).
-      const scroller = element.closest('main');
+      const scroller = element.closest<HTMLElement>(contentSelector);
       const observer = new ResizeObserver(() => {
         setHeight(element.offsetHeight);
         scroller?.style.setProperty('scroll-padding-top', `${String(element.offsetHeight)}px`);

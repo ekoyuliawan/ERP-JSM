@@ -25,8 +25,8 @@
   color: var(--ant-color-status-posted);
 }
 
-.waiting {
-  color: var(--ant-color-status-waiting);
+.attention {
+  color: var(--ant-color-status-attention);
 }
 
 .voided {
