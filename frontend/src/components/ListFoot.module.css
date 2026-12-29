@@ -39,6 +39,9 @@
 
 .figures {
   display: flex;
+  /* Onto a line each where a window is narrower than two sums, not past its edge. */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   margin-inline-start: auto;
 }
 

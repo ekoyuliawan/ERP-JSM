@@ -69,11 +69,14 @@ func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpenin
 	params := request.Params
 	page, err := s.procurement.OpeningPayables(ctx, procurement.OpeningPayableFilter{
 		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListOpeningPayables200JSONResponse{Items: mapSlice(page.Items, toOpeningPayableSummary), Total: int(page.Total)}, nil
+	return gen.ListOpeningPayables200JSONResponse{
+		Items: mapSlice(page.Items, toOpeningPayableSummary), Total: int(page.Total), Summary: toListSummary(page.Summary),
+	}, nil
 }
 
 func toOpeningPayableSummary(d procurement.OpeningPayableSummary) gen.OpeningPayableSummary {

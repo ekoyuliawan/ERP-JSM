@@ -382,6 +382,8 @@ export function listWidthsAt({ below1240 }: WindowSize) {
     // Under a heading as long as "Tanggal faktur", and as "Tanggal pengembalian".
     date: below1240 ? 108 : 112,
     longDate: below1240 ? 156 : 160,
+    // A long heading that sorts, such as "Tanggal pembayaran" in bold beside its mark.
+    sortedLongDate: below1240 ? 164 : 168,
     status: below1240 ? 116 : 122,
     // With "Lunas sebagian" among them.
     settlement: below1240 ? 138 : 144,

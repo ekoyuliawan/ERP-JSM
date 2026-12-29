@@ -1,10 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { OpeningPayableSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, openingPayableReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr } from '../test/fixtures';
+import { chooseQueue } from '../test/filters';
+import { idr, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -34,12 +36,21 @@ const posted = summary({
   line_count: 1,
 });
 
-async function openListAs(me = admin) {
+async function openListAs(me = admin, queries: URLSearchParams[] = []) {
   server.use(
     signedInAs(me),
-    http.get('/api/v1/opening-payables', ({ response }) =>
-      response(200).json({ items: [golive, posted], total: 2 }),
-    ),
+    http.get('/api/v1/opening-payables', ({ request, response }) => {
+      queries.push(new URL(request.url).searchParams);
+      return response(200).json({
+        items: [golive, posted],
+        total: 2,
+        summary: {
+          ...noListSummary,
+          queues: { ...noListSummary.queues, all: 2 },
+          posted: { count: 1, total: '100000', outstanding: '0' },
+        },
+      });
+    }),
   );
   renderApp('/purchasing/opening-payables');
   await screen.findByRole('heading', { name: text.title });
@@ -68,7 +79,37 @@ describe('Daftar Saldo Awal Utang', () => {
     expect(draft.getByRole('cell', { name: '18.320.000,50' })).toBeInTheDocument();
     const done = within(row('SAU/2026/0001'));
     expect(done.getByRole('cell', { name: '100.000,00' })).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    // The foot names the pages and what the posted ones add up to in place of the count alone.
+    expect(screen.getByText(`1–2 dari ${messages.documentList.count(2)}`)).toBeInTheDocument();
+  });
+
+  it('menampilkan antrean dan Total yang diposting, lalu mengirim antrean, cari, dan urutan', async () => {
+    const queries: URLSearchParams[] = [];
+    await openListAs(admin, queries);
+    const user = userEvent.setup();
+    const list = messages.documentList;
+    const last = () => Object.fromEntries(queries.at(-1) ?? []);
+
+    await screen.findByRole('radio', { name: `${list.allQueue} 2` });
+    expect(
+      screen.queryByRole('radio', { name: new RegExp(list.openQueue) }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(text.posted(1)).parentElement).toHaveTextContent(
+      `${list.totals} ${text.totalLabel} 100.000,00`,
+    );
+
+    await chooseQueue(user, list.submittedQueue);
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', queue: 'SUBMITTED' });
+    });
+    await user.click(screen.getByRole('columnheader', { name: text.totalLabel }));
+    await waitFor(() => {
+      expect(last()).toMatchObject({ sort: '-total' });
+    });
+    await user.type(screen.getByRole('searchbox', { name: list.searchLabel(text.title) }), 'sau');
+    await waitFor(() => {
+      expect(last()).toMatchObject({ search: 'sau' });
+    });
   });
 
   it('tidak tampil bagi User tanpa opening_payable.read, dan rutenya menampilkan 403', async () => {

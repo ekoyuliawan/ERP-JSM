@@ -108,6 +108,10 @@ export interface DocumentListDeclaration<
   worklist?: {
     /** Says how many posted documents the sums are of. */
     posted: (count: number) => string;
+    /** Its documents are not owed, so its only queue is Menunggu Posting. */
+    submittedOnly?: true;
+    /** The column the Total stands under; `total` when not said. */
+    totalKey?: string;
   };
 }
 
@@ -163,11 +167,16 @@ const taxInvoiceQueueOptions = [
 function listQueueOptions(
   counts: DocumentListSummary['queues'] | undefined,
   awaitsTaxInvoice: boolean,
+  submittedOnly: boolean,
 ): ListQueueOption[] {
   return [
     { value: 'all', label: listText.allQueue, count: counts?.all },
-    { value: 'OPEN', label: listText.openQueue, count: counts?.open },
-    { value: 'OVERDUE', label: listText.overdueQueue, count: counts?.overdue, alert: true },
+    ...(submittedOnly
+      ? []
+      : [
+          { value: 'OPEN', label: listText.openQueue, count: counts?.open },
+          { value: 'OVERDUE', label: listText.overdueQueue, count: counts?.overdue, alert: true },
+        ]),
     { value: 'SUBMITTED', label: listText.submittedQueue, count: counts?.submitted },
     ...(awaitsTaxInvoice
       ? [
@@ -382,7 +391,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
             ? awaitsTaxInvoice
               ? taxInvoiceQueueOptions
               : queueOptions
-            : listQueueOptions(summary?.queues, awaitsTaxInvoice),
+            : listQueueOptions(summary?.queues, awaitsTaxInvoice, worklist.submittedOnly === true),
         onChange: (chosen) => {
           onSearch(
             worklist === undefined
@@ -417,8 +426,10 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           : {
               counted: worklist.posted(summary.posted.count),
               amounts: {
-                total: formatAmount(summary.posted.total, minorUnit),
-                outstanding: formatAmount(summary.posted.outstanding, minorUnit),
+                [worklist.totalKey ?? 'total']: formatAmount(summary.posted.total, minorUnit),
+                ...(worklist.submittedOnly !== true && {
+                  outstanding: formatAmount(summary.posted.outstanding, minorUnit),
+                }),
               },
             }
       }

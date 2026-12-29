@@ -40,13 +40,26 @@ const vendorPaymentList: DocumentListDeclaration<VendorPaymentSummary, VendorPay
   longCode: true,
   fetchList: fetchVendorPayments,
   columns: [
-    refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, { always: true }),
-    dateColumn('date', text.dateLabel, (payment) => payment.document_date),
+    refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, {
+      always: true,
+      sortKey: 'vendor',
+    }),
+    dateColumn('date', text.dateLabel, (payment) => payment.document_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
       yields: 1,
     }),
   ],
-  amounts: [amountColumn('total-cash', text.totalCashLabel, (payment) => payment.total_cash)],
+  amounts: [
+    amountColumn('total-cash', text.totalCashLabel, (payment) => payment.total_cash, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
+  ],
+  worklist: { posted: text.posted, submittedOnly: true, totalKey: 'total-cash' },
   dateRanges: [
     {
       ...vendorPaymentDateRange,

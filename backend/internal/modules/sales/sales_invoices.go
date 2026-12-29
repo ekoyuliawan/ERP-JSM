@@ -770,7 +770,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
 		return SalesInvoicePage{}, err
 	}
-	if err := finance.CheckListOrder(filter.Queue, filter.Sort, invoiceSortKeys...); err != nil {
+	if err := finance.CheckListOrder(filter.Queue, finance.DocumentQueues, filter.Sort, invoiceSortKeys...); err != nil {
 		return SalesInvoicePage{}, err
 	}
 	today := core.Today(s.now())
@@ -797,40 +797,40 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 	if filter.Queue != nil {
 		params.Queue = string(*filter.Queue)
 	}
-	var (
-		rows    []store.ListSalesInvoicesRow
-		summary store.SummarizeSalesInvoicesRow
-	)
 	// One snapshot for both queries, so the counts and totals always describe the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
-			Kind:               params.Kind,
-			CustomerID:         params.CustomerID,
-			Status:             params.Status,
-			InvoiceDateFrom:    params.InvoiceDateFrom,
-			InvoiceDateTo:      params.InvoiceDateTo,
-			DueDateFrom:        params.DueDateFrom,
-			DueDateTo:          params.DueDateTo,
-			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
-			SettlementStatus:   params.SettlementStatus,
-			SearchPattern:      params.SearchPattern,
-			SearchAmount:       params.SearchAmount,
-			Queue:              params.Queue,
-			Today:              params.Today,
-			Sort:               filter.Sort,
-			PageOffset:         page.Offset(),
-			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list %s: %w", s.doc.noun, err)
-		}
-		if summary, err = q.SummarizeSalesInvoices(ctx, params); err != nil {
-			return fmt.Errorf("summarize %s: %w", s.doc.noun, err)
-		}
-		return nil
-	})
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListSalesInvoicesRow, error) {
+			rows, err := s.q.WithTx(tx).ListSalesInvoices(ctx, store.ListSalesInvoicesParams{
+				Kind:               params.Kind,
+				CustomerID:         params.CustomerID,
+				Status:             params.Status,
+				InvoiceDateFrom:    params.InvoiceDateFrom,
+				InvoiceDateTo:      params.InvoiceDateTo,
+				DueDateFrom:        params.DueDateFrom,
+				DueDateTo:          params.DueDateTo,
+				TaxInvoiceRecorded: params.TaxInvoiceRecorded,
+				SettlementStatus:   params.SettlementStatus,
+				SearchPattern:      params.SearchPattern,
+				SearchAmount:       params.SearchAmount,
+				Queue:              params.Queue,
+				Today:              params.Today,
+				Sort:               filter.Sort,
+				PageOffset:         page.Offset(),
+				PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list %s: %w", s.doc.noun, err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeSalesInvoicesRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeSalesInvoices(ctx, params)
+			if err != nil {
+				return summary, fmt.Errorf("summarize %s: %w", s.doc.noun, err)
+			}
+			return summary, nil
+		},
+	)
 	if err != nil {
 		return SalesInvoicePage{}, fmt.Errorf("read sales invoice page: %w", err)
 	}
@@ -840,14 +840,8 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		if err != nil {
 			return SalesInvoicePage{}, err
 		}
-		var daysOverdue *int
-		if row.Status == string(finance.DocumentPosted) && row.Outstanding.IsPositive() {
-			if days, _ := finance.Age(row.DueDate, today); days > 0 {
-				daysOverdue = &days
-			}
-		}
 		items = append(items, SalesInvoiceSummary{
-			DaysOverdue:        daysOverdue,
+			DaysOverdue:        finance.DaysOverdue(finance.DocumentStatus(row.Status), row.Outstanding, row.DueDate, today),
 			ID:                 row.ID,
 			DraftCode:          row.DraftCode,
 			Number:             row.Number,

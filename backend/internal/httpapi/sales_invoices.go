@@ -265,12 +265,8 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
 		Queue:              documentQueueOf(params.Queue),
-	}
-	if params.Search != nil {
-		filter.Search = *params.Search
-	}
-	if params.Sort != nil {
-		filter.Sort = *params.Sort
+		Search:             textOf(params.Search),
+		Sort:               textOf(params.Sort),
 	}
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {

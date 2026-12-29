@@ -27,17 +27,17 @@ func ReadSnapshot(ctx context.Context, pool *pgxpool.Pool, fn func(pgx.Tx) error
 	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, fn)
 }
 
-// ReadPage reads one page of a list and the total of everything that matches in one snapshot, so
-// the total always describes the listed items.
-func ReadPage[Row any](
+// ReadPage reads one page of a list and what counts or adds up everything that matches (its total,
+// or the summary of a list) in one snapshot, so it always describes the listed items.
+func ReadPage[Row, Count any](
 	ctx context.Context,
 	pool *pgxpool.Pool,
 	list func(tx pgx.Tx) ([]Row, error),
-	count func(tx pgx.Tx) (int64, error),
-) ([]Row, int64, error) {
+	count func(tx pgx.Tx) (Count, error),
+) ([]Row, Count, error) {
 	var (
 		rows  []Row
-		total int64
+		total Count
 	)
 	err := ReadSnapshot(ctx, pool, func(tx pgx.Tx) error {
 		var err error

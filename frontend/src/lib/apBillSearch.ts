@@ -1,6 +1,12 @@
 import type { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema, optionalId } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+  optionalId,
+} from './documentSearch';
 import { settlementSearchParam } from './settlementSearch';
 import { taxInvoiceSearchParam } from './taxInvoiceForm';
 
@@ -12,6 +18,7 @@ export const apBillSearchSchema = documentSearchSchema({
   due_date_to: dateBound,
   tax_invoice_recorded: taxInvoiceSearchParam,
   settlement_status: settlementSearchParam,
+  ...listOrderFilters(['code', 'vendor', 'date', 'due_date', 'total', 'outstanding']),
 });
 
 export type APBillSearch = z.infer<typeof apBillSearchSchema>;
@@ -27,6 +34,9 @@ export const apBillSearchDefaults: APBillSearch = {
   due_date_to: '',
   tax_invoice_recorded: '',
   settlement_status: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 export const postingDateRange: DateRange<APBillSearch> = {

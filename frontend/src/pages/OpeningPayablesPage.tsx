@@ -17,10 +17,20 @@ const openingPayableList: DocumentListDeclaration<OpeningPayableSummary, Opening
   idPrefix: 'opening-payable',
   fetchList: fetchOpeningPayables,
   columns: [
-    dateColumn('date', text.dateLabel, (document) => document.document_date),
+    dateColumn('date', text.dateLabel, (document) => document.document_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     countColumn('line-count', text.lineCountLabel, (document) => document.line_count),
   ],
-  amounts: [amountColumn('total', text.totalLabel, (document) => document.total)],
+  amounts: [
+    amountColumn('total', text.totalLabel, (document) => document.total, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
+  ],
+  worklist: { posted: text.posted, submittedOnly: true },
   dateRanges: [
     {
       ...openingPayableDateRange,

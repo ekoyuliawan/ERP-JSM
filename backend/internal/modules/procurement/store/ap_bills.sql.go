@@ -14,59 +14,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const countAPBills = `-- name: CountAPBills :one
-SELECT count(*)
-FROM prc_ap_bills b
-WHERE b.kind = $1
-  AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
-  AND ($3::text IS NULL OR b.status = $3::text)
-  AND ($4::date IS NULL OR b.posting_date >= $4::date)
-  AND ($5::date IS NULL OR b.posting_date <= $5::date)
-  AND ($6::date IS NULL OR b.due_date >= $6::date)
-  AND ($7::date IS NULL OR b.due_date <= $7::date)
-  AND ($8::boolean IS NULL
-       OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
-           AND b.status = 'POSTED' AND b.total_ppn > 0))
-  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
-  AND ($9::text IS NULL
-       OR (b.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN count(*) > 0 THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM prc_bill_reductions r
-           WHERE r.bill_id = b.id AND r.void_date IS NULL)))
-`
-
-type CountAPBillsParams struct {
-	Kind               string
-	VendorID           *uuid.UUID
-	Status             *string
-	PostingDateFrom    *time.Time
-	PostingDateTo      *time.Time
-	DueDateFrom        *time.Time
-	DueDateTo          *time.Time
-	TaxInvoiceRecorded *bool
-	SettlementStatus   *string
-}
-
-func (q *Queries) CountAPBills(ctx context.Context, arg CountAPBillsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countAPBills,
-		arg.Kind,
-		arg.VendorID,
-		arg.Status,
-		arg.PostingDateFrom,
-		arg.PostingDateTo,
-		arg.DueDateFrom,
-		arg.DueDateTo,
-		arg.TaxInvoiceRecorded,
-		arg.SettlementStatus,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedAPBills = `-- name: CountSubmittedAPBills :one
 SELECT count(*)
 FROM prc_ap_bills
@@ -585,16 +532,10 @@ func (q *Queries) ListAPBillLines(ctx context.Context, apBillID uuid.UUID) ([]Li
 }
 
 const listAPBills = `-- name: ListAPBills :many
-SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
-       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total, b.tax_invoice_number,
-       -- The same rule as tax_invoice_recorded = false below.
-       (b.tax_invoice_number IS NULL AND b.status = 'POSTED' AND b.total_ppn > 0)::boolean AS awaiting_tax_invoice,
-       -- The Settlement as procurement.settlementOf works it out; read of a POSTED bill only.
-       (b.net_payable - COALESCE((SELECT sum(r.amount) FROM prc_bill_reductions r
-                                  WHERE r.bill_id = b.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
-       EXISTS (SELECT 1 FROM prc_bill_reductions r WHERE r.bill_id = b.id AND r.void_date IS NULL) AS settled
-FROM prc_ap_bills b
-JOIN prc_vendors v ON v.id = b.vendor_id
+SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.vendor_name,
+       b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total,
+       b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled
+FROM prc_bill_list b
 WHERE b.kind = $1
   AND ($2::uuid IS NULL OR b.vendor_id = $2::uuid)
   AND ($3::text IS NULL OR b.status = $3::text)
@@ -602,20 +543,38 @@ WHERE b.kind = $1
   AND ($5::date IS NULL OR b.posting_date <= $5::date)
   AND ($6::date IS NULL OR b.due_date >= $6::date)
   AND ($7::date IS NULL OR b.due_date <= $7::date)
+  -- Faktur Pajak: true keeps bills with one recorded; false keeps only those that still wait for theirs.
   AND ($8::boolean IS NULL
        OR ($8::boolean AND b.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND b.tax_invoice_number IS NULL
-           AND b.status = 'POSTED' AND b.total_ppn > 0))
-  -- Pelunasan keeps POSTED bills only; the CASE is finance.SettlementStatusOf.
+       OR (NOT $8::boolean AND b.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED bills only.
   AND ($9::text IS NULL
-       OR (b.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN b.net_payable <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN count(*) > 0 THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM prc_bill_reductions r
-           WHERE r.bill_id = b.id AND r.void_date IS NULL)))
-ORDER BY b.posting_date DESC, b.created_at DESC, b.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+       OR (b.status = 'POSTED' AND b.settlement_status = $9::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($10::text IS NULL
+       OR b.search_text ILIKE $10::text
+       OR b.total = $11::numeric)
+  AND CASE $12::text
+          WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
+          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $13::date
+          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED'
+          WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
+          ELSE true
+      END
+ORDER BY
+    CASE WHEN $14::text = 'code' THEN b.code END,
+    CASE WHEN $14::text = '-code' THEN b.code END DESC,
+    CASE WHEN $14::text = 'vendor' THEN lower(b.vendor_name) END,
+    CASE WHEN $14::text = '-vendor' THEN lower(b.vendor_name) END DESC,
+    CASE WHEN $14::text = 'date' THEN b.posting_date END,
+    CASE WHEN $14::text = 'due_date' THEN b.due_date END,
+    CASE WHEN $14::text = '-due_date' THEN b.due_date END DESC,
+    CASE WHEN $14::text = 'total' THEN b.total END,
+    CASE WHEN $14::text = '-total' THEN b.total END DESC,
+    CASE WHEN $14::text = 'outstanding' AND b.status = 'POSTED' THEN b.outstanding END ASC NULLS LAST,
+    CASE WHEN $14::text = '-outstanding' AND b.status = 'POSTED' THEN b.outstanding END DESC NULLS LAST,
+    b.posting_date DESC, b.created_at DESC, b.id DESC
+LIMIT $16::integer OFFSET $15::bigint
 `
 
 type ListAPBillsParams struct {
@@ -628,6 +587,11 @@ type ListAPBillsParams struct {
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
 	SettlementStatus   *string
+	SearchPattern      *string
+	SearchAmount       decimal.NullDecimal
+	Queue              string
+	Today              time.Time
+	Sort               string
 	PageOffset         int64
 	PageSize           int32
 }
@@ -652,6 +616,9 @@ type ListAPBillsRow struct {
 	Settled            bool
 }
 
+// The filters are those of SummarizeAPBills, and its queues those counted there: change both.
+// Each way of sorting is a pair of keys of which the others are all null; equal ones keep the default
+// order, newest first. What has no Sisa stands last either way.
 func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]ListAPBillsRow, error) {
 	rows, err := q.db.Query(ctx, listAPBills,
 		arg.Kind,
@@ -663,6 +630,11 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
 		arg.SettlementStatus,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Today,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -1001,6 +973,105 @@ func (q *Queries) SubmitAPBill(ctx context.Context, arg SubmitAPBillParams) (int
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeAPBills = `-- name: SummarizeAPBills :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0) AS open_count,
+       count(*) FILTER (WHERE b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $1::date)
+           AS overdue_count,
+       count(*) FILTER (WHERE b.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE b.awaiting_tax_invoice) AS no_tax_invoice_count,
+       count(*) FILTER (WHERE b.status = 'POSTED' AND q.shown) AS posted_count,
+       COALESCE(sum(b.total) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
+       COALESCE(sum(b.outstanding) FILTER (WHERE b.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
+FROM prc_bill_list b
+CROSS JOIN LATERAL (
+    SELECT (CASE $2::text
+          WHEN 'OPEN' THEN b.status = 'POSTED' AND b.outstanding > 0
+          WHEN 'OVERDUE' THEN b.status = 'POSTED' AND b.outstanding > 0 AND b.due_date < $1::date
+          WHEN 'SUBMITTED' THEN b.status = 'SUBMITTED'
+          WHEN 'NO_TAX_INVOICE' THEN b.awaiting_tax_invoice
+          ELSE true
+      END)::boolean AS shown
+) q
+WHERE b.kind = $3
+  AND ($4::uuid IS NULL OR b.vendor_id = $4::uuid)
+  AND ($5::text IS NULL OR b.status = $5::text)
+  AND ($6::date IS NULL OR b.posting_date >= $6::date)
+  AND ($7::date IS NULL OR b.posting_date <= $7::date)
+  AND ($8::date IS NULL OR b.due_date >= $8::date)
+  AND ($9::date IS NULL OR b.due_date <= $9::date)
+  -- Faktur Pajak: true keeps bills with one recorded; false keeps only those that still wait for theirs.
+  AND ($10::boolean IS NULL
+       OR ($10::boolean AND b.tax_invoice_number IS NOT NULL)
+       OR (NOT $10::boolean AND b.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED bills only.
+  AND ($11::text IS NULL
+       OR (b.status = 'POSTED' AND b.settlement_status = $11::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($12::text IS NULL
+       OR b.search_text ILIKE $12::text
+       OR b.total = $13::numeric)
+`
+
+type SummarizeAPBillsParams struct {
+	Today              time.Time
+	Queue              string
+	Kind               string
+	VendorID           *uuid.UUID
+	Status             *string
+	PostingDateFrom    *time.Time
+	PostingDateTo      *time.Time
+	DueDateFrom        *time.Time
+	DueDateTo          *time.Time
+	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
+	SearchPattern      *string
+	SearchAmount       decimal.NullDecimal
+}
+
+type SummarizeAPBillsRow struct {
+	AllCount          int64
+	OpenCount         int64
+	OverdueCount      int64
+	SubmittedCount    int64
+	NoTaxInvoiceCount int64
+	PostedCount       int64
+	PostedTotal       decimal.Decimal
+	PostedOutstanding decimal.Decimal
+}
+
+// The documents in each queue of the list, and the posted ones of the queue shown added up, on every
+// page. The filters are those of ListAPBills: change both.
+func (q *Queries) SummarizeAPBills(ctx context.Context, arg SummarizeAPBillsParams) (SummarizeAPBillsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeAPBills,
+		arg.Today,
+		arg.Queue,
+		arg.Kind,
+		arg.VendorID,
+		arg.Status,
+		arg.PostingDateFrom,
+		arg.PostingDateTo,
+		arg.DueDateFrom,
+		arg.DueDateTo,
+		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeAPBillsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.OpenCount,
+		&i.OverdueCount,
+		&i.SubmittedCount,
+		&i.NoTaxInvoiceCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+		&i.PostedOutstanding,
+	)
+	return i, err
 }
 
 const updateAPBill = `-- name: UpdateAPBill :execrows
