@@ -1,6 +1,12 @@
 import { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+  submittedQueues,
+} from './documentSearch';
 
 const optionalId = z
   .union([z.uuid(), z.literal('')])
@@ -12,6 +18,7 @@ export const vendorPaymentSearchSchema = documentSearchSchema({
   cash_account_id: optionalId,
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'vendor', 'date', 'total'], submittedQueues),
 });
 
 export type VendorPaymentSearch = z.infer<typeof vendorPaymentSearchSchema>;
@@ -24,6 +31,9 @@ export const vendorPaymentSearchDefaults: VendorPaymentSearch = {
   cash_account_id: '',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 /** The Tagihan Vendor or Uang Muka Vendor a new Pembayaran Vendor is opened from, if any. */

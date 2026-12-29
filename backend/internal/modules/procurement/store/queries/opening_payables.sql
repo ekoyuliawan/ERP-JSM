@@ -58,21 +58,42 @@ DELETE FROM prc_opening_payables
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListOpeningPayables :many
-SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total,
-       (SELECT count(*) FROM prc_opening_payable_lines l WHERE l.opening_payable_id = o.id)::bigint AS line_count
-FROM prc_opening_payables o
+-- The filters are those of SummarizeOpeningPayables: change both.
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count
+FROM prc_opening_payable_list o
 WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date)
-ORDER BY o.document_date DESC, o.created_at DESC, o.id DESC
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR o.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR o.total = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN o.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN o.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN o.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN o.total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN o.total END DESC,
+    o.document_date DESC, o.created_at DESC, o.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountOpeningPayables :one
-SELECT count(*)
-FROM prc_opening_payables o
+-- name: SummarizeOpeningPayables :one
+-- The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+-- filters are those of ListOpeningPayables: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM prc_opening_payable_list o
 WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR o.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR o.total = sqlc.narg(search_amount)::numeric);
 
 -- name: LockVendorsOfOpeningPayable :many
 -- The Vendors a draft names, in id order, held until it is saved so none is deactivated meanwhile.

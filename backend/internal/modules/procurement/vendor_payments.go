@@ -128,7 +128,16 @@ type VendorPaymentFilter struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	// Search keeps those whose number, draft code, Vendor, referensi, or a bill or Faktur Pajak number
+	// they settle holds it, or whose Total Tunai it writes. While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *finance.DocumentQueue
+	// Sort is one of paymentSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
+
+var paymentSortKeys = []string{"code", "vendor", "date", "total"}
 
 // VendorPaymentSummary is one row of the Vendor Payment list.
 type VendorPaymentSummary struct {
@@ -145,8 +154,9 @@ type VendorPaymentSummary struct {
 
 // Total counts every match of the filter, not just this page.
 type VendorPaymentPage struct {
-	Items []VendorPaymentSummary
-	Total int64
+	Items   []VendorPaymentSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // VendorPaymentFormOptions is what a Vendor Payment form may choose: the Base Currency, the Vendors
@@ -494,29 +504,50 @@ func (s *service) vendorPaymentFee(ctx context.Context, row store.GetVendorPayme
 }
 
 func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter, page core.Page) (VendorPaymentPage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return VendorPaymentPage{}, err
 	}
-	var status *string
+	if err := finance.CheckListOrder(filter.Queue, submittedQueueOnly, filter.Sort, paymentSortKeys...); err != nil {
+		return VendorPaymentPage{}, err
+	}
+	match := store.SummarizeVendorPaymentsParams{
+		VendorID: filter.VendorID, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		SearchPattern: pattern, SearchAmount: amount,
+	}
 	if filter.Status != nil {
-		value := string(*filter.Status)
-		status = &value
+		status := string(*filter.Status)
+		match.Status = &status
 	}
-	match := store.CountVendorPaymentsParams{
-		Status: status, VendorID: filter.VendorID, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
 	}
-	rows, total, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListVendorPaymentsRow, error) {
-			return s.q.WithTx(tx).ListVendorPayments(ctx, store.ListVendorPaymentsParams{
-				Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
-		},
-		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountVendorPayments(ctx, match) },
+	var (
+		rows    []store.ListVendorPaymentsRow
+		summary store.SummarizeVendorPaymentsRow
 	)
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
+		q := s.q.WithTx(tx)
+		var err error
+		if rows, err = q.ListVendorPayments(ctx, store.ListVendorPaymentsParams{
+			Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		}); err != nil {
+			return fmt.Errorf("list vendor payments: %w", err)
+		}
+		if summary, err = q.SummarizeVendorPayments(ctx, match); err != nil {
+			return fmt.Errorf("summarize vendor payments: %w", err)
+		}
+		return nil
+	})
 	if err != nil {
 		return VendorPaymentPage{}, fmt.Errorf("read vendor payment page: %w", err)
 	}
@@ -544,7 +575,10 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, TotalCash: row.TotalCash,
 		})
 	}
-	return VendorPaymentPage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return VendorPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) VendorPaymentFormOptions(ctx context.Context) (VendorPaymentFormOptions, error) {

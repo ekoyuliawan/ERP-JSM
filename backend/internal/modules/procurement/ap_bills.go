@@ -1090,7 +1090,16 @@ type APBillFilter struct {
 	TaxInvoiceRecorded *bool
 	// SettlementStatus keeps the POSTED bills settled that far.
 	SettlementStatus *finance.SettlementStatus
+	// Search keeps those whose number, draft code, Vendor, No. tagihan Vendor or Faktur Pajak number
+	// holds it, or whose Total it writes. While searching, the date ranges are not applied.
+	Search string
+	// Queue keeps the documents of one queue.
+	Queue *finance.DocumentQueue
+	// Sort is one of billSortKeys, descending with "-" before it; empty for latest posting date first.
+	Sort string
 }
+
+var billSortKeys = []string{"code", "vendor", "date", "due_date", "total", "outstanding"}
 
 // APBillSummary is one row of the AP Bill list.
 type APBillSummary struct {
@@ -1110,15 +1119,22 @@ type APBillSummary struct {
 	AwaitingTaxInvoice bool
 	// Settlement is nil unless the bill is POSTED.
 	Settlement *finance.SettlementStanding
+	// DaysOverdue is nil unless the bill has a Sisa past its due date.
+	DaysOverdue *int
 }
 
 // APBillPage is one page of AP Bills; Total counts every match of the filter, not just this page.
 type APBillPage struct {
-	Items []APBillSummary
-	Total int64
+	Items   []APBillSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.Page) (APBillPage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.PostingDateFrom, filter.PostingDateTo, filter.DueDateFrom, filter.DueDateTo = nil, nil, nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "posting_date_from", ToField: "posting_date_to", From: filter.PostingDateFrom, To: filter.PostingDateTo},
 		finance.DateRangeFilter{FromField: "due_date_from", ToField: "due_date_to", From: filter.DueDateFrom, To: filter.DueDateTo},
@@ -1128,7 +1144,11 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
 		return APBillPage{}, err
 	}
-	params := store.CountAPBillsParams{
+	if err := finance.CheckListOrder(filter.Queue, finance.DocumentQueues, filter.Sort, billSortKeys...); err != nil {
+		return APBillPage{}, err
+	}
+	today := core.Today(s.now())
+	params := store.SummarizeAPBillsParams{
 		Kind:               string(s.doc.source),
 		VendorID:           filter.VendorID,
 		PostingDateFrom:    filter.PostingDateFrom,
@@ -1136,6 +1156,9 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 		DueDateFrom:        filter.DueDateFrom,
 		DueDateTo:          filter.DueDateTo,
 		TaxInvoiceRecorded: filter.TaxInvoiceRecorded,
+		SearchPattern:      pattern,
+		SearchAmount:       amount,
+		Today:              today,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -1145,11 +1168,14 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 		settlementStatus := string(*filter.SettlementStatus)
 		params.SettlementStatus = &settlementStatus
 	}
+	if filter.Queue != nil {
+		params.Queue = string(*filter.Queue)
+	}
 	var (
-		rows  []store.ListAPBillsRow
-		total int64
+		rows    []store.ListAPBillsRow
+		summary store.SummarizeAPBillsRow
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
 	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		var err error
@@ -1163,14 +1189,19 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			DueDateTo:          params.DueDateTo,
 			TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 			SettlementStatus:   params.SettlementStatus,
+			SearchPattern:      params.SearchPattern,
+			SearchAmount:       params.SearchAmount,
+			Queue:              params.Queue,
+			Today:              params.Today,
+			Sort:               filter.Sort,
 			PageOffset:         page.Offset(),
 			PageSize:           int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list ap bills: %w", err)
 		}
-		if total, err = q.CountAPBills(ctx, params); err != nil {
-			return fmt.Errorf("count ap bills: %w", err)
+		if summary, err = q.SummarizeAPBills(ctx, params); err != nil {
+			return fmt.Errorf("summarize ap bills: %w", err)
 		}
 		return nil
 	})
@@ -1199,9 +1230,15 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 			TaxInvoiceNumber:   row.TaxInvoiceNumber,
 			AwaitingTaxInvoice: row.AwaitingTaxInvoice,
 			Settlement:         finance.StandingOf(finance.DocumentStatus(row.Status), row.Outstanding, row.Settled),
+			DaysOverdue:        finance.DaysOverdue(finance.DocumentStatus(row.Status), row.Outstanding, row.DueDate, today),
 		})
 	}
-	return APBillPage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Open: summary.OpenCount, Overdue: summary.OverdueCount,
+		Submitted: summary.SubmittedCount, NoTaxInvoice: summary.NoTaxInvoiceCount,
+		Posted: summary.PostedCount, Total: summary.PostedTotal, Outstanding: summary.PostedOutstanding,
+	}
+	return APBillPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) AllVendors(ctx context.Context) ([]VendorRef, error) {

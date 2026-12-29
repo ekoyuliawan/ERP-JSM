@@ -46,7 +46,7 @@ import { handover, handoverFormOptions, handovers } from './handovers.ts';
 
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
 
-/** A list of bills to Customers, with the counts of its queues and the sums of its posted. */
+/** A list the server queues, with the counts of its queues and the sums of its posted. */
 const summed = (items: unknown[]) => ({
   ...oneRow(items),
   summary: {
@@ -129,7 +129,7 @@ export const homePayables: Schemas['PayablesAging'] = {
 
 export const responses: Record<string, unknown> = {
   '/api/v1/opening-receivables': oneRow(openingReceivables),
-  '/api/v1/opening-payables': oneRow(openingPayables),
+  '/api/v1/opening-payables': summed(openingPayables),
   '/api/v1/customer-payments': oneRow(customerPayments),
   '/api/v1/customer-payments/filter-options': noFilters,
   '/api/v1/credit-notes': oneRow(creditNotes),
@@ -142,14 +142,14 @@ export const responses: Record<string, unknown> = {
   '/api/v1/cash-disbursements/filter-options': noFilters,
   '/api/v1/cash-transfers': oneRow(cashTransfers),
   '/api/v1/cash-transfers/filter-options': noFilters,
-  '/api/v1/ap-bills': oneRow(apBills),
+  '/api/v1/ap-bills': summed(apBills),
   '/api/v1/ap-bills/filter-options': { vendors: [] },
   '/api/v1/customer-deposits': summed(customerDeposits),
   '/api/v1/customer-deposits/filter-options': { customers: [customer] },
-  '/api/v1/vendor-deposits': oneRow(vendorDeposits),
+  '/api/v1/vendor-deposits': summed(vendorDeposits),
   '/api/v1/vendor-deposits/filter-options': { vendors: [] },
   '/api/v1/vendor-withholding-certificates': vendorWithholdings,
-  '/api/v1/vendor-payments': oneRow(vendorPayments),
+  '/api/v1/vendor-payments': summed(vendorPayments),
   '/api/v1/vendor-payments/filter-options': { vendors: [], cash_accounts: [] },
   '/api/v1/manual-journals': oneRow(manualJournals),
   '/api/v1/invoice-handovers': handovers,

@@ -770,7 +770,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 	if err := finance.CheckSettlementFilter(filter.SettlementStatus); err != nil {
 		return SalesInvoicePage{}, err
 	}
-	if err := finance.CheckListOrder(filter.Queue, filter.Sort, invoiceSortKeys...); err != nil {
+	if err := finance.CheckListOrder(filter.Queue, finance.DocumentQueues, filter.Sort, invoiceSortKeys...); err != nil {
 		return SalesInvoicePage{}, err
 	}
 	today := core.Today(s.now())
@@ -840,14 +840,8 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		if err != nil {
 			return SalesInvoicePage{}, err
 		}
-		var daysOverdue *int
-		if row.Status == string(finance.DocumentPosted) && row.Outstanding.IsPositive() {
-			if days, _ := finance.Age(row.DueDate, today); days > 0 {
-				daysOverdue = &days
-			}
-		}
 		items = append(items, SalesInvoiceSummary{
-			DaysOverdue:        daysOverdue,
+			DaysOverdue:        finance.DaysOverdue(finance.DocumentStatus(row.Status), row.Outstanding, row.DueDate, today),
 			ID:                 row.ID,
 			DraftCode:          row.DraftCode,
 			Number:             row.Number,
