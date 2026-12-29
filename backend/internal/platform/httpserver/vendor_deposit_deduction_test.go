@@ -207,7 +207,8 @@ func (p paying) splitBill(number, date, uncredited, credited string) map[string]
 
 func uncreditedRefusal(deposits, lines string) string {
 	return "total_ppn: PPN uang muka yang tidak dikreditkan (" + deposits + ") melebihi PPN baris tagihan yang tidak dikreditkan (" +
-		lines + "); pisahkan baris senilai uang muka, lalu tandai PPN-nya tidak dapat dikreditkan"
+		lines + "); pisahkan baris senilai uang muka, lalu tandai PPN-nya tidak dapat dikreditkan " +
+		"(bila masih selisih karena pembulatan, samakan PPN baris itu dengan PPN uang muka)"
 }
 
 func TestAnAPBillCreditsNoPPNAlreadyPaidOnAnUncreditedVendorDeposit(t *testing.T) {
@@ -259,6 +260,11 @@ func TestPostingAnAPBillRechecksThePPNOfItsUncreditedVendorDeposit(t *testing.T)
 	}
 
 	wantRefusal(t, apBills.transition(t, p.srv.URL, p.admin, "post", last.ID, last.Version), uncreditedRefusal("38", "37"))
+
+	// The rupiah the rounding leaves is typed on the line, as the refusal says.
+	body := p.splitBill("INV-4", "2026-03-20", "338", "10000")
+	body["lines"].([]map[string]any)[0]["ppn_amount"] = "38"
+	p.postedAPBill(t, withDeposits(body, deduct(deposit, "338")))
 }
 
 func TestSavingAnAPBillRefusesAVendorDepositItCannotName(t *testing.T) {
