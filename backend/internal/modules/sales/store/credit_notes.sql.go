@@ -38,34 +38,6 @@ func (q *Queries) AllocateCreditNote(ctx context.Context, arg AllocateCreditNote
 	return err
 }
 
-const countCreditNotes = `-- name: CountCreditNotes :one
-SELECT count(*)
-FROM sls_credit_notes n
-WHERE ($1::uuid IS NULL OR n.customer_id = $1::uuid)
-  AND ($2::text IS NULL OR n.status = $2::text)
-  AND ($3::date IS NULL OR n.document_date >= $3::date)
-  AND ($4::date IS NULL OR n.document_date <= $4::date)
-`
-
-type CountCreditNotesParams struct {
-	CustomerID *uuid.UUID
-	Status     *string
-	DateFrom   *time.Time
-	DateTo     *time.Time
-}
-
-func (q *Queries) CountCreditNotes(ctx context.Context, arg CountCreditNotesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countCreditNotes,
-		arg.CustomerID,
-		arg.Status,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedCreditNotes = `-- name: CountSubmittedCreditNotes :one
 SELECT count(*)
 FROM sls_credit_notes
@@ -485,27 +457,41 @@ func (q *Queries) ListCreditNoteLines(ctx context.Context, creditNoteID uuid.UUI
 }
 
 const listCreditNotes = `-- name: ListCreditNotes :many
-SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number,
-       n.customer_id, c.code AS customer_code, c.name AS customer_name,
-       n.document_date, n.currency_code, n.total
-FROM sls_credit_notes n
-JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
-JOIN sls_customers c ON c.id = n.customer_id
-WHERE ($1::uuid IS NULL OR n.customer_id = $1::uuid)
-  AND ($2::text IS NULL OR n.status = $2::text)
+SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total
+FROM sls_credit_note_list n
+WHERE ($1::text IS NULL OR n.status = $1::text)
+  AND ($2::uuid IS NULL OR n.customer_id = $2::uuid)
   AND ($3::date IS NULL OR n.document_date >= $3::date)
   AND ($4::date IS NULL OR n.document_date <= $4::date)
-ORDER BY n.document_date DESC, n.created_at DESC, n.id DESC
-LIMIT $6::integer OFFSET $5::bigint
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($5::text IS NULL
+       OR n.search_text ILIKE $5::text
+       OR n.total = $6::numeric)
+  AND ($7::text <> 'SUBMITTED' OR n.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $8::text = 'code' THEN n.code END,
+    CASE WHEN $8::text = '-code' THEN n.code END DESC,
+    CASE WHEN $8::text = 'customer' THEN lower(n.customer_name) END,
+    CASE WHEN $8::text = '-customer' THEN lower(n.customer_name) END DESC,
+    CASE WHEN $8::text = 'date' THEN n.document_date END,
+    CASE WHEN $8::text = 'total' THEN n.total END,
+    CASE WHEN $8::text = '-total' THEN n.total END DESC,
+    n.document_date DESC, n.created_at DESC, n.id DESC
+LIMIT $10::integer OFFSET $9::bigint
 `
 
 type ListCreditNotesParams struct {
-	CustomerID *uuid.UUID
-	Status     *string
-	DateFrom   *time.Time
-	DateTo     *time.Time
-	PageOffset int64
-	PageSize   int32
+	Status        *string
+	CustomerID    *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
+	PageOffset    int64
+	PageSize      int32
 }
 
 type ListCreditNotesRow struct {
@@ -523,12 +509,17 @@ type ListCreditNotesRow struct {
 	Total          decimal.Decimal
 }
 
+// The filters are those of SummarizeCreditNotes: change both.
 func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams) ([]ListCreditNotesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditNotes,
-		arg.CustomerID,
 		arg.Status,
+		arg.CustomerID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -895,6 +886,62 @@ func (q *Queries) SubmitCreditNote(ctx context.Context, arg SubmitCreditNotePara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeCreditNotes = `-- name: SummarizeCreditNotes :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE n.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE n.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_credit_note_list n
+WHERE ($2::text IS NULL OR n.status = $2::text)
+  AND ($3::uuid IS NULL OR n.customer_id = $3::uuid)
+  AND ($4::date IS NULL OR n.document_date >= $4::date)
+  AND ($5::date IS NULL OR n.document_date <= $5::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($6::text IS NULL
+       OR n.search_text ILIKE $6::text
+       OR n.total = $7::numeric)
+`
+
+type SummarizeCreditNotesParams struct {
+	Queue         string
+	Status        *string
+	CustomerID    *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeCreditNotesRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+// filters are those of ListCreditNotes: change both.
+func (q *Queries) SummarizeCreditNotes(ctx context.Context, arg SummarizeCreditNotesParams) (SummarizeCreditNotesRow, error) {
+	row := q.db.QueryRow(ctx, summarizeCreditNotes,
+		arg.Queue,
+		arg.Status,
+		arg.CustomerID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeCreditNotesRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateCreditNote = `-- name: UpdateCreditNote :execrows

@@ -7,7 +7,7 @@ import { messages } from '../lib/messages';
 import { creditNotes, cycleText } from '../lib/sourceDocuments';
 import { typeDate } from '../test/date';
 import { admin, creditNoteReader, signedInAs, warehouseStaff } from '../test/auth';
-import { budi, idr, sinar } from '../test/fixtures';
+import { budi, idr, sinar, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
@@ -50,7 +50,7 @@ async function openListAs(me = admin, queries: URLSearchParams[] = []) {
     signedInAs(me),
     http.get('/api/v1/credit-notes', ({ request, response }) => {
       queries.push(new URL(request.url).searchParams);
-      return response(200).json({ items: [draft, posted], total: 2 });
+      return response(200).json({ items: [draft, posted], total: 2, summary: noListSummary });
     }),
     http.get('/api/v1/credit-notes/filter-options', ({ response }) =>
       response(200).json({ customers: [budi, sinar] }),
@@ -84,7 +84,7 @@ describe('Daftar Nota Kredit', () => {
     expect(
       within(row('NK/2026/03/0001')).getByRole('cell', { name: '1.110.000,50' }),
     ).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
   });
 
   it('menyaring daftar menurut Pelanggan, status, dan rentang tanggal lewat server', async () => {
@@ -99,7 +99,7 @@ describe('Daftar Nota Kredit', () => {
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/3/2026');
     await typeDate(user, screen.getByLabelText(text.dateToLabel), '31/3/2026');
 
-    await screen.findByText(text.total(2));
+    await screen.findByText(`${messages.documentList.rowsOf(1, 2)} 2`);
     const last = queries.at(-1);
     expect(last?.get('customer_id')).toBe(budi.id);
     expect(last?.get('status')).toBe('POSTED');

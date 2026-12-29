@@ -111,6 +111,9 @@ type PaymentAllocation struct {
 	Settled decimal.Decimal
 }
 
+// partyDocumentSortKeys are what the lists of a Customer's money documents sort by.
+var partyDocumentSortKeys = []string{"code", "customer", "date", "total"}
+
 // CustomerPaymentFilter keeps the Customer Payments matching every field set; nil fields keep
 // all. Date ranges are inclusive.
 type CustomerPaymentFilter struct {
@@ -119,6 +122,14 @@ type CustomerPaymentFilter struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	// Search keeps those whose number, draft code, Customer, referensi, or an invoice or Faktur Pajak number they
+	// settle holds it, or whose Tunai diterima it writes.
+	// While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *finance.DocumentQueue
+	// Sort is one of partyDocumentSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 // CustomerPaymentSummary is one row of the Customer Payment list.
@@ -137,8 +148,9 @@ type CustomerPaymentSummary struct {
 
 // Total counts every match of the filter, not just this page.
 type CustomerPaymentPage struct {
-	Items []CustomerPaymentSummary
-	Total int64
+	Items   []CustomerPaymentSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // CustomerPaymentFormOptions is what a Customer Payment form may choose: the Base Currency, the
@@ -448,29 +460,38 @@ func (s *service) CustomerPayment(ctx context.Context, id uuid.UUID) (CustomerPa
 }
 
 func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFilter, page core.Page) (CustomerPaymentPage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return CustomerPaymentPage{}, err
 	}
-	var status *string
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, partyDocumentSortKeys...); err != nil {
+		return CustomerPaymentPage{}, err
+	}
+	match := store.SummarizeCustomerPaymentsParams{
+		CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
 	if filter.Status != nil {
-		value := string(*filter.Status)
-		status = &value
+		status := string(*filter.Status)
+		match.Status = &status
 	}
-	match := store.CountCustomerPaymentsParams{
-		Status: status, CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
-		DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
 	}
-	rows, total, err := db.ReadPage(ctx, s.pool,
-		func(tx pgx.Tx) ([]store.ListCustomerPaymentsRow, error) {
-			return s.q.WithTx(tx).ListCustomerPayments(ctx, store.ListCustomerPaymentsParams{
-				Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
-				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-			})
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := readList(ctx, s, "customer payments",
+		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
+			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
-		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountCustomerPayments(ctx, match) },
+		(*store.Queries).SummarizeCustomerPayments, match,
 	)
 	if err != nil {
 		return CustomerPaymentPage{}, fmt.Errorf("read customer payment page: %w", err)
@@ -500,7 +521,10 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 			CashReceived: row.CashReceived, TotalSettled: row.TotalSettled,
 		})
 	}
-	return CustomerPaymentPage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return CustomerPaymentPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) CustomerPaymentFormOptions(ctx context.Context) (CustomerPaymentFormOptions, error) {

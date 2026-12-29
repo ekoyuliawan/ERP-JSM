@@ -21,7 +21,7 @@ import { typeDate } from '../test/date';
 import { amountText } from '../test/amount';
 import { confirmPosting } from '../test/cycle';
 import { manualJournal } from '../test/documents';
-import { bpo, cash, idr, revenue, salaries } from '../test/fixtures';
+import { bpo, cash, idr, revenue, salaries, noListSummary } from '../test/fixtures';
 import { expectOneLineCell } from '../test/lineText';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -70,7 +70,7 @@ function serveJournal(current: ManualJournal) {
 }
 
 const serveEmptyList = http.get('/api/v1/manual-journals', ({ response }) =>
-  response(200).json({ items: [], total: 0 }),
+  response(200).json({ items: [], total: 0, summary: noListSummary }),
 );
 
 function field(label: string, line: number): HTMLElement {

@@ -109,11 +109,12 @@ DELETE FROM fin_cash_movements
 WHERE kind = @kind AND id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListCashMovements :many
+-- The filters are those of SummarizeCashMovements: change both.
 SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash_account_code,
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
        a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
        d.currency_code, d.net_total
-FROM fin_cash_movements d
+FROM fin_cash_movement_list d
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
 WHERE d.kind = @kind
@@ -121,17 +122,40 @@ WHERE d.kind = @kind
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR d.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR d.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR d.document_date <= sqlc.narg(date_to)::date)
-ORDER BY d.document_date DESC, d.created_at DESC, d.id DESC
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR d.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR d.net_total = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR d.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN d.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN d.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'counterparty' THEN lower(d.counterparty) END,
+    CASE WHEN sqlc.arg(sort)::text = '-counterparty' THEN lower(d.counterparty) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN d.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN d.net_total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN d.net_total END DESC,
+    d.document_date DESC, d.created_at DESC, d.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCashMovements :one
-SELECT count(*)
-FROM fin_cash_movements d
+-- name: SummarizeCashMovements :one
+-- The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+-- filters are those of ListCashMovements: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE d.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE d.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(d.net_total) FILTER (WHERE d.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_cash_movement_list d
 WHERE d.kind = @kind
   AND (sqlc.narg(status)::text IS NULL OR d.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR d.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR d.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR d.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR d.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR d.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR d.net_total = sqlc.narg(search_amount)::numeric);
 
 -- name: CountPendingCashMovements :one
 SELECT count(*)

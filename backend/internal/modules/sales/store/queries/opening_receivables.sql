@@ -58,21 +58,63 @@ DELETE FROM sls_opening_receivables
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListOpeningReceivables :many
-SELECT r.id, r.draft_code, r.number, r.status, r.document_date, r.currency_code, r.total,
-       (SELECT count(*) FROM sls_opening_receivable_lines l WHERE l.opening_receivable_id = r.id)::bigint AS line_count
-FROM sls_opening_receivables r
-WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
-  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date)
-ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
+-- The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
+       -- Of the oldest old invoice still owed; 0 when none is past due.
+       COALESCE(CASE WHEN o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date
+                     THEN sqlc.arg(today)::date - o.oldest_due END, 0)::integer AS days_overdue
+FROM sls_opening_receivable_list o
+WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR o.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR o.total = sqlc.narg(search_amount)::numeric)
+  AND CASE sqlc.arg(queue)::text
+          WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
+          WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date
+          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED'
+          ELSE true
+      END
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN o.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN o.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN o.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN o.total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN o.total END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
+    CASE WHEN sqlc.arg(sort)::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
+    o.document_date DESC, o.created_at DESC, o.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountOpeningReceivables :one
-SELECT count(*)
-FROM sls_opening_receivables r
-WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
-  AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date);
+-- name: SummarizeOpeningReceivables :one
+-- The documents in each queue, and the Total and Sisa of the posted ones of the queue shown, on every
+-- page. The filters are those of ListOpeningReceivables: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND o.outstanding > 0) AS open_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date) AS overdue_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown) AS posted_count,
+       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric AS posted_total,
+       COALESCE(sum(o.outstanding) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric
+           AS posted_outstanding
+FROM sls_opening_receivable_list o
+CROSS JOIN LATERAL (
+    SELECT CASE sqlc.arg(queue)::text
+               WHEN 'OPEN' THEN o.outstanding > 0
+               WHEN 'OVERDUE' THEN COALESCE(o.oldest_due < sqlc.arg(today)::date, false)
+               WHEN 'SUBMITTED' THEN false
+               ELSE true
+           END AS is_shown
+) shown
+WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(date_from)::date IS NULL OR o.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR o.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR o.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR o.total = sqlc.narg(search_amount)::numeric);
 
 -- name: LockOpeningCustomersShared :many
 -- The Customers an Opening Receivable names, in id order, held until the submit ends so none is

@@ -5,6 +5,7 @@ import {
   createRoute,
   createRouter,
   stripSearchParams,
+  redirect,
 } from '@tanstack/react-router';
 
 import { AppShell } from './components/AppShell';
@@ -17,7 +18,11 @@ import {
   statusAndTextSearchSchema,
 } from './lib/recordSearch';
 import { fiscalYearSearchDefaults, fiscalYearSearchSchema } from './lib/fiscalYearSearch';
-import { cashMovementSearchDefaults, cashMovementSearchSchema } from './lib/cashMovementSearch';
+import {
+  cashMovementSearchDefaults,
+  cashMovementSearchSchema,
+  cashTransferSearchSchema,
+} from './lib/cashMovementSearch';
 import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
 import {
   openingReceivableSearchDefaults,
@@ -449,6 +454,16 @@ const invoiceHandoversRoute = createRoute({
   path: '/sales/invoice-handovers',
   validateSearch: invoiceHandoverSearchSchema,
   search: { middlewares: [stripSearchParams(invoiceHandoverSearchDefaults)] },
+  beforeLoad: ({ search: { number, ...search } }) => {
+    if (number !== undefined) {
+      redirect({
+        to: '/sales/invoice-handovers',
+        search: { ...search, search: search.search || number },
+        replace: true,
+        throw: true,
+      });
+    }
+  },
   component: InvoiceHandoversPage,
 });
 
@@ -713,7 +728,7 @@ const editCashReceiptRoute = createRoute({
 const cashTransfersRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/cash-bank/transfers',
-  validateSearch: cashMovementSearchSchema,
+  validateSearch: cashTransferSearchSchema,
   search: { middlewares: [stripSearchParams(cashMovementSearchDefaults)] },
   component: CashTransfersPage,
 });

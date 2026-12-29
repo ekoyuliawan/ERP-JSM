@@ -93,26 +93,47 @@ DELETE FROM sls_credit_notes
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListCreditNotes :many
-SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number,
-       n.customer_id, c.code AS customer_code, c.name AS customer_name,
-       n.document_date, n.currency_code, n.total
-FROM sls_credit_notes n
-JOIN sls_sales_invoices i ON i.id = n.sales_invoice_id
-JOIN sls_customers c ON c.id = n.customer_id
-WHERE (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
-  AND (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+-- The filters are those of SummarizeCreditNotes: change both.
+SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total
+FROM sls_credit_note_list n
+WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR n.document_date <= sqlc.narg(date_to)::date)
-ORDER BY n.document_date DESC, n.created_at DESC, n.id DESC
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR n.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR n.total = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR n.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN n.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN n.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'customer' THEN lower(n.customer_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-customer' THEN lower(n.customer_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN n.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN n.total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN n.total END DESC,
+    n.document_date DESC, n.created_at DESC, n.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCreditNotes :one
-SELECT count(*)
-FROM sls_credit_notes n
-WHERE (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
-  AND (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+-- name: SummarizeCreditNotes :one
+-- The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+-- filters are those of ListCreditNotes: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE n.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(n.total) FILTER (WHERE n.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_credit_note_list n
+WHERE (sqlc.narg(status)::text IS NULL OR n.status = sqlc.narg(status)::text)
+  AND (sqlc.narg(customer_id)::uuid IS NULL OR n.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR n.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR n.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR n.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR n.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR n.total = sqlc.narg(search_amount)::numeric);
 
 -- name: SubmitCreditNote :execrows
 UPDATE sls_credit_notes SET

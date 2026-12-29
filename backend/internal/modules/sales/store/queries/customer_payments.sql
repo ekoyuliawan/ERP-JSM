@@ -73,28 +73,49 @@ DELETE FROM sls_customer_payments
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListCustomerPayments :many
-SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer_code, c.name AS customer_name,
-       p.cash_account_id, p.document_date, p.currency_code, p.cash_received,
-       (SELECT COALESCE(sum(a.cash + a.discount + a.pph23_withheld + a.credit_used), 0)
-        FROM sls_customer_payment_allocations a WHERE a.customer_payment_id = p.id)::numeric AS total_settled
-FROM sls_customer_payments p
-JOIN sls_customers c ON c.id = p.customer_id
+-- The filters are those of SummarizeCustomerPayments: change both.
+SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p.customer_name,
+       p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled
+FROM sls_customer_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
-ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
+  -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR p.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR p.cash_received = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN p.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN p.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'customer' THEN lower(p.customer_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-customer' THEN lower(p.customer_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN p.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN p.cash_received END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN p.cash_received END DESC,
+    p.document_date DESC, p.created_at DESC, p.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCustomerPayments :one
-SELECT count(*)
-FROM sls_customer_payments p
+-- name: SummarizeCustomerPayments :one
+-- The documents in each queue, and the Tunai diterima of the posted ones of the queue shown, on every page. The
+-- filters are those of ListCustomerPayments: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(p.cash_received) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_customer_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR p.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR p.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR p.cash_received = sqlc.narg(search_amount)::numeric);
 
 -- name: SubmitCustomerPayment :execrows
 UPDATE sls_customer_payments SET

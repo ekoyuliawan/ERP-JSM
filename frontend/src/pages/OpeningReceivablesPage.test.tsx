@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { OpeningReceivableSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, openingReceivableReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr } from '../test/fixtures';
+import { idr, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -38,7 +38,7 @@ async function openListAs(me = admin) {
   server.use(
     signedInAs(me),
     http.get('/api/v1/opening-receivables', ({ response }) =>
-      response(200).json({ items: [golive, posted], total: 2 }),
+      response(200).json({ items: [golive, posted], total: 2, summary: noListSummary }),
     ),
   );
   renderApp('/sales/opening-receivables');
@@ -69,7 +69,7 @@ describe('Daftar Saldo Awal Piutang', () => {
     // Once numbered, a document is known by its number rather than its draft code.
     const done = within(row('SAP/2026/0001'));
     expect(done.getByRole('cell', { name: '100.000,00' })).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa opening_receivable.read, dan rutenya menampilkan 403', async () => {

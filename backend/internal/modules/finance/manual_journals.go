@@ -450,38 +450,44 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 }
 
 func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error) {
+	pattern, amount := Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
 		return ManualJournalPage{}, err
 	}
-	var status *string
-	if filter.Status != nil {
-		st := string(*filter.Status)
-		status = &st
+	if err := CheckListOrder(filter.Queue, UnowedQueues, filter.Sort, manualJournalSortKeys...); err != nil {
+		return ManualJournalPage{}, err
 	}
-	var (
-		rows  []store.ListManualJournalsRow
-		total int64
+	match := store.SummarizeManualJournalsParams{
+		Status: statusFilterOf(filter.Status), DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		SearchPattern: pattern, SearchAmount: amount,
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListManualJournalsRow, error) {
+			rows, err := s.q.WithTx(tx).ListManualJournals(ctx, store.ListManualJournalsParams{
+				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list manual journals: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeManualJournalsRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeManualJournals(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize manual journals: %w", err)
+			}
+			return summary, nil
+		},
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListManualJournals(ctx, store.ListManualJournalsParams{
-			Status:     status,
-			DateFrom:   filter.DateFrom,
-			DateTo:     filter.DateTo,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list manual journals: %w", err)
-		}
-		total, err = q.CountManualJournals(ctx, store.CountManualJournalsParams{Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo})
-		if err != nil {
-			return fmt.Errorf("count manual journals: %w", err)
-		}
-		return nil
-	})
 	if err != nil {
 		return ManualJournalPage{}, fmt.Errorf("read manual journal page: %w", err)
 	}
@@ -493,7 +499,10 @@ func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter
 		}
 		items = append(items, item)
 	}
-	return ManualJournalPage{Items: items, Total: total}, nil
+	totals := ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return ManualJournalPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSummary, error) {

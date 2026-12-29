@@ -70,6 +70,7 @@ func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpe
 	params := request.Params
 	page, err := s.sales.OpeningReceivables(ctx, sales.OpeningReceivableFilter{
 		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -79,10 +80,10 @@ func (s *Server) ListOpeningReceivables(ctx context.Context, request gen.ListOpe
 		items = append(items, gen.OpeningReceivableSummary{
 			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency),
-			Total: d.Total, LineCount: int(d.LineCount),
+			Total: d.Total, LineCount: int(d.LineCount), DaysOverdue: d.DaysOverdue,
 		})
 	}
-	return gen.ListOpeningReceivables200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListOpeningReceivables200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetOpeningReceivableFormOptions(ctx context.Context, _ gen.GetOpeningReceivableFormOptionsRequestObject) (gen.GetOpeningReceivableFormOptionsResponseObject, error) {

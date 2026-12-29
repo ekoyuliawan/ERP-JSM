@@ -13,27 +13,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const countOpeningReceivables = `-- name: CountOpeningReceivables :one
-SELECT count(*)
-FROM sls_opening_receivables r
-WHERE ($1::text IS NULL OR r.status = $1::text)
-  AND ($2::date IS NULL OR r.document_date >= $2::date)
-  AND ($3::date IS NULL OR r.document_date <= $3::date)
-`
-
-type CountOpeningReceivablesParams struct {
-	Status   *string
-	DateFrom *time.Time
-	DateTo   *time.Time
-}
-
-func (q *Queries) CountOpeningReceivables(ctx context.Context, arg CountOpeningReceivablesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countOpeningReceivables, arg.Status, arg.DateFrom, arg.DateTo)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedOpeningReceivables = `-- name: CountSubmittedOpeningReceivables :one
 SELECT count(*)
 FROM sls_opening_receivables
@@ -273,22 +252,47 @@ func (q *Queries) ListOpeningReceivableLines(ctx context.Context, openingReceiva
 }
 
 const listOpeningReceivables = `-- name: ListOpeningReceivables :many
-SELECT r.id, r.draft_code, r.number, r.status, r.document_date, r.currency_code, r.total,
-       (SELECT count(*) FROM sls_opening_receivable_lines l WHERE l.opening_receivable_id = r.id)::bigint AS line_count
-FROM sls_opening_receivables r
-WHERE ($1::text IS NULL OR r.status = $1::text)
-  AND ($2::date IS NULL OR r.document_date >= $2::date)
-  AND ($3::date IS NULL OR r.document_date <= $3::date)
-ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
-LIMIT $5::integer OFFSET $4::bigint
+SELECT o.id, o.draft_code, o.number, o.status, o.document_date, o.currency_code, o.total, o.line_count,
+       -- Of the oldest old invoice still owed; 0 when none is past due.
+       COALESCE(CASE WHEN o.status = 'POSTED' AND o.oldest_due < $1::date
+                     THEN $1::date - o.oldest_due END, 0)::integer AS days_overdue
+FROM sls_opening_receivable_list o
+WHERE ($2::text IS NULL OR o.status = $2::text)
+  AND ($3::date IS NULL OR o.document_date >= $3::date)
+  AND ($4::date IS NULL OR o.document_date <= $4::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($5::text IS NULL
+       OR o.search_text ILIKE $5::text
+       OR o.total = $6::numeric)
+  AND CASE $7::text
+          WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
+          WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < $1::date
+          WHEN 'SUBMITTED' THEN o.status = 'SUBMITTED'
+          ELSE true
+      END
+ORDER BY
+    CASE WHEN $8::text = 'code' THEN o.code END,
+    CASE WHEN $8::text = '-code' THEN o.code END DESC,
+    CASE WHEN $8::text = 'date' THEN o.document_date END,
+    CASE WHEN $8::text = 'total' THEN o.total END,
+    CASE WHEN $8::text = '-total' THEN o.total END DESC,
+    CASE WHEN $8::text = 'due_date' AND o.status = 'POSTED' THEN o.oldest_due END ASC NULLS LAST,
+    CASE WHEN $8::text = '-due_date' AND o.status = 'POSTED' THEN o.oldest_due END DESC NULLS LAST,
+    o.document_date DESC, o.created_at DESC, o.id DESC
+LIMIT $10::integer OFFSET $9::bigint
 `
 
 type ListOpeningReceivablesParams struct {
-	Status     *string
-	DateFrom   *time.Time
-	DateTo     *time.Time
-	PageOffset int64
-	PageSize   int32
+	Today         time.Time
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
+	PageOffset    int64
+	PageSize      int32
 }
 
 type ListOpeningReceivablesRow struct {
@@ -300,13 +304,20 @@ type ListOpeningReceivablesRow struct {
 	CurrencyCode string
 	Total        decimal.Decimal
 	LineCount    int64
+	DaysOverdue  int32
 }
 
+// The filters are those of SummarizeOpeningReceivables, and its queues those counted there: change both.
 func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningReceivablesParams) ([]ListOpeningReceivablesRow, error) {
 	rows, err := q.db.Query(ctx, listOpeningReceivables,
+		arg.Today,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -326,6 +337,7 @@ func (q *Queries) ListOpeningReceivables(ctx context.Context, arg ListOpeningRec
 			&i.CurrencyCode,
 			&i.Total,
 			&i.LineCount,
+			&i.DaysOverdue,
 		); err != nil {
 			return nil, err
 		}
@@ -588,6 +600,78 @@ func (q *Queries) SubmitOpeningReceivable(ctx context.Context, arg SubmitOpening
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeOpeningReceivables = `-- name: SummarizeOpeningReceivables :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND o.outstanding > 0) AS open_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND o.oldest_due < $1::date) AS overdue_count,
+       count(*) FILTER (WHERE o.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown) AS posted_count,
+       COALESCE(sum(o.total) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric AS posted_total,
+       COALESCE(sum(o.outstanding) FILTER (WHERE o.status = 'POSTED' AND shown.is_shown), 0)::numeric
+           AS posted_outstanding
+FROM sls_opening_receivable_list o
+CROSS JOIN LATERAL (
+    SELECT CASE $2::text
+               WHEN 'OPEN' THEN o.outstanding > 0
+               WHEN 'OVERDUE' THEN COALESCE(o.oldest_due < $1::date, false)
+               WHEN 'SUBMITTED' THEN false
+               ELSE true
+           END AS is_shown
+) shown
+WHERE ($3::text IS NULL OR o.status = $3::text)
+  AND ($4::date IS NULL OR o.document_date >= $4::date)
+  AND ($5::date IS NULL OR o.document_date <= $5::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($6::text IS NULL
+       OR o.search_text ILIKE $6::text
+       OR o.total = $7::numeric)
+`
+
+type SummarizeOpeningReceivablesParams struct {
+	Today         time.Time
+	Queue         string
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeOpeningReceivablesRow struct {
+	AllCount          int64
+	OpenCount         int64
+	OverdueCount      int64
+	SubmittedCount    int64
+	PostedCount       int64
+	PostedTotal       decimal.Decimal
+	PostedOutstanding decimal.Decimal
+}
+
+// The documents in each queue, and the Total and Sisa of the posted ones of the queue shown, on every
+// page. The filters are those of ListOpeningReceivables: change both.
+func (q *Queries) SummarizeOpeningReceivables(ctx context.Context, arg SummarizeOpeningReceivablesParams) (SummarizeOpeningReceivablesRow, error) {
+	row := q.db.QueryRow(ctx, summarizeOpeningReceivables,
+		arg.Today,
+		arg.Queue,
+		arg.Status,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeOpeningReceivablesRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.OpenCount,
+		&i.OverdueCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+		&i.PostedOutstanding,
+	)
+	return i, err
 }
 
 const updateOpeningReceivable = `-- name: UpdateOpeningReceivable :execrows

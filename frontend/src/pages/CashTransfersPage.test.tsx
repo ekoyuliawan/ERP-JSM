@@ -6,7 +6,7 @@ import type { CashTransferSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, cashTransferReader, signedInAs, warehouseStaff } from '../test/auth';
 import { openFilters } from '../test/filters';
-import { bcaRef, idr, kasKecilRef } from '../test/fixtures';
+import { bcaRef, idr, kasKecilRef, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -44,7 +44,7 @@ function serveList(items: CashTransferSummary[]) {
   server.use(
     http.get('/api/v1/cash-transfers', ({ request, response }) => {
       queries.push(new URL(request.url).searchParams);
-      return response(200).json({ items, total: items.length });
+      return response(200).json({ items, total: items.length, summary: noListSummary });
     }),
     http.get('/api/v1/cash-transfers/filter-options', ({ response }) =>
       response(200).json({ cash_accounts: [bcaRef, kasKecilRef] }),
@@ -86,7 +86,7 @@ describe('Daftar Transfer Kas/Bank', () => {
     // Once numbered, a document is known by its number rather than its draft code.
     const second = within(row('TRF/KAS/2026/12/0001'));
     expect(second.getByRole('cell', { name: '250.000,00' })).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
   });
 
   it('menyaring per rekening, asal maupun tujuan, dan menyimpannya di URL', async () => {

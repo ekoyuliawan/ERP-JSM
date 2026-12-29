@@ -303,7 +303,7 @@ func TestTheInvoiceHandoverListFiltersAndTheFormOffersTheInvoicesNoneHolds(t *te
 	const march, april = "TTF/2026/03/0001 RECEIVED 2026-03-13", "TTF/2026/04/0001 AWAITING -"
 	for query, want := range map[string]string{
 		"":                                      april + "; " + march,
-		"number=04/":                            april,
+		"search=04/":                            april,
 		"status=RECEIVED":                       march,
 		"date_from=2026-03-13":                  april,
 		"date_to=2026-03-31":                    march,

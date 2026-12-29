@@ -73,6 +73,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 	page, err := s.sales.CustomerRefunds(ctx, sales.CustomerRefundFilter{
 		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, CashAccountID: params.CashAccountId,
 		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -86,7 +87,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 			Currency: toCurrency(d.Currency), Amount: d.Amount,
 		})
 	}
-	return gen.ListCustomerRefunds200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListCustomerRefunds200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetCustomerRefundFormOptions(ctx context.Context, _ gen.GetCustomerRefundFormOptionsRequestObject) (gen.GetCustomerRefundFormOptionsResponseObject, error) {

@@ -14,37 +14,6 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-const countCustomerPayments = `-- name: CountCustomerPayments :one
-SELECT count(*)
-FROM sls_customer_payments p
-WHERE ($1::text IS NULL OR p.status = $1::text)
-  AND ($2::uuid IS NULL OR p.customer_id = $2::uuid)
-  AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR p.document_date >= $4::date)
-  AND ($5::date IS NULL OR p.document_date <= $5::date)
-`
-
-type CountCustomerPaymentsParams struct {
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-}
-
-func (q *Queries) CountCustomerPayments(ctx context.Context, arg CountCustomerPaymentsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countCustomerPayments,
-		arg.Status,
-		arg.CustomerID,
-		arg.CashAccountID,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedCustomerPayments = `-- name: CountSubmittedCustomerPayments :one
 SELECT count(*)
 FROM sls_customer_payments
@@ -637,19 +606,29 @@ func (q *Queries) ListCustomerPaymentAllocations(ctx context.Context, customerPa
 }
 
 const listCustomerPayments = `-- name: ListCustomerPayments :many
-SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, c.code AS customer_code, c.name AS customer_name,
-       p.cash_account_id, p.document_date, p.currency_code, p.cash_received,
-       (SELECT COALESCE(sum(a.cash + a.discount + a.pph23_withheld + a.credit_used), 0)
-        FROM sls_customer_payment_allocations a WHERE a.customer_payment_id = p.id)::numeric AS total_settled
-FROM sls_customer_payments p
-JOIN sls_customers c ON c.id = p.customer_id
+SELECT p.id, p.draft_code, p.number, p.status, p.customer_id, p.customer_code, p.customer_name,
+       p.cash_account_id, p.document_date, p.currency_code, p.cash_received, p.total_settled
+FROM sls_customer_payment_list p
 WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($2::uuid IS NULL OR p.customer_id = $2::uuid)
   AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
   AND ($4::date IS NULL OR p.document_date >= $4::date)
   AND ($5::date IS NULL OR p.document_date <= $5::date)
-ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
-LIMIT $7::integer OFFSET $6::bigint
+  -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
+  AND ($6::text IS NULL
+       OR p.search_text ILIKE $6::text
+       OR p.cash_received = $7::numeric)
+  AND ($8::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $9::text = 'code' THEN p.code END,
+    CASE WHEN $9::text = '-code' THEN p.code END DESC,
+    CASE WHEN $9::text = 'customer' THEN lower(p.customer_name) END,
+    CASE WHEN $9::text = '-customer' THEN lower(p.customer_name) END DESC,
+    CASE WHEN $9::text = 'date' THEN p.document_date END,
+    CASE WHEN $9::text = 'total' THEN p.cash_received END,
+    CASE WHEN $9::text = '-total' THEN p.cash_received END DESC,
+    p.document_date DESC, p.created_at DESC, p.id DESC
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListCustomerPaymentsParams struct {
@@ -658,6 +637,10 @@ type ListCustomerPaymentsParams struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
 	PageOffset    int64
 	PageSize      int32
 }
@@ -677,6 +660,7 @@ type ListCustomerPaymentsRow struct {
 	TotalSettled  decimal.Decimal
 }
 
+// The filters are those of SummarizeCustomerPayments: change both.
 func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaymentsParams) ([]ListCustomerPaymentsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomerPayments,
 		arg.Status,
@@ -684,6 +668,10 @@ func (q *Queries) ListCustomerPayments(ctx context.Context, arg ListCustomerPaym
 		arg.CashAccountID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -1226,6 +1214,65 @@ func (q *Queries) SubmitCustomerPayment(ctx context.Context, arg SubmitCustomerP
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeCustomerPayments = `-- name: SummarizeCustomerPayments :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(p.cash_received) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_customer_payment_list p
+WHERE ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::uuid IS NULL OR p.customer_id = $3::uuid)
+  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR p.document_date >= $5::date)
+  AND ($6::date IS NULL OR p.document_date <= $6::date)
+  -- A searched word is part of one of the texts, or is the Tunai diterima exactly.
+  AND ($7::text IS NULL
+       OR p.search_text ILIKE $7::text
+       OR p.cash_received = $8::numeric)
+`
+
+type SummarizeCustomerPaymentsParams struct {
+	Queue         string
+	Status        *string
+	CustomerID    *uuid.UUID
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeCustomerPaymentsRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Tunai diterima of the posted ones of the queue shown, on every page. The
+// filters are those of ListCustomerPayments: change both.
+func (q *Queries) SummarizeCustomerPayments(ctx context.Context, arg SummarizeCustomerPaymentsParams) (SummarizeCustomerPaymentsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeCustomerPayments,
+		arg.Queue,
+		arg.Status,
+		arg.CustomerID,
+		arg.CashAccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeCustomerPaymentsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateCustomerPayment = `-- name: UpdateCustomerPayment :execrows

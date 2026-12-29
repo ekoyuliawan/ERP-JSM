@@ -7,7 +7,7 @@ import { messages } from '../lib/messages';
 import { typeDate } from '../test/date';
 import { admin, customerPaymentReader, signedInAs, warehouseStaff } from '../test/auth';
 import { openDates, openFilters } from '../test/filters';
-import { bcaRef, budi, idr, kasKecilRef, sinar } from '../test/fixtures';
+import { bcaRef, budi, idr, kasKecilRef, sinar, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
@@ -49,7 +49,7 @@ function serveList(queries: URLSearchParams[]) {
   return [
     http.get('/api/v1/customer-payments', ({ request, response }) => {
       queries.push(new URL(request.url).searchParams);
-      return response(200).json({ items: [draft, posted], total: 2 });
+      return response(200).json({ items: [draft, posted], total: 2, summary: noListSummary });
     }),
     http.get('/api/v1/customer-payments/filter-options', ({ response }) =>
       response(200).json({ customers: [budi, sinar], cash_accounts: [bcaRef, kasKecilRef] }),
@@ -89,7 +89,7 @@ describe('Daftar Penerimaan Pelanggan', () => {
     const done = within(row('PP/KAS/2026/12/0001'));
     expect(done.getByText('CV Budi')).toBeInTheDocument();
     expect(done.getByRole('cell', { name: '250.000,50' })).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(screen.getByText(`${messages.documentList.rowsOf(1, 2)} 2`)).toBeInTheDocument();
   });
 
   it('menyaring daftar menurut Pelanggan, rekening, dan rentang tanggal lewat server', async () => {
@@ -103,7 +103,7 @@ describe('Daftar Penerimaan Pelanggan', () => {
     await openDates(user, text.dateLabel);
     await typeDate(user, screen.getByLabelText(text.dateFromLabel), '1/12/2026');
 
-    await screen.findByText(text.total(2));
+    await screen.findByText(`${messages.documentList.rowsOf(1, 2)} 2`);
     const last = queries.at(-1);
     expect(last?.get('customer_id')).toBe(budi.id);
     expect(last?.get('cash_account_id')).toBe(kasKecilRef.id);
