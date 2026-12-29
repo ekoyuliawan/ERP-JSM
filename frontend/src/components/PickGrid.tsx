@@ -266,7 +266,11 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
             ))}
             {shown.length === 0 && (
               <tr className={styles.empty}>
-                <td colSpan={columns.length + 1}>{rows.length === 0 ? empty : text.noneFound}</td>
+                {/* A tab stop: with no row there is nothing else to reach the table by, to scroll it
+                    sideways from the keyboard. */}
+                <td colSpan={columns.length + 1} tabIndex={0}>
+                  {rows.length === 0 ? empty : text.noneFound}
+                </td>
               </tr>
             )}
           </tbody>
