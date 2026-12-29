@@ -7627,6 +7627,8 @@ export interface components {
        * @description Terisi hanya di `voided_later`
        */
       void_date: string | null;
+      /** @description `void_date` adalah tanggal void Penerimaan Pelanggan yang menentukan masa sebuah Uang Muka Pelanggan yang masih `POSTED`, bukan void dokumennya */
+      receipt_voided: boolean;
     };
     VATSection: {
       rows: components['schemas']['VATRow'][];

@@ -55,6 +55,9 @@ type VATDocument struct {
 	// ReceivedDate is the date the first money for a Uang Muka Pelanggan came in, nil while none has;
 	// no other kind has one.
 	ReceivedDate *time.Time
+	// ReceiptVoidDate is the void date of a Penerimaan that had counted a POSTED Uang Muka Pelanggan in
+	// the month asked for and was voided after it ended, nil of every other document.
+	ReceiptVoidDate *time.Time
 	// Counted is what counts: PPN Keluaran, or the PPN Masukan that can be credited. A Nota
 	// Kredit's is positive. Net of the Uang Muka Vendor a bill deducted, so it may be negative.
 	Counted VATAmounts
@@ -90,6 +93,9 @@ type VATRow struct {
 	// LateCredit says the Masa Pajak it is credited in is more than lateCreditMonths after that of
 	// its Faktur Pajak.
 	LateCredit bool
+	// ReceiptVoided says VoidDate is that of the Penerimaan of a Uang Muka Pelanggan, not of the
+	// document, which is still POSTED.
+	ReceiptVoided bool
 }
 
 type VATAmounts struct {
@@ -127,8 +133,8 @@ type VATReport struct {
 	// InputWithoutTaxInvoice and InputNotCreditable are shown but not summed.
 	InputWithoutTaxInvoice VATSection
 	InputNotCreditable     VATSection
-	// VoidedLater are the documents that would be summed had they not been voided after the month
-	// ended, so its SPT may need correcting.
+	// VoidedLater are the documents that would be summed had they, or the Penerimaan of a Uang Muka
+	// Pelanggan, not been voided after the month ended, so its SPT may need correcting.
 	VoidedLater []VATRow
 	// Balance is PPN Keluaran less Nota Kredit less PPN Masukan: positive is Kurang bayar.
 	Balance      decimal.Decimal
@@ -148,6 +154,20 @@ func masaOf(month time.Time) ReportRange {
 
 func monthsBetween(from, to time.Time) int {
 	return (to.Year()-from.Year())*12 + int(to.Month()) - int(from.Month())
+}
+
+// voidedReceiptRow is d as month listed it before the Penerimaan that put it there was voided, false
+// when month still counts it or never did: a Faktur Pajak of that month or an earlier one decides the
+// Masa by itself, and another receipt of the month holds it there.
+func (d VATDocument) voidedReceiptRow(month time.Time) (VATRow, bool) {
+	switch {
+	case d.ReceiptVoidDate == nil, d.Counted.PPN.IsZero(),
+		d.TaxInvoiceDate != nil && !monthOf(*d.TaxInvoiceDate).After(month),
+		d.ReceivedDate != nil && monthOf(*d.ReceivedDate).Equal(month):
+		return VATRow{}, false
+	}
+	d.VoidDate = d.ReceiptVoidDate
+	return VATRow{VATDocument: d, Amounts: d.Counted, ReceiptVoided: true}, true
 }
 
 // claimMonth is the Masa Pajak d counts in, false when it counts in none yet: a PPN Masukan needs its
@@ -187,6 +207,10 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 		return cmp.Or(a.Date.Compare(b.Date), cmp.Compare(a.Number, b.Number))
 	})
 	for _, d := range documents {
+		if row, ok := d.voidedReceiptRow(month); ok {
+			report.VoidedLater = append(report.VoidedLater, row)
+			continue
+		}
 		booked := monthOf(d.Date).Equal(month)
 		claimed, ok := d.claimMonth()
 		if ok && claimed.Equal(month) && !d.Counted.PPN.IsZero() {

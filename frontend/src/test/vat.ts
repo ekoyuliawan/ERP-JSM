@@ -35,4 +35,5 @@ export const vatRow: VATRow = {
   ppn: '1320000',
   late_credit: false,
   void_date: null,
+  receipt_voided: false,
 };

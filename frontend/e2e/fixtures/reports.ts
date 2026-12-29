@@ -209,6 +209,7 @@ const vatSection = (kind: (typeof vatKinds)[number], count: number): Schemas['VA
     dpp: big,
     ppn: big,
     late_credit: index === 2,
+    receipt_voided: false,
   })),
   total_dpp: big,
   total_ppn: big,

@@ -627,7 +627,7 @@ Semua jurnal yang tersisa di demo (23 nomor), dibaca lewat Rincian Jurnal:
 
 ## Checklist paritas
 
-Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 28 Des 2026, sesudah Pembelian tahap 1 (spec #436). Baris `Belum` adalah calon Slice berikutnya.
+Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak dipakai untuk siklus penjualan, pembelian, kas, dan stok. Status per 29 Des 2026, sesudah siklus Finance (spec #488). Baris `Belum` adalah calon Slice berikutnya.
 
 | Kemampuan | Putusan | ERP-JSM sekarang | Slice |
 | --- | --- | --- | --- |
@@ -636,7 +636,8 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Lebih bayar dan pemakaian kredit | Adaptasi (Customer Credit) | Ada (#151, #161; Pengembalian Dana #163) | selesai |
 | Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada di penjualan (#150) dan pembelian (#445); lewat batas hari diperingatkan di form, tidak ditolak (#198) | selesai |
 | Selisih kurs terealisasi | Adopsi | Belum | Slice Valas, belum dijadwalkan |
-| Uang muka penjualan ber-PPN dan pemotongannya | Adaptasi | Belum (Penerimaan Pelanggan tanpa alokasi ditolak) | Slice sendiri, belum dijadwalkan |
+| Uang muka penjualan ber-PPN dan pemotongannya | Adaptasi (Customer Deposit, ADR 0023) | Ada (#495, #496, cetakan #497) | selesai |
+| Laporan SPT PPN | Adaptasi (VAT Report) | Ada sebagai bahan SPT (#493); Faktur Pajak Pengganti beda bulan (#543) dan pelanggan pemungut PPN (#547) belum | #543, #547 |
 | Retur penjualan atas faktur | Adaptasi (Nota Kredit) | Ada (#186–#189, #161) | selesai |
 | Penerimaan dan pembayaran lain | Adopsi | Ada (#138, #139) | selesai |
 | Transfer antar rekening, termasuk valas | Adopsi | Ada tanpa valas (#141) | valas: Slice Valas |

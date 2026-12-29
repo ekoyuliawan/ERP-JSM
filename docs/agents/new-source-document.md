@@ -1,6 +1,6 @@
 # A new Source Document
 
-The touch points of a ticket that adds a Source Document (Uang Muka Vendor #449 was the last). Take the **Sales Invoice** as the pattern, or the **AP Bill** in `procurement`, and open only the files listed here: the same walk across ~25 files cost #147 ~450k characters of reads. The lifecycle itself (draft → submit → post → void, Journal, Document Sequence) is ADR 0015's, so read it before the first line.
+The touch points of a ticket that adds a Source Document (Uang Muka Pelanggan #495 was the last). Take the **Sales Invoice** as the pattern, or the **AP Bill** in `procurement`, and open only the files listed here: the same walk across ~25 files cost #147 ~450k characters of reads. The lifecycle itself (draft → submit → post → void, Journal, Document Sequence) is ADR 0015's, so read it before the first line.
 
 **Done when** each row below has a diff, or a line in the PR naming why the document needs none.
 
