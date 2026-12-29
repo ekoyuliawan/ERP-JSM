@@ -62,6 +62,23 @@
   outline-offset: calc(-1 * var(--ant-line-width-focus));
 }
 
+/* How many wait in a queue. */
+.count {
+  margin-inline-start: var(--ant-margin-xxs);
+  padding-inline: var(--ant-padding-xs);
+  border-radius: var(--ant-border-radius-lg);
+  background: var(--ant-color-fill-tertiary);
+  color: var(--ant-color-text);
+  font-size: var(--ant-font-size-sm);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--ant-line-height-sm);
+}
+
+.alert {
+  background: var(--ant-color-error-bg);
+  color: var(--ant-color-error-text);
+}
+
 .columns {
   display: flex;
   flex-direction: column;

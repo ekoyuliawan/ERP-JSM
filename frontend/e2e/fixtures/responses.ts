@@ -45,6 +45,15 @@ import { fiscalYears } from './ownPages.ts';
 import { handover, handoverFormOptions, handovers } from './handovers.ts';
 
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
+
+/** A list of bills to Customers, with the counts of its queues and the sums of its posted. */
+const summed = (items: unknown[]) => ({
+  ...oneRow(items),
+  summary: {
+    queues: { all: 67, open: 25, overdue: 5, submitted: 4, no_tax_invoice: 10 },
+    posted: { count: 59, total: '6993943500', outstanding: '4193901500' },
+  },
+});
 export const noFilters = { customers: [], cash_accounts: [] };
 
 // Beranda: what the company holds, what it is owed by age, and a Penerimaan that waits.
@@ -135,7 +144,7 @@ export const responses: Record<string, unknown> = {
   '/api/v1/cash-transfers/filter-options': noFilters,
   '/api/v1/ap-bills': oneRow(apBills),
   '/api/v1/ap-bills/filter-options': { vendors: [] },
-  '/api/v1/customer-deposits': oneRow(customerDeposits),
+  '/api/v1/customer-deposits': summed(customerDeposits),
   '/api/v1/customer-deposits/filter-options': { customers: [customer] },
   '/api/v1/vendor-deposits': oneRow(vendorDeposits),
   '/api/v1/vendor-deposits/filter-options': { vendors: [] },
@@ -149,7 +158,7 @@ export const responses: Record<string, unknown> = {
   [`/api/v1/invoice-handovers/${handover.id}`]: handover,
   '/api/v1/me': me,
   '/api/v1/fiscal-years': fiscalYears,
-  '/api/v1/sales-invoices': { items: summaries, total: summaries.length },
+  '/api/v1/sales-invoices': summed(summaries),
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
   '/api/v1/sales-invoices/form-options': formOptions,
   // The fixtures' Pelanggan has no Uang Muka.

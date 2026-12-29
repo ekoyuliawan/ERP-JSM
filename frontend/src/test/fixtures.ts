@@ -7,6 +7,7 @@ import type {
   PaymentTermRef,
   TaxCodeRef,
   VendorRef,
+  DocumentListSummary,
 } from '../lib/api/client';
 
 /** The Base Currency of every test Instance. */
@@ -127,4 +128,10 @@ export const kasKecilRef: CashMovementCashAccount = {
   account: cash,
   allow_overdraft: false,
   is_active: true,
+};
+
+/** What the list of a bill to a Customer answers beside its rows, for a test that does not read it. */
+export const noListSummary: DocumentListSummary = {
+  queues: { all: 0, open: 0, overdue: 0, submitted: 0, no_tax_invoice: 0 },
+  posted: { count: 0, total: '0', outstanding: '0' },
 };

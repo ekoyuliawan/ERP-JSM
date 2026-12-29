@@ -39,15 +39,26 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
   idPrefix: 'sales-invoice',
   fetchList: fetchSalesInvoices,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+      always: true,
+      sortKey: 'customer',
+    }),
     dateColumn('invoice-date', text.invoiceDateLabel, (invoice) => invoice.invoice_date, {
       yields: 2,
+      sortKey: 'date',
+      sortsDownFirst: true,
     }),
-    dateColumn('due-date', text.dueDateLabel, (invoice) => invoice.due_date),
+    dateColumn('due-date', text.dueDateLabel, (invoice) => invoice.due_date, {
+      sortKey: 'due_date',
+    }),
   ],
   amounts: [
     taxInvoiceColumn(text),
-    amountColumn('total', text.totalLabel, (invoice) => invoice.total),
+    amountColumn('total', text.totalLabel, (invoice) => invoice.total, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
     outstandingColumn,
   ],
   dateRanges: [
@@ -67,6 +78,7 @@ const salesInvoiceList: DocumentListDeclaration<SalesInvoiceSummary, SalesInvoic
   useRefFilters,
   settles: true,
   awaitsTaxInvoice: true,
+  worklist: { posted: text.posted },
 };
 
 export function SalesInvoicesPage() {
@@ -76,7 +88,9 @@ export function SalesInvoicesPage() {
     <DocumentListPage
       list={salesInvoiceList}
       search={search}
-      onSearch={(change) => void navigate({ search: (prev) => ({ ...prev, ...change }) })}
+      onSearch={(change, replace = false) =>
+        void navigate({ search: (prev) => ({ ...prev, ...change }), replace })
+      }
     />
   );
 }

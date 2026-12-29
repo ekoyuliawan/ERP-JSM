@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -10,7 +10,7 @@ import { deferred } from '../test/deferred';
 import { chooseQueue, openDates, openFilters } from '../test/filters';
 import { resultAnnouncement } from '../test/resultCount';
 import { admin, salesInvoiceReader, signedInAs, warehouseStaff } from '../test/auth';
-import { budi, idr, sinar } from '../test/fixtures';
+import { budi, idr, sinar, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { chooseOption, chosenIn } from '../test/select';
 import { renderApp } from '../test/renderApp';
@@ -49,7 +49,7 @@ function serveList(items: SalesInvoiceSummary[], total = items.length) {
   const queries: URLSearchParams[] = [];
   const handler = http.get('/api/v1/sales-invoices', ({ request, response }) => {
     queries.push(new URL(request.url).searchParams);
-    return response(200).json({ items, total });
+    return response(200).json({ items, total, summary: noListSummary });
   });
   return { handler, queries };
 }
@@ -104,7 +104,7 @@ describe('Daftar Faktur Penjualan', () => {
     expect(draft.getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
     expect(draft.getByRole('cell', { name: '13.320.000,00' })).toBeInTheDocument();
     expect(within(row('DRAFT-0001')).getByRole('cell', { name: '100.000,50' })).toBeInTheDocument();
-    expect(screen.getByText(text.total(2))).toBeInTheDocument();
+    expect(screen.getByText(messages.documentList.rowsOf(1, 2) + ' 2')).toBeInTheDocument();
     expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50' });
   });
 
@@ -194,7 +194,7 @@ describe('Daftar Faktur Penjualan', () => {
           }
         }
         const items = status === 'POSTED' ? [] : [march, early];
-        return response(200).json({ items, total: items.length });
+        return response(200).json({ items, total: items.length, summary: noListSummary });
       }),
     );
     const user = userEvent.setup();
@@ -321,12 +321,177 @@ describe('Daftar Faktur Penjualan', () => {
       expect(lastQuery(queries)).toEqual({
         page: '1',
         page_size: '50',
-        tax_invoice_recorded: 'false',
+        queue: 'NO_TAX_INVOICE',
       });
     });
     expect(Object.fromEntries(new URLSearchParams(window.location.search))).toEqual({
-      tax_invoice_recorded: 'missing',
+      queue: 'NO_TAX_INVOICE',
     });
+  });
+
+  it('membaca alamat lama yang menyebut antreannya lewat Faktur Pajak', async () => {
+    const { queries } = await openListAs(admin, '/sales/invoices?tax_invoice_recorded=missing');
+
+    expect(lastQuery(queries)).toEqual({ page: '1', page_size: '50', queue: 'NO_TAX_INVOICE' });
+    expect(
+      screen.getByRole('radio', { name: new RegExp(messages.documentList.missingTaxInvoiceQueue) }),
+    ).toBeChecked();
+  });
+});
+
+describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
+  const list = messages.documentList;
+  const counted = {
+    queues: { all: 67, open: 25, overdue: 5, submitted: 4, no_tax_invoice: 10 },
+    posted: { count: 59, total: '6993943500', outstanding: '4193901500' },
+  };
+  const late = summary({
+    id: '0190f1d2-0000-7000-8000-00000000f009',
+    draft_code: 'DRAFT-0009',
+    number: 'INV/2026/02/0009',
+    status: 'POSTED',
+    outstanding: '13320000',
+    settlement_status: 'UNPAID',
+    days_overdue: 33,
+  });
+
+  /** The list answering with the counts and sums above; nothing matches the word "kosong". */
+  async function open(path = '/sales/invoices') {
+    const queries: URLSearchParams[] = [];
+    server.use(
+      signedInAs(admin),
+      filterOptions,
+      http.get('/api/v1/sales-invoices', ({ request, response }) => {
+        const query = new URL(request.url).searchParams;
+        queries.push(query);
+        const none = query.get('search') === 'kosong';
+        return response(200).json({
+          items: none ? [] : [late],
+          total: none ? 0 : 1,
+          summary: counted,
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(path);
+    await screen.findByRole('radio', { name: `${list.allQueue} 67` });
+    return { user, last: () => Object.fromEntries(queries.at(-1) ?? []), queries };
+  }
+  const address = () => Object.fromEntries(new URLSearchParams(window.location.search));
+  const box = () => screen.getByRole('searchbox', { name: list.searchLabel(text.title) });
+  const head = (name: string) => screen.getByRole('columnheader', { name });
+
+  it('menampilkan jumlah tiap antrean, serta jumlah, Total, dan Sisa yang diposting di kaki', async () => {
+    await open();
+
+    for (const name of [
+      `${list.openQueue} 25`,
+      `${list.overdueQueue} 5`,
+      `${list.submittedQueue} 4`,
+      `${list.missingTaxInvoiceQueue} 10`,
+    ]) {
+      expect(screen.getByRole('radio', { name })).toBeInTheDocument();
+    }
+    const foot = screen.getByText(text.posted(59)).parentElement;
+    expect(foot).toHaveTextContent(`${list.totals} ${text.totalLabel} 6.993.943.500,00`);
+    expect(foot).toHaveTextContent(
+      `${list.totals} ${messages.settlement.outstandingColumn} 4.193.901.500,00`,
+    );
+  });
+
+  it('memindahkan fokus ke isian cari dengan "/", lalu mencari sesudah ketikan berhenti dan menyimpannya di alamat', async () => {
+    const { user, last, queries } = await open();
+
+    await user.keyboard('/');
+    expect(box()).toHaveFocus();
+    expect(box()).toHaveValue('');
+    await user.keyboard('sinar');
+
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', search: 'sinar' });
+    });
+    expect(address()).toEqual({ search: 'sinar' });
+    // Satu permintaan untuk kata itu, bukan satu per huruf.
+    expect(queries.filter((query) => query.has('search'))).toHaveLength(1);
+    expect(box()).toHaveFocus();
+  });
+
+  it('menyebut bahwa rentang tanggal tidak dipakai selama mencari, juga rentang yang tidak urut', async () => {
+    const { last } = await open(
+      '/sales/invoices?search=sinar&invoice_date_from=2026-04-30&invoice_date_to=2026-04-01',
+    );
+
+    expect(screen.getByText(list.datesIgnored)).toBeInTheDocument();
+    expect(screen.queryByText(messages.documentForm.invalidRange)).not.toBeInTheDocument();
+    expect(last()).toMatchObject({ search: 'sinar' });
+    expect(
+      screen.getByRole('button', { name: `${text.invoiceDateLabel}: ${list.allDates}` }),
+    ).toBeInTheDocument();
+  });
+
+  it('menawarkan Hapus pencarian bila tidak ada yang cocok, lalu fokus kembali ke isian cari', async () => {
+    const { user, last } = await open('/sales/invoices?search=kosong');
+
+    expect(await screen.findByText(list.noMatchHint)).toBeInTheDocument();
+    expect(screen.getAllByText(list.noMatch('kosong'))).not.toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: list.clearSearch }));
+
+    await waitFor(() => {
+      expect(address()).toEqual({});
+    });
+    expect(last()).toEqual({ page: '1', page_size: '50' });
+    expect(box()).toHaveValue('');
+    await waitFor(() => {
+      expect(box()).toHaveFocus();
+    });
+  });
+
+  it('mengurutkan lewat papan ketik dari kepala kolom dan menyebut urutannya', async () => {
+    const { last } = await open();
+    // AntD membaca Enter dari keyCode, yang tidak diisi userEvent; peramban diperiksa di e2e.
+    const pressEnter = () =>
+      fireEvent.keyDown(document.activeElement ?? document.body, {
+        keyCode: 13,
+      });
+    expect(head(text.invoiceDateLabel)).toHaveAttribute('aria-sort', 'descending');
+
+    head(text.totalLabel).focus();
+    pressEnter();
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', sort: '-total' });
+    });
+    expect(head(text.totalLabel)).toHaveAttribute('aria-sort', 'descending');
+    expect(head(text.invoiceDateLabel)).not.toHaveAttribute('aria-sort');
+
+    pressEnter();
+    await waitFor(() => {
+      expect(address()).toEqual({ sort: 'total' });
+    });
+    expect(head(text.totalLabel)).toHaveAttribute('aria-sort', 'ascending');
+
+    // Kembali ke urutan bawaan: alamatnya kosong lagi.
+    head(text.invoiceDateLabel).focus();
+    pressEnter();
+    await waitFor(() => {
+      expect(address()).toEqual({});
+    });
+  });
+
+  it('pindah antrean, dan mengurutkan yang lewat jatuh tempo dari yang paling lama dengan harinya', async () => {
+    const { user, last } = await open();
+    expect(
+      screen.queryByRole('columnheader', { name: list.overdueColumn }),
+    ).not.toBeInTheDocument();
+
+    await chooseQueue(user, list.overdueQueue);
+
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', queue: 'OVERDUE', sort: 'due_date' });
+    });
+    expect(address()).toEqual({ queue: 'OVERDUE' });
+    expect(head(list.overdueColumn)).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: list.days(33) })).toBeInTheDocument();
+    expect(head(text.dueDateLabel)).toHaveAttribute('aria-sort', 'ascending');
   });
 });
 

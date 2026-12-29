@@ -20,10 +20,14 @@ export interface ListColumn<Row> {
   always?: true;
   /** Left out where the window has no room for it, the lowest first. */
   yields?: number;
+  /** What the server sorts by for this column, in a list it sorts; absent for a column it cannot. */
+  sortKey?: string;
+  /** The first press sorts it downwards, such as a date or an amount. */
+  sortsDownFirst?: true;
   render: (row: Row) => ReactNode;
 }
 
-type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields'>;
+type ColumnOptions = Pick<ListColumn<never>, 'always' | 'yields' | 'sortKey' | 'sortsDownFirst'>;
 
 /** Where a row has nothing to say, such as the Sisa of a Draf. */
 const nothing = (
@@ -80,7 +84,7 @@ export function dateColumn<Row>(
     key,
     title,
     // As wide as its heading needs, such as "Tanggal pembukuan".
-    width: title.length > 14 ? 'longDate' : 'date',
+    width: title.length > 14 ? 'longDate' : options.sortKey === undefined ? 'date' : 'sortedDate',
     ...options,
     render: (row) => {
       const date = of(row);
@@ -117,6 +121,8 @@ export const outstandingColumn: ListColumn<{
   currency: { minor_unit: number };
 }> = {
   key: 'outstanding',
+  sortKey: 'outstanding',
+  sortsDownFirst: true,
   title: messages.settlement.outstandingColumn,
   width: 'amount',
   align: 'right',
@@ -159,3 +165,17 @@ export function countColumn<Row>(
 ): ListColumn<Row> {
   return { key, title, width: 'count', align: 'right', render: of };
 }
+
+/** How long past its due date a document with a Sisa is, shown in the queue of the overdue. */
+export const overdueColumn: ListColumn<{ days_overdue?: number | undefined }> = {
+  key: 'days-overdue',
+  title: messages.documentList.overdueColumn,
+  width: 'days',
+  align: 'right',
+  render: ({ days_overdue: days }) =>
+    days === undefined ? (
+      nothing
+    ) : (
+      <Typography.Text type="danger">{messages.documentList.days(days)}</Typography.Text>
+    ),
+};

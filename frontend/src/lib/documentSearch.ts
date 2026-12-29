@@ -33,6 +33,27 @@ export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Fil
   });
 }
 
+/** The kinds of work waiting in a list the server queues (#528), the first of them for none. */
+export const listQueues = ['', 'OPEN', 'OVERDUE', 'SUBMITTED', 'NO_TAX_INVOICE'] as const;
+export type ListQueueName = (typeof listQueues)[number];
+
+/**
+ * The search of a list the server searches, sorts and queues, for its `documentSearchSchema`:
+ * `sortKeys` are what it can be sorted by, each either way, and empty is its own order.
+ */
+export function listOrderFilters(sortKeys: readonly string[]) {
+  return {
+    // The router reads a hand-typed number or true back as what it looks like.
+    search: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
+    sort: z
+      .string()
+      .refine((sort) => sort === '' || sortKeys.some((key) => sort === key || sort === `-${key}`))
+      .default('')
+      .catch(''),
+    queue: z.enum(listQueues).default('').catch(''),
+  };
+}
+
 /** What every document's list search holds. */
 export interface DocumentSearch {
   page: number;
@@ -41,6 +62,10 @@ export interface DocumentSearch {
   settlement_status?: '' | SettlementStatus;
   /** Only the lists of documents that wait for a Faktur Pajak have it. */
   tax_invoice_recorded?: string;
+  /** Only the lists the server searches, sorts and queues have these three. */
+  search?: string;
+  sort?: string;
+  queue?: ListQueueName;
 }
 
 /** The search keys of Search that hold text, such as a date bound or a Pelanggan id. */
@@ -70,11 +95,16 @@ export function rangesValid<Search>(search: Search, ranges: readonly DateRange<S
   });
 }
 
-/** The filters a search sets, by key: neither its page nor an empty or "all" value. */
-function activeFilters(search: DocumentSearch): [string, unknown][] {
+/** What a search sets besides its page: nothing empty or "all". */
+function chosenEntries(search: DocumentSearch): [string, unknown][] {
   return Object.entries(search).filter(
     ([key, value]) => key !== 'page' && value !== '' && value !== 'all',
   );
+}
+
+/** The filters a search sets, by key; how it is sorted narrows nothing. */
+function activeFilters(search: DocumentSearch): [string, unknown][] {
+  return chosenEntries(search).filter(([key]) => key !== 'sort');
 }
 
 /** How many filters the search sets; the two ends of a date range are one filter. */
@@ -101,11 +131,15 @@ export interface DocumentListQuery {
 
 export function documentListQuery<Search extends DocumentSearch>(
   search: Search,
-): DocumentListQuery & Partial<Omit<Search, 'page' | 'status'>> {
-  const filters = activeFilters(search);
-  // Every key besides page and status is a filter the list endpoint takes under the same name.
+): DocumentListQuery &
+  Partial<Omit<Search, 'page' | 'status' | 'queue'>> & {
+    queue?: Exclude<ListQueueName, ''>;
+  } {
+  const filters = chosenEntries(search);
+  // Every key besides page and status is a parameter the list endpoint takes under the same name.
   return {
-    ...(Object.fromEntries(filters) as Partial<Omit<Search, 'page' | 'status'>>),
+    // An empty queue is left out with every other empty value.
+    ...(Object.fromEntries(filters) as Partial<Omit<Search, 'page' | 'status' | 'queue'>>),
     page: search.page,
     page_size: documentPageSize,
   };
@@ -118,6 +152,11 @@ export function filterChange<Search extends DocumentSearch>(
 ): Partial<Search> {
   // A different filter has different pages, so it starts from the first.
   return { [key]: value, page: 1 } as Partial<Search>;
+}
+
+/** A word typed in the search of a list the server searches, which starts from the first page. */
+export function searchChange<Search extends DocumentSearch>(word: string): Partial<Search> {
+  return { search: word, page: 1 } as Partial<Search>;
 }
 
 /** A change to both ends of a date range at once. */
@@ -185,4 +224,59 @@ export function queueChange<Search extends DocumentSearch>(
     }),
     page: 1,
   } as Partial<Search>;
+}
+
+/**
+ * The search of a list the server queues, as it is read: an older address names a queue by its
+ * status or Faktur Pajak, which is read as that queue so the counts are of the whole list.
+ */
+export function queuedSearch<Search extends DocumentSearch>(search: Search): Search {
+  if (search.queue !== '') {
+    return search;
+  }
+  if (search.tax_invoice_recorded === 'missing') {
+    return { ...search, tax_invoice_recorded: '', queue: 'NO_TAX_INVOICE' };
+  }
+  return search.status === 'SUBMITTED' && chosenStatus(search) === 'SUBMITTED'
+    ? { ...search, status: 'all', queue: 'SUBMITTED' }
+    : search;
+}
+
+/** A move to another queue of a list the server queues, which leaves the other filters. */
+export function listQueueChange<Search extends DocumentSearch>(
+  search: Search,
+  queue: string,
+): Partial<Search> {
+  const { status, tax_invoice_recorded: taxInvoice } = queuedSearch(search);
+  return {
+    status,
+    ...(taxInvoice !== undefined && { tax_invoice_recorded: taxInvoice }),
+    queue: listQueues.find((name) => name === queue) ?? '',
+    page: 1,
+  } as Partial<Search>;
+}
+
+/** How a list is sorted when its address says nothing: the longest overdue first among those. */
+function ownSort(queue: ListQueueName | undefined): string {
+  return queue === 'OVERDUE' ? 'due_date' : '-date';
+}
+
+/** How the list on the screen is sorted. */
+export function shownSort({ sort, queue }: DocumentSearch): string {
+  return sort === undefined || sort === '' ? ownSort(queue) : sort;
+}
+
+/** What is asked of the server for a queued search: the sort its queue has is named. */
+export function askedSearch<Search extends DocumentSearch>(search: Search): Search {
+  return search.sort === '' && search.queue === 'OVERDUE'
+    ? { ...search, sort: ownSort(search.queue) }
+    : search;
+}
+
+/** A change of the sort; the list's own order is left out of the address. */
+export function sortChange<Search extends DocumentSearch>(
+  search: Search,
+  sort: string,
+): Partial<Search> {
+  return { sort: sort === ownSort(search.queue) ? '' : sort, page: 1 } as Partial<Search>;
 }

@@ -151,6 +151,7 @@ export type TaxInvoiceInput = components['schemas']['TaxInvoiceInput'];
 export type OpenCustomerDeposit = components['schemas']['OpenCustomerDeposit'];
 export type CustomerDepositDeduction = components['schemas']['CustomerDepositDeduction'];
 export type SalesInvoicePage = components['schemas']['SalesInvoicePage'];
+export type DocumentListSummary = components['schemas']['DocumentListSummary'];
 export type SalesInvoiceFormOptions = components['schemas']['SalesInvoiceFormOptions'];
 export type SalesInvoiceFilterOptions = components['schemas']['SalesInvoiceFilterOptions'];
 export type CustomerDeposit = components['schemas']['CustomerDeposit'];

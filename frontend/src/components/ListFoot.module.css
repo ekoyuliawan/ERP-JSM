@@ -24,6 +24,46 @@
   margin-inline-start: auto;
 }
 
+/* Sums stand at the end, under their columns: the foot keeps the room a scroll bar takes. */
+.summed {
+  padding-inline-end: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+.summed .hints {
+  margin-inline-start: 0;
+}
+
+.heading {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.figures {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+.figure {
+  font-weight: var(--ant-font-weight-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.figure:last-child {
+  padding-inline-end: var(--ant-page-padding);
+}
+
+/* Heard, not seen: the column head says it on the screen. */
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 @media screen and (min-width: 1024px) {
   .hints {
     display: block;

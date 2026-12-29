@@ -3,7 +3,7 @@ import { useEffect, useEffectEvent } from 'react';
 import { isMac } from '../lib/shortcuts';
 
 // Where "?" is a character being typed. A checkbox or radio button takes none.
-const typedInto =
+export const typedInto =
   'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable]:not([contenteditable="false"])';
 
 /** Runs `search` on Ctrl K (Cmd K on a Mac), from anywhere, and `list` on "?" outside a field. */

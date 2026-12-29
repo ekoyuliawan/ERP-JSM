@@ -1,4 +1,5 @@
 import { Pagination } from 'antd';
+import type { ReactNode } from 'react';
 
 import { useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import { messages } from '../lib/messages';
@@ -13,17 +14,50 @@ interface ListFootProps {
   /** Says how many there are, e.g. "67 Faktur Penjualan". */
   totalText: (total: number) => string;
   onPage: (page: number) => void;
+  /** What a list adds up over every page, which then stands for `totalText`. */
+  totals?: ListTotals | undefined;
+}
+
+export interface ListTotals {
+  /** Such as "59 faktur diposting". */
+  counted: string;
+  /** The sums under their columns, in the order of the columns. */
+  figures: { label: string; amount: ReactNode; width: number }[];
+  /** The width of the Kode column, under which "Total" stands. */
+  codeWidth: number;
+  /** What a cell of the table keeps at its sides. */
+  cellPadding: number;
 }
 
 /** Under the rows of a list: which of all its documents they are, the pages, and the keys. */
-export function ListFoot({ page, pageSize, total, totalText, onPage }: ListFootProps) {
+export function ListFoot({ page, pageSize, total, totalText, onPage, totals }: ListFootProps) {
   useScreenShortcuts(listShortcuts.list);
   const first = (page - 1) * pageSize + 1;
+  const rows = messages.documentList.rowsOf(first, Math.min(page * pageSize, total));
   return (
-    <div className={styles.foot}>
+    <div className={`${styles.foot ?? ''} ${totals === undefined ? '' : (styles.summed ?? '')}`}>
+      {totals !== undefined && (
+        <>
+          {/* Ends where the next column's words begin. */}
+          <div
+            className={styles.heading}
+            style={{
+              width: `calc(${String(totals.codeWidth + totals.cellPadding)}px - var(--ant-page-padding) - var(--ant-margin-lg))`,
+            }}
+          >
+            {messages.documentList.totals}
+          </div>
+          <div className={styles.total}>{totals.counted}</div>
+        </>
+      )}
       <div className={styles.count}>
-        {messages.documentList.rowsOf(first, Math.min(page * pageSize, total))}{' '}
-        <span className={styles.total}>{totalText(total)}</span>
+        {totals === undefined ? (
+          <>
+            {rows} <span className={styles.total}>{totalText(total)}</span>
+          </>
+        ) : (
+          `${rows} ${messages.documentList.count(total)}`
+        )}
       </div>
       <Pagination
         size="small"
@@ -37,6 +71,25 @@ export function ListFoot({ page, pageSize, total, totalText, onPage }: ListFootP
       <div className={styles.hints}>
         <KeyHints hints={listShortcuts.hints} />
       </div>
+      {totals !== undefined && (
+        <div className={styles.figures}>
+          {totals.figures.map(({ label, amount, width }, at) => (
+            <div
+              key={label}
+              className={styles.figure}
+              style={{
+                width,
+                paddingInlineStart: totals.cellPadding,
+                // The last keeps what the page keeps at its edge.
+                ...(at < totals.figures.length - 1 && { paddingInlineEnd: totals.cellPadding }),
+              }}
+            >
+              <span className={styles.hidden}>{`${messages.documentList.totals} ${label} `}</span>
+              {amount}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

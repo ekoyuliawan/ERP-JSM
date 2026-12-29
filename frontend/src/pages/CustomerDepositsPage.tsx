@@ -43,15 +43,26 @@ const customerDepositList: DocumentListDeclaration<SalesInvoiceSummary, SalesInv
   idPrefix: 'customer-deposit',
   fetchList: fetchCustomerDeposits,
   columns: [
-    refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
+    refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+      always: true,
+      sortKey: 'customer',
+    }),
     dateColumn('invoice-date', text.invoiceDateLabel, (deposit) => deposit.invoice_date, {
       yields: 2,
+      sortKey: 'date',
+      sortsDownFirst: true,
     }),
-    dateColumn('due-date', text.dueDateLabel, (deposit) => deposit.due_date),
+    dateColumn('due-date', text.dueDateLabel, (deposit) => deposit.due_date, {
+      sortKey: 'due_date',
+    }),
   ],
   amounts: [
     taxInvoiceColumn(text),
-    amountColumn('total', text.totalLabel, (deposit) => deposit.total),
+    amountColumn('total', text.totalLabel, (deposit) => deposit.total, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
     outstandingColumn,
   ],
   dateRanges: [
@@ -71,6 +82,7 @@ const customerDepositList: DocumentListDeclaration<SalesInvoiceSummary, SalesInv
   useRefFilters,
   settles: true,
   awaitsTaxInvoice: true,
+  worklist: { posted: text.posted },
 };
 
 export function CustomerDepositsPage() {
@@ -80,7 +92,9 @@ export function CustomerDepositsPage() {
     <DocumentListPage
       list={customerDepositList}
       search={search}
-      onSearch={(change) => void navigate({ search: (prev) => ({ ...prev, ...change }) })}
+      onSearch={(change, replace = false) =>
+        void navigate({ search: (prev) => ({ ...prev, ...change }), replace })
+      }
     />
   );
 }
