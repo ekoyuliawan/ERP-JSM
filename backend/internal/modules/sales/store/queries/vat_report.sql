@@ -17,8 +17,8 @@ SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
                     AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
              ORDER BY p.document_date
              LIMIT 1)::date[] AS received_dates,
-       -- The date and void date of the Penerimaan that first put a POSTED Uang Muka Pelanggan in a Masa,
-       -- if it was voided after that month ended and no other receipt of the month holds it there.
+       -- The date and void date of a Penerimaan of a POSTED Uang Muka Pelanggan voided after its month
+       -- ended, if that month is the first any receipt counted it in; finance says whether it still does.
        ARRAY(SELECT unnest(ARRAY[f.document_date, f.void_date])
              FROM (SELECT p.status, p.document_date, p.void_date
                    FROM sls_customer_payment_allocations a
@@ -26,7 +26,7 @@ SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
                    WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND a.sales_invoice_id = i.id
                      AND (p.status = 'POSTED' OR (p.status = 'VOIDED'
                           AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
-                   ORDER BY date_trunc('month', p.document_date::timestamp), p.status = 'VOIDED', p.void_date DESC, p.document_date
+                   ORDER BY date_trunc('month', p.document_date::timestamp), p.void_date DESC NULLS LAST
                    LIMIT 1) f
              WHERE f.status = 'VOIDED')::date[] AS voided_receipt,
        -- Less what the deducted Uang Muka Pelanggan already reported.
