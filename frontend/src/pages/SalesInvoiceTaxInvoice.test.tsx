@@ -364,6 +364,22 @@ describe('Faktur Pajak Pengganti', () => {
     });
   });
 
+  it('tidak membawa tanggal Faktur Pajak sebelumnya ke nomor seri lain', async () => {
+    const sent = sentBodies();
+    const user = await openDetail(
+      salesInvoice.posted({
+        tax_invoice: { ...taxInvoice, number: replacement, date: '2026-04-03' },
+      }),
+    );
+    const dialog = await openDialog(user);
+    await record(user, dialog, '04012600000067890', '3/4/2026');
+    expect(within(dialog).getByLabelText(text.taxInvoiceFirstDateLabel)).toHaveValue('');
+    await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
+
+    expect(await within(dialog).findByText(text.taxInvoiceFirstDateRequired)).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
   it('menampilkan tanggal yang diganti, dan membetulkannya saat nomor yang sama dicatat lagi', async () => {
     const sent = sentBodies();
     const recorded = {
@@ -378,8 +394,8 @@ describe('Faktur Pajak Pengganti', () => {
     );
     const dialog = await openDialog(user);
     const replaced = within(dialog).getByLabelText(text.taxInvoiceFirstDateLabel);
-    expect(replaced).toHaveValue(formatDate('2026-03-12'));
-    await user.clear(replaced);
+    expect(replaced).toHaveValue('');
+    expect(dialog).toHaveTextContent(text.taxInvoiceFirstDateKept(formatDate('2026-03-12')));
     await typeDate(user, replaced, '2/3/2026');
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 

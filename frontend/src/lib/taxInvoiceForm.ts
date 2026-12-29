@@ -25,9 +25,14 @@ export function asksFirstDate(number: string, recorded: string): boolean {
 }
 
 /** What is wrong with the date typed for the replaced Faktur Pajak, undefined when nothing. */
-export function firstDateProblem(firstDate: string, date: string): string | undefined {
+function firstDateProblem(values: TaxInvoiceValues, recorded: string): string | undefined {
+  const { number, date, first_date: firstDate } = values;
+  if (!asksFirstDate(number, recorded)) {
+    return undefined;
+  }
   if (firstDate === '') {
-    return text.taxInvoiceFirstDateRequired;
+    // Recorded again, the same number keeps the date the document holds.
+    return number.trim() === recorded ? undefined : text.taxInvoiceFirstDateRequired;
   }
   if (!isDate(firstDate)) {
     return messages.date.unreadable;
@@ -47,9 +52,7 @@ export function taxInvoiceSchema(recorded: string) {
       first_date: z.string(),
     })
     .superRefine((values, ctx) => {
-      const problem = asksFirstDate(values.number, recorded)
-        ? firstDateProblem(values.first_date, values.date)
-        : undefined;
+      const problem = firstDateProblem(values, recorded);
       if (problem !== undefined) {
         ctx.addIssue({ code: 'custom', path: ['first_date'], message: problem });
       }
@@ -63,7 +66,9 @@ export const taxInvoiceFields = ['number', 'date', 'first_date'] as const;
 /** What of the dialog is sent: the date replaced only where it was asked. */
 export function taxInvoiceInput(values: TaxInvoiceValues, recorded: string): TaxInvoiceInput {
   const { number, date, first_date } = values;
-  return asksFirstDate(number, recorded) ? { number, date, first_date } : { number, date };
+  return asksFirstDate(number, recorded) && first_date !== ''
+    ? { number, date, first_date }
+    : { number, date };
 }
 
 /** What Catat Faktur Pajak sends for the document it records on. */

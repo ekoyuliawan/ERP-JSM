@@ -12,7 +12,6 @@ import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 import {
   asksFirstDate,
-  isPengganti,
   type TaxInvoiceChange,
   type TaxInvoiceValues,
   taxInvoiceFields,
@@ -37,6 +36,7 @@ interface TaxInvoiceText {
   taxInvoiceDateLabel: string;
   taxInvoiceFirstDateLabel: string;
   taxInvoiceFirstDateHelp: string;
+  taxInvoiceFirstDateKept: (date: string) => string;
   taxInvoiceReplaces: (date: string) => string;
   taxInvoiceRecordedLabel: string;
   taxInvoiceRecordedBy: (at: string, name: string) => string;
@@ -174,14 +174,10 @@ function TaxInvoiceDialog({
 }: TaxInvoiceDialogProps) {
   const { token } = theme.useToken();
   const held = recorded?.number ?? '';
-  const { control, handleSubmit, setError, formState } = useForm<TaxInvoiceValues>({
+  const { control, handleSubmit, setError, trigger, formState } = useForm<TaxInvoiceValues>({
     resolver: zodResolver(taxInvoiceSchema(held)),
     mode: 'onTouched',
-    defaultValues: {
-      number: held,
-      date: recorded?.date ?? '',
-      first_date: recorded !== undefined && isPengganti(held) ? recorded.first_date : '',
-    },
+    defaultValues: { number: held, date: recorded?.date ?? '', first_date: '' },
   });
   const [number] = useWatch({ control, name: ['number'] });
   const unsaved = useUnsavedChanges(formState.isDirty);
@@ -227,6 +223,11 @@ function TaxInvoiceDialog({
               label={text.taxInvoiceDateLabel}
               required
               id={dateId}
+              onChanged={() => {
+                if (formState.isSubmitted) {
+                  void trigger('first_date');
+                }
+              }}
             />
             {asksFirstDate(number, held) && (
               <DateField
@@ -234,8 +235,12 @@ function TaxInvoiceDialog({
                 name="first_date"
                 idPrefix="tax-invoice"
                 label={text.taxInvoiceFirstDateLabel}
-                extra={text.taxInvoiceFirstDateHelp}
-                required
+                extra={
+                  recorded !== undefined && number.trim() === held
+                    ? text.taxInvoiceFirstDateKept(formatDate(recorded.first_date))
+                    : text.taxInvoiceFirstDateHelp
+                }
+                required={number.trim() !== held}
                 id={`${dateId}-first`}
               />
             )}
