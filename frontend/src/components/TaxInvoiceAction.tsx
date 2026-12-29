@@ -1,19 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Button, Flex, Form, theme, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 import { useMe } from '../hooks/useAuth';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import type { APBill, Permission } from '../lib/api/client';
+import type { APBill, Permission, TaxInvoiceInput } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 import {
+  asksFirstDate,
+  isPengganti,
   type TaxInvoiceChange,
   type TaxInvoiceValues,
   taxInvoiceFields,
+  taxInvoiceInput,
   taxInvoiceSchema,
 } from '../lib/taxInvoiceForm';
 import { DateField } from './DocumentFormFields';
@@ -32,6 +35,9 @@ interface TaxInvoiceText {
   taxInvoiceHelp: string;
   taxInvoiceNumberLabel: string;
   taxInvoiceDateLabel: string;
+  taxInvoiceFirstDateLabel: string;
+  taxInvoiceFirstDateHelp: string;
+  taxInvoiceReplaces: (date: string) => string;
   taxInvoiceRecordedLabel: string;
   taxInvoiceRecordedBy: (at: string, name: string) => string;
   taxInvoiceColumn: string;
@@ -89,7 +95,7 @@ export function useTaxInvoiceAction(
       <TaxInvoiceDialog
         recorded={document.tax_invoice}
         text={text}
-        onSave={(values) => record.mutateAsync({ id: document.id, ...values })}
+        onSave={(input) => record.mutateAsync({ id: document.id, ...input })}
         pending={record.isPending}
         error={record.error}
         onClose={() => {
@@ -122,6 +128,9 @@ export function TaxInvoiceRow({
       {taxInvoice !== undefined && (
         <Typography.Text type="secondary">
           <div>{formatDate(taxInvoice.date)}</div>
+          {taxInvoice.first_date !== taxInvoice.date && (
+            <div>{text.taxInvoiceReplaces(formatDate(taxInvoice.first_date))}</div>
+          )}
           <div>
             {text.taxInvoiceRecordedLabel}:{' '}
             {text.taxInvoiceRecordedBy(
@@ -149,7 +158,7 @@ function TaxInvoiceButton({ label, onClick }: { label: string; onClick: () => vo
 interface TaxInvoiceDialogProps {
   recorded: TaxInvoice;
   text: TaxInvoiceText;
-  onSave: (values: TaxInvoiceValues) => Promise<unknown>;
+  onSave: (input: TaxInvoiceInput) => Promise<unknown>;
   pending: boolean;
   error: Error | null;
   onClose: () => void;
@@ -164,16 +173,22 @@ function TaxInvoiceDialog({
   onClose,
 }: TaxInvoiceDialogProps) {
   const { token } = theme.useToken();
+  const held = recorded?.number ?? '';
   const { control, handleSubmit, setError, formState } = useForm<TaxInvoiceValues>({
-    resolver: zodResolver(taxInvoiceSchema),
+    resolver: zodResolver(taxInvoiceSchema(held)),
     mode: 'onTouched',
-    defaultValues: { number: recorded?.number ?? '', date: recorded?.date ?? '' },
+    defaultValues: {
+      number: held,
+      date: recorded?.date ?? '',
+      first_date: recorded !== undefined && isPengganti(held) ? recorded.first_date : '',
+    },
   });
+  const [number] = useWatch({ control, name: ['number'] });
   const unsaved = useUnsavedChanges(formState.isDirty);
 
   const onSubmit = handleSubmit(async (values) => {
     try {
-      await onSave(values);
+      await onSave(taxInvoiceInput(values, held));
       unsaved.saved(onClose);
     } catch (failure) {
       placeServerErrors(failure, taxInvoiceFields, setError);
@@ -213,6 +228,17 @@ function TaxInvoiceDialog({
               required
               id={dateId}
             />
+            {asksFirstDate(number, held) && (
+              <DateField
+                control={control}
+                name="first_date"
+                idPrefix="tax-invoice"
+                label={text.taxInvoiceFirstDateLabel}
+                extra={text.taxInvoiceFirstDateHelp}
+                required
+                id={`${dateId}-first`}
+              />
+            )}
             <Flex justify="end" gap={token.marginSM}>
               <Button onClick={close}>{text.cancelTaxInvoice}</Button>
               <Button type="primary" htmlType="submit" loading={pending}>

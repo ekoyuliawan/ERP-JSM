@@ -36,11 +36,15 @@ func (s invoiceDocuments) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id
 		if finance.DocumentStatus(locked.Status) != finance.DocumentPosted {
 			return core.InvalidField("status", "hanya "+s.doc.label+" yang Diposting yang dapat dicatat Faktur Pajaknya")
 		}
+		in, fields := in.Against(locked.TaxInvoiceNumber, locked.TaxInvoiceFirstDate)
+		if len(fields) > 0 {
+			return &core.ValidationError{Fields: fields}
+		}
 		if err := checkTaxInvoiceReplaceable(ctx, q, id, locked.TaxInvoiceNumber, in.Number); err != nil {
 			return err
 		}
 		_, err = q.RecordTaxInvoice(ctx, store.RecordTaxInvoiceParams{
-			Number: in.Number, Date: in.Date, Now: s.now(), By: by, ID: id, Kind: s.doc.kind(),
+			Number: in.Number, Date: in.Date, FirstDate: in.FirstDate, Now: s.now(), By: by, ID: id, Kind: s.doc.kind(),
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
 			return core.InvalidField("number", "sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain")

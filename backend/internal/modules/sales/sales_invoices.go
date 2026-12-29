@@ -461,7 +461,7 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 	for i := range lines {
 		lines[i].Cancelled = cancelled[lines[i].LineNo]
 	}
-	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
+	taxInvoice, err := finance.TaxInvoiceOf(ctx, s.core, row.TaxInvoiceNumber, row.TaxInvoiceDate, row.TaxInvoiceFirstDate, row.TaxInvoiceRecordedAt, row.TaxInvoiceRecordedByUserID)
 	if err != nil {
 		return SalesInvoice{}, err
 	}

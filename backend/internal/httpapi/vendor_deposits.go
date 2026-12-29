@@ -66,7 +66,7 @@ func (s *Server) UpdateVendorDeposit(ctx context.Context, request gen.UpdateVend
 		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
 		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Description: body.Description,
 		Amount: body.Amount, TaxCodeId: body.TaxCodeId, PpnAmount: body.PpnAmount, Pph23Amount: body.Pph23Amount,
-		PpnCreditable: body.PpnCreditable, TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate,
+		PpnCreditable: body.PpnCreditable, TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate, TaxInvoiceFirstDate: body.TaxInvoiceFirstDate,
 	})
 	updated, err := s.procurement.VendorDeposits().Update(ctx, user.ID, request.VendorDepositId, draft, body.Version)
 	if err != nil {
@@ -157,7 +157,7 @@ func vendorDepositDraftOf(body gen.VendorDepositInput) procurement.APBillDraft {
 		PostingDate:      body.PostingDate.Time,
 		DueDate:          body.DueDate.Time,
 		Notes:            valueOr(body.Notes),
-		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate),
+		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate, body.TaxInvoiceFirstDate),
 		Lines: []procurement.APBillLineInput{{
 			Description: body.Description,
 			UnitPrice:   body.Amount,

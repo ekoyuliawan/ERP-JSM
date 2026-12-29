@@ -10,6 +10,7 @@ import {
 } from '../lib/billForm';
 import { fillValue } from '../lib/documentForm';
 import { messages } from '../lib/messages';
+import { asksFirstDate } from '../lib/taxInvoiceForm';
 import { DateField, RefSelect } from './DocumentFormFields';
 import { DuplicateBills } from './DuplicateBills';
 import { HeaderField, HeaderFields } from './HeaderFields';
@@ -88,9 +89,13 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   // other changes.
   const recheckTaxInvoice = () => {
     if (form.formState.isSubmitted) {
-      void trigger(['tax_invoice_number', 'tax_invoice_date']);
+      void trigger(['tax_invoice_number', 'tax_invoice_date', 'tax_invoice_first_date']);
     }
   };
+  const [taxInvoiceNumber, savedTaxInvoiceNumber] = useWatch({
+    control,
+    name: ['tax_invoice_number', 'saved_tax_invoice_number'],
+  });
   const [vendorId, number] = useWatch({ control, name: ['vendor_id', 'vendor_bill_number'] });
   const duplicates =
     vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
@@ -181,6 +186,19 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           onChanged={recheckTaxInvoice}
         />
       </HeaderField>
+      {asksFirstDate(taxInvoiceNumber, savedTaxInvoiceNumber) && (
+        <HeaderField>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="tax_invoice_first_date"
+            label={text.taxInvoiceFirstDateLabel}
+            extra={text.taxInvoiceFirstDateHelp}
+            id={`${idPrefix}-tax-invoice-first-date`}
+            required
+          />
+        </HeaderField>
+      )}
       {children}
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>

@@ -185,11 +185,18 @@ func toInvoiceTaxCode(t finance.TaxCodeRef) gen.InvoiceTaxCode {
 	}
 }
 
+func taxInvoiceRecordOf(body *gen.TaxInvoiceInput) finance.TaxInvoiceInput {
+	return taxInvoiceInputOf(&body.Number, &body.Date, body.FirstDate)
+}
+
 func toTaxInvoice(t *finance.TaxInvoice) *gen.TaxInvoice {
 	if t == nil {
 		return nil
 	}
-	return &gen.TaxInvoice{Number: t.Number, Date: openapi_types.Date{Time: t.Date}, RecordedAt: t.RecordedAt, RecordedBy: *toUserRef(t.RecordedBy)}
+	return &gen.TaxInvoice{
+		Number: t.Number, Date: openapi_types.Date{Time: t.Date}, FirstDate: openapi_types.Date{Time: t.FirstDate},
+		RecordedAt: t.RecordedAt, RecordedBy: *toUserRef(t.RecordedBy),
+	}
 }
 
 func optionalDate(d *time.Time) *openapi_types.Date {
@@ -331,7 +338,7 @@ func recordInvoiceTaxInvoice(ctx context.Context, docs sales.InvoiceDocuments, i
 	if body == nil {
 		return sales.SalesInvoice{}, errMissingBody
 	}
-	return docs.RecordTaxInvoice(ctx, user.ID, id, finance.TaxInvoiceInput{Number: body.Number, Date: body.Date.Time})
+	return docs.RecordTaxInvoice(ctx, user.ID, id, taxInvoiceRecordOf(body))
 }
 
 func (s *Server) ReturnSalesInvoiceToDraft(ctx context.Context, request gen.ReturnSalesInvoiceToDraftRequestObject) (gen.ReturnSalesInvoiceToDraftResponseObject, error) {

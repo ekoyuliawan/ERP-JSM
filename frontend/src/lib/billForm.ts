@@ -22,7 +22,12 @@ import {
   parseAmount,
   scaledOf,
 } from './money';
-import { taxInvoiceNumberPattern } from './taxInvoiceForm';
+import {
+  asksFirstDate,
+  firstDateProblem,
+  isPengganti,
+  taxInvoiceNumberPattern,
+} from './taxInvoiceForm';
 
 // What a Tagihan Vendor and a Uang Muka Vendor share (ADR 0021): the header of the Vendor's own
 // bill, and the taxes worked out from a Kode Pajak that the User may make follow Faktur Pajak and
@@ -41,6 +46,10 @@ export interface BillHeaderValues {
   /** The Vendor's Faktur Pajak: both or neither. */
   tax_invoice_number: string;
   tax_invoice_date: string;
+  /** Of a Faktur Pajak Pengganti: the date of the one it replaces, where asked. */
+  tax_invoice_first_date: string;
+  /** The number the saved Draf holds, "" for none; never typed. */
+  saved_tax_invoice_number: string;
 }
 
 /** The header rules the server also checks, field by field; refineBillHeader has the rest. */
@@ -53,6 +62,8 @@ export const billHeaderShape = {
   notes: documentText('long'),
   tax_invoice_number: z.string().trim(),
   tax_invoice_date: optionalDate(),
+  tax_invoice_first_date: z.string(),
+  saved_tax_invoice_number: z.string(),
 };
 
 /** The header rules that read two fields. */
@@ -78,6 +89,12 @@ export function refineBillHeader(values: BillHeaderValues, ctx: z.RefinementCtx)
   if (values.tax_invoice_date === '') {
     refuseTaxInvoice('date', text.taxInvoiceDateRequired);
   }
+  if (asksFirstDate(values.tax_invoice_number, values.saved_tax_invoice_number)) {
+    const problem = firstDateProblem(values.tax_invoice_first_date, values.tax_invoice_date);
+    if (problem !== undefined) {
+      ctx.addIssue({ code: 'custom', path: ['tax_invoice_first_date'], message: problem });
+    }
+  }
 }
 
 export const billHeaderFields = [
@@ -88,6 +105,7 @@ export const billHeaderFields = [
   'due_date',
   'tax_invoice_number',
   'tax_invoice_date',
+  'tax_invoice_first_date',
   'notes',
 ] as const;
 
@@ -102,6 +120,8 @@ export function newBillHeaderValues(today: string): BillHeaderValues {
     notes: '',
     tax_invoice_number: '',
     tax_invoice_date: '',
+    tax_invoice_first_date: '',
+    saved_tax_invoice_number: '',
   };
 }
 
@@ -127,6 +147,11 @@ export function billHeaderValues(bill: SavedHeader): BillHeaderValues {
     notes: bill.notes ?? '',
     tax_invoice_number: bill.tax_invoice?.number ?? '',
     tax_invoice_date: bill.tax_invoice?.date ?? '',
+    tax_invoice_first_date:
+      bill.tax_invoice !== undefined && isPengganti(bill.tax_invoice.number)
+        ? bill.tax_invoice.first_date
+        : '',
+    saved_tax_invoice_number: bill.tax_invoice?.number ?? '',
   };
 }
 
@@ -140,6 +165,9 @@ export function billHeaderInput(values: BillHeaderValues) {
     ...(values.notes === '' ? {} : { notes: values.notes }),
     ...(values.tax_invoice_number === '' ? {} : { tax_invoice_number: values.tax_invoice_number }),
     ...(values.tax_invoice_date === '' ? {} : { tax_invoice_date: values.tax_invoice_date }),
+    ...(asksFirstDate(values.tax_invoice_number, values.saved_tax_invoice_number)
+      ? { tax_invoice_first_date: values.tax_invoice_first_date }
+      : {}),
   };
 }
 

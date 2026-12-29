@@ -1605,6 +1605,9 @@ type APBillInput struct {
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
 
+	// TaxInvoiceFirstDate Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+	TaxInvoiceFirstDate *openapi_types.Date `json:"tax_invoice_first_date,omitempty"`
+
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
@@ -5502,7 +5505,10 @@ type TaxCodeRef struct {
 
 // TaxInvoice Faktur Pajak (dari Coretax) yang dicatat pada Faktur Penjualan atau, dari Vendor, pada Tagihan Vendor. Catatan pajak, bukan transaksi: tidak ada pada Document Trail, dan mencatatnya lewat `tax-invoice` tidak menaikkan `version` dokumen. Tidak ada selama belum dicatat.
 type TaxInvoice struct {
-	Date       openapi_types.Date `json:"date"`
+	Date openapi_types.Date `json:"date"`
+
+	// FirstDate Tanggal Faktur Pajak pertama, penentu Masa Pajak; sama dengan date kecuali bagi Faktur Pajak Pengganti
+	FirstDate  openapi_types.Date `json:"first_date"`
 	Number     string             `json:"number"`
 	RecordedAt time.Time          `json:"recorded_at"`
 	RecordedBy UserRef            `json:"recorded_by"`
@@ -5512,6 +5518,9 @@ type TaxInvoice struct {
 type TaxInvoiceInput struct {
 	// Date Tanggal Faktur Pajak dibuat di Coretax
 	Date openapi_types.Date `json:"date"`
+
+	// FirstDate Tanggal Faktur Pajak pertama (berkode status 00) yang diganti, hanya bagi Faktur Pajak Pengganti (digit ke-3 dan ke-4 nomor bukan 00); menentukan Masa Pajak di Laporan PPN. Wajib bila dokumen belum memuat Faktur Pajak bernomor seri sama; bila sudah, tanggal yang tersimpan dipertahankan dan isian ini hanya membetulkannya saat nomor yang sama dicatat lagi
+	FirstDate *openapi_types.Date `json:"first_date,omitempty"`
 
 	// Number Kode dan Nomor Seri Faktur Pajak dari Coretax, 17 angka tanpa pemisah
 	Number string `json:"number"`
@@ -5674,6 +5683,9 @@ type UpdateAPBillRequest struct {
 
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceFirstDate Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+	TaxInvoiceFirstDate *openapi_types.Date `json:"tax_invoice_first_date,omitempty"`
 
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
@@ -6147,6 +6159,9 @@ type UpdateVendorDepositRequest struct {
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
 
+	// TaxInvoiceFirstDate Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+	TaxInvoiceFirstDate *openapi_types.Date `json:"tax_invoice_first_date,omitempty"`
+
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
@@ -6574,6 +6589,9 @@ type VendorDepositInput struct {
 
 	// TaxInvoiceDate Tanggal Faktur Pajak; diisi bersama tax_invoice_number
 	TaxInvoiceDate *openapi_types.Date `json:"tax_invoice_date,omitempty"`
+
+	// TaxInvoiceFirstDate Seperti first_date pada TaxInvoiceInput, bagi Faktur Pajak Pengganti
+	TaxInvoiceFirstDate *openapi_types.Date `json:"tax_invoice_first_date,omitempty"`
 
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
