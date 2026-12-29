@@ -634,7 +634,7 @@ export const messages = {
     inputNotCreditable: 'PPN tidak dapat dikreditkan',
     voidedLater: 'Dibatalkan sesudah masa ini',
     voidedLaterWarning:
-      'Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan.',
+      'Dokumen berikut, atau penerimaan uang mukanya, di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan.',
     underpaid: 'Kurang bayar',
     overpaid: 'Lebih bayar',
     taxInvoiceColumn: 'Faktur Pajak',
@@ -647,6 +647,7 @@ export const messages = {
     taxInvoiceMissing: 'Faktur Pajak belum dicatat',
     lateCredit: 'Dikreditkan lewat 3 masa',
     voidedOn: (date: string) => `Dibatalkan ${date}`,
+    receiptVoidedOn: (date: string) => `Penerimaan dibatalkan ${date}`,
     npwp: (npwp: string) => `NPWP ${npwp}`,
     subtotal: 'Jumlah',
     empty: (section: string) => `Tidak ada ${section} pada masa ini.`,

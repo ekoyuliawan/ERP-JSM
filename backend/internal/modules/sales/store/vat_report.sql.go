@@ -27,6 +27,22 @@ SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
                     AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)))
              ORDER BY p.document_date
              LIMIT 1)::date[] AS received_dates,
+       -- The void date of a Penerimaan Pelanggan that had put a POSTED Uang Muka Pelanggan in the month
+       -- asked for and was voided after it ended: none from an earlier month, received before this one, still
+       -- stood when that month ended. finance says whether the month still counts the deposit.
+       ARRAY(SELECT p.void_date
+             FROM sls_customer_payment_allocations a
+             JOIN sls_customer_payments p ON p.id = a.customer_payment_id
+             WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND a.sales_invoice_id = i.id
+               AND p.status = 'VOIDED' AND p.document_date BETWEEN $1 AND $2
+               AND date_trunc('month', p.void_date::timestamp) > date_trunc('month', p.document_date::timestamp)
+               AND NOT EXISTS (
+                   SELECT 1 FROM sls_customer_payment_allocations ea
+                   JOIN sls_customer_payments e ON e.id = ea.customer_payment_id
+                   WHERE ea.sales_invoice_id = i.id AND e.document_date < $1
+                     AND e.posted_at < p.posted_at AND (e.status = 'POSTED' OR e.void_date > $2))
+             ORDER BY p.void_date DESC
+             LIMIT 1)::date[] AS receipt_void_dates,
        -- Less what the deducted Uang Muka Pelanggan already reported.
        (COALESCE((SELECT sum(l.dpp_amount) FROM sls_sales_invoice_lines l
                   WHERE l.sales_invoice_id = i.id AND l.ppn_amount <> 0), 0)
@@ -44,7 +60,7 @@ WHERE i.status IN ('POSTED', 'VOIDED') AND i.total_ppn <> 0
 UNION ALL
 SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, COALESCE(n.buyer_note_date, n.document_date),
        i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, n.void_date,
-       '{}'::date[],
+       '{}'::date[], '{}'::date[],
        COALESCE((SELECT sum(l.dpp_amount) FROM sls_credit_note_lines l
                  WHERE l.credit_note_id = n.id AND l.ppn_amount <> 0), 0)::numeric,
        n.total_ppn
@@ -70,6 +86,7 @@ type ListVATSalesDocumentsRow struct {
 	TaxInvoiceDate   *time.Time
 	VoidDate         *time.Time
 	ReceivedDates    []time.Time
+	ReceiptVoidDates []time.Time
 	Dpp              decimal.Decimal
 	Ppn              decimal.Decimal
 }
@@ -99,6 +116,7 @@ func (q *Queries) ListVATSalesDocuments(ctx context.Context, arg ListVATSalesDoc
 			&i.TaxInvoiceDate,
 			&i.VoidDate,
 			&i.ReceivedDates,
+			&i.ReceiptVoidDates,
 			&i.Dpp,
 			&i.Ppn,
 		); err != nil {

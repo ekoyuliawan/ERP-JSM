@@ -194,7 +194,11 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
           </span>
           <Sub printed={printed}>{formatDate(row.document_date)}</Sub>
           {row.void_date != null && (
-            <Sub printed={printed}>{text.voidedOn(formatDate(row.void_date))}</Sub>
+            <Sub printed={printed}>
+              {(row.receipt_voided ? text.receiptVoidedOn : text.voidedOn)(
+                formatDate(row.void_date),
+              )}
+            </Sub>
           )}
         </>
       ),

@@ -21,8 +21,9 @@ const (
 	vatNote = "Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. " +
 		"PPN Masukan tanpa Faktur Pajak, PPN yang tidak dapat dikreditkan, dan PPN uang muka yang belum " +
 		"diterima tidak dijumlahkan."
-	vatVoidedWarning = "Dokumen berikut di-void sesudah masa ini berakhir. SPT masa ini mungkin perlu dibetulkan."
-	vatLedgerNote    = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
+	vatVoidedWarning = "Dokumen berikut, atau penerimaan uang mukanya, di-void sesudah masa ini berakhir. " +
+		"SPT masa ini mungkin perlu dibetulkan."
+	vatLedgerNote = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
 		"Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, " +
 		"uang muka belum diterima atau diterima di bulan lain, atau dokumen di-void di bulan lain."
 )
@@ -70,7 +71,7 @@ func toVATRow(r finance.VATRow) gen.VATRow {
 	row := gen.VATRow{
 		Kind: gen.VATDocumentKind(r.Kind), DocumentId: r.ID, DocumentNumber: r.Number,
 		DocumentDate: openapi_types.Date{Time: r.Date}, PartyName: r.PartyName,
-		Dpp: r.Amounts.DPP, Ppn: r.Amounts.PPN, LateCredit: r.LateCredit,
+		Dpp: r.Amounts.DPP, Ppn: r.Amounts.PPN, LateCredit: r.LateCredit, ReceiptVoided: r.ReceiptVoided,
 	}
 	if r.PartyNPWP != "" {
 		row.PartyNpwp = &r.PartyNPWP
@@ -163,6 +164,9 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		}
 		for _, r := range report.VoidedLater {
 			note := "Dibatalkan " + dateLabel(*r.VoidDate)
+			if r.ReceiptVoided {
+				note = "Penerimaan dibatalkan " + dateLabel(*r.VoidDate)
+			}
 			if r.LateCredit {
 				note += ", dikreditkan lewat 3 masa"
 			}

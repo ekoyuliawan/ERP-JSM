@@ -28,6 +28,7 @@ const bill: VATRow = {
   ppn: '660000',
   late_credit: true,
   void_date: null,
+  receipt_voided: false,
 };
 
 const march: VATReport = {
@@ -55,6 +56,14 @@ const march: VATReport = {
       document_id: '0190f1d2-0000-7000-8000-000000001003',
       document_number: 'INV/2026/03/0003',
       void_date: '2026-04-05',
+    },
+    {
+      ...vatRow,
+      kind: 'CUSTOMER_DEPOSIT',
+      document_id: '0190f1d2-0000-7000-8000-000000001004',
+      document_number: 'UMP/2026/03/0004',
+      void_date: '2026-04-06',
+      receipt_voided: true,
     },
   ],
   balance: '1320000',
@@ -128,6 +137,7 @@ describe('Laporan PPN', () => {
     expect(cells('INV/2026/03/0002').join(' | ')).toContain(text.taxInvoiceMissing);
     expect(cells('TV/2026/03/0007').join(' | ')).toContain(text.lateCredit);
     expect(cells('INV/2026/03/0003').join(' | ')).toContain(text.voidedOn('5 Apr 2026'));
+    expect(cells('UMP/2026/03/0004').join(' | ')).toContain(text.receiptVoidedOn('6 Apr 2026'));
     expect(screen.getByText(text.voidedLaterWarning)).toBeInTheDocument();
     // Sections without rows that are not the three summed ones are left out.
     expect(
