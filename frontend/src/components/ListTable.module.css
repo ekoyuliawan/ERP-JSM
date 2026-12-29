@@ -37,6 +37,14 @@
   padding-inline-end: var(--ant-page-padding);
 }
 
+/* As high as a line of text, so a row with actions is no higher than one without. */
+.scroller .table tbody td.actions :global(.ant-btn) {
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-weight: inherit;
+}
+
 /* Heavier than the words beside it, which is enough to find it by: purple is for what is pointed at. */
 .scroller .table tbody a {
   color: var(--ant-color-text);
@@ -45,6 +53,11 @@
 .scroller .table tbody a:hover {
   color: var(--ant-color-link);
   text-decoration: underline;
+}
+
+/* An action reads as a link; the other links of a row are its records. */
+.scroller .table tbody td.actions a {
+  color: var(--ant-color-link);
 }
 
 /* It stays in its place over the columns that scroll under it. */

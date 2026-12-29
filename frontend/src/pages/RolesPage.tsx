@@ -87,7 +87,7 @@ function RoleList() {
       align: 'right',
       render: (role) => role.user_count,
     },
-    nameColumn<Role>('updated', text.updatedLabel, lastChange, { yields: 1 }),
+    nameColumn<Role>('updated', text.updatedLabel, lastChange, { width: 'moment', yields: 1 }),
   ];
   const listView = useListView(
     'master-role',

@@ -126,7 +126,7 @@ const list: MasterListDeclaration<Customer> = {
   searchable: true,
   columns: [
     nameColumn<Customer>('npwp', text.npwpLabel, ({ npwp }) => npwp ?? text.noNpwp, {
-      width: 'taxInvoice',
+      width: 'taxId',
       yields: 2,
     }),
     nameColumn<Customer>('payment_term', text.paymentTermColumn, (c) => c.payment_term.name, {
@@ -136,7 +136,7 @@ const list: MasterListDeclaration<Customer> = {
     {
       key: 'withholds_pph23',
       title: text.withholdsPph23Label,
-      width: 'status',
+      width: 'reference',
       yields: 3,
       render: ({ withholds_pph23 }) =>
         withholds_pph23 ? text.withholdsPph23Yes : text.withholdsPph23No,

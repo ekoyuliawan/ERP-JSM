@@ -136,7 +136,8 @@ export function ListTable<Row extends { id: string }>({
         key,
         title,
         ...(align !== undefined && { align }),
-        ...(fixed !== undefined && { fixed }),
+        // The column that stays at the end holds the actions of the row.
+        ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
         // A name takes what the others leave.
         ...(width !== 'name' && { width: widths[width] }),
         render: (_: unknown, row: Row) => render(row),

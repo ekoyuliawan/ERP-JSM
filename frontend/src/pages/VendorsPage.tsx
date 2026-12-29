@@ -135,7 +135,7 @@ const list: MasterListDeclaration<Vendor> = {
       yields: 2,
     }),
     nameColumn<Vendor>('npwp', text.npwpLabel, ({ npwp }) => npwp ?? text.noNpwp, {
-      width: 'taxInvoice',
+      width: 'taxId',
       yields: 3,
     }),
     {

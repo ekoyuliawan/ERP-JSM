@@ -83,7 +83,7 @@ async function openCashAccountsAs(me = admin, items = [bca, kasKecil]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }
@@ -152,7 +152,7 @@ describe('Rekening Kas/Bank', () => {
     const bank = within(row('BCA'));
     expect(bank.getByText(text.kind.BANK)).toBeInTheDocument();
     expect(bank.getByText('Bank Central Asia 1234567890 a.n. PT Jasa Mitra')).toBeInTheDocument();
-    expect(bank.getByText('-250,00')).toBeInTheDocument();
+    expect(row('BCA')).toHaveTextContent('-250,00');
     expect(bank.getByText(text.inactive)).toBeInTheDocument();
     expect(
       bank.getByRole('link', { name: text.ledgerLink('Bank BCA Operasional') }),
@@ -165,7 +165,7 @@ describe('Rekening Kas/Bank', () => {
     );
     const cash = within(row('KAS'));
     expect(cash.getByText(text.kind.CASH)).toBeInTheDocument();
-    expect(cash.getByText('1.500.000,50')).toBeInTheDocument();
+    expect(row('KAS')).toHaveTextContent('1.500.000,50');
     expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
   });
 

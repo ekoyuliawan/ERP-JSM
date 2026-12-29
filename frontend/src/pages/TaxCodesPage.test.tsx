@@ -65,7 +65,7 @@ async function openTaxCodesAs(me = admin, items = [ppn11, ppn12]) {
 }
 
 function row(code: string): HTMLElement {
-  const tr = screen.getByText(code, { selector: 'td > span' }).closest('tr');
+  const tr = screen.getByText(code, { selector: 'td span' }).closest('tr');
   if (tr === null) {
     throw new Error(`no row for ${code}`);
   }

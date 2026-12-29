@@ -372,6 +372,10 @@ export function listWidthsAt({ below1240 }: WindowSize) {
     taxInvoice: below1240 ? 150 : 156,
     reference: below1240 ? 140 : 150,
     count: 130,
+    // A date with its time, as "20 April 2026 pukul 01.30".
+    moment: 208,
+    // An NPWP of 16 digits.
+    taxId: 176,
     // The buttons of a master's row, such as Kredit Pelanggan or Reset password.
     actions: 152,
     amount: below1240 ? 164 : 172,

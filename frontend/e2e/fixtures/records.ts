@@ -11,6 +11,8 @@ export const customers: Schemas['CustomerPage'] = {
     withholds_pph23: false,
     is_active: active,
     version: 1,
+    created_at: '2026-01-05T02:00:00Z',
+    created_by: user,
     updated_at: '2026-03-10T02:00:00Z',
     updated_by: user,
   })),

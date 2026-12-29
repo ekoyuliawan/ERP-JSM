@@ -189,25 +189,23 @@ describe('pencarian Ctrl K', () => {
       ),
     );
     const { user, router } = await openShell('/sales/customers');
-    await user.click(await screen.findByRole('button', { name: messages.customers.add }));
-    await user.type(screen.getByLabelText(messages.customers.nameLabel), 'PT Baru');
+    await user.click(await screen.findByRole('link', { name: messages.customers.add }));
+    await user.type(await screen.findByLabelText(messages.customers.nameLabel), 'PT Baru');
     await pressSearch(user);
     await user.type(searchField(), 'faktur penjualan{Enter}');
     await answer(user, 'stay');
-    await user.click(screen.getByRole('button', { name: messages.customers.cancel }));
+    await user.click(screen.getByRole('link', { name: messages.customers.cancel }));
     await answer(user, 'discard');
 
     // The next navigation on the same page: a filter.
-    // By bare events: the closing dialogs, which jsdom never takes down, still cover the pointer,
-    // and the Select reads key codes that user-event does not send.
-    const status = screen.getByRole('combobox', { name: messages.statusFilter.label });
-    status.focus();
-    fireEvent.mouseDown(status);
-    fireEvent.click(await screen.findByTitle(messages.statusFilter.inactive));
+    // By its label: the radio itself takes no pointer.
+    const statuses = await screen.findByRole('radiogroup', { name: messages.statusFilter.label });
+    await user.click(within(statuses).getByText(messages.statusFilter.inactive));
 
     await waitFor(() => {
       expect(router.state.location.search).toMatchObject({ status: 'inactive' });
     });
+    const status = within(statuses).getByRole('radio', { name: messages.statusFilter.inactive });
     await new Promise((done) => setTimeout(done, 100));
     expect(status).toHaveFocus();
   });
