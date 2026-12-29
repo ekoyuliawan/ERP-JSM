@@ -20,8 +20,13 @@
   text-align: center;
 }
 
+/* A checked row is told apart by its colour and the bar at its start. */
 .grid tbody tr[data-picked] > td {
   background: var(--ant-color-primary-bg);
+}
+
+.grid tbody tr[data-picked] > td.check {
+  box-shadow: inset var(--ant-line-width-bold) 0 0 var(--ant-color-primary);
 }
 
 .grid tbody tr[data-line] > td.date {
