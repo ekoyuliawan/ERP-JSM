@@ -77,10 +77,23 @@ type OpeningReceivableLine struct {
 
 // OpeningReceivableFilter keeps the Opening Receivables matching every field set; nil fields keep
 // all. Date ranges are inclusive.
+var openingReceivableSortKeys = []string{"code", "date", "total", "due_date"}
+
+// openingReceivableQueues are those of Saldo Awal Piutang: its old invoices are owed, and none
+// waits for a Faktur Pajak.
+var openingReceivableQueues = []finance.DocumentQueue{finance.QueueOpen, finance.QueueOverdue, finance.QueueSubmitted}
+
 type OpeningReceivableFilter struct {
 	Status   *finance.DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
+	// Search keeps those whose number, draft code, or a Customer or old invoice number of a row holds it,
+	// or whose Total it writes. While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue.
+	Queue *finance.DocumentQueue
+	// Sort is one of openingReceivableSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 // OpeningReceivableSummary is one row of the Opening Receivable list.
@@ -93,12 +106,15 @@ type OpeningReceivableSummary struct {
 	Currency     finance.Currency
 	Total        decimal.Decimal
 	LineCount    int64
+	// DaysOverdue is how long past due its oldest old invoice still owed is, of a POSTED one.
+	DaysOverdue *int
 }
 
 // Total counts every match of the filter, not just this page.
 type OpeningReceivablePage struct {
-	Items []OpeningReceivableSummary
-	Total int64
+	Items   []OpeningReceivableSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // OpeningReceivableFormOptions is what an Opening Receivable form may choose: the Base Currency
@@ -377,39 +393,51 @@ func (s *service) OpeningReceivable(ctx context.Context, id uuid.UUID) (OpeningR
 }
 
 func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivableFilter, page core.Page) (OpeningReceivablePage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return OpeningReceivablePage{}, err
 	}
-	var status *string
-	if filter.Status != nil {
-		value := string(*filter.Status)
-		status = &value
+	if err := finance.CheckListOrder(filter.Queue, openingReceivableQueues, filter.Sort, openingReceivableSortKeys...); err != nil {
+		return OpeningReceivablePage{}, err
 	}
-	var (
-		rows  []store.ListOpeningReceivablesRow
-		total int64
+	match := store.SummarizeOpeningReceivablesParams{
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		Today: core.Today(s.now()),
+	}
+	if filter.Status != nil {
+		status := string(*filter.Status)
+		match.Status = &status
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListOpeningReceivablesRow, error) {
+			rows, err := s.q.WithTx(tx).ListOpeningReceivables(ctx, store.ListOpeningReceivablesParams{
+				Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Today: match.Today, Sort: filter.Sort,
+				PageOffset: page.Offset(),
+				PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list opening receivables: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeOpeningReceivablesRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeOpeningReceivables(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize opening receivables: %w", err)
+			}
+			return summary, nil
+		},
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListOpeningReceivables(ctx, store.ListOpeningReceivablesParams{
-			Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list opening receivables: %w", err)
-		}
-		if total, err = q.CountOpeningReceivables(ctx, store.CountOpeningReceivablesParams{
-			Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		}); err != nil {
-			return fmt.Errorf("count opening receivables: %w", err)
-		}
-		return nil
-	})
 	if err != nil {
 		return OpeningReceivablePage{}, fmt.Errorf("read opening receivable page: %w", err)
 	}
@@ -422,9 +450,23 @@ func (s *service) OpeningReceivables(ctx context.Context, filter OpeningReceivab
 		items = append(items, OpeningReceivableSummary{
 			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total, LineCount: row.LineCount,
+			DaysOverdue: daysPastDue(row.DaysOverdue),
 		})
 	}
-	return OpeningReceivablePage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Open: summary.OpenCount, Overdue: summary.OverdueCount, Submitted: summary.SubmittedCount,
+		Posted: summary.PostedCount, Total: summary.PostedTotal, Outstanding: summary.PostedOutstanding,
+	}
+	return OpeningReceivablePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
+}
+
+// daysPastDue is the days a list row says, where the query says 0 for none.
+func daysPastDue(days int32) *int {
+	if days <= 0 {
+		return nil
+	}
+	n := int(days)
+	return &n
 }
 
 func (s *service) OpeningReceivableFormOptions(ctx context.Context) (OpeningReceivableFormOptions, error) {

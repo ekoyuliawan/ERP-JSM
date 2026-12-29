@@ -114,6 +114,14 @@ type CreditNoteFilter struct {
 	CustomerID *uuid.UUID
 	DateFrom   *time.Time
 	DateTo     *time.Time
+	// Search keeps those whose number, draft code, Customer, invoice number or Faktur Pajak number, Nota Retur number or reason
+	// holds it, or whose Total it writes.
+	// While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *finance.DocumentQueue
+	// Sort is one of partyDocumentSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 // CreditNoteSummary is one row of the Credit Note list.
@@ -131,8 +139,9 @@ type CreditNoteSummary struct {
 
 // CreditNotePage is one page of the list; Total counts every match of the filter, not just this page.
 type CreditNotePage struct {
-	Items []CreditNoteSummary
-	Total int64
+	Items   []CreditNoteSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // CancellableInvoice is a POSTED Sales Invoice with a line left to cancel, paid or not, which a Credit Note may name.
@@ -478,39 +487,51 @@ func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCredit
 }
 
 func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page core.Page) (CreditNotePage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return CreditNotePage{}, err
 	}
-	var status *string
-	if filter.Status != nil {
-		value := string(*filter.Status)
-		status = &value
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, partyDocumentSortKeys...); err != nil {
+		return CreditNotePage{}, err
 	}
-	var (
-		rows  []store.ListCreditNotesRow
-		total int64
+	match := store.SummarizeCreditNotesParams{
+		CustomerID: filter.CustomerID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+		SearchPattern: pattern, SearchAmount: amount,
+	}
+	if filter.Status != nil {
+		status := string(*filter.Status)
+		match.Status = &status
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, s.pool,
+		func(tx pgx.Tx) ([]store.ListCreditNotesRow, error) {
+			rows, err := s.q.WithTx(tx).ListCreditNotes(ctx, store.ListCreditNotesParams{
+				CustomerID: match.CustomerID, Status: match.Status, DateFrom: match.DateFrom, DateTo: match.DateTo,
+				SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue,
+				Sort: filter.Sort, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list credit notes: %w", err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeCreditNotesRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeCreditNotes(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize credit notes: %w", err)
+			}
+			return summary, nil
+		},
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListCreditNotes(ctx, store.ListCreditNotesParams{
-			CustomerID: filter.CustomerID, Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-			PageOffset: page.Offset(),
-			PageSize:   int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list credit notes: %w", err)
-		}
-		if total, err = q.CountCreditNotes(ctx, store.CountCreditNotesParams{
-			CustomerID: filter.CustomerID, Status: status, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		}); err != nil {
-			return fmt.Errorf("count credit notes: %w", err)
-		}
-		return nil
-	})
 	if err != nil {
 		return CreditNotePage{}, fmt.Errorf("read credit note page: %w", err)
 	}
@@ -527,7 +548,10 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,
 		})
 	}
-	return CreditNotePage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return CreditNotePage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOptions, error) {

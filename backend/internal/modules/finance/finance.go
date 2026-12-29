@@ -527,15 +527,25 @@ type ManualJournalSummary struct {
 
 // ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
 // inclusive; a nil field does not filter.
+var manualJournalSortKeys = []string{"code", "date", "total"}
+
 type ManualJournalFilter struct {
 	Status   *DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time
+	// Search keeps those whose number, draft code, description, external reference, or a memo holds it,
+	// or whose total debit it writes. While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *DocumentQueue
+	// Sort is one of manualJournalSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 type ManualJournalPage struct {
-	Items []ManualJournalSummary
-	Total int64
+	Items   []ManualJournalSummary
+	Total   int64
+	Summary ListSummary
 }
 
 // ManualJournalFormOptions are the Base Currency, the Accounts a line may post to (active

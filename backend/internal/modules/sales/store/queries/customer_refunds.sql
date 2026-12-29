@@ -44,26 +44,49 @@ DELETE FROM sls_customer_refunds
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListCustomerRefunds :many
-SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer_code, c.name AS customer_name,
+-- The filters are those of SummarizeCustomerRefunds: change both.
+SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r.customer_name,
        r.cash_account_id, r.document_date, r.currency_code, r.amount
-FROM sls_customer_refunds r
-JOIN sls_customers c ON c.id = r.customer_id
+FROM sls_customer_refund_list r
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date)
-ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR r.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR r.amount = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN r.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN r.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'customer' THEN lower(r.customer_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-customer' THEN lower(r.customer_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN r.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN r.amount END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN r.amount END DESC,
+    r.document_date DESC, r.created_at DESC, r.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCustomerRefunds :one
-SELECT count(*)
-FROM sls_customer_refunds r
+-- name: SummarizeCustomerRefunds :one
+-- The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
+-- filters are those of ListCustomerRefunds: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE r.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_customer_refund_list r
 WHERE (sqlc.narg(status)::text IS NULL OR r.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR r.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR r.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR r.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR r.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR r.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR r.amount = sqlc.narg(search_amount)::numeric);
 
 -- name: ChangeCustomerRefundStatus :execrows
 -- Moves a document from one status to another; submitted_at/by are set when it is submitted

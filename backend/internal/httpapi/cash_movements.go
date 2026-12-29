@@ -24,7 +24,9 @@ func (s *Server) ListCashDisbursements(ctx context.Context, r gen.ListCashDisbur
 
 func (s *Server) ListCashReceipts(ctx context.Context, r gen.ListCashReceiptsRequestObject) (gen.ListCashReceiptsResponseObject, error) {
 	page, err := s.cashReceipts().list(ctx, cashMovementListParams(r.Params))
-	return gen.ListCashReceipts200JSONResponse(gen.CashReceiptPage{Items: mapSlice(page.Items, toCashReceiptSummary), Total: page.Total}), err
+	return gen.ListCashReceipts200JSONResponse(gen.CashReceiptPage{
+		Items: mapSlice(page.Items, toCashReceiptSummary), Total: page.Total, Summary: page.Summary,
+	}), err
 }
 
 func (s *Server) GetCashDisbursementFormOptions(ctx context.Context, _ gen.GetCashDisbursementFormOptionsRequestObject) (gen.GetCashDisbursementFormOptionsResponseObject, error) {
@@ -189,12 +191,15 @@ func (k cashMovementKindAPI) list(ctx context.Context, p cashMovementListParams)
 	}
 	filter := finance.CashMovementFilter{
 		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 	page, err := k.book.List(ctx, filter, window)
 	if err != nil {
 		return cashMovementPageWire{}, err
 	}
-	return cashMovementPageWire{Items: mapSlice(page.Items, toCashMovementSummaryWire), Total: int(page.Total)}, nil
+	return cashMovementPageWire{
+		Items: mapSlice(page.Items, toCashMovementSummaryWire), Total: int(page.Total), Summary: toListSummary(page.Summary),
+	}, nil
 }
 
 func (k cashMovementKindAPI) formOptions(ctx context.Context) (gen.CashMovementFormOptions, error) {

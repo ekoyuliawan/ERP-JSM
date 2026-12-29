@@ -96,27 +96,49 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListCashTransfers :many
 -- cash_account_id keeps the transfers that leave from it or arrive at it.
-SELECT id, draft_code, number, status, source_cash_account_id, destination_cash_account_id, document_date,
-       reference, currency_code, amount
-FROM fin_cash_transfers
-WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+-- The filters are those of SummarizeCashTransfers: change both.
+SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.destination_cash_account_id,
+       t.document_date, t.reference, t.currency_code, t.amount
+FROM fin_cash_transfer_list t
+WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL
-       OR source_cash_account_id = sqlc.narg(cash_account_id)::uuid
-       OR destination_cash_account_id = sqlc.narg(cash_account_id)::uuid)
-  AND (sqlc.narg(date_from)::date IS NULL OR document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR document_date <= sqlc.narg(date_to)::date)
-ORDER BY document_date DESC, created_at DESC, id DESC
+       OR t.source_cash_account_id = sqlc.narg(cash_account_id)::uuid
+       OR t.destination_cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR t.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR t.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR t.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR t.amount = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN t.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN t.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN t.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN t.amount END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN t.amount END DESC,
+    t.document_date DESC, t.created_at DESC, t.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountCashTransfers :one
-SELECT count(*)
-FROM fin_cash_transfers
-WHERE (sqlc.narg(status)::text IS NULL OR status = sqlc.narg(status)::text)
+-- name: SummarizeCashTransfers :one
+-- The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
+-- filters are those of ListCashTransfers: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE t.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_cash_transfer_list t
+WHERE (sqlc.narg(status)::text IS NULL OR t.status = sqlc.narg(status)::text)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL
-       OR source_cash_account_id = sqlc.narg(cash_account_id)::uuid
-       OR destination_cash_account_id = sqlc.narg(cash_account_id)::uuid)
-  AND (sqlc.narg(date_from)::date IS NULL OR document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR document_date <= sqlc.narg(date_to)::date);
+       OR t.source_cash_account_id = sqlc.narg(cash_account_id)::uuid
+       OR t.destination_cash_account_id = sqlc.narg(cash_account_id)::uuid)
+  AND (sqlc.narg(date_from)::date IS NULL OR t.document_date >= sqlc.narg(date_from)::date)
+  AND (sqlc.narg(date_to)::date IS NULL OR t.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR t.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR t.amount = sqlc.narg(search_amount)::numeric);
 
 -- name: CountPendingCashTransfers :one
 SELECT count(*)

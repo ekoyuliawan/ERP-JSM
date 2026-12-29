@@ -69,6 +69,13 @@ type CustomerRefundFilter struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	// Search keeps those whose number, draft code, Customer or referensi holds it, or whose Nominal it writes.
+	// While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *finance.DocumentQueue
+	// Sort is one of partyDocumentSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 // CustomerRefundSummary is one row of the Customer Refund list.
@@ -86,8 +93,9 @@ type CustomerRefundSummary struct {
 
 // CustomerRefundPage counts every match of the filter, not just this page.
 type CustomerRefundPage struct {
-	Items []CustomerRefundSummary
-	Total int64
+	Items   []CustomerRefundSummary
+	Total   int64
+	Summary finance.ListSummary
 }
 
 // CustomerRefundFormOptions is what a Customer Refund form may choose, as a Customer Payment's does.
@@ -243,29 +251,50 @@ func (s *service) CustomerRefund(ctx context.Context, id uuid.UUID) (CustomerRef
 }
 
 func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilter, page core.Page) (CustomerRefundPage, error) {
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := finance.CheckDocumentFilter(filter.Status,
 		finance.DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo},
 	); err != nil {
 		return CustomerRefundPage{}, err
 	}
-	var status *string
+	if err := finance.CheckListOrder(filter.Queue, finance.UnowedQueues, filter.Sort, partyDocumentSortKeys...); err != nil {
+		return CustomerRefundPage{}, err
+	}
+	match := store.SummarizeCustomerRefundsParams{
+		CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
 	if filter.Status != nil {
-		value := string(*filter.Status)
-		status = &value
+		status := string(*filter.Status)
+		match.Status = &status
 	}
-	match := store.CountCustomerRefundsParams{
-		Status: status, CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
-		DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
 	}
-	rows, total, err := db.ReadPage(ctx, s.pool,
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, s.pool,
 		func(tx pgx.Tx) ([]store.ListCustomerRefundsRow, error) {
-			return s.q.WithTx(tx).ListCustomerRefunds(ctx, store.ListCustomerRefundsParams{
+			rows, err := s.q.WithTx(tx).ListCustomerRefunds(ctx, store.ListCustomerRefundsParams{
 				Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
-				DateFrom: match.DateFrom, DateTo: match.DateTo, PageOffset: page.Offset(),
+				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
+			if err != nil {
+				return nil, fmt.Errorf("list customer refunds: %w", err)
+			}
+			return rows, nil
 		},
-		func(tx pgx.Tx) (int64, error) { return s.q.WithTx(tx).CountCustomerRefunds(ctx, match) },
+		func(tx pgx.Tx) (store.SummarizeCustomerRefundsRow, error) {
+			summary, err := s.q.WithTx(tx).SummarizeCustomerRefunds(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize customer refunds: %w", err)
+			}
+			return summary, nil
+		},
 	)
 	if err != nil {
 		return CustomerRefundPage{}, fmt.Errorf("read customer refund page: %w", err)
@@ -294,7 +323,10 @@ func (s *service) CustomerRefunds(ctx context.Context, filter CustomerRefundFilt
 			CashAccount: cashAccount, DocumentDate: row.DocumentDate, Currency: currency, Amount: row.Amount,
 		})
 	}
-	return CustomerRefundPage{Items: items, Total: total}, nil
+	totals := finance.ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return CustomerRefundPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) CustomerRefundFormOptions(ctx context.Context) (CustomerRefundFormOptions, error) {

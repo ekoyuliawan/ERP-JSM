@@ -121,16 +121,27 @@ type CashTransferSummary struct {
 
 // CashTransferFilter keeps only documents with Status, leaving from or arriving at CashAccountID,
 // dated from DateFrom to DateTo inclusive; a nil field does not filter.
+var cashTransferSortKeys = []string{"code", "date", "total"}
+
 type CashTransferFilter struct {
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	// Search keeps those whose number, draft code, referensi, or a code or name of either Cash Account holds it, or whose
+	// Nominal it writes.
+	// While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *DocumentQueue
+	// Sort is one of cashTransferSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 type CashTransferPage struct {
-	Items []CashTransferSummary
-	Total int64
+	Items   []CashTransferSummary
+	Total   int64
+	Summary ListSummary
 }
 
 // CashTransferFormOptions are the Base Currency, the active Cash Accounts, the Accounts a fee
@@ -454,31 +465,42 @@ func (m cashTransfers) build(ctx context.Context, tx pgx.Tx, row store.GetCashTr
 }
 
 func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page core.Page) (CashTransferPage, error) {
+	pattern, amount := Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
 		return CashTransferPage{}, err
 	}
-	status := statusFilterOf(filter.Status)
+	if err := CheckListOrder(filter.Queue, UnowedQueues, filter.Sort, cashTransferSortKeys...); err != nil {
+		return CashTransferPage{}, err
+	}
+	match := store.SummarizeCashTransfersParams{
+		Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
 	var (
-		rows  []store.ListCashTransfersRow
-		total int64
-		refs  map[uuid.UUID]CashAccountRef
+		rows    []store.ListCashTransfersRow
+		summary store.SummarizeCashTransfersRow
+		refs    map[uuid.UUID]CashAccountRef
 	)
-	// One snapshot for the queries, so the total always describes the listed items.
+	// One snapshot for the queries, so the counts and totals always describe the listed items.
 	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
 		q := m.s.q.WithTx(tx)
 		var err error
 		rows, err = q.ListCashTransfers(ctx, store.ListCashTransfersParams{
-			Status: status, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
+			Status: match.Status, CashAccountID: match.CashAccountID, DateFrom: match.DateFrom, DateTo: match.DateTo,
+			SearchPattern: match.SearchPattern, SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort,
 			PageOffset: page.Offset(), PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		})
 		if err != nil {
 			return fmt.Errorf("list cash transfers: %w", err)
 		}
-		total, err = q.CountCashTransfers(ctx, store.CountCashTransfersParams{
-			Status: status, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		})
-		if err != nil {
-			return fmt.Errorf("count cash transfers: %w", err)
+		if summary, err = q.SummarizeCashTransfers(ctx, match); err != nil {
+			return fmt.Errorf("summarize cash transfers: %w", err)
 		}
 		ids := make([]uuid.UUID, 0, 2*len(rows))
 		for _, r := range rows {
@@ -509,7 +531,10 @@ func (m cashTransfers) List(ctx context.Context, filter CashTransferFilter, page
 			DocumentDate: row.DocumentDate, Reference: db.TextOf(row.Reference), Currency: currency, Amount: row.Amount,
 		})
 	}
-	return CashTransferPage{Items: items, Total: total}, nil
+	totals := ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return CashTransferPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 func (s *service) FeeAccounts(ctx context.Context) ([]AccountRef, error) {

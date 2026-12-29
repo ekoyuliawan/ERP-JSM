@@ -190,16 +190,26 @@ type CashMovementSummary struct {
 
 // CashMovementFilter keeps only documents with Status, of CashAccountID, dated from DateFrom to
 // DateTo inclusive; a nil field does not filter.
+var cashMovementSortKeys = []string{"code", "counterparty", "date", "total"}
+
 type CashMovementFilter struct {
 	Status        *DocumentStatus
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	// Search keeps those whose number, draft code, counterparty, referensi, or a line description holds it, or whose Total it writes.
+	// While searching, the dates are not applied.
+	Search string
+	// Queue keeps the documents of one queue, which is Menunggu Posting only.
+	Queue *DocumentQueue
+	// Sort is one of cashMovementSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 type CashMovementPage struct {
-	Items []CashMovementSummary
-	Total int64
+	Items   []CashMovementSummary
+	Total   int64
+	Summary ListSummary
 }
 
 // CashMovementFormOptions are the Base Currency, the active Cash Accounts to pay from or receive
@@ -488,38 +498,45 @@ func (s *service) cashAccountIn(ctx context.Context, tx pgx.Tx, id uuid.UUID) (C
 }
 
 func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page core.Page) (CashMovementPage, error) {
+	pattern, amount := Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
+	}
 	if err := CheckDocumentFilter(filter.Status, DateRangeFilter{FromField: "date_from", ToField: "date_to", From: filter.DateFrom, To: filter.DateTo}); err != nil {
 		return CashMovementPage{}, err
 	}
-	kind, status := string(m.kind.source), statusFilterOf(filter.Status)
-	var (
-		rows  []store.ListCashMovementsRow
-		total int64
+	if err := CheckListOrder(filter.Queue, UnowedQueues, filter.Sort, cashMovementSortKeys...); err != nil {
+		return CashMovementPage{}, err
+	}
+	match := store.SummarizeCashMovementsParams{
+		Kind: string(m.kind.source), Status: statusFilterOf(filter.Status), CashAccountID: filter.CashAccountID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := db.ReadPage(ctx, m.s.pool,
+		func(tx pgx.Tx) ([]store.ListCashMovementsRow, error) {
+			rows, err := m.s.q.WithTx(tx).ListCashMovements(ctx, store.ListCashMovementsParams{
+				Kind: match.Kind, Status: match.Status, CashAccountID: match.CashAccountID,
+				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+			})
+			if err != nil {
+				return nil, fmt.Errorf("list %ss: %w", m.kind.name, err)
+			}
+			return rows, nil
+		},
+		func(tx pgx.Tx) (store.SummarizeCashMovementsRow, error) {
+			summary, err := m.s.q.WithTx(tx).SummarizeCashMovements(ctx, match)
+			if err != nil {
+				return summary, fmt.Errorf("summarize %ss: %w", m.kind.name, err)
+			}
+			return summary, nil
+		},
 	)
-	// One snapshot for both queries, so the total always describes the listed items.
-	err := db.ReadSnapshot(ctx, m.s.pool, func(tx pgx.Tx) error {
-		q := m.s.q.WithTx(tx)
-		var err error
-		rows, err = q.ListCashMovements(ctx, store.ListCashMovementsParams{
-			Kind:          kind,
-			Status:        status,
-			CashAccountID: filter.CashAccountID,
-			DateFrom:      filter.DateFrom,
-			DateTo:        filter.DateTo,
-			PageOffset:    page.Offset(),
-			PageSize:      int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
-		})
-		if err != nil {
-			return fmt.Errorf("list %ss: %w", m.kind.name, err)
-		}
-		total, err = q.CountCashMovements(ctx, store.CountCashMovementsParams{
-			Kind: kind, Status: status, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		})
-		if err != nil {
-			return fmt.Errorf("count %ss: %w", m.kind.name, err)
-		}
-		return nil
-	})
 	if err != nil {
 		return CashMovementPage{}, fmt.Errorf("read %s page: %w", m.kind.name, err)
 	}
@@ -540,7 +557,10 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			Currency: currency, NetTotal: row.NetTotal,
 		})
 	}
-	return CashMovementPage{Items: items, Total: total}, nil
+	totals := ListSummary{
+		All: summary.AllCount, Submitted: summary.SubmittedCount, Posted: summary.PostedCount, Total: summary.PostedTotal,
+	}
+	return CashMovementPage{Items: items, Total: totals.Shown(filter.Queue), Summary: totals}, nil
 }
 
 // statusFilterOf is a document status filter as the store layer expects it: nil unless set.
