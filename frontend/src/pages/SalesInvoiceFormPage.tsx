@@ -5,7 +5,7 @@ import { useMemo, useState } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { Amount } from '../components/Amount';
-import { CheckboxField } from '../components/CheckboxField';
+import { CheckboxField, CheckboxRoom } from '../components/CheckboxField';
 import { DateField, RefSelect } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -187,8 +187,11 @@ function InvoiceAside(props: PartProps) {
  */
 function CollectedChoice({ form, options, saved, currency, idPrefix }: PartProps) {
   const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
-  if (!totals.hasPpn || (totals.collector === 'NONE' && !totals.collected)) {
+  if (totals.collector === 'NONE' && !totals.collected) {
     return null;
+  }
+  if (!totals.hasPpn) {
+    return <CheckboxRoom />;
   }
   const code = fakturPajakCode(totals.collector);
   return (
@@ -198,6 +201,7 @@ function CollectedChoice({ form, options, saved, currency, idPrefix }: PartProps
       name="ppn_collected_by_customer"
       label={text.ppnCollectedChoiceLabel}
       checked={totals.collected}
+      beside
       note={totals.collected && code !== undefined ? text.fakturCodeNote(code) : undefined}
     />
   );
