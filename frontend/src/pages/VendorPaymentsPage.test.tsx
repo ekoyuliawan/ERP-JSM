@@ -1,12 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { VendorPaymentSummary } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, signedInAs, warehouseStaff } from '../test/auth';
-import { openFilters } from '../test/filters';
-import { bcaRef, idr, kasKecilRef, mitra } from '../test/fixtures';
+import { chooseQueue, openFilters } from '../test/filters';
+import { bcaRef, idr, kasKecilRef, mitra, noListSummary } from '../test/fixtures';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { chooseOption } from '../test/select';
@@ -32,7 +32,15 @@ async function openList(queries: URLSearchParams[] = []) {
     signedInAs(admin),
     http.get('/api/v1/vendor-payments', ({ request, response }) => {
       queries.push(new URL(request.url).searchParams);
-      return response(200).json({ items: [posted], total: 1 });
+      return response(200).json({
+        items: [posted],
+        total: 1,
+        summary: {
+          ...noListSummary,
+          queues: { ...noListSummary.queues, all: 9, submitted: 2 },
+          posted: { count: 7, total: '76300000', outstanding: '0' },
+        },
+      });
     }),
     http.get('/api/v1/vendor-payments/filter-options', ({ response }) =>
       response(200).json({ vendors: [mitra], cash_accounts: [bcaRef, kasKecilRef] }),
@@ -68,9 +76,40 @@ describe('Daftar Pembayaran Vendor', () => {
     await chooseOption(user, document.body, text.vendorLabel, refLabel('MT-01', 'PT Mitra Teknik'));
     await chooseOption(user, document.body, text.cashAccountLabel, refLabel('KAS', 'Kas Kecil'));
 
-    await screen.findByText(text.total(1));
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('cash_account_id')).toBe(kasKecilRef.id);
+    });
     expect(queries.at(-1)?.get('vendor_id')).toBe(mitra.id);
-    expect(queries.at(-1)?.get('cash_account_id')).toBe(kasKecilRef.id);
+  });
+
+  it('menampilkan antrean dan Total Tunai yang diposting, lalu mengirim antrean, cari, dan urutan', async () => {
+    const queries: URLSearchParams[] = [];
+    await openList(queries);
+    const user = userEvent.setup();
+    const list = messages.documentList;
+    const last = () => Object.fromEntries(queries.at(-1) ?? []);
+
+    await screen.findByRole('radio', { name: `${list.allQueue} 9` });
+    expect(screen.getByRole('radio', { name: `${list.submittedQueue} 2` })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('radio', { name: new RegExp(list.openQueue) }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText(text.posted(7)).parentElement).toHaveTextContent(
+      `${list.totals} ${text.totalCashLabel} 76.300.000,00`,
+    );
+
+    await chooseQueue(user, list.submittedQueue);
+    await waitFor(() => {
+      expect(last()).toEqual({ page: '1', page_size: '50', queue: 'SUBMITTED' });
+    });
+    await user.click(screen.getByRole('columnheader', { name: text.totalCashLabel }));
+    await waitFor(() => {
+      expect(last()).toMatchObject({ sort: '-total' });
+    });
+    await user.type(screen.getByRole('searchbox', { name: list.searchLabel(text.title) }), 'trf');
+    await waitFor(() => {
+      expect(last()).toMatchObject({ search: 'trf' });
+    });
   });
 
   it('tidak tampil bagi User tanpa vendor_payment.read', async () => {

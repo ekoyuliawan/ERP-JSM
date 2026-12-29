@@ -96,8 +96,14 @@ async function openNew(user: User) {
   return screen.findByRole('form', { name: text.addTitle });
 }
 
-/** The page of the Pelanggan with `code`, reached by its row. */
+/**
+ * The page of the Pelanggan with `code`, reached by its row. A list that reloads after a save shows
+ * the old rows under its spinner, which takes no click until the answer is in.
+ */
 async function openRecord(user: User, code: string) {
+  await waitFor(() => {
+    expect(document.querySelector('.ant-spin-spinning')).toBeNull();
+  });
   await user.click(editLink(code));
   return screen.findByRole('form', { name: text.editTitle(code) });
 }

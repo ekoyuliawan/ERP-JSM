@@ -1,10 +1,17 @@
 import type { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  listOrderFilters,
+  submittedQueues,
+} from './documentSearch';
 
 export const openingPayableSearchSchema = documentSearchSchema({
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'date', 'total'], submittedQueues),
 });
 
 export type OpeningPayableSearch = z.infer<typeof openingPayableSearchSchema>;
@@ -15,6 +22,9 @@ export const openingPayableSearchDefaults: OpeningPayableSearch = {
   status: 'all',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 export const openingPayableDateRange: DateRange<OpeningPayableSearch> = {

@@ -74,6 +74,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 	page, err := s.procurement.VendorPayments(ctx, procurement.VendorPaymentFilter{
 		Status: documentStatusOf(params.Status), VendorID: params.VendorId, CashAccountID: params.CashAccountId,
 		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -85,7 +86,7 @@ func (s *Server) ListVendorPayments(ctx context.Context, request gen.ListVendorP
 			DocumentDate: openapi_types.Date{Time: d.DocumentDate}, Currency: toCurrency(d.Currency), TotalCash: d.TotalCash,
 		}
 	})
-	return gen.ListVendorPayments200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListVendorPayments200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetVendorPaymentFormOptions(ctx context.Context, _ gen.GetVendorPaymentFormOptionsRequestObject) (gen.GetVendorPaymentFormOptionsResponseObject, error) {

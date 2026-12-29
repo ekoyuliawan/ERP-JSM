@@ -32,37 +32,6 @@ func (q *Queries) CountSubmittedVendorPayments(ctx context.Context, arg CountSub
 	return count, err
 }
 
-const countVendorPayments = `-- name: CountVendorPayments :one
-SELECT count(*)
-FROM prc_vendor_payments p
-WHERE ($1::text IS NULL OR p.status = $1::text)
-  AND ($2::uuid IS NULL OR p.vendor_id = $2::uuid)
-  AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR p.document_date >= $4::date)
-  AND ($5::date IS NULL OR p.document_date <= $5::date)
-`
-
-type CountVendorPaymentsParams struct {
-	Status        *string
-	VendorID      *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-}
-
-func (q *Queries) CountVendorPayments(ctx context.Context, arg CountVendorPaymentsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countVendorPayments,
-		arg.Status,
-		arg.VendorID,
-		arg.CashAccountID,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const deleteVendorPayment = `-- name: DeleteVendorPayment :execrows
 DELETE FROM prc_vendor_payments
 WHERE id = $1 AND version = $2 AND status = 'DRAFT'
@@ -364,18 +333,29 @@ func (q *Queries) ListVendorPaymentAllocations(ctx context.Context, vendorPaymen
 }
 
 const listVendorPayments = `-- name: ListVendorPayments :many
-SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
-       p.cash_account_id, p.document_date, p.currency_code,
-       COALESCE((SELECT sum(a.cash) FROM prc_vendor_payment_allocations a WHERE a.vendor_payment_id = p.id), 0)::numeric AS total_cash
-FROM prc_vendor_payments p
-JOIN prc_vendors v ON v.id = p.vendor_id
+SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, p.vendor_code, p.vendor_name,
+       p.cash_account_id, p.document_date, p.currency_code, p.total_cash
+FROM prc_vendor_payment_list p
 WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($2::uuid IS NULL OR p.vendor_id = $2::uuid)
   AND ($3::uuid IS NULL OR p.cash_account_id = $3::uuid)
   AND ($4::date IS NULL OR p.document_date >= $4::date)
   AND ($5::date IS NULL OR p.document_date <= $5::date)
-ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
-LIMIT $7::integer OFFSET $6::bigint
+  -- A searched word is part of one of the texts, or is the Total Tunai exactly.
+  AND ($6::text IS NULL
+       OR p.search_text ILIKE $6::text
+       OR p.total_cash = $7::numeric)
+  AND ($8::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $9::text = 'code' THEN p.code END,
+    CASE WHEN $9::text = '-code' THEN p.code END DESC,
+    CASE WHEN $9::text = 'vendor' THEN lower(p.vendor_name) END,
+    CASE WHEN $9::text = '-vendor' THEN lower(p.vendor_name) END DESC,
+    CASE WHEN $9::text = 'date' THEN p.document_date END,
+    CASE WHEN $9::text = 'total' THEN p.total_cash END,
+    CASE WHEN $9::text = '-total' THEN p.total_cash END DESC,
+    p.document_date DESC, p.created_at DESC, p.id DESC
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListVendorPaymentsParams struct {
@@ -384,6 +364,10 @@ type ListVendorPaymentsParams struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
 	PageOffset    int64
 	PageSize      int32
 }
@@ -402,6 +386,7 @@ type ListVendorPaymentsRow struct {
 	TotalCash     decimal.Decimal
 }
 
+// The filters are those of SummarizeVendorPayments: change both.
 func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPaymentsParams) ([]ListVendorPaymentsRow, error) {
 	rows, err := q.db.Query(ctx, listVendorPayments,
 		arg.Status,
@@ -409,6 +394,10 @@ func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPayments
 		arg.CashAccountID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -596,6 +585,65 @@ func (q *Queries) SubmitVendorPayment(ctx context.Context, arg SubmitVendorPayme
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeVendorPayments = `-- name: SummarizeVendorPayments :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(p.total_cash) FILTER (WHERE p.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM prc_vendor_payment_list p
+WHERE ($2::text IS NULL OR p.status = $2::text)
+  AND ($3::uuid IS NULL OR p.vendor_id = $3::uuid)
+  AND ($4::uuid IS NULL OR p.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR p.document_date >= $5::date)
+  AND ($6::date IS NULL OR p.document_date <= $6::date)
+  -- A searched word is part of one of the texts, or is the Total Tunai exactly.
+  AND ($7::text IS NULL
+       OR p.search_text ILIKE $7::text
+       OR p.total_cash = $8::numeric)
+`
+
+type SummarizeVendorPaymentsParams struct {
+	Queue         string
+	Status        *string
+	VendorID      *uuid.UUID
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeVendorPaymentsRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Tunai of the posted ones of the queue shown, on every page. The
+// filters are those of ListVendorPayments: change both.
+func (q *Queries) SummarizeVendorPayments(ctx context.Context, arg SummarizeVendorPaymentsParams) (SummarizeVendorPaymentsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeVendorPayments,
+		arg.Queue,
+		arg.Status,
+		arg.VendorID,
+		arg.CashAccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeVendorPaymentsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateVendorPayment = `-- name: UpdateVendorPayment :execrows

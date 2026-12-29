@@ -88,27 +88,49 @@ DELETE FROM prc_vendor_payments
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListVendorPayments :many
-SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, v.code AS vendor_code, v.name AS vendor_name,
-       p.cash_account_id, p.document_date, p.currency_code,
-       COALESCE((SELECT sum(a.cash) FROM prc_vendor_payment_allocations a WHERE a.vendor_payment_id = p.id), 0)::numeric AS total_cash
-FROM prc_vendor_payments p
-JOIN prc_vendors v ON v.id = p.vendor_id
+-- The filters are those of SummarizeVendorPayments: change both.
+SELECT p.id, p.draft_code, p.number, p.status, p.vendor_id, p.vendor_code, p.vendor_name,
+       p.cash_account_id, p.document_date, p.currency_code, p.total_cash
+FROM prc_vendor_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR p.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
-ORDER BY p.document_date DESC, p.created_at DESC, p.id DESC
+  -- A searched word is part of one of the texts, or is the Total Tunai exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR p.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR p.total_cash = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN p.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN p.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'vendor' THEN lower(p.vendor_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-vendor' THEN lower(p.vendor_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN p.document_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN p.total_cash END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN p.total_cash END DESC,
+    p.document_date DESC, p.created_at DESC, p.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountVendorPayments :one
-SELECT count(*)
-FROM prc_vendor_payments p
+-- name: SummarizeVendorPayments :one
+-- The documents in each queue, and the Tunai of the posted ones of the queue shown, on every page. The
+-- filters are those of ListVendorPayments: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE p.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(p.total_cash) FILTER (WHERE p.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM prc_vendor_payment_list p
 WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(vendor_id)::uuid IS NULL OR p.vendor_id = sqlc.narg(vendor_id)::uuid)
   AND (sqlc.narg(cash_account_id)::uuid IS NULL OR p.cash_account_id = sqlc.narg(cash_account_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR p.document_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR p.document_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the Total Tunai exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR p.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR p.total_cash = sqlc.narg(search_amount)::numeric);
 
 -- name: FreezeVendorPaymentBank :exec
 -- The Vendor's account is frozen on a DRAFT being submitted; the submit's status write follows in

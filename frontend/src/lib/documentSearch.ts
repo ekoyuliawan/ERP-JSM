@@ -37,11 +37,18 @@ export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Fil
 export const listQueues = ['', 'OPEN', 'OVERDUE', 'SUBMITTED', 'NO_TAX_INVOICE'] as const;
 export type ListQueueName = (typeof listQueues)[number];
 
+/** The queues of a list whose documents are not owed: none, or Menunggu Posting. */
+export const submittedQueues = ['', 'SUBMITTED'] as const;
+
 /**
  * The search of a list the server searches, sorts and queues, for its `documentSearchSchema`:
- * `sortKeys` are what it can be sorted by, each either way, and empty is its own order.
+ * `sortKeys` are what it can be sorted by, each either way, and empty is its own order. `queues`
+ * are those it has.
  */
-export function listOrderFilters(sortKeys: readonly string[]) {
+export function listOrderFilters(
+  sortKeys: readonly string[],
+  queues: readonly [ListQueueName, ...ListQueueName[]] = listQueues,
+) {
   return {
     // The router reads a hand-typed number or true back as what it looks like.
     search: z.union([z.string(), z.number(), z.boolean()]).transform(String).default('').catch(''),
@@ -50,7 +57,7 @@ export function listOrderFilters(sortKeys: readonly string[]) {
       .refine((sort) => sort === '' || sortKeys.some((key) => sort === key || sort === `-${key}`))
       .default('')
       .catch(''),
-    queue: z.enum(listQueues).default('').catch(''),
+    queue: z.enum(queues).default('').catch(''),
   };
 }
 

@@ -86,7 +86,8 @@ export function dateColumn<Row>(
     key,
     title,
     // As wide as its heading needs, such as "Tanggal pembukuan".
-    width: title.length > 14 ? 'longDate' : 'date',
+    width:
+      title.length <= 14 ? 'date' : options.sortKey === undefined ? 'longDate' : 'sortedLongDate',
     ...options,
     render: (row) => {
       const date = of(row);

@@ -54,17 +54,28 @@ export function billList({
     idPrefix,
     fetchList,
     columns: [
-      refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, { always: true }),
+      refColumn('vendor', text.vendorLabel, ({ vendor }) => vendor, {
+        always: true,
+        sortKey: 'vendor',
+      }),
       nameColumn('bill-number', text.billNumberLabel, (bill) => bill.vendor_bill_number, {
         width: 'reference',
         yields: 2,
       }),
-      dateColumn('posting-date', text.postingDateLabel, (bill) => bill.posting_date, { yields: 3 }),
-      dateColumn('due-date', text.dueDateLabel, (bill) => bill.due_date),
+      dateColumn('posting-date', text.postingDateLabel, (bill) => bill.posting_date, {
+        yields: 3,
+        sortKey: 'date',
+        sortsDownFirst: true,
+      }),
+      dateColumn('due-date', text.dueDateLabel, (bill) => bill.due_date, { sortKey: 'due_date' }),
     ],
     amounts: [
       taxInvoiceColumn(text),
-      amountColumn('total', text.totalLabel, (bill) => bill.total),
+      amountColumn('total', text.totalLabel, (bill) => bill.total, {
+        always: true,
+        sortKey: 'total',
+        sortsDownFirst: true,
+      }),
       outstandingColumn,
     ],
     dateRanges: [
@@ -84,5 +95,6 @@ export function billList({
     useRefFilters: useVendorFilter,
     settles: true,
     awaitsTaxInvoice: true,
+    worklist: { posted: text.posted },
   };
 }

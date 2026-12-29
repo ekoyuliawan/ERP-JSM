@@ -2787,6 +2787,9 @@ paths:
           in: query
           schema:
             type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Tagihan Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -3208,6 +3211,9 @@ paths:
           in: query
           schema:
             type: boolean
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Uang Muka Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -3880,6 +3886,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Saldo Awal Utang beserta jumlah seluruh yang cocok dengan filter
@@ -4610,6 +4619,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Pembayaran Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -8035,9 +8047,11 @@ components:
       name: search
       in: query
       description: >-
-        Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya
-        memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama
-        ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan
+        Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan
+        Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_`
+        huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau
+        "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya.
+        Selama mencari, rentang tanggal diabaikan
       schema:
         type: string
         maxLength: 100
@@ -8045,9 +8059,9 @@ components:
       name: sort
       in: query
       description: >-
-        Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun.
-        Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir.
-        Nilai lain ditolak (422)
+        Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom
+        daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen
+        tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
       schema:
         type: string
     DocumentQueueFilter:
@@ -10964,11 +10978,16 @@ components:
           description: Status pelunasan; hanya ada pada dokumen POSTED
           allOf:
             - $ref: "#/components/schemas/SettlementStatus"
+        days_overdue:
+          description: Hari lewat jatuh tempo; hanya ada bila masih bersisa dan sudah lewat
+          type: integer
     APBillPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -11279,8 +11298,10 @@ components:
     VendorPaymentPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -12547,8 +12568,10 @@ components:
     OpeningPayablePage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -12599,7 +12622,7 @@ components:
       description: >-
         Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE`
         yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE`
-        Tanpa Faktur Pajak
+        Tanpa Faktur Pajak. Pembayaran Vendor dan Saldo Awal Utang hanya punya `SUBMITTED`; yang lain ditolak (422)
       type: string
       enum: [OPEN, OVERDUE, SUBMITTED, NO_TAX_INVOICE]
       x-enum-varnames: [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
