@@ -315,15 +315,21 @@ WHERE ($1::text IS NULL OR o.status = $1::text)
   AND ($4::text IS NULL
        OR o.search_text ILIKE $4::text
        OR o.total = $5::numeric)
-  AND ($6::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($6::uuid IS NULL AND NOT $7::boolean)
+       OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
+                  AND ($6::uuid IS NULL OR own.created_by_user_id = $6::uuid)
+                  AND (NOT $7::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($8::text <> 'SUBMITTED' OR o.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $7::text = 'code' THEN o.code END,
-    CASE WHEN $7::text = '-code' THEN o.code END DESC,
-    CASE WHEN $7::text = 'date' THEN o.document_date END,
-    CASE WHEN $7::text = 'total' THEN o.total END,
-    CASE WHEN $7::text = '-total' THEN o.total END DESC,
+    CASE WHEN $9::text = 'code' THEN o.code END,
+    CASE WHEN $9::text = '-code' THEN o.code END DESC,
+    CASE WHEN $9::text = 'date' THEN o.document_date END,
+    CASE WHEN $9::text = 'total' THEN o.total END,
+    CASE WHEN $9::text = '-total' THEN o.total END DESC,
     o.document_date DESC, o.created_at DESC, o.id DESC
-LIMIT $9::integer OFFSET $8::bigint
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListOpeningPayablesParams struct {
@@ -332,6 +338,8 @@ type ListOpeningPayablesParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -358,6 +366,8 @@ func (q *Queries) ListOpeningPayables(ctx context.Context, arg ListOpeningPayabl
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -706,6 +716,12 @@ WHERE ($2::text IS NULL OR o.status = $2::text)
   AND ($5::text IS NULL
        OR o.search_text ILIKE $5::text
        OR o.total = $6::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($7::uuid IS NULL AND NOT $8::boolean)
+       OR EXISTS (SELECT 1 FROM prc_opening_payables own WHERE own.id = o.id
+                  AND ($7::uuid IS NULL OR own.created_by_user_id = $7::uuid)
+                  AND (NOT $8::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeOpeningPayablesParams struct {
@@ -715,6 +731,8 @@ type SummarizeOpeningPayablesParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeOpeningPayablesRow struct {
@@ -734,6 +752,8 @@ func (q *Queries) SummarizeOpeningPayables(ctx context.Context, arg SummarizeOpe
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeOpeningPayablesRow
 	err := row.Scan(

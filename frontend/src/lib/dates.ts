@@ -33,6 +33,11 @@ export function formatDate(date: string): string {
   return dateFormat.format(Date.UTC(year, month - 1, day));
 }
 
+/** "17 Apr", for an API date whose year the reader knows, such as one a few days from now. */
+export function formatDayMonth(date: string): string {
+  return formatDate(date).slice(0, -5);
+}
+
 /** "1 Feb – 30 Apr 2026": the year once when both ends share it. Either end may be open. */
 export function formatDateRange(from: string, to: string): string {
   const text = messages.documentList;

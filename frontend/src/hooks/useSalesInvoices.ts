@@ -42,6 +42,22 @@ export async function countSalesInvoicesWithoutTaxInvoice(): Promise<number> {
   return page.total;
 }
 
+/** The invoices longest past their due date, and how many there are past it in all (#538). */
+export function useOverdueSalesInvoices(shown: number) {
+  return useQuery({
+    // Under the lists, so a Posting, a payment or a Void reloads it.
+    queryKey: keys.list(`overdue-first-${String(shown)}`),
+    queryFn: async (): Promise<SalesInvoicePage> =>
+      unwrap(
+        await api.GET('/api/v1/sales-invoices', {
+          params: { query: { queue: 'OVERDUE', sort: 'due_date', page_size: shown } },
+        }),
+        'daftar Faktur Penjualan',
+      ),
+    retry: false,
+  });
+}
+
 async function fetchFilterOptions(): Promise<SalesInvoiceFilterOptions> {
   return unwrap(
     await api.GET('/api/v1/sales-invoices/filter-options'),

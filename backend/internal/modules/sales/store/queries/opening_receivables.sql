@@ -75,6 +75,12 @@ WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR o.search_text ILIKE sqlc.narg(search_pattern)::text
        OR o.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN o.status = 'POSTED' AND o.outstanding > 0
           WHEN 'OVERDUE' THEN o.status = 'POSTED' AND o.oldest_due < sqlc.arg(today)::date
@@ -118,7 +124,13 @@ WHERE (sqlc.narg(status)::text IS NULL OR o.status = sqlc.narg(status)::text)
   -- A searched word is part of one of the texts, or is the Total exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR o.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR o.total = sqlc.narg(search_amount)::numeric);
+       OR o.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM sls_opening_receivables own WHERE own.id = o.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: LockOpeningCustomersShared :many
 -- The Customers an Opening Receivable names, in id order, held until the submit ends so none is

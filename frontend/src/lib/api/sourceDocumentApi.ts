@@ -90,6 +90,8 @@ export interface SourceDocumentApi<Document> {
   remove(current: DocumentVersion): Promise<void>;
   /** How many documents are Diajukan, waiting to be posted. */
   countSubmitted(): Promise<number>;
+  /** How many Draf the signed-in User made; with `returned`, only those sent back to Draf. */
+  countOwn(returned: boolean): Promise<number>;
   /** The Journal Entry Posting the Diajukan document id would write. */
   journalPreview(id: string): Promise<JournalPreview>;
   /** Every Diajukan document, by its date and then its code: the order they are checked in. */
@@ -151,6 +153,20 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         await cycleClient.GET(base, { params: { query: { status: 'SUBMITTED', page_size: 1 } } }),
         `daftar ${subject}`,
       ) as { total: number };
+      return page.total;
+    },
+    async countOwn(returned: boolean): Promise<number> {
+      const query = {
+        mine: true,
+        page_size: 1,
+        ...(returned ? { returned } : { status: 'DRAFT' }),
+      };
+      const page = unwrap(
+        await cycleClient.GET(base, { params: { query } }),
+        `daftar ${subject}`,
+      ) as {
+        total: number;
+      };
       return page.total;
     },
     async journalPreview(id: string): Promise<JournalPreview> {

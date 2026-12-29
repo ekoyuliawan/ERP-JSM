@@ -21,7 +21,7 @@ func (s *Server) ListCashTransfers(ctx context.Context, r gen.ListCashTransfersR
 	if err != nil {
 		return gen.ListCashTransfers200JSONResponse{}, err
 	}
-	filter := cashTransferFilter(r.Params)
+	filter := cashTransferFilter(ctx, r.Params)
 	page, err := s.finance.CashTransfers().List(ctx, filter, window)
 	if err != nil {
 		return gen.ListCashTransfers200JSONResponse{}, err
@@ -198,8 +198,9 @@ func toCashTransferSummary(d finance.CashTransferSummary) gen.CashTransferSummar
 }
 
 // cashTransferFilter is what the list and its export keep.
-func cashTransferFilter(p gen.ListCashTransfersParams) finance.CashTransferFilter {
+func cashTransferFilter(ctx context.Context, p gen.ListCashTransfersParams) finance.CashTransferFilter {
 	return finance.CashTransferFilter{
+		Own:    ownFilterOf(ctx, p.Mine, p.Returned),
 		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId,
 		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
 		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),

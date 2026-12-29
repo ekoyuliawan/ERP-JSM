@@ -292,6 +292,7 @@ type listNarrowing struct {
 	status             *gen.DocumentStatus
 	settlement         *gen.SettlementStatus
 	taxInvoiceRecorded *bool
+	mine, returned     *bool
 }
 
 var documentStatusLabels = map[finance.DocumentStatus]string{
@@ -338,6 +339,12 @@ func (n listNarrowing) lines() (period string, filters []string) {
 			word = "sudah dicatat"
 		}
 		filters = append(filters, "Faktur Pajak: "+word)
+	}
+	if n.mine != nil && *n.mine {
+		filters = append(filters, "Dibuat oleh: saya")
+	}
+	if n.returned != nil && *n.returned {
+		filters = append(filters, "Hanya Draf yang dikembalikan")
 	}
 	return period, filters
 }

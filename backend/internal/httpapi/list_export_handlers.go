@@ -79,7 +79,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	type row = finance.ManualJournalSummary
 	debit := func(j row) decimal.Decimal { return j.TotalDebit }
@@ -98,7 +98,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 		id:     func(j row) uuid.UUID { return j.ID },
 		voided: func(j row) bool { return j.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.finance.ManualJournals(ctx, manualJournalFilter(params), window)
+			page, err := s.finance.ManualJournals(ctx, manualJournalFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -114,7 +114,7 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 	period, filters := listNarrowing{
 		dateLabel: dateLabel, from: params.InvoiceDateFrom, to: params.InvoiceDateTo,
 		dueFrom: params.DueDateFrom, dueTo: params.DueDateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 		settlement: params.SettlementStatus, taxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}.lines()
 	customer, err := s.customerLine(ctx, params.CustomerId)
@@ -143,7 +143,7 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 		id:     func(i row) uuid.UUID { return i.ID },
 		voided: func(i row) bool { return i.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := docs.List(ctx, salesInvoiceFilter(params), window)
+			page, err := docs.List(ctx, salesInvoiceFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -179,7 +179,7 @@ func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal pembukuan", from: params.PostingDateFrom, to: params.PostingDateTo,
 		dueFrom: params.DueDateFrom, dueTo: params.DueDateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 		settlement: params.SettlementStatus, taxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}.lines()
 	vendorFilter, err := s.vendorLine(ctx, params.VendorId)
@@ -209,7 +209,7 @@ func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments
 		id:     func(b row) uuid.UUID { return b.ID },
 		voided: func(b row) bool { return b.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := docs.List(ctx, apBillFilter(params), window)
+			page, err := docs.List(ctx, apBillFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -270,7 +270,7 @@ func (s *Server) cashAccountLine(ctx context.Context, label string, id *uuid.UUI
 func (s *Server) exportCashMovements(ctx context.Context, kind cashMovementKindAPI, params cashMovementListParams, ids *gen.ExportIds, title, noun, counterparty string) (xlsxResponse, error) {
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	account, err := s.cashAccountLine(ctx, "Rekening Kas/Bank", params.CashAccountId)
 	if err != nil {
@@ -292,7 +292,7 @@ func (s *Server) exportCashMovements(ctx context.Context, kind cashMovementKindA
 		id:     func(m row) uuid.UUID { return m.ID },
 		voided: func(m row) bool { return m.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := kind.book.List(ctx, cashMovementFilter(params), window)
+			page, err := kind.book.List(ctx, cashMovementFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -329,7 +329,7 @@ func (s *Server) ExportCashTransfers(ctx context.Context, request gen.ExportCash
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	account, err := s.cashAccountLine(ctx, "Rekening asal atau tujuan", params.CashAccountId)
 	if err != nil {
@@ -351,7 +351,7 @@ func (s *Server) ExportCashTransfers(ctx context.Context, request gen.ExportCash
 		id:     func(t row) uuid.UUID { return t.ID },
 		voided: func(t row) bool { return t.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.finance.CashTransfers().List(ctx, cashTransferFilter(params), window)
+			page, err := s.finance.CashTransfers().List(ctx, cashTransferFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -368,7 +368,7 @@ func (s *Server) ExportCustomerPayments(ctx context.Context, request gen.ExportC
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal penerimaan", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	customer, err := s.customerLine(ctx, params.CustomerId)
 	if err != nil {
@@ -395,7 +395,7 @@ func (s *Server) ExportCustomerPayments(ctx context.Context, request gen.ExportC
 		id:     func(p row) uuid.UUID { return p.ID },
 		voided: func(p row) bool { return p.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CustomerPayments(ctx, customerPaymentFilter(params), window)
+			page, err := s.sales.CustomerPayments(ctx, customerPaymentFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -415,7 +415,7 @@ func (s *Server) ExportCustomerRefunds(ctx context.Context, request gen.ExportCu
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal pengembalian", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	customer, err := s.customerLine(ctx, params.CustomerId)
 	if err != nil {
@@ -441,7 +441,7 @@ func (s *Server) ExportCustomerRefunds(ctx context.Context, request gen.ExportCu
 		id:     func(r row) uuid.UUID { return r.ID },
 		voided: func(r row) bool { return r.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CustomerRefunds(ctx, customerRefundFilter(params), window)
+			page, err := s.sales.CustomerRefunds(ctx, customerRefundFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -458,7 +458,7 @@ func (s *Server) ExportCreditNotes(ctx context.Context, request gen.ExportCredit
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal Nota Kredit", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	customer, err := s.customerLine(ctx, params.CustomerId)
 	if err != nil {
@@ -480,7 +480,7 @@ func (s *Server) ExportCreditNotes(ctx context.Context, request gen.ExportCredit
 		id:     func(n row) uuid.UUID { return n.ID },
 		voided: func(n row) bool { return n.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.CreditNotes(ctx, creditNoteFilter(params), window)
+			page, err := s.sales.CreditNotes(ctx, creditNoteFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -497,7 +497,7 @@ func (s *Server) ExportOpeningPayables(ctx context.Context, request gen.ExportOp
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal saldo awal", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	type row = procurement.OpeningPayableSummary
 	total := func(d row) decimal.Decimal { return d.Total }
@@ -514,7 +514,7 @@ func (s *Server) ExportOpeningPayables(ctx context.Context, request gen.ExportOp
 		id:     func(d row) uuid.UUID { return d.ID },
 		voided: func(d row) bool { return d.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(params), window)
+			page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -531,7 +531,7 @@ func (s *Server) ExportOpeningReceivables(ctx context.Context, request gen.Expor
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal saldo awal", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	type row = sales.OpeningReceivableSummary
 	total := func(d row) decimal.Decimal { return d.Total }
@@ -551,7 +551,7 @@ func (s *Server) ExportOpeningReceivables(ctx context.Context, request gen.Expor
 		id:     func(d row) uuid.UUID { return d.ID },
 		voided: func(d row) bool { return d.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.sales.OpeningReceivables(ctx, openingReceivableFilter(params), window)
+			page, err := s.sales.OpeningReceivables(ctx, openingReceivableFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})
@@ -571,7 +571,7 @@ func (s *Server) ExportVendorPayments(ctx context.Context, request gen.ExportVen
 	}
 	period, filters := listNarrowing{
 		dateLabel: "Tanggal pembayaran", from: params.DateFrom, to: params.DateTo,
-		search: params.Search, queue: params.Queue, status: params.Status,
+		search: params.Search, queue: params.Queue, status: params.Status, mine: params.Mine, returned: params.Returned,
 	}.lines()
 	vendor, err := s.vendorLine(ctx, params.VendorId)
 	if err != nil {
@@ -597,7 +597,7 @@ func (s *Server) ExportVendorPayments(ctx context.Context, request gen.ExportVen
 		id:     func(p row) uuid.UUID { return p.ID },
 		voided: func(p row) bool { return p.Status == finance.DocumentVoided },
 		read: func(window core.Page) ([]row, int64, finance.ListSummary, error) {
-			page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(params), window)
+			page, err := s.procurement.VendorPayments(ctx, vendorPaymentFilter(ctx, params), window)
 			return page.Items, page.Total, page.Summary, err
 		},
 	})

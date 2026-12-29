@@ -126,6 +126,12 @@ WHERE i.kind = @kind
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR i.search_text ILIKE sqlc.narg(search_pattern)::text
        OR i.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND CASE sqlc.arg(queue)::text
           WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
           WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < sqlc.arg(today)::date
@@ -189,7 +195,13 @@ WHERE i.kind = @kind
   -- A searched word is part of one of the texts, or is the Total exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR i.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR i.total = sqlc.narg(search_amount)::numeric);
+       OR i.total = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM sls_sales_invoices own WHERE own.id = i.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: CopyRevenueAccountsToInvoiceLines :exec
 -- Every line takes its Item's Revenue Account again, as on every save of a draft.

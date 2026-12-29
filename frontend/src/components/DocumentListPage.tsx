@@ -22,6 +22,7 @@ import {
   documentPageSize,
   documentStatusFilters,
   filterChange,
+  flagOff,
   listQueueChange,
   pageChange,
   queuedSearch,
@@ -370,6 +371,30 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   // Only a list with rows has a foot, whose currency the sums are in.
   const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
   const activeFilters: ActiveFilter[] = [
+    ...(search.mine === true
+      ? [
+          {
+            key: 'mine',
+            label: listText.madeByLabel,
+            value: listText.madeByMe,
+            onRemove: () => {
+              onSearch(flagOff<Search>('mine'));
+            },
+          },
+        ]
+      : []),
+    ...(search.returned === true
+      ? [
+          {
+            key: 'returned',
+            label: listText.returnedLabel,
+            value: listText.returnedOnly,
+            onRemove: () => {
+              onSearch(flagOff<Search>('returned'));
+            },
+          },
+        ]
+      : []),
     ...refFilters.flatMap((ref) => {
       const id = valueOf(ref.field);
       return id === ''

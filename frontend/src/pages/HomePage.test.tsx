@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http as anyRequest } from 'msw';
 import { describe, expect, it } from 'vitest';
 
-import type { CashAccount } from '../lib/api/client';
+import type { CashAccount, SalesInvoiceSummary } from '../lib/api/client';
+import { addDays, formatDate, formatDayMonth, today } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting } from '../test/cycle';
 import { cashReceipt } from '../test/documents';
-import { account, idr, noListSummary } from '../test/fixtures';
+import { account, idr, noListSummary, sinar, sumber } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import type { Me, Permission } from '../lib/api/client';
@@ -43,18 +44,50 @@ function serveCash(items: CashAccount[]) {
   );
 }
 
-/** Every list of documents answers with nothing waiting. */
-const noDocuments = serveWaiting({});
-
 /**
- * The number of documents each list holds that wait, by its path; none for the rest. A count asks for
- * one row, so a new kind of document is answered without being named here.
+ * How many documents a list holds for what a count asks of it, by its path: a count asks for one
+ * row, so a new kind of document is answered without being named here.
  */
-function serveWaiting(totals: Record<string, number>) {
+function serveCounts(count: (path: string, query: URLSearchParams) => number) {
   return anyRequest.get('*/api/v1/:list', ({ request }) => {
     const { pathname, searchParams } = new URL(request.url);
     return searchParams.get('page_size') === '1'
-      ? HttpResponse.json({ items: [], total: totals[pathname] ?? 0, currency: idr })
+      ? HttpResponse.json({ items: [], total: count(pathname, searchParams), currency: idr })
+      : undefined;
+  });
+}
+
+/** The number each list holds that waits for Posting, by its path; no Draf of the User's own. */
+const serveWaiting = (totals: Record<string, number>) =>
+  serveCounts((path, query) => (query.get('status') === 'SUBMITTED' ? (totals[path] ?? 0) : 0));
+
+/** Every list of documents answers with nothing waiting. */
+const noDocuments = serveWaiting({});
+
+function overdueInvoice(number: string, days: number, outstanding: string): SalesInvoiceSummary {
+  return {
+    id: `0190f1d2-0000-7000-8000-0000000${number.slice(-4).padStart(5, '0')}`,
+    draft_code: 'DRAFT-0001',
+    number,
+    status: 'POSTED',
+    customer: sinar,
+    invoice_date: '2026-01-01',
+    due_date: addDays(today(), -days),
+    currency: idr,
+    total: outstanding,
+    outstanding,
+    days_overdue: days,
+    awaiting_tax_invoice: false,
+    returned: false,
+  };
+}
+
+/** The list of the overdue, as Beranda asks for it: `total` of them, the first of which are shown. */
+function serveOverdue(items: SalesInvoiceSummary[] = [], total = items.length) {
+  return anyRequest.get('*/api/v1/sales-invoices', ({ request }) => {
+    const { searchParams } = new URL(request.url);
+    return searchParams.get('queue') === 'OVERDUE' && searchParams.get('page_size') === '5'
+      ? HttpResponse.json({ items, total, summary: noListSummary })
       : undefined;
   });
 }
@@ -64,7 +97,31 @@ async function section(name: string) {
 }
 
 describe('Beranda: Posisi kas', () => {
-  it('menjumlahkan saldo tiap rekening, dan menandai rekening nonaktif yang masih bersaldo', async () => {
+  it('menggabung rekening yang tidak muat menjadi Lainnya, yang aktif dan terbesar lebih dulu', async () => {
+    server.use(
+      signedInAs(holding('cash_account.read')),
+      serveCash([
+        cashAccount({ code: '01', name: 'Kecil', balance: '100' }),
+        cashAccount({ code: '02', name: 'Lama', balance: '900', is_active: false }),
+        cashAccount({ code: '03', name: 'Besar', balance: '5000' }),
+        cashAccount({ code: '04', name: 'Sedang', balance: '700' }),
+        cashAccount({ code: '05', name: 'Mini', balance: '50' }),
+      ]),
+    );
+
+    renderApp('/');
+
+    const cash = await section(text.cash);
+    expect(await within(cash).findByRole('link', { name: '6.750,00' })).toBeInTheDocument();
+    expect(
+      within(cash)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['Besar5.000,00', 'Sedang700,00', 'Kecil100,00', `${text.otherAccounts(2)}950,00`]);
+    expect(within(cash).getByText(text.cashAsOf(formatDate(today()), 'IDR'))).toBeInTheDocument();
+  });
+
+  it('menjumlahkan saldo tiap rekening, dan menggabung yang nonaktif tetapi masih bersaldo', async () => {
     server.use(
       signedInAs(holding('cash_account.read')),
       serveCash([
@@ -86,7 +143,7 @@ describe('Beranda: Posisi kas', () => {
     expect(rows.map((row) => row.textContent)).toEqual([
       'BCA Operasional98.071.750,50',
       'Kas Kecil1.500.000,25',
-      `Mandiri Lama ${text.inactive}250.000,00`,
+      `${text.otherInactiveAccounts(1)}250.000,00`,
     ]);
   });
 
@@ -150,59 +207,22 @@ function servePayables(totals = agingAmounts('0', ['0', '0', '0', '0'], '0')) {
   );
 }
 
-describe('Beranda: Umur Utang', () => {
-  it('menyebut utang per kelompok umur dan membuka laporannya', async () => {
-    server.use(
-      signedInAs(holding('vendor_payment.read')),
-      servePayables(agingAmounts('1000000', ['500000', '250000', '0', '125000.5'], '1875000.5')),
-      noDocuments,
+/** Each row of the table of ages as its header and the figures of its cells. */
+function agingRows(part: HTMLElement) {
+  return within(part)
+    .getAllByRole('row')
+    .slice(1)
+    .map((row) =>
+      within(row)
+        .queryAllByRole('cell')
+        .concat(within(row).queryAllByRole('rowheader'))
+        .map((cell) => cell.textContent)
+        .filter((said) => said !== ''),
     );
+}
 
-    renderApp('/');
-
-    const aging = await section(text.payables);
-    const link = await within(aging).findByRole('link', { name: '1.875.000,50' });
-    expect(link).toHaveAttribute('href', '/purchasing/payables-aging');
-    const aged = messages.payablesAging;
-    expect(
-      within(aging)
-        .getAllByRole('row')
-        .map((row) => row.textContent),
-    ).toEqual([
-      `${aged.current}1.000.000,00`,
-      `${text.overdue}875.000,50`,
-      `${aged.days1To30}500.000,00`,
-      `${aged.days31To60}250.000,00`,
-      `${aged.days61To90}0,00`,
-      `${aged.over90}125.000,50`,
-    ]);
-    for (const amount of within(aging).getAllByRole('link')) {
-      expect(amount).toHaveAttribute('href', '/purchasing/payables-aging');
-    }
-    expect(screen.queryByRole('region', { name: text.aging })).not.toBeInTheDocument();
-  });
-
-  it('terbuka bagi pembaca laporan keuangan di samping Umur Piutang, dan menyebut bila tidak ada utang', async () => {
-    server.use(signedInAs(holding('financial_report.read')), serveAging(), servePayables());
-
-    renderApp('/');
-
-    const payables = await section(text.payables);
-    expect(await within(payables).findByText(text.noPayables)).toBeInTheDocument();
-    // Each way to a report names its own, told apart in a list of links.
-    for (const [part, title, href] of [
-      [payables, text.payables, '/purchasing/payables-aging'],
-      [await section(text.aging), text.aging, '/sales/receivables-aging'],
-    ] as const) {
-      expect(
-        within(part).getByRole('link', { name: `${text.openAging} ${title}` }),
-      ).toHaveAttribute('href', href);
-    }
-  });
-});
-
-describe('Beranda: Umur Piutang', () => {
-  it('menyebut piutang per kelompok umur, yang lewat jatuh tempo di bawah judulnya sendiri', async () => {
+describe('Beranda: Umur Piutang dan Utang', () => {
+  it('menyebut keduanya per kelompok umur di satu tabel, dan setiap angka membuka laporannya', async () => {
     server.use(
       signedInAs(holding('financial_report.read')),
       serveAging(
@@ -210,42 +230,59 @@ describe('Beranda: Umur Piutang', () => {
         '75000',
         '1800000.5',
       ),
-      servePayables(),
+      servePayables(agingAmounts('3000', ['1000', '0', '0', '0'], '4000')),
     );
 
     renderApp('/');
 
-    const aging = await section(text.aging);
-    const link = await within(aging).findByRole('link', { name: '1.800.000,50' });
-    expect(link).toHaveAttribute('href', '/sales/receivables-aging');
+    const aging = await section(text.agingBoth);
     const aged = messages.receivablesAging;
-    expect(
-      within(aging)
-        .getAllByRole('row')
-        .map((row) => row.textContent),
-    ).toEqual([
-      `${aged.current}1.000.000,00`,
-      `${text.overdue}875.000,50`,
-      `${aged.days1To30}500.000,00`,
-      `${aged.days31To60}250.000,00`,
-      `${aged.days61To90}0,00`,
-      `${aged.over90}125.000,50`,
-      // Negative in parentheses, as the report it opens writes it.
-      `${aged.creditLabel}(75.000,00)`,
+    expect(await within(aging).findByText(text.agingNote)).toBeInTheDocument();
+    await within(aging).findByRole('link', { name: '1.800.000,50' });
+    expect(agingRows(aging)).toEqual([
+      ['1.000.000,00', '3.000,00', aged.current],
+      ['500.000,00', '1.000,00', aged.days1To30],
+      ['250.000,00', '0,00', aged.days31To60],
+      ['0,00', '0,00', aged.days61To90],
+      ['125.000,50', '0,00', aged.over90],
+      // Negative in parentheses, as the report it opens writes it; Utang has no such line.
+      ['(75.000,00)', text.notApplicable, aged.creditLabel],
+      ['1.800.000,50', '4.000,00', text.agingTotal],
     ]);
-    for (const amount of within(aging).getAllByRole('link')) {
-      expect(amount).toHaveAttribute('href', '/sales/receivables-aging');
+    for (const [amount, href] of [
+      ['1.800.000,50', '/sales/receivables-aging'],
+      ['4.000,00', '/purchasing/payables-aging'],
+    ] as const) {
+      expect(within(aging).getByRole('link', { name: amount })).toHaveAttribute('href', href);
+    }
+    for (const [name, href] of [
+      [text.aging, '/sales/receivables-aging'],
+      [text.payables, '/purchasing/payables-aging'],
+    ] as const) {
+      expect(
+        within(aging).getByRole('link', { name: `${text.openAging} ${name}` }),
+      ).toHaveAttribute('href', href);
     }
   });
 
-  it('terbuka juga bagi pembaca Penerimaan Pelanggan, dan menyebut bila tidak ada piutang', async () => {
+  it('hanya memuat sisi yang boleh dibaca, dan menyebut bila sisi itu kosong', async () => {
+    server.use(signedInAs(holding('vendor_payment.read')), servePayables(), noDocuments);
+
+    renderApp('/');
+
+    const aging = await section(text.payables);
+    expect(await within(aging).findByText(text.noPayables)).toBeInTheDocument();
+    expect(within(aging).queryByText(text.receivableColumn)).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: text.agingBoth })).not.toBeInTheDocument();
+  });
+
+  it('terbuka bagi pembaca Penerimaan Pelanggan dengan piutangnya saja', async () => {
     server.use(signedInAs(holding('customer_payment.read')), serveAging(), noDocuments);
 
     renderApp('/');
 
     const aging = await section(text.aging);
     expect(await within(aging).findByText(text.noReceivables)).toBeInTheDocument();
-    expect(within(aging).queryByRole('row')).not.toBeInTheDocument();
   });
 });
 
@@ -268,36 +305,108 @@ function serveCertificates(count: number) {
   );
 }
 
-describe('Beranda: Perlu ditindaklanjuti', () => {
-  it('menghitung dokumen yang menunggu Posting per jenis dan membuka daftarnya yang disaring', async () => {
+describe('Beranda: Menunggu Anda', () => {
+  it('menghitung dokumen yang boleh diposting User per jenis dan membuka daftarnya yang disaring', async () => {
     server.use(
-      signedInAs(holding('sales_invoice.read', 'cash_receipt.read', 'manual_journal.read')),
-      serveWaiting({ '/api/v1/sales-invoices': 2, '/api/v1/manual-journals': 1284 }),
+      signedInAs(
+        holding(
+          'sales_invoice.read',
+          'sales_invoice.post',
+          'cash_receipt.read',
+          'cash_receipt.post',
+          'manual_journal.read',
+          'manual_journal.post',
+          // Read, not posted: not this User's work.
+          'cash_transfer.read',
+        ),
+      ),
+      serveWaiting({
+        '/api/v1/sales-invoices': 2,
+        '/api/v1/manual-journals': 1284,
+        '/api/v1/cash-transfers': 9,
+      }),
+      serveOverdue(),
     );
 
     renderApp('/');
 
     const todo = await section(text.todo);
     const posting = await within(todo).findByRole('list', { name: text.awaitingPost });
-    const invoices = await within(posting).findByRole('link', { name: /2.*Faktur Penjualan/ });
+    const invoices = await within(posting).findByRole('link', { name: /Faktur Penjualan.*2/ });
     expect(invoices).toHaveAttribute('href', '/sales/invoices?status=SUBMITTED');
-    expect(within(posting).getByRole('link', { name: /1[.]284.*Jurnal Umum/ })).toHaveAttribute(
+    expect(within(posting).getByRole('link', { name: /Jurnal Umum.*1[.]284/ })).toHaveAttribute(
       'href',
       '/finance/manual-journals?status=SUBMITTED',
     );
-    // Nothing waits there, so it is not written.
+    // Nothing waits there, or it is not theirs to post, so it is not written.
     expect(within(todo).queryByText('Kas Masuk')).not.toBeInTheDocument();
+    expect(within(todo).queryByText('Transfer Kas/Bank')).not.toBeInTheDocument();
+  });
+
+  it('menghitung Draf milik sendiri dan yang dikembalikan, dan membuka daftar yang disaring sama', async () => {
+    server.use(
+      signedInAs(holding('cash_receipt.read', 'cash_receipt.create')),
+      serveCounts((_, query) => {
+        expect(query.get('mine')).toBe('true');
+        return query.get('returned') === 'true' ? 1 : query.get('status') === 'DRAFT' ? 2 : 0;
+      }),
+    );
+
+    renderApp('/');
+
+    const todo = await section(text.todo);
+    const mine = await within(todo).findByRole('list', { name: text.working });
+    const returned = await within(mine).findByRole('link', {
+      name: new RegExp(`${text.returned}.*1`),
+    });
+    expect(returned).toHaveAttribute('href', '/cash-bank/receipts?mine=true&returned=true');
+    expect(
+      within(mine).getByRole('link', { name: new RegExp(`${text.myDrafts}.*2`) }),
+    ).toHaveAttribute('href', '/cash-bank/receipts?status=DRAFT&mine=true');
+  });
+
+  it('menawarkan pilihan jenis bila satu baris menghitung beberapa jenis dokumen', async () => {
+    server.use(
+      signedInAs(
+        holding(
+          'cash_receipt.read',
+          'cash_receipt.create',
+          'cash_transfer.read',
+          'cash_transfer.create',
+        ),
+      ),
+      serveCounts((path, query) =>
+        query.get('status') === 'DRAFT' ? (path.endsWith('receipts') ? 2 : 3) : 0,
+      ),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/');
+
+    const todo = await section(text.todo);
+    await user.click(
+      await within(todo).findByRole('button', { name: new RegExp(`${text.myDrafts}.*5`) }),
+    );
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      text.documentCount('Kas Masuk', 2),
+      text.documentCount('Transfer Kas/Bank', 3),
+    ]);
+    await user.click(
+      screen.getByRole('link', { name: text.documentCount('Transfer Kas/Bank', 3) }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/cash-bank/transfers?status=DRAFT&mine=true');
+    });
   });
 
   it('menghitung Faktur Penjualan tanpa Faktur Pajak dan Bukti Potong belum diterima', async () => {
     const asked: URLSearchParams[] = [];
     server.use(
       signedInAs(holding('sales_invoice.read', 'withholding_certificate.read')),
-      http.get('/api/v1/sales-invoices', ({ request, response }) => {
-        const query = new URL(request.url).searchParams;
+      serveOverdue(),
+      serveCounts((_, query) => {
         asked.push(query);
-        const missing = query.get('tax_invoice_recorded') === 'false';
-        return response(200).json({ items: [], total: missing ? 4 : 0, summary: noListSummary });
+        return query.get('tax_invoice_recorded') === 'false' ? 4 : 0;
       }),
       serveCertificates(3),
     );
@@ -306,27 +415,24 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
 
     const todo = await section(text.todo);
     expect(
-      await within(todo).findByRole('link', { name: new RegExp(`4.*${text.missingTaxInvoice}`) }),
+      await within(todo).findByRole('link', { name: new RegExp(`${text.missingTaxInvoice}.*4`) }),
     ).toHaveAttribute('href', '/sales/invoices?tax_invoice_recorded=missing');
     expect(
       await within(todo).findByRole('link', {
-        name: new RegExp(`3.*${text.unreceivedCertificates}`),
+        name: new RegExp(`${text.unreceivedCertificates}.*3`),
       }),
     ).toHaveAttribute('href', '/sales/withholding-certificates#belum-diterima');
     expect(
       within(within(todo).getByRole('list', { name: text.tax })).getAllByRole('link'),
     ).toHaveLength(2);
     // Only the count is asked for.
-    expect(asked.map((query) => query.get('page_size'))).toEqual(['1', '1']);
+    expect(asked.map((query) => query.get('page_size'))).toEqual(['1']);
   });
 
   it('menghitung Uang Muka Pelanggan tanpa Faktur Pajak dan membuka daftarnya yang disaring', async () => {
     server.use(
       signedInAs(holding('customer_deposit.read')),
-      http.get('/api/v1/customer-deposits', ({ request, response }) => {
-        const missing = new URL(request.url).searchParams.get('tax_invoice_recorded') === 'false';
-        return response(200).json({ items: [], total: missing ? 5 : 0, summary: noListSummary });
-      }),
+      serveCounts((_, query) => (query.get('tax_invoice_recorded') === 'false' ? 5 : 0)),
     );
 
     renderApp('/');
@@ -334,7 +440,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     const todo = await section(text.todo);
     expect(
       await within(todo).findByRole('link', {
-        name: new RegExp(`5.*${text.missingDepositTaxInvoice}`),
+        name: new RegExp(`${text.missingDepositTaxInvoice}.*5`),
       }),
     ).toHaveAttribute('href', '/sales/deposits?tax_invoice_recorded=missing');
   });
@@ -342,6 +448,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
   it('menyebut bahwa tidak ada yang menunggu', async () => {
     server.use(
       signedInAs(holding('sales_invoice.read', 'withholding_certificate.read')),
+      serveOverdue(),
       noDocuments,
       serveCertificates(0),
     );
@@ -352,8 +459,146 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
     expect(await within(todo).findByText(text.nothingToDo)).toBeInTheDocument();
     expect(within(todo).queryByRole('link')).not.toBeInTheDocument();
     // Nor a heading with nothing under it.
+    expect(within(todo).queryByText(text.working)).not.toBeInTheDocument();
     expect(within(todo).queryByText(text.awaitingPost)).not.toBeInTheDocument();
     expect(within(todo).queryByText(text.tax)).not.toBeInTheDocument();
+  });
+});
+
+describe('Beranda: Faktur yang lewat jatuh tempo', () => {
+  it('menyebut yang paling lama lewat dengan hari dan sisanya, dan membuka antreannya', async () => {
+    server.use(
+      signedInAs(holding('sales_invoice.read')),
+      serveOverdue(
+        [
+          overdueInvoice('INV/2026/02/0009', 33, '2275777500'),
+          overdueInvoice('INV/2026/03/0011', 3, '67099500.5'),
+        ],
+        7,
+      ),
+      noDocuments,
+    );
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    const table = await within(overdue).findByRole('table', { name: text.overdueInvoices });
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      [sinar.name, 'INV/2026/02/0009', messages.documentList.days(33), '2.275.777.500,00'],
+      [sinar.name, 'INV/2026/03/0011', messages.documentList.days(3), '67.099.500,50'],
+    ]);
+    expect(within(overdue).getByRole('link', { name: text.seeInvoices(7) })).toHaveAttribute(
+      'href',
+      '/sales/invoices?queue=OVERDUE',
+    );
+  });
+
+  it('menyebut bila tidak ada yang lewat, tanpa tautan ke antrean kosong', async () => {
+    server.use(signedInAs(holding('sales_invoice.read')), serveOverdue(), noDocuments);
+
+    renderApp('/');
+
+    const overdue = await section(text.overdueInvoices);
+    expect(await within(overdue).findByText(text.noOverdueInvoices)).toBeInTheDocument();
+    expect(within(overdue).queryByRole('link')).not.toBeInTheDocument();
+  });
+});
+
+/** Umur Utang whose one Vendor owes a bill due on each day, counted from today. */
+function serveDueBills(days: number[]) {
+  return http.get('/api/v1/reports/payables-aging', ({ response }) =>
+    response(200).json({
+      as_of: today(),
+      currency: idr,
+      vendors: [
+        {
+          vendor: sumber,
+          bills: days.map((day, index) => ({
+            kind: 'AP_BILL',
+            id: `0190f1d2-0000-7000-8000-0000000b000${String(index)}`,
+            number: `BILL/${String(index)}`,
+            vendor_bill_number: `V-${String(index)}`,
+            bill_date: today(),
+            due_date: addDays(today(), day),
+            days_overdue: Math.max(0, -day),
+            outstanding: String(1000 + index),
+            bucket: day < 0 ? 'DAYS_1_30' : 'CURRENT',
+          })),
+          buckets: agingAmounts('0', ['0', '0', '0', '0'], '0'),
+        },
+      ],
+      totals: agingAmounts('1', ['0', '0', '0', '0'], '1'),
+    }),
+  );
+}
+
+describe('Beranda: Utang jatuh tempo 7 hari ke depan', () => {
+  it('menyebut yang jatuh tempo dari hari ini sampai 7 hari lagi, yang terdekat lebih dulu', async () => {
+    server.use(
+      signedInAs(holding('vendor_payment.read', 'ap_bill.read')),
+      serveDueBills([7, -1, 8, 0]),
+      noDocuments,
+    );
+
+    renderApp('/');
+
+    const due = await section(text.duePayables);
+    const table = await within(due).findByRole('table', { name: text.duePayables });
+    expect(
+      within(table)
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) =>
+          within(row)
+            .getAllByRole('cell')
+            .map((cell) => cell.textContent),
+        ),
+    ).toEqual([
+      [sumber.name, formatDayMonth(today()), '1.003,00'],
+      [sumber.name, formatDayMonth(addDays(today(), 7)), '1.000,00'],
+    ]);
+    expect(within(table).getAllByRole('link', { name: sumber.name })[0]).toHaveAttribute(
+      'href',
+      '/purchasing/bills/0190f1d2-0000-7000-8000-0000000b0003',
+    );
+  });
+
+  it('membuka Umur Utang, bukan tagihannya, bagi yang tidak boleh membaca Tagihan Vendor', async () => {
+    server.use(signedInAs(holding('financial_report.read')), serveDueBills([1]), noDocuments);
+
+    renderApp('/');
+
+    const due = await section(text.duePayables);
+    expect(await within(due).findByRole('link', { name: sumber.name })).toHaveAttribute(
+      'href',
+      '/purchasing/payables-aging',
+    );
+  });
+
+  it('menyebut lima yang terdekat dan sisanya ada di Umur Utang', async () => {
+    server.use(
+      signedInAs(holding('vendor_payment.read')),
+      serveDueBills([1, 2, 3, 4, 5, 6, 7]),
+      noDocuments,
+    );
+
+    renderApp('/');
+
+    const due = await section(text.duePayables);
+    expect(await within(due).findByRole('link', { name: text.moreDuePayables(2) })).toHaveAttribute(
+      'href',
+      '/purchasing/payables-aging',
+    );
+    expect(within(due).getAllByRole('row')).toHaveLength(6);
   });
 });
 
@@ -372,14 +617,21 @@ function requestsSent() {
 describe('Beranda menurut izin', () => {
   it('tidak menampilkan bagian tanpa izin dan tidak memintanya ke server', async () => {
     const sent = requestsSent();
-    server.use(signedInAs(holding('cash_receipt.read')), noDocuments);
+    server.use(signedInAs(holding('cash_receipt.read', 'cash_receipt.post')), noDocuments);
 
     renderApp('/');
 
     expect(await within(await section(text.todo)).findByText(text.nothingToDo)).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: text.cash })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: text.aging })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: text.payables })).not.toBeInTheDocument();
+    for (const name of [
+      text.cash,
+      text.overdueInvoices,
+      text.aging,
+      text.payables,
+      text.agingBoth,
+      text.duePayables,
+    ]) {
+      expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
+    }
     expect(sent).toEqual(['/api/v1/cash-receipts']);
   });
 
@@ -402,20 +654,29 @@ describe('Beranda menurut izin', () => {
     expect(sent).toEqual([]);
   });
 
-  it('menawarkan Buat Faktur Penjualan hanya kepada yang boleh membuatnya', async () => {
-    server.use(signedInAs(holding('sales_invoice.read', 'sales_invoice.create')), noDocuments);
+  it('menawarkan Buat dokumen berisi dokumen yang boleh dibuat User, dan tanpa izin membuat tidak sama sekali', async () => {
+    server.use(
+      signedInAs(holding('sales_invoice.read', 'sales_invoice.create', 'manual_journal.create')),
+      serveOverdue(),
+      noDocuments,
+    );
+    const user = userEvent.setup();
     const { unmount } = renderApp('/');
-    expect(
-      await screen.findByRole('link', { name: messages.salesInvoices.create }),
-    ).toHaveAttribute('href', '/sales/invoices/new');
+    await user.click(await screen.findByRole('button', { name: text.createDocument }));
+    expect((await screen.findAllByRole('menuitem')).map((item) => item.textContent)).toEqual([
+      'Faktur Penjualan',
+      'Jurnal Umum',
+    ]);
+    expect(screen.getByRole('link', { name: 'Faktur Penjualan' })).toHaveAttribute(
+      'href',
+      '/sales/invoices/new',
+    );
     unmount();
 
     server.use(signedInAs(holding('sales_invoice.read')));
     renderApp('/');
     await section(text.todo);
-    expect(
-      screen.queryByRole('link', { name: messages.salesInvoices.create }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: text.createDocument })).not.toBeInTheDocument();
   });
 });
 
@@ -451,8 +712,12 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     const user = userEvent.setup();
     renderApp('/');
 
-    const aging = await section(text.aging);
+    const aging = await section(text.agingBoth);
     expect(await within(aging).findByText(text.agingLoadFailed)).toBeInTheDocument();
+    // The other side stays in the table.
+    expect(
+      await within(aging).findByRole('link', { name: `${text.openAging} ${text.payables}` }),
+    ).toBeInTheDocument();
     const cash = await section(text.cash);
     expect(await within(cash).findByText('BCA Operasional')).toBeInTheDocument();
     expect(within(cash).queryByRole('button', { name: messages.retry })).not.toBeInTheDocument();
@@ -468,7 +733,14 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     let failing = true;
     const asked: string[] = [];
     server.use(
-      signedInAs(holding('cash_receipt.read', 'cash_transfer.read')),
+      signedInAs(
+        holding(
+          'cash_receipt.read',
+          'cash_receipt.post',
+          'cash_transfer.read',
+          'cash_transfer.post',
+        ),
+      ),
       anyRequest.get('*/api/v1/cash-receipts', () => {
         asked.push('receipts');
         return HttpResponse.json({ items: [], total: 2, currency: idr });
@@ -482,7 +754,7 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     renderApp('/');
 
     const todo = await section(text.todo);
-    const failure = text.todoLoadFailed(text.waitingPost('Transfer Kas/Bank'));
+    const failure = text.todoLoadFailed([text.waitingPost('Transfer Kas/Bank')]);
     expect(await within(todo).findByText(failure)).toBeInTheDocument();
     expect(await within(todo).findByText('Kas Masuk')).toBeInTheDocument();
     expect(within(todo).queryByText(text.nothingToDo)).not.toBeInTheDocument();
@@ -494,6 +766,30 @@ describe('Beranda saat sebagian gagal dimuat', () => {
     expect(await within(todo).findByText('Transfer Kas/Bank')).toBeInTheDocument();
     expect(within(todo).queryByRole('alert')).not.toBeInTheDocument();
     expect(asked).toEqual(['transfers']);
+  });
+
+  it('tidak menulis jumlah gabungan yang salah satu jenisnya gagal dihitung', async () => {
+    server.use(
+      signedInAs(
+        holding(
+          'cash_receipt.read',
+          'cash_receipt.create',
+          'cash_transfer.read',
+          'cash_transfer.create',
+        ),
+      ),
+      anyRequest.get('*/api/v1/cash-receipts', () =>
+        HttpResponse.json({ items: [], total: 2, currency: idr }),
+      ),
+      anyRequest.get('*/api/v1/cash-transfers', serverError),
+    );
+    renderApp('/');
+
+    const todo = await section(text.todo);
+    expect(
+      await within(todo).findByText(text.todoLoadFailed([text.returned, text.myDrafts])),
+    ).toBeInTheDocument();
+    expect(within(todo).queryByRole('list')).not.toBeInTheDocument();
   });
 });
 
@@ -513,9 +809,12 @@ describe('Beranda setelah Posting dan Void', () => {
       serveAging(),
       servePayables(),
       serveCertificates(0),
-      anyRequest.get('*/api/v1/cash-receipts', () =>
-        HttpResponse.json({ items: [], total: status === 'SUBMITTED' ? 1 : 0, currency: idr }),
-      ),
+      serveOverdue(),
+      anyRequest.get('*/api/v1/cash-receipts', ({ request }) => {
+        const waiting =
+          status === 'SUBMITTED' && new URL(request.url).searchParams.get('status') === 'SUBMITTED';
+        return HttpResponse.json({ items: [], total: waiting ? 1 : 0, currency: idr });
+      }),
       noDocuments,
       http.get('/api/v1/cash-receipts/{cashReceiptId}', ({ response }) =>
         response(200).json(

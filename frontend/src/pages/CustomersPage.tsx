@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { CheckboxField } from '../components/CheckboxField';
 import { CreditDialog, CustomerCreditButton } from '../components/CustomerCreditButton';
+import { CustomerDebts } from '../components/PartyDebts';
 import { nameColumn } from '../components/documentColumns';
 import {
   EditMasterPage,
@@ -198,6 +199,7 @@ const page: MasterPageDeclaration<
   Identity: CustomerIdentity,
   Billing: CustomerBilling,
   Actions: CustomerActions,
+  Figures: CustomerDebts,
 };
 
 export function CustomersPage() {

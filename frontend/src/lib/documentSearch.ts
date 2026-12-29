@@ -24,11 +24,18 @@ export const dateBound = z
   .default('')
   .catch('');
 
+/** A filter that is either on or not there at all, such as `?mine=true`. */
+const flag = z.literal(true).optional().catch(undefined);
+
 /** The search of a document's list, with the filters of its own in `filters`. */
 export function documentSearchSchema<Filters extends z.ZodRawShape>(filters: Filters) {
   return z.object({
     page: z.number().int().min(1).default(1).catch(1),
     status: z.enum(documentStatusFilters).default('all').catch('all'),
+    // Beranda's "Draf saya" and "Dikembalikan ke Draf" (#538): only what the User made, and only
+    // the Draf sent back and not submitted since.
+    mine: flag,
+    returned: flag,
     ...filters,
   });
 }
@@ -65,6 +72,8 @@ export function listOrderFilters(
 export interface DocumentSearch {
   page: number;
   status: (typeof documentStatusFilters)[number];
+  mine?: true | undefined;
+  returned?: true | undefined;
   /** Only the lists of documents that are owed have it. */
   settlement_status?: '' | SettlementStatus;
   /** Only the lists of documents that wait for a Faktur Pajak have it. */
@@ -105,7 +114,7 @@ export function rangesValid<Search>(search: Search, ranges: readonly DateRange<S
 /** What a search sets besides its page: nothing empty or "all". */
 function chosenEntries(search: DocumentSearch): [string, unknown][] {
   return Object.entries(search).filter(
-    ([key, value]) => key !== 'page' && value !== '' && value !== 'all',
+    ([key, value]) => key !== 'page' && value !== undefined && value !== '' && value !== 'all',
   );
 }
 
@@ -156,14 +165,18 @@ export interface DocumentListQuery {
 export function documentListQuery<Search extends DocumentSearch>(
   search: Search,
 ): DocumentListQuery &
-  Partial<Omit<Search, 'page' | 'status' | 'queue'>> & {
+  Partial<Omit<Search, 'page' | 'status' | 'queue' | 'mine' | 'returned'>> & {
     queue?: Exclude<ListQueueName, ''>;
+    mine?: true;
+    returned?: true;
   } {
   const filters = chosenEntries(search);
   // Every key besides page and status is a parameter the list endpoint takes under the same name.
   return {
     // An empty queue is left out with every other empty value.
-    ...(Object.fromEntries(filters) as Partial<Omit<Search, 'page' | 'status' | 'queue'>>),
+    ...(Object.fromEntries(filters) as Partial<
+      Omit<Search, 'page' | 'status' | 'queue' | 'mine' | 'returned'>
+    >),
     page: search.page,
     page_size: documentPageSize,
   };
@@ -190,6 +203,11 @@ export function rangeChange<Search extends DocumentSearch>(
   end: string,
 ): Partial<Search> {
   return { [from]: start, [to]: end, page: 1 } as Partial<Search>;
+}
+
+/** The change that switches `mine` or `returned` off, which starts from the first page. */
+export function flagOff<Search extends DocumentSearch>(key: 'mine' | 'returned'): Partial<Search> {
+  return { [key]: undefined, page: 1 } as Partial<Search>;
 }
 
 /** A move to another page of the same search. */

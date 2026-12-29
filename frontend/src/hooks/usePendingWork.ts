@@ -1,8 +1,14 @@
+import type { Icon } from '@phosphor-icons/react';
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
+import { CertificateIcon } from '@phosphor-icons/react/dist/csr/Certificate';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { PercentIcon } from '@phosphor-icons/react/dist/csr/Percent';
 import { useQueries } from '@tanstack/react-query';
 
 import type { Me } from '../lib/api/client';
 import { today } from '../lib/dates';
 import { messages } from '../lib/messages';
+import { modulesFor } from '../lib/navigation';
 import { can } from '../lib/permissions';
 import { queryKeys } from '../lib/queryKeys';
 import {
@@ -11,6 +17,7 @@ import {
   documentPermission,
   salesInvoices,
   sourceDocuments,
+  type SourceDocumentAdapter,
   type SourceDocumentType,
 } from '../lib/sourceDocuments';
 import { unreceivedReportAnchor } from '../lib/withholdingCertificateSearch';
@@ -20,16 +27,19 @@ import { countUnreceivedWithholdingCertificates } from './useWithholdingCertific
 
 const text = messages.home;
 
-/** One kind of work that waits, with where it is done. */
+export type WorkGroup = 'mine' | 'posting' | 'tax';
+
+/** One count that waits, and the list that holds exactly what it counts. */
 interface Work {
-  /** Which heading it is listed under. */
-  group: 'posting' | 'tax';
-  /** The kind, said in full, as where it is named on its own. */
-  name: string;
-  /** What its row says under the heading. */
+  group: WorkGroup;
+  /** The row it is added into; a row of several kinds opens a choice of them. */
+  row: string;
   title: string;
-  /** What the title does not already say. */
-  note?: string;
+  Icon: Icon;
+  /** The kind, said where the row is opened as a choice. */
+  label: string;
+  /** Said when it cannot be counted. */
+  name: string;
   to: Destination;
   queryKey: readonly unknown[];
   queryFn: () => Promise<number>;
@@ -48,13 +58,14 @@ const menuPlace: Record<SourceDocumentType, number> = {
   VENDOR_DEPOSIT: 8,
   VENDOR_PAYMENT: 9,
   OPENING_PAYABLE: 10,
-  CASH_RECEIPT: 11,
   CASH_DISBURSEMENT: 12,
+  CASH_RECEIPT: 11,
   CASH_TRANSFER: 13,
   MANUAL_JOURNAL: 14,
 };
 
-const waitingDocuments = Object.values(sourceDocuments).sort(
+/** Every kind of document, in the order of the menu. */
+export const documentsInMenuOrder = Object.values(sourceDocuments).sort(
   (a, b) => menuPlace[a.type] - menuPlace[b.type],
 );
 
@@ -72,29 +83,71 @@ const awaitingTaxInvoice = [
   },
 ];
 
-/** The kinds of work me may read. Their keys sit under each entity's, so a change reloads them. */
+/** The icon a document's page has in the menu, which is what the User knows it by. */
+function iconOf(me: Me) {
+  const icons = new Map(
+    modulesFor(me).flatMap(({ pages }) => pages.map((page) => [page.to.to, page.Icon] as const)),
+  );
+  return (document: SourceDocumentAdapter<unknown>) =>
+    icons.get(document.routes.list.to) ?? PencilSimpleIcon;
+}
+
+/** What the User made and has to finish: the Draf sent back to them, and every Draf of theirs. */
+const ownRows = [
+  { row: 'returned', title: text.returned, Icon: ArrowUUpLeftIcon, returned: true },
+  { row: 'drafts', title: text.myDrafts, Icon: PencilSimpleIcon, returned: false },
+] as const;
+
+function listOf(document: SourceDocumentAdapter<unknown>, search: object): Destination {
+  return { ...document.routes.list, search: { page: 1, status: 'all', ...search } } as Destination;
+}
+
+/** The kinds of work me may do. Their keys sit under each entity's, so a change reloads them. */
 function workFor(me: Me): Work[] {
-  const work: Work[] = waitingDocuments
-    .filter((document) => can(me, documentPermission(document, 'read')))
-    .map((document) => ({
-      group: 'posting',
-      name: text.waitingPost(document.label),
-      title: document.label,
-      to: document.routes.submittedBetween('', ''),
-      queryKey: queryKeys[document.entity].list('waiting'),
-      queryFn: () => document.api.countSubmitted(),
-    }));
+  const may = (document: SourceDocumentAdapter<unknown>, action: 'read' | 'create') =>
+    can(me, documentPermission(document, action));
+  const icon = iconOf(me);
+  const own = documentsInMenuOrder.filter(
+    (document) => may(document, 'read') && may(document, 'create'),
+  );
+  const work: Work[] = ownRows.flatMap(({ row, title, Icon, returned }) =>
+    own.map((document): Work => ({
+      group: 'mine',
+      row,
+      title,
+      Icon,
+      label: document.label,
+      name: title,
+      to: listOf(document, returned ? { mine: true, returned } : { mine: true, status: 'DRAFT' }),
+      queryKey: queryKeys[document.entity].list(`own-${row}`),
+      queryFn: () => document.api.countOwn(returned),
+    })),
+  );
+  for (const document of documentsInMenuOrder) {
+    if (may(document, 'read') && can(me, `${document.permissions}.post`)) {
+      work.push({
+        group: 'posting',
+        row: document.type,
+        title: document.label,
+        Icon: icon(document),
+        label: document.label,
+        name: text.waitingPost(document.label),
+        to: document.routes.submittedBetween('', ''),
+        queryKey: queryKeys[document.entity].list('waiting'),
+        queryFn: () => document.api.countSubmitted(),
+      });
+    }
+  }
   for (const { document, name, count } of awaitingTaxInvoice) {
-    if (can(me, documentPermission(document, 'read'))) {
+    if (may(document, 'read')) {
       work.push({
         group: 'tax',
-        name,
+        row: name,
         title: name,
-        note: text.missingTaxInvoiceNote,
-        to: {
-          ...document.routes.list,
-          search: { page: 1, status: 'all', tax_invoice_recorded: 'missing' },
-        },
+        Icon: PercentIcon,
+        label: name,
+        name,
+        to: listOf(document, { tax_invoice_recorded: 'missing' }),
         queryKey: queryKeys[document.entity].list('without-tax-invoice'),
         queryFn: count,
       });
@@ -104,9 +157,11 @@ function workFor(me: Me): Work[] {
     const asOf = today();
     work.push({
       group: 'tax',
-      name: text.unreceivedCertificates,
+      row: text.unreceivedCertificates,
       title: text.unreceivedCertificates,
-      note: text.unreceivedCertificatesNote,
+      Icon: CertificateIcon,
+      label: text.unreceivedCertificates,
+      name: text.unreceivedCertificates,
       // Its count is the report's, which spans two statuses the list cannot be filtered to.
       to: { to: '/sales/withholding-certificates', hash: unreceivedReportAnchor },
       queryKey: queryKeys.withholdingCertificates.list(`unreceived-count-${asOf}`),
@@ -116,19 +171,54 @@ function workFor(me: Me): Work[] {
   return work;
 }
 
-/** Whether me may read any source of pending work. */
+/** Whether me has any work Beranda can count. */
 export function readsWork(me: Me): boolean {
   return workFor(me).length > 0;
 }
 
-/** How many of each kind of work me may read are waiting. */
+/** One line of Menunggu Anda: what it counts, and where each part of the count is done. */
+export interface WorkRow {
+  group: WorkGroup;
+  key: string;
+  title: string;
+  Icon: Icon;
+  count: number;
+  parts: { label: string; count: number; to: Destination }[];
+}
+
+/** How much of each kind of work me may do is waiting, and what could not be counted. */
 export function usePendingWork(me: Me) {
   const work = workFor(me);
   const queries = useQueries({
     queries: work.map(({ queryKey, queryFn }) => ({ queryKey, queryFn, retry: false })),
   });
-  return work.flatMap((each, index) => {
+  const counted = work.flatMap((each, index) => {
     const query = queries[index];
     return query === undefined ? [] : [{ ...each, query }];
   });
+  // Also while loading again after a failure, so Coba lagi stays on screen.
+  const failed = counted.filter(
+    ({ query }) => query.isError || (query.errorUpdateCount > 0 && query.data === undefined),
+  );
+  // A row short of one of its parts would show fewer than there are.
+  const short = new Set(failed.map(({ row }) => row));
+  const rows = new Map<string, WorkRow>();
+  for (const { group, row, title, Icon, label, to, query } of counted) {
+    const count = query.data ?? 0;
+    if (count === 0 || short.has(row)) {
+      continue;
+    }
+    const line = rows.get(row) ?? { group, key: row, title, Icon, count: 0, parts: [] };
+    line.count += count;
+    line.parts.push({ label, count, to });
+    rows.set(row, line);
+  }
+  return {
+    rows: [...rows.values()],
+    failed: {
+      names: [...new Set(failed.map(({ name }) => name))],
+      queries: failed.map(({ query }) => query),
+    },
+    loading: counted.some(({ query }) => query.isPending && query.errorUpdateCount === 0),
+  };
 }

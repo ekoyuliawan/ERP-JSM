@@ -105,6 +105,12 @@ WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR p.search_text ILIKE sqlc.narg(search_pattern)::text
        OR p.total_cash = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
   AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
 ORDER BY
     CASE WHEN sqlc.arg(sort)::text = 'code' THEN p.code END,
@@ -134,7 +140,13 @@ WHERE (sqlc.narg(status)::text IS NULL OR p.status = sqlc.narg(status)::text)
   -- A searched word is part of one of the texts, or is the Total Tunai exactly.
   AND (sqlc.narg(search_pattern)::text IS NULL
        OR p.search_text ILIKE sqlc.narg(search_pattern)::text
-       OR p.total_cash = sqlc.narg(search_amount)::numeric);
+       OR p.total_cash = sqlc.narg(search_amount)::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND ((sqlc.narg(created_by)::uuid IS NULL AND NOT sqlc.arg(only_returned)::boolean)
+       OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
+                  AND (sqlc.narg(created_by)::uuid IS NULL OR own.created_by_user_id = sqlc.narg(created_by)::uuid)
+                  AND (NOT sqlc.arg(only_returned)::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))));
 
 -- name: FreezeVendorPaymentBank :exec
 -- The Vendor's account is frozen on a DRAFT being submitted; the submit's status write follows in

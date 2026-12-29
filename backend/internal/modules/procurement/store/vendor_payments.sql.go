@@ -355,17 +355,23 @@ WHERE ($1::text IS NULL OR p.status = $1::text)
   AND ($6::text IS NULL
        OR p.search_text ILIKE $6::text
        OR p.total_cash = $7::numeric)
-  AND ($8::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($8::uuid IS NULL AND NOT $9::boolean)
+       OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
+                  AND ($8::uuid IS NULL OR own.created_by_user_id = $8::uuid)
+                  AND (NOT $9::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
+  AND ($10::text <> 'SUBMITTED' OR p.status = 'SUBMITTED')
 ORDER BY
-    CASE WHEN $9::text = 'code' THEN p.code END,
-    CASE WHEN $9::text = '-code' THEN p.code END DESC,
-    CASE WHEN $9::text = 'vendor' THEN lower(p.vendor_name) END,
-    CASE WHEN $9::text = '-vendor' THEN lower(p.vendor_name) END DESC,
-    CASE WHEN $9::text = 'date' THEN p.document_date END,
-    CASE WHEN $9::text = 'total' THEN p.total_cash END,
-    CASE WHEN $9::text = '-total' THEN p.total_cash END DESC,
+    CASE WHEN $11::text = 'code' THEN p.code END,
+    CASE WHEN $11::text = '-code' THEN p.code END DESC,
+    CASE WHEN $11::text = 'vendor' THEN lower(p.vendor_name) END,
+    CASE WHEN $11::text = '-vendor' THEN lower(p.vendor_name) END DESC,
+    CASE WHEN $11::text = 'date' THEN p.document_date END,
+    CASE WHEN $11::text = 'total' THEN p.total_cash END,
+    CASE WHEN $11::text = '-total' THEN p.total_cash END DESC,
     p.document_date DESC, p.created_at DESC, p.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+LIMIT $13::integer OFFSET $12::bigint
 `
 
 type ListVendorPaymentsParams struct {
@@ -376,6 +382,8 @@ type ListVendorPaymentsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 	Queue         string
 	Sort          string
 	PageOffset    int64
@@ -407,6 +415,8 @@ func (q *Queries) ListVendorPayments(ctx context.Context, arg ListVendorPayments
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 		arg.Queue,
 		arg.Sort,
 		arg.PageOffset,
@@ -626,6 +636,12 @@ WHERE ($2::text IS NULL OR p.status = $2::text)
   AND ($7::text IS NULL
        OR p.search_text ILIKE $7::text
        OR p.total_cash = $8::numeric)
+  -- The maker's own, and the Draf sent back and not submitted since (Beranda, #538).
+  AND (($9::uuid IS NULL AND NOT $10::boolean)
+       OR EXISTS (SELECT 1 FROM prc_vendor_payments own WHERE own.id = p.id
+                  AND ($9::uuid IS NULL OR own.created_by_user_id = $9::uuid)
+                  AND (NOT $10::boolean
+                       OR (own.status = 'DRAFT' AND own.returned_at IS NOT NULL))))
 `
 
 type SummarizeVendorPaymentsParams struct {
@@ -637,6 +653,8 @@ type SummarizeVendorPaymentsParams struct {
 	DateTo        *time.Time
 	SearchPattern *string
 	SearchAmount  decimal.NullDecimal
+	CreatedBy     *uuid.UUID
+	OnlyReturned  bool
 }
 
 type SummarizeVendorPaymentsRow struct {
@@ -658,6 +676,8 @@ func (q *Queries) SummarizeVendorPayments(ctx context.Context, arg SummarizeVend
 		arg.DateTo,
 		arg.SearchPattern,
 		arg.SearchAmount,
+		arg.CreatedBy,
+		arg.OnlyReturned,
 	)
 	var i SummarizeVendorPaymentsRow
 	err := row.Scan(

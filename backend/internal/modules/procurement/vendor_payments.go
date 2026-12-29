@@ -123,6 +123,7 @@ type VendorPaymentAllocation struct {
 // VendorPaymentFilter keeps the Vendor Payments matching every field set; nil fields keep all. Date
 // ranges are inclusive.
 type VendorPaymentFilter struct {
+	Own           finance.OwnFilter
 	Status        *finance.DocumentStatus
 	VendorID      *uuid.UUID
 	CashAccountID *uuid.UUID
@@ -521,6 +522,7 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 	match := store.SummarizeVendorPaymentsParams{
 		VendorID: filter.VendorID, CashAccountID: filter.CashAccountID, DateFrom: filter.DateFrom, DateTo: filter.DateTo,
 		SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -535,7 +537,8 @@ func (s *service) VendorPayments(ctx context.Context, filter VendorPaymentFilter
 			rows, err := s.q.WithTx(tx).ListVendorPayments(ctx, store.ListVendorPaymentsParams{
 				Status: match.Status, VendorID: match.VendorID, CashAccountID: match.CashAccountID,
 				DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-				SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+				SearchAmount: match.SearchAmount,
+				CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 				PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 			})
 			if err != nil {

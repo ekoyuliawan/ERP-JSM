@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { HttpResponse, http as anyRequest } from 'msw';
+import { beforeEach, describe, expect, it } from 'vitest';
 
-import type { Customer, CustomerCredit, PaymentTermRef } from '../lib/api/client';
+import type { Customer, CustomerCredit, Me, PaymentTermRef } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
-import { idr, net30, net45 } from '../test/fixtures';
+import { idr, net30, net45, noListSummary } from '../test/fixtures';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
@@ -74,6 +75,33 @@ function serveOne(items: Customer[]) {
   });
 }
 
+/** A queue of the Faktur of one party: its count and what is left of them, at the list's foot. */
+function serveDebts(
+  path: '/api/v1/sales-invoices',
+  party: string,
+  queues: Record<string, [number, string]>,
+) {
+  return anyRequest.get(`*${path}`, ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    const [total, outstanding] = queues[query.get('queue') ?? ''] ?? [0, '0'];
+    return query.get('customer_id') === party
+      ? HttpResponse.json({
+          items: [],
+          total,
+          summary: {
+            ...noListSummary,
+            posted: { count: total, total: outstanding, outstanding },
+          },
+        })
+      : undefined;
+  });
+}
+
+const serveCredit = (available: string) =>
+  http.get('/api/v1/customers/{customerId}/credit', ({ response }) =>
+    response(200).json({ currency: idr, available, sources: [] }),
+  );
+
 const formOptions = http.get('/api/v1/customers/form-options', ({ response }) =>
   response(200).json({ payment_terms: [net30, net45] }),
 );
@@ -88,6 +116,11 @@ async function openCustomersAs(me = admin, items = [sinar, cash], path = '/sales
   await screen.findByText(items.length === 0 ? text.empty : text.total(items.length));
   return { user, queries: list.queries, ...app };
 }
+
+// The record page asks what the Pelanggan owes; a test about the figures answers for itself.
+beforeEach(() => {
+  server.use(serveDebts('/api/v1/sales-invoices', sinar.id, {}), serveCredit('0'));
+});
 
 type User = ReturnType<typeof userEvent.setup>;
 
@@ -871,5 +904,64 @@ describe('Pelanggan saat pilihan Termin pembayaran gagal dimuat', () => {
       expect(term).toHaveAccessibleDescription(`${net30.name} sudah dinonaktifkan`);
     });
     expect(term).toHaveFocus();
+  });
+});
+
+describe('Halaman Pelanggan: Piutang', () => {
+  const debts = messages.partyDebts;
+
+  const card = () => screen.findByRole('region', { name: debts.receivable });
+  /** The figure written under `label`. */
+  const figure = (region: HTMLElement, label: string) =>
+    within(region).getByText(label, { selector: 'dt' }).nextElementSibling;
+
+  it('menulis Belum lunas, Lewat jatuh tempo, dan Kredit sama dengan daftar yang dibukanya', async () => {
+    const { user } = await openCustomersAs();
+    server.use(
+      serveDebts('/api/v1/sales-invoices', sinar.id, {
+        OPEN: [3, '12500000'],
+        OVERDUE: [1, '2500000'],
+      }),
+      serveCredit('750000'),
+    );
+    await openRecord(user, 'SJ-JKT');
+
+    const region = await card();
+    await waitFor(() => {
+      expect(figure(region, debts.unpaid)).toHaveTextContent('12.500.000,00');
+    });
+    expect(figure(region, debts.overdue)).toHaveTextContent('2.500.000,00');
+    expect(figure(region, debts.credit)).toHaveTextContent('750.000,00');
+    const open = within(region).getByRole('link', { name: debts.invoices(3) });
+    expect(open.getAttribute('href')).toContain(`customer_id=${sinar.id}`);
+    expect(open.getAttribute('href')).toContain('queue=OPEN');
+    expect(
+      within(region).getByRole('link', { name: '2.500.000,00' }).getAttribute('href'),
+    ).toContain('queue=OVERDUE');
+  });
+
+  it('tidak ada bagi User yang tidak boleh membaca Faktur Penjualan', async () => {
+    const editor: Me = { ...customerReader, permissions: ['customer.read', 'customer.update'] };
+    const { user } = await openCustomersAs(editor);
+    await openRecord(user, 'SJ-JKT');
+
+    expect(screen.queryByRole('region', { name: debts.receivable })).not.toBeInTheDocument();
+  });
+
+  it('mengatakan bila tidak bisa dimuat, lalu memuatnya lagi', async () => {
+    const { user } = await openCustomersAs();
+    server.use(
+      anyRequest.get('*/api/v1/sales-invoices', () => new HttpResponse(null, { status: 500 })),
+    );
+    await openRecord(user, 'SJ-JKT');
+    const region = await card();
+    expect(await within(region).findByText(debts.loadFailed)).toBeInTheDocument();
+
+    server.use(serveDebts('/api/v1/sales-invoices', sinar.id, { OPEN: [1, '1000'] }));
+    await user.click(within(region).getByRole('button', { name: messages.retry }));
+
+    await waitFor(() => {
+      expect(figure(region, debts.unpaid)).toHaveTextContent('1.000,00');
+    });
   });
 });

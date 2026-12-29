@@ -535,6 +535,7 @@ var manualJournalSortKeys = []string{"code", "date", "total"}
 // ManualJournalFilter keeps only journals with Status, dated from DateFrom to DateTo
 // inclusive; a nil field does not filter.
 type ManualJournalFilter struct {
+	Own      OwnFilter
 	Status   *DocumentStatus
 	DateFrom *time.Time
 	DateTo   *time.Time

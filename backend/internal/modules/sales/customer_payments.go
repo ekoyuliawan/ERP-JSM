@@ -117,6 +117,7 @@ var partyDocumentSortKeys = []string{"code", "customer", "date", "total"}
 // CustomerPaymentFilter keeps the Customer Payments matching every field set; nil fields keep
 // all. Date ranges are inclusive.
 type CustomerPaymentFilter struct {
+	Own           finance.OwnFilter
 	Status        *finance.DocumentStatus
 	CustomerID    *uuid.UUID
 	CashAccountID *uuid.UUID
@@ -477,6 +478,7 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 	match := store.SummarizeCustomerPaymentsParams{
 		CustomerID: filter.CustomerID, CashAccountID: filter.CashAccountID,
 		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+		CreatedBy: filter.Own.CreatedBy, OnlyReturned: filter.Own.Returned,
 	}
 	if filter.Status != nil {
 		status := string(*filter.Status)
@@ -490,7 +492,8 @@ func (s *service) CustomerPayments(ctx context.Context, filter CustomerPaymentFi
 		(*store.Queries).ListCustomerPayments, store.ListCustomerPaymentsParams{
 			Status: match.Status, CustomerID: match.CustomerID, CashAccountID: match.CashAccountID,
 			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
-			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			SearchAmount: match.SearchAmount,
+			CreatedBy:    match.CreatedBy, OnlyReturned: match.OnlyReturned, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
 			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
 		},
 		(*store.Queries).SummarizeCustomerPayments, match,

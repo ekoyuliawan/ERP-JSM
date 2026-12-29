@@ -2010,6 +2010,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Uang Muka Pelanggan beserta jumlah seluruh yang cocok dengan filter
@@ -2110,6 +2112,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -2489,6 +2493,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Faktur Penjualan beserta jumlah seluruh yang cocok dengan filter
@@ -2588,6 +2594,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -3018,6 +3026,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Tagihan Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -3118,6 +3128,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -3539,6 +3551,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Uang Muka Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -3641,6 +3655,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -3998,6 +4014,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Saldo Awal Piutang beserta jumlah seluruh yang cocok dengan filter
@@ -4071,6 +4089,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -4385,6 +4405,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Saldo Awal Utang beserta jumlah seluruh yang cocok dengan filter
@@ -4458,6 +4480,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -4787,6 +4811,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Penerimaan Pelanggan beserta jumlah seluruh yang cocok dengan filter
@@ -4872,6 +4898,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -5275,6 +5303,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Pembayaran Vendor beserta jumlah seluruh yang cocok dengan filter
@@ -5360,6 +5390,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -5739,6 +5771,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Pengembalian Dana Pelanggan beserta jumlah seluruh yang cocok dengan filter
@@ -5824,6 +5858,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -6161,6 +6197,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Nota Kredit beserta jumlah seluruh yang cocok dengan filter
@@ -6242,6 +6280,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -6948,6 +6988,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Kas Keluar beserta jumlah seluruh yang cocok dengan filter
@@ -7027,6 +7069,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -7360,6 +7404,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Kas Masuk beserta jumlah seluruh yang cocok dengan filter
@@ -7439,6 +7485,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -7772,6 +7820,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Transfer Kas/Bank beserta jumlah seluruh yang cocok dengan filter
@@ -7854,6 +7904,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -8310,6 +8362,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
       responses:
         "200":
           description: Satu halaman Jurnal Umum beserta jumlah seluruh yang cocok dengan filter
@@ -8383,6 +8437,8 @@ paths:
         - $ref: "#/components/parameters/DocumentSearch"
         - $ref: "#/components/parameters/DocumentSort"
         - $ref: "#/components/parameters/DocumentQueueFilter"
+        - $ref: "#/components/parameters/DocumentMine"
+        - $ref: "#/components/parameters/DocumentReturned"
         - $ref: "#/components/parameters/ExportIds"
       responses:
         "200":
@@ -9303,6 +9359,20 @@ components:
       description: Hanya dokumen di antrean ini; semua bila tidak dikirim
       schema:
         $ref: "#/components/schemas/DocumentQueue"
+    DocumentMine:
+      name: mine
+      in: query
+      description: true hanya dokumen yang dibuat User yang sedang masuk; semua pembuat bila tidak dikirim atau false
+      schema:
+        type: boolean
+    DocumentReturned:
+      name: returned
+      in: query
+      description: >
+        true hanya Draf yang dikembalikan dan belum diajukan lagi (yang bertanda `returned`);
+        semua dokumen bila tidak dikirim atau false
+      schema:
+        type: boolean
     ReportDateFrom:
       name: date_from
       in: query
