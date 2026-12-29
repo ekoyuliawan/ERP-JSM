@@ -1,4 +1,4 @@
-import { Flex, theme } from 'antd';
+import { Col, Row, theme } from 'antd';
 import type { Control, FieldPath, FieldPathByValue, FieldValues } from 'react-hook-form';
 
 import { TextField } from './TextField';
@@ -26,25 +26,26 @@ export function TaxIdentityFields<Values extends FieldValues>({
 }: TaxIdentityFieldsProps<Values>) {
   const { token } = theme.useToken();
   return (
-    <>
-      <Flex gap={token.marginSM}>
+    <Row gutter={token.marginSM}>
+      <Col span={12}>
         <TextField
           control={control}
           idPrefix={idPrefix}
           name={names.npwp}
           label={text.npwpLabel}
+          extra={text.npwpHelp}
           revalidates={npwpRevalidates}
         />
+      </Col>
+      <Col span={12}>
         <TextField
           control={control}
           idPrefix={idPrefix}
           name={names.nitku}
           label={text.nitkuLabel}
+          extra={text.nitkuHelp}
         />
-      </Flex>
-      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>
-        {text.npwpHelp} {text.nitkuHelp}
-      </p>
-    </>
+      </Col>
+    </Row>
   );
 }

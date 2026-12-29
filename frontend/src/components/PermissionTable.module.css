@@ -1,7 +1,9 @@
 /* Names the list of modules, which the tabs stand under. */
 .modules {
   display: block;
+  width: 100%;
   padding: var(--ant-padding-xs) var(--ant-padding);
+  text-align: start;
   color: var(--ant-color-text-secondary);
 }
 

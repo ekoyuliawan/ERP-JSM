@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi, linkOptions } from '@tanstack/react-router';
-import { Flex, theme } from 'antd';
+import { Col, Flex, Row, theme } from 'antd';
 import { useFormState } from 'react-hook-form';
 
 import { CheckboxField } from '../components/CheckboxField';
@@ -78,24 +78,31 @@ function VendorBilling({ form: { control }, record }: MasterFieldsProps<Vendor, 
   const bankErrors = bankFields.filter((field) => errors[field] !== undefined);
   return (
     <>
-      <SelectField
-        control={control}
-        idPrefix="vendor"
-        name="payment_term_id"
-        label={text.paymentTermLabel}
-        placeholder={text.paymentTermPlaceholder}
-        extra={text.paymentTermHelp}
-        options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
-        source={{ query: options, failedMessage: text.optionsFailed }}
-        required
-      />
-      <CheckboxField
-        control={control}
-        idPrefix="vendor"
-        name="is_pkp"
-        label={text.pkpLabel}
-        note={text.pkpHelp}
-      />
+      <Row gutter={token.marginSM}>
+        <Col span={10}>
+          <SelectField
+            control={control}
+            idPrefix="vendor"
+            name="payment_term_id"
+            label={text.paymentTermLabel}
+            placeholder={text.paymentTermPlaceholder}
+            extra={text.paymentTermHelp}
+            options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
+            source={{ query: options, failedMessage: text.optionsFailed }}
+            required
+          />
+        </Col>
+        <Col span={14}>
+          <CheckboxField
+            control={control}
+            idPrefix="vendor"
+            name="is_pkp"
+            heading={messages.masterPage.tax}
+            label={text.pkpLabel}
+            note={text.pkpHelp}
+          />
+        </Col>
+      </Row>
       <TextField
         control={control}
         idPrefix="vendor"

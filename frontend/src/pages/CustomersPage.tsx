@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { Col, Row, theme } from 'antd';
 import { getRouteApi, linkOptions } from '@tanstack/react-router';
 import { useState } from 'react';
 
@@ -65,28 +66,34 @@ function CustomerBilling({
   form: { control },
   record,
 }: MasterFieldsProps<Customer, CustomerValues>) {
+  const { token } = theme.useToken();
   const options = useCustomerFormOptions();
   return (
-    <>
-      <SelectField
-        control={control}
-        idPrefix="customer"
-        name="payment_term_id"
-        label={text.paymentTermLabel}
-        placeholder={text.paymentTermPlaceholder}
-        extra={text.paymentTermHelp}
-        options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
-        source={{ query: options, failedMessage: text.optionsFailed }}
-        required
-      />
-      <CheckboxField
-        control={control}
-        idPrefix="customer"
-        name="withholds_pph23"
-        label={text.withholdsPph23Label}
-        note={text.withholdsPph23Help}
-      />
-    </>
+    <Row gutter={token.marginSM}>
+      <Col span={10}>
+        <SelectField
+          control={control}
+          idPrefix="customer"
+          name="payment_term_id"
+          label={text.paymentTermLabel}
+          placeholder={text.paymentTermPlaceholder}
+          extra={text.paymentTermHelp}
+          options={paymentTermChoices(options.data?.payment_terms, record?.payment_term)}
+          source={{ query: options, failedMessage: text.optionsFailed }}
+          required
+        />
+      </Col>
+      <Col span={14}>
+        <CheckboxField
+          control={control}
+          idPrefix="customer"
+          name="withholds_pph23"
+          heading={messages.masterPage.tax}
+          label={text.withholdsPph23Label}
+          note={text.withholdsPph23Help}
+        />
+      </Col>
+    </Row>
   );
 }
 
