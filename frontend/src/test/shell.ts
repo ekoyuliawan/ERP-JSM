@@ -14,8 +14,13 @@ const journalOptions = http.get('/api/v1/manual-journals/form-options', ({ respo
   response(200).json({ currency: idr, accounts: [], cost_centers: [] }),
 );
 
+/** Ctrl K asks the server from two letters on; a test that cares what is found says so itself. */
+const searchFindsNothing = http.get('/api/v1/search', ({ response }) =>
+  response(200).json({ parties: [], documents: [], counts: [] }),
+);
+
 export async function openShell(path: string, me: Me = admin) {
-  server.use(signedInAs(me), journalOptions, pagesWithoutData);
+  server.use(signedInAs(me), journalOptions, searchFindsNothing, pagesWithoutData);
   const app = { ...renderApp(path), user: userEvent.setup() };
   await findMainMenu();
   return app;

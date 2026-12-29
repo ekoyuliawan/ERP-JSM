@@ -11,6 +11,7 @@ import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useSaveMasterRecord } from '../hooks/useMasterRecords';
 import { usePageSubject } from '../hooks/usePageSubject';
+import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useSaveKeys } from '../hooks/useSaveKeys';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Customer, Permission } from '../lib/api/client';
@@ -260,6 +261,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
 
   const title = record === undefined ? page.text.addTitle : page.text.editTitle(record.code);
   usePageSubject(title);
+  useRememberOpened(record?.id, record?.name);
   const codeId = `${idPrefix}-code`;
   const shared = codeAndStatusControl(control);
   return (

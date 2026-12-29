@@ -220,7 +220,12 @@ const statusColors = {
 
 // Not AntD tokens: the edge of the yellow button, and the bars that show a share of a whole, the
 // second for what is late.
-const marks = { colorPrimaryEdge: yellowEdge, colorMeter: purpleFaint, colorMeterLate: redBar };
+const marks = {
+  colorMark: yellow,
+  colorPrimaryEdge: yellowEdge,
+  colorMeter: purpleFaint,
+  colorMeterLate: redBar,
+};
 
 /** What a cell of a table keeps at its sides, which the sums under a list keep too. */
 export function cellPaddingInlineAt({ below1240 }: WindowSize): number {

@@ -11,6 +11,7 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
+import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
@@ -633,10 +634,20 @@ function NewCustomerPaymentFrom({ source: from, billId }: { source: BillSource; 
 }
 
 export function NewCustomerPaymentPage() {
-  const { sales_invoice_id, customer_deposit_id } = newRoute.useSearch();
+  const { sales_invoice_id, customer_deposit_id, customer_id } = newRoute.useSearch();
   const billId = sales_invoice_id ?? customer_deposit_id;
   return billId === undefined ? (
-    <DocumentFormPage form={customerPaymentForm} />
+    <DocumentFormPage
+      // Opened again for another party, the form starts over.
+      key={customer_id ?? ''}
+      form={
+        customer_id === undefined
+          ? customerPaymentForm
+          : openedFor(customerPaymentForm, (options) =>
+              options.customers.some(({ id }) => id === customer_id) ? { customer_id } : {},
+            )
+      }
+    />
   ) : (
     // DocumentFormPage asks the same, but only after NewCustomerPaymentFrom has read the bill.
     <RequirePermission permission={documentPermission(customerPayments, 'create')}>
