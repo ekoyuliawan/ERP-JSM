@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { ReportFile } from '../hooks/useReportExports';
+import type { ReportFile } from '../lib/api/reportFile';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';

@@ -1,4 +1,5 @@
 import { type ApiResult, unwrap, unwrapEmpty } from './errors';
+import { type ReportFile, reportFile } from './reportFile';
 import { api, type JournalPreview } from './client';
 import type { paths } from './schema';
 
@@ -61,7 +62,7 @@ export type Transition = 'submit' | 'return-to-draft' | 'post';
 interface CycleClient {
   GET(
     url: string,
-    init?: { params: { query: Record<string, string | number> } },
+    init?: { params: { query: object }; parseAs?: 'blob' },
   ): Promise<ApiResult<unknown>>;
   POST(url: string, init: { body: object }): Promise<ApiResult<unknown>>;
   DELETE(
@@ -87,6 +88,8 @@ export interface SourceDocumentApi<Document> {
   journalPreview(id: string): Promise<JournalPreview>;
   /** Every Diajukan document, by its date and then its code: the order they are checked in. */
   queue(): Promise<QueuedDocument[]>;
+  /** Its list as an xlsx, narrowed by the list's own query and, for the chosen, their ids. */
+  export(query: object, filename: string): Promise<ReportFile>;
 }
 
 /** By date, then by draft code, whose number is compared as a number. */
@@ -161,6 +164,13 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
       return rows
         .map((row) => ({ id: row.id, draft_code: row.draft_code, date: row[dateField] ?? '' }))
         .sort(byQueueOrder);
+    },
+    async export(query: object, filename: string): Promise<ReportFile> {
+      const answer = await cycleClient.GET(`${base}/export`, {
+        params: { query },
+        parseAs: 'blob',
+      });
+      return reportFile(answer as ApiResult<Blob>, filename);
     },
   };
 }

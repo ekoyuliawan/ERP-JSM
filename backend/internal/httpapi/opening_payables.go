@@ -67,10 +67,7 @@ func (s *Server) ListOpeningPayables(ctx context.Context, request gen.ListOpenin
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.procurement.OpeningPayables(ctx, procurement.OpeningPayableFilter{
-		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.procurement.OpeningPayables(ctx, openingPayableFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -167,5 +164,13 @@ func toOpeningPayable(d procurement.OpeningPayable) gen.OpeningPayable {
 		Total:   d.Total,
 		Version: int(d.Version),
 		Trail:   toDocumentTrail(d.Trail),
+	}
+}
+
+// openingPayableFilter is what the list and its export keep.
+func openingPayableFilter(p gen.ListOpeningPayablesParams) procurement.OpeningPayableFilter {
+	return procurement.OpeningPayableFilter{
+		Status: documentStatusOf(p.Status), DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

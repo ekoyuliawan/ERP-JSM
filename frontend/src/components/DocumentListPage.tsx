@@ -1,6 +1,12 @@
-import { useMemo } from 'react';
+import { ExportIcon } from '@phosphor-icons/react/dist/csr/Export';
+import { Button } from 'antd';
+import { useId, useMemo } from 'react';
 
+import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
+import { useBulkSubmit } from '../hooks/useBulkSubmit';
+import { useListSelection } from '../hooks/useListSelection';
+import { useExcelExport } from '../hooks/useReportExports';
 import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useDocumentList } from '../hooks/useSourceDocument';
 import type { DocumentListSummary, DocumentStatus, SettlementStatus } from '../lib/api/client';
@@ -28,23 +34,34 @@ import {
   type TextFilter,
 } from '../lib/documentSearch';
 import { formatDateRange } from '../lib/dates';
+import { exportListQuery } from '../lib/documentExport';
+import { exportFailure } from '../lib/exportFailure';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { settlementStatuses } from '../lib/settlementSearch';
-import { type SourceDocumentAdapter, cycleText, documentPermission } from '../lib/sourceDocuments';
+import {
+  type SourceDocumentAdapter,
+  cycleText,
+  documentPermission,
+  isPrintable,
+  isPrintedType,
+} from '../lib/sourceDocuments';
 import type { ListColumnWidth } from '../theme';
 import { ChoiceFilter, type RefFilter, RefFilterSelect, refFilterValue } from './ChoiceFilter';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { type ListColumn, overdueColumn } from './documentColumns';
 import type { ActiveFilter } from './FilterChips';
 import { Forbidden } from './Forbidden';
+import { ListAnswers } from './ListAnswers';
 import type { ListQueueOption } from './ListBar';
 import { ListPage, type ListText } from './ListPage';
 import { type ListRange, ListRangeFilter } from './ListRange';
 import { RowLink } from './ListTable';
+import { PrintLink } from './PrintLink';
 import { RequirePermission } from './RequirePermission';
 import type { SelectChoice } from './SelectInput';
+import { SelectionBar } from './SelectionBar';
 import { SettlementStanding } from './Settlement';
 
 const text = messages.documentForm;
@@ -78,8 +95,9 @@ export interface DocumentListDeclaration<
   Summary extends DocumentSummary,
   Search extends DocumentSearch,
 > {
-  document: SourceDocumentAdapter<unknown>;
-  text: ListText;
+  document: SourceDocumentAdapter<{ version: number }>;
+  /** `noun` is one of its documents, said after a count, such as "faktur". */
+  text: ListText & { noun: string };
   /** Makes the filters' ids unique on the page, e.g. "sales-invoice". */
   idPrefix: string;
   fetchList: (
@@ -257,8 +275,27 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const query = useDocumentList(document, askedSearch(search), list.fetchList, valid);
   // What led here, such as a removed Draf, is said of the list as it was arrived at.
   const { notice, forget } = useArrivalNotice();
+  const rows = valid ? (query.data?.items ?? []) : [];
+  // The choice is of the rows on the page: another page, queue, or filter has none.
+  const selection = useListSelection(JSON.stringify(askedSearch(search)), rows);
+  const { submit, at } = useBulkSubmit(document);
+  const { sentFrom, mayFocus } = useActionFocus();
+  const exported = useExcelExport((ids: readonly string[] | undefined) =>
+    document.api.export(
+      exportListQuery(askedSearch(search), ids),
+      `${document.label.replaceAll('/', '-')}.xlsx`,
+    ),
+  );
+  const selectAllId = useId();
   const onSearch = (change: Partial<Search>, replace?: boolean) => {
     forget();
+    // What an action answered was about the rows now left.
+    if (!submit.isPending) {
+      submit.reset();
+    }
+    if (!exported.isPending) {
+      exported.reset();
+    }
     moveList(change, replace);
   };
   const sortedBy = shownSort(search);
@@ -297,6 +334,26 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   if (range === undefined) {
     return null;
   }
+
+  const { selected } = selection;
+  const { noun } = list.text;
+  const code = (row: Summary) => row.number ?? row.draft_code;
+  const totalColumn = list.amounts.find(({ key }) => key === (worklist.totalKey ?? 'total'));
+  // As the foot counts them, a Dibatalkan document adds nothing.
+  const chosenTotal = formatAmount(
+    sumAmounts(
+      selected.flatMap((row) =>
+        isVoided(row) || totalColumn?.amountOf === undefined ? [] : [totalColumn.amountOf(row)],
+      ),
+    ),
+    selected[0]?.currency.minor_unit ?? 0,
+  );
+  const drafts = can(me.data, documentPermission(document, 'submit'))
+    ? selected.filter(({ status }) => status === 'DRAFT')
+    : [];
+  const printed = isPrintedType(document.type) ? selected.filter(isPrintable) : [];
+  const printType = isPrintedType(document.type) ? document.type : undefined;
+  const exporting = exported.variables?.length ?? query.data?.total ?? 0;
 
   const widened = widenedSearch(addressed, list.dateRanges);
   const statuses = settles ? settlingStatusOptions : statusOptions;
@@ -359,6 +416,87 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
       create={
         can(me.data, documentPermission(document, 'create')) ? document.routes.create : undefined
       }
+      actions={
+        <Button
+          icon={<ExportIcon aria-hidden />}
+          loading={exported.isPending && exported.variables === undefined}
+          disabled={!valid || exported.isPending}
+          onClick={() => {
+            exported.mutate(undefined);
+          }}
+        >
+          {selected.length === 0 ? listText.exportList : listText.exportAll}
+        </Button>
+      }
+      answers={
+        <ListAnswers
+          preparing={exported.isPending ? listText.preparingExport(exporting, noun) : undefined}
+          exportFailed={exported.isError ? exportFailure(exported.error) : undefined}
+          submitting={
+            submit.isPending ? listText.submitting(at, submit.variables.length, noun) : undefined
+          }
+          submitted={submit.data}
+          noun={noun}
+          detail={document.routes.detail}
+          lineError={cycle.lineError}
+          mayFocus={mayFocus}
+        />
+      }
+      selection={{
+        keys: selection.keys,
+        onChange: selection.choose,
+        rowCode: code,
+        allId: selectAllId,
+        bar: (
+          <SelectionBar
+            chosen={listText.chosen(selected.length, noun)}
+            total={chosenTotal}
+            focusTo={selectAllId}
+            onClear={() => {
+              selection.choose([]);
+            }}
+          >
+            {drafts.length > 0 && (
+              <Button
+                loading={submit.isPending}
+                onClick={() => {
+                  // The bar leaves once they are submitted, and the focus with it.
+                  sentFrom(window.document.getElementById(selectAllId));
+                  const { keys, drop } = selection;
+                  submit.mutate(
+                    drafts.map((row) => ({ id: row.id, code: code(row) })),
+                    {
+                      onSuccess: () => {
+                        drop(keys);
+                      },
+                    },
+                  );
+                }}
+              >
+                {listText.submitChosen(drafts.length, noun)}
+              </Button>
+            )}
+            {printType !== undefined && printed.length > 0 && (
+              <PrintLink
+                to="/print/documents"
+                search={{ type: printType, ids: printed.map(({ id }) => id) }}
+              >
+                {listText.printChosen(printed.length, noun)}
+              </PrintLink>
+            )}
+            <Button
+              icon={<ExportIcon aria-hidden />}
+              loading={exported.isPending && exported.variables !== undefined}
+              disabled={exported.isPending}
+              onClick={() => {
+                exported.mutate(selection.keys);
+              }}
+            >
+              {listText.exportChosen(selected.length, noun)}
+            </Button>
+          </SelectionBar>
+        ),
+      }}
       notice={notice}
       query={query}
       columns={columns}

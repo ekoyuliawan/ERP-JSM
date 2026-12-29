@@ -909,6 +909,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-deposits/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Uang Muka Pelanggan sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCustomerDeposits'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-deposits/form-options': {
     parameters: {
       query?: never;
@@ -1094,6 +1114,26 @@ export interface paths {
      * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1. Jumlah, DPP Nilai Lain, PPN, dan total dihitung server.
      */
     post: operations['createSalesInvoice'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sales-invoices/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Faktur Penjualan sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportSalesInvoices'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -1317,6 +1357,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/ap-bills/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Tagihan Vendor sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportAPBills'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/ap-bills/form-options': {
     parameters: {
       query?: never;
@@ -1531,6 +1591,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-deposits/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Uang Muka Vendor sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportVendorDeposits'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-deposits/form-options': {
     parameters: {
       query?: never;
@@ -1725,6 +1805,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-receivables/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Saldo Awal Piutang sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportOpeningReceivables'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-receivables/form-options': {
     parameters: {
       query?: never;
@@ -1882,6 +1982,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/opening-payables/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Saldo Awal Utang sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportOpeningPayables'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/opening-payables/form-options': {
     parameters: {
       query?: never;
@@ -2033,6 +2153,26 @@ export interface paths {
      * @description Draf boleh belum lengkap; kelengkapan baru diperiksa saat diajukan. Mata uangnya Base Currency dengan kurs 1.
      */
     post: operations['createCustomerPayment'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/customer-payments/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Penerimaan Pelanggan sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCustomerPayments'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2236,6 +2376,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/vendor-payments/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Pembayaran Vendor sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportVendorPayments'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/vendor-payments/form-options': {
     parameters: {
       query?: never;
@@ -2430,6 +2590,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/customer-refunds/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Pengembalian Dana Pelanggan sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCustomerRefunds'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/customer-refunds/form-options': {
     parameters: {
       query?: never;
@@ -2598,6 +2778,26 @@ export interface paths {
      * @description Identitas Pelanggan diambil dari faktur. Setiap baris menyebut nomor baris faktur dan Nilai dibatalkan (lebih dari 0, tidak melebihi sisa baris yang belum dibatalkan Nota Kredit POSTED lain); DPP Nilai Lain dan PPN dihitung server dengan Kode Pajak baris faktur, sedangkan Akun Pendapatan dan Pusat Biaya mengikuti baris faktur. Mata uangnya Base Currency dengan kurs 1.
      */
     post: operations['createCreditNote'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/credit-notes/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Nota Kredit sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCreditNotes'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3012,6 +3212,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-disbursements/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Kas Keluar sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCashDisbursements'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-disbursements/filter-options': {
     parameters: {
       query?: never;
@@ -3186,6 +3406,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/cash-receipts/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Kas Masuk sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCashReceipts'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/cash-receipts/filter-options': {
     parameters: {
       query?: never;
@@ -3354,6 +3594,26 @@ export interface paths {
      * @description Draf boleh belum lengkap; aturan Transfer Kas/Bank yang bergantung pada master (rekening aktif, Akun biaya, Pusat Biaya) baru diperiksa saat diajukan. Yang ditolak sejak disimpan: rekening asal sama dengan rekening tujuan, nominal tidak lebih dari 0, biaya yang tidak lengkap (Akun, nominal, dan penanggung harus ada bersama), dan biaya ditanggung rekening tujuan yang tidak lebih kecil dari nominal. Mata uangnya Base Currency dengan kurs 1. Jumlah yang keluar dan yang diterima dihitung server.
      */
     post: operations['createCashTransfer'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/cash-transfers/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Transfer Kas/Bank sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportCashTransfers'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -3589,6 +3849,26 @@ export interface paths {
      * @description Draft boleh belum seimbang; aturan Posting Engine baru diperiksa saat submit. Mata uangnya Base Currency dengan kurs 1.
      */
     post: operations['createManualJournal'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/manual-journals/export': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Daftar Jurnal Umum sebagai file Excel
+     * @description Saringan dan urutan sama seperti daftarnya, tanpa halaman: seluruh hasil saringan, atau hanya `ids`. Kolomnya sama dengan daftar, dan baris Total sama dengan kaki daftar. Paling banyak 10.000 baris; lebih dari itu ditolak (422) dengan saran mempersempit tanggal.
+     */
+    get: operations['exportManualJournals'];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -8193,10 +8473,10 @@ export interface components {
     };
   };
   responses: {
-    /** @description Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya bila disaring, "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat ribuan, dua desimal, negatif dalam kurung. */
+    /** @description Laporan sebagai xlsx: kop (nama legal, NPWP, judul, rentang, Pusat Biaya atau saringan daftar bila disaring, "Dicetak <waktu> oleh <User>"), lalu tabelnya. Nilai uang berupa sel numerik berformat ribuan, dua desimal, negatif dalam kurung. */
     ReportExport: {
       headers: {
-        /** @description `attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca */
+        /** @description `attachment; filename="<Nama-Laporan>_<dari>_<sampai>.xlsx"`, atau `<Nama-Laporan>_<tanggal>.xlsx` untuk laporan per tanggal seperti Neraca dan daftar dokumen */
         'Content-Disposition': string;
         [name: string]: unknown;
       };
@@ -8305,6 +8585,8 @@ export interface components {
     };
   };
   parameters: {
+    /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+    ExportIds: string[];
     InvoiceHandoverId: string;
     /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
     SettlementStatusFilter: components['schemas']['SettlementStatus'];
@@ -10386,6 +10668,47 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportCustomerDeposits: {
+    parameters: {
+      query?: {
+        /** @description Hanya Uang Muka Pelanggan Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya Uang Muka Pelanggan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal paling awal yang ikut (inklusif) */
+        invoice_date_from?: string;
+        /** @description Tanggal paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422) */
+        invoice_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
+        /** @description `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getCustomerDepositFormOptions: {
     parameters: {
       query?: never;
@@ -10777,6 +11100,47 @@ export interface operations {
           'application/json': components['schemas']['SalesInvoice'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportSalesInvoices: {
+    parameters: {
+      query?: {
+        /** @description Hanya Faktur Penjualan Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal faktur paling awal yang ikut (inklusif) */
+        invoice_date_from?: string;
+        /** @description Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422) */
+        invoice_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
+        /** @description `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
@@ -11205,6 +11569,47 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportAPBills: {
+    parameters: {
+      query?: {
+        /** @description Hanya Tagihan Vendor Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: string;
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
+        /** @description `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getAPBillFormOptions: {
     parameters: {
       query?: never;
@@ -11627,6 +12032,47 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportVendorDeposits: {
+    parameters: {
+      query?: {
+        /** @description Hanya Uang Muka Vendor Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal pembukuan paling awal yang ikut (inklusif) */
+        posting_date_from?: string;
+        /** @description Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422) */
+        posting_date_to?: string;
+        /** @description Jatuh tempo paling awal yang ikut (inklusif) */
+        due_date_from?: string;
+        /** @description Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422) */
+        due_date_to?: string;
+        /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
+        settlement_status?: components['parameters']['SettlementStatusFilter'];
+        /** @description `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
+        tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getVendorDepositFormOptions: {
     parameters: {
       query?: never;
@@ -12014,6 +12460,37 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportOpeningReceivables: {
+    parameters: {
+      query?: {
+        /** @description Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getOpeningReceivableFormOptions: {
     parameters: {
       query?: never;
@@ -12342,6 +12819,37 @@ export interface operations {
           'application/json': components['schemas']['OpeningPayable'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportOpeningPayables: {
+    parameters: {
+      query?: {
+        /** @description Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
@@ -12680,6 +13188,41 @@ export interface operations {
           'application/json': components['schemas']['CustomerPayment'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportCustomerPayments: {
+    parameters: {
+      query?: {
+        /** @description Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya penerimaan dari Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya penerimaan ke Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
@@ -13074,6 +13617,41 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportVendorPayments: {
+    parameters: {
+      query?: {
+        /** @description Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya pembayaran ke Vendor ini */
+        vendor_id?: string;
+        /** @description Hanya pembayaran dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getVendorPaymentFormOptions: {
     parameters: {
       query?: never;
@@ -13462,6 +14040,41 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportCustomerRefunds: {
+    parameters: {
+      query?: {
+        /** @description Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya pengembalian dana kepada Pelanggan ini */
+        customer_id?: string;
+        /** @description Hanya pengembalian dana dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getCustomerRefundFormOptions: {
     parameters: {
       query?: never;
@@ -13814,6 +14427,39 @@ export interface operations {
           'application/json': components['schemas']['CreditNote'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportCreditNotes: {
+    parameters: {
+      query?: {
+        /** @description Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Nota Kredit atas faktur Pelanggan ini */
+        customer_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
@@ -14508,6 +15154,39 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportCashDisbursements: {
+    parameters: {
+      query?: {
+        /** @description Hanya Kas Keluar berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Kas Keluar dari Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getCashDisbursementFilterOptions: {
     parameters: {
       query?: never;
@@ -14866,6 +15545,39 @@ export interface operations {
       422: components['responses']['ValidationFailed'];
     };
   };
+  exportCashReceipts: {
+    parameters: {
+      query?: {
+        /** @description Hanya Kas Masuk berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Kas Masuk ke Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
   getCashReceiptFilterOptions: {
     parameters: {
       query?: never;
@@ -15218,6 +15930,39 @@ export interface operations {
           'application/json': components['schemas']['CashTransfer'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportCashTransfers: {
+    parameters: {
+      query?: {
+        /** @description Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini */
+        cash_account_id?: string;
+        /** @description Tanggal dokumen paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
@@ -15695,6 +16440,37 @@ export interface operations {
           'application/json': components['schemas']['ManualJournal'];
         };
       };
+      400: components['responses']['InvalidRequest'];
+      401: components['responses']['Unauthenticated'];
+      403: components['responses']['PermissionDenied'];
+      422: components['responses']['ValidationFailed'];
+    };
+  };
+  exportManualJournals: {
+    parameters: {
+      query?: {
+        /** @description Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim */
+        status?: components['schemas']['DocumentStatus'];
+        /** @description Tanggal jurnal paling awal yang ikut (inklusif) */
+        date_from?: string;
+        /** @description Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422) */
+        date_to?: string;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
+        /** @description Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422). */
+        ids?: components['parameters']['ExportIds'];
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      200: components['responses']['ReportExport'];
       400: components['responses']['InvalidRequest'];
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];

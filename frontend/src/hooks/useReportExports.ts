@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 
 import { api } from '../lib/api/client';
-import { type ApiResult, unwrap } from '../lib/api/errors';
-import { filenameOf, saveFile } from '../lib/download';
+import { type ReportFile, reportFile } from '../lib/api/reportFile';
+import { saveFile } from '../lib/download';
 import type {
   BalanceSheetQuery,
   CashFlowQuery,
@@ -15,20 +15,6 @@ import type {
 } from '../lib/reportSearch';
 import type { VendorWithholdingFilterQuery } from '../lib/vendorWithholdingSearch';
 import type { UnreceivedWithholdingCertificatesQuery } from '../lib/withholdingCertificateSearch';
-
-/** An exported report, named as the server names it. */
-export interface ReportFile {
-  blob: Blob;
-  filename: string;
-}
-
-/** The file of an export answer, or the failure the UI reacts to. */
-function reportFile(result: ApiResult<Blob>, fallback: string): ReportFile {
-  return {
-    blob: unwrap(result, `ekspor ${fallback}`),
-    filename: filenameOf(result.response.headers.get('Content-Disposition'), fallback),
-  };
-}
 
 export async function exportTrialBalance(query: TrialBalanceQuery): Promise<ReportFile> {
   return reportFile(
@@ -117,7 +103,7 @@ export async function exportUnreceivedWithholdingCertificates(
 }
 
 /** Downloads what download fetches, saved under the server's filename. */
-export function useExcelExport(download: () => Promise<ReportFile>) {
+export function useExcelExport<Asked = void>(download: (asked: Asked) => Promise<ReportFile>) {
   return useMutation({
     mutationFn: download,
     onSuccess: ({ blob, filename }) => {

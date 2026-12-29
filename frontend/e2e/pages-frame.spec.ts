@@ -732,6 +732,30 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  test('dua Faktur yang dicetak sekaligus masing-masing mulai di lembar baru', async ({ page }) => {
+    const print = visits.find((visit) => visit.route === '/print/documents');
+    expect(print).toBeDefined();
+    await page.setViewportSize({ width: paper.portrait, height: 800 });
+    // The same short Faktur twice over, which one sheet would hold.
+    const one = `/api/v1/sales-invoices/${posted.id}`;
+    const second = '0190f1d2-0000-7000-8000-00000000f0aa';
+    // A Draf only a hand-written address names takes no sheet, not even the first one.
+    const draft = '0190f1d2-0000-7000-8000-00000000f0bb';
+    const ids = [draft, posted.id, second];
+    await open(page, `/print/documents?type=SALES_INVOICE&ids=${JSON.stringify(ids)}`, {
+      [one]: posted,
+      [`/api/v1/sales-invoices/${second}`]: { ...posted, id: second },
+      [`/api/v1/sales-invoices/${draft}`]: { ...posted, id: draft, status: 'DRAFT' },
+    });
+    await expect(page.locator('.printed-report td').first()).toBeVisible();
+    await expect(page.locator(busy)).toHaveCount(0);
+    await printInArial(page);
+
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+
+    expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(2);
+  });
+
   test('Tanda Terima Faktur dengan lima faktur muat di satu halaman A4', async ({ page }) => {
     const print = visits.find(
       (visit) => visit.route === '/print/sales/invoice-handovers/$invoiceHandoverId',

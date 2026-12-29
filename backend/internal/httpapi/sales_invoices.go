@@ -255,19 +255,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
 	}
-	filter := sales.SalesInvoiceFilter{
-		CustomerID:         params.CustomerId,
-		Status:             documentStatusOf(params.Status),
-		InvoiceDateFrom:    dateOf(params.InvoiceDateFrom),
-		InvoiceDateTo:      dateOf(params.InvoiceDateTo),
-		DueDateFrom:        dateOf(params.DueDateFrom),
-		DueDateTo:          dateOf(params.DueDateTo),
-		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
-		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
-		Queue:              documentQueueOf(params.Queue),
-		Search:             textOf(params.Search),
-		Sort:               textOf(params.Sort),
-	}
+	filter := salesInvoiceFilter(params)
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {
 		return gen.SalesInvoicePage{}, err
@@ -375,4 +363,21 @@ func voidInvoice(ctx context.Context, docs sales.InvoiceDocuments, id uuid.UUID,
 		return sales.SalesInvoice{}, errMissingBody
 	}
 	return docs.Void(ctx, user.ID, id, body.Version, finance.DocumentVoid{Date: body.VoidDate.Time, Reason: body.Reason})
+}
+
+// salesInvoiceFilter is what the list and its export keep.
+func salesInvoiceFilter(p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter {
+	return sales.SalesInvoiceFilter{
+		CustomerID:         p.CustomerId,
+		Status:             documentStatusOf(p.Status),
+		InvoiceDateFrom:    dateOf(p.InvoiceDateFrom),
+		InvoiceDateTo:      dateOf(p.InvoiceDateTo),
+		DueDateFrom:        dateOf(p.DueDateFrom),
+		DueDateTo:          dateOf(p.DueDateTo),
+		TaxInvoiceRecorded: p.TaxInvoiceRecorded,
+		SettlementStatus:   settlementStatusOf(p.SettlementStatus),
+		Queue:              documentQueueOf(p.Queue),
+		Search:             textOf(p.Search),
+		Sort:               textOf(p.Sort),
+	}
 }

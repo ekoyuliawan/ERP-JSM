@@ -41,6 +41,7 @@ import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
+import { long as longInvoice, worst as worstInvoice } from './fixtures/invoices.ts';
 import * as userData from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
 
@@ -553,8 +554,28 @@ function examinationVisits(): Visit[] {
   ];
 }
 
+/** Two Faktur printed in one go (#536); the worst is two of the longest there is. */
+function batchPrintVisits(): Visit[] {
+  const route = '/print/documents';
+  const ids = [posted.id, longInvoice.id];
+  const path = `${route}?type=SALES_INVOICE&ids=${encodeURIComponent(JSON.stringify(ids))}`;
+  const answers = (invoices: Schemas['SalesInvoice'][]) =>
+    Object.fromEntries(
+      invoices.map((invoice, at) => [`/api/v1/sales-invoices/${ids[at] ?? ''}`, invoice]),
+    );
+  return [
+    {
+      route,
+      path,
+      instead: answers([posted, longInvoice]),
+      worst: answers([worstInvoice, worstInvoice]),
+    },
+  ];
+}
+
 export const visits: Visit[] = [
   ...examinationVisits(),
+  ...batchPrintVisits(),
   ...handoverVisits(),
   ...reconciliationVisits(),
   ...reportVisits(),

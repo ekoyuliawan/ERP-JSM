@@ -3,6 +3,16 @@
   margin: var(--ant-margin-xs) var(--ant-page-padding);
 }
 
+.bars {
+  display: grid;
+  flex: none;
+}
+
+.bars > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
 /* What the list is narrowed by, which its buttons say on the screen. */
 .printed {
   display: none;

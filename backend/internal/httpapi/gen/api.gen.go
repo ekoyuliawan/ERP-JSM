@@ -6977,6 +6977,9 @@ type DocumentSearch = string
 // DocumentSort defines model for DocumentSort.
 type DocumentSort = string
 
+// ExportIds defines model for ExportIds.
+type ExportIds = []openapi_types.UUID
+
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
 
@@ -7106,6 +7109,45 @@ type ListAPBillsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportAPBillsParams defines parameters for ExportAPBills.
+type ExportAPBillsParams struct {
+	// VendorId Hanya Tagihan Vendor Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Status Hanya Tagihan Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *openapi_types.Date `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *openapi_types.Date `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Tagihan Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // ListOpenVendorDepositsParams defines parameters for ListOpenVendorDeposits.
 type ListOpenVendorDepositsParams struct {
 	VendorId openapi_types.UUID `form:"vendor_id" json:"vendor_id"`
@@ -7171,6 +7213,33 @@ type ListCashDisbursementsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportCashDisbursementsParams defines parameters for ExportCashDisbursements.
+type ExportCashDisbursementsParams struct {
+	// Status Hanya Kas Keluar berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CashAccountId Hanya Kas Keluar dari Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteCashDisbursementParams defines parameters for DeleteCashDisbursement.
 type DeleteCashDisbursementParams struct {
 	// Version `version` dari Kas Keluar yang sedang dihapus
@@ -7207,6 +7276,33 @@ type ListCashReceiptsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportCashReceiptsParams defines parameters for ExportCashReceipts.
+type ExportCashReceiptsParams struct {
+	// Status Hanya Kas Masuk berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CashAccountId Hanya Kas Masuk ke Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteCashReceiptParams defines parameters for DeleteCashReceipt.
 type DeleteCashReceiptParams struct {
 	// Version `version` dari Kas Masuk yang sedang dihapus
@@ -7241,6 +7337,33 @@ type ListCashTransfersParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportCashTransfersParams defines parameters for ExportCashTransfers.
+type ExportCashTransfersParams struct {
+	// Status Hanya Transfer Kas/Bank berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CashAccountId Hanya Transfer Kas/Bank yang rekening asal atau rekening tujuannya Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // DeleteCashTransferParams defines parameters for DeleteCashTransfer.
@@ -7289,6 +7412,33 @@ type ListCreditNotesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportCreditNotesParams defines parameters for ExportCreditNotes.
+type ExportCreditNotesParams struct {
+	// Status Hanya Nota Kredit berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya Nota Kredit atas faktur Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // ListCancellableLinesParams defines parameters for ListCancellableLines.
@@ -7344,6 +7494,45 @@ type ListCustomerDepositsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportCustomerDepositsParams defines parameters for ExportCustomerDeposits.
+type ExportCustomerDepositsParams struct {
+	// CustomerId Hanya Uang Muka Pelanggan Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// Status Hanya Uang Muka Pelanggan berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// InvoiceDateFrom Tanggal paling awal yang ikut (inklusif)
+	InvoiceDateFrom *openapi_types.Date `form:"invoice_date_from,omitempty" json:"invoice_date_from,omitempty"`
+
+	// InvoiceDateTo Tanggal paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+	InvoiceDateTo *openapi_types.Date `form:"invoice_date_to,omitempty" json:"invoice_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteCustomerDepositParams defines parameters for DeleteCustomerDeposit.
 type DeleteCustomerDepositParams struct {
 	// Version `version` dari Uang Muka Pelanggan yang sedang dihapus
@@ -7381,6 +7570,36 @@ type ListCustomerPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportCustomerPaymentsParams defines parameters for ExportCustomerPayments.
+type ExportCustomerPaymentsParams struct {
+	// Status Hanya Penerimaan Pelanggan berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya penerimaan dari Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// CashAccountId Hanya penerimaan ke Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // ListOpenInvoicesParams defines parameters for ListOpenInvoices.
@@ -7428,6 +7647,36 @@ type ListCustomerRefundsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportCustomerRefundsParams defines parameters for ExportCustomerRefunds.
+type ExportCustomerRefundsParams struct {
+	// Status Hanya pengembalian dana berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// CustomerId Hanya pengembalian dana kepada Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// CashAccountId Hanya pengembalian dana dari Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // DeleteCustomerRefundParams defines parameters for DeleteCustomerRefund.
@@ -7543,6 +7792,30 @@ type ListManualJournalsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportManualJournalsParams defines parameters for ExportManualJournals.
+type ExportManualJournalsParams struct {
+	// Status Hanya Jurnal Umum berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal jurnal paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal jurnal paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteManualJournalParams defines parameters for DeleteManualJournal.
 type DeleteManualJournalParams struct {
 	// Version `version` dari Jurnal Umum yang sedang dihapus
@@ -7576,6 +7849,30 @@ type ListOpeningPayablesParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportOpeningPayablesParams defines parameters for ExportOpeningPayables.
+type ExportOpeningPayablesParams struct {
+	// Status Hanya Saldo Awal Utang berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteOpeningPayableParams defines parameters for DeleteOpeningPayable.
 type DeleteOpeningPayableParams struct {
 	// Version `version` dari Saldo Awal Utang yang sedang dihapus
@@ -7607,6 +7904,30 @@ type ListOpeningReceivablesParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportOpeningReceivablesParams defines parameters for ExportOpeningReceivables.
+type ExportOpeningReceivablesParams struct {
+	// Status Hanya Saldo Awal Piutang berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // DeleteOpeningReceivableParams defines parameters for DeleteOpeningReceivable.
@@ -7865,6 +8186,45 @@ type ListSalesInvoicesParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportSalesInvoicesParams defines parameters for ExportSalesInvoices.
+type ExportSalesInvoicesParams struct {
+	// CustomerId Hanya Faktur Penjualan Pelanggan ini
+	CustomerId *openapi_types.UUID `form:"customer_id,omitempty" json:"customer_id,omitempty"`
+
+	// Status Hanya Faktur Penjualan berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// InvoiceDateFrom Tanggal faktur paling awal yang ikut (inklusif)
+	InvoiceDateFrom *openapi_types.Date `form:"invoice_date_from,omitempty" json:"invoice_date_from,omitempty"`
+
+	// InvoiceDateTo Tanggal faktur paling akhir yang ikut (inklusif); tidak boleh sebelum invoice_date_from (422)
+	InvoiceDateTo *openapi_types.Date `form:"invoice_date_to,omitempty" json:"invoice_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // ListOpenCustomerDepositsParams defines parameters for ListOpenCustomerDeposits.
 type ListOpenCustomerDepositsParams struct {
 	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
@@ -7951,6 +8311,45 @@ type ListVendorDepositsParams struct {
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
+// ExportVendorDepositsParams defines parameters for ExportVendorDeposits.
+type ExportVendorDepositsParams struct {
+	// VendorId Hanya Uang Muka Vendor Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// Status Hanya Uang Muka Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// PostingDateFrom Tanggal pembukuan paling awal yang ikut (inklusif)
+	PostingDateFrom *openapi_types.Date `form:"posting_date_from,omitempty" json:"posting_date_from,omitempty"`
+
+	// PostingDateTo Tanggal pembukuan paling akhir yang ikut (inklusif); tidak boleh sebelum posting_date_from (422)
+	PostingDateTo *openapi_types.Date `form:"posting_date_to,omitempty" json:"posting_date_to,omitempty"`
+
+	// DueDateFrom Jatuh tempo paling awal yang ikut (inklusif)
+	DueDateFrom *openapi_types.Date `form:"due_date_from,omitempty" json:"due_date_from,omitempty"`
+
+	// DueDateTo Jatuh tempo paling akhir yang ikut (inklusif); tidak boleh sebelum due_date_from (422)
+	DueDateTo *openapi_types.Date `form:"due_date_to,omitempty" json:"due_date_to,omitempty"`
+
+	// SettlementStatus Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim
+	SettlementStatus *SettlementStatusFilter `form:"settlement_status,omitempty" json:"settlement_status,omitempty"`
+
+	// TaxInvoiceRecorded `false` hanya memuat Uang Muka Vendor POSTED ber-PPN yang Faktur Pajaknya belum diterima; `true` hanya yang sudah dicatat; semua bila tidak dikirim
+	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
+}
+
 // DeleteVendorDepositParams defines parameters for DeleteVendorDeposit.
 type DeleteVendorDepositParams struct {
 	// Version `version` dari Uang Muka Vendor yang sedang dihapus
@@ -7988,6 +8387,36 @@ type ListVendorPaymentsParams struct {
 
 	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
 	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+}
+
+// ExportVendorPaymentsParams defines parameters for ExportVendorPayments.
+type ExportVendorPaymentsParams struct {
+	// Status Hanya Pembayaran Vendor berstatus ini; semua status bila tidak dikirim
+	Status *DocumentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// VendorId Hanya pembayaran ke Vendor ini
+	VendorId *openapi_types.UUID `form:"vendor_id,omitempty" json:"vendor_id,omitempty"`
+
+	// CashAccountId Hanya pembayaran dari Rekening Kas/Bank ini
+	CashAccountId *openapi_types.UUID `form:"cash_account_id,omitempty" json:"cash_account_id,omitempty"`
+
+	// DateFrom Tanggal dokumen paling awal yang ikut (inklusif)
+	DateFrom *openapi_types.Date `form:"date_from,omitempty" json:"date_from,omitempty"`
+
+	// DateTo Tanggal dokumen paling akhir yang ikut (inklusif); tidak boleh sebelum date_from (422)
+	DateTo *openapi_types.Date `form:"date_to,omitempty" json:"date_to,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO, No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`, sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
+
+	// Ids Hanya dokumen ini, di antara yang cocok dengan saringan; semua yang cocok bila tidak dikirim. Paling banyak 200. Dokumen yang tidak lagi cocok membuat ekspor ditolak (422).
+	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
 // ListOpenBillsParams defines parameters for ListOpenBills.
@@ -8468,6 +8897,9 @@ type ServerInterface interface {
 	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/ap-bills)
 	CreateAPBill(w http.ResponseWriter, r *http.Request)
+	// ExportAPBills Daftar Tagihan Vendor sebagai file Excel
+	// (GET /api/v1/ap-bills/export)
+	ExportAPBills(w http.ResponseWriter, r *http.Request, params ExportAPBillsParams)
 	// GetAPBillFilterOptions Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
 	// (GET /api/v1/ap-bills/filter-options)
 	GetAPBillFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8549,6 +8981,9 @@ type ServerInterface interface {
 	// CreateCashDisbursement Membuat Kas Keluar DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-disbursements)
 	CreateCashDisbursement(w http.ResponseWriter, r *http.Request)
+	// ExportCashDisbursements Daftar Kas Keluar sebagai file Excel
+	// (GET /api/v1/cash-disbursements/export)
+	ExportCashDisbursements(w http.ResponseWriter, r *http.Request, params ExportCashDisbursementsParams)
 	// GetCashDisbursementFilterOptions Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-disbursements/filter-options)
 	GetCashDisbursementFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8585,6 +9020,9 @@ type ServerInterface interface {
 	// CreateCashReceipt Membuat Kas Masuk DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-receipts)
 	CreateCashReceipt(w http.ResponseWriter, r *http.Request)
+	// ExportCashReceipts Daftar Kas Masuk sebagai file Excel
+	// (GET /api/v1/cash-receipts/export)
+	ExportCashReceipts(w http.ResponseWriter, r *http.Request, params ExportCashReceiptsParams)
 	// GetCashReceiptFilterOptions Pilihan saringan daftar Kas Masuk (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-receipts/filter-options)
 	GetCashReceiptFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8621,6 +9059,9 @@ type ServerInterface interface {
 	// CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-transfers)
 	CreateCashTransfer(w http.ResponseWriter, r *http.Request)
+	// ExportCashTransfers Daftar Transfer Kas/Bank sebagai file Excel
+	// (GET /api/v1/cash-transfers/export)
+	ExportCashTransfers(w http.ResponseWriter, r *http.Request, params ExportCashTransfersParams)
 	// GetCashTransferFilterOptions Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-transfers/filter-options)
 	GetCashTransferFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8681,6 +9122,9 @@ type ServerInterface interface {
 	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
 	// (POST /api/v1/credit-notes)
 	CreateCreditNote(w http.ResponseWriter, r *http.Request)
+	// ExportCreditNotes Daftar Nota Kredit sebagai file Excel
+	// (GET /api/v1/credit-notes/export)
+	ExportCreditNotes(w http.ResponseWriter, r *http.Request, params ExportCreditNotesParams)
 	// GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/credit-notes/filter-options)
 	GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8720,6 +9164,9 @@ type ServerInterface interface {
 	// CreateCustomerDeposit Membuat Uang Muka Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-deposits)
 	CreateCustomerDeposit(w http.ResponseWriter, r *http.Request)
+	// ExportCustomerDeposits Daftar Uang Muka Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-deposits/export)
+	ExportCustomerDeposits(w http.ResponseWriter, r *http.Request, params ExportCustomerDepositsParams)
 	// GetCustomerDepositFilterOptions Pilihan filter daftar Uang Muka Pelanggan (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/customer-deposits/filter-options)
 	GetCustomerDepositFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8759,6 +9206,9 @@ type ServerInterface interface {
 	// CreateCustomerPayment Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-payments)
 	CreateCustomerPayment(w http.ResponseWriter, r *http.Request)
+	// ExportCustomerPayments Daftar Penerimaan Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-payments/export)
+	ExportCustomerPayments(w http.ResponseWriter, r *http.Request, params ExportCustomerPaymentsParams)
 	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-payments/filter-options)
 	GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8798,6 +9248,9 @@ type ServerInterface interface {
 	// CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-refunds)
 	CreateCustomerRefund(w http.ResponseWriter, r *http.Request)
+	// ExportCustomerRefunds Daftar Pengembalian Dana Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-refunds/export)
+	ExportCustomerRefunds(w http.ResponseWriter, r *http.Request, params ExportCustomerRefundsParams)
 	// GetCustomerRefundFilterOptions Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-refunds/filter-options)
 	GetCustomerRefundFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -8897,6 +9350,9 @@ type ServerInterface interface {
 	// CreateManualJournal Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/manual-journals)
 	CreateManualJournal(w http.ResponseWriter, r *http.Request)
+	// ExportManualJournals Daftar Jurnal Umum sebagai file Excel
+	// (GET /api/v1/manual-journals/export)
+	ExportManualJournals(w http.ResponseWriter, r *http.Request, params ExportManualJournalsParams)
 	// GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
 	// (GET /api/v1/manual-journals/form-options)
 	GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request)
@@ -8936,6 +9392,9 @@ type ServerInterface interface {
 	// CreateOpeningPayable Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/opening-payables)
 	CreateOpeningPayable(w http.ResponseWriter, r *http.Request)
+	// ExportOpeningPayables Daftar Saldo Awal Utang sebagai file Excel
+	// (GET /api/v1/opening-payables/export)
+	ExportOpeningPayables(w http.ResponseWriter, r *http.Request, params ExportOpeningPayablesParams)
 	// GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
 	// (GET /api/v1/opening-payables/form-options)
 	GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request)
@@ -8969,6 +9428,9 @@ type ServerInterface interface {
 	// CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/opening-receivables)
 	CreateOpeningReceivable(w http.ResponseWriter, r *http.Request)
+	// ExportOpeningReceivables Daftar Saldo Awal Piutang sebagai file Excel
+	// (GET /api/v1/opening-receivables/export)
+	ExportOpeningReceivables(w http.ResponseWriter, r *http.Request, params ExportOpeningReceivablesParams)
 	// GetOpeningReceivableFormOptions Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
 	// (GET /api/v1/opening-receivables/form-options)
 	GetOpeningReceivableFormOptions(w http.ResponseWriter, r *http.Request)
@@ -9089,6 +9551,9 @@ type ServerInterface interface {
 	// CreateSalesInvoice Membuat Faktur Penjualan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/sales-invoices)
 	CreateSalesInvoice(w http.ResponseWriter, r *http.Request)
+	// ExportSalesInvoices Daftar Faktur Penjualan sebagai file Excel
+	// (GET /api/v1/sales-invoices/export)
+	ExportSalesInvoices(w http.ResponseWriter, r *http.Request, params ExportSalesInvoicesParams)
 	// GetSalesInvoiceFilterOptions Pilihan filter daftar Faktur Penjualan (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/sales-invoices/filter-options)
 	GetSalesInvoiceFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -9155,6 +9620,9 @@ type ServerInterface interface {
 	// CreateVendorDeposit Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/vendor-deposits)
 	CreateVendorDeposit(w http.ResponseWriter, r *http.Request)
+	// ExportVendorDeposits Daftar Uang Muka Vendor sebagai file Excel
+	// (GET /api/v1/vendor-deposits/export)
+	ExportVendorDeposits(w http.ResponseWriter, r *http.Request, params ExportVendorDepositsParams)
 	// GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
 	// (GET /api/v1/vendor-deposits/filter-options)
 	GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -9194,6 +9662,9 @@ type ServerInterface interface {
 	// CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/vendor-payments)
 	CreateVendorPayment(w http.ResponseWriter, r *http.Request)
+	// ExportVendorPayments Daftar Pembayaran Vendor sebagai file Excel
+	// (GET /api/v1/vendor-payments/export)
+	ExportVendorPayments(w http.ResponseWriter, r *http.Request, params ExportVendorPaymentsParams)
 	// GetVendorPaymentFilterOptions Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
 	// (GET /api/v1/vendor-payments/filter-options)
 	GetVendorPaymentFilterOptions(w http.ResponseWriter, r *http.Request)
@@ -9313,6 +9784,12 @@ func (_ Unimplemented) ListAPBills(w http.ResponseWriter, r *http.Request, param
 // CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/ap-bills)
 func (_ Unimplemented) CreateAPBill(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportAPBills Daftar Tagihan Vendor sebagai file Excel
+// (GET /api/v1/ap-bills/export)
+func (_ Unimplemented) ExportAPBills(w http.ResponseWriter, r *http.Request, params ExportAPBillsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9478,6 +9955,12 @@ func (_ Unimplemented) CreateCashDisbursement(w http.ResponseWriter, r *http.Req
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportCashDisbursements Daftar Kas Keluar sebagai file Excel
+// (GET /api/v1/cash-disbursements/export)
+func (_ Unimplemented) ExportCashDisbursements(w http.ResponseWriter, r *http.Request, params ExportCashDisbursementsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetCashDisbursementFilterOptions Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif)
 // (GET /api/v1/cash-disbursements/filter-options)
 func (_ Unimplemented) GetCashDisbursementFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -9550,6 +10033,12 @@ func (_ Unimplemented) CreateCashReceipt(w http.ResponseWriter, r *http.Request)
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportCashReceipts Daftar Kas Masuk sebagai file Excel
+// (GET /api/v1/cash-receipts/export)
+func (_ Unimplemented) ExportCashReceipts(w http.ResponseWriter, r *http.Request, params ExportCashReceiptsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetCashReceiptFilterOptions Pilihan saringan daftar Kas Masuk (semua Rekening Kas/Bank, termasuk yang nonaktif)
 // (GET /api/v1/cash-receipts/filter-options)
 func (_ Unimplemented) GetCashReceiptFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -9619,6 +10108,12 @@ func (_ Unimplemented) ListCashTransfers(w http.ResponseWriter, r *http.Request,
 // CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/cash-transfers)
 func (_ Unimplemented) CreateCashTransfer(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCashTransfers Daftar Transfer Kas/Bank sebagai file Excel
+// (GET /api/v1/cash-transfers/export)
+func (_ Unimplemented) ExportCashTransfers(w http.ResponseWriter, r *http.Request, params ExportCashTransfersParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9742,6 +10237,12 @@ func (_ Unimplemented) CreateCreditNote(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportCreditNotes Daftar Nota Kredit sebagai file Excel
+// (GET /api/v1/credit-notes/export)
+func (_ Unimplemented) ExportCreditNotes(w http.ResponseWriter, r *http.Request, params ExportCreditNotesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
 // (GET /api/v1/credit-notes/filter-options)
 func (_ Unimplemented) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -9817,6 +10318,12 @@ func (_ Unimplemented) ListCustomerDeposits(w http.ResponseWriter, r *http.Reque
 // CreateCustomerDeposit Membuat Uang Muka Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/customer-deposits)
 func (_ Unimplemented) CreateCustomerDeposit(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCustomerDeposits Daftar Uang Muka Pelanggan sebagai file Excel
+// (GET /api/v1/customer-deposits/export)
+func (_ Unimplemented) ExportCustomerDeposits(w http.ResponseWriter, r *http.Request, params ExportCustomerDepositsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -9898,6 +10405,12 @@ func (_ Unimplemented) CreateCustomerPayment(w http.ResponseWriter, r *http.Requ
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportCustomerPayments Daftar Penerimaan Pelanggan sebagai file Excel
+// (GET /api/v1/customer-payments/export)
+func (_ Unimplemented) ExportCustomerPayments(w http.ResponseWriter, r *http.Request, params ExportCustomerPaymentsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 // (GET /api/v1/customer-payments/filter-options)
 func (_ Unimplemented) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -9973,6 +10486,12 @@ func (_ Unimplemented) ListCustomerRefunds(w http.ResponseWriter, r *http.Reques
 // CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/customer-refunds)
 func (_ Unimplemented) CreateCustomerRefund(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportCustomerRefunds Daftar Pengembalian Dana Pelanggan sebagai file Excel
+// (GET /api/v1/customer-refunds/export)
+func (_ Unimplemented) ExportCustomerRefunds(w http.ResponseWriter, r *http.Request, params ExportCustomerRefundsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10174,6 +10693,12 @@ func (_ Unimplemented) CreateManualJournal(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportManualJournals Daftar Jurnal Umum sebagai file Excel
+// (GET /api/v1/manual-journals/export)
+func (_ Unimplemented) ExportManualJournals(w http.ResponseWriter, r *http.Request, params ExportManualJournalsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
 // (GET /api/v1/manual-journals/form-options)
 func (_ Unimplemented) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
@@ -10252,6 +10777,12 @@ func (_ Unimplemented) CreateOpeningPayable(w http.ResponseWriter, r *http.Reque
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportOpeningPayables Daftar Saldo Awal Utang sebagai file Excel
+// (GET /api/v1/opening-payables/export)
+func (_ Unimplemented) ExportOpeningPayables(w http.ResponseWriter, r *http.Request, params ExportOpeningPayablesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
 // (GET /api/v1/opening-payables/form-options)
 func (_ Unimplemented) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
@@ -10315,6 +10846,12 @@ func (_ Unimplemented) ListOpeningReceivables(w http.ResponseWriter, r *http.Req
 // CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/opening-receivables)
 func (_ Unimplemented) CreateOpeningReceivable(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportOpeningReceivables Daftar Saldo Awal Piutang sebagai file Excel
+// (GET /api/v1/opening-receivables/export)
+func (_ Unimplemented) ExportOpeningReceivables(w http.ResponseWriter, r *http.Request, params ExportOpeningReceivablesParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -10558,6 +11095,12 @@ func (_ Unimplemented) CreateSalesInvoice(w http.ResponseWriter, r *http.Request
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportSalesInvoices Daftar Faktur Penjualan sebagai file Excel
+// (GET /api/v1/sales-invoices/export)
+func (_ Unimplemented) ExportSalesInvoices(w http.ResponseWriter, r *http.Request, params ExportSalesInvoicesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetSalesInvoiceFilterOptions Pilihan filter daftar Faktur Penjualan (semua Pelanggan, aktif atau tidak)
 // (GET /api/v1/sales-invoices/filter-options)
 func (_ Unimplemented) GetSalesInvoiceFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -10690,6 +11233,12 @@ func (_ Unimplemented) CreateVendorDeposit(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ExportVendorDeposits Daftar Uang Muka Vendor sebagai file Excel
+// (GET /api/v1/vendor-deposits/export)
+func (_ Unimplemented) ExportVendorDeposits(w http.ResponseWriter, r *http.Request, params ExportVendorDepositsParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
 // (GET /api/v1/vendor-deposits/filter-options)
 func (_ Unimplemented) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
@@ -10765,6 +11314,12 @@ func (_ Unimplemented) ListVendorPayments(w http.ResponseWriter, r *http.Request
 // CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
 // (POST /api/v1/vendor-payments)
 func (_ Unimplemented) CreateVendorPayment(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ExportVendorPayments Daftar Pembayaran Vendor sebagai file Excel
+// (GET /api/v1/vendor-payments/export)
+func (_ Unimplemented) ExportVendorPayments(w http.ResponseWriter, r *http.Request, params ExportVendorPaymentsParams) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -11234,6 +11789,182 @@ func (siw *ServerInterfaceWrapper) CreateAPBill(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateAPBill(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAPBills operation middleware
+func (siw *ServerInterfaceWrapper) ExportAPBills(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportAPBillsParams
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAPBills(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12037,6 +12768,130 @@ func (siw *ServerInterfaceWrapper) CreateCashDisbursement(w http.ResponseWriter,
 	handler.ServeHTTP(w, r)
 }
 
+// ExportCashDisbursements operation middleware
+func (siw *ServerInterfaceWrapper) ExportCashDisbursements(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCashDisbursementsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCashDisbursements(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCashDisbursementFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetCashDisbursementFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -12440,6 +13295,130 @@ func (siw *ServerInterfaceWrapper) CreateCashReceipt(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ExportCashReceipts operation middleware
+func (siw *ServerInterfaceWrapper) ExportCashReceipts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCashReceiptsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCashReceipts(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCashReceiptFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetCashReceiptFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -12834,6 +13813,130 @@ func (siw *ServerInterfaceWrapper) CreateCashTransfer(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCashTransfer(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCashTransfers operation middleware
+func (siw *ServerInterfaceWrapper) ExportCashTransfers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCashTransfersParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCashTransfers(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13415,6 +14518,130 @@ func (siw *ServerInterfaceWrapper) CreateCreditNote(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ExportCreditNotes operation middleware
+func (siw *ServerInterfaceWrapper) ExportCreditNotes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCreditNotesParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCreditNotes(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCreditNoteFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -13903,6 +15130,182 @@ func (siw *ServerInterfaceWrapper) CreateCustomerDeposit(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// ExportCustomerDeposits operation middleware
+func (siw *ServerInterfaceWrapper) ExportCustomerDeposits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCustomerDepositsParams
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "invoice_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "invoice_date_from", r.URL.Query(), &params.InvoiceDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "invoice_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "invoice_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "invoice_date_to", r.URL.Query(), &params.InvoiceDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "invoice_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCustomerDeposits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCustomerDepositFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetCustomerDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -14336,6 +15739,143 @@ func (siw *ServerInterfaceWrapper) CreateCustomerPayment(w http.ResponseWriter, 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCustomerPayment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCustomerPayments operation middleware
+func (siw *ServerInterfaceWrapper) ExportCustomerPayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCustomerPaymentsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCustomerPayments(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14798,6 +16338,143 @@ func (siw *ServerInterfaceWrapper) CreateCustomerRefund(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateCustomerRefund(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportCustomerRefunds operation middleware
+func (siw *ServerInterfaceWrapper) ExportCustomerRefunds(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportCustomerRefundsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportCustomerRefunds(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15918,6 +17595,117 @@ func (siw *ServerInterfaceWrapper) CreateManualJournal(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ExportManualJournals operation middleware
+func (siw *ServerInterfaceWrapper) ExportManualJournals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportManualJournalsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportManualJournals(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetManualJournalFormOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -16322,6 +18110,117 @@ func (siw *ServerInterfaceWrapper) CreateOpeningPayable(w http.ResponseWriter, r
 	handler.ServeHTTP(w, r)
 }
 
+// ExportOpeningPayables operation middleware
+func (siw *ServerInterfaceWrapper) ExportOpeningPayables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportOpeningPayablesParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportOpeningPayables(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetOpeningPayableFormOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -16689,6 +18588,117 @@ func (siw *ServerInterfaceWrapper) CreateOpeningReceivable(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateOpeningReceivable(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportOpeningReceivables operation middleware
+func (siw *ServerInterfaceWrapper) ExportOpeningReceivables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportOpeningReceivablesParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportOpeningReceivables(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -18353,6 +20363,182 @@ func (siw *ServerInterfaceWrapper) CreateSalesInvoice(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ExportSalesInvoices operation middleware
+func (siw *ServerInterfaceWrapper) ExportSalesInvoices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportSalesInvoicesParams
+
+	// ------------- Optional query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "invoice_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "invoice_date_from", r.URL.Query(), &params.InvoiceDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "invoice_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "invoice_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "invoice_date_to", r.URL.Query(), &params.InvoiceDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "invoice_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "invoice_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportSalesInvoices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetSalesInvoiceFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetSalesInvoiceFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -19137,6 +21323,182 @@ func (siw *ServerInterfaceWrapper) CreateVendorDeposit(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ExportVendorDeposits operation middleware
+func (siw *ServerInterfaceWrapper) ExportVendorDeposits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportVendorDepositsParams
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_from", r.URL.Query(), &params.PostingDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "posting_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "posting_date_to", r.URL.Query(), &params.PostingDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "posting_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "posting_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_from", r.URL.Query(), &params.DueDateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "due_date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "due_date_to", r.URL.Query(), &params.DueDateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "due_date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "due_date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "settlement_status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "settlement_status", r.URL.Query(), &params.SettlementStatus, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "settlement_status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "settlement_status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "tax_invoice_recorded" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "tax_invoice_recorded", r.URL.Query(), &params.TaxInvoiceRecorded, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportVendorDeposits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetVendorDepositFilterOptions operation middleware
 func (siw *ServerInterfaceWrapper) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
 
@@ -19570,6 +21932,143 @@ func (siw *ServerInterfaceWrapper) CreateVendorPayment(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateVendorPayment(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportVendorPayments operation middleware
+func (siw *ServerInterfaceWrapper) ExportVendorPayments(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportVendorPaymentsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "vendor_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "vendor_id", r.URL.Query(), &params.VendorId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "vendor_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "vendor_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cash_account_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cash_account_id", r.URL.Query(), &params.CashAccountId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cash_account_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cash_account_id", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_from", r.URL.Query(), &params.DateFrom, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "date_to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "date_to", r.URL.Query(), &params.DateTo, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "date_to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date_to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportVendorPayments(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20648,6 +23147,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-deposits", wrapper.CreateCustomerDeposit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-deposits/export", wrapper.ExportCustomerDeposits)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customer-deposits/form-options", wrapper.GetCustomerDepositFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20685,6 +23187,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices", wrapper.CreateSalesInvoice)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sales-invoices/export", wrapper.ExportSalesInvoices)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/form-options", wrapper.GetSalesInvoiceFormOptions)
@@ -20729,6 +23234,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/ap-bills", wrapper.CreateAPBill)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/ap-bills/export", wrapper.ExportAPBills)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/ap-bills/form-options", wrapper.GetAPBillFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20771,6 +23279,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/vendor-deposits", wrapper.CreateVendorDeposit)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-deposits/export", wrapper.ExportVendorDeposits)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/vendor-deposits/form-options", wrapper.GetVendorDepositFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20810,6 +23321,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/opening-receivables", wrapper.CreateOpeningReceivable)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-receivables/export", wrapper.ExportOpeningReceivables)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/opening-receivables/form-options", wrapper.GetOpeningReceivableFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20843,6 +23357,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/opening-payables", wrapper.CreateOpeningPayable)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/opening-payables/export", wrapper.ExportOpeningPayables)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/opening-payables/form-options", wrapper.GetOpeningPayableFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20874,6 +23391,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/customer-payments", wrapper.CreateCustomerPayment)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-payments/export", wrapper.ExportCustomerPayments)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customer-payments/form-options", wrapper.GetCustomerPaymentFormOptions)
@@ -20915,6 +23435,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/vendor-payments", wrapper.CreateVendorPayment)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/vendor-payments/export", wrapper.ExportVendorPayments)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/vendor-payments/form-options", wrapper.GetVendorPaymentFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20954,6 +23477,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/customer-refunds", wrapper.CreateCustomerRefund)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/customer-refunds/export", wrapper.ExportCustomerRefunds)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/customer-refunds/form-options", wrapper.GetCustomerRefundFormOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -20988,6 +23514,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/credit-notes", wrapper.CreateCreditNote)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/credit-notes/export", wrapper.ExportCreditNotes)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/credit-notes/form-options", wrapper.GetCreditNoteFormOptions)
@@ -21062,6 +23591,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-disbursements", wrapper.CreateCashDisbursement)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-disbursements/export", wrapper.ExportCashDisbursements)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-disbursements/filter-options", wrapper.GetCashDisbursementFilterOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -21098,6 +23630,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Post(options.BaseURL+"/api/v1/cash-receipts", wrapper.CreateCashReceipt)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-receipts/export", wrapper.ExportCashReceipts)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-receipts/filter-options", wrapper.GetCashReceiptFilterOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -21132,6 +23667,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/cash-transfers", wrapper.CreateCashTransfer)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/cash-transfers/export", wrapper.ExportCashTransfers)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/cash-transfers/filter-options", wrapper.GetCashTransferFilterOptions)
@@ -21180,6 +23718,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/manual-journals", wrapper.CreateManualJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/manual-journals/export", wrapper.ExportManualJournals)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/manual-journals/form-options", wrapper.GetManualJournalFormOptions)
@@ -21869,6 +24410,104 @@ type CreateAPBill422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateAPBill422ApplicationProblemPlusJSONResponse) VisitCreateAPBillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAPBillsRequestObject struct {
+	Params ExportAPBillsParams
+}
+
+type ExportAPBillsResponseObject interface {
+	VisitExportAPBillsResponse(w http.ResponseWriter) error
+}
+
+type ExportAPBills200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportAPBills200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportAPBillsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportAPBills400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAPBills400ApplicationProblemPlusJSONResponse) VisitExportAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAPBills401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAPBills401ApplicationProblemPlusJSONResponse) VisitExportAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAPBills403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAPBills403ApplicationProblemPlusJSONResponse) VisitExportAPBillsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportAPBills422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportAPBills422ApplicationProblemPlusJSONResponse) VisitExportAPBillsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -24332,6 +26971,104 @@ func (response CreateCashDisbursement422ApplicationProblemPlusJSONResponse) Visi
 	return err
 }
 
+type ExportCashDisbursementsRequestObject struct {
+	Params ExportCashDisbursementsParams
+}
+
+type ExportCashDisbursementsResponseObject interface {
+	VisitExportCashDisbursementsResponse(w http.ResponseWriter) error
+}
+
+type ExportCashDisbursements200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCashDisbursements200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCashDisbursementsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCashDisbursements400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashDisbursements400ApplicationProblemPlusJSONResponse) VisitExportCashDisbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashDisbursements401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashDisbursements401ApplicationProblemPlusJSONResponse) VisitExportCashDisbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashDisbursements403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashDisbursements403ApplicationProblemPlusJSONResponse) VisitExportCashDisbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashDisbursements422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashDisbursements422ApplicationProblemPlusJSONResponse) VisitExportCashDisbursementsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCashDisbursementFilterOptionsRequestObject struct {
 }
 
@@ -25522,6 +28259,104 @@ func (response CreateCashReceipt422ApplicationProblemPlusJSONResponse) VisitCrea
 	return err
 }
 
+type ExportCashReceiptsRequestObject struct {
+	Params ExportCashReceiptsParams
+}
+
+type ExportCashReceiptsResponseObject interface {
+	VisitExportCashReceiptsResponse(w http.ResponseWriter) error
+}
+
+type ExportCashReceipts200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCashReceipts200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCashReceiptsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCashReceipts400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashReceipts400ApplicationProblemPlusJSONResponse) VisitExportCashReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashReceipts401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashReceipts401ApplicationProblemPlusJSONResponse) VisitExportCashReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashReceipts403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashReceipts403ApplicationProblemPlusJSONResponse) VisitExportCashReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashReceipts422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashReceipts422ApplicationProblemPlusJSONResponse) VisitExportCashReceiptsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCashReceiptFilterOptionsRequestObject struct {
 }
 
@@ -26701,6 +29536,104 @@ type CreateCashTransfer422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateCashTransfer422ApplicationProblemPlusJSONResponse) VisitCreateCashTransferResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashTransfersRequestObject struct {
+	Params ExportCashTransfersParams
+}
+
+type ExportCashTransfersResponseObject interface {
+	VisitExportCashTransfersResponse(w http.ResponseWriter) error
+}
+
+type ExportCashTransfers200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCashTransfers200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCashTransfersResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCashTransfers400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashTransfers400ApplicationProblemPlusJSONResponse) VisitExportCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashTransfers401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashTransfers401ApplicationProblemPlusJSONResponse) VisitExportCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashTransfers403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashTransfers403ApplicationProblemPlusJSONResponse) VisitExportCashTransfersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCashTransfers422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCashTransfers422ApplicationProblemPlusJSONResponse) VisitExportCashTransfersResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -28556,6 +31489,104 @@ func (response CreateCreditNote422ApplicationProblemPlusJSONResponse) VisitCreat
 	return err
 }
 
+type ExportCreditNotesRequestObject struct {
+	Params ExportCreditNotesParams
+}
+
+type ExportCreditNotesResponseObject interface {
+	VisitExportCreditNotesResponse(w http.ResponseWriter) error
+}
+
+type ExportCreditNotes200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCreditNotes200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCreditNotesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCreditNotes400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCreditNotes400ApplicationProblemPlusJSONResponse) VisitExportCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCreditNotes401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCreditNotes401ApplicationProblemPlusJSONResponse) VisitExportCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCreditNotes403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCreditNotes403ApplicationProblemPlusJSONResponse) VisitExportCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCreditNotes422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCreditNotes422ApplicationProblemPlusJSONResponse) VisitExportCreditNotesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCreditNoteFilterOptionsRequestObject struct {
 }
 
@@ -29807,6 +32838,104 @@ type CreateCustomerDeposit422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateCustomerDeposit422ApplicationProblemPlusJSONResponse) VisitCreateCustomerDepositResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerDepositsRequestObject struct {
+	Params ExportCustomerDepositsParams
+}
+
+type ExportCustomerDepositsResponseObject interface {
+	VisitExportCustomerDepositsResponse(w http.ResponseWriter) error
+}
+
+type ExportCustomerDeposits200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCustomerDeposits200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCustomerDeposits400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerDeposits400ApplicationProblemPlusJSONResponse) VisitExportCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerDeposits401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerDeposits401ApplicationProblemPlusJSONResponse) VisitExportCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerDeposits403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerDeposits403ApplicationProblemPlusJSONResponse) VisitExportCustomerDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerDeposits422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerDeposits422ApplicationProblemPlusJSONResponse) VisitExportCustomerDepositsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -31111,6 +34240,104 @@ func (response CreateCustomerPayment422ApplicationProblemPlusJSONResponse) Visit
 	return err
 }
 
+type ExportCustomerPaymentsRequestObject struct {
+	Params ExportCustomerPaymentsParams
+}
+
+type ExportCustomerPaymentsResponseObject interface {
+	VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error
+}
+
+type ExportCustomerPayments200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCustomerPayments200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCustomerPayments400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerPayments400ApplicationProblemPlusJSONResponse) VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerPayments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerPayments401ApplicationProblemPlusJSONResponse) VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerPayments403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerPayments403ApplicationProblemPlusJSONResponse) VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerPayments422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerPayments422ApplicationProblemPlusJSONResponse) VisitExportCustomerPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCustomerPaymentFilterOptionsRequestObject struct {
 }
 
@@ -32376,6 +35603,104 @@ type CreateCustomerRefund422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateCustomerRefund422ApplicationProblemPlusJSONResponse) VisitCreateCustomerRefundResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerRefundsRequestObject struct {
+	Params ExportCustomerRefundsParams
+}
+
+type ExportCustomerRefundsResponseObject interface {
+	VisitExportCustomerRefundsResponse(w http.ResponseWriter) error
+}
+
+type ExportCustomerRefunds200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportCustomerRefunds200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportCustomerRefunds400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerRefunds400ApplicationProblemPlusJSONResponse) VisitExportCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerRefunds401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerRefunds401ApplicationProblemPlusJSONResponse) VisitExportCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerRefunds403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerRefunds403ApplicationProblemPlusJSONResponse) VisitExportCustomerRefundsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportCustomerRefunds422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportCustomerRefunds422ApplicationProblemPlusJSONResponse) VisitExportCustomerRefundsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -35451,6 +38776,104 @@ func (response CreateManualJournal422ApplicationProblemPlusJSONResponse) VisitCr
 	return err
 }
 
+type ExportManualJournalsRequestObject struct {
+	Params ExportManualJournalsParams
+}
+
+type ExportManualJournalsResponseObject interface {
+	VisitExportManualJournalsResponse(w http.ResponseWriter) error
+}
+
+type ExportManualJournals200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportManualJournals200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportManualJournalsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportManualJournals400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportManualJournals400ApplicationProblemPlusJSONResponse) VisitExportManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportManualJournals401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportManualJournals401ApplicationProblemPlusJSONResponse) VisitExportManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportManualJournals403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportManualJournals403ApplicationProblemPlusJSONResponse) VisitExportManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportManualJournals422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportManualJournals422ApplicationProblemPlusJSONResponse) VisitExportManualJournalsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetManualJournalFormOptionsRequestObject struct {
 }
 
@@ -36687,6 +40110,104 @@ func (response CreateOpeningPayable422ApplicationProblemPlusJSONResponse) VisitC
 	return err
 }
 
+type ExportOpeningPayablesRequestObject struct {
+	Params ExportOpeningPayablesParams
+}
+
+type ExportOpeningPayablesResponseObject interface {
+	VisitExportOpeningPayablesResponse(w http.ResponseWriter) error
+}
+
+type ExportOpeningPayables200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportOpeningPayables200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportOpeningPayables400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningPayables400ApplicationProblemPlusJSONResponse) VisitExportOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningPayables401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningPayables401ApplicationProblemPlusJSONResponse) VisitExportOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningPayables403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningPayables403ApplicationProblemPlusJSONResponse) VisitExportOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningPayables422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningPayables422ApplicationProblemPlusJSONResponse) VisitExportOpeningPayablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOpeningPayableFormOptionsRequestObject struct {
 }
 
@@ -37813,6 +41334,104 @@ type CreateOpeningReceivable422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateOpeningReceivable422ApplicationProblemPlusJSONResponse) VisitCreateOpeningReceivableResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningReceivablesRequestObject struct {
+	Params ExportOpeningReceivablesParams
+}
+
+type ExportOpeningReceivablesResponseObject interface {
+	VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error
+}
+
+type ExportOpeningReceivables200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportOpeningReceivables200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportOpeningReceivables400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningReceivables400ApplicationProblemPlusJSONResponse) VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningReceivables401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningReceivables401ApplicationProblemPlusJSONResponse) VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningReceivables403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningReceivables403ApplicationProblemPlusJSONResponse) VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportOpeningReceivables422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportOpeningReceivables422ApplicationProblemPlusJSONResponse) VisitExportOpeningReceivablesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -41597,6 +45216,104 @@ func (response CreateSalesInvoice422ApplicationProblemPlusJSONResponse) VisitCre
 	return err
 }
 
+type ExportSalesInvoicesRequestObject struct {
+	Params ExportSalesInvoicesParams
+}
+
+type ExportSalesInvoicesResponseObject interface {
+	VisitExportSalesInvoicesResponse(w http.ResponseWriter) error
+}
+
+type ExportSalesInvoices200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportSalesInvoices200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportSalesInvoicesResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportSalesInvoices400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSalesInvoices400ApplicationProblemPlusJSONResponse) VisitExportSalesInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportSalesInvoices401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSalesInvoices401ApplicationProblemPlusJSONResponse) VisitExportSalesInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportSalesInvoices403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSalesInvoices403ApplicationProblemPlusJSONResponse) VisitExportSalesInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportSalesInvoices422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportSalesInvoices422ApplicationProblemPlusJSONResponse) VisitExportSalesInvoicesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetSalesInvoiceFilterOptionsRequestObject struct {
 }
 
@@ -43789,6 +47506,104 @@ func (response CreateVendorDeposit422ApplicationProblemPlusJSONResponse) VisitCr
 	return err
 }
 
+type ExportVendorDepositsRequestObject struct {
+	Params ExportVendorDepositsParams
+}
+
+type ExportVendorDepositsResponseObject interface {
+	VisitExportVendorDepositsResponse(w http.ResponseWriter) error
+}
+
+type ExportVendorDeposits200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportVendorDeposits200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportVendorDepositsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportVendorDeposits400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorDeposits400ApplicationProblemPlusJSONResponse) VisitExportVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorDeposits401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorDeposits401ApplicationProblemPlusJSONResponse) VisitExportVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorDeposits403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorDeposits403ApplicationProblemPlusJSONResponse) VisitExportVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorDeposits422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorDeposits422ApplicationProblemPlusJSONResponse) VisitExportVendorDepositsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetVendorDepositFilterOptionsRequestObject struct {
 }
 
@@ -45071,6 +48886,104 @@ type CreateVendorPayment422ApplicationProblemPlusJSONResponse struct {
 }
 
 func (response CreateVendorPayment422ApplicationProblemPlusJSONResponse) VisitCreateVendorPaymentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorPaymentsRequestObject struct {
+	Params ExportVendorPaymentsParams
+}
+
+type ExportVendorPaymentsResponseObject interface {
+	VisitExportVendorPaymentsResponse(w http.ResponseWriter) error
+}
+
+type ExportVendorPayments200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse struct {
+	ReportExportApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse
+}
+
+func (response ExportVendorPayments200ApplicationvndOpenxmlformatsOfficedocumentSpreadsheetmlSheetResponse) VisitExportVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "Content-Disposition", response.Headers.ContentDisposition, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header Content-Disposition: %w", err)
+		}
+		w.Header().Set("Content-Disposition", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type ExportVendorPayments400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorPayments400ApplicationProblemPlusJSONResponse) VisitExportVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorPayments401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorPayments401ApplicationProblemPlusJSONResponse) VisitExportVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorPayments403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorPayments403ApplicationProblemPlusJSONResponse) VisitExportVendorPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ExportVendorPayments422ApplicationProblemPlusJSONResponse struct {
+	ValidationFailedApplicationProblemPlusJSONResponse
+}
+
+func (response ExportVendorPayments422ApplicationProblemPlusJSONResponse) VisitExportVendorPaymentsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ValidationFailedApplicationProblemPlusJSONResponse); err != nil {
@@ -47317,6 +51230,9 @@ type StrictServerInterface interface {
 	// CreateAPBill Membuat Tagihan Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/ap-bills)
 	CreateAPBill(ctx context.Context, request CreateAPBillRequestObject) (CreateAPBillResponseObject, error)
+	// ExportAPBills Daftar Tagihan Vendor sebagai file Excel
+	// (GET /api/v1/ap-bills/export)
+	ExportAPBills(ctx context.Context, request ExportAPBillsRequestObject) (ExportAPBillsResponseObject, error)
 	// GetAPBillFilterOptions Pilihan filter daftar Tagihan Vendor (semua Vendor, aktif atau tidak)
 	// (GET /api/v1/ap-bills/filter-options)
 	GetAPBillFilterOptions(ctx context.Context, request GetAPBillFilterOptionsRequestObject) (GetAPBillFilterOptionsResponseObject, error)
@@ -47398,6 +51314,9 @@ type StrictServerInterface interface {
 	// CreateCashDisbursement Membuat Kas Keluar DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-disbursements)
 	CreateCashDisbursement(ctx context.Context, request CreateCashDisbursementRequestObject) (CreateCashDisbursementResponseObject, error)
+	// ExportCashDisbursements Daftar Kas Keluar sebagai file Excel
+	// (GET /api/v1/cash-disbursements/export)
+	ExportCashDisbursements(ctx context.Context, request ExportCashDisbursementsRequestObject) (ExportCashDisbursementsResponseObject, error)
 	// GetCashDisbursementFilterOptions Pilihan saringan daftar Kas Keluar (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-disbursements/filter-options)
 	GetCashDisbursementFilterOptions(ctx context.Context, request GetCashDisbursementFilterOptionsRequestObject) (GetCashDisbursementFilterOptionsResponseObject, error)
@@ -47434,6 +51353,9 @@ type StrictServerInterface interface {
 	// CreateCashReceipt Membuat Kas Masuk DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-receipts)
 	CreateCashReceipt(ctx context.Context, request CreateCashReceiptRequestObject) (CreateCashReceiptResponseObject, error)
+	// ExportCashReceipts Daftar Kas Masuk sebagai file Excel
+	// (GET /api/v1/cash-receipts/export)
+	ExportCashReceipts(ctx context.Context, request ExportCashReceiptsRequestObject) (ExportCashReceiptsResponseObject, error)
 	// GetCashReceiptFilterOptions Pilihan saringan daftar Kas Masuk (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-receipts/filter-options)
 	GetCashReceiptFilterOptions(ctx context.Context, request GetCashReceiptFilterOptionsRequestObject) (GetCashReceiptFilterOptionsResponseObject, error)
@@ -47470,6 +51392,9 @@ type StrictServerInterface interface {
 	// CreateCashTransfer Membuat Transfer Kas/Bank DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/cash-transfers)
 	CreateCashTransfer(ctx context.Context, request CreateCashTransferRequestObject) (CreateCashTransferResponseObject, error)
+	// ExportCashTransfers Daftar Transfer Kas/Bank sebagai file Excel
+	// (GET /api/v1/cash-transfers/export)
+	ExportCashTransfers(ctx context.Context, request ExportCashTransfersRequestObject) (ExportCashTransfersResponseObject, error)
 	// GetCashTransferFilterOptions Pilihan saringan daftar Transfer Kas/Bank (semua Rekening Kas/Bank, termasuk yang nonaktif)
 	// (GET /api/v1/cash-transfers/filter-options)
 	GetCashTransferFilterOptions(ctx context.Context, request GetCashTransferFilterOptionsRequestObject) (GetCashTransferFilterOptionsResponseObject, error)
@@ -47530,6 +51455,9 @@ type StrictServerInterface interface {
 	// CreateCreditNote Membuat Nota Kredit DRAFT dengan kode sementara DRAFT-xxxx atas satu Faktur Penjualan POSTED
 	// (POST /api/v1/credit-notes)
 	CreateCreditNote(ctx context.Context, request CreateCreditNoteRequestObject) (CreateCreditNoteResponseObject, error)
+	// ExportCreditNotes Daftar Nota Kredit sebagai file Excel
+	// (GET /api/v1/credit-notes/export)
+	ExportCreditNotes(ctx context.Context, request ExportCreditNotesRequestObject) (ExportCreditNotesResponseObject, error)
 	// GetCreditNoteFilterOptions Pilihan filter daftar Nota Kredit (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/credit-notes/filter-options)
 	GetCreditNoteFilterOptions(ctx context.Context, request GetCreditNoteFilterOptionsRequestObject) (GetCreditNoteFilterOptionsResponseObject, error)
@@ -47569,6 +51497,9 @@ type StrictServerInterface interface {
 	// CreateCustomerDeposit Membuat Uang Muka Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-deposits)
 	CreateCustomerDeposit(ctx context.Context, request CreateCustomerDepositRequestObject) (CreateCustomerDepositResponseObject, error)
+	// ExportCustomerDeposits Daftar Uang Muka Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-deposits/export)
+	ExportCustomerDeposits(ctx context.Context, request ExportCustomerDepositsRequestObject) (ExportCustomerDepositsResponseObject, error)
 	// GetCustomerDepositFilterOptions Pilihan filter daftar Uang Muka Pelanggan (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/customer-deposits/filter-options)
 	GetCustomerDepositFilterOptions(ctx context.Context, request GetCustomerDepositFilterOptionsRequestObject) (GetCustomerDepositFilterOptionsResponseObject, error)
@@ -47608,6 +51539,9 @@ type StrictServerInterface interface {
 	// CreateCustomerPayment Membuat Penerimaan Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-payments)
 	CreateCustomerPayment(ctx context.Context, request CreateCustomerPaymentRequestObject) (CreateCustomerPaymentResponseObject, error)
+	// ExportCustomerPayments Daftar Penerimaan Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-payments/export)
+	ExportCustomerPayments(ctx context.Context, request ExportCustomerPaymentsRequestObject) (ExportCustomerPaymentsResponseObject, error)
 	// GetCustomerPaymentFilterOptions Pilihan filter daftar Penerimaan Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-payments/filter-options)
 	GetCustomerPaymentFilterOptions(ctx context.Context, request GetCustomerPaymentFilterOptionsRequestObject) (GetCustomerPaymentFilterOptionsResponseObject, error)
@@ -47647,6 +51581,9 @@ type StrictServerInterface interface {
 	// CreateCustomerRefund Membuat Pengembalian Dana Pelanggan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/customer-refunds)
 	CreateCustomerRefund(ctx context.Context, request CreateCustomerRefundRequestObject) (CreateCustomerRefundResponseObject, error)
+	// ExportCustomerRefunds Daftar Pengembalian Dana Pelanggan sebagai file Excel
+	// (GET /api/v1/customer-refunds/export)
+	ExportCustomerRefunds(ctx context.Context, request ExportCustomerRefundsRequestObject) (ExportCustomerRefundsResponseObject, error)
 	// GetCustomerRefundFilterOptions Pilihan filter daftar Pengembalian Dana Pelanggan (semua Pelanggan dan Rekening Kas/Bank)
 	// (GET /api/v1/customer-refunds/filter-options)
 	GetCustomerRefundFilterOptions(ctx context.Context, request GetCustomerRefundFilterOptionsRequestObject) (GetCustomerRefundFilterOptionsResponseObject, error)
@@ -47746,6 +51683,9 @@ type StrictServerInterface interface {
 	// CreateManualJournal Membuat Jurnal Umum DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/manual-journals)
 	CreateManualJournal(ctx context.Context, request CreateManualJournalRequestObject) (CreateManualJournalResponseObject, error)
+	// ExportManualJournals Daftar Jurnal Umum sebagai file Excel
+	// (GET /api/v1/manual-journals/export)
+	ExportManualJournals(ctx context.Context, request ExportManualJournalsRequestObject) (ExportManualJournalsResponseObject, error)
 	// GetManualJournalFormOptions Pilihan untuk form Jurnal Umum (mata uang, Akun leaf aktif, Pusat Biaya aktif)
 	// (GET /api/v1/manual-journals/form-options)
 	GetManualJournalFormOptions(ctx context.Context, request GetManualJournalFormOptionsRequestObject) (GetManualJournalFormOptionsResponseObject, error)
@@ -47785,6 +51725,9 @@ type StrictServerInterface interface {
 	// CreateOpeningPayable Membuat Saldo Awal Utang DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/opening-payables)
 	CreateOpeningPayable(ctx context.Context, request CreateOpeningPayableRequestObject) (CreateOpeningPayableResponseObject, error)
+	// ExportOpeningPayables Daftar Saldo Awal Utang sebagai file Excel
+	// (GET /api/v1/opening-payables/export)
+	ExportOpeningPayables(ctx context.Context, request ExportOpeningPayablesRequestObject) (ExportOpeningPayablesResponseObject, error)
 	// GetOpeningPayableFormOptions Pilihan untuk form Saldo Awal Utang (mata uang dan Vendor aktif)
 	// (GET /api/v1/opening-payables/form-options)
 	GetOpeningPayableFormOptions(ctx context.Context, request GetOpeningPayableFormOptionsRequestObject) (GetOpeningPayableFormOptionsResponseObject, error)
@@ -47818,6 +51761,9 @@ type StrictServerInterface interface {
 	// CreateOpeningReceivable Membuat Saldo Awal Piutang DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/opening-receivables)
 	CreateOpeningReceivable(ctx context.Context, request CreateOpeningReceivableRequestObject) (CreateOpeningReceivableResponseObject, error)
+	// ExportOpeningReceivables Daftar Saldo Awal Piutang sebagai file Excel
+	// (GET /api/v1/opening-receivables/export)
+	ExportOpeningReceivables(ctx context.Context, request ExportOpeningReceivablesRequestObject) (ExportOpeningReceivablesResponseObject, error)
 	// GetOpeningReceivableFormOptions Pilihan untuk form Saldo Awal Piutang (mata uang dan Pelanggan aktif)
 	// (GET /api/v1/opening-receivables/form-options)
 	GetOpeningReceivableFormOptions(ctx context.Context, request GetOpeningReceivableFormOptionsRequestObject) (GetOpeningReceivableFormOptionsResponseObject, error)
@@ -47938,6 +51884,9 @@ type StrictServerInterface interface {
 	// CreateSalesInvoice Membuat Faktur Penjualan DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/sales-invoices)
 	CreateSalesInvoice(ctx context.Context, request CreateSalesInvoiceRequestObject) (CreateSalesInvoiceResponseObject, error)
+	// ExportSalesInvoices Daftar Faktur Penjualan sebagai file Excel
+	// (GET /api/v1/sales-invoices/export)
+	ExportSalesInvoices(ctx context.Context, request ExportSalesInvoicesRequestObject) (ExportSalesInvoicesResponseObject, error)
 	// GetSalesInvoiceFilterOptions Pilihan filter daftar Faktur Penjualan (semua Pelanggan, aktif atau tidak)
 	// (GET /api/v1/sales-invoices/filter-options)
 	GetSalesInvoiceFilterOptions(ctx context.Context, request GetSalesInvoiceFilterOptionsRequestObject) (GetSalesInvoiceFilterOptionsResponseObject, error)
@@ -48004,6 +51953,9 @@ type StrictServerInterface interface {
 	// CreateVendorDeposit Membuat Uang Muka Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/vendor-deposits)
 	CreateVendorDeposit(ctx context.Context, request CreateVendorDepositRequestObject) (CreateVendorDepositResponseObject, error)
+	// ExportVendorDeposits Daftar Uang Muka Vendor sebagai file Excel
+	// (GET /api/v1/vendor-deposits/export)
+	ExportVendorDeposits(ctx context.Context, request ExportVendorDepositsRequestObject) (ExportVendorDepositsResponseObject, error)
 	// GetVendorDepositFilterOptions Pilihan filter daftar Uang Muka Vendor (semua Vendor, aktif atau tidak)
 	// (GET /api/v1/vendor-deposits/filter-options)
 	GetVendorDepositFilterOptions(ctx context.Context, request GetVendorDepositFilterOptionsRequestObject) (GetVendorDepositFilterOptionsResponseObject, error)
@@ -48043,6 +51995,9 @@ type StrictServerInterface interface {
 	// CreateVendorPayment Membuat Pembayaran Vendor DRAFT dengan kode sementara DRAFT-xxxx
 	// (POST /api/v1/vendor-payments)
 	CreateVendorPayment(ctx context.Context, request CreateVendorPaymentRequestObject) (CreateVendorPaymentResponseObject, error)
+	// ExportVendorPayments Daftar Pembayaran Vendor sebagai file Excel
+	// (GET /api/v1/vendor-payments/export)
+	ExportVendorPayments(ctx context.Context, request ExportVendorPaymentsRequestObject) (ExportVendorPaymentsResponseObject, error)
 	// GetVendorPaymentFilterOptions Pilihan filter daftar Pembayaran Vendor (semua Vendor dan Rekening Kas/Bank)
 	// (GET /api/v1/vendor-payments/filter-options)
 	GetVendorPaymentFilterOptions(ctx context.Context, request GetVendorPaymentFilterOptionsRequestObject) (GetVendorPaymentFilterOptionsResponseObject, error)
@@ -48359,6 +52314,32 @@ func (sh *strictHandler) CreateAPBill(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateAPBillResponseObject); ok {
 		if err := validResponse.VisitCreateAPBillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportAPBills operation middleware
+func (sh *strictHandler) ExportAPBills(w http.ResponseWriter, r *http.Request, params ExportAPBillsParams) {
+	var request ExportAPBillsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportAPBills(ctx, request.(ExportAPBillsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportAPBills")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportAPBillsResponseObject); ok {
+		if err := validResponse.VisitExportAPBillsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -49149,6 +53130,32 @@ func (sh *strictHandler) CreateCashDisbursement(w http.ResponseWriter, r *http.R
 	}
 }
 
+// ExportCashDisbursements operation middleware
+func (sh *strictHandler) ExportCashDisbursements(w http.ResponseWriter, r *http.Request, params ExportCashDisbursementsParams) {
+	var request ExportCashDisbursementsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCashDisbursements(ctx, request.(ExportCashDisbursementsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCashDisbursements")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCashDisbursementsResponseObject); ok {
+		if err := validResponse.VisitExportCashDisbursementsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCashDisbursementFilterOptions operation middleware
 func (sh *strictHandler) GetCashDisbursementFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetCashDisbursementFilterOptionsRequestObject
@@ -49498,6 +53505,32 @@ func (sh *strictHandler) CreateCashReceipt(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// ExportCashReceipts operation middleware
+func (sh *strictHandler) ExportCashReceipts(w http.ResponseWriter, r *http.Request, params ExportCashReceiptsParams) {
+	var request ExportCashReceiptsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCashReceipts(ctx, request.(ExportCashReceiptsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCashReceipts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCashReceiptsResponseObject); ok {
+		if err := validResponse.VisitExportCashReceiptsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCashReceiptFilterOptions operation middleware
 func (sh *strictHandler) GetCashReceiptFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetCashReceiptFilterOptionsRequestObject
@@ -49840,6 +53873,32 @@ func (sh *strictHandler) CreateCashTransfer(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateCashTransferResponseObject); ok {
 		if err := validResponse.VisitCreateCashTransferResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportCashTransfers operation middleware
+func (sh *strictHandler) ExportCashTransfers(w http.ResponseWriter, r *http.Request, params ExportCashTransfersParams) {
+	var request ExportCashTransfersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCashTransfers(ctx, request.(ExportCashTransfersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCashTransfers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCashTransfersResponseObject); ok {
+		if err := validResponse.VisitExportCashTransfersResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -50415,6 +54474,32 @@ func (sh *strictHandler) CreateCreditNote(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// ExportCreditNotes operation middleware
+func (sh *strictHandler) ExportCreditNotes(w http.ResponseWriter, r *http.Request, params ExportCreditNotesParams) {
+	var request ExportCreditNotesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCreditNotes(ctx, request.(ExportCreditNotesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCreditNotes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCreditNotesResponseObject); ok {
+		if err := validResponse.VisitExportCreditNotesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCreditNoteFilterOptions operation middleware
 func (sh *strictHandler) GetCreditNoteFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetCreditNoteFilterOptionsRequestObject
@@ -50783,6 +54868,32 @@ func (sh *strictHandler) CreateCustomerDeposit(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateCustomerDepositResponseObject); ok {
 		if err := validResponse.VisitCreateCustomerDepositResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportCustomerDeposits operation middleware
+func (sh *strictHandler) ExportCustomerDeposits(w http.ResponseWriter, r *http.Request, params ExportCustomerDepositsParams) {
+	var request ExportCustomerDepositsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCustomerDeposits(ctx, request.(ExportCustomerDepositsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCustomerDeposits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCustomerDepositsResponseObject); ok {
+		if err := validResponse.VisitExportCustomerDepositsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -51172,6 +55283,32 @@ func (sh *strictHandler) CreateCustomerPayment(w http.ResponseWriter, r *http.Re
 	}
 }
 
+// ExportCustomerPayments operation middleware
+func (sh *strictHandler) ExportCustomerPayments(w http.ResponseWriter, r *http.Request, params ExportCustomerPaymentsParams) {
+	var request ExportCustomerPaymentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCustomerPayments(ctx, request.(ExportCustomerPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCustomerPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCustomerPaymentsResponseObject); ok {
+		if err := validResponse.VisitExportCustomerPaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetCustomerPaymentFilterOptions operation middleware
 func (sh *strictHandler) GetCustomerPaymentFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetCustomerPaymentFilterOptionsRequestObject
@@ -51540,6 +55677,32 @@ func (sh *strictHandler) CreateCustomerRefund(w http.ResponseWriter, r *http.Req
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateCustomerRefundResponseObject); ok {
 		if err := validResponse.VisitCreateCustomerRefundResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportCustomerRefunds operation middleware
+func (sh *strictHandler) ExportCustomerRefunds(w http.ResponseWriter, r *http.Request, params ExportCustomerRefundsParams) {
+	var request ExportCustomerRefundsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportCustomerRefunds(ctx, request.(ExportCustomerRefundsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportCustomerRefunds")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportCustomerRefundsResponseObject); ok {
+		if err := validResponse.VisitExportCustomerRefundsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -52499,6 +56662,32 @@ func (sh *strictHandler) CreateManualJournal(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ExportManualJournals operation middleware
+func (sh *strictHandler) ExportManualJournals(w http.ResponseWriter, r *http.Request, params ExportManualJournalsParams) {
+	var request ExportManualJournalsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportManualJournals(ctx, request.(ExportManualJournalsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportManualJournals")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportManualJournalsResponseObject); ok {
+		if err := validResponse.VisitExportManualJournalsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetManualJournalFormOptions operation middleware
 func (sh *strictHandler) GetManualJournalFormOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetManualJournalFormOptionsRequestObject
@@ -52879,6 +57068,32 @@ func (sh *strictHandler) CreateOpeningPayable(w http.ResponseWriter, r *http.Req
 	}
 }
 
+// ExportOpeningPayables operation middleware
+func (sh *strictHandler) ExportOpeningPayables(w http.ResponseWriter, r *http.Request, params ExportOpeningPayablesParams) {
+	var request ExportOpeningPayablesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportOpeningPayables(ctx, request.(ExportOpeningPayablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportOpeningPayables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportOpeningPayablesResponseObject); ok {
+		if err := validResponse.VisitExportOpeningPayablesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetOpeningPayableFormOptions operation middleware
 func (sh *strictHandler) GetOpeningPayableFormOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetOpeningPayableFormOptionsRequestObject
@@ -53197,6 +57412,32 @@ func (sh *strictHandler) CreateOpeningReceivable(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateOpeningReceivableResponseObject); ok {
 		if err := validResponse.VisitCreateOpeningReceivableResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportOpeningReceivables operation middleware
+func (sh *strictHandler) ExportOpeningReceivables(w http.ResponseWriter, r *http.Request, params ExportOpeningReceivablesParams) {
+	var request ExportOpeningReceivablesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportOpeningReceivables(ctx, request.(ExportOpeningReceivablesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportOpeningReceivables")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportOpeningReceivablesResponseObject); ok {
+		if err := validResponse.VisitExportOpeningReceivablesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -54302,6 +58543,32 @@ func (sh *strictHandler) CreateSalesInvoice(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// ExportSalesInvoices operation middleware
+func (sh *strictHandler) ExportSalesInvoices(w http.ResponseWriter, r *http.Request, params ExportSalesInvoicesParams) {
+	var request ExportSalesInvoicesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportSalesInvoices(ctx, request.(ExportSalesInvoicesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportSalesInvoices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportSalesInvoicesResponseObject); ok {
+		if err := validResponse.VisitExportSalesInvoicesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetSalesInvoiceFilterOptions operation middleware
 func (sh *strictHandler) GetSalesInvoiceFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetSalesInvoiceFilterOptionsRequestObject
@@ -54949,6 +59216,32 @@ func (sh *strictHandler) CreateVendorDeposit(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// ExportVendorDeposits operation middleware
+func (sh *strictHandler) ExportVendorDeposits(w http.ResponseWriter, r *http.Request, params ExportVendorDepositsParams) {
+	var request ExportVendorDepositsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportVendorDeposits(ctx, request.(ExportVendorDepositsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportVendorDeposits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportVendorDepositsResponseObject); ok {
+		if err := validResponse.VisitExportVendorDepositsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetVendorDepositFilterOptions operation middleware
 func (sh *strictHandler) GetVendorDepositFilterOptions(w http.ResponseWriter, r *http.Request) {
 	var request GetVendorDepositFilterOptionsRequestObject
@@ -55324,6 +59617,32 @@ func (sh *strictHandler) CreateVendorPayment(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(CreateVendorPaymentResponseObject); ok {
 		if err := validResponse.VisitCreateVendorPaymentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ExportVendorPayments operation middleware
+func (sh *strictHandler) ExportVendorPayments(w http.ResponseWriter, r *http.Request, params ExportVendorPaymentsParams) {
+	var request ExportVendorPaymentsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ExportVendorPayments(ctx, request.(ExportVendorPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ExportVendorPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ExportVendorPaymentsResponseObject); ok {
+		if err := validResponse.VisitExportVendorPaymentsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

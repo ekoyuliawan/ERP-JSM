@@ -91,7 +91,8 @@
 }
 
 /* It stays in its place over the columns that scroll under it. */
-.scroller .table tbody tr > td:first-child {
+.scroller .table tbody tr > td:first-child,
+.scroller .selectable tbody tr > td:nth-child(2) {
   background: var(--ant-color-bg-container);
 }
 
@@ -99,8 +100,14 @@
   background: var(--ant-control-item-bg-hover);
 }
 
-.scroller .table tbody tr:has(:focus-visible) > td {
+.scroller .table tbody tr:has(:focus-visible) > td,
+.scroller .table tbody tr:global(.ant-table-row-selected) > td {
   background: var(--ant-color-primary-bg);
+}
+
+/* A bar at the edge marks the chosen rows, which the tint of a focused one does not. */
+.scroller .table tbody tr:global(.ant-table-row-selected) > td:first-child {
+  box-shadow: inset var(--ant-line-width-focus) 0 var(--ant-color-primary);
 }
 
 .scroller .table tbody a:focus-visible,
@@ -174,6 +181,13 @@
     inset-inline-start: 0;
     z-index: 2;
   }
+
+  /* After the checkbox of a row that can be chosen, whose column is this wide (theme.ts). */
+  .scroller .selectable tr > *:nth-child(2) {
+    position: sticky;
+    inset-inline-start: calc(var(--ant-page-padding) + var(--ant-margin-lg));
+    z-index: 2;
+  }
 }
 
 @media screen and (min-width: 1024px) {
@@ -189,7 +203,8 @@
     z-index: 3;
   }
 
-  .scroller .table thead tr > th:first-child {
+  .scroller .table thead tr > th:first-child,
+  .scroller .selectable thead tr > th:nth-child(2) {
     z-index: 4;
   }
 }
@@ -220,5 +235,12 @@
 
   .scroller .table tbody tr > td {
     background: none;
+    box-shadow: none;
+  }
+
+  /* Choosing is for the screen. */
+  .scroller .table :global(.ant-table-selection-column),
+  .scroller .table :global(.ant-table-selection-col) {
+    display: none;
   }
 }
