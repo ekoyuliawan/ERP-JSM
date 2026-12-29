@@ -89,7 +89,9 @@ export function ListFoot({ page, pageSize, total, totalText, onPage, totals }: L
                 ...(at < totals.figures.length - 1 && { paddingInlineEnd: totals.cellPadding }),
               }}
             >
-              <span className={styles.hidden}>{`${messages.documentList.totals} ${label} `}</span>
+              <span className={styles.hidden}>{`${messages.documentList.totals} `}</span>
+              {/* Seen where the sum does not stand under its column: a narrow window and paper. */}
+              <span className={styles.name}>{`${label} `}</span>
               {amount}
             </div>
           ))}

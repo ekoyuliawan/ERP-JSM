@@ -10,6 +10,7 @@ import {
   askedSearch,
   chosenStatus,
   clearedFilters,
+  widenedSearch,
   type DateRange,
   type DocumentSearch,
   documentPageSize,
@@ -302,6 +303,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
     return null;
   }
 
+  const widened = widenedSearch(addressed, list.dateRanges);
   const statuses = settles ? settlingStatusOptions : statusOptions;
   const status = chosenStatus(search);
   // Saring shows what the User or the address chose there, also where it is read as a queue.
@@ -394,6 +396,15 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           ? undefined
           : {
               word: search.search ?? '',
+              ...(widened !== undefined && {
+                onWiden: () => {
+                  onSearch(widened);
+                },
+              }),
+              // A search reads every date, which the screen says when the address still has some.
+              datesIgnored: list.dateRanges.some(
+                ({ from, to }) => valueOf(from) !== '' || valueOf(to) !== '',
+              ),
               onSearch: (typed) => {
                 onSearch(searchChange<Search>(typed), true);
               },

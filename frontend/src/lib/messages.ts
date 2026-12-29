@@ -465,6 +465,8 @@ export const messages = {
     searchPlaceholder: 'Cari di semua tanggal',
     noMatch: (word: string) => `Tidak ada yang cocok dengan “${word}”.`,
     noMatchHint: 'Nomor dokumen dan jumlah juga sudah dicari.',
+    noMatchNarrowedHint: 'Antrean atau saringan masih dipakai.',
+    widenSearch: 'Cari tanpa antrean dan saringan',
     clearSearch: 'Hapus pencarian',
     datesIgnored: 'Rentang tanggal tidak dipakai selama mencari.',
     overdueColumn: 'Lewat',

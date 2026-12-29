@@ -8,6 +8,7 @@ import (
 	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
 )
 
 // DocumentQueue is one kind of work waiting in a list of documents that are owed.
@@ -72,17 +73,16 @@ func CheckListOrder(queue *DocumentQueue, sort string, keys ...string) error {
 // comma its decimals.
 var typedAmount = regexp.MustCompile(`^(\d+|\d{1,3}(\.\d{3})+)(,\d{1,4})?$`)
 
-var likeSpecials = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
-
 // Search is what a word searched in a list of documents matches: its texts, by an ILIKE pattern in
 // which every character stands for itself, and its Total, when the word writes an amount. Both are
 // empty for a blank word.
 func Search(word string) (pattern *string, amount decimal.NullDecimal) {
-	word = strings.TrimSpace(word)
-	if word == "" {
+	escaped := db.SearchPattern(word)
+	if escaped == nil {
 		return nil, decimal.NullDecimal{}
 	}
-	like := "%" + likeSpecials.Replace(word) + "%"
+	like := "%" + *escaped + "%"
+	word = strings.TrimSpace(word)
 	// Longer than any column of money holds, a number is none and would fail the query.
 	if typedAmount.MatchString(word) && len(word) <= 20 {
 		plain := strings.ReplaceAll(strings.ReplaceAll(word, ".", ""), ",", ".")

@@ -3,7 +3,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
-import { Alert, Button, Typography } from 'antd';
+import { Alert, Button, Space, Typography } from 'antd';
 import { type ReactNode, useId, useMemo } from 'react';
 
 import { useCellPaddingInline, useListWidths } from '../hooks/useContentTheme';
@@ -72,7 +72,14 @@ interface ListPageProps<Row extends { id: string }> {
   pageSize: number;
   onPage: (page: number) => void;
   /** Of a list the server searches. */
-  search?: ListSearchControl | undefined;
+  search?:
+    | (ListSearchControl & {
+        /** A date range is set, which the search does not use. */
+        datesIgnored: boolean;
+        /** Lifts the queue and the filters, where they may hide what is searched. */
+        onWiden?: () => void;
+      })
+    | undefined;
   sort?: ListSort | undefined;
   /** What the list adds up over every page: the columns summed, by key, and how many they are. */
   sums?: ListSums | undefined;
@@ -165,7 +172,7 @@ export function ListPage<Row extends { id: string }>({
         view={view}
       />
       <FilterChips filters={activeFilters} focusTo={filterButtonId} onClear={onClear} />
-      {word !== '' && (range.from.value !== '' || range.to.value !== '') && (
+      {word !== '' && search?.datesIgnored === true && (
         <Typography.Text type="secondary" className={styles.notice ?? ''}>
           {text.datesIgnored}
         </Typography.Text>
@@ -223,9 +230,12 @@ export function ListPage<Row extends { id: string }>({
               return (
                 <CenteredNotice
                   Icon={MagnifyingGlassIcon}
-                  hint={text.noMatchHint}
+                  hint={search.onWiden ? text.noMatchNarrowedHint : text.noMatchHint}
                   action={
-                    <span ref={keepFocusInSearch}>
+                    <Space wrap ref={keepFocusInSearch}>
+                      {search.onWiden && (
+                        <Button onClick={search.onWiden}>{text.widenSearch}</Button>
+                      )}
                       <Button
                         onClick={() => {
                           search.onSearch('');
@@ -233,7 +243,7 @@ export function ListPage<Row extends { id: string }>({
                       >
                         {text.clearSearch}
                       </Button>
-                    </span>
+                    </Space>
                   }
                 >
                   {empty}

@@ -122,6 +122,23 @@ export function clearedFilters<Search extends DocumentSearch>(search: Search): P
   return { ...Object.fromEntries(cleared), page: 1 } as Partial<Search>;
 }
 
+/**
+ * The change that lifts what narrows a search besides its word: its queue and its filters, and not
+ * its dates, which a search ignores. Undefined when the word alone narrows it.
+ */
+export function widenedSearch<Search extends DocumentSearch>(
+  search: Search,
+  ranges: readonly DateRange<Search>[],
+): Partial<Search> | undefined {
+  const kept = new Set<string>(['search', ...ranges.flatMap(({ from, to }) => [from, to])]);
+  const lifted = activeFilters(search).filter(([key]) => !kept.has(key));
+  if (lifted.length === 0) {
+    return undefined;
+  }
+  const cleared = lifted.map(([key]) => [key, key === 'status' ? 'all' : '']);
+  return { ...Object.fromEntries(cleared), page: 1 } as Partial<Search>;
+}
+
 /** The list query of a search: its page, and only the filters it sets. */
 export interface DocumentListQuery {
   page: number;

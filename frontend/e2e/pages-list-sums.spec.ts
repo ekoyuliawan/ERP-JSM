@@ -35,7 +35,6 @@ test('total di kaki tetap di bawah kolomnya saat baris punya bilah gulir', async
     const sum = await page
       .getByText(`${list.totals} ${name} `, { exact: false })
       .first()
-      .locator('..')
       .boundingBox();
     expect(
       Math.abs((column?.x ?? 0) + (column?.width ?? 0) - (sum?.x ?? 0) - (sum?.width ?? 0)),

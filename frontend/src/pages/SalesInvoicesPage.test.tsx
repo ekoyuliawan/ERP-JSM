@@ -446,6 +446,32 @@ describe('Cari, urut, antrean, dan total di Daftar Faktur Penjualan', () => {
     });
   });
 
+  it('menyebut rentang jatuh tempo yang tidak dipakai selama mencari', async () => {
+    await open('/sales/invoices?search=sinar&due_date_from=2026-04-01');
+
+    expect(await screen.findByText(list.datesIgnored)).toBeInTheDocument();
+  });
+
+  it('menawarkan mencari tanpa antrean bila yang dicari tidak ada di antrean itu', async () => {
+    const { user, last } = await open(
+      '/sales/invoices?search=kosong&queue=OVERDUE&due_date_from=2026-04-01',
+    );
+
+    expect(await screen.findByText(list.noMatchNarrowedHint)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: list.widenSearch }));
+
+    // The word stays, and so do the dates, which count again once the search is gone.
+    await waitFor(() => {
+      expect(address()).toEqual({ search: 'kosong', due_date_from: '2026-04-01' });
+    });
+    expect(last()).toEqual({
+      page: '1',
+      page_size: '50',
+      search: 'kosong',
+      due_date_from: '2026-04-01',
+    });
+  });
+
   it('mengurutkan lewat papan ketik dari kepala kolom dan menyebut urutannya', async () => {
     const { last } = await open();
     // AntD membaca Enter dari keyCode, yang tidak diisi userEvent; peramban diperiksa di e2e.

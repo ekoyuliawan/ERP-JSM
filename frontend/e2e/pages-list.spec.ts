@@ -700,10 +700,7 @@ test.describe('Cari, urut, dan total di daftar Faktur Penjualan', () => {
         [messages.settlement.outstandingColumn, messages.settlement.outstandingColumn],
       ] as const) {
         const column = head(page, name);
-        const sum = page
-          .getByText(`${list.totals} ${label} `, { exact: false })
-          .first()
-          .locator('..');
+        const sum = page.getByText(`${list.totals} ${label} `, { exact: false }).first();
         await column.scrollIntoViewIfNeeded();
         const [above, below] = [await column.boundingBox(), await sum.boundingBox()];
         expect(below).not.toBeNull();
