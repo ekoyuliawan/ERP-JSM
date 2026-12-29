@@ -60,6 +60,18 @@ function save(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Form Tanda Terima Faktur', () => {
+  it('mencentang dokumen lewat barisnya, tidak hanya kotaknya', async () => {
+    const user = userEvent.setup();
+    serve();
+    await openForm(`?customer_id=${sinar.id}`);
+    const box = await screen.findByRole('checkbox', { name: /INV\/2026\/03\/0002/ });
+
+    await user.click(screen.getByRole('cell', { name: 'INV/2026/03/0002' }));
+    expect(box).toBeChecked();
+    await user.click(box);
+    expect(box).not.toBeChecked();
+  });
+
   it('menawarkan Uang Muka Pelanggan dengan jenisnya', async () => {
     const user = userEvent.setup();
     serve();

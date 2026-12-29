@@ -90,6 +90,22 @@ test.describe('Rekonsiliasi Bank dan Bukti Potong', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
 
+    test(`cetak Ctrl P rekonsiliasi memuat Selisih dan kedua saldo, tanpa tombolnya, pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openPage(page, `/cash-bank/reconciliations/${reconciliation.id}`, width);
+      await page.emulateMedia({ media: 'print' });
+
+      for (const name of [
+        text.differenceLabel,
+        text.statementBalanceLabel,
+        text.bookBalanceLabel,
+      ]) {
+        await expect(page.getByRole('group', { name, exact: true })).toBeVisible();
+      }
+      await expect(page.getByRole('button', { name: text.complete, exact: true })).toBeHidden();
+    });
+
     test(`judul rekonsiliasi yang panjang tidak tertimpa isiannya pada ${String(width)}px`, async ({
       page,
     }) => {

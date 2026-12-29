@@ -213,7 +213,7 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <PageBar>
+      <PageBar choices={[search.unmapped && text.unmapped]}>
         <Checkbox
           checked={search.unmapped}
           onChange={(event) => {

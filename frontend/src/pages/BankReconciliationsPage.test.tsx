@@ -88,6 +88,30 @@ function row(date: string): HTMLElement {
 }
 
 describe('Daftar Rekonsiliasi Bank', () => {
+  it('menawarkan halaman terakhir dari halaman yang sudah kosong', async () => {
+    server.use(signedInAs(admin));
+    const queries = serve([]);
+    server.use(
+      http.get('/api/v1/bank-reconciliations', ({ request, response }) => {
+        queries.push(new URL(request.url).searchParams);
+        return response(200).json({
+          items: [],
+          total: 51,
+          currency: { code: 'IDR', minor_unit: 2 },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp('/cash-bank/reconciliations?page=9');
+
+    expect(await screen.findByText(messages.documentList.emptyPage)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: messages.documentList.lastPage }));
+
+    await waitFor(() => {
+      expect(queries.at(-1)?.get('page')).toBe('2');
+    });
+  });
+
   it('menampilkan rekening, tanggal, saldo rekening koran, status, dan penyelesainya di grup Kas & Bank', async () => {
     await openListAs();
 

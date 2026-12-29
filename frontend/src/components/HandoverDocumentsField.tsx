@@ -11,6 +11,7 @@ import { Amount } from './Amount';
 import { OptionsFailed } from './CheckboxGroupField';
 import type { FailableQuery } from './LoadedContent';
 import { ReportName } from './ReportTable';
+import { RequiredMark } from './RequiredMark';
 import { ReportSheet, growClass } from './ReportSheet';
 import { codeClass, pageTableLook, wholeClass } from './pageTable';
 import styles from './HandoverDocumentsField.module.css';
@@ -48,6 +49,9 @@ export function HandoverDocumentsField({
     field.onChange,
   );
   const help = fieldState.error?.message;
+  const toggle = (id: string, ticked: boolean) => {
+    field.onChange(ticked ? [...chosen, id] : chosen.filter((value) => value !== id));
+  };
   const helpId = 'invoice-handover-invoice_ids-help';
   const extraId = 'invoice-handover-invoice_ids-extra';
   const columns: TableColumnsType<HandedInvoice> = [
@@ -67,9 +71,7 @@ export function HandoverDocumentsField({
           aria-invalid={help !== undefined}
           checked={chosen.includes(id)}
           onChange={(event) => {
-            field.onChange(
-              event.target.checked ? [...chosen, id] : chosen.filter((value) => value !== id),
-            );
+            toggle(id, event.target.checked);
           }}
           onBlur={field.onBlur}
         />
@@ -113,10 +115,8 @@ export function HandoverDocumentsField({
     >
       <div className={styles.head}>
         <h2 className={styles.title}>
-          {text.invoicesLabel}{' '}
-          <span className={styles.required} aria-hidden>
-            *
-          </span>
+          {text.invoicesLabel}
+          <RequiredMark />
         </h2>
         <Typography.Text type="secondary" id={extraId}>
           {text.invoicesHelp}
@@ -143,6 +143,14 @@ export function HandoverDocumentsField({
             pagination={false}
             scroll={{ x: true }}
             {...pageTableLook}
+            onRow={({ id }) => ({
+              onClick: ({ target }) => {
+                // The box answers for itself.
+                if (target instanceof Element && target.closest('label') === null) {
+                  toggle(id, !chosen.includes(id));
+                }
+              },
+            })}
           />
         </ReportSheet>
       )}

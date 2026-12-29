@@ -206,6 +206,14 @@ function WithholdingCertificates() {
     }
   };
   const canUpdate = me.data !== undefined && can(me.data, 'withholding_certificate.update');
+  const { filterValue } = messages.documentList;
+  const customer = options.data?.customers.find(({ id }) => id === search.customer_id);
+  const printed = [
+    customer && filterValue(text.customerLabel, refLabel(customer.code, customer.name)),
+    search.status !== 'all' && filterValue(text.statusLabel, text.statuses[search.status]),
+    search.date_from && filterValue(text.dateFromLabel, formatDate(search.date_from)),
+    search.date_to && filterValue(text.dateToLabel, formatDate(search.date_to)),
+  ];
   // Only the rows of this page are known, and only they can be ticked: one that left the page on a
   // reload is not acted on unseen.
   const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
@@ -276,6 +284,8 @@ function WithholdingCertificates() {
                 { value: 'report', label: text.reportView },
               ]}
               onChange={(view) => {
+                // What was said of a cancel is not said again on the way back.
+                forgetCancelled();
                 void navigate({
                   search: (prev) => prev,
                   hash: view === 'report' ? unreceivedReportAnchor : '',
@@ -296,7 +306,7 @@ function WithholdingCertificates() {
           />
         ) : (
           <>
-            <FilterBar>
+            <FilterBar choices={printed}>
               <FilterRow flush>
                 <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
                   <SelectInput

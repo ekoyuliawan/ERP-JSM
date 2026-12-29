@@ -7,7 +7,8 @@ import { CompanyLogoField } from '../components/CompanyLogoField';
 import { cardFormClass, CardColumns, CardSection, FieldPair } from '../components/CardColumns';
 import { Forbidden } from '../components/Forbidden';
 import { FormBar } from '../components/FormBar';
-import { LoadedData } from '../components/LoadedContent';
+import { LoadedContent } from '../components/LoadedContent';
+import { ContentOutline } from '../components/LoadOutline';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { TextField } from '../components/TextField';
@@ -87,31 +88,35 @@ function CompanySettingsContent() {
           failedMessage={text.saveFailed}
         />
       )}
-      <LoadedData message={text.loadFailed} query={query}>
-        {(settings) => (
-          <CompanySettingsForm
-            key={reloads}
-            settings={settings}
-            editable={can(me.data, 'company_settings.update')}
-            saving={update.isPending}
-            savedInPlace={update.isSuccess}
-            onSave={update.mutateAsync}
-            aside={
-              <>
-                <Card>
-                  <CompanyLogoField
-                    version={me.data.company.logo_version}
-                    editable={can(me.data, 'company_settings.update')}
-                  />
-                </Card>
-                <Card>
-                  <Typography.Text type="secondary">{lastChange(settings)}</Typography.Text>
-                </Card>
-              </>
-            }
-          />
-        )}
-      </LoadedData>
+      <LoadedContent fill message={text.loadFailed} query={query}>
+        {() =>
+          query.data === undefined ? (
+            <ContentOutline />
+          ) : (
+            <CompanySettingsForm
+              key={reloads}
+              settings={query.data}
+              editable={can(me.data, 'company_settings.update')}
+              saving={update.isPending}
+              savedInPlace={update.isSuccess}
+              onSave={update.mutateAsync}
+              aside={
+                <>
+                  <Card>
+                    <CompanyLogoField
+                      version={me.data.company.logo_version}
+                      editable={can(me.data, 'company_settings.update')}
+                    />
+                  </Card>
+                  <Card>
+                    <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
+                  </Card>
+                </>
+              }
+            />
+          )
+        }
+      </LoadedContent>
     </Page>
   );
 }

@@ -18,7 +18,7 @@ export function SheetBar({
 }) {
   return (
     <div role="group" aria-label={messages.documentForm.barLabel} className={styles.bar}>
-      <div>{message}</div>
+      <div className={styles.message}>{message}</div>
       <div className={styles.end}>
         {figures !== undefined && <div className={styles.figures}>{figures}</div>}
         <div className={styles.actions}>{children}</div>

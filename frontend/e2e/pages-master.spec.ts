@@ -457,3 +457,14 @@ for (const [route, beside] of [
     expect(Math.abs((side?.y ?? 0) - (card?.y ?? 0))).toBeLessThan(40);
   });
 }
+
+test('bilah Simpan Pengaturan Perusahaan tetap di dasar jendela yang tinggi', async ({ page }) => {
+  const height = 1600;
+  await page.setViewportSize({ width: 1440, height });
+  const bar = page.getByRole('group', { name: messages.documentForm.barLabel });
+  const visit = visits.find((entry) => entry.route === '/settings/company');
+  await openAt(page, visit?.path ?? '', bar, visit?.instead);
+
+  const box = await bar.boundingBox();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 2);
+});

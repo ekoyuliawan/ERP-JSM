@@ -22,6 +22,7 @@ import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { CenteredNotice } from '../components/CenteredNotice';
 import { ConfirmButton } from '../components/ConfirmButton';
 import { FailureMessage } from '../components/FailureMessage';
+import { FocusableText } from '../components/FocusableText';
 import { Forbidden } from '../components/Forbidden';
 import { FormDialog } from '../components/FormDialog';
 import { ListFoot } from '../components/ListFoot';
@@ -31,6 +32,7 @@ import { ListNotices } from '../components/MasterList';
 import { requiredMark } from '../components/RequiredMark';
 import { Page } from '../components/Page';
 import { PartHead } from '../components/PartHead';
+import { PastEndNotice } from '../components/PastEndNotice';
 import { pageTableLook, rowActionClass } from '../components/pageTable';
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
@@ -174,6 +176,16 @@ function FiscalYearsContent() {
           const years = query.data;
           if (years === undefined) {
             return <ContentOutline />;
+          }
+          if (years.items.length === 0 && years.total > 0) {
+            return (
+              <PastEndNotice
+                onLastPage={() => {
+                  const page = Math.ceil(years.total / fiscalYearPageSize);
+                  void navigate({ search: (prev) => ({ ...prev, page }) });
+                }}
+              />
+            );
           }
           if (years.items.length === 0) {
             return <CenteredNotice Icon={TrayIcon}>{text.empty}</CenteredNotice>;
@@ -404,15 +416,17 @@ function History({ period }: { period: FiscalPeriod }) {
   if (period.reopened_at !== undefined && period.reopened_by !== undefined) {
     lines.push(text.reopenedBy(formatDateTime(period.reopened_at), period.reopened_by.name));
   }
-  return (
-    <ReportName whole={lines.join(' · ')}>
-      {lines.map((line, at) => (
-        <Typography.Text key={line} type="secondary">
-          {at > 0 && ' · '}
-          {line}
-        </Typography.Text>
-      ))}
-    </ReportName>
+  return lines.length === 0 ? null : (
+    <FocusableText>
+      <ReportName whole={lines.join(' · ')}>
+        {lines.map((line, at) => (
+          <Typography.Text key={line} type="secondary">
+            {at > 0 && ' · '}
+            {line}
+          </Typography.Text>
+        ))}
+      </ReportName>
+    </FocusableText>
   );
 }
 

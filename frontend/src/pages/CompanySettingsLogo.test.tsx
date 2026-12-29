@@ -124,7 +124,7 @@ describe('Logo di Pengaturan Perusahaan', () => {
       new File([new Uint8Array(1024 * 1024 + 1)], 'besar.png', { type: 'image/png' }),
     );
 
-    expect(await screen.findByText(text.logoTooLarge)).toBeInTheDocument();
+    expect((await screen.findByText(text.logoTooLarge)).closest('[role="alert"]')).not.toBeNull();
     expect(logo.uploads).toEqual([]);
   });
 
@@ -139,7 +139,7 @@ describe('Logo di Pengaturan Perusahaan', () => {
 
     await user.upload(fileInput(), pngFile());
 
-    expect(await screen.findByText(text.logoSaveFailed)).toBeInTheDocument();
+    expect((await screen.findByText(text.logoSaveFailed)).closest('[role="alert"]')).not.toBeNull();
   });
 
   it('mengatakan izinnya sudah tidak ada, bukan menyuruh mencoba lagi', async () => {
@@ -158,7 +158,9 @@ describe('Logo di Pengaturan Perusahaan', () => {
 
     await user.upload(fileInput(), pngFile());
 
-    expect(await screen.findByText(messages.noPermission)).toBeInTheDocument();
+    expect(
+      (await screen.findByText(messages.noPermission)).closest('[role="alert"]'),
+    ).not.toBeNull();
   });
 
   it('menghapus logo setelah dikonfirmasi', async () => {

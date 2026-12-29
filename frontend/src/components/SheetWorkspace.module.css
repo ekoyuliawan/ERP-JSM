@@ -91,9 +91,11 @@
   }
 }
 
-/* On paper the bar stays behind. */
+/* On paper the figures of the bar come along; what it says of the work and its buttons stay. */
 @media print {
-  .bar {
+  /* Weightier than FormBar's own, which lays its buttons in a row. */
+  .bar .message,
+  .bar .actions {
     display: none;
   }
 }

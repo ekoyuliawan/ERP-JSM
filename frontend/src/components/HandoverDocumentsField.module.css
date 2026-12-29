@@ -20,10 +20,6 @@
   font-size: var(--ant-font-size-heading-5);
 }
 
-.required {
-  color: var(--ant-color-error);
-}
-
 .note {
   padding-inline: var(--ant-page-padding);
 }

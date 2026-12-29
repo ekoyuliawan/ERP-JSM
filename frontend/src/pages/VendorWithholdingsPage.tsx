@@ -213,6 +213,16 @@ function VendorWithholdings() {
     selected.includes(ap_bill_id),
   );
   const none = chosen.length === 0;
+  const vendor = options.data?.vendors.find(({ id }) => id === search.vendor_id);
+  const { filterValue } = messages.documentList;
+  const printed = [
+    vendor && filterValue(text.vendorLabel, refLabel(vendor.code, vendor.name)),
+    search.state !== 'all' && filterValue(text.stateLabel, stateLabels[search.state]),
+    filterValue(
+      text.postingDateLabel,
+      `${formatDate(range.posting_date_from)} – ${formatDate(range.posting_date_to)}`,
+    ),
+  ];
   const allRecorded = chosen.every(({ certificate_number }) => certificate_number !== undefined);
   const noneRecorded = chosen.every(({ certificate_number }) => certificate_number === undefined);
   const oneVendor = new Set(chosen.map(({ vendor }) => vendor.id)).size <= 1;
@@ -266,6 +276,7 @@ function VendorWithholdings() {
       <ReportPage
         title={text.title}
         actions={actions}
+        choices={printed}
         filters={
           <>
             <Form.Item label={text.vendorLabel} htmlFor={`${idPrefix}-vendor-filter`}>

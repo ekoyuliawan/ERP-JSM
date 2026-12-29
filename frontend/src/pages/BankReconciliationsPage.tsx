@@ -2,7 +2,7 @@ import { getRouteApi } from '@tanstack/react-router';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
-import { Button, ConfigProvider } from 'antd';
+import { Button, Form } from 'antd';
 import { useState } from 'react';
 
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
@@ -10,12 +10,14 @@ import { Amount } from '../components/Amount';
 import { CenteredNotice } from '../components/CenteredNotice';
 import { CutText } from '../components/CutText';
 import { type ListColumn, nameColumn } from '../components/documentColumns';
+import { FilterBar } from '../components/FilterBar';
+import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { ListFoot } from '../components/ListFoot';
 import { ListTable, RowLink } from '../components/ListTable';
 import { LoadedContent } from '../components/LoadedContent';
 import { Page } from '../components/Page';
-import { PageBar } from '../components/PageBar';
+import { PastEndNotice } from '../components/PastEndNotice';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
@@ -33,7 +35,6 @@ import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import { listRows } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
-import { listBarTheme } from '../theme';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations');
@@ -115,6 +116,7 @@ function BankReconciliationList() {
   const filtered = search.cash_account_id !== undefined;
   const minorUnit = query.data?.currency.minor_unit ?? 0;
   const emptyText = filtered ? text.emptyFiltered : text.empty;
+  const chosen = options.data?.cash_accounts.find(({ id }) => id === search.cash_account_id);
   return (
     <Page
       fill
@@ -133,30 +135,50 @@ function BankReconciliationList() {
         )
       }
     >
-      <ConfigProvider theme={listBarTheme}>
-        <PageBar>
-          <SelectInput
-            // Its own, since in the tests rc gives every id it makes up the same one, the dialog's.
-            id="cash-account-filter"
-            aria-label={text.cashAccountLabel}
-            allowClear
-            showSearch={{ optionFilterProp: 'label' }}
-            placeholder={text.allCashAccounts}
-            style={{ minWidth: 280 }}
-            loading={options.isPending}
-            value={search.cash_account_id}
-            options={cashAccountOptions(options.data?.cash_accounts ?? [])}
-            onChange={(cashAccountId?: string) => {
-              // Another account has other pages, so the list starts from the first.
-              void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
-            }}
-          />
-        </PageBar>
-      </ConfigProvider>
+      <FilterBar
+        choices={[
+          chosen &&
+            messages.documentList.filterValue(
+              text.cashAccountLabel,
+              messages.documentForm.refLabel(chosen.code, chosen.name),
+            ),
+        ]}
+      >
+        <FilterRow flush>
+          <Form.Item label={text.cashAccountLabel} htmlFor="bank-reconciliation-filter">
+            <SelectInput
+              id="bank-reconciliation-filter"
+              aria-label={text.cashAccountLabel}
+              allowClear
+              showSearch={{ optionFilterProp: 'label' }}
+              placeholder={text.allCashAccounts}
+              style={{ minWidth: 280 }}
+              loading={options.isPending}
+              value={search.cash_account_id}
+              options={cashAccountOptions(options.data?.cash_accounts ?? [])}
+              onChange={(cashAccountId?: string) => {
+                // Another account has other pages, so the list starts from the first.
+                void navigate({ search: { page: 1, cash_account_id: cashAccountId } });
+              }}
+            />
+          </Form.Item>
+        </FilterRow>
+      </FilterBar>
       <LoadedContent fill message={text.loadFailed} query={query}>
         {(loading) => {
           const rows = listRows(query);
           if (rows?.length === 0 && !loading) {
+            const total = query.data?.total ?? 0;
+            if (total > 0) {
+              return (
+                <PastEndNotice
+                  onLastPage={() => {
+                    const page = Math.ceil(total / bankReconciliationPageSize);
+                    void navigate({ search: (prev) => ({ ...prev, page }) });
+                  }}
+                />
+              );
+            }
             return (
               <CenteredNotice Icon={filtered ? FunnelIcon : TrayIcon}>{emptyText}</CenteredNotice>
             );
