@@ -6,16 +6,13 @@
   gap: var(--ant-margin-xxs);
   margin-inline-start: auto;
   margin-bottom: var(--ant-margin);
-  max-width: 100%;
 }
 
-/* In a window too narrow for both, an amount turns to a line of its own, at its end. */
 .row {
   display: flex;
-  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0 var(--ant-margin-xl);
-  min-width: min(var(--ant-totals-width), 100%);
+  gap: var(--ant-margin-xl);
+  min-width: var(--ant-totals-width);
 }
 
 .label {
@@ -23,9 +20,28 @@
 }
 
 .amount {
-  margin-inline-start: auto;
   text-align: end;
   white-space: nowrap;
+}
+
+/*
+ * In a window too narrow for both, an amount turns to a line of its own, at its end. Only there: a
+ * percentage for the width of a row moves the captions of a wide one.
+ */
+@media (max-width: 575px) {
+  .totals {
+    max-width: 100%;
+  }
+
+  .row {
+    flex-wrap: wrap;
+    gap: 0 var(--ant-margin-xl);
+    min-width: min(var(--ant-totals-width), 100%);
+  }
+
+  .amount {
+    margin-inline-start: auto;
+  }
 }
 
 /* A Form gives every output a block of its own, which drops it below its label. */
