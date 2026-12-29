@@ -681,6 +681,8 @@ export const messages = {
     subtitle: (period: string, currency: string) =>
       `${period}, dalam ${currency === 'IDR' ? 'Rupiah' : currency}`,
     accountsHidden: 'Akun rincian disembunyikan',
+    linesShown: (first: number, last: number, total: number) =>
+      `Baris ${count(first)}–${count(last)} dari ${count(total)}`,
     unmappedWarning:
       'Sebagian Akun Pendapatan atau Beban belum dipetakan ke Pos Laporan, sehingga nilainya tampil di baris "belum dipetakan".',
     balanceSheetUnmappedWarning:

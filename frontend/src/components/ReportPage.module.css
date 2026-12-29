@@ -20,8 +20,10 @@
     padding-block: 0;
   }
 
-  /* The isian and what they could not load stay behind; how to read the figures comes along. */
-  .bar > :not(.help) {
+  /* The isian and what they could not load stay behind. How to read the figures comes along, and
+     what stands among the isian but says something of them (data-paper). */
+  .bar > :not(.help):not(:has([data-paper])),
+  .bar > :not(.help) > :not(:has([data-paper])) {
     display: none;
   }
 

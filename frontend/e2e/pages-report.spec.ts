@@ -205,6 +205,23 @@ test.describe('laporan', () => {
     });
   }
 
+  test('Neraca Saldo tercetak beserta tanda seimbangnya', async ({ page }) => {
+    await openReport(page, reportNamed('Neraca Saldo'), 1280);
+    await page.emulateMedia({ media: 'print' });
+
+    // The isian it stands among stay behind, so paper says it under the title.
+    await expect(
+      page.getByText(text.balanced, { exact: true }).filter({ visible: true }),
+    ).toHaveCount(1);
+  });
+
+  test('Buku Besar tercetak menyebut baris mana yang dimuat halamannya', async ({ page }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1280);
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(page.getByText(text.linesShown(1, 50, 120))).toBeVisible();
+  });
+
   test('Neraca Saldo tercetak beserta keterangan cara membaca angkanya', async ({ page }) => {
     await openReport(page, reportNamed('Neraca Saldo'), 1280);
     await page.emulateMedia({ media: 'print' });

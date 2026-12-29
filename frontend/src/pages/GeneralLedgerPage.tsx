@@ -197,6 +197,12 @@ function GeneralLedgerContent() {
   const account = options.data?.accounts.find(({ id }) => id === search.account_id);
   const costCenter = options.data?.cost_centers.find(({ id }) => id === search.cost_center_id);
   const filterValue = messages.documentList.filterValue;
+  // Of a long ledger paper holds the page on screen, between the balances of the whole range.
+  const firstShown = (search.page - 1) * generalLedgerPageSize + 1;
+  const linesShown =
+    ledger.data !== undefined && ledger.data.total > ledger.data.items.length
+      ? text.linesShown(firstShown, firstShown + ledger.data.items.length - 1, ledger.data.total)
+      : undefined;
 
   // A different filter has different pages, so it starts from the first.
   const refine = (change: Partial<GeneralLedgerSearch>) => {
@@ -213,6 +219,7 @@ function GeneralLedgerContent() {
         account && filterValue(text.accountLabel, text.refLabel(account.code, account.name)),
         costCenter &&
           filterValue(text.costCenterLabel, text.refLabel(costCenter.code, costCenter.name)),
+        linesShown,
       ]}
       actions={
         <ExcelExportButton
