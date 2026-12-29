@@ -1,13 +1,15 @@
-/* A white tile, so that a logo made for paper shows on the rail as well. */
+/* A white tile, so that a logo made for paper shows on the rail as well; wider for wide initials. */
 .brand {
   display: grid;
   flex: none;
+  grid-template-rows: 100%;
   place-items: center;
   box-sizing: border-box;
-  width: var(--ant-control-height);
+  min-width: var(--ant-control-height);
   height: var(--ant-control-height);
   overflow: hidden;
   background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
   border-radius: var(--ant-border-radius);
   color: var(--ant-color-text-heading);
   font-size: var(--ant-font-size-sm);
@@ -17,7 +19,7 @@
 .logo {
   display: block;
   box-sizing: border-box;
-  width: 100%;
+  width: var(--ant-control-height);
   height: 100%;
   padding: var(--ant-padding-xxs);
   object-fit: contain;

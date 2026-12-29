@@ -68,7 +68,9 @@ describe('periode terbuka di bilah atas', () => {
   it('menyebut bahwa tidak ada yang terbuka', async () => {
     open(fiscalPeriodReader, years(undefined));
 
-    expect(await screen.findByText(nav.noOpenPeriod)).toBeInTheDocument();
+    const said = await screen.findByText(nav.noOpenPeriod);
+    // With the lock closed, and in the colour of what asks for attention (OpenPeriod.module.css).
+    expect(said.className).toContain('none');
   });
 
   it('tidak ada, dan tidak ditanyakan, tanpa izin membaca Periode Fiskal', async () => {

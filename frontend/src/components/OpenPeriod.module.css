@@ -5,5 +5,20 @@
   margin-inline-end: var(--ant-margin-xs);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
-  white-space: nowrap;
+}
+
+.period > svg {
+  flex: none;
+}
+
+.none {
+  color: var(--ant-color-status-attention);
+  font-weight: var(--ant-font-weight-medium);
+}
+
+/* On a phone it may take two lines, so that the account beside it stays in the window. */
+@media (min-width: 576px) {
+  .period {
+    white-space: nowrap;
+  }
 }

@@ -9,7 +9,7 @@
 
 .rail > a:first-child {
   align-self: center;
-  margin-block: calc((var(--ant-bar-height) - var(--ant-control-height)) / 2) var(--ant-margin-xs);
+  margin-block: calc((var(--ant-bar-height) - var(--ant-control-height)) / 2) var(--ant-margin-sm);
 }
 
 .last {
@@ -32,6 +32,7 @@
   font: inherit;
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);
+  line-height: var(--ant-line-height-sm);
   cursor: pointer;
 }
 
@@ -49,7 +50,8 @@
 .rail > a:focus-visible,
 .rail .item:focus-visible {
   outline: var(--ant-line-width-focus) solid var(--ant-color-rail-focus);
-  outline-offset: calc(-1 * var(--ant-line-width-focus));
+  /* Around the entry: inside it, the ring would touch its longest names. */
+  outline-offset: 0;
 }
 
 /* The icon on its hexagon, one over the other. */

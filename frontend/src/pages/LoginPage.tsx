@@ -4,6 +4,7 @@ import { Alert, Button, Flex, Form, Input, theme, Typography } from 'antd';
 import { Controller, useForm } from 'react-hook-form';
 
 import { FailureMessage } from '../components/FailureMessage';
+import { requiredMark } from '../components/RequiredMark';
 import { SignInFrame } from '../components/SignInFrame';
 import { InvalidCredentialsError, useLogin } from '../hooks/useAuth';
 import type { LoginRequest } from '../lib/api/client';
@@ -44,7 +45,12 @@ export function LoginPage() {
           />
         </FailureMessage>
       )}
-      <Form layout="vertical" onFinish={() => void onSubmit()} noValidate>
+      <Form
+        layout="vertical"
+        requiredMark={requiredMark}
+        onFinish={() => void onSubmit()}
+        noValidate
+      >
         <Controller
           name="email"
           control={control}
@@ -61,6 +67,8 @@ export function LoginPage() {
                 id="login-email"
                 type="email"
                 autoComplete="username"
+                // The one thing to do here, and the first isian of the page.
+                autoFocus
                 required
                 aria-invalid={fieldState.invalid}
               />

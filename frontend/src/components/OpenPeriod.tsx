@@ -1,3 +1,4 @@
+import { LockSimpleIcon } from '@phosphor-icons/react/dist/csr/LockSimple';
 import { LockSimpleOpenIcon } from '@phosphor-icons/react/dist/csr/LockSimpleOpen';
 
 import { useOpenSince } from '../hooks/useFiscalYears';
@@ -13,12 +14,19 @@ export function OpenPeriod({ me }: { me: Me }) {
   if (openSince === undefined) {
     return null;
   }
+  // Nothing can be posted then: said as what asks for attention, not as the usual.
+  if (openSince === null) {
+    return (
+      <span className={`${styles.period ?? ''} ${styles.none ?? ''}`}>
+        <LockSimpleIcon aria-hidden />
+        {messages.nav.noOpenPeriod}
+      </span>
+    );
+  }
   return (
     <span className={styles.period}>
       <LockSimpleOpenIcon aria-hidden />
-      {openSince === null
-        ? messages.nav.noOpenPeriod
-        : messages.nav.openPeriod(shortMonthYear(openSince))}
+      {messages.nav.openPeriod(shortMonthYear(openSince))}
     </span>
   );
 }
