@@ -101,8 +101,9 @@ describe('Laporan Arus Kas', () => {
     expect(
       screen.getByRole('columnheader', { name: '1 Jan 2025 – 31 Mar 2025' }),
     ).toBeInTheDocument();
-    expect(cells('Pembayaran beban usaha dan karyawan')).toEqual([
-      'Pembayaran beban usaha dan karyawan',
+    // An open line is totalled under its Akun.
+    expect(cells('Total Pembayaran beban usaha dan karyawan')).toEqual([
+      'Total Pembayaran beban usaha dan karyawan',
       '(1.500.000,50)',
       '0,00',
     ]);
@@ -113,7 +114,8 @@ describe('Laporan Arus Kas', () => {
   it('menyaring rentang tanggal dan pembanding, tanpa saringan Pusat Biaya', async () => {
     const { user, queries } = await openCashFlowAs(financialReportReader);
 
-    await user.click(screen.getByRole('checkbox', { name: text.compareLabel }));
+    await user.click(screen.getByRole('combobox', { name: text.compareLabel }));
+    await user.click(await screen.findByTitle(text.lastYearRange));
 
     await waitFor(() => {
       expect(queries.at(-1)).toEqual({
@@ -141,6 +143,7 @@ describe('Laporan Arus Kas', () => {
     const { user } = await openCashFlowAs(ledgerAndReportReader);
     const label = text.refLabel('1201', 'Piutang Usaha');
 
+    await user.click(screen.getByRole('button', { name: 'Penerimaan dari pelanggan' }));
     expect(screen.queryByText(label)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Penerimaan dari pelanggan' }));
 

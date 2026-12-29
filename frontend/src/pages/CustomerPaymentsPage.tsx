@@ -44,14 +44,24 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
     longCode: true,
     fetchList: fetchCustomerPayments,
     columns: [
-      refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
-      dateColumn('date', text.dateLabel, (payment) => payment.document_date),
+      refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+        always: true,
+        sortKey: 'customer',
+      }),
+      dateColumn('date', text.dateColumnLabel, (payment) => payment.document_date, {
+        sortKey: 'date',
+        sortsDownFirst: true,
+      }),
       refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account, {
         yields: 1,
       }),
     ],
     amounts: [
-      amountColumn('cash-received', text.cashReceivedLabel, (payment) => payment.cash_received, {}),
+      amountColumn('cash-received', text.cashReceivedLabel, (payment) => payment.cash_received, {
+        always: true,
+        sortKey: 'total',
+        sortsDownFirst: true,
+      }),
       amountColumn('settled', text.settledTotalLabel, (payment) => payment.total_settled),
     ],
     dateRanges: [
@@ -63,6 +73,7 @@ const customerPaymentList: DocumentListDeclaration<CustomerPaymentSummary, Custo
       },
     ],
     useRefFilters,
+    worklist: { posted: text.posted, submittedOnly: true, totalKey: 'cash-received' },
   };
 
 export function CustomerPaymentsPage() {

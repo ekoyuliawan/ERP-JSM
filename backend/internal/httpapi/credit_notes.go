@@ -72,6 +72,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 	params := request.Params
 	page, err := s.sales.CreditNotes(ctx, sales.CreditNoteFilter{
 		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -84,7 +85,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 			Currency: toCurrency(d.Currency), Total: d.Total,
 		}
 	})
-	return gen.ListCreditNotes200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListCreditNotes200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetCreditNoteFormOptions(ctx context.Context, _ gen.GetCreditNoteFormOptionsRequestObject) (gen.GetCreditNoteFormOptionsResponseObject, error) {

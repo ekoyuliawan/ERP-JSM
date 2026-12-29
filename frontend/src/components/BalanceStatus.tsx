@@ -10,7 +10,9 @@ export function BalanceStatus({ balanced }: { balanced: boolean }) {
   const Icon = balanced ? CheckCircleIcon : WarningCircleIcon;
   return (
     <UnlabelledField>
+      {/* Paper keeps it, though the isian around it stay behind (ReportPage). */}
       <span
+        data-paper
         className={`${styles.status ?? ''} ${(balanced ? styles.balanced : styles.unbalanced) ?? ''}`}
       >
         <Icon aria-hidden />

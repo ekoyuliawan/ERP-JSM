@@ -71,40 +71,55 @@ WHERE id = @id;
 UPDATE sls_invoice_handover_invoices SET released = true WHERE handover_id = @handover_id;
 
 -- name: ListInvoiceHandovers :many
--- A handover's Total leaves out an invoice that has been voided since.
-SELECT h.id, h.number, h.status, h.customer_id, c.code AS customer_code, h.customer_name, h.handover_date,
-       h.received_date, h.recipient_name,
-       coalesce(t.total, 0)::numeric AS total, t.currency_code::text AS currency_code
-FROM sls_invoice_handovers h
-JOIN sls_customers c ON c.id = h.customer_id
-CROSS JOIN LATERAL (
-    SELECT sum(i.net_total) FILTER (WHERE i.status <> 'VOIDED') AS total, min(i.currency_code) AS currency_code
-    FROM sls_invoice_handover_invoices l
-    JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
-    WHERE l.handover_id = h.id
-) t
-WHERE (sqlc.narg(number)::text IS NULL OR h.number ILIKE '%' || sqlc.narg(number)::text || '%')
-  AND (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
+-- The filters are those of SummarizeInvoiceHandovers: change both.
+SELECT h.id, h.number, h.status, h.customer_id, h.customer_code, h.customer_name, h.handover_date,
+       h.received_date, h.recipient_name, h.total, h.currency_code
+FROM sls_invoice_handover_list h
+WHERE (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR h.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR h.handover_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR h.handover_date <= sqlc.narg(date_to)::date)
   AND (sqlc.narg(sales_invoice_id)::uuid IS NULL OR EXISTS (
       SELECT 1 FROM sls_invoice_handover_invoices l
       WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid))
-ORDER BY h.handover_date DESC, h.created_at DESC, h.id DESC
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR h.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR h.total = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'AWAITING' OR h.status = 'AWAITING')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN h.number END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN h.number END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'customer' THEN lower(h.customer_name) END,
+    CASE WHEN sqlc.arg(sort)::text = '-customer' THEN lower(h.customer_name) END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN h.handover_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN h.total END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN h.total END DESC,
+    h.handover_date DESC, h.created_at DESC, h.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountInvoiceHandovers :one
-SELECT count(*)
-FROM sls_invoice_handovers h
-WHERE (sqlc.narg(number)::text IS NULL OR h.number ILIKE '%' || sqlc.narg(number)::text || '%')
-  AND (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
+-- name: SummarizeInvoiceHandovers :one
+-- The handovers in each queue, and what those of the queue shown that are not Dibatalkan add up to, on
+-- every page. The filters are those of ListInvoiceHandovers: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE h.status = 'AWAITING') AS awaiting_count,
+       count(*) FILTER (WHERE h.status <> 'CANCELLED'
+                          AND (sqlc.arg(queue)::text <> 'AWAITING' OR h.status = 'AWAITING')) AS counted,
+       COALESCE(sum(h.total) FILTER (WHERE h.status <> 'CANCELLED'
+                          AND (sqlc.arg(queue)::text <> 'AWAITING' OR h.status = 'AWAITING')), 0)::numeric
+           AS counted_total
+FROM sls_invoice_handover_list h
+WHERE (sqlc.narg(status)::text IS NULL OR h.status = sqlc.narg(status)::text)
   AND (sqlc.narg(customer_id)::uuid IS NULL OR h.customer_id = sqlc.narg(customer_id)::uuid)
   AND (sqlc.narg(date_from)::date IS NULL OR h.handover_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR h.handover_date <= sqlc.narg(date_to)::date)
   AND (sqlc.narg(sales_invoice_id)::uuid IS NULL OR EXISTS (
       SELECT 1 FROM sls_invoice_handover_invoices l
-      WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid));
+      WHERE l.handover_id = h.id AND l.sales_invoice_id = sqlc.narg(sales_invoice_id)::uuid))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR h.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR h.total = sqlc.narg(search_amount)::numeric);
 
 -- name: ListHandoverCustomerRefs :many
 -- Every Customer, active or not, with a posted invoice or Uang Muka no handover has: one made

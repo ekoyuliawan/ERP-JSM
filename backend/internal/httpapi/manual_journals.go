@@ -17,7 +17,10 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 		return nil, err
 	}
 	params := request.Params
-	filter := finance.ManualJournalFilter{Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo)}
+	filter := finance.ManualJournalFilter{
+		Status: documentStatusOf(params.Status), DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
+	}
 	page, err := s.finance.ManualJournals(ctx, filter, window)
 	if err != nil {
 		return nil, err
@@ -37,7 +40,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 			TotalCredit:       j.TotalCredit,
 		})
 	}
-	return gen.ListManualJournals200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListManualJournals200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetManualJournalFormOptions(ctx context.Context, _ gen.GetManualJournalFormOptionsRequestObject) (gen.GetManualJournalFormOptionsResponseObject, error) {

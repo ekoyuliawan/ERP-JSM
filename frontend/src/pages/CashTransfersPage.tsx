@@ -19,7 +19,10 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
   longCode: true,
   fetchList: fetchCashTransfers,
   columns: [
-    dateColumn('date', text.dateLabel, (transfer) => transfer.document_date),
+    dateColumn('date', text.dateLabel, (transfer) => transfer.document_date, {
+      sortKey: 'date',
+      sortsDownFirst: true,
+    }),
     refColumn('source', text.sourceLabel, (transfer) => transfer.source_cash_account),
     refColumn(
       'destination',
@@ -27,7 +30,13 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
       (transfer) => transfer.destination_cash_account,
     ),
   ],
-  amounts: [amountColumn('amount', text.amountLabel, (transfer) => transfer.amount)],
+  amounts: [
+    amountColumn('amount', text.amountLabel, (transfer) => transfer.amount, {
+      always: true,
+      sortKey: 'total',
+      sortsDownFirst: true,
+    }),
+  ],
   dateRanges: [
     {
       ...cashMovementDateRange,
@@ -36,6 +45,7 @@ const cashTransferList: DocumentListDeclaration<CashTransferSummary, CashMovemen
       toLabel: text.dateToLabel,
     },
   ],
+  worklist: { posted: text.posted, submittedOnly: true, totalKey: 'amount' },
   useRefFilters: () =>
     useCashAccountFilter({
       text,

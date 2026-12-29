@@ -100,6 +100,22 @@ export function wholePercentOf(part: string, whole: string): number {
   return Number(percent >= 100n && units < all ? 99n : percent);
 }
 
+/**
+ * part as a percentage of base, rounded half-up to one decimal, with the sign of part: "22,3%", and
+ * with `signed` a "+" too. Null without a base, which has no percentage of it.
+ */
+export function formatPercentOf(part: string, base: string, signed = false): string | null {
+  const units = toUnits(part);
+  const all = toUnits(base);
+  if (all === 0n) {
+    return null;
+  }
+  const magnitude = (amount: bigint) => (amount < 0n ? -amount : amount);
+  const tenths = divideHalfUp(magnitude(units) * 1000n, magnitude(all));
+  const sign = tenths === 0n ? '' : units < 0n ? '−' : signed ? '+' : '';
+  return `${sign}${groups.format(tenths / 10n)},${String(tenths % 10n)}%`;
+}
+
 export function isPositive(amount: string): boolean {
   return toUnits(amount) > 0n;
 }

@@ -10,6 +10,10 @@
   width: var(--ant-filter-ref-width);
 }
 
+.filters .compare {
+  width: var(--ant-filter-compare-width);
+}
+
 .filters .status {
   width: var(--ant-filter-status-width);
 }

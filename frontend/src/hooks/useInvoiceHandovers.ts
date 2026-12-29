@@ -11,14 +11,17 @@ import { type InvoiceHandoverSearch, invoiceHandoverPageSize } from '../lib/invo
 import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 
 async function fetchInvoiceHandovers(search: InvoiceHandoverSearch): Promise<InvoiceHandoverPage> {
-  const { page, number, status, customer_id: customerId, date_from: from, date_to: to } = search;
+  const { page, search: word, sort, queue, status } = search;
+  const { customer_id: customerId, date_from: from, date_to: to } = search;
   return unwrap(
     await api.GET('/api/v1/invoice-handovers', {
       params: {
         query: {
           page,
           page_size: invoiceHandoverPageSize,
-          ...(number === '' ? {} : { number }),
+          ...(word === '' ? {} : { search: word }),
+          ...(sort === '' ? {} : { sort }),
+          ...(queue === '' ? {} : { queue }),
           ...(status === '' ? {} : { status }),
           ...(customerId === '' ? {} : { customer_id: customerId }),
           ...(from === '' ? {} : { date_from: from }),

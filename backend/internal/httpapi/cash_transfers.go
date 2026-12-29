@@ -24,12 +24,15 @@ func (s *Server) ListCashTransfers(ctx context.Context, r gen.ListCashTransfersR
 	filter := finance.CashTransferFilter{
 		Status: documentStatusOf(r.Params.Status), CashAccountID: r.Params.CashAccountId,
 		DateFrom: dateOf(r.Params.DateFrom), DateTo: dateOf(r.Params.DateTo),
+		Search: textOf(r.Params.Search), Queue: documentQueueOf(r.Params.Queue), Sort: textOf(r.Params.Sort),
 	}
 	page, err := s.finance.CashTransfers().List(ctx, filter, window)
 	if err != nil {
 		return gen.ListCashTransfers200JSONResponse{}, err
 	}
-	return gen.ListCashTransfers200JSONResponse(gen.CashTransferPage{Items: mapSlice(page.Items, toCashTransferSummary), Total: int(page.Total)}), nil
+	return gen.ListCashTransfers200JSONResponse(gen.CashTransferPage{
+		Items: mapSlice(page.Items, toCashTransferSummary), Total: int(page.Total), Summary: toListSummary(page.Summary),
+	}), nil
 }
 
 func (s *Server) GetCashTransferFormOptions(ctx context.Context, _ gen.GetCashTransferFormOptionsRequestObject) (gen.GetCashTransferFormOptionsResponseObject, error) {

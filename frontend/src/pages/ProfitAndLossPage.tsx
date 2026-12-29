@@ -1,21 +1,24 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, theme } from 'antd';
+import { Alert } from 'antd';
 
 import { CostCenterFilter } from '../components/CostCenterFilter';
 import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
+import { CompareFilter } from '../components/CompareFilter';
 import { FilterToggle } from '../components/FilterToggle';
 import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportNotice } from '../components/ReportNotice';
 import { ReportPage } from '../components/ReportPage';
 import { RequirePermission } from '../components/RequirePermission';
-import { StatementTable, UnmappedWarning } from '../components/StatementTable';
+import { StatementSheet } from '../components/StatementSheet';
+import { useAccountLines } from '../hooks/useAccountLines';
 import { useMe } from '../hooks/useAuth';
 import { exportProfitAndLoss } from '../hooks/useReportExports';
 import { useGeneralLedgerOptions, useProfitAndLoss } from '../hooks/useReports';
 import { PermissionDeniedError } from '../lib/api/errors';
-import { formatRange } from '../lib/dates';
+import { formatDateRange, formatRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { can } from '../lib/permissions';
 import {
@@ -37,7 +40,6 @@ export function ProfitAndLossPage() {
 }
 
 function ProfitAndLossContent() {
-  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -46,6 +48,7 @@ function ProfitAndLossContent() {
   const rangeValid = isRangeValid(range);
   const query = profitAndLossQuery(search, range);
   const report = useProfitAndLoss(query, rangeValid && me.data !== undefined);
+  const [accountsShown, showAccounts] = useAccountLines('profit-and-loss');
 
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -57,9 +60,19 @@ function ProfitAndLossContent() {
   const data = rangeValid ? report.data : undefined;
   const minorUnit = data?.currency.minor_unit ?? 0;
   const ledgerReadable = me.data !== undefined && can(me.data, 'journal_entry.read');
+  const period = formatDateRange((data ?? range).date_from, (data ?? range).date_to);
+  const costCenter = options.data?.cost_centers.find(({ id }) => id === search.cost_center_id);
+  const filterValue = messages.documentList.filterValue;
   return (
     <ReportPage
       title={text.profitAndLossTitle}
+      subtitle={data === undefined ? period : text.subtitle(period, data.currency.code)}
+      choices={[
+        costCenter &&
+          filterValue(text.costCenterLabel, text.refLabel(costCenter.code, costCenter.name)),
+        search.compare ? filterValue(text.compareLabel, text.lastYearRange) : undefined,
+        accountsShown ? undefined : text.accountsHidden,
+      ]}
       actions={
         <>
           <ExcelExportButton
@@ -77,6 +90,14 @@ function ProfitAndLossContent() {
       filters={
         <>
           <ReportRangeFilter idPrefix="profit-and-loss" range={range} onChange={refine} />
+          <CompareFilter
+            id="profit-and-loss-compare"
+            option={text.lastYearRange}
+            checked={search.compare}
+            onChange={(compare) => {
+              refine({ compare });
+            }}
+          />
           <CostCenterFilter
             id="profit-and-loss-cost-center"
             value={search.cost_center_id}
@@ -86,22 +107,18 @@ function ProfitAndLossContent() {
               refine({ cost_center_id: costCenterId });
             }}
           />
-          <FilterToggle
-            label={text.compareLabel}
-            checked={search.compare}
-            onChange={(compare) => {
-              refine({ compare });
-            }}
-          />
+          <FilterToggle label={text.showAccounts} checked={accountsShown} onChange={showAccounts} />
         </>
       }
     >
       {rangeValid ? (
-        <LoadedContent message={text.loadFailed} query={report}>
+        <LoadedContent fill message={text.loadFailed} query={report}>
           {(loading) => (
             <>
-              {data?.has_unmapped === true && <UnmappedWarning message={text.unmappedWarning} />}
-              <StatementTable
+              <StatementSheet
+                unmapped={data?.has_unmapped === true ? text.unmappedWarning : undefined}
+                analysed
+                accountsShown={accountsShown}
                 title={text.profitAndLossTitle}
                 rows={data?.rows}
                 minorUnit={minorUnit}
@@ -118,12 +135,9 @@ function ProfitAndLossContent() {
           )}
         </LoadedContent>
       ) : (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.invalidRange}
-        />
+        <ReportNotice>
+          <Alert type="warning" showIcon title={text.invalidRange} />
+        </ReportNotice>
       )}
     </ReportPage>
   );

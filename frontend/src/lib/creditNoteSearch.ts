@@ -1,11 +1,19 @@
 import { z } from 'zod';
 
-import { type DateRange, dateBound, documentSearchSchema, optionalId } from './documentSearch';
+import {
+  type DateRange,
+  dateBound,
+  documentSearchSchema,
+  optionalId,
+  listOrderFilters,
+  submittedQueues,
+} from './documentSearch';
 
 export const creditNoteSearchSchema = documentSearchSchema({
   customer_id: optionalId,
   date_from: dateBound,
   date_to: dateBound,
+  ...listOrderFilters(['code', 'customer', 'date', 'total'], submittedQueues),
 });
 
 export type CreditNoteSearch = z.infer<typeof creditNoteSearchSchema>;
@@ -17,6 +25,9 @@ export const creditNoteSearchDefaults: CreditNoteSearch = {
   customer_id: '',
   date_from: '',
   date_to: '',
+  search: '',
+  sort: '',
+  queue: '',
 };
 
 export const creditNoteDateRange: DateRange<CreditNoteSearch> = {

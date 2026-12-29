@@ -53,8 +53,9 @@ func (s *Server) ListInvoiceHandovers(ctx context.Context, request gen.ListInvoi
 		status = new(sales.HandoverStatus(*params.Status))
 	}
 	page, err := s.sales.InvoiceHandovers(ctx, sales.InvoiceHandoverFilter{
-		Number: params.Number, Status: status, CustomerID: params.CustomerId, SalesInvoiceID: params.SalesInvoiceId,
+		Status: status, CustomerID: params.CustomerId, SalesInvoiceID: params.SalesInvoiceId,
 		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: handoverQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -72,7 +73,18 @@ func (s *Server) ListInvoiceHandovers(ctx context.Context, request gen.ListInvoi
 		}
 		items = append(items, item)
 	}
-	return gen.ListInvoiceHandovers200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	var summary gen.InvoiceHandoverListSummary
+	summary.Queues.All, summary.Queues.Awaiting = int(page.Summary.All), int(page.Summary.Awaiting)
+	summary.Counted.Count, summary.Counted.Total = int(page.Summary.Counted), page.Summary.Total
+	return gen.ListInvoiceHandovers200JSONResponse{Items: items, Total: int(page.Total), Summary: summary}, nil
+}
+
+// handoverQueueOf is the list's queue parameter; a value there is none of is refused by the service.
+func handoverQueueOf(queue *string) *sales.HandoverStatus {
+	if queue == nil {
+		return nil
+	}
+	return new(sales.HandoverStatus(*queue))
 }
 
 func (s *Server) RecordInvoiceHandoverReceipt(ctx context.Context, request gen.RecordInvoiceHandoverReceiptRequestObject) (gen.RecordInvoiceHandoverReceiptResponseObject, error) {

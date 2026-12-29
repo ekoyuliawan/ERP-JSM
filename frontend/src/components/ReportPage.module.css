@@ -1,0 +1,34 @@
+/* The choices of a report, between its title and its table. */
+.bar {
+  flex: none;
+  padding: var(--ant-margin-xs) var(--ant-page-padding);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+}
+
+.help {
+  display: block;
+}
+
+/* What the report is narrowed by, which its isian say on the screen. */
+.printed {
+  display: none;
+}
+
+@media print {
+  .bar {
+    border-bottom: 0;
+    padding-block: 0;
+  }
+
+  /* The isian and what they could not load stay behind. How to read the figures comes along, and
+     what stands among the isian but says something of them (data-paper). */
+  .bar > :not(.help):not(:has([data-paper])),
+  .bar > :not(.help) > :not(:has([data-paper])) {
+    display: none;
+  }
+
+  .printed {
+    display: block;
+    margin: var(--ant-margin-xs) var(--ant-page-padding);
+  }
+}

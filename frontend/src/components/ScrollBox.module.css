@@ -1,0 +1,34 @@
+/* A box that scrolls what it holds by itself, taking what the page leaves it. */
+.box {
+  /* Positioned, so what is hidden in it for screen readers does not lengthen the page. */
+  position: relative;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-x: auto;
+  outline: none;
+}
+
+/* The table scrolls with the box around it, not in one of its own. */
+.box :global(.ant-table-content) {
+  overflow: visible !important;
+}
+
+/* The words of an empty table are given the width the box had when AntD measured it, which held
+   the table at that width once the window narrowed. */
+.box :global(.ant-table-expanded-row-fixed) {
+  width: auto !important;
+}
+
+/* AntD's shadows for a sideways scroll stick a pixel out under the table, which gave a short one a
+   scroll bar of its own. */
+.box :global(.ant-table-container)::before,
+.box :global(.ant-table-container)::after {
+  bottom: 0;
+}
+
+/* A box that scrolls is one piece on paper: what passes its first sheet would be lost. */
+@media print {
+  .box {
+    overflow: visible;
+  }
+}

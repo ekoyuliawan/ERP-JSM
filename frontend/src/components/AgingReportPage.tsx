@@ -2,12 +2,14 @@ import type { ReactNode } from 'react';
 
 import type { ReportFile } from '../hooks/useReportExports';
 import { PermissionDeniedError, ServerValidationError } from '../lib/api/errors';
+import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { DateFilter } from './DateFilter';
 import { ExcelExportButton } from './ExcelExportButton';
 import { Forbidden } from './Forbidden';
 import { type FailableQuery, LoadedContent } from './LoadedContent';
 import { ReportPage } from './ReportPage';
+import { ReportSheet } from './ReportSheet';
 
 interface AgingReportPageProps {
   title: string;
@@ -16,6 +18,8 @@ interface AgingReportPageProps {
   filterId: string;
   /** The date the report is asked for. */
   asOf: string;
+  /** The currency of its figures, once it has loaded. */
+  currency?: string | undefined;
   report: FailableQuery & { isFetching: boolean; error: Error | null; data: unknown };
   onAsOfChange: (date: string) => void;
   download: () => Promise<ReportFile>;
@@ -30,6 +34,7 @@ export function AgingReportPage({
   note,
   filterId,
   asOf,
+  currency,
   report,
   onAsOfChange,
   download,
@@ -43,9 +48,11 @@ export function AgingReportPage({
     report.error instanceof ServerValidationError
       ? report.error.fields.find((f) => f.field === 'as_of')?.message
       : undefined;
+  const period = messages.reports.printAsOf(formatDate(asOf));
   return (
     <ReportPage
       title={title}
+      subtitle={currency === undefined ? period : messages.reports.subtitle(period, currency)}
       actions={
         <>
           <ExcelExportButton download={download} disabled={report.data === undefined} />
@@ -65,8 +72,8 @@ export function AgingReportPage({
     >
       {/* A refused date is said on its field, and leaves nothing to show. */}
       {asOfError === undefined && (
-        <LoadedContent message={messages.reports.loadFailed} query={report}>
-          {table}
+        <LoadedContent fill message={messages.reports.loadFailed} query={report}>
+          {(loading) => <ReportSheet label={title}>{table(loading)}</ReportSheet>}
         </LoadedContent>
       )}
     </ReportPage>

@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+
+import { useScrollBox } from '../hooks/useScrollBox';
+import { workScrollerId } from '../lib/pageScroller';
+import styles from './ReportSheet.module.css';
+import { ReportSheetContext } from './reportSheetContext';
+
+/** The column of a name or description, which takes what the other columns leave. */
+export const growClass = styles.grow ?? '';
+
+/** Words that are cut only where they are longer than a name in a list. */
+export const boundedClass = styles.bounded ?? '';
+
+/** A column that stays at the end of the box, such as the total of an aging. */
+export const pinnedEndClass = styles.pinnedEnd ?? '';
+
+/** A row that stays under the column heads. */
+export const pinnedRowClass = styles.pinned ?? '';
+
+/** A row that heads a part of a statement or sums it up. */
+export const bandRowClass = styles.band ?? '';
+
+/** The pages of a long report, under its foot. */
+export const pagerClass = styles.pager ?? '';
+
+/** The result of a report that is several tables, under its box. */
+export const resultClass = styles.result ?? '';
+
+/** The figure in a result that the report is read for. */
+export const resultStrongClass = styles.strong ?? '';
+
+interface ReportSheetProps {
+  /** Names the box to the keyboard. */
+  label: string;
+  /** What stands under the box whatever it scrolls to, such as a report's result. */
+  foot?: ReactNode;
+  children: ReactNode;
+}
+
+/**
+ * The table of a report on screen: only this scrolls, under its column heads and above its final
+ * total, and every table in it keeps a row to one line.
+ */
+export function ReportSheet({ label, foot, children }: ReportSheetProps) {
+  const box = useScrollBox(label);
+  return (
+    <ReportSheetContext value>
+      <div
+        ref={box}
+        id={workScrollerId}
+        data-scroll-restoration-id={workScrollerId}
+        className={styles.box}
+      >
+        <div className={styles.content}>{children}</div>
+      </div>
+      {foot}
+    </ReportSheetContext>
+  );
+}

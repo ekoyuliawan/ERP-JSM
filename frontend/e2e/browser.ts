@@ -41,6 +41,8 @@ export async function answerHealth(page: Page) {
 
 const worstText = new Set([
   'name',
+  'payer',
+  'payee',
   'legal_name',
   'address',
   'billing_address',

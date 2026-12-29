@@ -329,8 +329,11 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   const nextYear = yearRange(year + 1);
 
   await page.goto(`/finance/profit-and-loss?date_from=${thisYear.first}&date_to=${thisYear.last}`);
-  await expect(rowOf(page, 'Pendapatan')).toContainText('5.000.000,50');
-  await expect(rowOf(page, 'Beban umum dan administrasi')).toContainText('1.200.000,25');
+  // A line with its Akun Detail shown is totalled under them.
+  await expect(rowOf(page, reports.totalOf('Pendapatan'))).toContainText('5.000.000,50');
+  await expect(rowOf(page, reports.totalOf('Beban umum dan administrasi'))).toContainText(
+    '1.200.000,25',
+  );
   await expect(rowOf(page, 'Laba (Rugi) Bersih')).toContainText('3.800.000,25');
 
   // The Neraca at the end of the year, the same before and after the year is closed: its
@@ -338,7 +341,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   // laba appears.
   const expectYearEndBalanceSheet = async () => {
     await page.goto(`/finance/balance-sheet?as_of=${thisYear.last}`);
-    await expect(rowOf(page, 'Kas dan setara kas')).toContainText('3.800.000,25');
+    await expect(rowOf(page, reports.totalOf('Kas dan setara kas'))).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Laba Tahun Berjalan')).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Total Aset')).toContainText('3.800.000,25');
     await expect(rowOf(page, 'Total Liabilitas dan Ekuitas')).toContainText('3.800.000,25');

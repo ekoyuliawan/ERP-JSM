@@ -26,14 +26,24 @@ export const profitAndLoss: Schemas['ProfitAndLoss'] = {
   comparative: { date_from: '2025-01-01', date_to: '2025-04-15' },
   cost_center: null,
   has_unmapped: false,
-  rows: Array.from({ length: 30 }, (_, index) => ({
-    kind: index % 5 === 4 ? 'SUBTOTAL' : 'REPORT_LINE',
-    code: `POS_${String(index)}`,
-    label: index % 5 === 4 ? 'Laba (Rugi) Usaha' : `Beban umum dan administrasi ${String(index)}`,
-    amount: index % 5 === 4 ? `-${big}` : big,
-    comparative_amount: big,
-    accounts: index === 0 ? statementAccounts : [],
-  })),
+  // The last row is Laba (Rugi) Bersih, the final total of the report, and the first Pendapatan,
+  // which the others are shares of.
+  rows: Array.from({ length: 30 }, (_, index) => {
+    const subtotal = index % 5 === 4;
+    const final = index === 29;
+    return {
+      kind: subtotal ? 'SUBTOTAL' : 'REPORT_LINE',
+      code: index === 0 ? 'REVENUE' : final ? 'NET_PROFIT' : `POS_${String(index)}`,
+      label: final
+        ? 'Laba (Rugi) Bersih'
+        : subtotal
+          ? 'Laba (Rugi) Usaha'
+          : `Beban umum dan administrasi ${String(index)}`,
+      amount: subtotal ? `-${big}` : big,
+      comparative_amount: big,
+      accounts: index === 0 ? statementAccounts : [],
+    };
+  }),
 };
 export const balanceSheet: Schemas['BalanceSheet'] = {
   currency: idr,

@@ -75,6 +75,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 	page, err := s.sales.CustomerPayments(ctx, sales.CustomerPaymentFilter{
 		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, CashAccountID: params.CashAccountId,
 		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
+		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
 	}, window)
 	if err != nil {
 		return nil, err
@@ -88,7 +89,7 @@ func (s *Server) ListCustomerPayments(ctx context.Context, request gen.ListCusto
 			Currency: toCurrency(d.Currency), CashReceived: d.CashReceived, TotalSettled: d.TotalSettled,
 		})
 	}
-	return gen.ListCustomerPayments200JSONResponse{Items: items, Total: int(page.Total)}, nil
+	return gen.ListCustomerPayments200JSONResponse{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetCustomerPaymentFormOptions(ctx context.Context, _ gen.GetCustomerPaymentFormOptionsRequestObject) (gen.GetCustomerPaymentFormOptionsResponseObject, error) {

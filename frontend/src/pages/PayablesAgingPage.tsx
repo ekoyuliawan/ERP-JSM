@@ -33,6 +33,7 @@ function PayablesAgingContent() {
       filterId="payables-aging-as-of"
       asOf={query.as_of}
       report={report}
+      currency={report.data?.currency.code}
       onAsOfChange={(date) => {
         void navigate({ search: (prev) => ({ ...prev, as_of: date }) });
       }}

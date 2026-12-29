@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { InvoiceHandoverEnclosure, InvoiceHandoverStatus } from './api/client';
 import { requiredDate } from './dates';
-import { dateBound, optionalId } from './documentSearch';
+import { dateBound, listOrderFilters, optionalId } from './documentSearch';
 import { messages } from './messages';
 
 const text = messages.invoiceHandovers;
@@ -24,10 +24,17 @@ export const handoverEnclosures = [
   'WORK_REPORT',
 ] as const satisfies readonly InvoiceHandoverEnclosure[];
 
-/** The URL search of the list: its filters and page; an empty value means no filter. */
+/** The queue besides all of them: those not yet Diterima. */
+export const handoverQueue = 'AWAITING';
+
+/** The URL search of the list: its filters, sort, queue and page; an empty value means none. */
 export const invoiceHandoverSearchSchema = z.object({
   page: z.number().int().min(1).default(1).catch(1),
-  number: z.string().default('').catch(''),
+  ...listOrderFilters(['code', 'customer', 'date', 'total']),
+  queue: z
+    .union([z.literal(handoverQueue), z.literal('')])
+    .default('')
+    .catch(''),
   status: z
     .union([z.enum(handoverStatuses), z.literal('')])
     .default('')
@@ -35,23 +42,34 @@ export const invoiceHandoverSearchSchema = z.object({
   customer_id: optionalId,
   date_from: dateBound,
   date_to: dateBound,
+  /** An older address searched the number by itself; the route reads it as the word searched. */
+  number: z.string().optional().catch(undefined),
 });
 
 export type InvoiceHandoverSearch = z.infer<typeof invoiceHandoverSearchSchema>;
 
 export const invoiceHandoverSearchDefaults: InvoiceHandoverSearch = {
   page: 1,
-  number: '',
+  search: '',
+  sort: '',
+  queue: '',
   status: '',
   customer_id: '',
   date_from: '',
   date_to: '',
 };
 
-/** How many filters are set; the two dates of the range are one. */
+/** How many filters are set, the queue and the word searched among them; the range is one. */
 export function handoverFilterCount(search: InvoiceHandoverSearch): number {
-  const { number, status, customer_id: customer, date_from: from, date_to: to } = search;
-  return [number, status, customer, from || to].filter((value) => value !== '').length;
+  const {
+    search: word,
+    queue,
+    status,
+    customer_id: customer,
+    date_from: from,
+    date_to: to,
+  } = search;
+  return [word, queue, status, customer, from || to].filter((value) => value !== '').length;
 }
 
 /** The URL search of the form: the Faktur Penjualan and Pelanggan it starts filled in with. */
