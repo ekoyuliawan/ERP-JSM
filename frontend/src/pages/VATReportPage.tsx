@@ -6,13 +6,15 @@ import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
 import { ReportPage } from '../components/ReportPage';
+import { ReportSheet } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
 import { SelectInput } from '../components/SelectInput';
-import { VATReportView } from '../components/VATReportView';
+import { VATReportView, VATResult } from '../components/VATReportView';
 import { exportVATReport } from '../hooks/useReportExports';
 import { useVATReport } from '../hooks/useReports';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { masaOptions } from '../lib/dates';
+import { monthYear } from '../lib/months';
 import { messages } from '../lib/messages';
 import { vatQuery } from '../lib/reportSearch';
 
@@ -37,9 +39,11 @@ function VATReportContent() {
     return <Forbidden />;
   }
   const data = report.data;
+  const period = text.printPeriod(monthYear(`${query.period}-01`));
   return (
     <ReportPage
       title={text.title}
+      subtitle={data === undefined ? period : messages.reports.subtitle(period, data.currency.code)}
       note={text.note}
       actions={
         <>
@@ -65,8 +69,12 @@ function VATReportContent() {
         </Form.Item>
       }
     >
-      <LoadedContent message={messages.reports.loadFailed} query={report}>
-        {(loading) => <VATReportView data={data} loading={loading} />}
+      <LoadedContent fill message={messages.reports.loadFailed} query={report}>
+        {(loading) => (
+          <ReportSheet label={text.title} foot={data && <VATResult data={data} />}>
+            <VATReportView data={data} loading={loading} />
+          </ReportSheet>
+        )}
       </LoadedContent>
     </ReportPage>
   );

@@ -1,16 +1,19 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, theme } from 'antd';
+import { Alert } from 'antd';
 
 import { AccountMappingsLink } from '../components/AccountMappingsLink';
 import { DateFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
+import { CompareFilter } from '../components/CompareFilter';
 import { FilterToggle } from '../components/FilterToggle';
 import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportNotice } from '../components/ReportNotice';
 import { ReportPage } from '../components/ReportPage';
 import { RequirePermission } from '../components/RequirePermission';
-import { StatementTable, UnmappedWarning } from '../components/StatementTable';
+import { StatementSheet } from '../components/StatementSheet';
+import { useAccountLines } from '../hooks/useAccountLines';
 import { useMe } from '../hooks/useAuth';
 import { exportBalanceSheet } from '../hooks/useReportExports';
 import { useBalanceSheet } from '../hooks/useReports';
@@ -38,12 +41,12 @@ export function BalanceSheetPage() {
 }
 
 function BalanceSheetContent() {
-  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const query = balanceSheetQuery(search, new Date());
   const report = useBalanceSheet(query);
+  const [accountsShown, showAccounts] = useAccountLines('balance-sheet');
 
   if (report.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -62,6 +65,7 @@ function BalanceSheetContent() {
 
   const table = (
     <LoadedContent
+      fill
       message={(failure) =>
         failure instanceof ReceivableSubledgerMismatchError
           ? receivableMismatchMessage(failure.mismatch)
@@ -71,10 +75,9 @@ function BalanceSheetContent() {
     >
       {(loading) => (
         <>
-          {data?.has_unmapped === true && (
-            <UnmappedWarning message={text.balanceSheetUnmappedWarning} />
-          )}
-          <StatementTable
+          <StatementSheet
+            unmapped={data?.has_unmapped === true ? text.balanceSheetUnmappedWarning : undefined}
+            accountsShown={accountsShown}
             title={text.balanceSheetTitle}
             rows={data?.rows}
             minorUnit={data?.currency.minor_unit ?? 0}
@@ -94,9 +97,17 @@ function BalanceSheetContent() {
     </LoadedContent>
   );
 
+  const period = text.printAsOf(formatDate(data?.as_of ?? query.as_of));
   return (
     <ReportPage
       title={text.balanceSheetTitle}
+      subtitle={data === undefined ? period : text.subtitle(period, data.currency.code)}
+      choices={[
+        search.compare
+          ? messages.documentList.filterValue(text.compareLabel, text.previousYearEnd)
+          : undefined,
+        accountsShown ? undefined : text.accountsHidden,
+      ]}
       actions={
         <>
           <ExcelExportButton
@@ -121,24 +132,27 @@ function BalanceSheetContent() {
               refine({ as_of: date });
             }}
           />
-          <FilterToggle
-            label={text.compareYearEndLabel}
+          <CompareFilter
+            id="balance-sheet-compare"
+            option={text.previousYearEnd}
             checked={search.compare}
             onChange={(compare) => {
               refine({ compare });
             }}
           />
+          <FilterToggle label={text.showAccounts} checked={accountsShown} onChange={showAccounts} />
         </>
       }
     >
       {report.error instanceof AccountMappingMissingError ? (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.retainedEarningsUnmapped}
-          action={<AccountMappingsLink />}
-        />
+        <ReportNotice>
+          <Alert
+            type="warning"
+            showIcon
+            title={text.retainedEarningsUnmapped}
+            action={<AccountMappingsLink />}
+          />
+        </ReportNotice>
       ) : (
         // A refused date is said on its field, and leaves nothing to show.
         asOfError === undefined && table

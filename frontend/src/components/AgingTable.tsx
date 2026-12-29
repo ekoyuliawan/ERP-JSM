@@ -5,7 +5,9 @@ import type { AgingAmounts, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
+import { CutText } from './CutText';
 import { wholeClass } from './pageTable';
+import { boundedClass, growClass, pinnedEndClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 /** One open invoice or bill. */
@@ -89,20 +91,27 @@ function columns(text: AgingText, minorUnit: number, printed: boolean): TableCol
     {
       title: text.partyColumn,
       key: 'label',
+      className: growClass,
       onCell: (row) => ({ colSpan: row.kind === 'party' ? columnCount : 1 }),
       render: (_, row) => {
         switch (row.kind) {
           case 'party':
             return (
-              <ReportName>
+              <ReportName whole={row.label}>
                 <strong>{row.label}</strong>
               </ReportName>
             );
           case 'line':
-            return printed && row.line.freeText ? (
+            if (!row.line.freeText) {
+              return row.line.label;
+            }
+            // A number typed by hand can be as long as a name: on screen it is cut at a bound.
+            return printed ? (
               <ReportName>{row.line.label}</ReportName>
             ) : (
-              row.line.label
+              <div className={boundedClass}>
+                <CutText whole={row.line.label} />
+              </div>
             );
           case 'credit':
             return text.creditLabel;
@@ -146,6 +155,7 @@ function columns(text: AgingText, minorUnit: number, printed: boolean): TableCol
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
+      className: pinnedEndClass,
       onCell: cell,
       render: (_, row) => {
         switch (row.kind) {
@@ -205,7 +215,11 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
               <Table.Summary.Row>
                 <Table.Summary.Cell index={0}>{text.creditLabel}</Table.Summary.Cell>
                 {blanks(1, columnCount - 2)}
-                <Table.Summary.Cell index={columnCount - 1} align="right">
+                <Table.Summary.Cell
+                  index={columnCount - 1}
+                  align="right"
+                  className={pinnedEndClass}
+                >
                   {money(deduction)}
                 </Table.Summary.Cell>
               </Table.Summary.Row>
@@ -220,7 +234,7 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
                   <strong>{money(buckets[key])}</strong>
                 </Table.Summary.Cell>
               ))}
-              <Table.Summary.Cell index={columnCount - 1} align="right">
+              <Table.Summary.Cell index={columnCount - 1} align="right" className={pinnedEndClass}>
                 <strong>{money(balance)}</strong>
               </Table.Summary.Cell>
             </Table.Summary.Row>

@@ -5,14 +5,14 @@ import { filterTheme } from '../theme';
 import styles from './FilterRow.module.css';
 
 /** The filter row of a list or a report, on the sheet above its table. */
-export function FilterRow({ children }: { children: ReactNode }) {
+export function FilterRow({ children, flush = false }: { children: ReactNode; flush?: boolean }) {
   const { token } = theme.useToken();
   return (
     <ConfigProvider theme={filterTheme}>
       <Form
         layout="vertical"
         className={styles.filters ?? ''}
-        style={{ marginBottom: token.marginMD }}
+        style={{ marginBottom: flush ? 0 : token.marginMD }}
       >
         {children}
       </Form>

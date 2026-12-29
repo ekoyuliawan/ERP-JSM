@@ -107,7 +107,7 @@ describe('memuat pertama kali', () => {
       '/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31',
       messages.reports.accountLabel,
     ],
-    ['Neraca', '/finance/balance-sheet?as_of=2026-03-31', messages.reports.descriptionLabel],
+    ['Neraca', '/finance/balance-sheet?as_of=2026-03-31', messages.reports.accountLabel],
   ])('menampilkan kepala kolom %s dan baris kerangka', async (_, path, column) => {
     const answer = deferred();
     server.use(

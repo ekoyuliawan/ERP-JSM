@@ -7,9 +7,12 @@ import { FilterRow } from './FilterRow';
 import { LoadFailed } from './LoadFailed';
 import type { FailableQuery } from './LoadedContent';
 import { Page } from './Page';
+import styles from './ReportPage.module.css';
 
 interface ReportPageProps {
   title: string;
+  /** What the figures are of and in which money, beside the title. */
+  subtitle?: string | undefined;
   /** Excel and Cetak. */
   actions: ReactNode;
   filters: ReactNode;
@@ -17,20 +20,39 @@ interface ReportPageProps {
   options?: FailableQuery | undefined;
   /** What the figures need to be read with. */
   note?: string;
-  /** Its warnings and its table. */
+  /** The choices set, which paper says under the title in place of the isian. */
+  choices?: readonly (string | undefined)[];
+  /** Its warnings and its table, which take what the window leaves. */
   children: ReactNode;
 }
 
 /**
- * A report: its title with Excel and Cetak, then its filters, its note and what it reports, in the
- * same places on every report.
+ * A report, as tall as the window: its title with what it is of, Excel and Cetak, then its filters
+ * in one row, its note, and what it reports, in the same places on every report.
  */
-export function ReportPage({ title, actions, filters, options, note, children }: ReportPageProps) {
+export function ReportPage({
+  title,
+  subtitle,
+  actions,
+  filters,
+  options,
+  note,
+  choices = [],
+  children,
+}: ReportPageProps) {
+  const chosen = choices.filter((choice) => choice !== undefined);
   return (
-    <Page title={title} actions={actions}>
-      <FilterRow>{filters}</FilterRow>
-      {options !== undefined && <OptionsFailed options={options} />}
-      {note !== undefined && <Typography.Paragraph type="secondary">{note}</Typography.Paragraph>}
+    <Page fill title={title} actions={actions} {...(subtitle !== undefined && { note: subtitle })}>
+      <div className={styles.bar}>
+        <FilterRow flush>{filters}</FilterRow>
+        {options !== undefined && <OptionsFailed options={options} />}
+        {note !== undefined && (
+          <Typography.Text type="secondary" className={styles.help ?? ''}>
+            {note}
+          </Typography.Text>
+        )}
+      </div>
+      {chosen.length > 0 && <p className={styles.printed}>{chosen.join(' · ')}</p>}
       {children}
     </Page>
   );
@@ -44,7 +66,7 @@ function OptionsFailed({ options }: { options: NonNullable<ReportPageProps['opti
       <LoadFailed
         message={messages.reports.optionsFailed}
         retry={[options]}
-        style={{ marginBottom: token.marginMD }}
+        style={{ marginBottom: token.marginXS }}
       />
     )
   );

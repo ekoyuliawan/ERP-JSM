@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -104,6 +104,12 @@ function cells(label: string): string[] {
     .map((cell) => cell.textContent);
 }
 
+/** The amounts of a row that is compared: its own figure and last year's. */
+function figures(label: string): string[] {
+  const [, amount = '', , comparative = ''] = cells(label);
+  return [amount, comparative];
+}
+
 async function openReportAs(
   me = financialReportReader,
   path = '/finance/profit-and-loss',
@@ -122,6 +128,7 @@ const q1 = '/finance/profit-and-loss?date_from=2026-01-01&date_to=2026-03-31';
 describe('Laporan Laba Rugi', () => {
   afterEach(() => {
     vi.useRealTimers();
+    window.localStorage.clear();
   });
 
   it('menyusun Pos dan subtotal dengan pembanding tahun lalu, rugi dalam kurung', async () => {
@@ -138,22 +145,99 @@ describe('Laporan Laba Rugi', () => {
     expect(
       screen.getByRole('columnheader', { name: '1 Jan 2025 – 31 Mar 2025' }),
     ).toBeInTheDocument();
-    expect(cells('Pendapatan')).toEqual(['Pendapatan', '2.000.000,00', '8.000.000,00']);
-    expect(cells('Laba (Rugi) Usaha')).toEqual([
-      'Laba (Rugi) Usaha',
-      '(450.000,50)',
-      '5.000.000,00',
+    // An open line is totalled under its Akun; the share and the change stand beside.
+    expect(figures('Total Pendapatan')).toEqual(['2.000.000,00', '8.000.000,00']);
+    expect(figures('Laba (Rugi) Usaha')).toEqual(['(450.000,50)', '5.000.000,00']);
+    expect(figures('Laba (Rugi) Bersih')).toEqual(['(150.000,50)', '5.000.000,00']);
+  });
+
+  it('menghitung persen terhadap Pendapatan, Selisih, dan Perubahan bila dibandingkan', async () => {
+    await openReportAs(financialReportReader, `${q1}&compare=true`);
+
+    expect(screen.getAllByRole('columnheader').map((head) => head.textContent)).toEqual([
+      text.accountLabel,
+      '1 Jan 2026 – 31 Mar 2026',
+      text.revenueShare,
+      '1 Jan 2025 – 31 Mar 2025',
+      text.difference,
+      text.change,
     ]);
+    expect(cells('Total Pendapatan').slice(1)).toEqual([
+      '2.000.000,00',
+      '100,0%',
+      '8.000.000,00',
+      '(6.000.000,00)',
+      '−75,0%',
+    ]);
+    expect(cells(text.refLabel('6101', 'Beban Gaji')).slice(1)).toEqual([
+      '2.450.000,50',
+      '122,5%',
+      '3.000.000,00',
+      '(549.999,50)',
+      '−18,3%',
+    ]);
+    // Nothing to compare with is no percentage.
+    expect(cells('Total Pendapatan belum dipetakan').slice(2)).toEqual([
+      '15,0%',
+      '0,00',
+      '300.000,00',
+      text.noValue,
+    ]);
+  });
+
+  it('menghitung perubahan terhadap pembanding rugi ke arah yang benar, tanpa persen bila Pendapatan nol', async () => {
+    await openReportAs(financialReportReader, `${q1}&compare=true`, {
+      ...quarter,
+      has_unmapped: false,
+      rows: [subtotal('NET_PROFIT', 'Laba (Rugi) Bersih', '100', '-400')],
+    });
+
     expect(cells('Laba (Rugi) Bersih')).toEqual([
       'Laba (Rugi) Bersih',
-      '(150.000,50)',
-      '5.000.000,00',
+      '100,00',
+      text.noValue,
+      '(400,00)',
+      '500,00',
+      '+125,0%',
     ]);
+  });
+
+  it('menyisakan kosong Selisih dan Perubahan bila Pos tidak punya angka pembanding', async () => {
+    await openReportAs(financialReportReader, `${q1}&compare=true`, {
+      ...quarter,
+      has_unmapped: false,
+      rows: [subtotal('NET_PROFIT', 'Laba (Rugi) Bersih', '100', null)],
+    });
+
+    expect(cells('Laba (Rugi) Bersih').slice(3)).toEqual(['', '', '']);
+  });
+
+  it('menyembunyikan baris Akun atas pilihan User, dan mengingatnya', async () => {
+    const { user } = await openReportAs(ledgerAndReportReader, q1);
+    const shown = screen.getByRole('checkbox', { name: text.showAccounts });
+    expect(shown).toBeChecked();
+    expect(screen.getByRole('link', { name: text.refLabel('6101', 'Beban Gaji') })).toBeVisible();
+
+    await user.click(shown);
+
+    expect(
+      screen.queryByRole('link', { name: text.refLabel('6101', 'Beban Gaji') }),
+    ).not.toBeInTheDocument();
+    // The Report Line then carries its own figure.
+    expect(cells('Beban umum dan administrasi')[1]).toBe('2.450.000,50');
+
+    cleanup();
+    await openReportAs(ledgerAndReportReader, q1);
+    expect(screen.getByRole('checkbox', { name: text.showAccounts })).not.toBeChecked();
+    expect(
+      screen.queryByRole('link', { name: text.refLabel('6101', 'Beban Gaji') }),
+    ).not.toBeInTheDocument();
   });
 
   it('membuka Pos untuk melihat Akun yang menaut ke Buku Besar dengan rentang yang sama', async () => {
     const { user } = await openReportAs(ledgerAndReportReader, q1);
 
+    await user.click(screen.getByRole('button', { name: 'Beban umum dan administrasi' }));
     expect(screen.queryByText(text.refLabel('6101', 'Beban Gaji'))).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Beban umum dan administrasi' }));
 

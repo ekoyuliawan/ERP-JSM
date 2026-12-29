@@ -1,5 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, theme } from 'antd';
+import { Alert } from 'antd';
 
 import { BalanceStatus } from '../components/BalanceStatus';
 import { ReportRangeFilter } from '../components/DateFilter';
@@ -7,12 +7,15 @@ import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
 import { LoadedContent } from '../components/LoadedContent';
 import { PrintLink } from '../components/PrintLink';
+import { ReportNotice } from '../components/ReportNotice';
 import { ReportPage } from '../components/ReportPage';
+import { ReportSheet } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
 import { isBalanced, TrialBalanceTable } from '../components/TrialBalanceTable';
 import { useTrialBalance } from '../hooks/useReports';
 import { exportTrialBalance } from '../hooks/useReportExports';
 import { PermissionDeniedError } from '../lib/api/errors';
+import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { type TrialBalanceSearch, isRangeValid, reportRange } from '../lib/reportSearch';
 
@@ -28,7 +31,6 @@ export function TrialBalancePage() {
 }
 
 function TrialBalanceContent() {
-  const { token } = theme.useToken();
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const range = reportRange(search, new Date());
@@ -44,9 +46,11 @@ function TrialBalanceContent() {
   };
   const data = rangeValid ? report.data : undefined;
 
+  const period = formatDateRange(range.date_from, range.date_to);
   return (
     <ReportPage
       title={text.trialBalanceTitle}
+      subtitle={data === undefined ? period : text.subtitle(period, data.currency.code)}
       actions={
         <>
           <ExcelExportButton download={() => exportTrialBalance(range)} disabled={!rangeValid} />
@@ -64,16 +68,17 @@ function TrialBalanceContent() {
       note={text.cumulativeNote}
     >
       {rangeValid ? (
-        <LoadedContent message={text.loadFailed} query={report}>
-          {(loading) => <TrialBalanceTable data={data} loading={loading} />}
+        <LoadedContent fill message={text.loadFailed} query={report}>
+          {(loading) => (
+            <ReportSheet label={text.trialBalanceTitle}>
+              <TrialBalanceTable data={data} loading={loading} />
+            </ReportSheet>
+          )}
         </LoadedContent>
       ) : (
-        <Alert
-          type="warning"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.invalidRange}
-        />
+        <ReportNotice>
+          <Alert type="warning" showIcon title={text.invalidRange} />
+        </ReportNotice>
       )}
     </ReportPage>
   );

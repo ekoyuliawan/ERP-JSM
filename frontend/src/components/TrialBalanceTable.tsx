@@ -3,6 +3,7 @@ import { Table, type TableColumnsType } from 'antd';
 import type { TrialBalance, TrialBalanceRow } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, subtractAmounts } from '../lib/money';
+import { growClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
@@ -33,6 +34,7 @@ function columns(minorUnit: number): TableColumnsType<TrialBalanceRow> {
     {
       title: text.accountLabel,
       key: 'account',
+      className: growClass,
       render: (_, { account }) => (
         <ReportName>{text.refLabel(account.code, account.name)}</ReportName>
       ),
