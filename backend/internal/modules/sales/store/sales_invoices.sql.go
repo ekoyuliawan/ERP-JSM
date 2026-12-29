@@ -362,6 +362,143 @@ func (q *Queries) InsertSalesInvoiceLine(ctx context.Context, arg InsertSalesInv
 	return err
 }
 
+const listInvoicesWithReference = `-- name: ListInvoicesWithReference :many
+SELECT id, draft_code, number, invoice_date, total
+FROM sls_sales_invoices
+WHERE kind = 'SALES_INVOICE' AND status IN ('SUBMITTED', 'POSTED') AND customer_id = $1
+  AND id <> $2 AND lower(customer_reference) = lower($3::text)
+ORDER BY invoice_date DESC, created_at DESC, id DESC
+`
+
+type ListInvoicesWithReferenceParams struct {
+	CustomerID        uuid.UUID
+	ID                uuid.UUID
+	CustomerReference string
+}
+
+type ListInvoicesWithReferenceRow struct {
+	ID          uuid.UUID
+	DraftCode   string
+	Number      *string
+	InvoiceDate time.Time
+	Total       decimal.Decimal
+}
+
+// The other Faktur Penjualan of the Customer, billed or waiting to be, that name the same No. PO.
+func (q *Queries) ListInvoicesWithReference(ctx context.Context, arg ListInvoicesWithReferenceParams) ([]ListInvoicesWithReferenceRow, error) {
+	rows, err := q.db.Query(ctx, listInvoicesWithReference, arg.CustomerID, arg.ID, arg.CustomerReference)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListInvoicesWithReferenceRow
+	for rows.Next() {
+		var i ListInvoicesWithReferenceRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.DraftCode,
+			&i.Number,
+			&i.InvoiceDate,
+			&i.Total,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLastPriceLines = `-- name: ListLastPriceLines :many
+WITH billed AS (
+    SELECT l.item_id, l.unit, l.unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
+           rank() OVER (PARTITION BY l.item_id, l.unit
+                        ORDER BY i.invoice_date DESC, i.posted_at DESC, i.id DESC) AS recency
+    FROM sls_sales_invoices i
+    JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id
+    WHERE i.kind = 'SALES_INVOICE' AND i.status = 'POSTED' AND i.customer_id = $1
+      AND l.item_id IS NOT NULL
+)
+SELECT item_id::uuid AS item_id, unit, unit_price, invoice_id, number::text AS number, invoice_date
+FROM billed
+WHERE recency = 1
+ORDER BY item_id, unit, line_no
+`
+
+type ListLastPriceLinesRow struct {
+	ItemID      uuid.UUID
+	Unit        string
+	UnitPrice   decimal.Decimal
+	InvoiceID   uuid.UUID
+	Number      string
+	InvoiceDate time.Time
+}
+
+// For each Item and unit ever billed to the Customer, the lines of the latest POSTED Faktur Penjualan that
+// bills it (latest invoice date, then latest Posting), in line order (GLOSSARY: Last Price).
+func (q *Queries) ListLastPriceLines(ctx context.Context, customerID uuid.UUID) ([]ListLastPriceLinesRow, error) {
+	rows, err := q.db.Query(ctx, listLastPriceLines, customerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListLastPriceLinesRow
+	for rows.Next() {
+		var i ListLastPriceLinesRow
+		if err := rows.Scan(
+			&i.ItemID,
+			&i.Unit,
+			&i.UnitPrice,
+			&i.InvoiceID,
+			&i.Number,
+			&i.InvoiceDate,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLatestPostedReferences = `-- name: ListLatestPostedReferences :many
+SELECT customer_reference
+FROM sls_sales_invoices
+WHERE kind = 'SALES_INVOICE' AND status = 'POSTED' AND customer_id = $1
+ORDER BY invoice_date DESC, posted_at DESC, id DESC
+LIMIT $2::integer
+`
+
+type ListLatestPostedReferencesParams struct {
+	CustomerID uuid.UUID
+	Latest     int32
+}
+
+// The No. PO of the Customer's latest POSTED Faktur Penjualan, newest first.
+func (q *Queries) ListLatestPostedReferences(ctx context.Context, arg ListLatestPostedReferencesParams) ([]*string, error) {
+	rows, err := q.db.Query(ctx, listLatestPostedReferences, arg.CustomerID, arg.Latest)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []*string
+	for rows.Next() {
+		var customer_reference *string
+		if err := rows.Scan(&customer_reference); err != nil {
+			return nil, err
+		}
+		items = append(items, customer_reference)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLinesOfSalesInvoices = `-- name: ListLinesOfSalesInvoices :many
 SELECT il.sales_invoice_id, il.amount, il.tax_code_id,
        COALESCE((SELECT sum(l.amount)

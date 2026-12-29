@@ -292,3 +292,36 @@ WHERE id = @id AND kind = @kind AND status = 'POSTED';
 -- SALES_DEPOSIT is remapped.
 UPDATE sls_sales_invoices SET deposit_account_id = sqlc.arg(deposit_account_id)::uuid
 WHERE id = @id AND kind = 'CUSTOMER_DEPOSIT';
+
+-- name: ListLastPriceLines :many
+-- For each Item and unit ever billed to the Customer, the lines of the latest POSTED Faktur Penjualan that
+-- bills it (latest invoice date, then latest Posting), in line order (GLOSSARY: Last Price).
+WITH billed AS (
+    SELECT l.item_id, l.unit, l.unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
+           rank() OVER (PARTITION BY l.item_id, l.unit
+                        ORDER BY i.invoice_date DESC, i.posted_at DESC, i.id DESC) AS recency
+    FROM sls_sales_invoices i
+    JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id
+    WHERE i.kind = 'SALES_INVOICE' AND i.status = 'POSTED' AND i.customer_id = @customer_id
+      AND l.item_id IS NOT NULL
+)
+SELECT item_id::uuid AS item_id, unit, unit_price, invoice_id, number::text AS number, invoice_date
+FROM billed
+WHERE recency = 1
+ORDER BY item_id, unit, line_no;
+
+-- name: ListLatestPostedReferences :many
+-- The No. PO of the Customer's latest POSTED Faktur Penjualan, newest first.
+SELECT customer_reference
+FROM sls_sales_invoices
+WHERE kind = 'SALES_INVOICE' AND status = 'POSTED' AND customer_id = @customer_id
+ORDER BY invoice_date DESC, posted_at DESC, id DESC
+LIMIT sqlc.arg(latest)::integer;
+
+-- name: ListInvoicesWithReference :many
+-- The other Faktur Penjualan of the Customer, billed or waiting to be, that name the same No. PO.
+SELECT id, draft_code, number, invoice_date, total
+FROM sls_sales_invoices
+WHERE kind = 'SALES_INVOICE' AND status IN ('SUBMITTED', 'POSTED') AND customer_id = @customer_id
+  AND id <> @id AND lower(customer_reference) = lower(sqlc.arg(customer_reference)::text)
+ORDER BY invoice_date DESC, created_at DESC, id DESC;

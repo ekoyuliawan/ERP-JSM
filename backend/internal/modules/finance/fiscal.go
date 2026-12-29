@@ -351,3 +351,13 @@ func (s *service) refusePendingDocuments(ctx context.Context, tx pgx.Tx, q *stor
 	}
 	return nil
 }
+
+// PeriodOpenOn reports whether the Fiscal Period holding date takes postings, as read inside tx. It
+// takes no lock: it only tells whoever looks, and a Posting checks again.
+func (s *service) PeriodOpenOn(ctx context.Context, tx pgx.Tx, date time.Time) (bool, error) {
+	open, err := s.q.WithTx(tx).FiscalPeriodOpenOn(ctx, date)
+	if err != nil {
+		return false, fmt.Errorf("read fiscal period status: %w", err)
+	}
+	return open, nil
+}

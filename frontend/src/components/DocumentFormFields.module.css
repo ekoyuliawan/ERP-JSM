@@ -2,3 +2,45 @@
 :global(.ant-form-item) output.read {
   padding-top: 0;
 }
+
+/* A choice drawn as a table: its names, its choices and its column heads share one set of tracks. */
+.choice,
+.choiceHead {
+  display: grid;
+  gap: var(--ant-margin-xs);
+  align-items: center;
+  white-space: nowrap;
+}
+
+.choice > *,
+.choiceHead > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.choice > [data-align='end'],
+.choiceHead > [data-align='end'] {
+  text-align: end;
+}
+
+.choiceHead {
+  padding: var(--ant-padding-xxs) var(--ant-padding-sm);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.choiceFoot {
+  display: flex;
+  gap: var(--ant-margin);
+  align-items: center;
+  padding: var(--ant-padding-xs) var(--ant-padding-sm) var(--ant-padding-xxs);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  white-space: nowrap;
+}
+
+/* The last of the foot, such as a link, stands at its end. */
+.choiceFoot > :last-child:not(:first-child) {
+  margin-inline-start: auto;
+}

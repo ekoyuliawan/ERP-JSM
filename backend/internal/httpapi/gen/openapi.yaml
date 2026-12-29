@@ -2645,6 +2645,36 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/sales-invoices/last-prices:
+    get:
+      operationId: listLastPrices
+      summary: Harga terakhir tiap Barang/Jasa bagi seorang Pelanggan
+      description: >
+        Untuk setiap Barang/Jasa dan satuan yang pernah ditagih ke Pelanggan itu: Harga satuan pada
+        Faktur Penjualan POSTED terbarunya (tanggal faktur terbaru; pada tanggal yang sama yang
+        terakhir di-Posting), beserta nomor dan tanggal fakturnya. Faktur yang di-void, Draf, dan
+        Diajukan tidak ikut. Hanya tawaran saat mengisi baris.
+      x-required-permission: sales_invoice.read
+      parameters:
+        - name: customer_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Satu baris per Barang/Jasa dan satuan
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LastPricePage"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
   /api/v1/sales-invoices/filter-options:
     get:
       operationId: getSalesInvoiceFilterOptions
@@ -2850,6 +2880,33 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/PostingRejected"
+  /api/v1/sales-invoices/{salesInvoiceId}/review:
+    get:
+      operationId: reviewSalesInvoice
+      summary: Catatan pemeriksaan Faktur Penjualan SUBMITTED
+      description: >
+        Yang janggal bagi pemeriksa sebelum Posting, dan yang sudah beres. Catatan tidak
+        menghalangi Posting. Selain SUBMITTED dijawab 409.
+      x-required-permission: sales_invoice.read
+      parameters:
+        - $ref: "#/components/parameters/SalesInvoiceId"
+      responses:
+        "200":
+          description: Catatan pemeriksaan faktur itu
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceReview"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/VersionConflict"
   /api/v1/sales-invoices/{salesInvoiceId}/void:
     post:
       operationId: voidSalesInvoice
@@ -13155,6 +13212,101 @@ components:
           $ref: "#/components/schemas/Decimal4"
         paid_on:
           description: Tanggal uang muka menjadi lunas; kosong bila belum lunas
+          type: string
+          format: date
+    LastPricePage:
+      type: object
+      additionalProperties: false
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LastPrice"
+    LastPrice:
+      type: object
+      additionalProperties: false
+      required: [item_id, unit, unit_price, invoice_id, invoice_number, invoice_date]
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        unit:
+          type: string
+        unit_price:
+          $ref: "#/components/schemas/Decimal4"
+        invoice_id:
+          type: string
+          format: uuid
+        invoice_number:
+          type: string
+        invoice_date:
+          type: string
+          format: date
+    SalesInvoiceReview:
+      type: object
+      additionalProperties: false
+      required: [period_open, customer_npwp_recorded, po_missing_usual, price_differences, po_used, duplicates]
+      properties:
+        period_open:
+          description: Periode Fiskal tanggal faktur terbuka
+          type: boolean
+        customer_npwp_recorded:
+          description: NPWP Pelanggan yang dibekukan di faktur ini terisi
+          type: boolean
+        po_missing_usual:
+          description: >
+            No. PO kosong padahal tiga faktur POSTED terakhir Pelanggan itu semuanya ber-No. PO
+            (asumsi, belum dikonfirmasi Finance JSM)
+          type: boolean
+        price_differences:
+          description: Baris yang harganya berbeda dari harga terakhir
+          type: array
+          items:
+            $ref: "#/components/schemas/PriceDifference"
+        po_used:
+          description: Faktur lain (Diajukan atau Diposting) Pelanggan itu dengan No. PO yang sama, selain yang di `duplicates`
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewedInvoice"
+        duplicates:
+          description: Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda
+          type: array
+          items:
+            $ref: "#/components/schemas/ReviewedInvoice"
+    PriceDifference:
+      type: object
+      additionalProperties: false
+      required: [line_no, item_name, unit_price, last_price, invoice]
+      properties:
+        line_no:
+          type: integer
+        item_name:
+          type: string
+        unit_price:
+          $ref: "#/components/schemas/Decimal4"
+        last_price:
+          $ref: "#/components/schemas/Decimal4"
+        percent:
+          description: >
+            Selisih harga terhadap harga terakhir dalam persen, satu angka di belakang koma,
+            negatif bila turun; tidak ada bila harga terakhirnya 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        invoice:
+          $ref: "#/components/schemas/ReviewedInvoice"
+    ReviewedInvoice:
+      type: object
+      additionalProperties: false
+      required: [id, code, invoice_date]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Nomor faktur, atau kode draf bila belum di-Posting
+          type: string
+        invoice_date:
           type: string
           format: date
     OpenCustomerDepositPage:

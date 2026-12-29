@@ -69,12 +69,17 @@ const serveOptions = (offered: SalesInvoiceFormOptions = formOptions) =>
 function serveInvoice(current: SalesInvoice) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
     // The path also matches the open deposits, which another handler answers.
-    params.salesInvoiceId === 'open-deposits' ? undefined : response(200).json(current),
+    ['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))
+      ? undefined
+      : response(200).json(current),
   );
 }
 
-// The Pelanggan copied from has no Uang Muka.
+// The Pelanggan copied from has no Uang Muka, and nothing billed before.
 const noDeposits = http.get('/api/v1/sales-invoices/open-deposits', ({ response }) =>
+  response(200).json({ items: [] }),
+);
+const noLastPrices = http.get('/api/v1/sales-invoices/last-prices', ({ response }) =>
   response(200).json({ items: [] }),
 );
 
@@ -95,7 +100,7 @@ const notice = () => screen.getByRole('region', { name: text.copiedFrom(december
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2027, 0, 5, 10, 0));
-  server.use(noDeposits);
+  server.use(noDeposits, noLastPrices);
 });
 
 afterEach(() => {
@@ -380,7 +385,7 @@ describe('Salin faktur', () => {
       signedInAs(admin),
       serveOptions(),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) => {
-        if (params.salesInvoiceId === 'open-deposits') {
+        if (['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))) {
           return undefined;
         }
         if (!failing) {

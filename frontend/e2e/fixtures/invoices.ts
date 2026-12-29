@@ -100,3 +100,73 @@ export const worstDraft: Schemas['SalesInvoice'] = {
     unit_price: huge,
   })),
 };
+
+/**
+ * What the fixtures' Pelanggan was last billed at, for every Barang/Jasa of the lines but the last,
+ * which is left "Belum pernah".
+ */
+export const lastPrices: Schemas['LastPricePage'] = {
+  items: draftLines.slice(0, -1).map((each) => ({
+    item_id: each.item.id,
+    unit: each.unit,
+    unit_price: '6200000',
+    invoice_id: posted.id,
+    invoice_number: 'INV/2026/02/0020',
+    invoice_date: '2026-02-26',
+  })),
+};
+
+/**
+ * `lastPrices` at its widest: a price of 13 digits and an old date. The number stays one the system
+ * gives, which is never long.
+ */
+export const widestLastPrices: Schemas['LastPricePage'] = {
+  items: lastPrices.items.map((price) => ({
+    ...price,
+    unit_price: huge,
+    invoice_number: 'INV/2025/12/10000',
+    invoice_date: '2025-12-28',
+  })),
+};
+
+const earlier = { id: posted.id, code: 'INV/2026/02/0020', invoice_date: '2026-02-26' };
+
+/** The notes of a Diajukan Faktur, as the board Periksa shows them. */
+export const review: Schemas['SalesInvoiceReview'] = {
+  period_open: true,
+  customer_npwp_recorded: true,
+  po_missing_usual: true,
+  price_differences: [
+    {
+      line_no: 1,
+      item_name: 'Seragam Lapangan Lengkap',
+      unit_price: '400000',
+      last_price: '385000',
+      percent: '3.9',
+      invoice: earlier,
+    },
+  ],
+  po_used: [],
+  duplicates: [],
+};
+
+/** Every kind of note at once, and more prices than are written out. */
+export const crowdedReview: Schemas['SalesInvoiceReview'] = {
+  ...review,
+  price_differences: Array.from({ length: 12 }, (_, index) => ({
+    line_no: index + 1,
+    item_name: unbroken,
+    unit_price: huge,
+    last_price: '1',
+    percent: '999999999999800.0',
+    invoice: earlier,
+  })),
+  po_used: Array.from({ length: 5 }, (_, index) => ({
+    ...earlier,
+    id: `${earlier.id.slice(0, -3)}${String(100 + index)}`,
+  })),
+  duplicates: Array.from({ length: 5 }, (_, index) => ({
+    ...earlier,
+    id: `${earlier.id.slice(0, -3)}${String(200 + index)}`,
+  })),
+};

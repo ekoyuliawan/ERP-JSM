@@ -3,7 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AccountRef, ManualJournalLine, Me, SalesInvoice } from '../lib/api/client';
+import type {
+  AccountRef,
+  ManualJournalLine,
+  Me,
+  SalesInvoice,
+  SalesInvoiceReview,
+} from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
@@ -71,8 +77,29 @@ interface Shown {
   body: { id: string; draft_code: string; number?: string };
 }
 
+/** What the server says of a Diajukan Faktur Penjualan; nothing unless a test says so. */
+const nothing: SalesInvoiceReview = {
+  period_open: false,
+  customer_npwp_recorded: false,
+  po_missing_usual: false,
+  price_differences: [],
+  po_used: [],
+  duplicates: [],
+};
+
+const serveReview = (review: SalesInvoiceReview | number) =>
+  http.get(`${window.location.origin}/api/v1/sales-invoices/:id/review`, () =>
+    typeof review === 'number'
+      ? new HttpResponse(null, { status: review })
+      : HttpResponse.json(review),
+  );
+
 /** Opens a document's detail page as `me`, once its head is on screen. */
-async function open({ document, body }: Shown, me: Me = admin) {
+async function open(
+  { document, body }: Shown,
+  me: Me = admin,
+  review: SalesInvoiceReview | number = nothing,
+) {
   const page = document.routes.detail(body.id);
   const path = page.to.replace(/\$\w+/, body.id);
   // Each API path is its entity in kebab case.
@@ -82,6 +109,7 @@ async function open({ document, body }: Shown, me: Me = admin) {
     signedInAs(me),
     // Untyped on purpose: one handler serves every Source Document.
     http.get(api, () => HttpResponse.json(body)),
+    serveReview(review),
   );
   const user = userEvent.setup();
   renderApp(path);
@@ -227,6 +255,133 @@ describe('Daftar "Perlu diperiksa"', () => {
     expect(await screen.findByText(cycle.posted('INV/2026/03/0001'))).toBeInTheDocument();
     expect(posted).toHaveLength(1);
     expect(list()).not.toBeInTheDocument();
+  });
+});
+
+describe('Catatan server pada faktur Diajukan', () => {
+  const earlier = {
+    id: '0190f1d2-0000-7000-8000-000000a10001',
+    code: 'INV/2026/02/0007',
+    invoice_date: '2026-02-10',
+  };
+  const another = (no: number) => ({
+    ...earlier,
+    id: `0190f1d2-0000-7000-8000-000000a1000${String(no)}`,
+    code: `INV/2026/02/000${String(no)}`,
+  });
+  const difference = (line_no: number, change: { unit_price?: string; percent?: string }) => ({
+    line_no,
+    item_name: 'Jasa Outsourcing',
+    unit_price: '6200000',
+    last_price: '6000000',
+    percent: '3.3',
+    invoice: earlier,
+    ...change,
+  });
+  const priced = (title: string, line_no: number) =>
+    `${title}${text.lastWas(money('6000000'))} ${earlier.code} (${text.line(line_no)}).`;
+
+  it('menyebut tagihan ganda, No. PO, dan harga yang berbeda dengan tautan fakturnya', async () => {
+    await open(invoice(salesInvoice.submitted()), admin, {
+      ...nothing,
+      duplicates: [another(2)],
+      po_missing_usual: true,
+      po_used: [3, 4, 5, 6].map(another),
+      price_differences: [difference(1, {})],
+    });
+    await screen.findByRole('region', { name: text.title });
+
+    expect(doubts()).toEqual([
+      `${text.duplicate}${text.duplicateHelp} INV/2026/02/0002.`,
+      `${text.poMissing}${text.poMissingHelp}`,
+      `${text.poUsed}${text.poUsedHelp} INV/2026/02/0003, INV/2026/02/0004, INV/2026/02/0005 ${text.andMore(1)}.`,
+      priced(text.priceUp('Jasa Outsourcing', text.percent('3,3')), 1),
+    ]);
+    expect(screen.getByRole('link', { name: 'INV/2026/02/0002' })).toHaveAttribute(
+      'href',
+      salesInvoices.routes.detail(another(2).id).to.replace(/\$\w+/, another(2).id),
+    );
+    expect(screen.getByText(text.count(4))).toBeInTheDocument();
+    expect(screen.getByText(text.nonBlocking)).toBeInTheDocument();
+  });
+
+  it('menyebut arah selisih, selisih di bawah 0,1%, dan selisih tanpa persen', async () => {
+    const lines = linesLike(3);
+    const { percent: _, ...overZero } = difference(3, {});
+    await open(invoice(salesInvoice.submitted({ lines })), admin, {
+      ...nothing,
+      price_differences: [
+        difference(1, { unit_price: '5800000', percent: '-3.3' }),
+        difference(2, { unit_price: '6000001', percent: '0.0' }),
+        overZero,
+      ],
+    });
+    await screen.findByRole('region', { name: text.title });
+
+    expect(doubts()).toEqual([
+      priced(text.priceDown('Jasa Outsourcing', text.percent('3,3')), 1),
+      priced(text.priceUp('Jasa Outsourcing', text.underTenth), 2),
+      priced(text.priceDiffers('Jasa Outsourcing'), 3),
+    ]);
+  });
+
+  it('menulis lima harga lalu nomor baris sisanya', async () => {
+    await open(invoice(salesInvoice.submitted({ lines: linesLike(7) })), admin, {
+      ...nothing,
+      price_differences: [1, 2, 3, 4, 5, 6, 7].map((no) => difference(no, {})),
+    });
+    await screen.findByRole('region', { name: text.title });
+
+    expect(doubts()).toHaveLength(6);
+    expect(doubts()[5]).toBe(lineList(text.morePrices, 6, 7));
+  });
+
+  it('membawa ke baris yang harganya berbeda', async () => {
+    const user = await open(invoice(salesInvoice.submitted({ lines: linesLike(3) })), admin, {
+      ...nothing,
+      price_differences: [difference(3, {})],
+    });
+
+    await user.click(await screen.findByRole('button', { name: text.line(3) }));
+
+    expect(screen.getByRole('row', { name: /Baris uji 3/ })).toHaveFocus();
+  });
+
+  it('menyebut yang sudah beres, tanpa hitungan catatan bila tidak ada catatan', async () => {
+    await open(invoice(salesInvoice.submitted()), admin, {
+      ...nothing,
+      period_open: true,
+      customer_npwp_recorded: true,
+    });
+    await screen.findByRole('region', { name: text.title });
+
+    expect(doubts()).toEqual([text.periodOpen('Mar 2026'), text.npwpRecorded]);
+    expect(screen.queryByText(text.count(0))).not.toBeInTheDocument();
+    expect(screen.queryByText(text.nonBlocking)).not.toBeInTheDocument();
+  });
+
+  it('menawarkan coba lagi saat catatannya gagal dimuat', async () => {
+    const user = await open(invoice(salesInvoice.submitted()), admin, 500);
+    const region = await screen.findByRole('region', { name: text.title });
+    expect(within(region).getByText(text.failed)).toBeInTheDocument();
+    server.use(serveReview({ ...nothing, po_missing_usual: true }));
+
+    await user.click(within(region).getByRole('button', { name: text.retry }));
+
+    expect(await screen.findByText(text.poMissingHelp)).toBeInTheDocument();
+    expect(screen.queryByText(text.failed)).not.toBeInTheDocument();
+  });
+
+  it('tidak bertanya kepada server tentang faktur yang bukan Diajukan', async () => {
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      asked.push(new URL(request.url).pathname);
+    });
+    await open(invoice(salesInvoice.draft()));
+    await screen.findByRole('button', { name: cycle.submit });
+    server.events.removeAllListeners('request:start');
+
+    expect(asked.filter((path) => path.endsWith('/review'))).toEqual([]);
   });
 });
 

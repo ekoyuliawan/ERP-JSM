@@ -33,6 +33,7 @@ import { bankAccount } from './fixtures/records.ts';
 import * as billForms from './fixtures/billForms.ts';
 import * as cashForms from './fixtures/cashForms.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
+import * as invoices from './fixtures/invoices.ts';
 import { visits } from './visits.ts';
 
 /** How tall each row is, whatever it holds: one line of text, its rule included. */
@@ -600,6 +601,33 @@ test.describe('form dokumen', () => {
     expect(whole.width).toBeLessThanOrEqual(400);
     expect(whole.overflowWrap).toBe('anywhere');
     expect(await rowHeights(rows(page))).toEqual([36]);
+  });
+
+  test('harga terakhir yang paling lebar tetap bisa dipakai di 1024px', async ({ page }) => {
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await openAt(
+      page,
+      `/sales/invoices/${draft.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      { ...asWriter, '/api/v1/sales-invoices/last-prices': invoices.widestLastPrices },
+    );
+    // The form takes the focus through a timer once it is on screen.
+    await expect(page.getByRole('combobox', { name: text.customerLabel })).toBeFocused();
+    const price = page.getByRole('textbox', {
+      name: shared.inLine(text.unitPriceLabel, 1),
+      exact: true,
+    });
+    await price.fill('');
+
+    const use = page.getByRole('button', { name: messages.lastPrice.use('9.999.999.999.999,00') });
+    await expect(use).toBeInViewport({ ratio: 1 });
+    // The offer stands over the lines below, which do not move for it: 30px in a short window.
+    expect(await rowHeights(rows(page))).toEqual([30]);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    await use.click();
+
+    await expect(price).toHaveValue('9.999.999.999.999,00');
+    await expect(use).toBeHidden();
   });
 
   test('form tanpa satu pun pilihan tetap utuh', async ({ page }) => {

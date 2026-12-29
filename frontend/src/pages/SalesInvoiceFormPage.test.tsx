@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
   ErrorCode,
+  LastPrice,
   OpenCustomerDeposit,
   SalesInvoice,
   SalesInvoiceFormOptions,
@@ -74,17 +75,22 @@ const serveOptions = http.get('/api/v1/sales-invoices/form-options', ({ response
 
 function serveInvoice(current: SalesInvoice) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
-    // The path also matches the open deposits, which another handler answers.
-    params.salesInvoiceId === 'open-deposits' ? undefined : response(200).json(current),
+    // The path also matches the open deposits and last prices, which other handlers answer.
+    ['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))
+      ? undefined
+      : response(200).json(current),
   );
 }
 
 const serveDeposits = (items: OpenCustomerDeposit[]) =>
   http.get('/api/v1/sales-invoices/open-deposits', ({ response }) => response(200).json({ items }));
 
-// A Pelanggan has none unless a test says so.
+const serveLastPrices = (items: LastPrice[]) =>
+  http.get('/api/v1/sales-invoices/last-prices', ({ response }) => response(200).json({ items }));
+
+// A Pelanggan has neither unless a test says so.
 beforeEach(() => {
-  server.use(serveDeposits([]));
+  server.use(serveDeposits([]), serveLastPrices([]));
 });
 
 type User = ReturnType<typeof userEvent.setup>;
@@ -1561,5 +1567,244 @@ describe('Form Faktur Penjualan: pesan atas isian yang diisi form', () => {
     // A check of the field would answer later, not while the Barang/Jasa is chosen.
     await pastTypingPause();
     expect(screen.getByText(message)).toBeInTheDocument();
+  });
+});
+
+describe('Harga terakhir di form Faktur Penjualan', () => {
+  // A year gone by, so the date is written whole.
+  const billedToSinar: LastPrice = {
+    item_id: jasa.id,
+    unit: 'Orang',
+    unit_price: '6200000',
+    invoice_id: '0190f1d2-0000-7000-8000-000000a10001',
+    invoice_number: 'INV-2025-12-0042',
+    invoice_date: '2025-12-01',
+  };
+  const use = messages.lastPrice.use('6.200.000,00');
+
+  const from = messages.lastPrice.from('INV-2025-12-0042', '1 Des 2025');
+  const offer = (line = 1) => screen.getByRole('group', { name: messages.lastPrice.offer(line) });
+  const noOffer = (line = 1) =>
+    screen.queryByRole('group', { name: messages.lastPrice.offer(line) });
+  const findOffer = () => screen.findByRole('group', { name: messages.lastPrice.offer(1) });
+
+  const itemSelect = () => screen.getByRole('combobox', { name: shared.inLine(text.itemLabel, 1) });
+
+  /** The open choices of the line's Barang/Jasa, each as its cells read. */
+  const shownItems = () =>
+    [...document.querySelectorAll('.ant-select-item-option')]
+      .filter((option) => option.closest('.ant-select-dropdown-hidden') === null)
+      .map((option) =>
+        [...option.querySelectorAll('.ant-select-item-option-content > div > span')].map(
+          (cell) => cell.textContent,
+        ),
+      )
+      .filter((cells) => cells.length > 0);
+
+  async function openItems(user: User) {
+    await user.click(itemSelect());
+    await waitFor(() => {
+      expect(shownItems()).not.toEqual([]);
+    });
+  }
+
+  async function openForSinar() {
+    const user = await openNew();
+    await choose(user, text.customerLabel, shared.refLabel(sinar.code, sinar.name));
+    return user;
+  }
+
+  const chooseJasa = (user: User) =>
+    choose(user, shared.inLine(text.itemLabel, 1), shared.refLabel(jasa.code, jasa.name));
+
+  it('menyebut satuan, harga terakhir, dan fakturnya pada setiap pilihan Barang/Jasa', async () => {
+    const asked: string[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/last-prices', ({ request, response }) => {
+        asked.push(new URL(request.url).searchParams.get('customer_id') ?? '');
+        return response(200).json({ items: [billedToSinar] });
+      }),
+    );
+    const user = await openForSinar();
+
+    await openItems(user);
+
+    await waitFor(() => {
+      expect(shownItems()).toEqual([
+        [
+          shared.refLabel(jasa.code, jasa.name),
+          'Orang',
+          '6.200.000,00',
+          'INV-2025-12-0042, 1 Des 2025',
+        ],
+        [shared.refLabel(reimb.code, reimb.name), 'Paket', '–', messages.lastPrice.never],
+      ]);
+    });
+    expect(screen.getByText(messages.lastPrice.invoiceColumn)).toBeInTheDocument();
+    expect(new Set(asked)).toEqual(new Set([sinar.id]));
+  });
+
+  it('tidak mengisi Harga satuan sampai "Pakai" ditekan, dari papan ketik pun', async () => {
+    server.use(signedInAs(admin), serveOptions, serveLastPrices([billedToSinar]));
+    const user = await openForSinar();
+    itemSelect().focus();
+    // rc-select reads the key code, which user-event leaves out.
+    fireEvent.keyDown(itemSelect(), { key: 'ArrowDown', keyCode: 40 });
+    fireEvent.keyDown(itemSelect(), { key: 'Enter', keyCode: 13 });
+
+    expect(within(await findOffer()).getByText(from)).toBeInTheDocument();
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('');
+
+    field(text.unitPriceLabel, 1).focus();
+    await user.tab();
+    expect(within(offer()).getByRole('button', { name: use })).toHaveFocus();
+    await user.keyboard('{Enter}');
+
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('6.200.000,00');
+    expect(field(text.unitPriceLabel, 1)).toHaveFocus();
+    expect(noOffer()).not.toBeInTheDocument();
+  });
+
+  it('menarik tawarannya begitu Harga satuan diketik', async () => {
+    server.use(signedInAs(admin), serveOptions, serveLastPrices([billedToSinar]));
+    const user = await openForSinar();
+    await chooseJasa(user);
+    await findOffer();
+
+    await user.type(field(text.unitPriceLabel, 1), '5000000');
+
+    expect(noOffer()).not.toBeInTheDocument();
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('5000000');
+  });
+
+  it('tidak menawarkan harga satuan lain', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveLastPrices([{ ...billedToSinar, unit: 'Bulan' }]),
+    );
+    const user = await openForSinar();
+    await chooseJasa(user);
+
+    await openItems(user);
+    await waitFor(() => {
+      expect(shownItems()[0]).toEqual([
+        shared.refLabel(jasa.code, jasa.name),
+        'Orang',
+        '–',
+        messages.lastPrice.never,
+      ]);
+    });
+    expect(noOffer()).not.toBeInTheDocument();
+  });
+
+  it('mengganti tawarannya, bukan harga baris, saat Pelanggan diganti', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/last-prices', ({ request, response }) =>
+        response(200).json({
+          items:
+            new URL(request.url).searchParams.get('customer_id') === sinar.id
+              ? [billedToSinar]
+              : [{ ...billedToSinar, unit_price: '7000000' }],
+        }),
+      ),
+    );
+    const user = await openForSinar();
+    await chooseJasa(user);
+    await user.click(within(await findOffer()).getByRole('button', { name: use }));
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(user, shared.inLine(text.itemLabel, 2), shared.refLabel(jasa.code, jasa.name));
+
+    await choose(user, text.customerLabel, shared.refLabel(budi.code, budi.name));
+
+    expect(
+      await screen.findByRole('button', { name: messages.lastPrice.use('7.000.000,00') }),
+    ).toBeInTheDocument();
+    expect(noOffer(1)).not.toBeInTheDocument();
+    expect(field(text.unitPriceLabel, 1)).toHaveValue('6.200.000,00');
+    expect(field(text.unitPriceLabel, 2)).toHaveValue('');
+  });
+
+  it('tidak menyebut harga sebelum Pelanggan dipilih', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+
+    await openItems(user);
+
+    expect(shownItems()[0]).toEqual([shared.refLabel(jasa.code, jasa.name), 'Orang']);
+    expect(screen.queryByText(messages.lastPrice.priceColumn)).not.toBeInTheDocument();
+    await chooseJasa(user);
+    expect(noOffer()).not.toBeInTheDocument();
+  });
+
+  it('tidak meminta atau menyebut harga kepada yang tidak boleh membaca Faktur Penjualan', async () => {
+    const asked: string[] = [];
+    server.use(
+      signedInAs({ ...admin, permissions: ['sales_invoice.create'] }),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/last-prices', ({ request, response }) => {
+        asked.push(request.url);
+        return response(200).json({ items: [billedToSinar] });
+      }),
+    );
+    const user = await openForSinar();
+    await chooseJasa(user);
+
+    await openItems(user);
+    expect(shownItems()[0]).toEqual([shared.refLabel(jasa.code, jasa.name), 'Orang']);
+    expect(noOffer()).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: messages.lastPrice.createItem }),
+    ).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('menautkan pembuatan Barang/Jasa di tab lain dan memuat pilihannya lagi saat kembali', async () => {
+    let asked = 0;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/form-options', ({ response }) => {
+        asked += 1;
+        return response(200).json(formOptions);
+      }),
+    );
+    const user = await openNew();
+    await openItems(user);
+    const link = screen.getByRole('link', { name: messages.lastPrice.createItem });
+    expect(link).toHaveAttribute('href', '/sales/items');
+    expect(link).toHaveAttribute('target', '_blank');
+    const before = asked;
+
+    await user.click(link);
+    fireEvent.focus(window);
+
+    await waitFor(() => {
+      expect(asked).toBeGreaterThan(before);
+    });
+  });
+
+  it('menawarkan coba lagi saat harga terakhir gagal dimuat', async () => {
+    let failing = true;
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.get('/api/v1/sales-invoices/last-prices', ({ response }) =>
+        failing
+          ? response.untyped(new Response(null, { status: 500 }))
+          : response(200).json({ items: [billedToSinar] }),
+      ),
+    );
+    const user = await openForSinar();
+    await chooseJasa(user);
+    expect(within(await findOffer()).getByText(messages.lastPrice.failed)).toBeInTheDocument();
+
+    failing = false;
+    await user.click(within(offer()).getByRole('button', { name: messages.lastPrice.retry }));
+
+    expect(await within(offer()).findByRole('button', { name: use })).toBeInTheDocument();
   });
 });

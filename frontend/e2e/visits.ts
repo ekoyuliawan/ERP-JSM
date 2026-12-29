@@ -41,7 +41,12 @@ import { bankAccount, reconciliation, unreceived } from './fixtures/records.ts';
 import { reconciliationAnswers } from './fixtures/reconciliation.ts';
 import * as reportData from './fixtures/reports.ts';
 import * as roleData from './fixtures/roles.ts';
-import { long as longInvoice, worst as worstInvoice } from './fixtures/invoices.ts';
+import {
+  crowdedReview,
+  long as longInvoice,
+  widestLastPrices,
+  worst as worstInvoice,
+} from './fixtures/invoices.ts';
 import * as userData from './fixtures/users.ts';
 import { responses, summed } from './fixtures/responses.ts';
 
@@ -194,6 +199,7 @@ const formAnswers = {
 const crowdedFormAnswers = {
   ...formAnswers,
   '/api/v1/credit-notes/invoice-lines': cancellable(worstOf(note)),
+  '/api/v1/sales-invoices/last-prices': widestLastPrices,
 };
 
 const documents = [
@@ -548,6 +554,7 @@ function examinationVisits(): Visit[] {
         ...answers,
         [`/api/v1/sales-invoices/${submitted.id}`]: { ...worstOf(unnumbered), id: submitted.id },
         [`/api/v1/sales-invoices/${submitted.id}/journal-preview`]: worstOf(journalPreview),
+        [`/api/v1/sales-invoices/${submitted.id}/review`]: crowdedReview,
       },
       checkedWorst: true,
     },

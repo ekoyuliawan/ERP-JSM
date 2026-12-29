@@ -76,3 +76,10 @@ SELECT @journal_entry_id, o.line_no, o.account_id, CASE o.side WHEN 'DEBIT' THEN
        o.currency_code, o.exchange_rate, o.amount_tx, o.amount_base, o.cost_center_id, o.project_id, o.memo
 FROM fin_journal_entry_lines o
 WHERE o.journal_entry_id = @reverses_journal_entry_id;
+
+-- name: FiscalPeriodOpenOn :one
+-- Read in a snapshot, without the lock FiscalPeriodStatusOn takes for a Posting.
+SELECT EXISTS (
+    SELECT 1 FROM fin_fiscal_periods
+    WHERE @journal_date::date BETWEEN start_date AND end_date AND status = 'OPEN'
+)::boolean;

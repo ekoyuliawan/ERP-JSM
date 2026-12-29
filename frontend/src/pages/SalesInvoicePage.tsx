@@ -37,6 +37,7 @@ import { TaxInvoiceRow, useTaxInvoiceAction } from '../components/TaxInvoiceActi
 import type { VoidBlock } from '../components/VoidBlockedDialog';
 import type { CustomerDepositDeduction, SalesInvoice, SalesInvoiceLine } from '../lib/api/client';
 import { hasLeftToCancel } from '../lib/creditNoteForm';
+import { useInvoiceReview } from '../components/InvoiceReview';
 import { formatDate } from '../lib/dates';
 import { lineNumbers, uncentredLines } from '../lib/lineChecks';
 import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
@@ -74,6 +75,7 @@ export function SalesInvoicePage() {
           untaxed: lineNumbers(invoice.lines, (line) => line.tax_code === undefined),
           uncentred: uncentredLines(invoice.lines),
         }),
+        useReview: useInvoiceReview,
         standing: (invoice) =>
           invoice.settlement !== undefined && (
             <SettlementStanding status={invoice.settlement.status} />

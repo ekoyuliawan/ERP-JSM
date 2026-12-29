@@ -4260,6 +4260,26 @@ type JournalPreview struct {
 // JournalSide defines model for JournalSide.
 type JournalSide string
 
+// LastPrice defines model for LastPrice.
+type LastPrice struct {
+	InvoiceDate   openapi_types.Date `json:"invoice_date"`
+	InvoiceId     openapi_types.UUID `json:"invoice_id"`
+	InvoiceNumber string             `json:"invoice_number"`
+	ItemId        openapi_types.UUID `json:"item_id"`
+	Unit          string             `json:"unit"`
+
+	// UnitPrice Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	UnitPrice Decimal4 `json:"unit_price"`
+}
+
+// LastPricePage defines model for LastPricePage.
+type LastPricePage struct {
+	Items []LastPrice `json:"items"`
+}
+
 // LoginRequest defines model for LoginRequest.
 type LoginRequest struct {
 	Email    string `json:"email"`
@@ -4935,6 +4955,28 @@ type PendingDocumentDocumentType string
 // Permission Katalog Permission tetap yang didefinisikan aplikasi (ADR 0002), berformat `<resource>.<action>`.
 type Permission string
 
+// PriceDifference defines model for PriceDifference.
+type PriceDifference struct {
+	Invoice  ReviewedInvoice `json:"invoice"`
+	ItemName string          `json:"item_name"`
+
+	// LastPrice Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	LastPrice Decimal4 `json:"last_price"`
+	LineNo    int      `json:"line_no"`
+
+	// Percent Selisih harga terhadap harga terakhir dalam persen, satu angka di belakang koma, negatif bila turun; tidak ada bila harga terakhirnya 0
+	Percent *Decimal4 `json:"percent,omitempty"`
+
+	// UnitPrice Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+	//
+	//
+	// Example: 1250000.5000
+	UnitPrice Decimal4 `json:"unit_price"`
+}
+
 // Problem Respons error RFC 9457 (`application/problem+json`) dengan `code` stabil.
 type Problem struct {
 	// Code Kode error stabil yang dibaca mesin. Frontend memetakan kode ini ke pesan UI; kode baru ditambahkan bersama fitur yang memunculkannya, kode lama tidak pernah diubah.
@@ -5149,6 +5191,14 @@ type ReportRange struct {
 type ResetUserPasswordRequest struct {
 	// Version `version` dari User yang passwordnya di-reset
 	Version int `json:"version"`
+}
+
+// ReviewedInvoice defines model for ReviewedInvoice.
+type ReviewedInvoice struct {
+	// Code Nomor faktur, atau kode draf bila belum di-Posting
+	Code        string             `json:"code"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
 }
 
 // Role defines model for Role.
@@ -5366,6 +5416,27 @@ type SalesInvoicePage struct {
 
 	// Total Jumlah seluruh Faktur Penjualan yang cocok dengan filter, bukan hanya halaman ini
 	Total int `json:"total"`
+}
+
+// SalesInvoiceReview defines model for SalesInvoiceReview.
+type SalesInvoiceReview struct {
+	// CustomerNpwpRecorded NPWP Pelanggan yang dibekukan di faktur ini terisi
+	CustomerNpwpRecorded bool `json:"customer_npwp_recorded"`
+
+	// Duplicates Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda
+	Duplicates []ReviewedInvoice `json:"duplicates"`
+
+	// PeriodOpen Periode Fiskal tanggal faktur terbuka
+	PeriodOpen bool `json:"period_open"`
+
+	// PoMissingUsual No. PO kosong padahal tiga faktur POSTED terakhir Pelanggan itu semuanya ber-No. PO (asumsi, belum dikonfirmasi Finance JSM)
+	PoMissingUsual bool `json:"po_missing_usual"`
+
+	// PoUsed Faktur lain (Diajukan atau Diposting) Pelanggan itu dengan No. PO yang sama, selain yang di `duplicates`
+	PoUsed []ReviewedInvoice `json:"po_used"`
+
+	// PriceDifferences Baris yang harganya berbeda dari harga terakhir
+	PriceDifferences []PriceDifference `json:"price_differences"`
 }
 
 // SalesInvoiceSummary defines model for SalesInvoiceSummary.
@@ -8294,6 +8365,11 @@ type ExportSalesInvoicesParams struct {
 	Ids *ExportIds `form:"ids,omitempty" json:"ids,omitempty"`
 }
 
+// ListLastPricesParams defines parameters for ListLastPrices.
+type ListLastPricesParams struct {
+	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
+}
+
 // ListOpenCustomerDepositsParams defines parameters for ListOpenCustomerDeposits.
 type ListOpenCustomerDepositsParams struct {
 	CustomerId openapi_types.UUID `form:"customer_id" json:"customer_id"`
@@ -9629,6 +9705,9 @@ type ServerInterface interface {
 	// GetSalesInvoiceFormOptions Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
 	// (GET /api/v1/sales-invoices/form-options)
 	GetSalesInvoiceFormOptions(w http.ResponseWriter, r *http.Request)
+	// ListLastPrices Harga terakhir tiap Barang/Jasa bagi seorang Pelanggan
+	// (GET /api/v1/sales-invoices/last-prices)
+	ListLastPrices(w http.ResponseWriter, r *http.Request, params ListLastPricesParams)
 	// ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
 	// (GET /api/v1/sales-invoices/open-deposits)
 	ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams)
@@ -9650,6 +9729,9 @@ type ServerInterface interface {
 	// ReturnSalesInvoiceToDraft Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft)
 	ReturnSalesInvoiceToDraft(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
+	// ReviewSalesInvoice Catatan pemeriksaan Faktur Penjualan SUBMITTED
+	// (GET /api/v1/sales-invoices/{salesInvoiceId}/review)
+	ReviewSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
 	// SubmitSalesInvoice Mengajukan Faktur Penjualan DRAFT untuk diperiksa
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/submit)
 	SubmitSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId)
@@ -11182,6 +11264,12 @@ func (_ Unimplemented) GetSalesInvoiceFormOptions(w http.ResponseWriter, r *http
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
+// ListLastPrices Harga terakhir tiap Barang/Jasa bagi seorang Pelanggan
+// (GET /api/v1/sales-invoices/last-prices)
+func (_ Unimplemented) ListLastPrices(w http.ResponseWriter, r *http.Request, params ListLastPricesParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
 // ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
 // (GET /api/v1/sales-invoices/open-deposits)
 func (_ Unimplemented) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams) {
@@ -11221,6 +11309,12 @@ func (_ Unimplemented) PostSalesInvoice(w http.ResponseWriter, r *http.Request, 
 // ReturnSalesInvoiceToDraft Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
 // (POST /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft)
 func (_ Unimplemented) ReturnSalesInvoiceToDraft(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// ReviewSalesInvoice Catatan pemeriksaan Faktur Penjualan SUBMITTED
+// (GET /api/v1/sales-invoices/{salesInvoiceId}/review)
+func (_ Unimplemented) ReviewSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -20636,6 +20730,39 @@ func (siw *ServerInterfaceWrapper) GetSalesInvoiceFormOptions(w http.ResponseWri
 	handler.ServeHTTP(w, r)
 }
 
+// ListLastPrices operation middleware
+func (siw *ServerInterfaceWrapper) ListLastPrices(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLastPricesParams
+
+	// ------------- Required query parameter "customer_id" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "customer_id", r.URL.Query(), &params.CustomerId, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "customer_id"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "customer_id", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLastPrices(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListOpenCustomerDeposits operation middleware
 func (siw *ServerInterfaceWrapper) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request) {
 
@@ -20832,6 +20959,32 @@ func (siw *ServerInterfaceWrapper) ReturnSalesInvoiceToDraft(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ReturnSalesInvoiceToDraft(w, r, salesInvoiceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewSalesInvoice operation middleware
+func (siw *ServerInterfaceWrapper) ReviewSalesInvoice(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "salesInvoiceId" -------------
+	var salesInvoiceId SalesInvoiceId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "salesInvoiceId", chi.URLParam(r, "salesInvoiceId"), &salesInvoiceId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: r.URL.RawPath == ""})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "salesInvoiceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewSalesInvoice(w, r, salesInvoiceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -23267,6 +23420,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/open-deposits", wrapper.ListOpenCustomerDeposits)
 	})
 	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sales-invoices/last-prices", wrapper.ListLastPrices)
+	})
+	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/filter-options", wrapper.GetSalesInvoiceFilterOptions)
 	})
 	r.Group(func(r chi.Router) {
@@ -23286,6 +23442,9 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/journal-preview", wrapper.PreviewSalesInvoiceJournal)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/review", wrapper.ReviewSalesInvoice)
 	})
 	r.Group(func(r chi.Router) {
 		r.Post(options.BaseURL+"/api/v1/sales-invoices/{salesInvoiceId}/void", wrapper.VoidSalesInvoice)
@@ -45505,6 +45664,76 @@ func (response GetSalesInvoiceFormOptions403ApplicationProblemPlusJSONResponse) 
 	return err
 }
 
+type ListLastPricesRequestObject struct {
+	Params ListLastPricesParams
+}
+
+type ListLastPricesResponseObject interface {
+	VisitListLastPricesResponse(w http.ResponseWriter) error
+}
+
+type ListLastPrices200JSONResponse LastPricePage
+
+func (response ListLastPrices200JSONResponse) VisitListLastPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLastPrices400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ListLastPrices400ApplicationProblemPlusJSONResponse) VisitListLastPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLastPrices401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLastPrices401ApplicationProblemPlusJSONResponse) VisitListLastPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListLastPrices403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ListLastPrices403ApplicationProblemPlusJSONResponse) VisitListLastPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListOpenCustomerDepositsRequestObject struct {
 	Params ListOpenCustomerDepositsParams
 }
@@ -46245,6 +46474,108 @@ func (response ReturnSalesInvoiceToDraft422ApplicationProblemPlusJSONResponse) V
 	}
 	w.Header().Set("Content-Type", "application/problem+json")
 	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoiceRequestObject struct {
+	SalesInvoiceId SalesInvoiceId `json:"salesInvoiceId"`
+}
+
+type ReviewSalesInvoiceResponseObject interface {
+	VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error
+}
+
+type ReviewSalesInvoice200JSONResponse SalesInvoiceReview
+
+func (response ReviewSalesInvoice200JSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoice400ApplicationProblemPlusJSONResponse struct {
+	InvalidRequestApplicationProblemPlusJSONResponse
+}
+
+func (response ReviewSalesInvoice400ApplicationProblemPlusJSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.InvalidRequestApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoice401ApplicationProblemPlusJSONResponse struct {
+	UnauthenticatedApplicationProblemPlusJSONResponse
+}
+
+func (response ReviewSalesInvoice401ApplicationProblemPlusJSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthenticatedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoice403ApplicationProblemPlusJSONResponse struct {
+	PermissionDeniedApplicationProblemPlusJSONResponse
+}
+
+func (response ReviewSalesInvoice403ApplicationProblemPlusJSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.PermissionDeniedApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoice404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response ReviewSalesInvoice404ApplicationProblemPlusJSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewSalesInvoice409ApplicationProblemPlusJSONResponse struct {
+	VersionConflictApplicationProblemPlusJSONResponse
+}
+
+func (response ReviewSalesInvoice409ApplicationProblemPlusJSONResponse) VisitReviewSalesInvoiceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.VersionConflictApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -51978,6 +52309,9 @@ type StrictServerInterface interface {
 	// GetSalesInvoiceFormOptions Pilihan untuk form Faktur Penjualan (mata uang, Pelanggan, Barang & Jasa, Kode Pajak, Pusat Biaya yang aktif)
 	// (GET /api/v1/sales-invoices/form-options)
 	GetSalesInvoiceFormOptions(ctx context.Context, request GetSalesInvoiceFormOptionsRequestObject) (GetSalesInvoiceFormOptionsResponseObject, error)
+	// ListLastPrices Harga terakhir tiap Barang/Jasa bagi seorang Pelanggan
+	// (GET /api/v1/sales-invoices/last-prices)
+	ListLastPrices(ctx context.Context, request ListLastPricesRequestObject) (ListLastPricesResponseObject, error)
 	// ListOpenCustomerDeposits Uang Muka Pelanggan seorang Pelanggan yang masih bersisa
 	// (GET /api/v1/sales-invoices/open-deposits)
 	ListOpenCustomerDeposits(ctx context.Context, request ListOpenCustomerDepositsRequestObject) (ListOpenCustomerDepositsResponseObject, error)
@@ -51999,6 +52333,9 @@ type StrictServerInterface interface {
 	// ReturnSalesInvoiceToDraft Mengembalikan Faktur Penjualan SUBMITTED ke DRAFT
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/return-to-draft)
 	ReturnSalesInvoiceToDraft(ctx context.Context, request ReturnSalesInvoiceToDraftRequestObject) (ReturnSalesInvoiceToDraftResponseObject, error)
+	// ReviewSalesInvoice Catatan pemeriksaan Faktur Penjualan SUBMITTED
+	// (GET /api/v1/sales-invoices/{salesInvoiceId}/review)
+	ReviewSalesInvoice(ctx context.Context, request ReviewSalesInvoiceRequestObject) (ReviewSalesInvoiceResponseObject, error)
 	// SubmitSalesInvoice Mengajukan Faktur Penjualan DRAFT untuk diperiksa
 	// (POST /api/v1/sales-invoices/{salesInvoiceId}/submit)
 	SubmitSalesInvoice(ctx context.Context, request SubmitSalesInvoiceRequestObject) (SubmitSalesInvoiceResponseObject, error)
@@ -58702,6 +59039,32 @@ func (sh *strictHandler) GetSalesInvoiceFormOptions(w http.ResponseWriter, r *ht
 	}
 }
 
+// ListLastPrices operation middleware
+func (sh *strictHandler) ListLastPrices(w http.ResponseWriter, r *http.Request, params ListLastPricesParams) {
+	var request ListLastPricesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListLastPrices(ctx, request.(ListLastPricesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListLastPrices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListLastPricesResponseObject); ok {
+		if err := validResponse.VisitListLastPricesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListOpenCustomerDeposits operation middleware
 func (sh *strictHandler) ListOpenCustomerDeposits(w http.ResponseWriter, r *http.Request, params ListOpenCustomerDepositsParams) {
 	var request ListOpenCustomerDepositsRequestObject
@@ -58899,6 +59262,32 @@ func (sh *strictHandler) ReturnSalesInvoiceToDraft(w http.ResponseWriter, r *htt
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ReturnSalesInvoiceToDraftResponseObject); ok {
 		if err := validResponse.VisitReturnSalesInvoiceToDraftResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewSalesInvoice operation middleware
+func (sh *strictHandler) ReviewSalesInvoice(w http.ResponseWriter, r *http.Request, salesInvoiceId SalesInvoiceId) {
+	var request ReviewSalesInvoiceRequestObject
+
+	request.SalesInvoiceId = salesInvoiceId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ReviewSalesInvoice(ctx, request.(ReviewSalesInvoiceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewSalesInvoice")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewSalesInvoiceResponseObject); ok {
+		if err := validResponse.VisitReviewSalesInvoiceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

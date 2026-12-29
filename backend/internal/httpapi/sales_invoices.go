@@ -389,3 +389,42 @@ func salesInvoiceFilter(p gen.ListSalesInvoicesParams) sales.SalesInvoiceFilter 
 		Sort:               textOf(p.Sort),
 	}
 }
+
+func (s *Server) ListLastPrices(ctx context.Context, request gen.ListLastPricesRequestObject) (gen.ListLastPricesResponseObject, error) {
+	prices, err := s.sales.LastPrices(ctx, request.Params.CustomerId)
+	if err != nil {
+		return nil, err
+	}
+	items := mapSlice(prices, func(p sales.LastPrice) gen.LastPrice {
+		return gen.LastPrice{
+			ItemId: p.ItemID, Unit: p.Unit, UnitPrice: p.UnitPrice,
+			InvoiceId: p.InvoiceID, InvoiceNumber: p.InvoiceNumber, InvoiceDate: openapi_types.Date{Time: p.InvoiceDate},
+		}
+	})
+	return gen.ListLastPrices200JSONResponse{Items: items}, nil
+}
+
+func (s *Server) ReviewSalesInvoice(ctx context.Context, request gen.ReviewSalesInvoiceRequestObject) (gen.ReviewSalesInvoiceResponseObject, error) {
+	review, err := s.sales.ReviewSalesInvoice(ctx, request.SalesInvoiceId)
+	if err != nil {
+		return nil, err
+	}
+	differences := mapSlice(review.PriceDifferences, func(d sales.PriceDifference) gen.PriceDifference {
+		return gen.PriceDifference{
+			LineNo: int(d.LineNo), ItemName: d.ItemName, UnitPrice: d.UnitPrice, LastPrice: d.LastPrice,
+			Percent: d.Percent, Invoice: toReviewedInvoice(d.Invoice),
+		}
+	})
+	return gen.ReviewSalesInvoice200JSONResponse{
+		PeriodOpen:           review.PeriodOpen,
+		CustomerNpwpRecorded: review.CustomerNPWPRecorded,
+		PoMissingUsual:       review.POMissingUsual,
+		PriceDifferences:     differences,
+		PoUsed:               mapSlice(review.POUsed, toReviewedInvoice),
+		Duplicates:           mapSlice(review.Duplicates, toReviewedInvoice),
+	}, nil
+}
+
+func toReviewedInvoice(i sales.ReviewedInvoice) gen.ReviewedInvoice {
+	return gen.ReviewedInvoice{Id: i.ID, Code: i.Code, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate}}
+}

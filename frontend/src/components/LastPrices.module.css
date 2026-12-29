@@ -1,0 +1,28 @@
+/* The offer stands under the empty Harga satuan it is for, over the lines below, which stay where
+   they are, and only while the focus is in that cell. */
+.offer {
+  position: absolute;
+  z-index: 3;
+  top: 100%;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ant-margin-sm);
+  width: max-content;
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  border: var(--ant-line-width) solid var(--ant-color-primary);
+  border-radius: var(--ant-border-radius);
+  background: var(--ant-color-bg-elevated);
+  box-shadow: var(--ant-box-shadow-secondary);
+  text-align: start;
+}
+
+:global(td):not(:focus-within) > .offer {
+  display: none;
+}
+
+/* What is wrong with the isian is said under it, so the offer goes above. */
+:global(td):has([aria-invalid='true']) > .offer {
+  top: auto;
+  bottom: 100%;
+}

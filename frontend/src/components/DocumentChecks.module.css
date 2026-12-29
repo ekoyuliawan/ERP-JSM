@@ -13,10 +13,20 @@
   margin-top: var(--ant-margin-xs);
 }
 
-.mark {
+.mark,
+.minor,
+.passed {
   flex: none;
   margin-top: var(--ant-margin-xxs);
   color: var(--ant-color-warning);
+}
+
+.minor {
+  color: var(--ant-color-text-secondary);
+}
+
+.passed {
+  color: var(--ant-color-success);
 }
 
 /* A number in a sentence, spaced as the text around it. */
@@ -32,4 +42,25 @@
   margin: 0;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
+}
+
+/* Under a note, what it is compared with. */
+.detail {
+  display: block;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
+.detail :global(.ant-btn-link) {
+  font-size: inherit;
+}
+
+/* The way to a line stays in one piece with its brackets. */
+.lineRef {
+  white-space: nowrap;
+}
+
+/* A number inside a sentence is told from it by more than its colour. */
+.detail a {
+  text-decoration: underline;
 }

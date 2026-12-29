@@ -18,6 +18,7 @@ import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
+import { ItemChoiceFooter, itemChoiceTable, LastPriceOffer } from '../components/LastPrices';
 import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { pricedLineColumns } from '../components/PricedLineColumns';
@@ -25,8 +26,13 @@ import { ReadValue } from '../components/ReadValue';
 import { RequirePermission } from '../components/RequirePermission';
 import { SalesInvoiceDeposits } from '../components/SalesInvoiceDeposits';
 import { TextField } from '../components/TextField';
+import { useMe } from '../hooks/useAuth';
 import { useLastFound } from '../hooks/useLastFound';
-import { salesInvoiceFormApi, useOpenCustomerDeposits } from '../hooks/useSalesInvoices';
+import {
+  salesInvoiceFormApi,
+  useLastPrices,
+  useOpenCustomerDeposits,
+} from '../hooks/useSalesInvoices';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   InvoiceCustomer,
@@ -46,6 +52,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from '../lib/money';
+import { can } from '../lib/permissions';
 import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
 import {
   type SalesInvoiceLineValues,
@@ -176,9 +183,19 @@ function InvoiceAside({ form, options, saved }: PartProps) {
 
 type LineCellProps = DocumentLineProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>;
 
-function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
+/** Harga terakhir is shown to readers of Faktur Penjualan, whom the server holds to it too. */
+function useSeesLastPrices() {
+  const me = useMe();
+  return me.data !== undefined && can(me.data, 'sales_invoice.read');
+}
+
+function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellProps) {
   const { control, setValue } = form;
   const catalog = useCatalog(options, saved);
+  const me = useMe();
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const seesPrices = useSeesLastPrices() && customerId !== '';
+  const prices = useLastPrices(seesPrices ? customerId : '');
   return (
     <RefSelect
       control={control}
@@ -191,6 +208,14 @@ function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
       shows="name"
       offered={options.items}
       keepsChosen
+      table={itemChoiceTable({
+        unitOf: (itemId) => catalog.items.get(itemId)?.unit,
+        prices: seesPrices ? prices : undefined,
+        minorUnit: currency.minor_unit,
+        footer: (
+          <ItemChoiceFooter canCreate={me.data !== undefined && can(me.data, 'item.create')} />
+        ),
+      })}
       onChosen={(itemId) => {
         // A chosen Item fills the line as it sells: its name and Kode Pajak.
         const item = catalog.items.get(itemId);
@@ -201,6 +226,36 @@ function ItemCell({ form, options, saved, idPrefix, index }: LineCellProps) {
           });
           fillValue(form, linePath(index, 'tax_code_id'), item.defaultTaxCodeId ?? '');
         }
+      }}
+    />
+  );
+}
+
+/** Under the line's empty Harga satuan: the price its Barang/Jasa was last billed to the Pelanggan at. */
+function LineLastPrice({ form, options, saved, currency, index }: LineCellProps) {
+  const catalog = useCatalog(options, saved);
+  const seesPrices = useSeesLastPrices();
+  const [customerId, itemId, unitPrice] = useWatch({
+    control: form.control,
+    name: ['customer_id', linePath(index, 'item_id'), linePath(index, 'unit_price')],
+  });
+  const offered = seesPrices && unitPrice.trim() === '' ? customerId : '';
+  const prices = useLastPrices(offered);
+  const price = linePath(index, 'unit_price');
+  if (offered === '') {
+    return null;
+  }
+  return (
+    <LastPriceOffer
+      no={index + 1}
+      itemId={itemId}
+      unit={catalog.items.get(itemId)?.unit}
+      prices={prices}
+      minorUnit={currency.minor_unit}
+      onUse={(used) => {
+        form.setValue(price, used, { shouldDirty: true, shouldValidate: true });
+        // The offer goes with the empty price, so the focus is given to what it filled.
+        form.setFocus(price);
       }}
     />
   );
@@ -238,6 +293,7 @@ const lineColumns = pricedLineColumns<SalesInvoiceValues, LineCellProps>(text, {
     },
   ],
   Amount: AmountCell,
+  PriceOffer: LineLastPrice,
 });
 
 /**

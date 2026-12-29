@@ -36,7 +36,7 @@ import {
 } from '../lib/sourceDocuments';
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
-import { DocumentChecks } from './DocumentChecks';
+import { DocumentChecks, type DocumentReview, noReview } from './DocumentChecks';
 import { type DocumentFacts, DocumentSheet } from './DocumentSheet';
 import { DocumentStatusLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
@@ -99,6 +99,8 @@ export interface Arrangement<Document> {
   date: (current: Document) => string;
   /** The lines to look at before its Posting, for the columns its lines have (DocumentChecks). */
   lineChecks?: (current: Document) => LineChecks;
+  /** A hook, called by the page of the loaded document: what else Perlu diperiksa says of it. */
+  useReview?: (current: Document) => DocumentReview;
   /** Beside its status, e.g. its Settlement. */
   standing?: (current: Document) => ReactNode;
   /** The strip of facts under its number, beside its party. */
@@ -123,6 +125,7 @@ export interface Arrangement<Document> {
 }
 
 const useNoActions = (): DocumentActions => ({ more: [] });
+const useNoReview = () => noReview;
 
 interface SourceDocumentPageProps<Document extends CycleDocument> {
   document: SourceDocumentAdapter<Document>;
@@ -201,6 +204,8 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const { document, current, actions, reloadFailure, arrangement } = props;
   const useActions = arrangement.useActions ?? useNoActions;
   const { more, buttons, dialogs, voidBlock } = useActions(current);
+  const useReview = arrangement.useReview ?? useNoReview;
+  const review = useReview(current);
   const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
   const { token } = theme.useToken();
   const text = cycleText(document);
@@ -602,6 +607,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
                   date={date}
                   lines={arrangement.lineChecks?.(current) ?? {}}
                   usesCostCenters={props.usesCostCenters}
+                  review={review}
                 />
                 <SideSection title={text.afterPostingTitle}>{text.afterPostingHelp}</SideSection>
               </>
