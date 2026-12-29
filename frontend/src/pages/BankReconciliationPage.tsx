@@ -1,18 +1,29 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Button, Checkbox, Input, type TableColumnsType, theme } from 'antd';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Input,
+  Table,
+  type TableColumnsType,
+  theme,
+  Typography,
+} from 'antd';
 import { useState } from 'react';
 
 import { BankReconciliationLoader } from '../components/BankReconciliationLoader';
 import { BankReconciliationStatusLabel } from '../components/BankReconciliationStatusLabel';
-import { DocumentSheet } from '../components/DocumentSheet';
-import { FigureList } from '../components/FigureList';
 import { LoadFailed, type LoadFailure } from '../components/LoadFailed';
-import { wholeClass } from '../components/pageTable';
+import { ListNotices } from '../components/MasterList';
+import { NoData, Page } from '../components/Page';
+import { pageTableLook, wholeClass } from '../components/pageTable';
 import { PrintLink } from '../components/PrintLink';
 import { RequiredMark } from '../components/RequiredMark';
 import { SaveErrors } from '../components/SaveErrors';
-import { SheetLines } from '../components/SheetLines';
-import { SideSection } from '../components/SideSection';
+import { SheetBar } from '../components/SheetBar';
+import { ReportSheet } from '../components/ReportSheet';
+import { SheetFigure } from '../components/SheetFigure';
+import { FigureGroup, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
@@ -128,7 +139,7 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
   });
   const balanced = figures?.difference === '0';
   const format = (amount: string) => formatAmount(amount, minorUnit);
-  const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'error';
+  const differenceTone = figures === undefined ? undefined : balanced ? 'success' : 'wrong';
   const difference = figures === undefined ? '' : format(figures.difference);
 
   const columns: TableColumnsType<BankReconciliationLine> = [
@@ -186,29 +197,6 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         to="/print/cash-bank/reconciliations/$bankReconciliationId"
         params={{ bankReconciliationId: reconciliation.id }}
       />
-      {editable && (
-        <Button
-          disabled={!dirty}
-          loading={change.isPending && change.variables.action === 'save'}
-          onClick={() => {
-            if (changes !== undefined) {
-              change.mutate({ action: 'save', current: reconciliation, body: changes });
-            }
-          }}
-        >
-          {text.save}
-        </Button>
-      )}
-      {isDraft && can(me, 'bank_reconciliation.post') && (
-        <Button
-          type="primary"
-          disabled={!balanced || change.isPending}
-          loading={change.isPending && change.variables.action === 'complete'}
-          onClick={complete}
-        >
-          {text.complete}
-        </Button>
-      )}
       {!isDraft && can(me, 'bank_reconciliation.void') && (
         <Button
           loading={change.isPending && change.variables.action === 'reopen'}
@@ -223,111 +211,53 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
     </>
   );
 
-  const notices = (
-    <>
-      <UnsavedChangesDialog changes={unsaved} />
-      {reloadFailure !== undefined && (
-        <LoadFailed {...reloadFailure} style={{ marginBottom: token.marginMD }} />
-      )}
-      <SaveErrors
-        error={failure}
-        fields={[]}
-        conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
-        // A save that fails keeps the focus it always took; only an action is walked away from.
-        mayFocus={change.variables?.action === 'save' ? undefined : mayFocus}
-      />
-      {transitioned && <SuccessMessage message={isDraft ? text.reopened : text.completed} />}
-      {reconciliation.completed_by !== undefined && reconciliation.completed_at !== undefined && (
-        <Alert
-          type="info"
-          showIcon
-          style={{ marginBottom: token.marginMD }}
-          title={text.completedBy(
-            reconciliation.completed_by.name,
-            formatDateTime(reconciliation.completed_at),
-          )}
-        />
-      )}
-      {dirty && (
-        <Alert type="info" showIcon style={{ marginBottom: token.marginMD }} title={text.unsaved} />
-      )}
-    </>
-  );
-
-  const summary = (
-    <SideSection title={text.summaryTitle}>
-      <FigureList
-        figures={[
-          { label: text.bookBalanceLabel, value: format(reconciliation.book_balance) },
-          {
-            label: text.receiptsInTransitLabel,
-            value: figures === undefined ? '' : format(figures.receiptsInTransit),
-          },
-          {
-            label: text.paymentsInTransitLabel,
-            value: figures === undefined ? '' : format(figures.paymentsInTransit),
-          },
-          {
-            label: text.statementPerBooksLabel,
-            value: figures === undefined ? '' : format(figures.statementPerBooks),
-          },
-          {
-            label: text.differenceLabel,
-            value: difference,
-            strong: true,
-            ...(differenceTone === undefined ? {} : { tone: differenceTone }),
-          },
-        ]}
-      />
-      {isDraft && (
-        <p style={{ color: token.colorTextSecondary, marginBottom: 0, marginTop: token.marginSM }}>
-          {text.differenceHelp}
-        </p>
-      )}
-    </SideSection>
-  );
-
   return (
-    <DocumentSheet
+    <Page
+      fill
       title={heading}
-      standing={<BankReconciliationStatusLabel status={reconciliation.status} />}
-      facts={[
-        {
-          money: true,
-          label: text.differenceLabel,
-          value: difference,
-          lead: true,
-          wrong: figures !== undefined && !balanced,
-        },
-        {
-          money: true,
-          label: text.statementBalanceLabel,
-          value: statementBalance === null ? '' : format(statementBalance),
-        },
-        {
-          money: true,
-          label: text.bookBalanceLabel,
-          value: format(reconciliation.book_balance),
-        },
-      ]}
+      note={
+        <TitleChip>
+          <BankReconciliationStatusLabel status={reconciliation.status} />
+        </TitleChip>
+      }
       actions={actions}
-      notices={notices}
-      aside={summary}
-      // What is in transit is read while ticking.
-      asideStays
     >
-      <div style={{ padding: token.paddingLG }}>
-        <label htmlFor="reconciliation-statement-balance">
-          {text.statementBalanceLabel}
-          {editable && <RequiredMark />}
-        </label>
-        <div style={{ maxWidth: token.controlHeight * 8, marginBottom: token.marginLG }}>
+      <UnsavedChangesDialog changes={unsaved} />
+      <ListNotices>
+        {reloadFailure !== undefined && (
+          <LoadFailed {...reloadFailure} style={{ marginBlock: token.marginXS }} />
+        )}
+        <SaveErrors
+          error={failure}
+          fields={[]}
+          conflictMessage={text.conflict}
+          failedMessage={text.saveFailed}
+          // A save that fails keeps the focus it always took; only an action is walked away from.
+          mayFocus={change.variables?.action === 'save' ? undefined : mayFocus}
+        />
+        {transitioned && <SuccessMessage message={isDraft ? text.reopened : text.completed} />}
+        {reconciliation.completed_by !== undefined && reconciliation.completed_at !== undefined && (
+          <Alert
+            type="info"
+            showIcon
+            title={text.completedBy(
+              reconciliation.completed_by.name,
+              formatDateTime(reconciliation.completed_at),
+            )}
+          />
+        )}
+      </ListNotices>
+      <WorkStrip>
+        <div>
+          <label htmlFor="reconciliation-statement-balance">
+            {text.statementBalanceLabel}
+            {editable && <RequiredMark />}
+          </label>
           <Input
             id="reconciliation-statement-balance"
             inputMode="decimal"
             required={editable}
-            style={{ textAlign: 'end' }}
+            style={{ display: 'block', width: token.controlHeight * 8, textAlign: 'end' }}
             value={balanceText}
             readOnly={!editable}
             status={statementBalance === null ? 'error' : ''}
@@ -354,21 +284,83 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
             </div>
           )}
         </div>
-        <section aria-labelledby="reconciliation-lines">
-          <h2 id="reconciliation-lines" style={{ fontSize: token.fontSizeHeading5, marginTop: 0 }}>
-            {text.linesTitle}
-          </h2>
-          <SheetLines<BankReconciliationLine>
-            rowKey="id"
-            label={text.linesTitle}
-            // Ticked against a bank statement: every line is needed.
-            collapsible={false}
-            columns={columns}
-            dataSource={reconciliation.lines}
-            locale={{ emptyText: text.noLines }}
+        <FigureGroup title={text.summaryTitle}>
+          <SheetFigure
+            label={text.receiptsInTransitLabel}
+            value={figures === undefined ? '' : format(figures.receiptsInTransit)}
           />
-        </section>
-      </div>
-    </DocumentSheet>
+          <SheetFigure
+            label={text.paymentsInTransitLabel}
+            value={figures === undefined ? '' : format(figures.paymentsInTransit)}
+          />
+          <SheetFigure
+            label={text.statementPerBooksLabel}
+            value={figures === undefined ? '' : format(figures.statementPerBooks)}
+          />
+        </FigureGroup>
+      </WorkStrip>
+      <ReportSheet label={text.linesTitle}>
+        <Table<BankReconciliationLine>
+          aria-label={text.linesTitle}
+          rowKey="id"
+          columns={columns}
+          dataSource={reconciliation.lines}
+          locale={{ emptyText: <NoData>{text.noLines}</NoData> }}
+          scroll={{ x: true }}
+          pagination={false}
+          {...pageTableLook}
+        />
+      </ReportSheet>
+      <SheetBar
+        message={
+          dirty ? (
+            // Said at once when it appears.
+            <Typography.Text type="secondary" role="alert">
+              {text.unsaved}
+            </Typography.Text>
+          ) : (
+            isDraft && <Typography.Text type="secondary">{text.differenceHelp}</Typography.Text>
+          )
+        }
+        figures={
+          <>
+            <SheetFigure
+              label={text.statementBalanceLabel}
+              value={statementBalance === null ? '' : format(statementBalance)}
+            />
+            <SheetFigure
+              label={text.bookBalanceLabel}
+              value={format(reconciliation.book_balance)}
+            />
+            <SheetFigure label={text.differenceLabel} value={difference} tone={differenceTone} />
+          </>
+        }
+      >
+        {editable && (
+          <Button
+            disabled={!dirty}
+            loading={change.isPending && change.variables.action === 'save'}
+            onClick={() => {
+              if (changes !== undefined) {
+                change.mutate({ action: 'save', current: reconciliation, body: changes });
+              }
+            }}
+          >
+            {text.save}
+          </Button>
+        )}
+        {isDraft && can(me, 'bank_reconciliation.post') && (
+          <Button
+            // Yellow only once there is nothing left to tick.
+            type={balanced ? 'primary' : 'default'}
+            disabled={!balanced || change.isPending}
+            loading={change.isPending && change.variables.action === 'complete'}
+            onClick={complete}
+          >
+            {text.complete}
+          </Button>
+        )}
+      </SheetBar>
+    </Page>
   );
 }

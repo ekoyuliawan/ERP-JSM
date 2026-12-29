@@ -33,9 +33,12 @@ interface CheckboxGroupFieldProps<
   required?: boolean;
   /** Said in place of the choices while what they depend on is still to be chosen, or none are. */
   note?: string | undefined;
+  /** The choices beside each other, turning to the next line, where they are few and short. */
+  inline?: boolean;
 }
 
-function OptionsFailed({ query, message }: { query: FailableQuery; message: string }) {
+/** That the choices did not load, with Coba lagi. */
+export function OptionsFailed({ query, message }: { query: FailableQuery; message: string }) {
   const { token } = theme.useToken();
   const failed = useLoadFailure(query) !== null;
   // Coba lagi leaves with the message once it succeeds.
@@ -66,6 +69,7 @@ export function CheckboxGroupField<
   source,
   required = true,
   note,
+  inline = false,
 }: CheckboxGroupFieldProps<Values, Name>) {
   const { token } = theme.useToken();
   const { field, fieldState } = useController({ name, control });
@@ -91,8 +95,9 @@ export function CheckboxGroupField<
       help={help === undefined ? undefined : <span id={helpId}>{help}</span>}
     >
       <Flex
-        vertical
-        gap={token.marginXXS}
+        vertical={!inline}
+        wrap={inline}
+        gap={inline ? `${String(token.marginXXS)}px ${String(token.margin)}px` : token.marginXXS}
         role="group"
         aria-label={label}
         aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}

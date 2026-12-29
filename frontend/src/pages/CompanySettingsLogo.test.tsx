@@ -7,6 +7,7 @@ import type { CompanySettings, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, company, settingsReader, signedInAs } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
+import { expectFocusedMessage } from '../test/focus';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -110,11 +111,7 @@ describe('Logo di Pengaturan Perusahaan', () => {
 
     await user.upload(fileInput(), pngFile());
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent(text.logoRefused('sisi terpanjang paling besar 4.000 piksel'));
-    await waitFor(() => {
-      expect(alert.parentElement).toHaveFocus();
-    });
+    await expectFocusedMessage(text.logoRefused('sisi terpanjang paling besar 4.000 piksel'));
     expect(preview()).not.toBeInTheDocument();
   });
 
@@ -127,7 +124,7 @@ describe('Logo di Pengaturan Perusahaan', () => {
       new File([new Uint8Array(1024 * 1024 + 1)], 'besar.png', { type: 'image/png' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(text.logoTooLarge);
+    expect((await screen.findByText(text.logoTooLarge)).closest('[role="alert"]')).not.toBeNull();
     expect(logo.uploads).toEqual([]);
   });
 
@@ -142,7 +139,7 @@ describe('Logo di Pengaturan Perusahaan', () => {
 
     await user.upload(fileInput(), pngFile());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(text.logoSaveFailed);
+    expect((await screen.findByText(text.logoSaveFailed)).closest('[role="alert"]')).not.toBeNull();
   });
 
   it('mengatakan izinnya sudah tidak ada, bukan menyuruh mencoba lagi', async () => {
@@ -161,7 +158,9 @@ describe('Logo di Pengaturan Perusahaan', () => {
 
     await user.upload(fileInput(), pngFile());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(messages.noPermission);
+    expect(
+      (await screen.findByText(messages.noPermission)).closest('[role="alert"]'),
+    ).not.toBeNull();
   });
 
   it('menghapus logo setelah dikonfirmasi', async () => {

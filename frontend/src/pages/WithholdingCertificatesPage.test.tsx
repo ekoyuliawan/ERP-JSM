@@ -837,8 +837,33 @@ describe('Bukti Potong', () => {
 });
 
 describe('Bukti Potong belum diterima', () => {
+  it('berdiri di tabnya sendiri, yang alamatnya dipakai tautan Beranda', async () => {
+    const { user, router } = await openAs();
+    const tabs = within(screen.getByRole('radiogroup', { name: text.views }));
+    expect(screen.queryByRole('region', { name: text.reportTitle })).not.toBeInTheDocument();
+
+    await user.click(tabs.getByText(text.reportView));
+
+    expect(await screen.findByRole('region', { name: text.reportTitle })).toBeInTheDocument();
+    expect(router.state.location.hash).toBe('belum-diterima');
+    expect(screen.queryByRole('button', { name: text.receive })).not.toBeInTheDocument();
+
+    // Another date keeps the tab.
+    await typeDate(user, screen.getByLabelText(text.reportAsOfLabel), '15/4/2026');
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ as_of: '2026-04-15' });
+    });
+    expect(router.state.location.hash).toBe('belum-diterima');
+
+    await user.click(tabs.getByText(text.listView));
+
+    expect(screen.queryByRole('region', { name: text.reportTitle })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: text.receive })).toBeInTheDocument();
+  });
+
   it('menampilkan umur per Pelanggan dengan total, dan menghitung ulang untuk tanggal lain', async () => {
     const { user, served } = await openAs();
+    await user.click(screen.getByText(text.reportView));
     const section = within(await screen.findByRole('region', { name: text.reportTitle }));
     const customerCell = await section.findByText(refLabel('SINAR', 'PT Sinar Jaya'));
     const customerRow = customerCell.closest<HTMLElement>('tr');
@@ -874,7 +899,7 @@ describe('Laporan Bukti Potong belum diterima yang gagal dimuat', () => {
     const { handlers } = serve([first]);
     server.use(signedInAs(admin), broken, ...handlers);
     const user = userEvent.setup();
-    renderApp('/sales/withholding-certificates');
+    renderApp('/sales/withholding-certificates#belum-diterima');
 
     expect(await screen.findByText(text.reportLoadFailed)).toBeInTheDocument();
     expect(screen.queryByText(text.reportEmpty)).not.toBeInTheDocument();
@@ -908,7 +933,7 @@ describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
     );
     const saved = captureDownloads();
     const user = userEvent.setup();
-    renderApp('/sales/withholding-certificates?as_of=2026-04-15');
+    renderApp('/sales/withholding-certificates?as_of=2026-04-15#belum-diterima');
     await screen.findByText(text.reportTotals);
 
     await user.click(screen.getByRole('button', { name: messages.reports.exportExcel }));
@@ -922,7 +947,7 @@ describe('Bukti Potong belum diterima diekspor dan dicetak', () => {
   it('dibuka dari tombol Cetak dengan tanggal yang tampil, tanpa filter daftar', async () => {
     const { handlers } = serve([first]);
     server.use(signedInAs(admin), ...handlers);
-    renderApp('/sales/withholding-certificates?as_of=2026-04-15&status=PENDING');
+    renderApp('/sales/withholding-certificates?as_of=2026-04-15&status=PENDING#belum-diterima');
     await screen.findByText(text.reportTotals);
 
     expect(linkSearch(screen.getByRole('link', { name: messages.reports.print }))).toEqual({

@@ -1,4 +1,6 @@
 .head {
+  /* A title of several lines is never crushed by a page as tall as the window. */
+  flex: none;
   min-height: var(--ant-title-height);
 }
 

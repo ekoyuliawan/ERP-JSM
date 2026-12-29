@@ -7,6 +7,7 @@ import { FilterRow } from './FilterRow';
 import { LoadFailed } from './LoadFailed';
 import type { FailableQuery } from './LoadedContent';
 import { Page } from './Page';
+import { PrintedChoices } from './PrintedChoices';
 import styles from './ReportPage.module.css';
 
 interface ReportPageProps {
@@ -21,7 +22,7 @@ interface ReportPageProps {
   /** What the figures need to be read with. */
   note?: string;
   /** The choices set, which paper says under the title in place of the isian. */
-  choices?: readonly (string | undefined)[];
+  choices?: readonly (string | false | undefined)[];
   /** Its warnings and its table, which take what the window leaves. */
   children: ReactNode;
 }
@@ -40,7 +41,6 @@ export function ReportPage({
   choices = [],
   children,
 }: ReportPageProps) {
-  const chosen = choices.filter((choice) => choice !== undefined);
   return (
     <Page fill title={title} actions={actions} {...(subtitle !== undefined && { note: subtitle })}>
       <div className={styles.bar}>
@@ -52,7 +52,7 @@ export function ReportPage({
           </Typography.Text>
         )}
       </div>
-      {chosen.length > 0 && <p className={styles.printed}>{chosen.join(' · ')}</p>}
+      <PrintedChoices choices={choices} />
       {children}
     </Page>
   );

@@ -1,13 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, Card, Form } from 'antd';
+import { Button, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
 
+import { Amount } from './Amount';
 import { CheckboxGroupField } from './CheckboxGroupField';
 import { DateField } from './DocumentFormFields';
-import styles from './DocumentFormPage.module.css';
+import formStyles from './DocumentFormPage.module.css';
 import { FormBar } from './FormBar';
-import { FormColumn } from './FormColumn';
+import { HandoverDocumentsField } from './HandoverDocumentsField';
+import styles from './InvoiceHandoverForm.module.css';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
@@ -18,7 +20,7 @@ import {
   useInvoiceHandoverFormOptions,
 } from '../hooks/useInvoiceHandovers';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
-import { formatDate, today } from '../lib/dates';
+import { today } from '../lib/dates';
 import {
   type HandoverValues,
   handoverEnclosures,
@@ -26,10 +28,20 @@ import {
   handoverSchema,
 } from '../lib/invoiceHandover';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, sumAmounts } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
 
 const text = messages.invoiceHandovers;
+
+/** What the chosen documents come to, exactly. */
+function sumChosen(
+  invoices: { id: string; total: string }[] | undefined,
+  chosen: string[],
+): string {
+  return sumAmounts(
+    (invoices ?? []).filter(({ id }) => chosen.includes(id)).map(({ total }) => total),
+  );
+}
 
 /** A new Tanda Terima, filled in with what `start` names. */
 export function InvoiceHandoverForm({
@@ -79,22 +91,24 @@ export function InvoiceHandoverForm({
   return (
     <>
       <UnsavedChangesDialog changes={unsaved} />
-      <SaveErrors
-        error={save.error}
-        fields={handoverFields}
-        conflictMessage={text.conflict}
-        failedMessage={text.saveFailed}
-      />
+      <div className={formStyles.messages}>
+        <SaveErrors
+          error={save.error}
+          fields={handoverFields}
+          conflictMessage={text.conflict}
+          failedMessage={text.saveFailed}
+        />
+      </div>
       <Form
         layout="vertical"
         requiredMark={requiredMark}
         aria-label={text.newTitle}
         onFinish={() => void onSubmit()}
         noValidate
-        className={styles.form ?? ''}
+        rootClassName={formStyles.sheet ?? ''}
       >
-        <Card>
-          <FormColumn>
+        <div className={styles.fields}>
+          <div className={styles.customer}>
             <SelectField
               control={control}
               idPrefix="invoice-handover"
@@ -107,6 +121,8 @@ export function InvoiceHandoverForm({
                 label: messages.documentForm.refLabel(code, name),
               }))}
             />
+          </div>
+          <div className={styles.date}>
             <DateField
               control={control}
               idPrefix="invoice-handover"
@@ -115,45 +131,16 @@ export function InvoiceHandoverForm({
               label={text.handoverDateLabel}
               required
             />
-            <CheckboxGroupField
-              control={control}
-              idPrefix="invoice-handover"
-              name="invoice_ids"
-              label={text.invoicesLabel}
-              extra={text.invoicesHelp}
-              note={
-                customerId === ''
-                  ? text.chooseCustomerFirst
-                  : invoices?.length === 0
-                    ? text.noInvoices
-                    : undefined
-              }
-              options={invoices?.map(({ id, kind, number, invoice_date, total }) => ({
-                value: id,
-                label: text.invoiceOption(
-                  text.kind[kind],
-                  number,
-                  formatDate(invoice_date),
-                  formatAmount(total, minorUnit),
-                ),
-              }))}
-              source={{ query: offered, failedMessage: text.invoicesFailed }}
-            />
-            <CheckboxGroupField
-              control={control}
-              idPrefix="invoice-handover"
-              name="enclosures"
-              label={text.enclosuresLabel}
-              extra={text.enclosuresHelp}
-              required={false}
-              options={handoverEnclosures.map((value) => ({ value, label: text.enclosure[value] }))}
-            />
+          </div>
+          <div className={styles.words}>
             <TextField
               control={control}
               idPrefix="invoice-handover"
               name="other_enclosures"
               label={text.otherEnclosuresLabel}
             />
+          </div>
+          <div className={styles.words}>
             <TextField
               control={control}
               idPrefix="invoice-handover"
@@ -161,13 +148,46 @@ export function InvoiceHandoverForm({
               label={text.notesLabel}
               multiline
             />
-          </FormColumn>
-        </Card>
+          </div>
+          <div className={styles.enclosures}>
+            <CheckboxGroupField
+              control={control}
+              idPrefix="invoice-handover"
+              name="enclosures"
+              label={text.enclosuresLabel}
+              extra={text.enclosuresHelp}
+              required={false}
+              inline
+              options={handoverEnclosures.map((value) => ({ value, label: text.enclosure[value] }))}
+            />
+          </div>
+        </div>
+        <HandoverDocumentsField
+          control={control}
+          invoices={invoices}
+          minorUnit={minorUnit}
+          query={offered}
+          note={
+            customerId === ''
+              ? text.chooseCustomerFirst
+              : invoices?.length === 0
+                ? text.noInvoices
+                : undefined
+          }
+        />
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}
           hints={null}
-          total={<span>{text.chosenCount(chosen.length)}</span>}
+          total={
+            <span className={styles.total}>
+              <span>{text.chosenCount(chosen.length)}</span>
+              <strong>
+                {text.totalLabel}{' '}
+                <Amount shown={formatAmount(sumChosen(invoices, chosen), minorUnit)} />
+              </strong>
+            </span>
+          }
         >
           <Link to="/sales/invoice-handovers">{text.cancelLink}</Link>
           <Button type="primary" htmlType="submit" loading={save.isPending}>
