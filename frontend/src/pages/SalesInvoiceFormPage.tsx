@@ -230,7 +230,9 @@ function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellP
   const me = useMe();
   const customerId = useWatch({ control, name: 'customer_id' });
   const seesPrices = useSeesLastPrices() && customerId !== '';
-  const prices = useLastPrices(seesPrices ? customerId : '');
+  // Read here, so that a cell is drawn again only for these: with 2,000 choices a line, a query
+  // nobody read from would draw them all at every fetch.
+  const { data, isError, refetch } = useLastPrices(seesPrices ? customerId : '');
   return (
     <RefSelect
       control={control}
@@ -245,10 +247,13 @@ function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellP
       keepsChosen
       table={itemChoiceTable({
         unitOf: (itemId) => catalog.items.get(itemId)?.unit,
-        prices: seesPrices ? prices : undefined,
+        prices: seesPrices ? { data, isError, refetch } : undefined,
         minorUnit: currency.minor_unit,
         footer: (
-          <ItemChoiceFooter canCreate={me.data !== undefined && can(me.data, 'item.create')} />
+          <ItemChoiceFooter
+            canCreate={me.data !== undefined && can(me.data, 'item.create')}
+            retry={isError && data === undefined ? () => void refetch() : undefined}
+          />
         ),
       })}
       onChosen={(itemId) => {
@@ -266,31 +271,44 @@ function ItemCell({ form, options, saved, currency, idPrefix, index }: LineCellP
   );
 }
 
-/** Under the line's empty Harga satuan: the price its Barang/Jasa was last billed to the Pelanggan at. */
-function LineLastPrice({ form, options, saved, currency, index }: LineCellProps) {
-  const catalog = useCatalog(options, saved);
+/** At the line's empty Harga satuan: the price its Barang/Jasa was last billed to the Pelanggan at. */
+function LineLastPrice(props: LineCellProps) {
+  const { form, index } = props;
   const seesPrices = useSeesLastPrices();
-  const [customerId, itemId, unitPrice] = useWatch({
+  const [customerId, unitPrice] = useWatch({
     control: form.control,
-    name: ['customer_id', linePath(index, 'item_id'), linePath(index, 'unit_price')],
+    name: ['customer_id', linePath(index, 'unit_price')],
   });
-  const offered = seesPrices && unitPrice.trim() === '' ? customerId : '';
-  const prices = useLastPrices(offered);
+  return seesPrices && customerId !== '' && unitPrice.trim() === '' ? (
+    <LinePriceOffer {...props} customerId={customerId} />
+  ) : null;
+}
+
+/** Apart from LineLastPrice, so that only a line still without its price looks its choices up. */
+function LinePriceOffer({
+  form,
+  options,
+  saved,
+  currency,
+  index,
+  customerId,
+}: LineCellProps & { customerId: string }) {
+  const catalog = useCatalog(options, saved);
+  const itemId = useWatch({ control: form.control, name: linePath(index, 'item_id') });
+  const { data, isError, refetch } = useLastPrices(customerId);
   const price = linePath(index, 'unit_price');
-  if (offered === '') {
-    return null;
-  }
   return (
     <LastPriceOffer
       no={index + 1}
       itemId={itemId}
       unit={catalog.items.get(itemId)?.unit}
-      prices={prices}
+      prices={{ data, isError, refetch }}
       minorUnit={currency.minor_unit}
       onUse={(used) => {
         form.setValue(price, used, { shouldDirty: true, shouldValidate: true });
-        // The offer goes with the empty price, so the focus is given to what it filled.
-        form.setFocus(price);
+        // The offer goes with the empty price, so the focus is given to what it filled, selected:
+        // what is typed next takes its place.
+        form.setFocus(price, { shouldSelect: true });
       }}
     />
   );

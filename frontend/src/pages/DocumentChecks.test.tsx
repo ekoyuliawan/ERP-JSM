@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { HttpResponse, http } from 'msw';
+import { HttpResponse, delay, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type {
@@ -98,7 +98,7 @@ const serveReview = (review: SalesInvoiceReview | number) =>
 async function open(
   { document, body }: Shown,
   me: Me = admin,
-  review: SalesInvoiceReview | number = nothing,
+  review: SalesInvoiceReview | number | null = nothing,
 ) {
   const page = document.routes.detail(body.id);
   const path = page.to.replace(/\$\w+/, body.id);
@@ -109,13 +109,20 @@ async function open(
     signedInAs(me),
     // Untyped on purpose: one handler serves every Source Document.
     http.get(api, () => HttpResponse.json(body)),
-    serveReview(review),
+    // Left to the handler the test gave.
+    ...(review === null ? [] : [serveReview(review)]),
   );
   const user = userEvent.setup();
   renderApp(path);
   await screen.findByRole('heading', {
     name: cycleText(document).detailTitle(body.number ?? body.draft_code),
   });
+  // Where the server is asked about the document, what it says is in.
+  if (review !== null) {
+    await waitFor(() => {
+      expect(screen.queryByText(text.pending)).not.toBeInTheDocument();
+    });
+  }
   return user;
 }
 
@@ -269,7 +276,10 @@ describe('Catatan server pada faktur Diajukan', () => {
     id: `0190f1d2-0000-7000-8000-000000a1000${String(no)}`,
     code: `INV/2026/02/000${String(no)}`,
   });
-  const difference = (line_no: number, change: { unit_price?: string; percent?: string }) => ({
+  const difference = (
+    line_no: number,
+    change: { unit_price?: string; percent?: string },
+  ): SalesInvoiceReview['price_differences'][number] => ({
     line_no,
     item_name: 'Jasa Outsourcing',
     unit_price: '6200000',
@@ -307,7 +317,8 @@ describe('Catatan server pada faktur Diajukan', () => {
 
   it('menyebut arah selisih, selisih di bawah 0,1%, dan selisih tanpa persen', async () => {
     const lines = linesLike(3);
-    const { percent: _, ...overZero } = difference(3, {});
+    const overZero = difference(3, {});
+    delete overZero.percent;
     await open(invoice(salesInvoice.submitted({ lines })), admin, {
       ...nothing,
       price_differences: [
@@ -358,6 +369,19 @@ describe('Catatan server pada faktur Diajukan', () => {
     expect(doubts()).toEqual([text.periodOpen('Mar 2026'), text.npwpRecorded]);
     expect(screen.queryByText(text.count(0))).not.toBeInTheDocument();
     expect(screen.queryByText(text.nonBlocking)).not.toBeInTheDocument();
+  });
+
+  it('mengatakan bahwa catatannya masih diperiksa selama server belum menjawab', async () => {
+    server.use(
+      http.get(`${window.location.origin}/api/v1/sales-invoices/:id/review`, async () => {
+        await delay('infinite');
+        return HttpResponse.json(nothing);
+      }),
+    );
+    await open(invoice(salesInvoice.submitted()), admin, null);
+
+    const region = await screen.findByRole('region', { name: text.title });
+    expect(within(region).getByText(text.pending)).toBeInTheDocument();
   });
 
   it('menawarkan coba lagi saat catatannya gagal dimuat', async () => {

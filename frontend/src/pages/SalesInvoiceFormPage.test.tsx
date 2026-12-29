@@ -78,7 +78,7 @@ const serveOptions = http.get('/api/v1/sales-invoices/form-options', ({ response
 function serveInvoice(current: SalesInvoice) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
     // The path also matches the open deposits and last prices, which other handlers answer.
-    ['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))
+    ['open-deposits', 'last-prices'].includes(params.salesInvoiceId)
       ? undefined
       : response(200).json(current),
   );
@@ -1805,6 +1805,10 @@ describe('Harga terakhir di form Faktur Penjualan', () => {
     const user = await openForSinar();
     await chooseJasa(user);
     expect(within(await findOffer()).getByText(messages.lastPrice.failed)).toBeInTheDocument();
+
+    await openItems(user);
+    expect(screen.getAllByText(messages.lastPrice.failed).length).toBeGreaterThan(1);
+    await user.keyboard('{Escape}');
 
     failing = false;
     await user.click(within(offer()).getByRole('button', { name: messages.lastPrice.retry }));

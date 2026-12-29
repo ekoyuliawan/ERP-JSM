@@ -432,7 +432,6 @@ export const messages = {
       `Dibuat saat void, bertanggal ${date}: setiap baris Entri Jurnal dengan sisi ditukar.`,
     pendingLink: `Lihat ${label} Diajukan`,
   }),
-  /** What is odd about a Diajukan document but not forbidden, listed before its Posting. */
   /** Harga terakhir (GLOSSARY: Last Price), where an invoice is filled in. */
   lastPrice: {
     unitColumn: 'Satuan',
@@ -449,6 +448,7 @@ export const messages = {
     use: (price: string) => `Pakai ${price}`,
     invoiceOn: (number: string, date: string) => `${number}, ${date}`,
   },
+  /** What is odd about a Diajukan document but not forbidden, listed before its Posting. */
   documentChecks: {
     title: 'Perlu diperiksa',
     oddDate: (date: string) => `Tanggal ${date} di luar bulan berjalan`,
@@ -480,6 +480,7 @@ export const messages = {
     andMore: (count: number) => `dan ${String(count)} faktur lain`,
     periodOpen: (month: string) => `Periode ${month} terbuka`,
     npwpRecorded: 'NPWP Pelanggan lengkap',
+    pending: 'Memeriksa harga dan No. PO…',
     failed: 'Catatan harga dan No. PO gagal dimuat.',
     retry: 'Coba lagi',
   },

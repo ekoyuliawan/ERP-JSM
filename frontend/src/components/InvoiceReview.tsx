@@ -26,7 +26,9 @@ export function useInvoiceReview(invoice: SalesInvoice): DocumentReview {
     return noReview;
   }
   if (data === undefined) {
-    return isError ? { ...noReview, retry: () => void refetch() } : noReview;
+    return isError
+      ? { ...noReview, retry: () => void refetch() }
+      : { ...noReview, pending: text.pending };
   }
   return {
     notes: notesOf(data, invoice.currency.minor_unit),
@@ -48,6 +50,7 @@ function notesOf(review: SalesInvoiceReview, minorUnit: number): DocumentReview[
       ? [
           {
             key: 'duplicate',
+            isUrgent: true,
             note: (
               <Note title={text.duplicate}>
                 {text.duplicateHelp} <Invoices invoices={duplicates} />.

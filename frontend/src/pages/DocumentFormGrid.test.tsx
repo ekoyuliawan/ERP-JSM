@@ -71,7 +71,7 @@ beforeEach(() => {
 async function openDraft(draft: SalesInvoice) {
   server.use(
     http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
-      ['open-deposits', 'last-prices', 'form-options'].includes(String(params.salesInvoiceId))
+      ['open-deposits', 'last-prices', 'form-options'].includes(params.salesInvoiceId)
         ? undefined
         : response(200).json(draft),
     ),

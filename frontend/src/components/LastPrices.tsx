@@ -41,23 +41,24 @@ export function itemChoiceTable({
     { title: text.unitColumn, track: '56px' },
   ];
   return {
-    width: prices === undefined ? 420 : 720,
+    width: prices === undefined ? 420 : 760,
     columns:
       prices === undefined
         ? columns
         : [
             ...columns,
             { title: text.priceColumn, track: '150px', align: 'end' },
-            { title: text.invoiceColumn, track: '192px' },
+            { title: text.invoiceColumn, track: '232px' },
           ],
     cells: (itemId, label) => {
       const unit = unitOf(itemId) ?? '';
       if (prices === undefined) {
         return [label, unit];
       }
-      // Nothing is said of a price until the answer is in: "Belum pernah" would be a guess.
+      // Nothing is said of a price until the answer is in: "Belum pernah" would be a guess. A
+      // failure is said once, under the choices.
       if (prices.data === undefined) {
-        return [label, unit, '', prices.isError ? text.failed : ''];
+        return [label, unit, '', ''];
       }
       const last = lastPriceOf(prices.data, itemId, unit);
       return last === undefined
@@ -74,10 +75,33 @@ export function itemChoiceTable({
 }
 
 /** Under the choices: the keys that work there, and the way to a Barang/Jasa not yet there. */
-export function ItemChoiceFooter({ canCreate }: { canCreate: boolean }) {
+export function ItemChoiceFooter({
+  canCreate,
+  retry,
+}: {
+  canCreate: boolean;
+  /** Set when the last prices could not be asked for: asks again. */
+  retry?: (() => void) | undefined;
+}) {
   const refresh = useRefreshOnReturn('items');
   return (
     <>
+      {retry !== undefined && (
+        <Typography.Text type="danger">
+          {text.failed}{' '}
+          <Button
+            type="link"
+            size="small"
+            // The list stays open while it is asked again.
+            onMouseDown={(event) => {
+              event.preventDefault();
+            }}
+            onClick={retry}
+          >
+            {text.retry}
+          </Button>
+        </Typography.Text>
+      )}
       <KeyHints
         hints={[
           { keys: 'Enter', does: text.chooseKey },
@@ -125,11 +149,6 @@ export function LastPriceOffer({
   const price = last === undefined ? '' : formatAmount(last.unit_price, minorUnit);
   return (
     <div role="group" aria-label={text.offer(no)} className={styles.offer}>
-      <Typography.Text type={failed ? 'danger' : 'secondary'}>
-        {last === undefined
-          ? text.failed
-          : text.from(last.invoice_number, shortDate(last.invoice_date))}
-      </Typography.Text>
       <Button
         // The focus stays in the cell, which is what shows the offer: Safari gives a button none.
         onMouseDown={(event) => {
@@ -145,6 +164,11 @@ export function LastPriceOffer({
       >
         {failed ? text.retry : text.use(price)}
       </Button>
+      <Typography.Text type={failed ? 'danger' : 'secondary'}>
+        {last === undefined
+          ? text.failed
+          : text.from(last.invoice_number, shortDate(last.invoice_date))}
+      </Typography.Text>
     </div>
   );
 }

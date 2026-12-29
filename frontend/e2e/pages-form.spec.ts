@@ -708,11 +708,11 @@ test.describe('form dokumen', () => {
 
     const use = page.getByRole('button', { name: messages.lastPrice.use('9.999.999.999.999,00') });
     await expect(use).toBeInViewport({ ratio: 1 });
-    // A click that lands proves nothing lies over it, such as the message or the column names.
+    // A click that lands proves nothing lies over it, such as the column names over the first line.
     await use.click({ trial: true });
-    const said = page.getByText('Harga satuan wajib diisi');
-    const [message, offer] = [await said.boundingBox(), await use.boundingBox()];
-    expect(offer?.y).toBeGreaterThanOrEqual((message?.y ?? 0) + (message?.height ?? 0));
+    // Above its isian: the message under it and the line filled in next stay in sight.
+    const [cell, offer] = [await price.boundingBox(), await use.boundingBox()];
+    expect((offer?.y ?? 0) + (offer?.height ?? 0)).toBeLessThanOrEqual(cell?.y ?? 0);
     // The offer stands over the lines below, which do not move for it: 30px in a short window.
     expect(await rowHeights(rows(page))).toEqual([30]);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
@@ -720,6 +720,16 @@ test.describe('form dokumen', () => {
 
     await expect(price).toHaveValue('9.999.999.999.999,00');
     await expect(use).toBeHidden();
+
+    // Back from the isian after the price, Shift Tab reaches the offer and goes on past it.
+    await price.fill('');
+    await price.press('Tab');
+    await expect(use).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(use).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(price).toBeFocused();
   });
 
   test('form tanpa satu pun pilihan tetap utuh', async ({ page }) => {

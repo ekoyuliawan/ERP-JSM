@@ -1,9 +1,10 @@
-/* The offer stands under the empty Harga satuan it is for, over the lines below, which stay where
-   they are, and only while the focus is in that cell. */
+/* The offer stands over the empty Harga satuan it is for, and only while the focus is in that cell:
+   above it, so the line filled in next and what is wrong with this one stay in sight below. No line
+   moves. Only its button takes the pointer, so a click on the rest reaches the line under it. */
 .offer {
   position: absolute;
   z-index: 3;
-  top: 100%;
+  bottom: 100%;
   inset-inline-end: 0;
   display: flex;
   align-items: center;
@@ -15,14 +16,19 @@
   background: var(--ant-color-bg-elevated);
   box-shadow: var(--ant-box-shadow-secondary);
   text-align: start;
+  pointer-events: none;
 }
 
+.offer button {
+  pointer-events: auto;
+}
+
+/* Clipped, not taken away, so that Shift Tab from the isian after it still finds the button. */
 :global(td):not(:focus-within) > .offer {
-  display: none;
+  clip-path: inset(50%);
 }
 
-/* What is wrong with the isian is said right under it, in one line, so the offer goes below that.
-   Never above: the cell's own stacking keeps it under the column names. */
-:global(td):has([aria-invalid='true']) > .offer {
-  top: calc(100% + var(--ant-control-height));
+/* Over the column names too, under which the cell of the first line otherwise keeps it. */
+:global(td):focus-within:has(> .offer) {
+  z-index: 4;
 }

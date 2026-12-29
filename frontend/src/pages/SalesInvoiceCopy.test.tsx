@@ -71,7 +71,7 @@ const serveOptions = (offered: SalesInvoiceFormOptions = formOptions) =>
 function serveInvoice(current: SalesInvoice) {
   return http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) =>
     // The path also matches the open deposits, which another handler answers.
-    ['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))
+    ['open-deposits', 'last-prices'].includes(params.salesInvoiceId)
       ? undefined
       : response(200).json(current),
   );
@@ -388,7 +388,7 @@ describe('Salin faktur', () => {
       signedInAs(admin),
       serveOptions(),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ params, response }) => {
-        if (['open-deposits', 'last-prices'].includes(String(params.salesInvoiceId))) {
+        if (['open-deposits', 'last-prices'].includes(params.salesInvoiceId)) {
           return undefined;
         }
         if (!failing) {

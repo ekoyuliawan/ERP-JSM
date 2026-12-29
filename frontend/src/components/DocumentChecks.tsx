@@ -1,7 +1,7 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Button } from 'antd';
+import { Button, Spin, Typography } from 'antd';
 import { Fragment, type ReactNode } from 'react';
 
 import { formatDate, today } from '../lib/dates';
@@ -18,11 +18,19 @@ const named = 6;
 /** What a document's own kind adds to the card, such as what the server compared it with. */
 export interface DocumentReview {
   /** Under the notes about the lines; `isMinor` marks one to know of rather than to look into. */
-  notes: readonly { key: string; note: ReactNode; isMinor?: boolean }[];
+  notes: readonly {
+    key: string;
+    note: ReactNode;
+    isMinor?: boolean;
+    /** Read first, before the notes about the lines. */
+    isUrgent?: boolean;
+  }[];
   /** What was looked at and found in order. */
   passed: readonly string[];
   /** Set when the server could not be asked: asks again. */
   retry?: (() => void) | undefined;
+  /** What is said while the server has not answered, so that no note does not read as none. */
+  pending?: string | undefined;
 }
 
 export const noReview: DocumentReview = { notes: [], passed: [] };
@@ -58,15 +66,21 @@ export function DocumentChecks({
   ].filter(({ numbers }) => numbers.length > 0);
   const uncentredFee = usesCostCenters && lines.uncentredFee === true;
   const notes: DocumentReview['notes'] = [
+    ...review.notes.filter(({ isUrgent }) => isUrgent === true),
     ...(oddDate ? [{ key: 'date', note: text.oddDate(formatDate(date)) }] : []),
     ...found.map(({ label, numbers }) => ({
       key: label,
       note: <LineList label={label} numbers={numbers} />,
     })),
     ...(uncentredFee ? [{ key: 'fee', note: text.uncentredFee }] : []),
-    ...review.notes,
+    ...review.notes.filter(({ isUrgent }) => isUrgent !== true),
   ];
-  if (notes.length === 0 && review.passed.length === 0 && review.retry === undefined) {
+  if (
+    notes.length === 0 &&
+    review.passed.length === 0 &&
+    review.retry === undefined &&
+    review.pending === undefined
+  ) {
     return null;
   }
   return (
@@ -94,6 +108,12 @@ export function DocumentChecks({
             <span>{note}</span>
           </li>
         ))}
+        {review.pending !== undefined && (
+          <li className={styles.note}>
+            <Spin size="small" />
+            <Typography.Text type="secondary">{review.pending}</Typography.Text>
+          </li>
+        )}
         {review.retry !== undefined && (
           <li className={styles.note}>
             <WarningIcon aria-hidden weight="fill" className={styles.mark} />
