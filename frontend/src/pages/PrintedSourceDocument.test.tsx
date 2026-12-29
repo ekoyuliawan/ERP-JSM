@@ -1,10 +1,10 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, without } from '../test/auth';
 import {
   cashDisbursement,
   cashReceipt,
@@ -120,6 +120,36 @@ describe('Cetak beberapa dokumen sekaligus', () => {
     expect(css).not.toContain(messages.reports.printPageNumber);
     expect(document.title).toContain(messages.documentList.printTitle(2, 'Faktur Penjualan'));
     print.mockRestore();
+  });
+
+  it('tidak menawarkan Cetak kepada yang tidak boleh membaca dokumennya', async () => {
+    serve();
+    server.use(signedInAs(without(admin, 'sales_invoice.read')));
+    renderApp(batch([first.id, second.id]));
+
+    expect(await screen.findByText(messages.forbidden.title)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: messages.reports.print })).not.toBeInTheDocument();
+  });
+
+  it('memberi tiap cetakan id-nya sendiri, supaya judul bagian tidak tertukar', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get(`${window.location.origin}/api/v1/customer-payments/:id`, ({ params }) =>
+        HttpResponse.json(customerPayment.posted({ id: String(params.id) })),
+      ),
+    );
+    renderApp(
+      `/print/documents?type=CUSTOMER_PAYMENT&ids=${encodeURIComponent(JSON.stringify([first.id, second.id]))}`,
+    );
+
+    await screen.findByRole('button', { name: messages.reports.print });
+    await waitFor(() => {
+      expect(
+        screen.getAllByRole('region', { name: messages.customerPaymentPrint.totalsTitle }),
+      ).toHaveLength(2);
+    });
+    const ids = Array.from(document.querySelectorAll('[id]'), ({ id }) => id);
+    expect(ids).toEqual([...new Set(ids)]);
   });
 
   it('tidak mencetak apa pun dari alamat yang tidak menyebut dokumen', async () => {

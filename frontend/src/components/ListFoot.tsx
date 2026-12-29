@@ -62,7 +62,7 @@ export function ListFoot({
         <>
           {/* Ends where the next column's words begin. */}
           <div
-            className={styles.heading}
+            className={`${styles.heading ?? ''} ${checkWidth === undefined ? '' : (styles.pastChecks ?? '')}`}
             style={
               checkWidth === undefined
                 ? {

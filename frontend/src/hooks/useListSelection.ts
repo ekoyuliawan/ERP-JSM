@@ -14,5 +14,9 @@ export function useListSelection<Row extends { id: string }>(of: string, rows: r
     choose: (ids: readonly string[]) => {
       setChosen({ of, ids });
     },
+    /** Unchooses those, and only those: what was ticked since stays, on this page or another. */
+    drop: (ids: readonly string[]) => {
+      setChosen((now) => ({ of: now.of, ids: now.ids.filter((id) => !ids.includes(id)) }));
+    },
   };
 }

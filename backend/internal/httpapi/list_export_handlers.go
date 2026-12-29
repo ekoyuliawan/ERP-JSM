@@ -117,12 +117,11 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 		search: params.Search, queue: params.Queue, status: params.Status,
 		settlement: params.SettlementStatus, taxInvoiceRecorded: params.TaxInvoiceRecorded,
 	}.lines()
-	customers, err := s.sales.AllCustomers(ctx)
+	customer, err := s.customerLine(ctx, params.CustomerId)
 	if err != nil {
 		return xlsxResponse{}, err
 	}
-	filters = append(filters, namedRecord("Pelanggan", params.CustomerId, customers,
-		func(c sales.CustomerRef) uuid.UUID { return c.ID }, func(c sales.CustomerRef) string { return c.Name })...)
+	filters = append(filters, customer...)
 	type row = sales.SalesInvoiceSummary
 	total := func(i row) decimal.Decimal { return i.Total }
 	columns := []listColumn[row]{

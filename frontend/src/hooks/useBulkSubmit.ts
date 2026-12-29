@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { UnauthenticatedError } from '../lib/api/client';
-import { invalidateEntity } from '../lib/queryKeys';
+import { PermissionDeniedError } from '../lib/api/errors';
+import { invalidateEntity, queryKeys } from '../lib/queryKeys';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
 
 /** A Draf to submit, known by the code its row shows. */
@@ -39,12 +41,23 @@ export function useBulkSubmit(document: SourceDocumentAdapter<{ version: number 
           if (error instanceof UnauthenticatedError) {
             throw error;
           }
+          // The mutation itself succeeds, so what a refusal means for the menus is said here.
+          if (error instanceof PermissionDeniedError) {
+            void queryClient.invalidateQueries({ queryKey: queryKeys.me.all });
+          }
           failures.push({ ...draft, error });
         }
       }
       return { of: drafts.length, failures };
     },
     onSettled: () => invalidateEntity(queryClient, document.entity),
+  });
+  // Leaving the list would lose what failed, and closing the tab would stop half way. A filter or
+  // a page is the same list, and a lost Session goes to /login whatever runs.
+  useBlocker({
+    shouldBlockFn: ({ current, next }) =>
+      submit.isPending && next.pathname !== current.pathname && next.pathname !== '/login',
+    enableBeforeUnload: () => submit.isPending,
   });
   return { submit, at };
 }

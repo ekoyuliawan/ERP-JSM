@@ -1,5 +1,5 @@
 import { Alert, Flex, theme } from 'antd';
-import { type ReactNode, useContext } from 'react';
+import { type ReactNode, useContext, useId } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -143,10 +143,12 @@ interface PrintedTotalsProps {
 /** The totals closing the lines of a printed document: a label and an amount each, to the right. */
 export function PrintedTotals({ id, title, rows, minorUnit }: PrintedTotalsProps) {
   const { token } = theme.useToken();
+  // Several documents on one page each name their own block.
+  const headingId = `${id}-${useId()}`;
   return (
     <Flex justify="end">
-      <section aria-labelledby={id} style={{ marginTop: token.marginSM }}>
-        <h2 id={id} style={{ position: 'absolute', left: -10000 }}>
+      <section aria-labelledby={headingId} style={{ marginTop: token.marginSM }}>
+        <h2 id={headingId} style={{ position: 'absolute', left: -10000 }}>
           {title}
         </h2>
         <table style={{ borderCollapse: 'collapse' }}>

@@ -462,11 +462,12 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
                 onClick={() => {
                   // The bar leaves once they are submitted, and the focus with it.
                   sentFrom(window.document.getElementById(selectAllId));
+                  const { keys, drop } = selection;
                   submit.mutate(
                     drafts.map((row) => ({ id: row.id, code: code(row) })),
                     {
                       onSuccess: () => {
-                        selection.choose([]);
+                        drop(keys);
                       },
                     },
                   );

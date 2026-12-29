@@ -32,7 +32,8 @@ const manualJournalList: DocumentListDeclaration<ManualJournalSummary, ManualJou
     amountColumn('credit', text.totalCreditLabel, (journal) => journal.total_credit, {}),
   ],
   // It adds nothing up at its foot (#530).
-  worklist: { submittedOnly: true },
+  // The bar of the chosen still does, by the debit.
+  worklist: { submittedOnly: true, totalKey: 'debit' },
   dateRanges: [
     {
       ...manualJournalDateRange,

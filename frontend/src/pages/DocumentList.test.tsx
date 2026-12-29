@@ -1126,6 +1126,95 @@ describe('Memilih banyak dokumen di daftar, dan mengekspornya', () => {
     expect(noBar()).not.toBeInTheDocument();
   });
 
+  /** A submit of the first Draf that answers only once released. */
+  function holdSubmit() {
+    const held = deferred();
+    server.use(
+      http.get(`${api}/:id`, () => HttpResponse.json(draft)),
+      http.post(`${api}/:id/submit`, async () => {
+        await held.promise;
+        return HttpResponse.json(salesInvoice.submitted({ id: draft.id }));
+      }),
+    );
+    return held;
+  }
+
+  const submitOne = () =>
+    within(bar()).getByRole('button', { name: row.submitChosen(1, list.noun) });
+
+  it.each([
+    ['di halaman yang sama', false],
+    ['sesudah pencarian berganti', true],
+  ])('membiarkan yang dicentang selagi mengajukan, %s', async (_when, searches) => {
+    serve();
+    const held = holdSubmit();
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    await user.click(box(draft.draft_code));
+    await user.click(submitOne());
+    if (searches) {
+      await user.type(screen.getByRole('searchbox'), 'Sinar');
+      await waitFor(() => {
+        expect(box(draft.draft_code)).not.toBeChecked();
+      });
+      // A list being read again takes no click.
+      await waitFor(() => {
+        expect(document.querySelector('.ant-spin-spinning')).not.toBeInTheDocument();
+      });
+    }
+    await user.click(box(otherDraft.draft_code));
+    held.resolve();
+
+    expect(await screen.findByText(row.submittedAll(1, list.noun))).toBeInTheDocument();
+    expect(box(otherDraft.draft_code)).toBeChecked();
+    expect(box(draft.draft_code)).not.toBeChecked();
+  });
+
+  it('menahan pindah halaman selama masih mengajukan', async () => {
+    serve();
+    const held = holdSubmit();
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    await user.click(box(draft.draft_code));
+    await user.click(submitOne());
+
+    await user.click(screen.getByRole('link', { name: list.create }));
+    expect(window.location.pathname).toBe(page);
+    held.resolve();
+    expect(await screen.findByText(row.submittedAll(1, list.noun))).toBeInTheDocument();
+  });
+
+  it('tidak lagi menawarkan Ajukan sesudah server menolaknya karena izin', async () => {
+    serve();
+    let me = admin;
+    server.use(
+      http.get(`${window.location.origin}/api/v1/me`, () => HttpResponse.json(me)),
+      http.get(`${api}/:id`, () => HttpResponse.json(draft)),
+      http.post(`${api}/:id/submit`, () => {
+        me = without(admin, 'sales_invoice.submit');
+        return HttpResponse.json(
+          { type: 'about:blank', title: 'Forbidden', status: 403, code: 'PERMISSION_DENIED' },
+          { status: 403 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    await user.click(box(draft.draft_code));
+    await user.click(submitOne());
+    expect(await screen.findByText(row.submitted(0, 1, list.noun))).toBeInTheDocument();
+
+    await user.click(box(draft.draft_code));
+    await waitFor(() => {
+      expect(
+        within(bar()).queryByRole('button', { name: row.submitChosen(1, list.noun) }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   it('hanya menawarkan aksi yang berlaku untuk yang dipilih dan diizinkan', async () => {
     serve(without(admin, 'sales_invoice.submit'));
     const user = userEvent.setup();
@@ -1226,6 +1315,8 @@ it.each(Object.values(sourceDocuments))(
     );
 
     const bar = screen.getByRole('region', { name: messages.documentList.selectionActions });
+    // The Total is that of the row, under whatever name its list keeps it.
+    expect(bar).not.toHaveTextContent(/total 0,00/);
     expect(
       within(bar).getByRole('button', {
         name: messages.documentList.submitChosen(1, listText.noun),

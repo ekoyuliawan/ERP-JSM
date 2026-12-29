@@ -3,12 +3,14 @@ import { PrinterIcon } from '@phosphor-icons/react/dist/csr/Printer';
 import { Alert, Button, ConfigProvider, Flex, theme } from 'antd';
 import { type ComponentType, useMemo, useState } from 'react';
 
+import { Forbidden } from '../components/Forbidden';
 import { useContentTheme } from '../hooks/useContentTheme';
 import { useMe } from '../hooks/useAuth';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { messages } from '../lib/messages';
+import { can } from '../lib/permissions';
 import { PrintBatchContext } from '../lib/printBatch';
-import { type PrintedType, sourceDocuments } from '../lib/sourceDocuments';
+import { type PrintedType, documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { CashDisbursementPrint } from './CashDisbursementPrintPage';
 import { CashReceiptPrint } from './CashReceiptPrintPage';
 import { CreditNotePrint } from './CreditNotePrintPage';
@@ -54,6 +56,9 @@ export function DocumentBatchPrintPage() {
   if (ids.length === 0) {
     return <Alert type="warning" showIcon title={text.printNothing} />;
   }
+  if (me.data !== undefined && !can(me.data, documentPermission(sourceDocuments[type], 'read'))) {
+    return <Forbidden />;
+  }
   const Print = prints[type];
   const logo = me.data?.company.logo_version;
   const waiting =
@@ -86,7 +91,9 @@ export function DocumentBatchPrintPage() {
         </div>
       ))}
       {/* On screen one rule tells where a document ends, on paper a new sheet does. */}
+      {/* What says a document cannot be printed is for the screen, not for a sheet of paper. */}
       <style>{`.printed-sheet + .printed-sheet { break-before: page; }
+        @media print { .printed-sheet:not(:has(.printed-portrait, .printed-landscape)) { display: none; } }
         @media screen { .printed-sheet + .printed-sheet { border-block-start: 1px dashed ${token.colorBorder}; } }`}</style>
     </PrintBatchContext>
   );

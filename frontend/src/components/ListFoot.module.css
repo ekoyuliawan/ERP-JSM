@@ -37,6 +37,13 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
+/* On paper there are no checkboxes to stand past, and the room is said on the element itself. */
+@media print {
+  .heading.pastChecks {
+    margin-inline-start: 0 !important;
+  }
+}
+
 .figures {
   display: flex;
   /* Onto a line each where a window is narrower than two sums, not past its edge. */
