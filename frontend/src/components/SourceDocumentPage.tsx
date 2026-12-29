@@ -517,26 +517,29 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
             : { label: arrangement.party.label, name: party }
         }
         facts={facts}
+        // Nothing is started on the posted document while the next one is being found.
         actions={
-          <>
-            {actions.postable && queue.data !== undefined && at >= 0 && (
-              <QueueNav
-                at={at + 1}
-                of={queue.data.length}
-                onPrevious={openWaiting(at - 1)}
-                onNext={openWaiting(at + 1)}
+          movingOn && !actions.postable ? undefined : (
+            <>
+              {actions.postable && queue.data !== undefined && at >= 0 && (
+                <QueueNav
+                  at={at + 1}
+                  of={queue.data.length}
+                  onPrevious={openWaiting(at - 1)}
+                  onNext={openWaiting(at + 1)}
+                />
+              )}
+              <MoreActions
+                label={text.moreActions}
+                actions={voidAction === undefined ? more : [...more, voidAction]}
               />
-            )}
-            <MoreActions
-              label={text.moreActions}
-              actions={voidAction === undefined ? more : [...more, voidAction]}
-            />
-            {editButtons}
-            {returnButton}
-            {buttons}
-            {submitButton}
-            {postButton}
-          </>
+              {editButtons}
+              {returnButton}
+              {buttons}
+              {submitButton}
+              {postButton}
+            </>
+          )
         }
         notices={
           <>
@@ -552,6 +555,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
               current={version}
               date={date}
               minorUnit={minorUnit}
+              postable={actions.postable}
             />
           )
         }

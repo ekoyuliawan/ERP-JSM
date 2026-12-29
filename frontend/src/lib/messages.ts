@@ -1972,7 +1972,8 @@ export const messages = {
     dated: (date: string, period: string) => `Tanggal ${date}, periode ${period}`,
     loading: 'Menghitung jurnal…',
     rejected: 'Posting akan ditolak',
-    failed: 'Jurnal belum bisa dimuat. Posting tetap bisa dilakukan.',
+    failed: 'Jurnal belum bisa dimuat.',
+    failedPostable: 'Jurnal belum bisa dimuat. Posting tetap bisa dilakukan.',
     fixes: {
       accountMappings: 'Buka Pemetaan Akun',
       fiscalYears: 'Buka Tahun Fiskal',

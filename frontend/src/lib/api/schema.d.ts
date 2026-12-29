@@ -3699,7 +3699,7 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+     * Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
      * @description Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.
      */
     get: operations['previewManualJournalJournal'];

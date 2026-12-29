@@ -1,19 +1,19 @@
 import { Link, type LinkOptions, linkOptions } from '@tanstack/react-router';
-import { Alert, Button, Flex, Spin, theme } from 'antd';
+import { Alert, Flex, Spin, theme } from 'antd';
 
 import { useMe } from '../hooks/useAuth';
-import { useJournalPreview } from '../hooks/useSourceDocument';
+import { useJournalPreview, useSourceDocument } from '../hooks/useSourceDocument';
 import type { FieldError, Permission } from '../lib/api/client';
-import { ServerValidationError, VersionConflictError } from '../lib/api/errors';
 import type { DocumentVersion } from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { shortMonthYear } from '../lib/months';
 import { can } from '../lib/permissions';
-import { lineOfField } from '../lib/serverErrors';
 import { type SourceDocumentAdapter, cycleText } from '../lib/sourceDocuments';
 import { JournalCard, JournalEntryCard } from './JournalEntryCard';
 import styles from './JournalEntryCard.module.css';
+import { LoadFailed } from './LoadFailed';
+import { ViolationList } from './ViolationList';
 
 const text = messages.journalPreview;
 
@@ -54,63 +54,62 @@ export function JournalPreviewCard({
   current,
   date,
   minorUnit,
+  postable,
 }: {
   document: SourceDocumentAdapter<unknown>;
   current: DocumentVersion;
   /** The date the document is booked on. */
   date: string;
   minorUnit: number;
+  /** The User has a Posting button. */
+  postable: boolean;
 }) {
   const { token } = theme.useToken();
-  const query = useJournalPreview(document, current, true);
+  const query = useJournalPreview(document, current);
+  const reload = useSourceDocument(document, current.id, { enabled: false });
   const dated = (on: string) => text.dated(formatDate(on), shortMonthYear(on));
+  const answer = query.isError ? undefined : query.data;
 
-  if (query.data !== undefined && !query.isError) {
+  if (answer !== undefined && 'journal' in answer) {
     return (
       <JournalEntryCard
         title={text.title}
-        help={dated(query.data.entry_date)}
+        help={dated(answer.journal.entry_date)}
         totalText={cycleText(document).journalTotalLabel}
-        entry={query.data}
+        entry={answer.journal}
         minorUnit={minorUnit}
       />
     );
   }
-  const retry = () => {
-    void query.refetch();
+  const body = () => {
+    if (answer !== undefined) {
+      return 'refused' in answer ? (
+        <Refusals document={document} fields={answer.refused} />
+      ) : (
+        <LoadFailed message={cycleText(document).conflict} retry={[reload, query]} />
+      );
+    }
+    // Kept while Coba lagi is busy, when the query has put its error aside.
+    if (query.errorUpdatedAt > 0) {
+      return <LoadFailed message={postable ? text.failedPostable : text.failed} retry={[query]} />;
+    }
+    return (
+      <Flex
+        justify="center"
+        align="center"
+        gap="small"
+        role="status"
+        // About the room of a short journal, so the lines below do not jump when it arrives.
+        style={{ minHeight: token.controlHeight * 4 }}
+      >
+        <Spin size="small" />
+        {text.loading}
+      </Flex>
+    );
   };
   return (
     <JournalCard title={text.title} help={<span className={styles.help}>{dated(date)}</span>}>
-      <div style={{ padding: token.padding }}>
-        {query.isFetching || query.error === null ? (
-          <Flex
-            justify="center"
-            align="center"
-            gap="small"
-            role="status"
-            // About the room of a short journal, so the lines below do not jump when it arrives.
-            style={{ minHeight: token.controlHeight * 4 }}
-          >
-            <Spin size="small" />
-            {text.loading}
-          </Flex>
-        ) : query.error instanceof ServerValidationError ? (
-          <Refusals document={document} fields={query.error.fields} />
-        ) : (
-          <Alert
-            type="warning"
-            showIcon
-            // Read with the document, not announced as something that just went wrong.
-            role="none"
-            title={
-              query.error instanceof VersionConflictError
-                ? cycleText(document).conflict
-                : text.failed
-            }
-            action={<Button onClick={retry}>{messages.retry}</Button>}
-          />
-        )}
-      </div>
+      <div style={{ padding: token.padding }}>{body()}</div>
     </JournalCard>
   );
 }
@@ -135,21 +134,12 @@ function Refusals({
     <Alert
       type="error"
       showIcon
+      // Read with the document, not announced as something that just went wrong.
       role="none"
       title={text.rejected}
       description={
         <>
-          <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
-            {fields.map(({ field, message }, index) => {
-              const line = lineOfField(field);
-              return (
-                // One field may break more than one rule.
-                <li key={`${String(index)}-${field}`}>
-                  {line === undefined ? message : cycleText(document).lineError(line, message)}
-                </li>
-              );
-            })}
-          </ul>
+          <ViolationList fields={fields} lineError={cycleText(document).lineError} />
           {links.length > 0 && (
             <Flex wrap gap="middle" style={{ marginTop: token.marginXS }}>
               {links.map(({ label, link }) => (

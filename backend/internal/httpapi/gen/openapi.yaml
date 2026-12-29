@@ -7848,7 +7848,7 @@ paths:
   /api/v1/manual-journals/{manualJournalId}/journal-preview:
     get:
       operationId: previewManualJournalJournal
-      summary: Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+      summary: Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
       description: >
         Dihitung dengan pemeriksaan dan jurnal yang sama seperti Posting, tanpa mengambil nomor dan
         tanpa menyimpan apa pun. Bila Posting akan ditolak, 422 dengan pelanggaran yang sama.

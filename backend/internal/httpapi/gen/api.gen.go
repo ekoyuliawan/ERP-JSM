@@ -8909,7 +8909,7 @@ type ServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
-	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 	PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId)
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar
@@ -10198,7 +10198,7 @@ func (_ Unimplemented) UpdateManualJournal(w http.ResponseWriter, r *http.Reques
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
-// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 // (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 func (_ Unimplemented) PreviewManualJournalJournal(w http.ResponseWriter, r *http.Request, manualJournalId ManualJournalId) {
 	w.WriteHeader(http.StatusNotImplemented)
@@ -47758,7 +47758,7 @@ type StrictServerInterface interface {
 	// UpdateManualJournal Mengganti header dan seluruh baris Jurnal Umum DRAFT, dengan optimistic locking
 	// (PUT /api/v1/manual-journals/{manualJournalId})
 	UpdateManualJournal(ctx context.Context, request UpdateManualJournalRequestObject) (UpdateManualJournalResponseObject, error)
-	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Mem-post Jurnal Umum SUBMITTED
+	// PreviewManualJournalJournal Entri Jurnal yang akan ditulis Posting Jurnal Umum SUBMITTED
 	// (GET /api/v1/manual-journals/{manualJournalId}/journal-preview)
 	PreviewManualJournalJournal(ctx context.Context, request PreviewManualJournalJournalRequestObject) (PreviewManualJournalJournalResponseObject, error)
 	// PostManualJournal Mem-post Jurnal Umum SUBMITTED ke buku besar

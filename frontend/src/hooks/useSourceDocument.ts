@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { FieldError, JournalPreview } from '../lib/api/client';
+import { ServerValidationError, VersionConflictError } from '../lib/api/errors';
 import type { DocumentVersion, DocumentVoid, Transition } from '../lib/api/sourceDocumentApi';
 import { invalidateEntity, invalidateLedger, queryKeys } from '../lib/queryKeys';
 import type { SourceDocumentAdapter } from '../lib/sourceDocuments';
@@ -35,24 +37,52 @@ export function useDocumentFormOptions<Options>(
   });
 }
 
-export function useSourceDocument<Document>(document: SourceDocumentAdapter<Document>, id: string) {
+/** With `enabled` false it loads only when asked to, for a part of a page that shows the document. */
+export function useSourceDocument<Document>(
+  document: SourceDocumentAdapter<Document>,
+  id: string,
+  { enabled = true } = {},
+) {
   return useQuery({
     queryKey: queryKeys[document.entity].detail(id),
     queryFn: () => document.api.get(id),
+    enabled,
     retry: false,
   });
+}
+
+/** What the server says Posting would do; only a load that failed is an error of the query. */
+export type JournalPreviewAnswer =
+  | { journal: JournalPreview }
+  | { refused: readonly FieldError[] }
+  /** The document on screen is no longer the one the server holds. */
+  | { changed: true };
+
+async function previewAnswer(
+  document: SourceDocumentAdapter<unknown>,
+  id: string,
+): Promise<JournalPreviewAnswer> {
+  try {
+    return { journal: await document.api.journalPreview(id) };
+  } catch (error) {
+    if (error instanceof ServerValidationError) {
+      return { refused: error.fields };
+    }
+    if (error instanceof VersionConflictError) {
+      return { changed: true };
+    }
+    throw error;
+  }
 }
 
 // Asked again on every visit: a mapping, an Account or a period may have changed since.
 export function useJournalPreview(
   document: SourceDocumentAdapter<unknown>,
   { id, version }: DocumentVersion,
-  enabled: boolean,
 ) {
   return useQuery({
     queryKey: queryKeys[document.entity].preview(id, version),
-    queryFn: () => document.api.journalPreview(id),
-    enabled,
+    queryFn: () => previewAnswer(document, id),
     staleTime: 0,
     retry: false,
   });

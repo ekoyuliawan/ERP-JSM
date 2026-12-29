@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
@@ -299,4 +300,50 @@ func TestWhoeverMayReadADocumentMayPreviewItsJournal(t *testing.T) {
 	wantProblem(t, salesInvoices.preview(t, w.srv.URL, loginAs(t, w.srv.URL, "lain@jsm.co.id"), draft.ID), http.StatusForbidden, "PERMISSION_DENIED")
 	wantProblem(t, call(t, http.MethodGet, w.srv.URL+string(salesInvoices)+"/"+draft.ID+"/journal-preview", nil), http.StatusUnauthorized, "UNAUTHENTICATED")
 	wantProblem(t, salesInvoices.preview(t, w.srv.URL, w.admin, "019fb000-0000-7000-8000-000000000000"), http.StatusNotFound, "NOT_FOUND")
+}
+
+// A preview takes the locks its Posting takes, here the two Cash Accounts FOR UPDATE, which a
+// Posting the other way round also asks for.
+func TestPreviewingTransfersWhileTheyArePostedNeverLocksEitherOut(t *testing.T) {
+	p := payingOn15April(t)
+	asset := p.createBankAsset(t, "1102", "Bank Mandiri")
+	other := createCashAccount(t, p.served, bca("MDR", asset))
+	submit := func(body map[string]any) previewedDraft {
+		t.Helper()
+		draft := decodeInto[previewedDraft](t, cashTransfers.mustCreate(t, p.srv.URL, p.admin, body))
+		return decodeInto[previewedDraft](t,
+			cashTransfers.mustTransition(t, p.srv.URL, p.admin, "submit", draft.ID, draft.Version))
+	}
+	funds := submit(transferBody(p.bank, other, "2026-03-10", "5000"))
+	cashTransfers.mustTransition(t, p.srv.URL, p.admin, "post", funds.ID, funds.Version)
+	transfers := []previewedDraft{
+		submit(transferBody(p.bank, other, "2026-03-10", "1000")),
+		submit(transferBody(other, p.bank, "2026-03-10", "1000")),
+	}
+
+	var wg sync.WaitGroup
+	for _, transfer := range transfers {
+		for range 3 {
+			wg.Go(func() {
+				// Until the Posting is through, after which there is nothing left to preview.
+				for range 500 {
+					res := cashTransfers.preview(t, p.srv.URL, p.admin, transfer.ID)
+					if res.status == http.StatusConflict {
+						return
+					}
+					if res.status != http.StatusOK {
+						t.Errorf("preview: status %d, body %s", res.status, res.body)
+						return
+					}
+				}
+			})
+		}
+		wg.Go(func() {
+			res := cashTransfers.transition(t, p.srv.URL, p.admin, "post", transfer.ID, transfer.Version)
+			if res.status != http.StatusOK {
+				t.Errorf("post: status %d, body %s", res.status, res.body)
+			}
+		})
+	}
+	wg.Wait()
 }

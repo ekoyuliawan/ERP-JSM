@@ -1,8 +1,8 @@
 import { Alert, theme } from 'antd';
 
 import { ServerValidationError } from '../lib/api/errors';
-import { lineOfField } from '../lib/serverErrors';
 import { refusalAlert } from './RefusalAlert';
+import { ViolationList } from './ViolationList';
 
 interface TransitionErrorsProps {
   error: Error | null;
@@ -40,19 +40,7 @@ export function TransitionErrors({
         showIcon
         style={style}
         title={rejectedMessage}
-        description={
-          <ul style={{ margin: 0, paddingInlineStart: token.paddingLG }}>
-            {error.fields.map(({ field, message }, index) => {
-              const line = lineOfField(field);
-              // One field may break more than one rule.
-              return (
-                <li key={`${String(index)}-${field}`}>
-                  {line === undefined ? message : lineError(line, message)}
-                </li>
-              );
-            })}
-          </ul>
-        }
+        description={<ViolationList fields={error.fields} lineError={lineError} />}
       />
     );
   }

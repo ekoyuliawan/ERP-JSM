@@ -169,13 +169,56 @@ describe('Jurnal yang akan terbentuk', () => {
     open(invoice);
 
     const region = await card();
-    await within(region).findByText(preview.failed);
+    await within(region).findByText(preview.failedPostable);
     expect(screen.getByRole('button', { name: text.post })).toBeEnabled();
 
     await user.click(within(region).getByRole('button', { name: messages.retry }));
 
     await loadedCard();
-    expect(screen.queryByText(preview.failed)).not.toBeInTheDocument();
+    expect(screen.queryByText(preview.failedPostable)).not.toBeInTheDocument();
+  });
+
+  it('tidak menjanjikan Posting kepada yang tidak boleh, saat gagal dimuat', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    serveQueue([invoice], () => new HttpResponse(null, { status: 500 }));
+    server.use(signedInAs(without(admin, 'sales_invoice.post')));
+    open(invoice);
+
+    await within(await card()).findByText(preview.failed);
+    expect(screen.queryByText(preview.failedPostable)).not.toBeInTheDocument();
+  });
+
+  it('memuat ulang dokumen yang sudah dikembalikan orang lain ke Draf', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    let returned = false;
+    serveQueue([invoice], () => {
+      returned = true;
+      return HttpResponse.json(
+        { type: 'about:blank', title: 'Conflict', status: 409, code: 'VERSION_CONFLICT' },
+        { status: 409 },
+      );
+    });
+    let reads = 0;
+    server.use(
+      http.get(`${api}/:id`, () => {
+        reads += 1;
+        // Returned to Draf between the document being read and its journal being asked for.
+        return HttpResponse.json(
+          returned && reads > 1 ? { ...invoice, status: 'DRAFT', version: 3 } : invoice,
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    open(invoice);
+
+    const region = await card();
+    await within(region).findByText(text.conflict);
+    await user.click(within(region).getByRole('button', { name: messages.retry }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('region', { name: preview.title })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('button', { name: text.submit })).toBeInTheDocument();
   });
 
   it('tetap tampil bagi yang tidak boleh Posting, tanpa antrean', async () => {
@@ -197,6 +240,38 @@ describe('Antrean menunggu Posting', () => {
   const second = waiting(13, '2026-03-11');
   const first = waiting(12, '2026-03-11');
   const all = [third, second, first];
+
+  it('tidak menawarkan aksi pada dokumen yang baru diposting selagi mencari berikutnya', async () => {
+    serveQueue(all);
+    const list = deferred();
+    let posted = false;
+    server.use(
+      http.post(`${api}/:id/post`, () => {
+        posted = true;
+        return HttpResponse.json(salesInvoice.posted({ ...first }));
+      }),
+      http.get(`${api}/:id`, () =>
+        HttpResponse.json(posted ? salesInvoice.posted({ ...first }) : first),
+      ),
+      http.get(api, async () => {
+        if (posted) {
+          await list.promise;
+        }
+        return HttpResponse.json({ items: [first], total: 1 });
+      }),
+    );
+    const user = userEvent.setup();
+    open(first);
+    await loadedCard();
+
+    await confirmPosting(user);
+
+    await screen.findByRole('region', { name: text.journalEntryTitle });
+    expect(screen.queryByRole('button', { name: text.moreActions })).not.toBeInTheDocument();
+
+    list.resolve();
+    await screen.findByRole('button', { name: text.moreActions });
+  });
 
   it('menyebut letak dokumennya dan berpindah ke sebelum dan sesudahnya', async () => {
     const asked = serveQueue(all);
