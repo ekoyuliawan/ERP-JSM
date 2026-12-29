@@ -18,6 +18,7 @@ export const customerSchema = withNitkuRules(
     billing_address: documentText('long', text.billingAddressRequired),
     payment_term_id: z.string().min(1, { error: text.paymentTermRequired }),
     withholds_pph23: z.boolean(),
+    vat_collector: z.enum(['NONE', 'GOVERNMENT', 'OTHER']),
     is_active: z.boolean(),
   }),
   text,
@@ -33,6 +34,7 @@ export const newCustomerDefaults: CustomerValues = {
   billing_address: '',
   payment_term_id: '',
   withholds_pph23: false,
+  vat_collector: 'NONE',
   is_active: true,
 };
 
@@ -45,6 +47,7 @@ export const customerFields = [
   'is_active',
   'payment_term_id',
   'withholds_pph23',
+  'vat_collector',
 ] as const;
 
 export function customerDefaults(customer: Customer | undefined): CustomerValues {
@@ -59,6 +62,7 @@ export function customerDefaults(customer: Customer | undefined): CustomerValues
     billing_address: customer.billing_address,
     payment_term_id: customer.payment_term.id,
     withholds_pph23: customer.withholds_pph23,
+    vat_collector: customer.vat_collector,
     is_active: customer.is_active,
   };
 }
@@ -71,6 +75,7 @@ function fieldsOf(values: CustomerValues) {
     billing_address: values.billing_address,
     payment_term_id: values.payment_term_id,
     withholds_pph23: values.withholds_pph23,
+    vat_collector: values.vat_collector,
   };
 }
 

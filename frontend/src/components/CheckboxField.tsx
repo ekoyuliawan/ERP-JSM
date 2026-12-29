@@ -3,7 +3,7 @@ import { type Control, Controller, type FieldPathByValue, type FieldValues } fro
 
 interface CheckboxFieldProps<
   Values extends FieldValues,
-  Name extends FieldPathByValue<Values, boolean>,
+  Name extends FieldPathByValue<Values, boolean | null>,
 > {
   control: Control<Values>;
   name: Name;
@@ -15,13 +15,24 @@ interface CheckboxFieldProps<
   /** Written over the box, level with the labels of the isian beside it. */
   heading?: string | undefined;
   disabled?: boolean | undefined;
+  /** What the box shows in place of the value, for a value that may follow something else. */
+  checked?: boolean | undefined;
 }
 
 /** A tick of a form, with its note and what is wrong with it tied to the box. */
 export function CheckboxField<
   Values extends FieldValues,
-  Name extends FieldPathByValue<Values, boolean>,
->({ control, name, label, idPrefix, note, heading, disabled }: CheckboxFieldProps<Values, Name>) {
+  Name extends FieldPathByValue<Values, boolean | null>,
+>({
+  control,
+  name,
+  label,
+  idPrefix,
+  note,
+  heading,
+  disabled,
+  checked,
+}: CheckboxFieldProps<Values, Name>) {
   return (
     <Controller
       name={name}
@@ -43,7 +54,7 @@ export function CheckboxField<
           >
             <Checkbox
               ref={field.ref}
-              checked={field.value}
+              checked={checked ?? field.value === true}
               onChange={(event) => {
                 field.onChange(event.target.checked);
               }}

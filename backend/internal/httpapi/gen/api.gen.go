@@ -1341,6 +1341,27 @@ func (e SettlementStatus) Valid() bool {
 	}
 }
 
+// Defines values for VATCollector.
+const (
+	GOVERNMENT VATCollector = "GOVERNMENT"
+	NONE       VATCollector = "NONE"
+	OTHER      VATCollector = "OTHER"
+)
+
+// Valid indicates whether the value is a known member of the VATCollector enum.
+func (e VATCollector) Valid() bool {
+	switch e {
+	case GOVERNMENT:
+		return true
+	case NONE:
+		return true
+	case OTHER:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for VATDocumentKind.
 const (
 	VATDocumentKindAPBILL          VATDocumentKind = "AP_BILL"
@@ -2854,6 +2875,9 @@ type CreateCustomerRequest struct {
 	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
 	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
 
+	// VatCollector Pemungut PPN; tidak dikirim berarti NONE (bawaan), juga saat mengubah
+	VatCollector *VATCollector `json:"vat_collector,omitempty"`
+
 	// WithholdsPph23 Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah
 	WithholdsPph23 *bool `json:"withholds_pph23,omitempty"`
 }
@@ -3201,6 +3225,9 @@ type Customer struct {
 	UpdatedAt   time.Time      `json:"updated_at"`
 	UpdatedBy   UserRef        `json:"updated_by"`
 
+	// VatCollector Pemungut PPN (GLOSSARY: VAT Collector): Pelanggan yang memungut dan menyetor sendiri PPN fakturnya. NONE bukan pemungut, GOVERNMENT instansi pemerintah, OTHER BUMN atau pemungut lain
+	VatCollector VATCollector `json:"vat_collector"`
+
 	// Version Penanda optimistic locking; wajib dikirim kembali saat mengubah
 	Version int `json:"version"`
 
@@ -3383,6 +3410,9 @@ type CustomerFields struct {
 
 	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
 	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
+
+	// VatCollector Pemungut PPN; tidak dikirim berarti NONE (bawaan), juga saat mengubah
+	VatCollector *VATCollector `json:"vat_collector,omitempty"`
 
 	// WithholdsPph23 Pemotong PPh 23; tidak dikirim berarti bukan (bawaan), juga saat mengubah
 	WithholdsPph23 *bool `json:"withholds_pph23,omitempty"`
@@ -3962,6 +3992,9 @@ type InvoiceCustomer struct {
 
 	// PaymentTerm Termin pembayaran Pelanggan; jatuh tempo awal = tanggal faktur + Net hari
 	PaymentTerm PaymentTermRef `json:"payment_term"`
+
+	// VatCollector Pemungut PPN; form mengisi PPN dipungut Pelanggan darinya
+	VatCollector VATCollector `json:"vat_collector"`
 
 	// WithholdsPph23 Pemotong PPh 23; form menampilkan perkiraan PPh 23 hanya untuk Pelanggan ini
 	WithholdsPph23 bool `json:"withholds_pph23"`
@@ -5213,7 +5246,7 @@ type SalesInvoice struct {
 	InvoiceDate  openapi_types.Date `json:"invoice_date"`
 	Lines        []SalesInvoiceLine `json:"lines"`
 
-	// NetTotal Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya
+	// NetTotal Tagihan bersih, yaitu Total dikurangi uang muka yang dipotong beserta PPN-nya dan dikurangi PPN dipungut Pelanggan
 	NetTotal Decimal4 `json:"net_total"`
 	Notes    *string  `json:"notes,omitempty"`
 
@@ -5222,6 +5255,10 @@ type SalesInvoice struct {
 
 	// PaymentTerm Termin pembayaran yang dibekukan pada Faktur Penjualan saat diajukan (dilepas saat Kembalikan ke Draf); tidak ada selama DRAFT. Jatuh tempo faktur = tanggal faktur + Net hari. Faktur yang diajukan sebelum Termin menjadi master membawa Net = jatuh tempo − tanggal faktur tanpa diskon. Pada Tagihan Vendor (`billed_vendor`), Termin Vendor saat ini selama DRAFT dan yang dibekukan sesudahnya; batas diskon dihitung dari tanggal tagihan.
 	PaymentTerm *InvoicePaymentTerm `json:"payment_term,omitempty"`
+
+	// PpnCollected PPN dipungut Pelanggan, yaitu PPN yang ia setor sendiri; 0 bila tidak dipungut
+	PpnCollected           Decimal4 `json:"ppn_collected"`
+	PpnCollectedByCustomer bool     `json:"ppn_collected_by_customer"`
 
 	// Settlement Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
 	Settlement *Settlement `json:"settlement,omitempty"`
@@ -5260,8 +5297,11 @@ type SalesInvoice struct {
 	TotalPpn Decimal4 `json:"total_ppn"`
 
 	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
-	Trail   DocumentTrail `json:"trail"`
-	Version int           `json:"version"`
+	Trail DocumentTrail `json:"trail"`
+
+	// VatCollector Pemungut PPN Pelanggan seperti yang dibekukan saat diajukan; pada DRAFT, seperti Pelanggan sekarang
+	VatCollector VATCollector `json:"vat_collector"`
+	Version      int          `json:"version"`
 }
 
 // SalesInvoiceFilterOptions defines model for SalesInvoiceFilterOptions.
@@ -5301,6 +5341,9 @@ type SalesInvoiceInput struct {
 	InvoiceDate openapi_types.Date      `json:"invoice_date"`
 	Lines       []SalesInvoiceLineInput `json:"lines"`
 	Notes       *string                 `json:"notes,omitempty"`
+
+	// PpnCollectedByCustomer PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara. Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat diajukan
+	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
 }
 
 // SalesInvoiceLine defines model for SalesInvoiceLine.
@@ -6038,6 +6081,9 @@ type UpdateCustomerRequest struct {
 	// PaymentTermId Termin pembayaran yang aktif, atau yang sudah dimiliki Pelanggan
 	PaymentTermId openapi_types.UUID `json:"payment_term_id"`
 
+	// VatCollector Pemungut PPN; tidak dikirim berarti NONE (bawaan), juga saat mengubah
+	VatCollector *VATCollector `json:"vat_collector,omitempty"`
+
 	// Version `version` dari Pelanggan yang sedang diubah
 	Version int `json:"version"`
 
@@ -6139,6 +6185,9 @@ type UpdateSalesInvoiceRequest struct {
 	InvoiceDate openapi_types.Date      `json:"invoice_date"`
 	Lines       []SalesInvoiceLineInput `json:"lines"`
 	Notes       *string                 `json:"notes,omitempty"`
+
+	// PpnCollectedByCustomer PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara. Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat diajukan
+	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
 
 	// Version `version` dari Faktur Penjualan yang sedang diubah
 	Version int `json:"version"`
@@ -6359,6 +6408,9 @@ type UserWithTemporaryPassword struct {
 	UpdatedBy         *UserRef  `json:"updated_by,omitempty"`
 	Version           int       `json:"version"`
 }
+
+// VATCollector Pemungut PPN (GLOSSARY: VAT Collector): Pelanggan yang memungut dan menyetor sendiri PPN fakturnya. NONE bukan pemungut, GOVERNMENT instansi pemerintah, OTHER BUMN atau pemungut lain
+type VATCollector string
 
 // VATDocumentKind defines model for VATDocumentKind.
 type VATDocumentKind string

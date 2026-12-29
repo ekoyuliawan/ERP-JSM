@@ -96,7 +96,7 @@ func (w world) invoiceOfDueOn(t *testing.T, c customer, due, amount string) subm
 	}
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, map[string]any{
 		"customer_id": c.ID, "invoice_date": dueDate.AddDate(0, 0, -30).Format(time.DateOnly), "due_date": due,
-		"lines": []map[string]any{invoiceLine(w.jasa, "1", amount, nil)},
+		"lines": []map[string]any{invoiceLine(w.jasa, "1", amount, nil)}, "ppn_collected_by_customer": false,
 	}))
 	return decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
 }

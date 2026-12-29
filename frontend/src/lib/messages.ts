@@ -1358,6 +1358,12 @@ export const messages = {
       'Faktur Penjualan Pelanggan ini menampilkan perkiraan PPh 23 yang akan dipotongnya saat membayar.',
     withholdsPph23Yes: 'Ya',
     withholdsPph23No: 'Tidak',
+    vatCollectorLabel: 'Pemungut PPN',
+    vatCollectorHelp:
+      'Siapa yang memungut dan menyetor sendiri PPN fakturnya. Instansi pemerintah: pusat, daerah, atau desa. BUMN atau pemungut lain: BUMN dan anak usaha BUMN tertentu yang ditunjuk.',
+    vatCollectorNone: 'Bukan pemungut',
+    vatCollectorGovernment: 'Instansi pemerintah',
+    vatCollectorOther: 'BUMN atau pemungut lain',
     noNpwp: '—',
     creditAction: 'Kredit Pelanggan',
     creditTitle: (name: string) => `Kredit Pelanggan ${name}`,
@@ -2398,6 +2404,18 @@ export const messages = {
     totalLabel: 'Total',
     estimatedPph23Label: 'Perkiraan PPh 23',
     estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
+    ppnCollectedChoiceLabel: 'PPN dipungut oleh Pelanggan',
+    ppnCollectedLabel: 'PPN dipungut Pelanggan',
+    fakturCodeLabel: 'Kode Faktur Pajak',
+    fakturCodeNote: (code: string) => `Faktur Pajak memakai kode ${code}.`,
+    governmentLimit: (amount: string) =>
+      `Instansi pemerintah memungut PPN bila Subtotal, belum termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+    otherCollectorLimit: (amount: string) =>
+      `BUMN atau pemungut lain memungut PPN bila Total, termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+    collectedNotCollector:
+      'Pelanggan ini bukan pemungut PPN, sehingga PPN dipungut oleh Pelanggan ditolak saat diajukan.',
+    collectedWithDeposit:
+      'Uang muka belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan.',
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
     itemRequired: 'Pilih Barang/Jasa',
@@ -2468,6 +2486,7 @@ export const messages = {
     invoiceDateLabel: 'Tanggal faktur lama',
     dueDateLabel: 'Jatuh tempo',
     outstandingLabel: 'Sisa tagihan',
+    collectorHelp: 'Sisa tagihan: untuk Pelanggan pemungut PPN, isi tanpa PPN yang dipungutnya.',
     pph23Label: 'Estimasi PPh 23',
     totalLabel: 'Total',
     linesHelp:

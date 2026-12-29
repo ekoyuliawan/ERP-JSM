@@ -158,6 +158,10 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
 		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", db.TextOf(header.InvoiceNumber))})
+	case invoices[0].PpnCollectedByCustomer:
+		// Until a Nota Kredit can follow such an invoice (#550), its journal would take off what was never owed.
+		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("PPN faktur %s dipungut Pelanggan; Nota Kredit untuk faktur seperti ini belum bisa dibuat", db.TextOf(header.InvoiceNumber))})
+		incomplete = true
 	default:
 		if stage == finance.CheckPost {
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)

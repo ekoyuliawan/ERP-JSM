@@ -85,25 +85,27 @@ UPDATE sls_sales_invoices SET
     customer_npwp          = $2,
     customer_nitku         = $3,
     customer_address       = $4::text,
-    term_id                = $5::uuid,
-    term_net_days          = $6::integer,
-    term_discount_percent  = $7::numeric,
-    term_discount_days     = $8::integer,
-    due_date               = invoice_date + $6::integer
-WHERE id = $9 AND kind = $10 AND status = 'DRAFT'
+    customer_vat_collector = $5::text,
+    term_id                = $6::uuid,
+    term_net_days          = $7::integer,
+    term_discount_percent  = $8::numeric,
+    term_discount_days     = $9::integer,
+    due_date               = invoice_date + $7::integer
+WHERE id = $10 AND kind = $11 AND status = 'DRAFT'
 `
 
 type FreezeBilledCustomerParams struct {
-	CustomerName        string
-	CustomerNpwp        *string
-	CustomerNitku       *string
-	CustomerAddress     string
-	TermID              uuid.UUID
-	TermNetDays         int32
-	TermDiscountPercent decimal.NullDecimal
-	TermDiscountDays    pgtype.Int4
-	ID                  uuid.UUID
-	Kind                string
+	CustomerName         string
+	CustomerNpwp         *string
+	CustomerNitku        *string
+	CustomerAddress      string
+	CustomerVatCollector string
+	TermID               uuid.UUID
+	TermNetDays          int32
+	TermDiscountPercent  decimal.NullDecimal
+	TermDiscountDays     pgtype.Int4
+	ID                   uuid.UUID
+	Kind                 string
 }
 
 // The Customer and its Payment Term are frozen on a DRAFT being submitted as they are now
@@ -115,6 +117,7 @@ func (q *Queries) FreezeBilledCustomer(ctx context.Context, arg FreezeBilledCust
 		arg.CustomerNpwp,
 		arg.CustomerNitku,
 		arg.CustomerAddress,
+		arg.CustomerVatCollector,
 		arg.TermID,
 		arg.TermNetDays,
 		arg.TermDiscountPercent,
@@ -129,7 +132,8 @@ const getSalesInvoice = `-- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name, c.withholds_pph23 AS customer_withholds_pph23,
        i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
        i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.total_deposit, i.total_deposit_ppn,
-       i.total_deposit_pph23, i.net_total, i.version,
+       i.total_deposit_pph23, i.net_total, i.ppn_collected_by_customer, i.version,
+       i.customer_vat_collector AS billed_vat_collector, c.vat_collector AS current_vat_collector,
        i.created_at, i.created_by_user_id, i.updated_at, i.updated_by_user_id,
        i.customer_name AS billed_name, i.customer_npwp AS billed_npwp, i.customer_nitku AS billed_nitku,
        i.customer_address AS billed_address,
@@ -173,7 +177,10 @@ type GetSalesInvoiceRow struct {
 	TotalDepositPpn            decimal.Decimal
 	TotalDepositPph23          decimal.Decimal
 	NetTotal                   decimal.Decimal
+	PpnCollectedByCustomer     bool
 	Version                    int32
+	BilledVatCollector         *string
+	CurrentVatCollector        string
 	CreatedAt                  time.Time
 	CreatedByUserID            uuid.UUID
 	UpdatedAt                  time.Time
@@ -231,7 +238,10 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 		&i.TotalDepositPpn,
 		&i.TotalDepositPph23,
 		&i.NetTotal,
+		&i.PpnCollectedByCustomer,
 		&i.Version,
+		&i.BilledVatCollector,
+		&i.CurrentVatCollector,
 		&i.CreatedAt,
 		&i.CreatedByUserID,
 		&i.UpdatedAt,
@@ -268,31 +278,32 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 const insertSalesInvoice = `-- name: InsertSalesInvoice :one
 INSERT INTO sls_sales_invoices (kind, draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
                                 currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
-                                created_at, created_by_user_id, updated_at, updated_by_user_id)
+                                ppn_collected_by_customer, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7,
         $8, $9::numeric,
         $10::numeric, $11::numeric,
         $12::numeric, $13::numeric,
-        $14, $15, $14, $15)
+        $14, $15, $16, $15, $16)
 RETURNING id
 `
 
 type InsertSalesInvoiceParams struct {
-	Kind              string
-	DraftCode         string
-	CustomerID        uuid.UUID
-	InvoiceDate       time.Time
-	DueDate           time.Time
-	CustomerReference *string
-	Notes             *string
-	CurrencyCode      string
-	ExchangeRate      decimal.Decimal
-	Subtotal          decimal.Decimal
-	TotalDpp          decimal.Decimal
-	TotalPpn          decimal.Decimal
-	Total             decimal.Decimal
-	Now               time.Time
-	By                uuid.UUID
+	Kind                   string
+	DraftCode              string
+	CustomerID             uuid.UUID
+	InvoiceDate            time.Time
+	DueDate                time.Time
+	CustomerReference      *string
+	Notes                  *string
+	CurrencyCode           string
+	ExchangeRate           decimal.Decimal
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	Total                  decimal.Decimal
+	PpnCollectedByCustomer bool
+	Now                    time.Time
+	By                     uuid.UUID
 }
 
 func (q *Queries) InsertSalesInvoice(ctx context.Context, arg InsertSalesInvoiceParams) (uuid.UUID, error) {
@@ -310,6 +321,7 @@ func (q *Queries) InsertSalesInvoice(ctx context.Context, arg InsertSalesInvoice
 		arg.TotalDpp,
 		arg.TotalPpn,
 		arg.Total,
+		arg.PpnCollectedByCustomer,
 		arg.Now,
 		arg.By,
 	)
@@ -753,6 +765,7 @@ UPDATE sls_sales_invoices SET
     customer_npwp        = NULL,
     customer_nitku       = NULL,
     customer_address     = NULL,
+    customer_vat_collector = NULL,
     term_id              = NULL,
     term_net_days        = NULL,
     term_discount_percent = NULL,
@@ -953,27 +966,29 @@ UPDATE sls_sales_invoices SET
     total_dpp          = $7::numeric,
     total_ppn          = $8::numeric,
     total              = $9::numeric,
-    updated_at         = $10,
-    updated_by_user_id = $11,
+    ppn_collected_by_customer = $10,
+    updated_at         = $11,
+    updated_by_user_id = $12,
     version            = version + 1
-WHERE id = $12 AND kind = $13 AND version = $14 AND status = 'DRAFT'
+WHERE id = $13 AND kind = $14 AND version = $15 AND status = 'DRAFT'
 `
 
 type UpdateSalesInvoiceParams struct {
-	CustomerID        uuid.UUID
-	InvoiceDate       time.Time
-	DueDate           time.Time
-	CustomerReference *string
-	Notes             *string
-	Subtotal          decimal.Decimal
-	TotalDpp          decimal.Decimal
-	TotalPpn          decimal.Decimal
-	Total             decimal.Decimal
-	Now               time.Time
-	By                uuid.UUID
-	ID                uuid.UUID
-	Kind              string
-	Version           int32
+	CustomerID             uuid.UUID
+	InvoiceDate            time.Time
+	DueDate                time.Time
+	CustomerReference      *string
+	Notes                  *string
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	Total                  decimal.Decimal
+	PpnCollectedByCustomer bool
+	Now                    time.Time
+	By                     uuid.UUID
+	ID                     uuid.UUID
+	Kind                   string
+	Version                int32
 }
 
 func (q *Queries) UpdateSalesInvoice(ctx context.Context, arg UpdateSalesInvoiceParams) (int64, error) {
@@ -987,6 +1002,7 @@ func (q *Queries) UpdateSalesInvoice(ctx context.Context, arg UpdateSalesInvoice
 		arg.TotalDpp,
 		arg.TotalPpn,
 		arg.Total,
+		arg.PpnCollectedByCustomer,
 		arg.Now,
 		arg.By,
 		arg.ID,

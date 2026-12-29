@@ -20,6 +20,7 @@ type customer struct {
 	BillingAddress string         `json:"billing_address"`
 	PaymentTerm    paymentTermRef `json:"payment_term"`
 	WithholdsPPh23 bool           `json:"withholds_pph23"`
+	VATCollector   string         `json:"vat_collector"`
 	IsActive       bool           `json:"is_active"`
 	Version        int            `json:"version"`
 	UpdatedBy      struct {

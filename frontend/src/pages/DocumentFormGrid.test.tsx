@@ -22,7 +22,13 @@ const [first] = salesInvoice.draft().lines;
 const options: SalesInvoiceFormOptions = {
   currency: idr,
   customers: [
-    { ...sinar, billing_address: 'Jl. Sinar 1', payment_term: net30, withholds_pph23: false },
+    {
+      ...sinar,
+      billing_address: 'Jl. Sinar 1',
+      payment_term: net30,
+      withholds_pph23: false,
+      vat_collector: 'NONE',
+    },
   ],
   items: [
     { ...jasa, unit: 'Orang', default_tax_code_id: ppn12.id },

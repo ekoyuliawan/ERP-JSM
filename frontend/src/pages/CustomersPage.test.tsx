@@ -30,6 +30,7 @@ function customer(fields: Partial<Customer> & Pick<Customer, 'id' | 'code' | 'na
     billing_address: 'Jakarta',
     payment_term: net30,
     withholds_pph23: false,
+    vat_collector: 'NONE',
     is_active: true,
     version: 1,
     created_at: '2026-11-01T03:00:00Z',
@@ -243,6 +244,7 @@ describe('Pelanggan', () => {
       billing_address: 'Jakarta',
       payment_term_id: net45.id,
       withholds_pph23: false,
+      vat_collector: 'NONE',
     });
   });
 
@@ -332,6 +334,42 @@ describe('Pelanggan', () => {
     });
     expect(sent[0]).toMatchObject({ code: 'BARU', withholds_pph23: true });
     expect(sent[1]).toMatchObject({ withholds_pph23: false, version: 3 });
+  });
+
+  it('menyimpan siapa yang memungut PPN faktur Pelanggan, bawaannya Bukan pemungut', async () => {
+    const sent: unknown[] = [];
+    server.use(
+      http.post('/api/v1/customers', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(201).json(sinar);
+      }),
+      http.put('/api/v1/customers/{customerId}', async ({ request, response }) => {
+        sent.push(await request.json());
+        return response(200).json({ ...sinar, version: 4 });
+      }),
+    );
+    const { user } = await openCustomersAs(admin, [{ ...sinar, vat_collector: 'OTHER' }, cash]);
+
+    let form = await openNew(user);
+    expect(within(form).getByText(text.vatCollectorNone)).toBeInTheDocument();
+    await user.type(within(form).getByLabelText(text.codeLabel), 'BARU');
+    await user.type(within(form).getByLabelText(text.nameLabel), 'PT Baru');
+    await user.type(within(form).getByLabelText(text.billingAddressLabel), 'Jakarta');
+    await chooseOption(user, form, text.paymentTermLabel, 'Net 30');
+    await chooseOption(user, form, text.vatCollectorLabel, text.vatCollectorGovernment);
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+    expect(await screen.findByText(text.saved)).toBeInTheDocument();
+
+    form = await openRecord(user, 'SJ-JKT');
+    expect(within(form).getByText(text.vatCollectorOther)).toBeInTheDocument();
+    await chooseOption(user, form, text.vatCollectorLabel, text.vatCollectorNone);
+    await user.click(within(form).getByRole('button', { name: text.submit }));
+
+    await waitFor(() => {
+      expect(sent).toHaveLength(2);
+    });
+    expect(sent[0]).toMatchObject({ code: 'BARU', vat_collector: 'GOVERNMENT' });
+    expect(sent[1]).toMatchObject({ vat_collector: 'NONE', version: 3 });
   });
 
   it('menahan NPWP, NITKU, dan Termin yang belum dipilih tanpa mengirim request', async () => {
@@ -460,6 +498,7 @@ describe('Pelanggan', () => {
       billing_address: 'Jl. Gatot Subroto 1, Jakarta',
       payment_term_id: net45.id,
       withholds_pph23: false,
+      vat_collector: 'NONE',
       is_active: false,
       version: 3,
     });

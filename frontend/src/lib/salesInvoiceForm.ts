@@ -17,9 +17,11 @@ import {
   pricedLineRules,
   type Ref,
 } from './documentForm';
+import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
 import { monthYear, moveMonth } from './months';
-import { formatAmount, formatQuantity, parseAmount } from './money';
+import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
+import { isOverCollectorLimit } from './vatCollector';
 
 const text = messages.salesInvoices;
 
@@ -47,6 +49,8 @@ export interface SalesInvoiceValues {
   notes: string;
   lines: SalesInvoiceLineValues[];
   deposits: SalesInvoiceDepositValues[];
+  /** PPN dipungut Pelanggan as the User chose it; null follows the limit of the Pelanggan. */
+  ppn_collected_by_customer: boolean | null;
 }
 
 /**
@@ -68,10 +72,17 @@ export function salesInvoiceSchema(currency: Currency) {
     deposits: z.array(
       z.object({ customer_deposit_id: z.string(), amount: positiveAmount(currency, text) }),
     ),
+    ppn_collected_by_customer: z.boolean().nullable(),
   }) satisfies z.ZodType<SalesInvoiceValues>;
 }
 
-const headerFields = ['customer_id', 'invoice_date', 'customer_reference', 'notes'] as const;
+const headerFields = [
+  'customer_id',
+  'invoice_date',
+  'customer_reference',
+  'notes',
+  'ppn_collected_by_customer',
+] as const;
 const lineFields = [
   'item_id',
   'description',
@@ -114,10 +125,14 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
     notes: '',
     lines: [emptyLine()],
     deposits: [],
+    ppn_collected_by_customer: null,
   };
 }
 
 export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
+  // A Draf whose stored choice differs from the fill-in was chosen by the User.
+  const filled =
+    isPositive(invoice.total_ppn) && isOverCollectorLimit(invoice.vat_collector, invoice);
   return {
     customer_id: invoice.customer.id,
     invoice_date: invoice.invoice_date,
@@ -135,6 +150,8 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
       customer_deposit_id: deposit.customer_deposit_id,
       amount: formatAmount(deposit.amount, invoice.currency.minor_unit),
     })),
+    ppn_collected_by_customer:
+      invoice.ppn_collected_by_customer === filled ? null : invoice.ppn_collected_by_customer,
   };
 }
 
@@ -147,6 +164,10 @@ export function salesInvoiceInput(
   return {
     customer_id: values.customer_id,
     invoice_date: values.invoice_date,
+    // The server keeps it false on an invoice without PPN.
+    ppn_collected_by_customer:
+      values.ppn_collected_by_customer ??
+      isOverCollectorLimit(customer?.vat_collector, draftFigures(values.lines, options)),
     // The schema holds both of what the due date is worked out from, so it is always known here.
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),
@@ -168,6 +189,19 @@ export function salesInvoiceInput(
           })),
         }),
   };
+}
+
+/** Subtotal and Total of `lines` as the server will work them out. */
+function draftFigures(
+  lines: readonly SalesInvoiceLineValues[],
+  { tax_codes, currency }: SalesInvoiceFormOptions,
+) {
+  const rules = new Map(tax_codes.map((taxCode) => [taxCode.id, taxRuleOf(taxCode)]));
+  return documentTotals(
+    lines.map((line) =>
+      previewLine(line.quantity, line.unit_price, rules.get(line.tax_code_id) ?? null, currency),
+    ),
+  );
 }
 
 /**
@@ -281,6 +315,7 @@ export function salesInvoiceCopy(
       lines,
       // A copy deducts nothing until the User chooses what it deducts.
       deposits: [],
+      ppn_collected_by_customer: null,
     },
     changes,
     emptied,

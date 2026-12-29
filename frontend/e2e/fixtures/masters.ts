@@ -34,6 +34,7 @@ export const lists = (named: (index: number, name: string) => { code: string; na
         npwp: '0012345678901000',
         payment_term: term,
         withholds_pph23: false,
+        vat_collector: 'NONE',
       }),
     ),
   );

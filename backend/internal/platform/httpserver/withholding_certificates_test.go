@@ -142,7 +142,8 @@ func TestACustomerHandsOverOneBuktiPotongForSeveralCertificatesAndItsReceiptCanB
 	second := w.postedPlainInvoice(t, "2026-03-11", "5000000")
 	otherDraft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, map[string]any{
 		"customer_id": other.ID, "invoice_date": "2026-03-10", "due_date": "2026-04-09",
-		"lines": []map[string]any{invoiceLine(w.jasa, "1", "3000000", nil)},
+		"ppn_collected_by_customer": false,
+		"lines":                     []map[string]any{invoiceLine(w.jasa, "1", "3000000", nil)},
 	}))
 	otherInvoice := decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, otherDraft.ID, otherDraft.Version))
 	post := func(c customer, date, cash string, allocations ...map[string]any) customerPayment {
@@ -214,7 +215,8 @@ func (w world) postedInvoiceOf(t *testing.T, c customer, date, amount string) su
 	t.Helper()
 	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, w.srv.URL, w.admin, map[string]any{
 		"customer_id": c.ID, "invoice_date": date, "due_date": "2026-12-31",
-		"lines": []map[string]any{invoiceLine(w.jasa, "1", amount, nil)},
+		"ppn_collected_by_customer": false,
+		"lines":                     []map[string]any{invoiceLine(w.jasa, "1", amount, nil)},
 	}))
 	return decodeInto[submittedInvoice](t, salesInvoices.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
 }
