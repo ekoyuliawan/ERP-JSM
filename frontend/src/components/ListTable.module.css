@@ -12,6 +12,13 @@
   overflow: visible !important;
 }
 
+/* AntD's shadows for a sideways scroll stick a pixel out under the table, which gave a short list a
+   scroll bar of its own. */
+.scroller .table :global(.ant-table-container)::before,
+.scroller .table :global(.ant-table-container)::after {
+  bottom: 0;
+}
+
 .scroller .table thead th {
   height: var(--ant-list-head-height);
   padding-block: 0;
@@ -20,6 +27,46 @@
   font-weight: var(--ant-font-weight-medium);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* The mark of a sortable column stands by its name, not at the far edge. */
+.scroller .table thead :global(.ant-table-column-sorters) {
+  justify-content: flex-start;
+  gap: calc(var(--ant-margin-xxs) / 2);
+}
+
+.scroller .table thead :global(.ant-table-column-title) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.scroller
+  .table
+  thead
+  th:global(.ant-table-cell)[style*='text-align: right']
+  :global(.ant-table-column-sorters) {
+  justify-content: flex-end;
+}
+
+.scroller .table thead th:global(.ant-table-column-sort) {
+  color: var(--ant-color-text);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.sortMark {
+  flex: none;
+}
+
+.sortMark[data-sorting='ascend'],
+.sortMark[data-sorting='descend'] {
+  color: var(--ant-color-primary);
+}
+
+.scroller .table thead th:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
 }
 
 .scroller .table tbody tr {

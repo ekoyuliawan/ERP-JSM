@@ -128,6 +128,7 @@ function emptied(pathname: string, body: unknown) {
     ...Object.fromEntries(lists.map(([key]) => [key, []])),
     ...('total' in body ? { total: 0 } : {}),
     ...('totals' in body ? { totals: zeroed(body.totals) } : {}),
+    ...('summary' in body ? { summary: zeroed(body.summary) } : {}),
   };
 }
 

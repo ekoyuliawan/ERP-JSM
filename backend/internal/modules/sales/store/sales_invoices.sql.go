@@ -27,61 +27,6 @@ func (q *Queries) CopyRevenueAccountsToInvoiceLines(ctx context.Context, salesIn
 	return err
 }
 
-const countSalesInvoices = `-- name: CountSalesInvoices :one
-SELECT count(*)
-FROM sls_sales_invoices i
-WHERE i.kind = $1
-  AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
-  AND ($3::text IS NULL OR i.status = $3::text)
-  AND ($4::date IS NULL OR i.invoice_date >= $4::date)
-  AND ($5::date IS NULL OR i.invoice_date <= $5::date)
-  AND ($6::date IS NULL OR i.due_date >= $6::date)
-  AND ($7::date IS NULL OR i.due_date <= $7::date)
-  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
-  -- that still wait for theirs.
-  AND ($8::boolean IS NULL
-       OR ($8::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND i.tax_invoice_number IS NULL
-           AND i.status = 'POSTED' AND i.total_ppn > 0))
-  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
-  AND ($9::text IS NULL
-       OR (i.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM sls_invoice_reductions r
-           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
-`
-
-type CountSalesInvoicesParams struct {
-	Kind               string
-	CustomerID         *uuid.UUID
-	Status             *string
-	InvoiceDateFrom    *time.Time
-	InvoiceDateTo      *time.Time
-	DueDateFrom        *time.Time
-	DueDateTo          *time.Time
-	TaxInvoiceRecorded *bool
-	SettlementStatus   *string
-}
-
-func (q *Queries) CountSalesInvoices(ctx context.Context, arg CountSalesInvoicesParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countSalesInvoices,
-		arg.Kind,
-		arg.CustomerID,
-		arg.Status,
-		arg.InvoiceDateFrom,
-		arg.InvoiceDateTo,
-		arg.DueDateFrom,
-		arg.DueDateTo,
-		arg.TaxInvoiceRecorded,
-		arg.SettlementStatus,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedSalesInvoices = `-- name: CountSubmittedSalesInvoices :one
 SELECT count(*)
 FROM sls_sales_invoices
@@ -511,17 +456,10 @@ func (q *Queries) ListSalesInvoiceLines(ctx context.Context, salesInvoiceID uuid
 }
 
 const listSalesInvoices = `-- name: ListSalesInvoices :many
-SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name,
-       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number,
-       -- The same rule as tax_invoice_recorded = false below.
-       (i.tax_invoice_number IS NULL AND i.status = 'POSTED' AND i.total_ppn > 0)::boolean AS awaiting_tax_invoice,
-       -- The Settlement as sales.settlementOf works it out; read of a POSTED invoice only.
-       (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
-                            WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
-       EXISTS (SELECT 1 FROM sls_invoice_reductions r
-               WHERE r.invoice_id = i.id AND r.void_date IS NULL AND r.amount > 0) AS settled
-FROM sls_sales_invoices i
-JOIN sls_customers c ON c.id = i.customer_id
+SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
+       i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
+       i.outstanding, i.settled
+FROM sls_invoice_list i
 WHERE i.kind = $1
   AND ($2::uuid IS NULL OR i.customer_id = $2::uuid)
   AND ($3::text IS NULL OR i.status = $3::text)
@@ -529,22 +467,38 @@ WHERE i.kind = $1
   AND ($5::date IS NULL OR i.invoice_date <= $5::date)
   AND ($6::date IS NULL OR i.due_date >= $6::date)
   AND ($7::date IS NULL OR i.due_date <= $7::date)
-  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only POSTED invoices bearing PPN
-  -- that still wait for theirs.
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
   AND ($8::boolean IS NULL
        OR ($8::boolean AND i.tax_invoice_number IS NOT NULL)
-       OR (NOT $8::boolean AND i.tax_invoice_number IS NULL
-           AND i.status = 'POSTED' AND i.total_ppn > 0))
-  -- Pelunasan keeps POSTED invoices only; the CASE is finance.SettlementStatusOf.
+       OR (NOT $8::boolean AND i.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED invoices only.
   AND ($9::text IS NULL
-       OR (i.status = 'POSTED' AND $9::text = (
-           SELECT CASE WHEN i.net_total <= COALESCE(sum(r.amount), 0) THEN 'PAID'
-                       WHEN bool_or(r.amount > 0) THEN 'PARTIAL'
-                       ELSE 'UNPAID' END
-           FROM sls_invoice_reductions r
-           WHERE r.invoice_id = i.id AND r.void_date IS NULL)))
-ORDER BY i.invoice_date DESC, i.created_at DESC, i.id DESC
-LIMIT $11::integer OFFSET $10::bigint
+       OR (i.status = 'POSTED' AND i.settlement_status = $9::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($10::text IS NULL
+       OR i.search_text ILIKE $10::text
+       OR i.total = $11::numeric)
+  AND CASE $12::text
+          WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
+          WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $13::date
+          WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+          WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
+          ELSE true
+      END
+ORDER BY
+    CASE WHEN $14::text = 'code' THEN i.code END,
+    CASE WHEN $14::text = '-code' THEN i.code END DESC,
+    CASE WHEN $14::text = 'customer' THEN lower(i.customer_name) END,
+    CASE WHEN $14::text = '-customer' THEN lower(i.customer_name) END DESC,
+    CASE WHEN $14::text = 'date' THEN i.invoice_date END,
+    CASE WHEN $14::text = 'due_date' THEN i.due_date END,
+    CASE WHEN $14::text = '-due_date' THEN i.due_date END DESC,
+    CASE WHEN $14::text = 'total' THEN i.total END,
+    CASE WHEN $14::text = '-total' THEN i.total END DESC,
+    CASE WHEN $14::text = 'outstanding' AND i.status = 'POSTED' THEN i.outstanding END ASC NULLS LAST,
+    CASE WHEN $14::text = '-outstanding' AND i.status = 'POSTED' THEN i.outstanding END DESC NULLS LAST,
+    i.invoice_date DESC, i.created_at DESC, i.id DESC
+LIMIT $16::integer OFFSET $15::bigint
 `
 
 type ListSalesInvoicesParams struct {
@@ -557,6 +511,11 @@ type ListSalesInvoicesParams struct {
 	DueDateTo          *time.Time
 	TaxInvoiceRecorded *bool
 	SettlementStatus   *string
+	SearchPattern      *string
+	SearchAmount       decimal.NullDecimal
+	Queue              string
+	Today              time.Time
+	Sort               string
 	PageOffset         int64
 	PageSize           int32
 }
@@ -579,6 +538,9 @@ type ListSalesInvoicesRow struct {
 	Settled            bool
 }
 
+// The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
+// Each way of sorting is a pair of keys of which the others are all null; equal ones keep the default
+// order, newest first. What has no Sisa stands last either way.
 func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesParams) ([]ListSalesInvoicesRow, error) {
 	rows, err := q.db.Query(ctx, listSalesInvoices,
 		arg.Kind,
@@ -590,6 +552,11 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 		arg.DueDateTo,
 		arg.TaxInvoiceRecorded,
 		arg.SettlementStatus,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Today,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -847,6 +814,105 @@ func (q *Queries) SubmitSalesInvoice(ctx context.Context, arg SubmitSalesInvoice
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeSalesInvoices = `-- name: SummarizeSalesInvoices :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0) AS open_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $1::date)
+           AS overdue_count,
+       count(*) FILTER (WHERE i.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE i.awaiting_tax_invoice) AS no_tax_invoice_count,
+       count(*) FILTER (WHERE i.status = 'POSTED' AND q.shown) AS posted_count,
+       COALESCE(sum(i.total) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_total,
+       COALESCE(sum(i.outstanding) FILTER (WHERE i.status = 'POSTED' AND q.shown), 0)::numeric AS posted_outstanding
+FROM sls_invoice_list i
+CROSS JOIN LATERAL (
+    SELECT (CASE $2::text
+                WHEN 'OPEN' THEN i.status = 'POSTED' AND i.outstanding > 0
+                WHEN 'OVERDUE' THEN i.status = 'POSTED' AND i.outstanding > 0 AND i.due_date < $1::date
+                WHEN 'SUBMITTED' THEN i.status = 'SUBMITTED'
+                WHEN 'NO_TAX_INVOICE' THEN i.awaiting_tax_invoice
+                ELSE true
+            END)::boolean AS shown
+) q
+WHERE i.kind = $3
+  AND ($4::uuid IS NULL OR i.customer_id = $4::uuid)
+  AND ($5::text IS NULL OR i.status = $5::text)
+  AND ($6::date IS NULL OR i.invoice_date >= $6::date)
+  AND ($7::date IS NULL OR i.invoice_date <= $7::date)
+  AND ($8::date IS NULL OR i.due_date >= $8::date)
+  AND ($9::date IS NULL OR i.due_date <= $9::date)
+  -- Faktur Pajak: true keeps invoices with one recorded; false keeps only those that still wait for theirs.
+  AND ($10::boolean IS NULL
+       OR ($10::boolean AND i.tax_invoice_number IS NOT NULL)
+       OR (NOT $10::boolean AND i.awaiting_tax_invoice))
+  -- Pelunasan keeps POSTED invoices only.
+  AND ($11::text IS NULL
+       OR (i.status = 'POSTED' AND i.settlement_status = $11::text))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($12::text IS NULL
+       OR i.search_text ILIKE $12::text
+       OR i.total = $13::numeric)
+`
+
+type SummarizeSalesInvoicesParams struct {
+	Today              time.Time
+	Queue              string
+	Kind               string
+	CustomerID         *uuid.UUID
+	Status             *string
+	InvoiceDateFrom    *time.Time
+	InvoiceDateTo      *time.Time
+	DueDateFrom        *time.Time
+	DueDateTo          *time.Time
+	TaxInvoiceRecorded *bool
+	SettlementStatus   *string
+	SearchPattern      *string
+	SearchAmount       decimal.NullDecimal
+}
+
+type SummarizeSalesInvoicesRow struct {
+	AllCount          int64
+	OpenCount         int64
+	OverdueCount      int64
+	SubmittedCount    int64
+	NoTaxInvoiceCount int64
+	PostedCount       int64
+	PostedTotal       decimal.Decimal
+	PostedOutstanding decimal.Decimal
+}
+
+// The documents in each queue of the list, and the posted ones of the queue shown added up, on every
+// page. The filters are those of ListSalesInvoices: change both.
+func (q *Queries) SummarizeSalesInvoices(ctx context.Context, arg SummarizeSalesInvoicesParams) (SummarizeSalesInvoicesRow, error) {
+	row := q.db.QueryRow(ctx, summarizeSalesInvoices,
+		arg.Today,
+		arg.Queue,
+		arg.Kind,
+		arg.CustomerID,
+		arg.Status,
+		arg.InvoiceDateFrom,
+		arg.InvoiceDateTo,
+		arg.DueDateFrom,
+		arg.DueDateTo,
+		arg.TaxInvoiceRecorded,
+		arg.SettlementStatus,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeSalesInvoicesRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.OpenCount,
+		&i.OverdueCount,
+		&i.SubmittedCount,
+		&i.NoTaxInvoiceCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+		&i.PostedOutstanding,
+	)
+	return i, err
 }
 
 const updateSalesInvoice = `-- name: UpdateSalesInvoice :execrows

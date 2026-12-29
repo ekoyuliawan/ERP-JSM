@@ -8,7 +8,7 @@ import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
 import { deferred } from '../test/deferred';
-import { idr, sinar } from '../test/fixtures';
+import { idr, sinar, noListSummary } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
 import { http, server } from '../test/server';
@@ -37,7 +37,7 @@ const filterOptions = http.get('/api/v1/sales-invoices/filter-options', ({ respo
 function heldList(items: (typeof invoice)[], answer: Promise<void>) {
   return http.get('/api/v1/sales-invoices', async ({ response }) => {
     await answer;
-    return response(200).json({ items, total: items.length });
+    return response(200).json({ items, total: items.length, summary: noListSummary });
   });
 }
 

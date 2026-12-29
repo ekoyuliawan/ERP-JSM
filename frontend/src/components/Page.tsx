@@ -8,6 +8,8 @@ import pageHead from './PageHead.module.css';
 
 interface PageProps {
   title: string;
+  /** What searches the page's content, which stands beside the title. */
+  search?: ReactNode;
   /** The page's buttons, which turn to a second line where they do not fit beside the title. */
   actions?: ReactNode;
   /**
@@ -30,7 +32,16 @@ interface PageProps {
  * wide as the page (`data-sheet`, which AppShell paints). The title stays whatever the content shows: a list loading or failed (ListContent), a failed load
  * (LoadFailed), or nothing to show (NoData).
  */
-export function Page({ title, actions, paper = true, fill = false, band, children }: PageProps) {
+export function Page({
+  title,
+  search,
+  actions,
+  paper = true,
+  fill = false,
+  band,
+  children,
+}: PageProps) {
+  const heading = <h1 className={styles.title}>{title}</h1>;
   return (
     <>
       <Flex
@@ -40,7 +51,14 @@ export function Page({ title, actions, paper = true, fill = false, band, childre
         gap="middle"
         rootClassName={`${pageHead.head ?? ''} ${styles.head ?? ''}`}
       >
-        <h1 className={styles.title}>{title}</h1>
+        {search === undefined ? (
+          heading
+        ) : (
+          <Flex wrap align="center" gap="large" className={styles.searched ?? ''}>
+            {heading}
+            {search}
+          </Flex>
+        )}
         {actions !== undefined && (
           <Flex wrap align="center" gap="small" className={styles.actions ?? ''}>
             {actions}

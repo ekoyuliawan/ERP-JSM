@@ -12,7 +12,16 @@ import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { handoverId, handoverSummary } from '../test/invoiceHandover';
-import { bpo, jasa, otherRevenue, ppn12, receivables, reimb, revenue } from '../test/fixtures';
+import {
+  bpo,
+  jasa,
+  otherRevenue,
+  ppn12,
+  receivables,
+  reimb,
+  revenue,
+  noListSummary,
+} from '../test/fixtures';
 import { pagesWithoutData } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -168,7 +177,7 @@ describe('Detail Faktur Penjualan', () => {
         return response(204).empty();
       }),
       http.get('/api/v1/sales-invoices', ({ response }) =>
-        response(200).json({ items: [], total: 0 }),
+        response(200).json({ items: [], total: 0, summary: noListSummary }),
       ),
       http.get('/api/v1/sales-invoices/filter-options', ({ response }) =>
         response(200).json({ customers: [] }),

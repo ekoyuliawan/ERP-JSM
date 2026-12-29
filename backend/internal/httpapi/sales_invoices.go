@@ -264,6 +264,13 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 		DueDateTo:          dateOf(params.DueDateTo),
 		TaxInvoiceRecorded: params.TaxInvoiceRecorded,
 		SettlementStatus:   settlementStatusOf(params.SettlementStatus),
+		Queue:              documentQueueOf(params.Queue),
+	}
+	if params.Search != nil {
+		filter.Search = *params.Search
+	}
+	if params.Sort != nil {
+		filter.Sort = *params.Sort
 	}
 	page, err := docs.List(ctx, filter, window)
 	if err != nil {
@@ -286,9 +293,10 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 			AwaitingTaxInvoice: i.AwaitingTaxInvoice,
 			Outstanding:        outstanding,
 			SettlementStatus:   settlementStatus,
+			DaysOverdue:        i.DaysOverdue,
 		})
 	}
-	return gen.SalesInvoicePage{Items: items, Total: int(page.Total)}, nil
+	return gen.SalesInvoicePage{Items: items, Total: int(page.Total), Summary: toListSummary(page.Summary)}, nil
 }
 
 func (s *Server) GetSalesInvoiceFilterOptions(ctx context.Context, _ gen.GetSalesInvoiceFilterOptionsRequestObject) (gen.GetSalesInvoiceFilterOptionsResponseObject, error) {

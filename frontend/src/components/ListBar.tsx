@@ -16,10 +16,19 @@ import { PanelButton } from './PanelButton';
 
 const text = messages.documentList;
 
+/** One kind of work, with how many documents wait in it where the list counts them. */
+export interface ListQueueOption {
+  value: string;
+  label: string;
+  count?: number | undefined;
+  /** Its count is one to act on, such as the overdue. */
+  alert?: boolean;
+}
+
 /** The kinds of work waiting in a list, one of which it shows. */
 export interface ListQueue {
   value: string;
-  options: { value: string; label: string }[];
+  options: ListQueueOption[];
   onChange: (value: string) => void;
 }
 
@@ -28,6 +37,8 @@ interface ListBarProps {
   /** Stands where the queues do in a list that has none. */
   lead?: ReactNode;
   range: ListRange;
+  /** The range does not narrow the list now, which the button says. */
+  rangeIgnored?: boolean;
   /** The isian of Saring, and the id of its button. */
   filters: ReactNode;
   filterButtonId: string;
@@ -40,12 +51,15 @@ export function ListBar({
   queue,
   lead,
   range,
+  rangeIgnored = false,
   filters,
   filterButtonId,
   columns,
   view,
 }: ListBarProps) {
-  const dates = formatDateRange(range.from.value, range.to.value);
+  const dates = rangeIgnored
+    ? formatDateRange('', '')
+    : formatDateRange(range.from.value, range.to.value);
   return (
     <ConfigProvider theme={listBarTheme}>
       <div className={styles.bar}>
@@ -58,9 +72,19 @@ export function ListBar({
               queue.onChange(String(target.value));
             }}
           >
-            {queue.options.map(({ value, label }) => (
+            {queue.options.map(({ value, label, count, alert = false }) => (
               <Radio.Button key={value} value={value}>
                 {label}
+                {count !== undefined && (
+                  <>
+                    {' '}
+                    <span
+                      className={`${styles.count ?? ''} ${alert && count > 0 ? (styles.alert ?? '') : ''}`}
+                    >
+                      {text.count(count)}
+                    </span>
+                  </>
+                )}
               </Radio.Button>
             ))}
           </Radio.Group>

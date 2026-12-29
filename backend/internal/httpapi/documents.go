@@ -98,3 +98,19 @@ func documentStatusOf(status *gen.DocumentStatus) *finance.DocumentStatus {
 	s := finance.DocumentStatus(*status)
 	return &s
 }
+
+func documentQueueOf(queue *gen.DocumentQueue) *finance.DocumentQueue {
+	if queue == nil {
+		return nil
+	}
+	q := finance.DocumentQueue(*queue)
+	return &q
+}
+
+func toListSummary(s finance.ListSummary) gen.DocumentListSummary {
+	var summary gen.DocumentListSummary
+	summary.Queues.All, summary.Queues.Open, summary.Queues.Overdue = int(s.All), int(s.Open), int(s.Overdue)
+	summary.Queues.Submitted, summary.Queues.NoTaxInvoice = int(s.Submitted), int(s.NoTaxInvoice)
+	summary.Posted.Count, summary.Posted.Total, summary.Posted.Outstanding = int(s.Posted), s.Total, s.Outstanding
+	return summary
+}
