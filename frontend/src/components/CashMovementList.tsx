@@ -20,6 +20,8 @@ export interface CashMovementListText
     ListText,
     Pick<CashMovementDetailText, 'cashAccountLabel' | 'dateLabel' | 'netTotalLabel'> {
   allCashAccounts: string;
+  /** One of its documents, said after a count. */
+  noun: string;
   /** Says how many posted documents the sum at the foot is of. */
   posted: (count: number) => string;
   dateFromLabel: string;

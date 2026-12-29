@@ -16,8 +16,13 @@ const route = getRouteApi('/print/sales/invoices/$salesInvoiceId');
 
 export function SalesInvoicePrintPage() {
   const { salesInvoiceId } = route.useParams();
+  return <SalesInvoicePrint id={salesInvoiceId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function SalesInvoicePrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={salesInvoices} id={salesInvoiceId} text={text}>
+    <PrintedSourceDocument document={salesInvoices} id={id} text={text}>
       {(invoice, company) => <PrintedInvoice invoice={invoice} company={company} />}
     </PrintedSourceDocument>
   );

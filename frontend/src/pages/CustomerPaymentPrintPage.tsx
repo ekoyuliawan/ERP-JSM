@@ -126,8 +126,13 @@ function Proof({ payment, company }: { payment: CustomerPayment; company: Me['co
 
 export function CustomerPaymentPrintPage() {
   const { customerPaymentId } = route.useParams();
+  return <CustomerPaymentPrint id={customerPaymentId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function CustomerPaymentPrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={customerPayments} id={customerPaymentId} text={text}>
+    <PrintedSourceDocument document={customerPayments} id={id} text={text}>
       {(payment, company) => <Proof payment={payment} company={company} />}
     </PrintedSourceDocument>
   );

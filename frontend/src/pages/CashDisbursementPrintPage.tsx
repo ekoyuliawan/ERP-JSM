@@ -16,8 +16,13 @@ const payee = {
 
 export function CashDisbursementPrintPage() {
   const { cashDisbursementId } = route.useParams();
+  return <CashDisbursementPrint id={cashDisbursementId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function CashDisbursementPrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={cashDisbursements} id={cashDisbursementId} text={text}>
+    <PrintedSourceDocument document={cashDisbursements} id={id} text={text}>
       {(disbursement, company) => (
         <PrintedCashMovementVoucher
           movement={disbursement}

@@ -374,7 +374,9 @@ func listSalesInvoices(t *testing.T, baseURL string, cookie *http.Cookie, query 
 	if res.status != http.StatusOK {
 		t.Fatalf("list sales invoices%s: status %d, want 200; body %s", query, res.status, res.body)
 	}
-	return decodeInto[salesInvoicePage](t, res)
+	page := decodeInto[salesInvoicePage](t, res)
+	wantExport(t, baseURL, cookie, "/api/v1/sales-invoices", query, codesOf(page), page.Summary)
+	return page
 }
 
 // invoiceDates renders a page as "2026-03-20/SINAR 2026-03-15/BUDI ..." so it compares at once.

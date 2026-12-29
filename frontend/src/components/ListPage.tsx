@@ -6,7 +6,7 @@ import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import { Alert, Button, Space, Typography } from 'antd';
 import { type ReactNode, useId, useMemo } from 'react';
 
-import { useCellPaddingInline, useListWidths } from '../hooks/useContentTheme';
+import { useListCellPadding, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
 import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
@@ -24,7 +24,7 @@ import { ListFoot } from './ListFoot';
 import styles from './ListPage.module.css';
 import type { ListRange } from './ListRange';
 import { ListSearch, type ListSearchControl } from './ListSearch';
-import { type ListSort, ListTable } from './ListTable';
+import { type ListSelection, type ListSort, ListTable } from './ListTable';
 import { LoadedContent } from './LoadedContent';
 import { Page } from './Page';
 import { ResultAnnouncement } from './ResultAnnouncement';
@@ -83,6 +83,17 @@ interface ListPageProps<Row extends { id: string }> {
   sort?: ListSort | undefined;
   /** What the list adds up over every page: the columns summed, by key, and how many they are. */
   sums?: ListSums | undefined;
+  /** What can be done to the list as a whole, before the way to make a new one. */
+  actions?: ReactNode;
+  /** What an action on the list answers, under its title. */
+  answers?: ReactNode;
+  /** Of a list whose rows can be chosen. */
+  selection?:
+    | (ListSelection<Row> & {
+        /** Stands in place of the queues while rows are chosen. */
+        bar: ReactNode;
+      })
+    | undefined;
 }
 
 export interface ListSums {
@@ -129,15 +140,19 @@ export function ListPage<Row extends { id: string }>({
   search,
   sort,
   sums,
+  actions,
+  answers,
+  selection,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
   const searchId = useId();
   const widths = useListWidths();
-  const cellPadding = useCellPaddingInline();
+  const cellPadding = useListCellPadding();
   const [rowsBox, scrollbar] = useScrollbarRoom();
   const view = useListView(
     list,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
+    selection === undefined ? 0 : widths.check,
   );
   const shownKeys = columns.flatMap(({ key }) => (view.shows(key) ? [key] : [])).join(' ');
   // The same array until a column comes or goes, so the table is not drawn again for nothing.
@@ -149,6 +164,7 @@ export function ListPage<Row extends { id: string }>({
   // A button that clears the search leaves the page with the focus, which goes to the search.
   const keepFocusInSearch = useKeepFocusInPage(searchId);
   const total = valid ? (query.data?.total ?? 0) : 0;
+  const choosing = selection !== undefined && selection.keys.length > 0;
   const word = search?.word.trim() ?? '';
   const empty = word !== '' ? text.noMatch(word) : filtered ? own.emptyFiltered : own.empty;
 
@@ -158,11 +174,14 @@ export function ListPage<Row extends { id: string }>({
       title={own.title}
       search={search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />}
       actions={
-        create !== undefined && (
-          <ButtonLink primary icon={<PlusIcon aria-hidden />} {...create}>
-            {own.create}
-          </ButtonLink>
-        )
+        <>
+          {actions}
+          {create !== undefined && (
+            <ButtonLink primary icon={<PlusIcon aria-hidden />} {...create}>
+              {own.create}
+            </ButtonLink>
+          )}
+        </>
       }
     >
       {notice !== undefined && (
@@ -170,16 +189,23 @@ export function ListPage<Row extends { id: string }>({
           <SuccessMessage message={notice} />
         </div>
       )}
-      <ListBar
-        queue={queue}
-        lead={lead}
-        range={range}
-        rangeIgnored={word !== ''}
-        filters={filters}
-        filterButtonId={filterButtonId}
-        columns={columns}
-        view={view}
-      />
+      {answers}
+      {/* Both in one place, so choosing a row does not move the rows under the pointer. */}
+      <div className={styles.bars}>
+        <div {...(choosing && { style: { visibility: 'hidden' } })}>
+          <ListBar
+            queue={queue}
+            lead={lead}
+            range={range}
+            rangeIgnored={word !== ''}
+            filters={filters}
+            filterButtonId={filterButtonId}
+            columns={columns}
+            view={view}
+          />
+        </div>
+        {choosing && selection.bar}
+      </div>
       <FilterChips filters={activeFilters} focusTo={filterButtonId} onClear={onClear} />
       {word !== '' && search?.datesIgnored === true && (
         <Typography.Text type="secondary" className={styles.notice ?? ''}>
@@ -291,6 +317,7 @@ export function ListPage<Row extends { id: string }>({
                 muted={muted}
                 sort={sort}
                 boxRef={rowsBox}
+                selection={selection}
               />
               {total > 0 && (
                 <ListFoot
@@ -299,6 +326,7 @@ export function ListPage<Row extends { id: string }>({
                   total={total}
                   totalText={own.total}
                   onPage={onPage}
+                  checkWidth={selection === undefined ? undefined : widths.check}
                   totals={
                     sums === undefined
                       ? undefined

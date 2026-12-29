@@ -5,11 +5,12 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { ConfigProvider, Skeleton, Table, type TableColumnsType, type TableColumnType } from 'antd';
 import { type MouseEvent, type ReactNode, type Ref, useCallback, useMemo } from 'react';
 
-import { useCompactRowsTheme, useListWidths } from '../hooks/useContentTheme';
+import { useListThemes, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { usePopupAtPointerDown } from '../hooks/usePopupAtPointerDown';
 import { RowStopContext, useRowStop, useRowStops } from '../hooks/useRowStops';
 import type { RowHeight } from '../lib/listView';
+import { messages } from '../lib/messages';
 import { workScrollerId } from '../lib/pageScroller';
 import type { Destination } from '../lib/sourceDocuments';
 import styles from './ListTable.module.css';
@@ -37,6 +38,17 @@ interface ListTableProps<Row extends { id: string }> {
   sort?: ListSort | undefined;
   /** The ref of the box the rows scroll in. */
   boxRef?: Ref<HTMLDivElement>;
+  /** Of a list whose rows can be chosen. */
+  selection?: ListSelection<Row> | undefined;
+}
+
+export interface ListSelection<Row> {
+  keys: readonly string[];
+  onChange: (keys: string[]) => void;
+  /** The Kode of a row, which names its checkbox. */
+  rowCode: (row: Row) => string;
+  /** The id of the head's checkbox, where the focus goes when the choice is taken back. */
+  allId: string;
 }
 
 export interface ListSort {
@@ -140,7 +152,8 @@ function opensRow(event: RowClick): boolean {
     // React hands a click in a dialog or popup to the row that opened it.
     event.target instanceof Element &&
     event.currentTarget.contains(event.target) &&
-    event.target.closest('a, button, input, label') === null &&
+    // The cell of a row's checkbox chooses the row, however near the miss.
+    event.target.closest('a, button, input, label, .ant-table-selection-column') === null &&
     (window.getSelection()?.isCollapsed ?? true)
   );
 }
@@ -161,16 +174,27 @@ export function ListTable<Row extends { id: string }>({
   muted,
   sort,
   boxRef,
+  selection,
 }: ListTableProps<Row>) {
   const widths = useListWidths();
-  const compact = useCompactRowsTheme();
+  const themes = useListThemes();
   const navigate = useNavigate();
   const popupWasOpen = usePopupAtPointerDown();
   const opens = useCallback(
     (row: Row) => (detail ?? open) !== undefined && openable?.(row) !== false,
     [detail, open, openable],
   );
-  const { stop, ...stops } = useRowStops((rows ?? []).filter(opens).map(({ id }) => id));
+  const { stop, ...stops } = useRowStops(
+    (rows ?? []).filter(opens).map(({ id }) => id),
+    selection &&
+      ((id) => {
+        selection.onChange(
+          selection.keys.includes(id)
+            ? selection.keys.filter((key) => key !== id)
+            : [...selection.keys, id],
+        );
+      }),
+  );
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {
@@ -197,8 +221,31 @@ export function ListTable<Row extends { id: string }>({
         rowKey="id"
         columns={shown}
         tableLayout="fixed"
-        scroll={{ x: columns.reduce((sum, { width }) => sum + widths[width], 0) }}
-        className={styles.table ?? ''}
+        scroll={{
+          x: columns.reduce(
+            (sum, { width }) => sum + widths[width],
+            selection === undefined ? 0 : widths.check,
+          ),
+        }}
+        {...(selection !== undefined && {
+          rowSelection: {
+            selectedRowKeys: [...selection.keys],
+            onChange: (keys) => {
+              selection.onChange(keys.map(String));
+            },
+            columnWidth: widths.check,
+            // No stop of the Tab key of their own: Spasi on the row does it.
+            getCheckboxProps: (row) => ({
+              'aria-label': messages.documentList.select(selection.rowCode(row)),
+              tabIndex: -1,
+            }),
+            getTitleCheckboxProps: () => ({
+              id: selection.allId,
+              'aria-label': messages.documentList.selectPage,
+            }),
+          },
+        })}
+        className={`${styles.table ?? ''} ${selection === undefined ? '' : (styles.selectable ?? '')}`}
         rowClassName={(row) =>
           [muted(row) ? mutedRowClass : '', opens(row) ? '' : (styles.still ?? '')]
             .filter(Boolean)
@@ -242,6 +289,7 @@ export function ListTable<Row extends { id: string }>({
     opens,
     popupWasOpen,
     rows,
+    selection,
     sort,
     widths,
   ]);
@@ -249,7 +297,7 @@ export function ListTable<Row extends { id: string }>({
   return (
     // With no row to open, nothing inside carries the focus, so the box itself can be scrolled.
     <WorkScroller boxRef={boxRef} {...stops} {...(stop === undefined && { scrollLabel: label })}>
-      <ConfigProvider theme={rowHeight === 'compact' ? compact : {}}>
+      <ConfigProvider theme={themes[rowHeight]}>
         <RowStopContext value={stop}>{table}</RowStopContext>
       </ConfigProvider>
     </WorkScroller>

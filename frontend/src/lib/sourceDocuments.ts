@@ -454,6 +454,23 @@ export function isPrintable(document: { status: DocumentStatus }): boolean {
   return document.status === 'POSTED' || document.status === 'VOIDED';
 }
 
+/** The Source Documents with a print of their own, which several of can be printed at once. */
+export const printedTypes = [
+  'SALES_INVOICE',
+  'CUSTOMER_DEPOSIT',
+  'CUSTOMER_PAYMENT',
+  'CREDIT_NOTE',
+  'VENDOR_PAYMENT',
+  'CASH_DISBURSEMENT',
+  'CASH_RECEIPT',
+] as const satisfies readonly SourceDocumentType[];
+
+export type PrintedType = (typeof printedTypes)[number];
+
+export function isPrintedType(type: SourceDocumentType): type is PrintedType {
+  return printedTypes.some((printed) => printed === type);
+}
+
 /** One Permission of a document, e.g. its read Permission, which its pages require. */
 export function documentPermission(
   document: SourceDocumentAdapter<unknown>,

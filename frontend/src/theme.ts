@@ -234,7 +234,7 @@ const marks = {
   colorMeterLate: redBar,
 };
 
-/** What a cell of a table keeps at its sides, which the sums under a list keep too. */
+/** What a cell of a table keeps at its sides. */
 export function cellPaddingInlineAt({ below1240 }: WindowSize): number {
   return below1240 ? 8 : 10;
 }
@@ -416,22 +416,25 @@ export function lineGridThemeAt(size: WindowSize): ThemeConfig {
  * How wide each kind of column of a list is. An amount's holds 13 digits and the sen; `name` is the
  * least a name keeps, which takes what the others leave.
  */
-export function listWidthsAt({ below1240 }: WindowSize) {
+export function listWidthsAt({ below1366 }: WindowSize) {
   return {
+    // The checkbox of a row with the page's own room before it: the page's padding and a large
+    // margin, which ListTable.module.css names to keep the Kode beside it.
+    check: 40,
     code: 148,
     // Of a number that names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011.
     longCode: 188,
-    name: below1240 ? 156 : 160,
+    name: below1366 ? 156 : 160,
     // Under a heading as long as "Tanggal faktur", and as "Tanggal pengembalian".
-    date: below1240 ? 108 : 112,
-    longDate: below1240 ? 156 : 160,
+    date: below1366 ? 108 : 112,
+    longDate: below1366 ? 156 : 160,
     // A long heading that sorts, such as "Tanggal pembayaran" in bold beside its mark.
-    sortedLongDate: below1240 ? 164 : 168,
-    status: below1240 ? 116 : 122,
+    sortedLongDate: below1366 ? 164 : 168,
+    status: below1366 ? 116 : 122,
     // With "Lunas sebagian" among them.
-    settlement: below1240 ? 138 : 144,
-    taxInvoice: below1240 ? 150 : 156,
-    reference: below1240 ? 140 : 150,
+    settlement: below1366 ? 138 : 144,
+    taxInvoice: below1366 ? 150 : 156,
+    reference: below1366 ? 140 : 150,
     count: 130,
     // A date with its time, as "20 April 2026 pukul 01.30", and a date under a heading as long as
     // "Tanggal rekening koran".
@@ -442,7 +445,7 @@ export function listWidthsAt({ below1240 }: WindowSize) {
     actions: 152,
     // Days past due, such as "120 hari".
     days: 96,
-    amount: below1240 ? 164 : 172,
+    amount: below1366 ? 164 : 172,
   } as const;
 }
 
@@ -454,9 +457,23 @@ export const besideList = shape.railWidth + 17;
 /** The bar of a list, whose controls are lower than a form's. */
 export const listBarTheme: ThemeConfig = { token: { controlHeight: 32 } };
 
-/** The rows of a list set closer, which the User chose: 30px, or 26px in a short window. */
-export function compactRowsThemeAt({ short }: WindowSize): ThemeConfig {
-  return { components: { Table: { cellPaddingBlock: short ? 2.5 : 4.5 } } };
+/**
+ * What a list keeps at the sides of a cell, which the sums under it keep too: less below 1366px,
+ * where its columns are narrower as well, for they stand beside a column of checkboxes.
+ */
+export function listCellPaddingAt({ below1366 }: WindowSize): number {
+  return below1366 ? 8 : 10;
+}
+
+/** The table of a list, and its rows set closer, which the User chose: 30px, or 26px when short. */
+export function listThemesAt(size: WindowSize): Record<'medium' | 'compact', ThemeConfig> {
+  const cellPaddingInline = listCellPaddingAt(size);
+  return {
+    medium: { components: { Table: { cellPaddingInline } } },
+    compact: {
+      components: { Table: { cellPaddingInline, cellPaddingBlock: size.short ? 2.5 : 4.5 } },
+    },
+  };
 }
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */

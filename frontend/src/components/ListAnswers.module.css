@@ -1,0 +1,39 @@
+.answer {
+  flex: none;
+  margin: var(--ant-margin-xs) var(--ant-page-padding);
+}
+
+/* Over the list, low and to the side, so no row moves while the User works on and the file is made. */
+.waiting {
+  position: fixed;
+  z-index: var(--ant-z-index-popup-base);
+  inset-block-end: calc(var(--ant-control-height-lg) + var(--ant-margin-xl));
+  inset-inline-end: var(--ant-page-padding);
+  max-width: calc(100% - var(--ant-page-padding) * 2);
+  pointer-events: none;
+}
+
+.waiting > * {
+  box-shadow: var(--ant-box-shadow-secondary);
+}
+
+/* Takes what its Alert takes; a long list of refusals scrolls instead of pushing the rows out. */
+.result {
+  flex: none;
+  max-height: 30vh;
+  overflow-y: auto;
+}
+
+.failures {
+  margin: 0;
+  padding-inline-start: var(--ant-padding-lg);
+  overflow-wrap: anywhere;
+}
+
+@media print {
+  .answer,
+  .waiting,
+  .result {
+    display: none;
+  }
+}

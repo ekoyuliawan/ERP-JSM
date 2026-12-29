@@ -70,10 +70,7 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CreditNotes(ctx, sales.CreditNoteFilter{
-		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.sales.CreditNotes(ctx, creditNoteFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -215,5 +212,13 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
 		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Pph23Correction: d.PPh23Correction, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+	}
+}
+
+// creditNoteFilter is what the list and its export keep.
+func creditNoteFilter(p gen.ListCreditNotesParams) sales.CreditNoteFilter {
+	return sales.CreditNoteFilter{
+		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

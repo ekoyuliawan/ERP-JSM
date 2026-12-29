@@ -10,6 +10,7 @@ import {
 
 import { AppShell } from './components/AppShell';
 import { PrintSurface } from './components/PrintSurface';
+import { printBatchSearchSchema } from './lib/printBatch';
 import { accountSearchDefaults, accountSearchSchema } from './lib/accountSearch';
 import {
   statusSearchDefaults,
@@ -182,6 +183,7 @@ import { CustomerPaymentPage } from './pages/CustomerPaymentPage';
 import { EditCustomerPaymentPage, NewCustomerPaymentPage } from './pages/CustomerPaymentFormPage';
 import { CustomerPaymentPrintPage } from './pages/CustomerPaymentPrintPage';
 import { CreditNotePrintPage } from './pages/CreditNotePrintPage';
+import { DocumentBatchPrintPage } from './pages/DocumentBatchPrintPage';
 import {
   CustomerDepositReceiptPage,
   CustomerPaymentReceiptPage,
@@ -1000,6 +1002,13 @@ const cashReceiptPrintRoute = createRoute({
   component: CashReceiptPrintPage,
 });
 
+const documentBatchPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/documents',
+  validateSearch: printBatchSearchSchema,
+  component: DocumentBatchPrintPage,
+});
+
 const bankReconciliationPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/cash-bank/reconciliations/$bankReconciliationId',
@@ -1029,6 +1038,7 @@ const routeTree = rootRoute.addChildren([
     cashDisbursementPrintRoute,
     cashReceiptPrintRoute,
     bankReconciliationPrintRoute,
+    documentBatchPrintRoute,
   ]),
   shellRoute.addChildren([
     indexRoute,

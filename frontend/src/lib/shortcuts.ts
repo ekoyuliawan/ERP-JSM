@@ -143,6 +143,15 @@ export const listShortcuts: { list: ShortcutList; hints: readonly KeyHint[] } = 
   ],
 };
 
+/** The same for a list whose rows can be chosen. */
+export const selectingListShortcuts: typeof listShortcuts = {
+  list: {
+    ...listShortcuts.list,
+    shortcuts: [...listShortcuts.list.shortcuts, { keys: ['Spasi'], does: text.rows.select }],
+  },
+  hints: [...listShortcuts.hints, { keys: 'Spasi', does: text.rows.selectHint }],
+};
+
 /** The key that moves to the search of a list that has one (#528). */
 export const searchListShortcuts: ShortcutList = {
   title: text.listSearch.title,

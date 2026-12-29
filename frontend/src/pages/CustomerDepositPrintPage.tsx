@@ -15,8 +15,13 @@ const route = getRouteApi('/print/sales/deposits/$customerDepositId');
 
 export function CustomerDepositPrintPage() {
   const { customerDepositId } = route.useParams();
+  return <CustomerDepositPrint id={customerDepositId} />;
+}
+
+/** The print of one document, on its own or among several. */
+export function CustomerDepositPrint({ id }: { id: string }) {
   return (
-    <PrintedSourceDocument document={customerDeposits} id={customerDepositId} text={text}>
+    <PrintedSourceDocument document={customerDeposits} id={id} text={text}>
       {(deposit, company) => <PrintedDeposit deposit={deposit} company={company} />}
     </PrintedSourceDocument>
   );

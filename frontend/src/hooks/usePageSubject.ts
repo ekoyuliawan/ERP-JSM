@@ -9,6 +9,10 @@ import { PageSubjectContext } from '../lib/pageSubject';
 export function usePageSubject(subject: string | undefined): void {
   const setSubject = useContext(PageSubjectContext);
   useEffect(() => {
+    // Or one with nothing to name would take away what another has named, on a page of several.
+    if (subject === undefined) {
+      return;
+    }
     setSubject(subject);
     return () => {
       setSubject(undefined);

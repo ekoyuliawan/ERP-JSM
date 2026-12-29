@@ -70,11 +70,7 @@ func (s *Server) ListCustomerRefunds(ctx context.Context, request gen.ListCustom
 		return nil, err
 	}
 	params := request.Params
-	page, err := s.sales.CustomerRefunds(ctx, sales.CustomerRefundFilter{
-		Status: documentStatusOf(params.Status), CustomerID: params.CustomerId, CashAccountID: params.CashAccountId,
-		DateFrom: dateOf(params.DateFrom), DateTo: dateOf(params.DateTo),
-		Search: textOf(params.Search), Queue: documentQueueOf(params.Queue), Sort: textOf(params.Sort),
-	}, window)
+	page, err := s.sales.CustomerRefunds(ctx, customerRefundFilter(params), window)
 	if err != nil {
 		return nil, err
 	}
@@ -164,5 +160,14 @@ func toCustomerRefund(d sales.CustomerRefund) gen.CustomerRefund {
 		Amount: d.Amount, Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
 		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, CreditSources: sources,
 		Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+	}
+}
+
+// customerRefundFilter is what the list and its export keep.
+func customerRefundFilter(p gen.ListCustomerRefundsParams) sales.CustomerRefundFilter {
+	return sales.CustomerRefundFilter{
+		Status: documentStatusOf(p.Status), CustomerID: p.CustomerId, CashAccountID: p.CashAccountId,
+		DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
 	}
 }

@@ -1,4 +1,5 @@
 import { type ApiResult, unwrap, unwrapEmpty } from './errors';
+import { type ReportFile, reportFile } from './reportFile';
 import { api } from './client';
 import type { paths } from './schema';
 
@@ -51,7 +52,7 @@ export type Transition = 'submit' | 'return-to-draft' | 'post';
 interface CycleClient {
   GET(
     url: string,
-    init?: { params: { query: { status: 'SUBMITTED'; page_size: number } } },
+    init?: { params: { query: object }; parseAs?: 'blob' },
   ): Promise<ApiResult<unknown>>;
   POST(url: string, init: { body: object }): Promise<ApiResult<unknown>>;
   DELETE(
@@ -73,6 +74,8 @@ export interface SourceDocumentApi<Document> {
   remove(current: DocumentVersion): Promise<void>;
   /** How many documents are Diajukan, waiting to be posted. */
   countSubmitted(): Promise<number>;
+  /** Its list as an xlsx, narrowed by the list's own query and, for the chosen, their ids. */
+  export(query: object, filename: string): Promise<ReportFile>;
 }
 
 /** The cycle endpoints of the collection at base; `subject` names it in unexpected failures. */
@@ -112,6 +115,13 @@ export function sourceDocumentApi<Base extends SourceDocumentPath>(
         `daftar ${subject}`,
       ) as { total: number };
       return page.total;
+    },
+    async export(query: object, filename: string): Promise<ReportFile> {
+      const answer = await cycleClient.GET(`${base}/export`, {
+        params: { query },
+        parseAs: 'blob',
+      });
+      return reportFile(answer as ApiResult<Blob>, filename);
     },
   };
 }

@@ -189,10 +189,7 @@ func (k cashMovementKindAPI) list(ctx context.Context, p cashMovementListParams)
 	if err != nil {
 		return cashMovementPageWire{}, err
 	}
-	filter := finance.CashMovementFilter{
-		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
-		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
-	}
+	filter := cashMovementFilter(p)
 	page, err := k.book.List(ctx, filter, window)
 	if err != nil {
 		return cashMovementPageWire{}, err
@@ -339,4 +336,12 @@ func currentUserWithBody[B any](ctx context.Context, body *B) (uuid.UUID, error)
 		return uuid.Nil, errMissingBody
 	}
 	return user.ID, nil
+}
+
+// cashMovementFilter is what the list and its export keep.
+func cashMovementFilter(p cashMovementListParams) finance.CashMovementFilter {
+	return finance.CashMovementFilter{
+		Status: documentStatusOf(p.Status), CashAccountID: p.CashAccountId, DateFrom: dateOf(p.DateFrom), DateTo: dateOf(p.DateTo),
+		Search: textOf(p.Search), Queue: documentQueueOf(p.Queue), Sort: textOf(p.Sort),
+	}
 }
