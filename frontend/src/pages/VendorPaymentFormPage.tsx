@@ -13,6 +13,7 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
+import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
 import { HeaderFields } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
@@ -484,7 +485,7 @@ function NewVendorPaymentFrom<Bill extends PayableDocument>({
 }
 
 export function NewVendorPaymentPage() {
-  const { ap_bill_id, vendor_deposit_id } = newRoute.useSearch();
+  const { ap_bill_id, vendor_deposit_id, vendor_id } = newRoute.useSearch();
   const opened =
     ap_bill_id !== undefined ? (
       <NewVendorPaymentFrom key={ap_bill_id} document={apBills} words={text} billId={ap_bill_id} />
@@ -499,7 +500,11 @@ export function NewVendorPaymentPage() {
       )
     );
   return opened === false ? (
-    <DocumentFormPage form={vendorPaymentForm} />
+    <DocumentFormPage
+      form={
+        vendor_id === undefined ? vendorPaymentForm : openedFor(vendorPaymentForm, { vendor_id })
+      }
+    />
   ) : (
     // DocumentFormPage asks the same, but only after NewVendorPaymentFrom has read the bill.
     <RequirePermission permission={documentPermission(vendorPayments, 'create')}>

@@ -52,6 +52,7 @@ const worstText = new Set([
   'reason',
   'reference',
   'customer_reference',
+  'subject',
   'payee',
   'payer',
   'invoice_number',

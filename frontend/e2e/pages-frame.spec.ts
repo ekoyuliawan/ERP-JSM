@@ -17,6 +17,7 @@ import {
   moving,
   open,
   openAt,
+  worsened,
   pageOverflow,
   scrolledDown,
   printInArial,
@@ -26,7 +27,8 @@ import {
   wcag,
 } from './browser.ts';
 import * as masterData from './fixtures/masters.ts';
-import { me, posted, submitted, user } from './fixtures.ts';
+import * as searchData from './fixtures/search.ts';
+import { me, posted, submitted, unbroken, user } from './fixtures.ts';
 import { visits } from './visits.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as printedData from './fixtures/printed.ts';
@@ -459,6 +461,59 @@ test.describe('pencarian dan daftar pintasan', () => {
       await expect(list(page)).toBeVisible();
       expect(await violations()).toEqual([]);
       expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
+  for (const width of widths) {
+    test(`hasil cari dokumen lolos axe dan nomor serta jumlahnya utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 600 });
+      // Nama 100 karakter tanpa spasi dan jumlah 13 digit.
+      await openAt(
+        page,
+        '/sales/customers',
+        page.getByRole('link', { name: messages.masterRecords.editRow('SINAR') }),
+        { '/api/v1/search': worsened(searchData.found, '') },
+      );
+      await page.keyboard.press('Control+k');
+      await search(page).fill('cakra');
+      const dialog = page.getByRole('dialog', { name: messages.search.title });
+      const documents = dialog.getByRole('option', { name: /INV\/2026/ });
+      await expect(documents).toHaveCount(3);
+
+      const violations = await new AxeBuilder({ page })
+        .include('[role="dialog"]')
+        .withTags(wcag)
+        .analyze();
+      expect(violations.violations).toEqual([]);
+      // Kotak daftar tidak bergulir menyamping, dan nomor maupun jumlah tidak dipotong.
+      expect(await pageOverflow(page)).toBe(0);
+      const cut = await dialog.getByRole('option').evaluateAll((options) =>
+        options.flatMap((option) => {
+          const box = option.getBoundingClientRect();
+          return [...option.querySelectorAll('span')]
+            .filter((part) => /^([A-Z]+[-/][A-Z0-9/]+|[\d.]+,\d+)$/.test(part.textContent))
+            .filter(
+              (part) =>
+                part.scrollWidth > part.clientWidth + 1 ||
+                part.getBoundingClientRect().right > box.right,
+            )
+            .map((part) => part.textContent);
+        }),
+      );
+      expect(cut).toEqual([]);
+
+      // Nama yang terpotong utuh pada baris yang dipilih.
+      const party = dialog.getByRole('option', { name: new RegExp(unbroken) }).first();
+      await expect(party).toHaveAttribute('aria-selected', 'true');
+      expect(
+        await party.evaluate((option) =>
+          [...option.querySelectorAll('span')].every(
+            (part) => part.scrollWidth <= part.clientWidth + 1,
+          ),
+        ),
+      ).toBe(true);
     });
   }
 

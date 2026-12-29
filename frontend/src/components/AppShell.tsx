@@ -10,6 +10,7 @@ import { type MouseEvent, useRef, useState } from 'react';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useMediaQuery } from '../hooks/useMediaQuery';
+import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useScrollKeys } from '../hooks/useScrollKeys';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
@@ -68,6 +69,15 @@ export function AppShell() {
     },
   });
 
+  const modules = me.data === undefined ? [] : modulesFor(me.data);
+  const here = findPage(modules, pathname);
+  // A report is opened again from Ctrl K by its name; a document remembers itself by its number.
+  const report =
+    here !== undefined && !here.nested && ['statements', 'balances'].includes(here.page.group)
+      ? here.page.label
+      : undefined;
+  useRememberOpened(report === undefined ? undefined : pathname, report);
+
   // A lost Session is not a failure to show: the User is on the way to /login.
   if (me.data === undefined && (failure === null || failure instanceof UnauthenticatedError)) {
     return (
@@ -101,11 +111,12 @@ export function AppShell() {
     setListing(false);
     setOpenedBySearch((count) => count + 1);
     const from = pathname;
+    const chosenPath = router.buildLocation(chosen).pathname;
     void navigate(chosen).then(() => {
       // Told to stay, the router resolves this only at a later navigation, such as a filter or
       // the one after a save: the focus is moved only for the page chosen.
       const to = router.state.location.pathname;
-      if (to !== from && to === chosen.to) {
+      if (to !== from && to === chosenPath) {
         focusContent();
       }
     });
@@ -116,8 +127,6 @@ export function AppShell() {
     setSearching(true);
   };
 
-  const modules = me.data === undefined ? [] : modulesFor(me.data);
-  const here = findPage(modules, pathname);
   // A page me may not open still names its tab.
   const name =
     pathname === homePage.to.to ? homePage.label : findPage(navModules, pathname)?.page.label;
@@ -301,6 +310,7 @@ export function AppShell() {
           <CommandSearch
             open={searching}
             modules={modules}
+            me={me.data}
             onClose={() => {
               setSearching(false);
             }}

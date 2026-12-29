@@ -40,6 +40,7 @@ export const customerPaymentSearchDefaults: CustomerPaymentSearch = {
 export const newCustomerPaymentSearchSchema = z.object({
   sales_invoice_id: z.uuid().optional().catch(undefined),
   customer_deposit_id: z.uuid().optional().catch(undefined),
+  customer_id: z.uuid().optional().catch(undefined),
 });
 
 export const customerPaymentDateRange: DateRange<CustomerPaymentSearch> = {

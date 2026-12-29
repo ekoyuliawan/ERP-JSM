@@ -14,6 +14,7 @@ import {
   type DocumentPartProps,
   DocumentFormPage,
 } from '../components/DocumentFormPage';
+import { openedFor } from '../components/openedFor';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import type { LineColumn } from '../components/LineGrid';
 import { LineTaxFields } from '../components/LineTaxFields';
@@ -53,6 +54,7 @@ import { apBills } from '../lib/sourceDocuments';
 const text = messages.apBills;
 const { inLine } = messages.documentForm;
 const editRoute = getRouteApi('/shell/purchasing/bills/$apBillId/edit');
+const newRoute = getRouteApi('/shell/purchasing/bills/new');
 
 type PartProps = DocumentPartProps<APBill, APBillFormOptions, APBillValues>;
 
@@ -389,7 +391,12 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
 };
 
 export function NewAPBillPage() {
-  return <DocumentFormPage form={apBillForm} />;
+  const { vendor_id } = newRoute.useSearch();
+  return (
+    <DocumentFormPage
+      form={vendor_id === undefined ? apBillForm : openedFor(apBillForm, { vendor_id })}
+    />
+  );
 }
 
 export function EditAPBillPage() {

@@ -59,4 +59,5 @@ export const dueDateRange: DateRange<SalesInvoiceSearch> = {
  */
 export const newSalesInvoiceSearchSchema = z.object({
   copy_of: z.uuid().optional().catch(undefined),
+  customer_id: z.uuid().optional().catch(undefined),
 });

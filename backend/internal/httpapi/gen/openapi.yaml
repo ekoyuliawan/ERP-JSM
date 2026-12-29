@@ -1393,6 +1393,38 @@ paths:
           $ref: "#/components/responses/VersionConflict"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /api/v1/search:
+    get:
+      operationId: search
+      summary: Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
+      description: >-
+        Paling banyak 5 pihak (Pelanggan dan Vendor) dan 8 dokumen terbaru dari semua jenis, dengan nomor yang persis
+        sama di atas, serta jumlah seluruh yang cocok per jenis. Yang dicocokkan sama dengan pencarian di daftar. Tiap
+        jenis hanya ikut bila User boleh membacanya; yang tidak boleh dibaca tidak dihitung dan tidak disebut.
+      x-required-permission: [sales_invoice.read, customer_deposit.read, invoice_handover.read, customer_payment.read, credit_note.read, customer_refund.read, opening_receivable.read, ap_bill.read, vendor_deposit.read, vendor_payment.read, opening_payable.read, cash_receipt.read, cash_disbursement.read, cash_transfer.read, manual_journal.read, customer.read, vendor.read]
+      parameters:
+        - name: q
+          in: query
+          required: true
+          description: Kata yang dicari, sedikitnya 2 huruf tanpa spasi di ujungnya
+          schema:
+            type: string
+            maxLength: 100
+      responses:
+        "200":
+          description: Yang cocok di antara yang boleh dibaca User
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SearchResults"
+        "400":
+          $ref: "#/components/responses/InvalidRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/PermissionDenied"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
   /api/v1/customers:
     get:
       operationId: listCustomers
@@ -10307,6 +10339,98 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/TaxCodeRef"
+    SearchKind:
+      description: Jenis yang ditemukan pencarian Ctrl K, pihak dan dokumen
+      type: string
+      enum: [CUSTOMER, VENDOR, SALES_INVOICE, CUSTOMER_DEPOSIT, INVOICE_HANDOVER, CUSTOMER_PAYMENT, CREDIT_NOTE, CUSTOMER_REFUND, OPENING_RECEIVABLE, AP_BILL, VENDOR_DEPOSIT, VENDOR_PAYMENT, OPENING_PAYABLE, CASH_RECEIPT, CASH_DISBURSEMENT, CASH_TRANSFER, MANUAL_JOURNAL]
+      x-enum-varnames:
+        - SearchKindCustomer
+        - SearchKindVendor
+        - SearchKindSalesInvoice
+        - SearchKindCustomerDeposit
+        - SearchKindInvoiceHandover
+        - SearchKindCustomerPayment
+        - SearchKindCreditNote
+        - SearchKindCustomerRefund
+        - SearchKindOpeningReceivable
+        - SearchKindAPBill
+        - SearchKindVendorDeposit
+        - SearchKindVendorPayment
+        - SearchKindOpeningPayable
+        - SearchKindCashReceipt
+        - SearchKindCashDisbursement
+        - SearchKindCashTransfer
+        - SearchKindManualJournal
+    SearchParty:
+      type: object
+      additionalProperties: false
+      required: [kind, id, code, name, is_active]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SearchKind"
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        is_active:
+          type: boolean
+    SearchDocument:
+      type: object
+      additionalProperties: false
+      required: [kind, id, code, subject, date, total, currency, voided]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SearchKind"
+        id:
+          type: string
+          format: uuid
+        code:
+          description: Nomor resmi, atau kode draf bila belum bernomor
+          type: string
+        subject:
+          description: Pihak lawan, atau deskripsi dokumen; kosong bila tidak ada satu pihak
+          type: string
+        date:
+          type: string
+          format: date
+        total:
+          $ref: "#/components/schemas/Decimal4"
+        currency:
+          $ref: "#/components/schemas/Currency"
+        voided:
+          type: boolean
+    SearchCount:
+      type: object
+      additionalProperties: false
+      required: [kind, count]
+      properties:
+        kind:
+          $ref: "#/components/schemas/SearchKind"
+        count:
+          description: Semua yang cocok dari jenis ini, juga yang tidak ikut dikirim
+          type: integer
+          format: int64
+    SearchResults:
+      type: object
+      additionalProperties: false
+      required: [parties, documents, counts]
+      properties:
+        parties:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchParty"
+        documents:
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchDocument"
+        counts:
+          description: Jumlah per jenis yang punya kecocokan
+          type: array
+          items:
+            $ref: "#/components/schemas/SearchCount"
     CustomerRef:
       type: object
       additionalProperties: false

@@ -1,11 +1,46 @@
-.list {
+/* AntD pads the dialog with a rule of two classes. */
+:global(.ant-modal) .window {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* The dialog keeps its name for a screen reader; on screen the field says what it is. */
+.heading {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  margin: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The one field of the dialog holds the focus all along: its caret shows it, not a box. */
+:global(.ant-modal) .field,
+:global(.ant-modal) .field:focus-within {
+  padding: var(--ant-padding) var(--ant-padding-lg);
+  border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  border-radius: 0;
+  outline: none;
+}
+
+.body {
+  padding: var(--ant-padding-xs);
+}
+
+.results {
   max-height: 50vh;
   overflow-y: auto;
 }
 
+.results:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary-border);
+  outline-offset: calc(-1 * var(--ant-line-width-focus));
+}
+
 .group {
-  margin: var(--ant-margin-sm) 0 var(--ant-margin-xxs);
-  padding-inline: var(--ant-padding-sm);
+  margin: var(--ant-margin-xs) 0 var(--ant-margin-xxs);
+  padding-inline: var(--ant-padding-xs);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
 }
@@ -13,8 +48,7 @@
 .option {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--ant-margin);
+  gap: var(--ant-margin-sm);
   padding: var(--ant-padding-xs) var(--ant-padding-sm);
   border-radius: var(--ant-border-radius);
   cursor: pointer;
@@ -24,11 +58,100 @@
   background: var(--ant-control-item-bg-active);
 }
 
-.module {
+.icon {
+  flex: none;
+  color: var(--ant-color-text-secondary);
+}
+
+.words {
+  display: flex;
+  flex: 1;
+  align-items: baseline;
+  gap: var(--ant-margin-sm);
+  min-width: 0;
+}
+
+.label,
+.detail {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* A number is never cut for what stands beside it; only one wider than the row ends in an ellipsis. */
+.label {
+  flex: none;
+  max-width: 100%;
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.detail {
+  flex: 0 1 auto;
+  min-width: 0;
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
 }
 
-.none:not(:empty) {
-  padding: var(--ant-padding) var(--ant-padding-sm) 0;
+/* The entry chosen, by the arrows or the pointer, shows its words whole. */
+.option[aria-selected='true'] .words {
+  flex-wrap: wrap;
+}
+
+.option[aria-selected='true'] .label,
+.option[aria-selected='true'] .detail {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+/* On a phone there is no room beside the number: what it is goes under it. */
+@media (max-width: 575px) {
+  .words {
+    flex-wrap: wrap;
+  }
+}
+
+.amount {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.link .label,
+.link .icon {
+  color: var(--ant-color-link);
+}
+
+.mark {
+  padding: 0;
+  background: var(--ant-color-mark);
+  color: var(--ant-color-text);
+}
+
+.none {
+  padding: var(--ant-padding-xs);
+  overflow-wrap: anywhere;
+}
+
+.note,
+.status {
+  color: var(--ant-color-text-secondary);
+}
+
+.status:not(:empty) {
+  padding-inline: var(--ant-padding-sm);
+}
+
+.spoken {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.foot {
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  background: var(--ant-color-fill-quaternary);
 }
