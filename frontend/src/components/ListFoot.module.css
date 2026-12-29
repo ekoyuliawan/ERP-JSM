@@ -24,6 +24,62 @@
   margin-inline-start: auto;
 }
 
+/* Sums stand at the end, under their columns: the last one brings its own room before the edge. */
+.summed {
+  padding-inline-end: 0;
+}
+
+.summed .hints {
+  margin-inline-start: 0;
+}
+
+.heading {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.figures {
+  display: flex;
+  margin-inline-start: auto;
+}
+
+.figure {
+  font-weight: var(--ant-font-weight-strong);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.figure:last-child {
+  padding-inline-end: var(--ant-page-padding);
+}
+
+/* Heard, not seen: the column head says it on the screen. */
+.hidden,
+.name {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The table scrolls sideways under the foot, or stands on paper with widths of its own. */
+@media screen and (max-width: 1199.98px), print {
+  .name {
+    position: static;
+    width: auto;
+    height: auto;
+    margin-inline-end: var(--ant-margin-xxs);
+    clip-path: none;
+    color: var(--ant-color-text-secondary);
+    font-weight: var(--ant-font-weight-normal);
+  }
+
+  .figure {
+    width: auto !important;
+  }
+}
+
 @media screen and (min-width: 1024px) {
   .hints {
     display: block;

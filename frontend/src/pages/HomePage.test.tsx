@@ -8,7 +8,7 @@ import { messages } from '../lib/messages';
 import { admin, signedInAs } from '../test/auth';
 import { chooseAction, confirmPosting } from '../test/cycle';
 import { cashReceipt } from '../test/documents';
-import { account, idr } from '../test/fixtures';
+import { account, idr, noListSummary } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 import type { Me, Permission } from '../lib/api/client';
@@ -297,7 +297,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
         const query = new URL(request.url).searchParams;
         asked.push(query);
         const missing = query.get('tax_invoice_recorded') === 'false';
-        return response(200).json({ items: [], total: missing ? 4 : 0 });
+        return response(200).json({ items: [], total: missing ? 4 : 0, summary: noListSummary });
       }),
       serveCertificates(3),
     );
@@ -325,7 +325,7 @@ describe('Beranda: Perlu ditindaklanjuti', () => {
       signedInAs(holding('customer_deposit.read')),
       http.get('/api/v1/customer-deposits', ({ request, response }) => {
         const missing = new URL(request.url).searchParams.get('tax_invoice_recorded') === 'false';
-        return response(200).json({ items: [], total: missing ? 5 : 0 });
+        return response(200).json({ items: [], total: missing ? 5 : 0, summary: noListSummary });
       }),
     );
 

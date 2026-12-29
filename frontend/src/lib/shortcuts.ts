@@ -125,6 +125,12 @@ export const listShortcuts: { list: ShortcutList; hints: readonly KeyHint[] } = 
   ],
 };
 
+/** The key that moves to the search of a list that has one (#528). */
+export const searchListShortcuts: ShortcutList = {
+  title: text.listSearch.title,
+  shortcuts: [{ keys: ['/'], does: text.listSearch.focus }],
+};
+
 /** How the screen open now tells the list which shortcuts are its own; answers how to take them back. */
 export const ScreenShortcutsContext = createContext<(list: ShortcutList) => () => void>(
   () => () => undefined,

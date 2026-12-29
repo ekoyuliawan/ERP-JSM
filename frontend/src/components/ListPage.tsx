@@ -1,13 +1,15 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
+import { MagnifyingGlassIcon } from '@phosphor-icons/react/dist/csr/MagnifyingGlass';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
-import { Alert, Button } from 'antd';
+import { Alert, Button, Space, Typography } from 'antd';
 import { type ReactNode, useId, useMemo } from 'react';
 
-import { useListWidths } from '../hooks/useContentTheme';
+import { useCellPaddingInline, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
+import { useScrollbarRoom } from '../hooks/useScrollbarRoom';
 import { formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { listRows } from '../lib/queryState';
@@ -16,11 +18,13 @@ import { ButtonLink } from './ButtonLink';
 import { CenteredNotice } from './CenteredNotice';
 import type { ListColumn } from './documentColumns';
 import { type ActiveFilter, FilterChips } from './FilterChips';
+import { Amount } from './Amount';
 import { ListBar, type ListQueue } from './ListBar';
 import { ListFoot } from './ListFoot';
 import styles from './ListPage.module.css';
 import type { ListRange } from './ListRange';
-import { ListTable } from './ListTable';
+import { ListSearch, type ListSearchControl } from './ListSearch';
+import { type ListSort, ListTable } from './ListTable';
 import { LoadedContent } from './LoadedContent';
 import { Page } from './Page';
 import { ResultAnnouncement } from './ResultAnnouncement';
@@ -67,6 +71,24 @@ interface ListPageProps<Row extends { id: string }> {
   page: number;
   pageSize: number;
   onPage: (page: number) => void;
+  /** Of a list the server searches. */
+  search?:
+    | (ListSearchControl & {
+        /** A date range is set, which the search does not use. */
+        datesIgnored: boolean;
+        /** Lifts the queue and the filters, where they may hide what is searched. */
+        onWiden?: () => void;
+      })
+    | undefined;
+  sort?: ListSort | undefined;
+  /** What the list adds up over every page: the columns summed, by key, and how many they are. */
+  sums?: ListSums | undefined;
+}
+
+export interface ListSums {
+  counted: string;
+  /** Formatted, by the key of the column each stands under. */
+  amounts: Partial<Record<string, string>>;
 }
 
 /**
@@ -95,9 +117,15 @@ export function ListPage<Row extends { id: string }>({
   page,
   pageSize,
   onPage,
+  search,
+  sort,
+  sums,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
+  const searchId = useId();
   const widths = useListWidths();
+  const cellPadding = useCellPaddingInline();
+  const [rowsBox, scrollbar] = useScrollbarRoom();
   const view = useListView(
     list,
     columns.map((column) => ({ ...column, width: widths[column.width] })),
@@ -109,13 +137,17 @@ export function ListPage<Row extends { id: string }>({
     [columns, shownKeys],
   );
   const keepFocus = useKeepFocusInPage();
+  // A button that clears the search leaves the page with the focus, which goes to the search.
+  const keepFocusInSearch = useKeepFocusInPage(searchId);
   const total = valid ? (query.data?.total ?? 0) : 0;
-  const empty = filtered ? own.emptyFiltered : own.empty;
+  const word = search?.word.trim() ?? '';
+  const empty = word !== '' ? text.noMatch(word) : filtered ? own.emptyFiltered : own.empty;
 
   return (
     <Page
       fill
       title={own.title}
+      search={search !== undefined && <ListSearch id={searchId} list={own.title} {...search} />}
       actions={
         create !== undefined && (
           <ButtonLink primary icon={<PlusIcon aria-hidden />} {...create}>
@@ -133,16 +165,28 @@ export function ListPage<Row extends { id: string }>({
         queue={queue}
         lead={lead}
         range={range}
+        rangeIgnored={word !== ''}
         filters={filters}
         filterButtonId={filterButtonId}
         columns={columns}
         view={view}
       />
       <FilterChips filters={activeFilters} focusTo={filterButtonId} onClear={onClear} />
+      {word !== '' && search?.datesIgnored === true && (
+        <Typography.Text type="secondary" className={styles.notice ?? ''}>
+          {text.datesIgnored}
+        </Typography.Text>
+      )}
       <p className={styles.printed}>
         {[
           queue?.options.find(({ value }) => value === queue.value)?.label,
-          text.filterValue(range.label, formatDateRange(range.from.value, range.to.value)),
+          word === '' ? undefined : text.filterValue(text.searchLabel(own.title), word),
+          text.filterValue(
+            range.label,
+            word === ''
+              ? formatDateRange(range.from.value, range.to.value)
+              : formatDateRange('', ''),
+          ),
           ...activeFilters.map(({ label, value }) => text.filterValue(label, value)),
         ]
           .filter((part) => part !== undefined)
@@ -182,6 +226,30 @@ export function ListPage<Row extends { id: string }>({
                 </CenteredNotice>
               );
             }
+            if (search !== undefined && word !== '') {
+              return (
+                <CenteredNotice
+                  Icon={MagnifyingGlassIcon}
+                  hint={search.onWiden ? text.noMatchNarrowedHint : text.noMatchHint}
+                  action={
+                    <Space wrap ref={keepFocusInSearch}>
+                      {search.onWiden && (
+                        <Button onClick={search.onWiden}>{text.widenSearch}</Button>
+                      )}
+                      <Button
+                        onClick={() => {
+                          search.onSearch('');
+                        }}
+                      >
+                        {text.clearSearch}
+                      </Button>
+                    </Space>
+                  }
+                >
+                  {empty}
+                </CenteredNotice>
+              );
+            }
             return filtered ? (
               <CenteredNotice
                 Icon={FunnelIcon}
@@ -212,6 +280,8 @@ export function ListPage<Row extends { id: string }>({
                 rowHeight={view.rows}
                 detail={detail}
                 muted={muted}
+                sort={sort}
+                boxRef={rowsBox}
               />
               {total > 0 && (
                 <ListFoot
@@ -220,6 +290,28 @@ export function ListPage<Row extends { id: string }>({
                   total={total}
                   totalText={own.total}
                   onPage={onPage}
+                  totals={
+                    sums === undefined
+                      ? undefined
+                      : {
+                          counted: sums.counted,
+                          codeWidth: widths[columns[0]?.width ?? 'code'],
+                          cellPadding,
+                          scrollbar,
+                          figures: shownColumns.flatMap(({ key, title, width }) => {
+                            const amount = sums.amounts[key];
+                            return amount === undefined
+                              ? []
+                              : [
+                                  {
+                                    label: title,
+                                    amount: <Amount shown={amount} />,
+                                    width: widths[width],
+                                  },
+                                ];
+                          }),
+                        }
+                  }
                 />
               )}
             </>

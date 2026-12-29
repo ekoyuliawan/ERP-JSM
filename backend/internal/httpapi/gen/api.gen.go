@@ -291,6 +291,30 @@ func (e CreditUseKind) Valid() bool {
 	}
 }
 
+// Defines values for DocumentQueue.
+const (
+	DocumentQueueNoTaxInvoice DocumentQueue = "NO_TAX_INVOICE"
+	DocumentQueueOpen         DocumentQueue = "OPEN"
+	DocumentQueueOverdue      DocumentQueue = "OVERDUE"
+	DocumentQueueSubmitted    DocumentQueue = "SUBMITTED"
+)
+
+// Valid indicates whether the value is a known member of the DocumentQueue enum.
+func (e DocumentQueue) Valid() bool {
+	switch e {
+	case DocumentQueueNoTaxInvoice:
+		return true
+	case DocumentQueueOpen:
+		return true
+	case DocumentQueueOverdue:
+		return true
+	case DocumentQueueSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DocumentStatus.
 const (
 	DocumentStatusDraft     DocumentStatus = "DRAFT"
@@ -3565,6 +3589,38 @@ type Decimal4 = decimal.Decimal
 // Example: 0.916667
 type Decimal6 = decimal.Decimal
 
+// DocumentListSummary Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
+type DocumentListSummary struct {
+	// Posted Dokumen POSTED di antrean yang dipilih
+	Posted struct {
+		Count int `json:"count"`
+
+		// Outstanding Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+		//
+		//
+		// Example: 1250000.5000
+		Outstanding Decimal4 `json:"outstanding"`
+
+		// Total Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
+		//
+		//
+		// Example: 1250000.5000
+		Total Decimal4 `json:"total"`
+	} `json:"posted"`
+
+	// Queues Jumlah dokumen tiap antrean, antrean mana pun yang sedang dipilih
+	Queues struct {
+		All          int `json:"all"`
+		NoTaxInvoice int `json:"no_tax_invoice"`
+		Open         int `json:"open"`
+		Overdue      int `json:"overdue"`
+		Submitted    int `json:"submitted"`
+	} `json:"queues"`
+}
+
+// DocumentQueue Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak
+type DocumentQueue string
+
 // DocumentStatus Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 type DocumentStatus string
 
@@ -5127,6 +5183,9 @@ type SalesInvoiceLineInput struct {
 type SalesInvoicePage struct {
 	Items []SalesInvoiceSummary `json:"items"`
 
+	// Summary Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
+	Summary DocumentListSummary `json:"summary"`
+
 	// Total Jumlah seluruh Faktur Penjualan yang cocok dengan filter, bukan hanya halaman ini
 	Total int `json:"total"`
 }
@@ -5134,13 +5193,16 @@ type SalesInvoicePage struct {
 // SalesInvoiceSummary defines model for SalesInvoiceSummary.
 type SalesInvoiceSummary struct {
 	// AwaitingTaxInvoice `true` bila faktur menunggu Faktur Pajak: POSTED, ber-PPN, dan belum dicatat; aturan yang sama dengan filter `tax_invoice_recorded=false`
-	AwaitingTaxInvoice bool               `json:"awaiting_tax_invoice"`
-	Currency           Currency           `json:"currency"`
-	Customer           CustomerRef        `json:"customer"`
-	DraftCode          string             `json:"draft_code"`
-	DueDate            openapi_types.Date `json:"due_date"`
-	Id                 openapi_types.UUID `json:"id"`
-	InvoiceDate        openapi_types.Date `json:"invoice_date"`
+	AwaitingTaxInvoice bool        `json:"awaiting_tax_invoice"`
+	Currency           Currency    `json:"currency"`
+	Customer           CustomerRef `json:"customer"`
+
+	// DaysOverdue Hari lewat jatuh tempo; hanya ada bila masih bersisa dan sudah lewat
+	DaysOverdue *int               `json:"days_overdue,omitempty"`
+	DraftCode   string             `json:"draft_code"`
+	DueDate     openapi_types.Date `json:"due_date"`
+	Id          openapi_types.UUID `json:"id"`
+	InvoiceDate openapi_types.Date `json:"invoice_date"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
@@ -6718,6 +6780,15 @@ type CustomerPaymentId = openapi_types.UUID
 // CustomerRefundId defines model for CustomerRefundId.
 type CustomerRefundId = openapi_types.UUID
 
+// DocumentQueueFilter Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak
+type DocumentQueueFilter = DocumentQueue
+
+// DocumentSearch defines model for DocumentSearch.
+type DocumentSearch = string
+
+// DocumentSort defines model for DocumentSort.
+type DocumentSort = string
+
 // FiscalPeriodId defines model for FiscalPeriodId.
 type FiscalPeriodId = openapi_types.UUID
 
@@ -7029,6 +7100,15 @@ type ListCustomerDepositsParams struct {
 
 	// TaxInvoiceRecorded `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
 // DeleteCustomerDepositParams defines parameters for DeleteCustomerDeposit.
@@ -7490,6 +7570,15 @@ type ListSalesInvoicesParams struct {
 
 	// TaxInvoiceRecorded `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim
 	TaxInvoiceRecorded *bool `form:"tax_invoice_recorded,omitempty" json:"tax_invoice_recorded,omitempty"`
+
+	// Search Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan
+	Search *DocumentSearch `form:"search,omitempty" json:"search,omitempty"`
+
+	// Sort Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+	Sort *DocumentSort `form:"sort,omitempty" json:"sort,omitempty"`
+
+	// Queue Hanya dokumen di antrean ini; semua bila tidak dikirim
+	Queue *DocumentQueueFilter `form:"queue,omitempty" json:"queue,omitempty"`
 }
 
 // ListOpenCustomerDepositsParams defines parameters for ListOpenCustomerDeposits.
@@ -12964,6 +13053,45 @@ func (siw *ServerInterfaceWrapper) ListCustomerDeposits(w http.ResponseWriter, r
 		return
 	}
 
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListCustomerDeposits(w, r, params)
 	}))
@@ -16968,6 +17096,45 @@ func (siw *ServerInterfaceWrapper) ListSalesInvoices(w http.ResponseWriter, r *h
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "tax_invoice_recorded"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "tax_invoice_recorded", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "sort" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sort", r.URL.Query(), &params.Sort, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sort"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sort", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "queue" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "queue", r.URL.Query(), &params.Queue, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "queue"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "queue", Err: err})
 		}
 		return
 	}

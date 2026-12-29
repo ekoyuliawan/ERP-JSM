@@ -5739,8 +5739,11 @@ export interface components {
       outstanding?: components['schemas']['Decimal4'];
       /** @description Status pelunasan; hanya ada pada dokumen POSTED */
       settlement_status?: components['schemas']['SettlementStatus'];
+      /** @description Hari lewat jatuh tempo; hanya ada bila masih bersisa dan sudah lewat */
+      days_overdue?: number;
     };
     SalesInvoicePage: {
+      summary: components['schemas']['DocumentListSummary'];
       items: components['schemas']['SalesInvoiceSummary'][];
       /** @description Jumlah seluruh Faktur Penjualan yang cocok dengan filter, bukan hanya halaman ini */
       total: number;
@@ -6042,6 +6045,28 @@ export interface components {
       total: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
+    };
+    /**
+     * @description Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE` yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE` Tanpa Faktur Pajak
+     * @enum {string}
+     */
+    DocumentQueue: 'OPEN' | 'OVERDUE' | 'SUBMITTED' | 'NO_TAX_INVOICE';
+    /** @description Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian */
+    DocumentListSummary: {
+      /** @description Jumlah dokumen tiap antrean, antrean mana pun yang sedang dipilih */
+      queues: {
+        all: number;
+        open: number;
+        overdue: number;
+        submitted: number;
+        no_tax_invoice: number;
+      };
+      /** @description Dokumen POSTED di antrean yang dipilih */
+      posted: {
+        count: number;
+        total: components['schemas']['Decimal4'];
+        outstanding: components['schemas']['Decimal4'];
+      };
     };
     /**
      * @description Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
@@ -7882,6 +7907,12 @@ export interface components {
     InvoiceHandoverId: string;
     /** @description Hanya dokumen POSTED dengan status pelunasan ini; dapat digabung dengan filter lain. Semua bila tidak dikirim */
     SettlementStatusFilter: components['schemas']['SettlementStatus'];
+    /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan */
+    DocumentSearch: string;
+    /** @description Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+    DocumentSort: string;
+    /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+    DocumentQueueFilter: components['schemas']['DocumentQueue'];
     /** @description Tanggal awal laporan (inklusif) */
     ReportDateFrom: string;
     /** @description Tanggal akhir laporan (inklusif); tidak boleh sebelum date_from (422) */
@@ -9815,6 +9846,12 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Uang Muka Pelanggan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;
@@ -10178,6 +10215,12 @@ export interface operations {
         settlement_status?: components['parameters']['SettlementStatusFilter'];
         /** @description `false` hanya memuat Faktur Penjualan POSTED ber-PPN yang Faktur Pajaknya belum dicatat; `true` hanya yang sudah dicatat; semua bila tidak dikirim */
         tax_invoice_recorded?: boolean;
+        /** @description Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, No. PO, atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_` huruf biasa), atau yang Total-nya persis sama ("133.200.000" atau "133200000"). Selama mencari, rentang tanggal diabaikan */
+        search?: components['parameters']['DocumentSearch'];
+        /** @description Urutan: `code`, `customer`, `date`, `due_date`, `total`, atau `outstanding`; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422) */
+        sort?: components['parameters']['DocumentSort'];
+        /** @description Hanya dokumen di antrean ini; semua bila tidak dikirim */
+        queue?: components['parameters']['DocumentQueueFilter'];
       };
       header?: never;
       path?: never;

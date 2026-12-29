@@ -118,7 +118,9 @@ export const summaries: Schemas['SalesInvoiceSummary'][] = (
   currency: idr,
   total: '13320000',
   awaiting_tax_invoice: status === 'POSTED',
-  ...(status === 'POSTED' ? { outstanding: '3320000', settlement_status: 'PARTIAL' as const } : {}),
+  ...(status === 'POSTED'
+    ? { outstanding: '3320000', settlement_status: 'PARTIAL' as const, days_overdue: 33 }
+    : {}),
 }));
 
 export const line: Schemas['SalesInvoiceLine'] = {
