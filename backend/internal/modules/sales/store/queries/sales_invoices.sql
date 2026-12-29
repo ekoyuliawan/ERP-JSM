@@ -39,7 +39,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
        i.returned_at, i.returned_by_user_id, i.return_reason,
-       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
+       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_first_date, i.tax_invoice_recorded_at,
+       i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = @id AND i.kind = @kind;
@@ -64,7 +65,7 @@ FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL;
 
 -- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
 FROM sls_sales_invoices
 WHERE id = @id AND kind = @kind
 FOR UPDATE;
@@ -281,6 +282,7 @@ WHERE kind = @kind AND status = 'SUBMITTED' AND invoice_date BETWEEN @from_date 
 UPDATE sls_sales_invoices SET
     tax_invoice_number              = sqlc.arg(number)::text,
     tax_invoice_date                = sqlc.arg(date)::date,
+    tax_invoice_first_date          = sqlc.arg(first_date)::date,
     tax_invoice_recorded_at         = sqlc.arg(now)::timestamptz,
     tax_invoice_recorded_by_user_id = sqlc.arg(by)::uuid
 WHERE id = @id AND kind = @kind AND status = 'POSTED';

@@ -51,7 +51,10 @@ type VATDocument struct {
 	// invoice; empty and nil while none is recorded.
 	TaxInvoiceNumber string
 	TaxInvoiceDate   *time.Time
-	VoidDate         *time.Time
+	// FirstTaxInvoiceDate is the date of the first Faktur Pajak, which a Faktur Pajak Pengganti does
+	// not move: the Masa Pajak goes by it. Nil with TaxInvoiceDate.
+	FirstTaxInvoiceDate *time.Time
+	VoidDate            *time.Time
 	// ReceivedDate is the date the first money for a Uang Muka Pelanggan came in, nil while none has;
 	// no other kind has one.
 	ReceivedDate *time.Time
@@ -162,7 +165,7 @@ func monthsBetween(from, to time.Time) int {
 func (d VATDocument) voidedReceiptRow(month time.Time) (VATRow, bool) {
 	switch {
 	case d.ReceiptVoidDate == nil, d.Counted.PPN.IsZero(),
-		d.TaxInvoiceDate != nil && !monthOf(*d.TaxInvoiceDate).After(month),
+		d.FirstTaxInvoiceDate != nil && !monthOf(*d.FirstTaxInvoiceDate).After(month),
 		d.ReceivedDate != nil && monthOf(*d.ReceivedDate).Equal(month):
 		return VATRow{}, false
 	}
@@ -179,17 +182,17 @@ func (d VATDocument) claimMonth() (time.Time, bool) {
 	switch {
 	case d.Kind == VATCreditNote, d.Kind.input() && d.Counted.PPN.IsNegative():
 		return booked, true
-	case d.Kind == VATCustomerDeposit && d.TaxInvoiceDate == nil:
+	case d.Kind == VATCustomerDeposit && d.FirstTaxInvoiceDate == nil:
 		if d.ReceivedDate == nil {
 			return booked, false
 		}
 		return monthOf(*d.ReceivedDate), true
-	case d.TaxInvoiceDate == nil:
+	case d.FirstTaxInvoiceDate == nil:
 		return booked, !d.Kind.input()
 	case !d.Kind.input():
-		return monthOf(*d.TaxInvoiceDate), true
-	case monthOf(*d.TaxInvoiceDate).After(booked):
-		return monthOf(*d.TaxInvoiceDate), true
+		return monthOf(*d.FirstTaxInvoiceDate), true
+	case monthOf(*d.FirstTaxInvoiceDate).After(booked):
+		return monthOf(*d.FirstTaxInvoiceDate), true
 	}
 	return booked, true
 }
@@ -214,8 +217,8 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 		booked := monthOf(d.Date).Equal(month)
 		claimed, ok := d.claimMonth()
 		if ok && claimed.Equal(month) && !d.Counted.PPN.IsZero() {
-			late := d.Kind.input() && d.TaxInvoiceDate != nil &&
-				monthsBetween(monthOf(*d.TaxInvoiceDate), month) > lateCreditMonths
+			late := d.Kind.input() && d.FirstTaxInvoiceDate != nil &&
+				monthsBetween(monthOf(*d.FirstTaxInvoiceDate), month) > lateCreditMonths
 			switch {
 			case d.VoidDate != nil:
 				if d.VoidDate.After(report.Masa.To) {

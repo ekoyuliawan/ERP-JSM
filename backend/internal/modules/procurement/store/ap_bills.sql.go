@@ -137,7 +137,8 @@ SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, v.code AS vendor_cod
        b.term_id, b.term_net_days, b.term_discount_percent, b.term_discount_days,
        b.subtotal, b.total_dpp, b.total_ppn, b.total, b.total_pph23, b.total_deductions,
        b.total_deposit, b.total_deposit_ppn, b.total_deposit_pph23, b.version,
-       b.tax_invoice_number, b.tax_invoice_date, b.tax_invoice_recorded_at, b.tax_invoice_recorded_by_user_id,
+       b.tax_invoice_number, b.tax_invoice_date, b.tax_invoice_first_date, b.tax_invoice_recorded_at,
+       b.tax_invoice_recorded_by_user_id,
        b.created_at, b.created_by_user_id, b.updated_at, b.updated_by_user_id,
        b.submitted_at, b.submitted_by_user_id, b.posted_at, b.posted_by_user_id, b.journal_entry_id,
        b.voided_at, b.voided_by_user_id, b.void_date, b.void_reason, b.reversal_journal_entry_id,
@@ -194,6 +195,7 @@ type GetAPBillRow struct {
 	Version                    int32
 	TaxInvoiceNumber           *string
 	TaxInvoiceDate             *time.Time
+	TaxInvoiceFirstDate        *time.Time
 	TaxInvoiceRecordedAt       *time.Time
 	TaxInvoiceRecordedByUserID *uuid.UUID
 	CreatedAt                  time.Time
@@ -261,6 +263,7 @@ func (q *Queries) GetAPBill(ctx context.Context, arg GetAPBillParams) (GetAPBill
 		&i.Version,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceDate,
+		&i.TaxInvoiceFirstDate,
 		&i.TaxInvoiceRecordedAt,
 		&i.TaxInvoiceRecordedByUserID,
 		&i.CreatedAt,
@@ -288,44 +291,46 @@ const insertAPBill = `-- name: InsertAPBill :one
 INSERT INTO prc_ap_bills (kind, draft_code, vendor_id, vendor_bill_number, bill_date, posting_date, due_date, notes,
                           currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total, total_pph23, total_deductions,
                           total_deposit, total_deposit_ppn, total_deposit_pph23,
-                          tax_invoice_number, tax_invoice_date, tax_invoice_recorded_at, tax_invoice_recorded_by_user_id,
+                          tax_invoice_number, tax_invoice_date, tax_invoice_first_date, tax_invoice_recorded_at,
+                          tax_invoice_recorded_by_user_id,
                           created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
         $9, $10::numeric,
         $11::numeric, $12::numeric, $13::numeric,
         $14::numeric, $15::numeric, $16::numeric,
         $17::numeric, $18::numeric, $19::numeric,
-        $20::text, $21::date,
-        CASE WHEN $20::text IS NULL THEN NULL ELSE $22::timestamptz END,
-        CASE WHEN $20::text IS NULL THEN NULL ELSE $23::uuid END,
-        $22, $23, $22, $23)
+        $20::text, $21::date, $22::date,
+        CASE WHEN $20::text IS NULL THEN NULL ELSE $23::timestamptz END,
+        CASE WHEN $20::text IS NULL THEN NULL ELSE $24::uuid END,
+        $23, $24, $23, $24)
 RETURNING id
 `
 
 type InsertAPBillParams struct {
-	Kind              string
-	DraftCode         string
-	VendorID          uuid.UUID
-	VendorBillNumber  string
-	BillDate          time.Time
-	PostingDate       time.Time
-	DueDate           time.Time
-	Notes             *string
-	CurrencyCode      string
-	ExchangeRate      decimal.Decimal
-	Subtotal          decimal.Decimal
-	TotalDpp          decimal.Decimal
-	TotalPpn          decimal.Decimal
-	Total             decimal.Decimal
-	TotalPph23        decimal.Decimal
-	TotalDeductions   decimal.Decimal
-	TotalDeposit      decimal.Decimal
-	TotalDepositPpn   decimal.Decimal
-	TotalDepositPph23 decimal.Decimal
-	TaxInvoiceNumber  *string
-	TaxInvoiceDate    *time.Time
-	Now               time.Time
-	By                uuid.UUID
+	Kind                string
+	DraftCode           string
+	VendorID            uuid.UUID
+	VendorBillNumber    string
+	BillDate            time.Time
+	PostingDate         time.Time
+	DueDate             time.Time
+	Notes               *string
+	CurrencyCode        string
+	ExchangeRate        decimal.Decimal
+	Subtotal            decimal.Decimal
+	TotalDpp            decimal.Decimal
+	TotalPpn            decimal.Decimal
+	Total               decimal.Decimal
+	TotalPph23          decimal.Decimal
+	TotalDeductions     decimal.Decimal
+	TotalDeposit        decimal.Decimal
+	TotalDepositPpn     decimal.Decimal
+	TotalDepositPph23   decimal.Decimal
+	TaxInvoiceNumber    *string
+	TaxInvoiceDate      *time.Time
+	TaxInvoiceFirstDate *time.Time
+	Now                 time.Time
+	By                  uuid.UUID
 }
 
 func (q *Queries) InsertAPBill(ctx context.Context, arg InsertAPBillParams) (uuid.UUID, error) {
@@ -351,6 +356,7 @@ func (q *Queries) InsertAPBill(ctx context.Context, arg InsertAPBillParams) (uui
 		arg.TotalDepositPph23,
 		arg.TaxInvoiceNumber,
 		arg.TaxInvoiceDate,
+		arg.TaxInvoiceFirstDate,
 		arg.Now,
 		arg.By,
 	)
@@ -737,7 +743,7 @@ func (q *Queries) ListAPBillsOfVendorNumber(ctx context.Context, arg ListAPBills
 }
 
 const lockAPBill = `-- name: LockAPBill :one
-SELECT status, version, journal_entry_id, submitted_by_user_id
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
 FROM prc_ap_bills
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -749,10 +755,12 @@ type LockAPBillParams struct {
 }
 
 type LockAPBillRow struct {
-	Status            string
-	Version           int32
-	JournalEntryID    *uuid.UUID
-	SubmittedByUserID *uuid.UUID
+	Status              string
+	Version             int32
+	JournalEntryID      *uuid.UUID
+	SubmittedByUserID   *uuid.UUID
+	TaxInvoiceNumber    *string
+	TaxInvoiceFirstDate *time.Time
 }
 
 func (q *Queries) LockAPBill(ctx context.Context, arg LockAPBillParams) (LockAPBillRow, error) {
@@ -763,6 +771,8 @@ func (q *Queries) LockAPBill(ctx context.Context, arg LockAPBillParams) (LockAPB
 		&i.Version,
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
+		&i.TaxInvoiceNumber,
+		&i.TaxInvoiceFirstDate,
 	)
 	return i, err
 }
@@ -870,18 +880,20 @@ const recordAPBillTaxInvoice = `-- name: RecordAPBillTaxInvoice :execrows
 UPDATE prc_ap_bills SET
     tax_invoice_number              = $1::text,
     tax_invoice_date                = $2::date,
-    tax_invoice_recorded_at         = $3::timestamptz,
-    tax_invoice_recorded_by_user_id = $4::uuid
-WHERE id = $5 AND kind = $6 AND status = 'POSTED'
+    tax_invoice_first_date          = $3::date,
+    tax_invoice_recorded_at         = $4::timestamptz,
+    tax_invoice_recorded_by_user_id = $5::uuid
+WHERE id = $6 AND kind = $7 AND status = 'POSTED'
 `
 
 type RecordAPBillTaxInvoiceParams struct {
-	Number string
-	Date   time.Time
-	Now    time.Time
-	By     uuid.UUID
-	ID     uuid.UUID
-	Kind   string
+	Number    string
+	Date      time.Time
+	FirstDate time.Time
+	Now       time.Time
+	By        uuid.UUID
+	ID        uuid.UUID
+	Kind      string
 }
 
 // Outside the version and updated_at: a Faktur Pajak is a tax note on the bill, not a change of it.
@@ -889,6 +901,7 @@ func (q *Queries) RecordAPBillTaxInvoice(ctx context.Context, arg RecordAPBillTa
 	result, err := q.db.Exec(ctx, recordAPBillTaxInvoice,
 		arg.Number,
 		arg.Date,
+		arg.FirstDate,
 		arg.Now,
 		arg.By,
 		arg.ID,
@@ -1117,45 +1130,49 @@ UPDATE prc_ap_bills SET
     -- Saving the same Faktur Pajak again keeps who recorded it and when.
     tax_invoice_number = $16::text,
     tax_invoice_date   = $17::date,
+    tax_invoice_first_date = $18::date,
     tax_invoice_recorded_at = CASE
         WHEN $16::text IS NULL THEN NULL
         WHEN tax_invoice_number = $16::text AND tax_invoice_date = $17::date
+            AND tax_invoice_first_date = $18::date
             THEN tax_invoice_recorded_at
-        ELSE $18::timestamptz END,
+        ELSE $19::timestamptz END,
     tax_invoice_recorded_by_user_id = CASE
         WHEN $16::text IS NULL THEN NULL
         WHEN tax_invoice_number = $16::text AND tax_invoice_date = $17::date
+            AND tax_invoice_first_date = $18::date
             THEN tax_invoice_recorded_by_user_id
-        ELSE $19::uuid END,
-    updated_at         = $18,
-    updated_by_user_id = $19,
+        ELSE $20::uuid END,
+    updated_at         = $19,
+    updated_by_user_id = $20,
     version            = version + 1
-WHERE id = $20 AND kind = $21 AND version = $22 AND status = 'DRAFT'
+WHERE id = $21 AND kind = $22 AND version = $23 AND status = 'DRAFT'
 `
 
 type UpdateAPBillParams struct {
-	VendorID          uuid.UUID
-	VendorBillNumber  string
-	BillDate          time.Time
-	PostingDate       time.Time
-	DueDate           time.Time
-	Notes             *string
-	Subtotal          decimal.Decimal
-	TotalDpp          decimal.Decimal
-	TotalPpn          decimal.Decimal
-	Total             decimal.Decimal
-	TotalPph23        decimal.Decimal
-	TotalDeductions   decimal.Decimal
-	TotalDeposit      decimal.Decimal
-	TotalDepositPpn   decimal.Decimal
-	TotalDepositPph23 decimal.Decimal
-	TaxInvoiceNumber  *string
-	TaxInvoiceDate    *time.Time
-	Now               time.Time
-	By                uuid.UUID
-	ID                uuid.UUID
-	Kind              string
-	Version           int32
+	VendorID            uuid.UUID
+	VendorBillNumber    string
+	BillDate            time.Time
+	PostingDate         time.Time
+	DueDate             time.Time
+	Notes               *string
+	Subtotal            decimal.Decimal
+	TotalDpp            decimal.Decimal
+	TotalPpn            decimal.Decimal
+	Total               decimal.Decimal
+	TotalPph23          decimal.Decimal
+	TotalDeductions     decimal.Decimal
+	TotalDeposit        decimal.Decimal
+	TotalDepositPpn     decimal.Decimal
+	TotalDepositPph23   decimal.Decimal
+	TaxInvoiceNumber    *string
+	TaxInvoiceDate      *time.Time
+	TaxInvoiceFirstDate *time.Time
+	Now                 time.Time
+	By                  uuid.UUID
+	ID                  uuid.UUID
+	Kind                string
+	Version             int32
 }
 
 func (q *Queries) UpdateAPBill(ctx context.Context, arg UpdateAPBillParams) (int64, error) {
@@ -1177,6 +1194,7 @@ func (q *Queries) UpdateAPBill(ctx context.Context, arg UpdateAPBillParams) (int
 		arg.TotalDepositPph23,
 		arg.TaxInvoiceNumber,
 		arg.TaxInvoiceDate,
+		arg.TaxInvoiceFirstDate,
 		arg.Now,
 		arg.By,
 		arg.ID,

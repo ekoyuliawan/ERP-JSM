@@ -38,8 +38,12 @@ func (s billDocuments) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uu
 		if finance.DocumentStatus(locked.Status) != finance.DocumentPosted {
 			return core.InvalidField("status", "hanya "+s.doc.label+" yang Diposting yang dapat dicatat Faktur Pajaknya")
 		}
+		in, fields := in.Against(locked.TaxInvoiceNumber, locked.TaxInvoiceFirstDate)
+		if len(fields) > 0 {
+			return &core.ValidationError{Fields: fields}
+		}
 		_, err = q.RecordAPBillTaxInvoice(ctx, store.RecordAPBillTaxInvoiceParams{
-			Number: in.Number, Date: in.Date, Now: s.now(), By: by, ID: id, Kind: string(s.doc.source),
+			Number: in.Number, Date: in.Date, FirstDate: in.FirstDate, Now: s.now(), By: by, ID: id, Kind: string(s.doc.source),
 		})
 		if db.IsUniqueViolation(err, taxInvoiceNumberKey) {
 			return core.InvalidField("number", taxInvoiceTaken)
@@ -55,14 +59,18 @@ func (s billDocuments) RecordTaxInvoice(ctx context.Context, by uuid.UUID, id uu
 	return s.Get(ctx, id)
 }
 
-// draftTaxInvoiceViolations trims the Faktur Pajak of draft and names what keeps the draft from
-// holding it. A draft may hold none.
-func draftTaxInvoiceViolations(draft *APBillDraft) []core.FieldError {
+// draftTaxInvoiceViolations trims the Faktur Pajak of draft, settles its first date against what the
+// saved draft holds, nil for a new one, and names what keeps the draft from holding it. A draft may
+// hold none.
+func draftTaxInvoiceViolations(draft *APBillDraft, number *string, firstDate *time.Time) []core.FieldError {
 	draft.TaxInvoice = draft.TaxInvoice.Trimmed()
 	if draft.TaxInvoice == (finance.TaxInvoiceInput{}) {
 		return nil
 	}
 	fields := draft.TaxInvoice.Violations()
+	if len(fields) == 0 {
+		draft.TaxInvoice, fields = draft.TaxInvoice.Against(number, firstDate)
+	}
 	for i := range fields {
 		fields[i].Field = "tax_invoice_" + fields[i].Field
 	}

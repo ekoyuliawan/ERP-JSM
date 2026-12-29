@@ -15,6 +15,7 @@ type apBillTax struct {
 	TaxInvoice *struct {
 		Number     string `json:"number"`
 		Date       string `json:"date"`
+		FirstDate  string `json:"first_date"`
 		RecordedAt string `json:"recorded_at"`
 		RecordedBy struct {
 			Email string `json:"email"`

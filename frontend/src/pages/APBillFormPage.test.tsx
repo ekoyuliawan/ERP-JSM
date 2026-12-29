@@ -515,6 +515,79 @@ describe('Form Tagihan Vendor', () => {
     });
   });
 
+  it('meminta tanggal yang diganti bagi Faktur Pajak Pengganti di Draf, dan mengirimnya', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await chooseVendor(user, mitra);
+    await user.type(screen.getByLabelText(text.billNumberLabel), 'INV/1');
+    await fillLine(user, '1000000', ppn12);
+    expect(screen.queryByLabelText(text.taxInvoiceFirstDateLabel)).not.toBeInTheDocument();
+
+    await user.type(screen.getByLabelText(text.taxInvoiceNumberLabel), '04012600000012345');
+    await typeDate(user, dateInput(text.taxInvoiceDateLabel), '3/4/2026');
+    await typeDate(user, dateInput(text.taxInvoiceFirstDateLabel), '12/3/2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await expect.poll(() => bodies).toHaveLength(1);
+    expect(bodies[0]).toMatchObject({
+      tax_invoice_number: '04012600000012345',
+      tax_invoice_date: '2026-04-03',
+      tax_invoice_first_date: '2026-03-12',
+    });
+  });
+
+  it('menanyakan tanggal yang diganti menurut Draf yang tersimpan, juga bila Ajukan ditolak', async () => {
+    const held = apBill.draft({
+      tax_invoice: {
+        number: '04002600000012345',
+        date: '2026-03-11',
+        first_date: '2026-03-11',
+        recorded_at: '2026-03-11T03:00:00Z',
+        recorded_by: { id: admin.id, email: admin.email, name: admin.name },
+      },
+    });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveBill(held),
+      // Saved without its Faktur Pajak, then refused on Ajukan.
+      http.put('/api/v1/ap-bills/{apBillId}', ({ response }) => response(200).json(apBill.draft())),
+      http.post('/api/v1/ap-bills/{apBillId}/submit', ({ response }) =>
+        response(422).json(
+          {
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'vendor_bill_number', message: 'sudah dipakai' }],
+          },
+          { headers: { 'content-type': 'application/problem+json' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/purchasing/bills/${held.id}/edit`);
+    const numberInput = () => screen.getByLabelText(text.taxInvoiceNumberLabel);
+    await screen.findByRole('button', { name: shared.saveAndSubmit });
+    await user.clear(numberInput());
+    await user.clear(dateInput(text.taxInvoiceDateLabel));
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
+    await screen.findByText('sudah dipakai');
+
+    await user.type(numberInput(), '04012600000012345');
+
+    expect(screen.getByLabelText(text.taxInvoiceFirstDateLabel)).toBeInTheDocument();
+  });
+
   it('membuang penolakan Faktur Pajak begitu isian pasangannya dikosongkan', async () => {
     server.use(signedInAs(admin), serveOptions);
     const user = await openNew();
@@ -580,6 +653,7 @@ describe('Form Tagihan Vendor', () => {
           tax_invoice: {
             number: '04002600000012345',
             date: '2026-03-11',
+            first_date: '2026-03-11',
             recorded_at: '2026-03-11T03:00:00Z',
             recorded_by: { id: admin.id, email: admin.email, name: admin.name },
           },

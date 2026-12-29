@@ -43,7 +43,8 @@ func VATDocuments(pool *pgxpool.Pool) finance.VATSource {
 				Kind: finance.VATDocumentKind(row.Kind), ID: row.ID, Number: row.Number, Date: row.PostingDate,
 				PartyName: db.TextOf(row.VendorName), PartyNPWP: db.TextOf(row.VendorNpwp),
 				TaxInvoiceNumber: db.TextOf(row.TaxInvoiceNumber), TaxInvoiceDate: row.TaxInvoiceDate,
-				VoidDate: row.VoidDate,
+				FirstTaxInvoiceDate: row.TaxInvoiceFirstDate,
+				VoidDate:            row.VoidDate,
 				Counted: finance.VATAmounts{
 					DPP: row.Dpp.Sub(off.counted.DPP), PPN: row.Ppn.Sub(off.counted.PPN),
 				},

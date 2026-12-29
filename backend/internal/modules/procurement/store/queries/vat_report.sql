@@ -1,11 +1,11 @@
 -- name: ListVATBills :many
 -- The POSTED and VOIDED Tagihan Vendor and Uang Muka Vendor with PPN booked between date_from and
--- date_to or whose Faktur Pajak is dated then: finance says which Masa Pajak each counts in (spec
+-- date_to or whose first Faktur Pajak is dated then: finance says which Masa Pajak each counts in (spec
 -- #488). The PPN that can be credited and that which cannot are told apart, with the DPP of the lines
 -- bearing each. A bill's own PPN is never less than what it deducts, so one without PPN has nothing to
 -- report.
 SELECT b.kind, b.id, b.number::text AS number, b.posting_date, b.currency_code, b.vendor_name, b.vendor_npwp,
-       b.tax_invoice_number, b.tax_invoice_date, b.void_date,
+       b.tax_invoice_number, b.tax_invoice_date, b.tax_invoice_first_date, b.void_date,
        l.dpp::numeric AS dpp, l.ppn::numeric AS ppn, l.other_dpp::numeric AS other_dpp, l.other_ppn::numeric AS other_ppn
 FROM prc_ap_bills b
 CROSS JOIN LATERAL (
@@ -17,7 +17,7 @@ CROSS JOIN LATERAL (
     WHERE ap_bill_id = b.id
 ) l
 WHERE b.status IN ('POSTED', 'VOIDED') AND b.total_ppn <> 0
-  AND (b.posting_date BETWEEN @date_from AND @date_to OR b.tax_invoice_date BETWEEN @date_from AND @date_to);
+  AND (b.posting_date BETWEEN @date_from AND @date_to OR b.tax_invoice_first_date BETWEEN @date_from AND @date_to);
 
 -- name: ListVATDeductions :many
 -- What every POSTED and VOIDED Tagihan Vendor deducts of the Uang Muka Vendor with PPN that those of

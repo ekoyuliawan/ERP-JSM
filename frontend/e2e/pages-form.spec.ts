@@ -1047,6 +1047,39 @@ test.describe('form Tagihan Vendor', () => {
     await page.clock.runFor(1_000);
   };
 
+  // A Faktur Pajak Pengganti adds an isian with the longest name of the header (#543).
+  for (const width of [1440, 1200, 1024]) {
+    test(`isian Faktur Pajak Pengganti tidak menurunkan baris atau melebarkan halaman pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openForm(page, width);
+      await page.getByLabel(text.taxInvoiceNumberLabel).fill('04012600000012345');
+      // As the same font is drawn on another machine.
+      await page.addStyleTag({ content: 'label { letter-spacing: 0.5px }' });
+
+      await expect(page.getByLabel(text.taxInvoiceFirstDateLabel)).toBeVisible();
+      // The header's names only: those of the grid's cells are read out, not drawn.
+      const headed = [
+        text.vendorLabel,
+        text.taxInvoiceNumberLabel,
+        text.taxInvoiceDateLabel,
+        text.taxInvoiceFirstDateLabel,
+      ];
+      const heights = await Promise.all(
+        headed.map((name) =>
+          page
+            .locator('label', { hasText: new RegExp(`^${name}$`) })
+            .evaluate((label) => label.clientHeight),
+        ),
+      );
+      expect(new Set(heights).size).toBe(1);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      await expect(
+        bar(page).getByRole('button', { name: shared.save, exact: true }),
+      ).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   for (const width of [1440, 1280, 1200, 1024]) {
     test(`data terburuk utuh pada ${String(width)}px: angka, tombol, dan jalur pajak`, async ({
       page,

@@ -14,7 +14,7 @@ import (
 )
 
 // beforeDocumentReturn is the schema of an Instance that keeps no record of a return to DRAFT.
-const beforeDocumentReturn = 71
+const beforeDocumentReturn = 72
 
 // A document already in the books takes the return record as empty, and keeps it through down.
 func TestMigratingTheDocumentReturnRecordOntoExistingDocumentsAndBack(t *testing.T) {

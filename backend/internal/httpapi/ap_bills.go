@@ -46,7 +46,7 @@ func (s *Server) UpdateAPBill(ctx context.Context, request gen.UpdateAPBillReque
 	draft := apBillDraftOf(gen.APBillInput{
 		VendorId: body.VendorId, VendorBillNumber: body.VendorBillNumber, BillDate: body.BillDate,
 		PostingDate: body.PostingDate, DueDate: body.DueDate, Notes: body.Notes, Lines: body.Lines, Deductions: body.Deductions, Deposits: body.Deposits,
-		TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate,
+		TaxInvoiceNumber: body.TaxInvoiceNumber, TaxInvoiceDate: body.TaxInvoiceDate, TaxInvoiceFirstDate: body.TaxInvoiceFirstDate,
 	})
 	updated, err := s.procurement.APBills().Update(ctx, user.ID, request.ApBillId, draft, body.Version)
 	if err != nil {
@@ -119,13 +119,16 @@ func recordBillTaxInvoice(ctx context.Context, bills procurement.BillDocuments, 
 	if body == nil {
 		return procurement.APBill{}, errMissingBody
 	}
-	return bills.RecordTaxInvoice(ctx, user.ID, id, finance.TaxInvoiceInput{Number: body.Number, Date: body.Date.Time})
+	return bills.RecordTaxInvoice(ctx, user.ID, id, taxInvoiceRecordOf(body))
 }
 
-func taxInvoiceInputOf(number *string, date *openapi_types.Date) finance.TaxInvoiceInput {
+func taxInvoiceInputOf(number *string, date, firstDate *openapi_types.Date) finance.TaxInvoiceInput {
 	in := finance.TaxInvoiceInput{Number: valueOr(number)}
 	if date != nil {
 		in.Date = date.Time
+	}
+	if firstDate != nil {
+		in.FirstDate = firstDate.Time
 	}
 	return in
 }
@@ -227,7 +230,7 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 		PostingDate:      body.PostingDate.Time,
 		DueDate:          body.DueDate.Time,
 		Notes:            valueOr(body.Notes),
-		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate),
+		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate, body.TaxInvoiceFirstDate),
 		Lines: mapSlice(body.Lines, func(l gen.APBillLineInput) procurement.APBillLineInput {
 			return procurement.APBillLineInput{
 				Description:  l.Description,

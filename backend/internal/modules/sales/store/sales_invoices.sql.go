@@ -138,7 +138,8 @@ SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer
        i.posted_at, i.posted_by_user_id, i.journal_entry_id,
        i.voided_at, i.voided_by_user_id, i.void_date, i.void_reason, i.reversal_journal_entry_id,
        i.returned_at, i.returned_by_user_id, i.return_reason,
-       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_recorded_at, i.tax_invoice_recorded_by_user_id
+       i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_first_date, i.tax_invoice_recorded_at,
+       i.tax_invoice_recorded_by_user_id
 FROM sls_sales_invoices i
 JOIN sls_customers c ON c.id = i.customer_id
 WHERE i.id = $1 AND i.kind = $2
@@ -199,6 +200,7 @@ type GetSalesInvoiceRow struct {
 	ReturnReason               *string
 	TaxInvoiceNumber           *string
 	TaxInvoiceDate             *time.Time
+	TaxInvoiceFirstDate        *time.Time
 	TaxInvoiceRecordedAt       *time.Time
 	TaxInvoiceRecordedByUserID *uuid.UUID
 }
@@ -256,6 +258,7 @@ func (q *Queries) GetSalesInvoice(ctx context.Context, arg GetSalesInvoiceParams
 		&i.ReturnReason,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceDate,
+		&i.TaxInvoiceFirstDate,
 		&i.TaxInvoiceRecordedAt,
 		&i.TaxInvoiceRecordedByUserID,
 	)
@@ -607,7 +610,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
 FROM sls_sales_invoices
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -619,11 +622,12 @@ type LockSalesInvoiceParams struct {
 }
 
 type LockSalesInvoiceRow struct {
-	Status            string
-	Version           int32
-	JournalEntryID    *uuid.UUID
-	SubmittedByUserID *uuid.UUID
-	TaxInvoiceNumber  *string
+	Status              string
+	Version             int32
+	JournalEntryID      *uuid.UUID
+	SubmittedByUserID   *uuid.UUID
+	TaxInvoiceNumber    *string
+	TaxInvoiceFirstDate *time.Time
 }
 
 func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoiceParams) (LockSalesInvoiceRow, error) {
@@ -635,6 +639,7 @@ func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoicePara
 		&i.JournalEntryID,
 		&i.SubmittedByUserID,
 		&i.TaxInvoiceNumber,
+		&i.TaxInvoiceFirstDate,
 	)
 	return i, err
 }
@@ -708,18 +713,20 @@ const recordTaxInvoice = `-- name: RecordTaxInvoice :execrows
 UPDATE sls_sales_invoices SET
     tax_invoice_number              = $1::text,
     tax_invoice_date                = $2::date,
-    tax_invoice_recorded_at         = $3::timestamptz,
-    tax_invoice_recorded_by_user_id = $4::uuid
-WHERE id = $5 AND kind = $6 AND status = 'POSTED'
+    tax_invoice_first_date          = $3::date,
+    tax_invoice_recorded_at         = $4::timestamptz,
+    tax_invoice_recorded_by_user_id = $5::uuid
+WHERE id = $6 AND kind = $7 AND status = 'POSTED'
 `
 
 type RecordTaxInvoiceParams struct {
-	Number string
-	Date   time.Time
-	Now    time.Time
-	By     uuid.UUID
-	ID     uuid.UUID
-	Kind   string
+	Number    string
+	Date      time.Time
+	FirstDate time.Time
+	Now       time.Time
+	By        uuid.UUID
+	ID        uuid.UUID
+	Kind      string
 }
 
 // The Faktur Pajak is a tax note: the invoice's version, trail and Document Status stay as they are.
@@ -727,6 +734,7 @@ func (q *Queries) RecordTaxInvoice(ctx context.Context, arg RecordTaxInvoicePara
 	result, err := q.db.Exec(ctx, recordTaxInvoice,
 		arg.Number,
 		arg.Date,
+		arg.FirstDate,
 		arg.Now,
 		arg.By,
 		arg.ID,
