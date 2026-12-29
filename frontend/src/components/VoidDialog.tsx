@@ -143,6 +143,9 @@ export function VoidDialog({
   );
 }
 
+/** Narrower than this, the Jurnal Pembalik scrolls sideways instead of squeezing its amounts. */
+const reversalMinWidth = 480;
+
 /** The Jurnal Pembalik a void will make: each line of the Journal Entry with its side swapped. */
 function Reversal({
   title,
@@ -164,12 +167,15 @@ function Reversal({
       size="small"
       rowKey="no"
       pagination={false}
-      scroll={{ x: true }}
+      // Fixed columns, so that a long Akun turns to more lines instead of pushing a side out.
+      tableLayout="fixed"
+      scroll={{ x: reversalMinWidth }}
       dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
       columns={[
         {
           title,
           key: 'account',
+          className: styles.account ?? '',
           render: (_, { account }) => journal.refLabel(account.code, account.name),
         },
         ...(['DEBIT', 'CREDIT'] as const).map((side) => ({

@@ -5,7 +5,16 @@ import AxeBuilder from '@axe-core/playwright';
 import { type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages.ts';
-import { answer, clippedText, onScreen, openAt, pageOverflow, widths, wcag } from './browser.ts';
+import {
+  answer,
+  clippedText,
+  onScreen,
+  openAt,
+  pageOverflow,
+  widths,
+  wcag,
+  worstOf,
+} from './browser.ts';
 import { type Schemas, me, posted, user } from './fixtures.ts';
 import { note, others, waiting } from './fixtures/documents.ts';
 import { long, threeLines, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
@@ -465,6 +474,42 @@ test.describe('detail dokumen', () => {
       expect(cut).toEqual([]);
     });
   }
+
+  // break-ui, #521: names of 100 characters took half of a short window.
+  test('kepala tetap pendek dengan nama yang sangat panjang di jendela 600px', async ({ page }) => {
+    await openInvoice(page, worst, 1200);
+    await page.setViewportSize({ width: 1200, height: 600 });
+
+    const head = await title(page).locator('xpath=ancestor::header').boundingBox();
+    expect(head?.height ?? 0).toBeLessThanOrEqual(200);
+  });
+
+  // break-ui, #521: a long Akun pushed Debit and Kredit of the Jurnal Pembalik out of the dialog.
+  test('Jurnal Pembalik di dialog Void utuh dengan nama Akun yang sangat panjang', async ({
+    page,
+  }) => {
+    const unpaid: Schemas['SalesInvoice'] = {
+      ...worstOf(posted),
+      settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+    };
+    const path = `/api/v1/sales-invoices/${posted.id}`;
+    await page.setViewportSize({ width: 1024, height: 800 });
+    await openAt(page, `/sales/invoices/${posted.id}`, title(page), {
+      ...cashier,
+      [path]: unpaid,
+    });
+
+    await openMenu(page);
+    await page.getByRole('menuitem', { name: cycle.void }).click();
+
+    const reversal = page.getByRole('dialog').getByRole('table');
+    await expect(reversal).toBeVisible();
+    const hidden = await reversal.evaluate((table) => {
+      const box = table.parentElement;
+      return box === null ? undefined : box.scrollWidth - box.clientWidth;
+    });
+    expect(hidden).toBeLessThanOrEqual(1);
+  });
 
   test('cetak memuat semua baris, juga yang belum ditampilkan', async ({ page }) => {
     await openInvoice(page, long, 1200);

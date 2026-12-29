@@ -26,3 +26,7 @@
 .reversal {
   margin-bottom: var(--ant-margin);
 }
+
+.account {
+  overflow-wrap: anywhere;
+}

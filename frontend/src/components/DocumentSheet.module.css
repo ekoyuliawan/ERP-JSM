@@ -77,6 +77,7 @@
 
 .fact {
   flex: 0 1 auto;
+  max-width: min(var(--ant-party-width), 100%);
 }
 
 .money {
@@ -93,6 +94,15 @@
 
 .factValue {
   font-weight: var(--ant-font-weight-medium);
+}
+
+/* The head stays on screen, so a long name must not fill it. A figure is never cut. */
+.party .factValue,
+.fact .factValue {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
 }
 
 .money .factValue {

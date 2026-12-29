@@ -163,7 +163,11 @@ function Fact({
       <div id={id} className={styles.factLabel}>
         {label}
       </div>
-      <div className={`${styles.factValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}>
+      <div
+        className={`${styles.factValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}
+        // A name or a reference of any length, of which the head has room for two lines.
+        {...(typeof value === 'string' && !money && { title: value })}
+      >
         {value}
         {note !== undefined && <span className={styles.factNote}> ({note})</span>}
       </div>
