@@ -5,6 +5,7 @@ import { useId } from 'react';
 import { useMe } from '../hooks/useAuth';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { isForeignEntry } from '../lib/journal';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { Amount } from './Amount';
@@ -72,8 +73,14 @@ export function JournalEntryCard({
           {title}
         </h2>
         {help !== undefined && <span className={styles.help}>{help}</span>}
+        {isForeignEntry(entry) && <span className={styles.help}>{text.baseAmounts}</span>}
         {reads && first !== undefined && (
-          <Link {...ledgerOf(first.account, entry.entry_date)} className={styles.ledger}>
+          <Link
+            {...ledgerOf(first.account, entry.entry_date)}
+            className={styles.ledger}
+            // A Buku Besar is of one Akun: the first line's, which the document is about.
+            title={text.refLabel(first.account.code, first.account.name)}
+          >
             {ledgerText}
           </Link>
         )}
@@ -125,11 +132,7 @@ function columns(
             ) : (
               <span className={styles.name}>{name}</span>
             )}
-            {memo !== undefined && (
-              <span className={styles.memo} title={memo}>
-                {memo}
-              </span>
-            )}
+            {memo !== undefined && <span className={styles.memo}>{memo}</span>}
           </div>
         );
       },

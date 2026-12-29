@@ -29,10 +29,11 @@
   margin-inline-start: auto;
 }
 
-/* The Account on one line, its memo cut short after it. */
+/* The memo after its Account, on the next line where both do not fit. */
 .account {
   display: flex;
-  gap: var(--ant-margin-xs);
+  flex-wrap: wrap;
+  gap: 0 var(--ant-margin-xs);
   min-width: 0;
 }
 
@@ -52,12 +53,9 @@ a.name:focus-visible {
 }
 
 .memo {
-  flex: 1 1 0;
   min-width: 0;
-  overflow: hidden;
+  overflow-wrap: anywhere;
   color: var(--ant-color-text-secondary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .centre {

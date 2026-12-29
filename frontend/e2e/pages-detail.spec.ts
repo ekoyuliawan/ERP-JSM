@@ -502,7 +502,8 @@ test.describe('detail dokumen', () => {
     await openMenu(page);
     await page.getByRole('menuitem', { name: cycle.void }).click();
 
-    const reversal = page.getByRole('dialog').getByRole('table');
+    // The last table: the column heads stick in one of their own.
+    const reversal = page.getByRole('dialog').getByRole('table').last();
     await expect(reversal).toBeVisible();
     const hidden = await reversal.evaluate((table) => {
       const box = table.parentElement;

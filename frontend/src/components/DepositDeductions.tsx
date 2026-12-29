@@ -168,6 +168,8 @@ export function DepositDeductions<Values extends FieldValues>({
       <SheetLines<DeductionRow>
         rowKey="id"
         anchored={false}
+        // A form: every row holds an input, and its error.
+        collapsible={false}
         label={text.depositsTitle}
         columns={columns}
         dataSource={rows}

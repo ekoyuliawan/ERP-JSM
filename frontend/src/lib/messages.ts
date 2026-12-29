@@ -1837,6 +1837,8 @@ export const messages = {
     cancel: 'Batal',
   },
   journalEntry: {
+    // Shown where an entry was made in another currency than its amounts read in.
+    baseAmounts: 'Nominal dalam mata uang dasar.',
     lineNumberLabel: 'No.',
     accountLabel: 'Akun',
     costCenterLabel: 'Pusat Biaya',

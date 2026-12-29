@@ -1,11 +1,12 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, Table, theme } from 'antd';
+import { Alert, Button, Flex, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
 import { today } from '../lib/dates';
+import { isForeignEntry } from '../lib/journal';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
@@ -16,6 +17,7 @@ import { FormDialog } from './FormDialog';
 import type { RecapRow } from './PostingRecap';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
+import { SheetLines } from './SheetLines';
 import { TextField } from './TextField';
 import styles from './VoidDialog.module.css';
 
@@ -42,6 +44,10 @@ interface VoidDialogProps {
   /** The last void's error, shown above the form. */
   error: Error | null;
   onClose: () => void;
+}
+
+interface NumberedLine extends JournalEntryLine {
+  no: number;
 }
 
 /** Asks for the void date (today unless changed) and the reason, then voids a posted document. */
@@ -162,34 +168,37 @@ function Reversal({
     CREDIT: 'DEBIT',
   };
   return (
-    <Table<JournalEntryLine & { no: number }>
-      className={styles.reversal ?? ''}
-      size="small"
-      rowKey="no"
-      pagination={false}
-      // Fixed columns, so that a long Akun turns to more lines instead of pushing a side out.
-      tableLayout="fixed"
-      scroll={{ x: reversalMinWidth }}
-      dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
-      columns={[
-        {
-          title,
-          key: 'account',
-          className: styles.account ?? '',
-          render: (_, { account }) => journal.refLabel(account.code, account.name),
-        },
-        ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
-          title: journal.side[side],
-          key: side.toLowerCase(),
-          align: 'right' as const,
-          render: (_: unknown, line: JournalEntryLine) =>
-            swapped[line.side] === side ? (
-              <Amount shown={formatAmount(line.amount_base, minorUnit)} />
-            ) : (
-              '–'
-            ),
-        })),
-      ]}
-    />
+    <div className={styles.reversal}>
+      {isForeignEntry(entry) && <div className={styles.label}>{journal.baseAmounts}</div>}
+      {/* A long entry shows its first lines, like the sheet, so the buttons stay near. */}
+      <SheetLines<NumberedLine>
+        rowKey="no"
+        label={title}
+        anchored={false}
+        // Fixed columns, so that a long Akun turns to more lines instead of pushing a side out.
+        tableLayout="fixed"
+        minWidth={reversalMinWidth}
+        dataSource={entry.lines.map((line, index) => ({ ...line, no: index + 1 }))}
+        columns={[
+          {
+            title,
+            key: 'account',
+            className: styles.account ?? '',
+            render: (_, { account }) => journal.refLabel(account.code, account.name),
+          },
+          ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
+            title: journal.side[side],
+            key: side.toLowerCase(),
+            align: 'right' as const,
+            render: (_: unknown, line: JournalEntryLine) =>
+              swapped[line.side] === side ? (
+                <Amount shown={formatAmount(line.amount_base, minorUnit)} />
+              ) : (
+                '–'
+              ),
+          })),
+        ]}
+      />
+    </div>
   );
 }

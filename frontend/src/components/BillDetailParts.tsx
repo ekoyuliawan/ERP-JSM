@@ -1,3 +1,4 @@
+import { billDueFigure } from './BillFigures';
 import { Link } from '@tanstack/react-router';
 import { Alert } from 'antd';
 
@@ -196,7 +197,12 @@ export function billFacts(bill: Bill, text: BillText, left?: DocumentFact): Docu
   const { settlement } = bill;
   return [
     { label: text.postingDateLabel, value: formatDate(bill.posting_date) },
-    { label: text.dueDateLabel, value: formatDate(bill.due_date) },
+    // With the days left, in the words every due date uses.
+    billDueFigure(
+      { ...messages.salesInvoices, dueDateLabel: text.dueDateLabel },
+      bill.due_date,
+      settlement,
+    ),
     // Also at the foot of the sheet, where a Uang Muka's balance takes its place.
     left === undefined
       ? { label: text.billNumberLabel, value: bill.vendor_bill_number }

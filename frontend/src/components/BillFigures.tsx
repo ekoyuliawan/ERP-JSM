@@ -14,7 +14,7 @@ export function billDueFigure(
     dueIn: (days: number) => string;
   },
   due: string,
-  settlement: Settlement | undefined,
+  settlement: Pick<Settlement, 'outstanding'> | undefined,
 ): DocumentFact {
   return {
     label: text.dueDateLabel,

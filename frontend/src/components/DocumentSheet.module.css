@@ -97,12 +97,27 @@
 }
 
 /* The head stays on screen, so a long name must not fill it. A figure is never cut. */
-.party .factValue,
 .fact .factValue {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
+}
+
+/* Whole for the keyboard, which gets no tooltip, and on paper. */
+.fact .factValue:focus-visible {
+  -webkit-line-clamp: unset;
+}
+
+@media print {
+  .fact .factValue {
+    -webkit-line-clamp: unset;
+  }
+}
+
+/* Money is rightmost also where no party takes up the room before it. */
+.fact + .money {
+  margin-inline-start: auto;
 }
 
 .money .factValue {
@@ -159,11 +174,6 @@
   align-items: start;
 }
 
-/* What there is to decide by comes before the sheet once the columns stack. */
-.leads .aside {
-  order: -1;
-}
-
 @media (min-width: 1024px) {
   .head {
     position: sticky;
@@ -177,8 +187,13 @@
     grid-template-columns: minmax(0, 1fr) var(--ant-side-column-width);
   }
 
+  /* The column leads in the document, and still stands beside the sheet. */
+  .leads .main {
+    grid-area: 1 / 1;
+  }
+
   .leads .aside {
-    order: 0;
+    grid-area: 1 / 2;
   }
 
   .aside {

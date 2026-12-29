@@ -100,6 +100,22 @@ export function DocumentSheet({
   const shown = facts.filter((fact) => fact !== undefined);
   // Money closes the strip, however a page lists its facts.
   const ordered = [...shown.filter((fact) => !fact.money), ...shown.filter((fact) => fact.money)];
+  const main = (
+    <div key="main" className={styles.main}>
+      <div className={styles.sheet}>{children}</div>
+      {below}
+    </div>
+  );
+  const column = (
+    <aside
+      key="aside"
+      className={`${styles.aside ?? ''} ${asideStays ? (styles.stays ?? '') : ''}`}
+      // Where it stops, under the head; without effect where it does not stay.
+      style={asideStays ? { top: height + token.margin } : undefined}
+    >
+      {aside}
+    </aside>
+  );
   return (
     <StickyOffsetContext value={height}>
       <header ref={head} className={`${pageHead.head ?? ''} ${styles.head ?? ''}`}>
@@ -132,21 +148,15 @@ export function DocumentSheet({
       </header>
       {notices}
       <div className={`${styles.body ?? ''} ${asideLeads ? (styles.leads ?? '') : ''}`}>
-        <div className={styles.main}>
-          <div className={styles.sheet}>{children}</div>
-          {below}
-        </div>
-        <aside
-          className={`${styles.aside ?? ''} ${asideStays ? (styles.stays ?? '') : ''}`}
-          // Where it stops, under the head; without effect where it does not stay.
-          style={asideStays ? { top: height + token.margin } : undefined}
-        >
-          {aside}
-        </aside>
+        {/* What there is to decide by is read, and tabbed through, before the lines. */}
+        {asideLeads ? [column, main] : [main, column]}
       </div>
     </StickyOffsetContext>
   );
 }
+
+/** From about this many characters a fact can be cut, so it takes the focus to be read whole. */
+const clampedFrom = 40;
 
 function Fact({
   label,
@@ -165,8 +175,9 @@ function Fact({
       </div>
       <div
         className={`${styles.factValue ?? ''} ${wrong ? (styles.wrong ?? '') : ''}`}
-        // A name or a reference of any length, of which the head has room for two lines.
+        // A reference of any length, of which the head has room for two lines.
         {...(typeof value === 'string' && !money && { title: value })}
+        {...(typeof value === 'string' && !party && value.length > clampedFrom && { tabIndex: 0 })}
       >
         {value}
         {note !== undefined && <span className={styles.factNote}> ({note})</span>}
