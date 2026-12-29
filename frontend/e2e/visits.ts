@@ -10,6 +10,7 @@ import {
   huge,
   idr,
   journalPreview,
+  line,
   longName,
   me,
   posted,
@@ -624,9 +625,102 @@ function batchPrintVisits(): Visit[] {
   ];
 }
 
+/**
+ * A Draf saved before it is complete (#534), on its detail and its form: a complete line, one
+ * without its Harga satuan, and one with only its Deskripsi. The worst is 60 lines of those.
+ */
+function incompleteVisits(): Visit[] {
+  // Ids of their own, so `npm run shoot` opens these states by their addresses.
+  const invoiceId = '0190f1d2-0000-7000-8000-00000000f016';
+  const depositId = '0190f1d2-0000-7000-8000-00000000a916';
+  const { item, quantity, unit, tax_code, revenue_account } = line;
+  // Never submitted, so without an Entri Jurnal.
+  const trail = {
+    ...draft.trail,
+    submitted_at: undefined,
+    submitted_by: undefined,
+    posted_at: undefined,
+    posted_by: undefined,
+    journal_entry: undefined,
+  };
+  const invoice: Schemas['SalesInvoice'] = {
+    ...draft,
+    id: invoiceId,
+    draft_code: 'DRAFT-0016',
+    trail,
+    provisional: true,
+    lines: [
+      line,
+      {
+        line_no: 2,
+        item,
+        description: 'Jasa kebersihan menyusul',
+        quantity,
+        unit,
+        tax_code,
+        revenue_account,
+        incomplete: true,
+        cancelled: '0',
+      },
+      { line_no: 3, description: 'Lembur menyusul', unit: '', incomplete: true, cancelled: '0' },
+    ],
+    subtotal: line.amount,
+    total_dpp: line.dpp_amount,
+    total_ppn: line.ppn_amount,
+    total: '13320000',
+    net_total: '13320000',
+  };
+  const deposit: Schemas['CustomerDeposit'] = {
+    ...customerDeposit,
+    id: depositId,
+    draft_code: 'DRAFT-0016',
+    number: undefined,
+    status: 'DRAFT',
+    provisional: true,
+    description: '',
+    dpp_amount: undefined,
+    ppn_amount: undefined,
+    total: '0',
+    estimated_pph23: undefined,
+    billed_customer: undefined,
+    settlement: undefined,
+    trail,
+  };
+  const records = [
+    {
+      at: '/sales/invoices',
+      api: 'sales-invoices',
+      param: 'salesInvoiceId',
+      id: invoiceId,
+      ordinary: invoice,
+      worst: { ...worstOf(invoice), id: invoiceId },
+    },
+    {
+      at: '/sales/deposits',
+      api: 'customer-deposits',
+      param: 'customerDepositId',
+      id: depositId,
+      ordinary: deposit,
+      worst: { ...worstOf(deposit), id: depositId },
+    },
+  ];
+  return records.flatMap(({ at, api, param, id, ordinary, worst }) => {
+    const answer = `/api/v1/${api}/${id}`;
+    return ['', '/edit'].map((page) => ({
+      route: `${at}/$${param}${page}`,
+      state: 'Belum lengkap',
+      path: `${at}/${id}${page}`,
+      instead: { ...formAnswers, [answer]: ordinary },
+      worst: { ...formAnswers, [answer]: worst },
+      checkedWorst: true,
+    }));
+  });
+}
+
 export const visits: Visit[] = [
   ...examinationVisits(),
   ...returnedVisits(),
+  ...incompleteVisits(),
   ...batchPrintVisits(),
   ...handoverVisits(),
   ...reconciliationVisits(),
