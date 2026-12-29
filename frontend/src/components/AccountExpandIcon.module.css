@@ -1,0 +1,12 @@
+/* AntD floats the indent and the button of a tree, which a column squeezed by a name does not count
+   as part of its width: in the line they are counted, so a code is never written over the name. */
+.tree :global(.ant-table-row-indent),
+.tree :global(.ant-table-row-expand-icon) {
+  float: none;
+  display: inline-block;
+  vertical-align: middle;
+}
+
+.tree :global(.ant-table-row-indent) {
+  height: 0;
+}

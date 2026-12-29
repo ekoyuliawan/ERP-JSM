@@ -1,0 +1,42 @@
+/* The fields on their cards take what is left over, so the column beside them keeps its width until
+   it goes under them, where it takes the whole line. */
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ant-margin-md);
+}
+
+/* The parts of the form one under another, each on its card. */
+.sections,
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ant-margin-md);
+  min-width: 0;
+}
+
+.sections {
+  flex: 999 1 calc(2 * var(--ant-side-column-width));
+}
+
+.aside {
+  flex: 1 1 var(--ant-side-column-width);
+}
+
+.heading {
+  margin: 0 0 var(--ant-margin-sm);
+  font-size: var(--ant-font-size-heading-5);
+}
+
+/* Two short numbers beside each other, one under the other where the card is narrow. */
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--ant-margin-sm);
+}
+
+.pair > * {
+  flex: 1 1 var(--ant-side-column-width);
+  min-width: 0;
+}

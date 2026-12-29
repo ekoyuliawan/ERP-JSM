@@ -22,6 +22,7 @@ import { type MasterValues, codeAndStatusControl, pageControl } from '../lib/mas
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import type { Destination } from '../lib/sourceDocuments';
+import { CardColumns } from './CardColumns';
 import { CheckboxField } from './CheckboxField';
 import styles from './DocumentFormPage.module.css';
 import { Forbidden } from './Forbidden';
@@ -295,7 +296,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
         noValidate
         className={styles.form ?? ''}
       >
-        <div className={styles.head}>
+        <CardColumns aside={record !== undefined && <History record={record} />}>
           <Card>
             <h2 className={own.heading}>{text.identity}</h2>
             <Flex gap={token.marginSM}>
@@ -342,8 +343,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
             <h2 className={own.heading}>{text.billing}</h2>
             <Billing form={form} record={start} />
           </Card>
-          <div>{record !== undefined && <History record={record} />}</div>
-        </div>
+        </CardColumns>
         <FormBar
           errorCount={Object.keys(formState.errors).length}
           submitCount={formState.submitCount}

@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -45,6 +45,19 @@ async function openAsEditor(settings = current) {
 }
 
 describe('Pengaturan Perusahaan: mengubah', () => {
+  it('menyimpan Simpan di bilah bawah, menonjol hanya saat ada perubahan', async () => {
+    const { user, address } = await openAsEditor();
+    const bar = within(screen.getByRole('group', { name: messages.documentForm.barLabel }));
+    const save = bar.getByRole('button', { name: text.submit });
+    expect(bar.getByText(messages.masterPage.unchanged)).toBeInTheDocument();
+    expect(save).not.toHaveClass('ant-btn-primary');
+
+    await user.type(address, ' Blok B');
+
+    expect(bar.getByText(messages.masterPage.changed)).toBeInTheDocument();
+    expect(save).toHaveClass('ant-btn-primary');
+  });
+
   it('bertanya sebelum isian yang diubah hilang karena pindah halaman atau tab ditutup', async () => {
     const { user, address, router } = await openAsEditor();
     await user.type(address, ' Blok B');

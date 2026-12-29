@@ -1,8 +1,16 @@
 import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
-import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Button, Form, Table, Typography, theme, type TableColumnsType } from 'antd';
+import { getRouteApi, useLocation } from '@tanstack/react-router';
+import {
+  Alert,
+  Button,
+  ConfigProvider,
+  Form,
+  Table,
+  Typography,
+  type TableColumnsType,
+} from 'antd';
 import { useState } from 'react';
 
 import { CancelOutcome } from '../components/CancelOutcome';
@@ -10,11 +18,18 @@ import { ConfirmButton } from '../components/ConfirmButton';
 import { DateFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
-import { ListContent } from '../components/ListContent';
+import { FilterBar } from '../components/FilterBar';
+import { QueueTabs } from '../components/ListBar';
+import { PageBar } from '../components/PageBar';
+import { ListFoot } from '../components/ListFoot';
+import { LoadedContent } from '../components/LoadedContent';
 import { tableContent } from '../components/LoadOutline';
+import { ListNotices } from '../components/MasterList';
 import { NoData, Page } from '../components/Page';
-import { nameClass, pageTableLook, wholeClass } from '../components/pageTable';
+import { pageTableLook, wholeClass } from '../components/pageTable';
 import { ReceiveWithholdingCertificatesDialog } from '../components/ReceiveWithholdingCertificatesDialog';
+import { ReportSheet, growClass } from '../components/ReportSheet';
+import { ReportName } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StatusLabel } from '../components/StatusLabel';
@@ -26,7 +41,6 @@ import {
   useWithholdingCertificates,
 } from '../hooks/useWithholdingCertificates';
 import { useActionFocus } from '../hooks/useActionFocus';
-import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { WithholdingCertificate } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate } from '../lib/dates';
@@ -34,15 +48,19 @@ import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { emptiesLastPage } from '../lib/pagination';
 import { can } from '../lib/permissions';
+import { listRows } from '../lib/queryState';
 import {
   type WithholdingCertificateSearch,
   isWithholdingFiltered,
   isWithholdingRangeValid,
   reportAsOf,
+  unreceivedReportAnchor,
   withholdingCertificatePageSize,
   withholdingCertificateStatusFilters,
 } from '../lib/withholdingCertificateSearch';
 import { SelectInput } from '../components/SelectInput';
+import { listBarTheme } from '../theme';
+import { FocusableText } from '../components/FocusableText';
 
 const text = messages.withholdingCertificates;
 const { refLabel } = messages.documentForm;
@@ -71,8 +89,9 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
     {
       title: text.customerLabel,
       key: 'customer',
+      className: growClass,
       render: (_, { customer }) => (
-        <div className={nameClass}>{refLabel(customer.code, customer.name)}</div>
+        <ReportName>{refLabel(customer.code, customer.name)}</ReportName>
       ),
     },
     {
@@ -99,18 +118,25 @@ function columns(minorUnit: number): TableColumnsType<WithholdingCertificate> {
     {
       title: text.numberLabel,
       key: 'number',
-      render: (_, { number, previous_numbers }) => (
-        <>
-          <span className={wholeClass}>{number ?? ''}</span>
-          {previous_numbers.map((previous) => (
-            <div key={`${previous.number}-${previous.received_date}`}>
-              <Typography.Text type="secondary">
-                {text.previousNumber(previous.number, formatDate(previous.received_date))}
+      // The numbers it had before stand beside the one it has, on one line.
+      render: (_, { number, previous_numbers }) => {
+        const before = previous_numbers.map((previous) =>
+          text.previousNumber(previous.number, formatDate(previous.received_date)),
+        );
+        const numbers = (
+          <ReportName short whole={[number ?? '', ...before].join(' · ')}>
+            <span>{number ?? ''}</span>
+            {before.map((line) => (
+              <Typography.Text key={line} type="secondary">
+                {' '}
+                {line}
               </Typography.Text>
-            </div>
-          ))}
-        </>
-      ),
+            ))}
+          </ReportName>
+        );
+        // A User who cannot tick has nothing else in the row to rest the keyboard on.
+        return before.length > 0 ? <FocusableText>{numbers}</FocusableText> : numbers;
+      },
     },
     {
       title: text.receivedDateLabel,
@@ -133,7 +159,6 @@ export function WithholdingCertificatesPage() {
 }
 
 function WithholdingCertificates() {
-  const { token } = theme.useToken();
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -145,7 +170,8 @@ function WithholdingCertificates() {
   const options = useWithholdingCertificateFilterOptions();
   const cancel = useCancelWithholdingReceipt();
   const { sentFrom, mayFocus } = useActionFocus();
-  const scrollRegion = useScrollRegion(text.title);
+  // Which view is shown is in the address, so a link such as Beranda's opens the report.
+  const reported = useLocation({ select: ({ hash }) => hash === unreceivedReportAnchor });
 
   if (query.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -183,6 +209,14 @@ function WithholdingCertificates() {
     }
   };
   const canUpdate = me.data !== undefined && can(me.data, 'withholding_certificate.update');
+  const { filterValue } = messages.documentList;
+  const customer = options.data?.customers.find(({ id }) => id === search.customer_id);
+  const printed = [
+    customer && filterValue(text.customerLabel, refLabel(customer.code, customer.name)),
+    search.status !== 'all' && filterValue(text.statusLabel, text.statuses[search.status]),
+    search.date_from && filterValue(text.dateFromLabel, formatDate(search.date_from)),
+    search.date_to && filterValue(text.dateToLabel, formatDate(search.date_to)),
+  ];
   // Only the rows of this page are known, and only they can be ticked: one that left the page on a
   // reload is not acted on unseen.
   const chosen = (query.data?.items ?? []).filter(({ id }) => selected.includes(id));
@@ -242,122 +276,158 @@ function WithholdingCertificates() {
 
   return (
     <>
-      <Page title={text.title} {...(canUpdate && { actions })}>
-        <FilterRow>
-          <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
-            <SelectInput
-              id={`${idPrefix}-customer-filter`}
-              aria-label={text.customerLabel}
-              style={{ minWidth: 240 }}
-              showSearch={{ optionFilterProp: 'label' }}
-              value={search.customer_id}
+      <Page fill title={text.title} {...(canUpdate && !reported && { actions })}>
+        <ConfigProvider theme={listBarTheme}>
+          <PageBar>
+            <QueueTabs
+              label={text.views}
+              value={reported ? 'report' : 'list'}
               options={[
-                { value: '', label: text.allCustomers },
-                ...(options.data?.customers ?? []).map(({ id, code, name }) => ({
-                  value: id,
-                  label: refLabel(code, name),
-                })),
+                { value: 'list', label: text.listView },
+                { value: 'report', label: text.reportView },
               ]}
-              onChange={(customerId: string) => {
-                onFilter({ customer_id: customerId });
+              onChange={(view) => {
+                // What was said of a cancel is not said again on the way back.
+                forgetCancelled();
+                void navigate({
+                  search: (prev) => prev,
+                  hash: view === 'report' ? unreceivedReportAnchor : '',
+                });
               }}
             />
-          </Form.Item>
-          <Form.Item label={text.statusLabel} htmlFor={`${idPrefix}-status-filter`}>
-            <SelectInput
-              id={`${idPrefix}-status-filter`}
-              aria-label={text.statusLabel}
-              style={{ minWidth: 200 }}
-              value={search.status}
-              options={statusOptions}
-              onChange={(status: WithholdingCertificateSearch['status']) => {
-                onFilter({ status });
-              }}
-            />
-          </Form.Item>
-          {(
-            [
-              ['date_from', text.dateFromLabel],
-              ['date_to', text.dateToLabel],
-            ] as const
-          ).map(([name, label]) => (
-            <DateFilter
-              key={name}
-              id={`${idPrefix}-${name}`}
-              label={label}
-              value={search[name]}
-              onChange={(date) => {
-                onFilter({ [name]: date });
-              }}
-            />
-          ))}
-        </FilterRow>
-        {!rangeValid && (
-          <Alert
-            type="warning"
-            showIcon
-            style={{ marginBottom: token.marginMD }}
-            title={text.invalidRange}
+          </PageBar>
+        </ConfigProvider>
+        {reported ? (
+          <UnreceivedWithholdingCertificatesReport
+            asOf={reportAsOf(search, new Date())}
+            onAsOf={(asOf) =>
+              void navigate({
+                search: (prev) => ({ ...prev, as_of: asOf }),
+                hash: unreceivedReportAnchor,
+              })
+            }
           />
-        )}
-        <CancelOutcome
-          cancel={cancel}
-          success={text.cancelled}
-          conflictMessage={text.conflict}
-          failedMessage={text.cancelFailed}
-          mayFocus={mayFocus}
-        />
-        <ListContent message={text.loadFailed} query={query} asked={rangeValid}>
-          {(shown) => (
-            <div ref={scrollRegion}>
-              <Table<WithholdingCertificate>
-                {...tableContent(shown, <NoData filtered={filtered}>{emptyText}</NoData>)}
-                rowKey="id"
-                columns={columns(query.data?.currency.minor_unit ?? 0)}
-                // Its eight columns turn their heads to a second line before the table scrolls.
-                scroll={{ x: true }}
-                {...pageTableLook}
-                {...(canUpdate && {
-                  rowSelection: {
-                    selectedRowKeys: selected,
-                    preserveSelectedRowKeys: true,
-                    onChange: (keys: React.Key[]) => {
-                      setSelected(keys.map(String));
-                    },
-                    // AntD's own name is the same on every row.
-                    getCheckboxProps: ({
-                      customer,
-                      customer_payment,
-                      invoice,
-                    }: WithholdingCertificate) => ({
-                      'aria-label': text.selectRow(
-                        customer_payment.number,
-                        invoice.number,
-                        customer.name,
-                      ),
-                    }),
-                  },
-                })}
-                pagination={{
-                  current: search.page,
-                  pageSize: withholdingCertificatePageSize,
-                  total: rangeValid ? (query.data?.total ?? 0) : 0,
-                  showSizeChanger: false,
-                  showTotal: (total) => text.total(total),
-                  onChange: (page) => {
-                    onSearch({ page });
-                  },
-                }}
+        ) : (
+          <>
+            <FilterBar choices={printed}>
+              <FilterRow flush>
+                <Form.Item label={text.customerLabel} htmlFor={`${idPrefix}-customer-filter`}>
+                  <SelectInput
+                    id={`${idPrefix}-customer-filter`}
+                    aria-label={text.customerLabel}
+                    style={{ minWidth: 240 }}
+                    showSearch={{ optionFilterProp: 'label' }}
+                    value={search.customer_id}
+                    options={[
+                      { value: '', label: text.allCustomers },
+                      ...(options.data?.customers ?? []).map(({ id, code, name }) => ({
+                        value: id,
+                        label: refLabel(code, name),
+                      })),
+                    ]}
+                    onChange={(customerId: string) => {
+                      onFilter({ customer_id: customerId });
+                    }}
+                  />
+                </Form.Item>
+                <Form.Item label={text.statusLabel} htmlFor={`${idPrefix}-status-filter`}>
+                  <SelectInput
+                    id={`${idPrefix}-status-filter`}
+                    aria-label={text.statusLabel}
+                    style={{ minWidth: 200 }}
+                    value={search.status}
+                    options={statusOptions}
+                    onChange={(status: WithholdingCertificateSearch['status']) => {
+                      onFilter({ status });
+                    }}
+                  />
+                </Form.Item>
+                {(
+                  [
+                    ['date_from', text.dateFromLabel],
+                    ['date_to', text.dateToLabel],
+                  ] as const
+                ).map(([name, label]) => (
+                  <DateFilter
+                    key={name}
+                    id={`${idPrefix}-${name}`}
+                    label={label}
+                    value={search[name]}
+                    onChange={(date) => {
+                      onFilter({ [name]: date });
+                    }}
+                  />
+                ))}
+              </FilterRow>
+            </FilterBar>
+            <ListNotices>
+              {!rangeValid && <Alert type="warning" showIcon title={text.invalidRange} />}
+              <CancelOutcome
+                cancel={cancel}
+                success={text.cancelled}
+                conflictMessage={text.conflict}
+                failedMessage={text.cancelFailed}
+                mayFocus={mayFocus}
               />
-            </div>
-          )}
-        </ListContent>
-        <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
-        <UnreceivedWithholdingCertificatesReport
-          asOf={reportAsOf(search, new Date())}
-          aboveLoaded={!query.isPending}
-          onAsOf={(asOf) => void navigate({ search: (prev) => ({ ...prev, as_of: asOf }) })}
-        />
+            </ListNotices>
+            <LoadedContent fill message={text.loadFailed} query={query}>
+              {(loading) => (
+                <>
+                  <ReportSheet label={text.title}>
+                    <Table<WithholdingCertificate>
+                      {...tableContent(
+                        {
+                          dataSource: rangeValid ? listRows(query) : [],
+                          loading: rangeValid && loading,
+                        },
+                        <NoData filtered={filtered}>{emptyText}</NoData>,
+                      )}
+                      rowKey="id"
+                      columns={columns(query.data?.currency.minor_unit ?? 0)}
+                      scroll={{ x: true }}
+                      {...pageTableLook}
+                      {...(canUpdate && {
+                        rowSelection: {
+                          selectedRowKeys: selected,
+                          preserveSelectedRowKeys: true,
+                          onChange: (keys: React.Key[]) => {
+                            setSelected(keys.map(String));
+                          },
+                          // AntD's own name is the same on every row.
+                          getCheckboxProps: ({
+                            customer,
+                            customer_payment,
+                            invoice,
+                          }: WithholdingCertificate) => ({
+                            'aria-label': text.selectRow(
+                              customer_payment.number,
+                              invoice.number,
+                              customer.name,
+                            ),
+                          }),
+                        },
+                      })}
+                      pagination={false}
+                    />
+                  </ReportSheet>
+                  {rangeValid && (query.data?.total ?? 0) > 0 && (
+                    <ListFoot
+                      page={search.page}
+                      pageSize={withholdingCertificatePageSize}
+                      total={query.data?.total ?? 0}
+                      totalText={text.total}
+                      onPage={(page) => {
+                        onSearch({ page });
+                      }}
+                      keys={false}
+                    />
+                  )}
+                </>
+              )}
+            </LoadedContent>
+            <ResultAnnouncement query={query} total={text.total} empty={emptyText} />
+          </>
+        )}
       </Page>
       {receiving !== null && (
         <ReceiveWithholdingCertificatesDialog
