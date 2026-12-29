@@ -1,5 +1,4 @@
 import { billDueFigure } from './BillFigures';
-import { Link } from '@tanstack/react-router';
 import { Alert } from 'antd';
 
 import type { APBill, APBillLine } from '../lib/api/client';
@@ -7,7 +6,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { sourceDocuments, vendorPayments } from '../lib/sourceDocuments';
+import { vendorPayments } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
 import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentSheet';
@@ -17,6 +16,7 @@ import { closingFacts, type SheetFact, SheetDetails } from './SheetDetails';
 import { LineNote, LineTax } from './SheetLines';
 import { SheetParty } from './SheetParty';
 import type { DocumentActions } from './SourceDocumentPage';
+import { DuplicateBills } from './DuplicateBills';
 import { TaxInvoiceRow, useTaxInvoiceAction } from './TaxInvoiceAction';
 import type { VoidBlock } from './VoidBlockedDialog';
 
@@ -129,28 +129,12 @@ function Payments({ bill, text }: { bill: Bill; text: BillText }) {
 
 /** The other documents of the Vendor with the same number, which a Draf is only warned about. */
 function Duplicates({ bill, text }: { bill: Bill; text: BillText }) {
-  const statusText = messages.documentStatus;
   return (
     <Alert
       type="warning"
       showIcon
       title={text.duplicateTitle}
-      description={
-        <ul>
-          {bill.duplicates.map((other) => {
-            const { label, routes } = sourceDocuments[other.kind];
-            // Named with its kind: each kind numbers its drafts from 1.
-            const code = `${label} ${other.number ?? other.draft_code}`;
-            return (
-              <li key={other.id}>
-                <Link {...routes.detail(other.id)}>
-                  {text.duplicateItem(code, statusText[other.status])}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      }
+      description={<DuplicateBills duplicates={bill.duplicates} text={text} />}
     />
   );
 }

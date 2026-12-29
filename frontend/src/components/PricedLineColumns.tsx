@@ -1,3 +1,4 @@
+import { Flex } from 'antd';
 import type { Control, UseFormReturn } from 'react-hook-form';
 
 import type { Currency } from '../lib/api/client';
@@ -139,6 +140,8 @@ interface OwnColumns<Props> {
   Amount: LineColumn<Props>['Cell'];
   /** Called once the User chooses or clears a line's Kode Pajak. */
   onTaxCodeChosen?: (props: Props) => void;
+  /** Beside the Kode Pajak: a mark on the line's taxes, such as one the User changed. */
+  TaxMark?: LineColumn<Props>['Cell'];
 }
 
 /**
@@ -152,6 +155,7 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
     afterQuantity = [],
     Amount,
     onTaxCodeChosen,
+    TaxMark,
   }: OwnColumns<Props & PricedCellProps<Values>>,
 ): readonly LineColumn<Props & PricedCellProps<Values>>[] {
   const cell = ({ form, idPrefix, index }: PricedCellProps<Values>) => ({
@@ -189,18 +193,28 @@ export function pricedLineColumns<Values extends PricedLinedValues, Props>(
       key: 'tax-code',
       title: text.taxCodeLabel,
       width: 'var(--ant-code-column-width)',
-      Cell: (props) => (
-        <TaxCodeField
-          {...cell(props)}
-          taxCodes={props.options.tax_codes}
-          onChosen={
-            onTaxCodeChosen &&
-            (() => {
-              onTaxCodeChosen(props);
-            })
-          }
-        />
-      ),
+      Cell: (props) => {
+        const field = (
+          <TaxCodeField
+            {...cell(props)}
+            taxCodes={props.options.tax_codes}
+            onChosen={
+              onTaxCodeChosen &&
+              (() => {
+                onTaxCodeChosen(props);
+              })
+            }
+          />
+        );
+        return TaxMark === undefined ? (
+          field
+        ) : (
+          <Flex align="center">
+            <div style={{ flex: 1, minWidth: 0 }}>{field}</div>
+            <TaxMark {...props} />
+          </Flex>
+        );
+      },
     },
     {
       key: 'cost-center',

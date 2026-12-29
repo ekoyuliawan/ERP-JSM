@@ -29,6 +29,7 @@ import {
 import { journal } from './fixtures/documents.ts';
 import { longDraft, worstDraft } from './fixtures/invoices.ts';
 import { bankAccount } from './fixtures/records.ts';
+import * as billForms from './fixtures/billForms.ts';
 import * as cashForms from './fixtures/cashForms.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
 import { visits } from './visits.ts';
@@ -1017,6 +1018,156 @@ test.describe('form Penerimaan Pelanggan dan Nota Kredit', () => {
 });
 
 // An isian that is wrong has the same red edge with and without the focus (#324).
+// The form of a Tagihan Vendor: the taxes of the line in use stand in a lane under the grid (#523).
+test.describe('form Tagihan Vendor', () => {
+  const text = messages.apBills;
+  const shared = messages.documentForm;
+  const bar = (page: Page) => page.getByRole('group', { name: shared.barLabel });
+  const lines = (page: Page) => page.getByRole('table', { name: shared.linesTitle });
+  const lane = (page: Page, line: number) =>
+    page.getByRole('group', { name: text.taxLane(line), exact: true });
+  /** Whether the lane of `line` is the one drawn: the others stand unseen at the same place. */
+  const shown = (page: Page, line: number) =>
+    lane(page, line).evaluate((element) => {
+      const holder = element.parentElement;
+      return holder !== null && getComputedStyle(holder).opacity === '1';
+    });
+  const cell = (page: Page, label: string, line: number) =>
+    page.getByRole('textbox', { name: shared.inLine(label, line), exact: true });
+  const openForm = async (page: Page, width: number, height = 900) => {
+    await page.setViewportSize({ width, height });
+    await openAt(
+      page,
+      `/purchasing/bills/${billForms.worstBill.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      billForms.instead,
+    );
+    // The form puts the cursor in Vendor on opening, through timers the fixed clock holds back:
+    // run them now, so that none takes the focus from a check half way.
+    await page.clock.runFor(1_000);
+  };
+
+  for (const width of [1440, 1280, 1200, 1024]) {
+    test(`data terburuk utuh pada ${String(width)}px: angka, tombol, dan jalur pajak`, async ({
+      page,
+    }) => {
+      await openForm(page, width, width === 1280 ? 600 : 900);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      for (const name of [shared.save, shared.saveAndSubmit]) {
+        const button = bar(page).getByRole('button', { name, exact: true });
+        await expect(button).toBeInViewport({ ratio: 1 });
+        expect(await uncovered(button)).toBe(true);
+      }
+      // Each figure of the bar is said whole.
+      expect(
+        await bar(page)
+          .locator('output')
+          .evaluateAll((all) =>
+            all.filter((each) => each.scrollWidth > each.clientWidth).map((e) => e.textContent),
+          ),
+      ).toEqual([]);
+      const first = lane(page, 1);
+      expect(await shown(page, 1)).toBe(true);
+      expect(
+        await first
+          .locator('input[inputmode="decimal"]')
+          .evaluateAll((all) =>
+            all.flatMap((each) =>
+              each instanceof HTMLInputElement && each.scrollWidth > each.clientWidth
+                ? [each.value]
+                : [],
+            ),
+          ),
+      ).toEqual([]);
+    });
+
+    test(`lolos axe WCAG A/AA pada ${String(width)}px`, async ({ page }) => {
+      await openForm(page, width);
+
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+  }
+
+  test('tabel tidak bergeser dan jalur mengikuti baris saat fokus berpindah', async ({ page }) => {
+    await openForm(page, 1440);
+    const firstRow = lines(page).locator('tbody tr[data-line]').first();
+    await cell(page, text.quantityLabel, 1).click();
+    const box = await firstRow.boundingBox();
+
+    for (const line of [2, 3, 1]) {
+      await cell(page, text.quantityLabel, line).click();
+      expect(await shown(page, line)).toBe(true);
+      expect(await shown(page, line === 1 ? 2 : line - 1)).toBe(false);
+      expect(await firstRow.boundingBox()).toEqual(box);
+    }
+  });
+
+  test('hanya baris yang dibicarakan jalur yang ditandai di nomornya', async ({ page }) => {
+    await openForm(page, 1440);
+
+    const marked = await page
+      .getByRole('table', { name: shared.linesTitle })
+      .locator('tbody > tr > td:first-child')
+      .evaluateAll(
+        (cells) => cells.filter((cell) => getComputedStyle(cell).boxShadow !== 'none').length,
+      );
+
+    expect(marked).toBe(1);
+  });
+
+  test('isian pajak dicapai dari barisnya dengan papan ketik, dan kembali lagi', async ({
+    page,
+  }) => {
+    await openForm(page, 1440);
+    const costCenterOf = (line: number) =>
+      page.getByRole('combobox', {
+        name: shared.inLine(text.costCenterLabel, line),
+        exact: true,
+      });
+    await costCenterOf(1).focus();
+
+    await page.keyboard.press('Tab');
+
+    await expect(cell(page, text.ppnLabel, 1)).toBeFocused();
+    expect(await shown(page, 1)).toBe(true);
+    await page.keyboard.press('Shift+Tab');
+    await expect(costCenterOf(1)).toBeFocused();
+    // Back from the next line's first isian into the lane of the line before it.
+    await page
+      .getByRole('combobox', { name: shared.inLine(text.accountLabel, 2), exact: true })
+      .focus();
+    await page.keyboard.press('Shift+Tab');
+    expect(await shown(page, 1)).toBe(true);
+    expect(
+      await lane(page, 1).evaluate((element) => element.contains(document.activeElement)),
+    ).toBe(true);
+  });
+
+  test('di layar pendek isian pajak yang difokus tidak tertutup bilah yang tinggi', async ({
+    page,
+  }) => {
+    await openForm(page, 1280, 600);
+
+    await cell(page, text.ppnLabel, 2).focus();
+
+    await expect.poll(() => uncovered(cell(page, text.ppnLabel, 2))).toBe(true);
+  });
+
+  test('kesalahan pada pajak sebuah baris membawa ke isiannya di jalur', async ({ page }) => {
+    await openForm(page, 1440);
+    await cell(page, text.ppnLabel, 2).fill('1,5');
+    await cell(page, text.quantityLabel, 3).click();
+
+    await bar(page).getByRole('button', { name: shared.save, exact: true }).click();
+
+    await expect(cell(page, text.ppnLabel, 2)).toBeFocused();
+    expect(await shown(page, 2)).toBe(true);
+    await expect(page.getByText(text.taxWholeUnit, { exact: true })).toBeVisible();
+    expect(await uncovered(cell(page, text.ppnLabel, 2))).toBe(true);
+  });
+});
+
 test.describe('isian salah yang berfokus', () => {
   /** The red of a wrong isian drawn again around it: the edge thickened. */
   const thickened = 'thickened';

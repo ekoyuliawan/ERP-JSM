@@ -7,20 +7,25 @@
   font-size: var(--ant-grid-font-size);
 }
 
-/* The names of the columns stay in sight while the lines scroll under them. */
-.grid thead :is(th, td) {
-  position: sticky;
-  top: 0;
-  z-index: 3;
-  height: var(--ant-list-head-height);
+/* The names of the columns, and the heading of a second set of rows, look alike. */
+.grid thead :is(th, td),
+.grid .heading > * {
   padding: 0 var(--ant-grid-cell-padding);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
   background: var(--ant-color-info-bg);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);
-  line-height: var(--ant-head-line-height);
   text-align: start;
+}
+
+/* The names of the columns stay in sight while the lines scroll under them. */
+.grid thead :is(th, td) {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  height: var(--ant-list-head-height);
+  line-height: var(--ant-head-line-height);
 }
 
 /* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
@@ -261,4 +266,74 @@
   .deductionColumn {
     width: var(--ant-wide-deduction-column-width);
   }
+}
+
+/* A second set of rows: its heading, and the columns it has nothing in. */
+.grid .heading > * {
+  height: var(--ant-grid-row-height);
+}
+
+.grid tbody tr[data-line] > td.dead {
+  background: var(--ant-color-info-bg);
+}
+
+/*
+ * With a lane, what is said of a line is drawn at the foot of the box around the grid, one line at a
+ * time, so no row moves while the User works in it. The others stay where the keyboard reaches them.
+ * Below 1024px the lines do not scroll, so each line keeps what is said of it under itself.
+ */
+@media screen and (min-width: 1024px) {
+  .grid[data-lane] .note > td {
+    height: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .lane {
+    position: absolute;
+    inset-inline: 0;
+    bottom: 0;
+    height: var(--ant-lane-height);
+    overflow-y: auto;
+    padding: var(--ant-padding-xxs) var(--ant-page-padding);
+    border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+    background: var(--ant-color-primary-bg);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .grid[data-lane] tbody:not(:has(tr[data-active])) tr[data-line='0'] + .note .lane,
+  .grid[data-lane] tr[data-active] + .note .lane {
+    z-index: 4;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* A message stands beside its isian: under it, the lane would hide it. */
+  .lane :global(.ant-form-item-control) {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--ant-margin-xs);
+  }
+
+  .lane :global(.ant-form-item) {
+    margin: 0;
+  }
+}
+
+/* The line the lane speaks of, also while the focus is down in the lane. */
+.grid[data-lane] tbody:not([data-more-rows], :has(tr[data-active])) tr[data-line='0'] > .number,
+.grid[data-lane] tbody tr[data-active] > .number {
+  box-shadow: inset var(--ant-line-width-bold) 0 0 var(--ant-color-primary);
+  background: var(--ant-color-primary-bg);
+  color: var(--ant-color-primary);
+}
+
+/* The mistake of a tax shows at the number of its line, which the lane may not be showing. */
+.grid tr[data-line]:has(+ .note [aria-invalid='true']) > .number > span {
+  display: none;
+}
+
+.grid tr[data-line]:has(+ .note [aria-invalid='true']) > .number > .wrong {
+  display: inline-block;
 }

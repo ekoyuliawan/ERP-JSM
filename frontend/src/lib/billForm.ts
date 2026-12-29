@@ -266,6 +266,33 @@ export function previewTaxes(
   );
 }
 
+/** What a line's Kode Pajak and Vendor make of its taxes, and which of them the User changed. */
+export function lineTaxes(
+  line: TaxedLine,
+  rules: ReturnType<typeof taxRulesOf>,
+  vendor: { isPkp: boolean; hasNpwp: boolean },
+  currency: Currency,
+) {
+  const rule = rules.get(line.tax_code_id);
+  const computed = rule === undefined ? null : previewTaxes(line, rules, vendor.hasNpwp, currency);
+  const bears = {
+    ppn: vendor.isPkp && rule !== undefined && isPositive(rule.ppnRate),
+    pph23: rule !== undefined && isPositive(rule.pph23Rate),
+  };
+  const changed = (field: TaxField, worked: string) => {
+    const typed = typedTax(heldTax(line, field));
+    return typed !== null && compareAmounts(typed, worked) !== 0;
+  };
+  return {
+    computed,
+    bears,
+    differs: {
+      ppn: computed !== null && bears.ppn && changed('ppn_amount', computed.ppn),
+      pph23: computed !== null && bears.pph23 && changed('pph23_amount', computed.pph23),
+    },
+  };
+}
+
 /** One priced value's taxes in a form, as the fields of its own paths. */
 export interface TaxedForm {
   line: () => TaxedLine;

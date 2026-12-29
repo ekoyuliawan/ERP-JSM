@@ -47,6 +47,31 @@
   border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
+/* Without a lane the box around the lines is not there; with one it holds the lane at their foot. */
+.through {
+  display: contents;
+}
+
+.area {
+  /* Positioned, so the lane is drawn at its foot, outside what scrolls, and clipped there, so what
+     is hidden in the lines for screen readers does not lengthen the page. */
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  overflow: clip;
+}
+
+.lanePlace {
+  display: none;
+}
+
+.work[data-lane] {
+  position: static;
+  isolation: auto;
+}
+
 /* What stands under the lines keeps the margins of the page, which the lines do not. */
 .under {
   padding: var(--ant-padding-xs) var(--ant-page-padding) 0;
@@ -105,6 +130,17 @@
 @media screen and (min-width: 1024px) {
   .sheet {
     min-height: 0;
+  }
+
+  .lanePlace {
+    display: block;
+    flex: none;
+    height: var(--ant-lane-height);
+  }
+
+  /* As the lines do, never so low that the lane covers them. */
+  .area {
+    min-height: calc(4 * var(--ant-control-height) + var(--ant-lane-height));
   }
 
   /* What opens from it may reach the bar too, under which it never scrolls. */
