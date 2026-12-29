@@ -20,6 +20,8 @@ export interface CashMovementListText
     ListText,
     Pick<CashMovementDetailText, 'cashAccountLabel' | 'dateLabel' | 'netTotalLabel'> {
   allCashAccounts: string;
+  /** Says how many posted documents the sum at the foot is of. */
+  posted: (count: number) => string;
   dateFromLabel: string;
   dateToLabel: string;
 }
@@ -73,11 +75,23 @@ export function cashMovementList<Summary extends CashMovementSummary>(
     fetchList: spec.fetchList,
     longCode: true,
     columns: [
-      nameColumn(counterparty.key, counterparty.label, counterparty.of, { always: true }),
-      dateColumn('date', text.dateLabel, (movement) => movement.document_date),
+      nameColumn(counterparty.key, counterparty.label, counterparty.of, {
+        always: true,
+        sortKey: 'counterparty',
+      }),
+      dateColumn('date', text.dateLabel, (movement) => movement.document_date, {
+        sortKey: 'date',
+        sortsDownFirst: true,
+      }),
       refColumn('cash-account', text.cashAccountLabel, ({ cash_account }) => cash_account),
     ],
-    amounts: [amountColumn('net-total', text.netTotalLabel, (movement) => movement.net_total)],
+    amounts: [
+      amountColumn('net-total', text.netTotalLabel, (movement) => movement.net_total, {
+        always: true,
+        sortKey: 'total',
+        sortsDownFirst: true,
+      }),
+    ],
     dateRanges: [
       {
         ...cashMovementDateRange,
@@ -87,5 +101,6 @@ export function cashMovementList<Summary extends CashMovementSummary>(
       },
     ],
     useRefFilters: () => useCashAccountFilter(spec),
+    worklist: { posted: text.posted, submittedOnly: true, totalKey: 'net-total' },
   };
 }

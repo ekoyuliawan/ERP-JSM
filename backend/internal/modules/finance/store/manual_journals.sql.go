@@ -54,27 +54,6 @@ func (q *Queries) ChangeManualJournalStatus(ctx context.Context, arg ChangeManua
 	return result.RowsAffected(), nil
 }
 
-const countManualJournals = `-- name: CountManualJournals :one
-SELECT count(*)
-FROM fin_manual_journals j
-WHERE ($1::text IS NULL OR j.status = $1::text)
-  AND ($2::date IS NULL OR j.journal_date >= $2::date)
-  AND ($3::date IS NULL OR j.journal_date <= $3::date)
-`
-
-type CountManualJournalsParams struct {
-	Status   *string
-	DateFrom *time.Time
-	DateTo   *time.Time
-}
-
-func (q *Queries) CountManualJournals(ctx context.Context, arg CountManualJournalsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countManualJournals, arg.Status, arg.DateFrom, arg.DateTo)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const deleteManualJournal = `-- name: DeleteManualJournal :execrows
 DELETE FROM fin_manual_journals
 WHERE id = $1 AND version = $2 AND status = 'DRAFT'
@@ -304,25 +283,36 @@ func (q *Queries) ListManualJournalLines(ctx context.Context, manualJournalID uu
 
 const listManualJournals = `-- name: ListManualJournals :many
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'DEBIT'), 0), 4)::numeric AS total_debit,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'CREDIT'), 0), 4)::numeric AS total_credit
-FROM fin_manual_journals j
-LEFT JOIN fin_manual_journal_lines l ON l.manual_journal_id = j.id
+       j.status, j.currency_code, j.total_debit, j.total_credit
+FROM fin_manual_journal_list j
 WHERE ($1::text IS NULL OR j.status = $1::text)
   AND ($2::date IS NULL OR j.journal_date >= $2::date)
   AND ($3::date IS NULL OR j.journal_date <= $3::date)
-GROUP BY j.id
-ORDER BY j.journal_date DESC, j.created_at DESC, j.id DESC
-LIMIT $5::integer OFFSET $4::bigint
+  -- A searched word is part of one of the texts, or is the total debit exactly.
+  AND ($4::text IS NULL
+       OR j.search_text ILIKE $4::text
+       OR j.total_debit = $5::numeric)
+  AND ($6::text <> 'SUBMITTED' OR j.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $7::text = 'code' THEN j.code END,
+    CASE WHEN $7::text = '-code' THEN j.code END DESC,
+    CASE WHEN $7::text = 'date' THEN j.journal_date END,
+    CASE WHEN $7::text = 'total' THEN j.total_debit END,
+    CASE WHEN $7::text = '-total' THEN j.total_debit END DESC,
+    j.journal_date DESC, j.created_at DESC, j.id DESC
+LIMIT $9::integer OFFSET $8::bigint
 `
 
 type ListManualJournalsParams struct {
-	Status     *string
-	DateFrom   *time.Time
-	DateTo     *time.Time
-	PageOffset int64
-	PageSize   int32
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
+	PageOffset    int64
+	PageSize      int32
 }
 
 type ListManualJournalsRow struct {
@@ -338,11 +328,16 @@ type ListManualJournalsRow struct {
 	TotalCredit       decimal.Decimal
 }
 
+// The filters are those of SummarizeManualJournals: change both.
 func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournalsParams) ([]ListManualJournalsRow, error) {
 	rows, err := q.db.Query(ctx, listManualJournals,
 		arg.Status,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -480,6 +475,59 @@ func (q *Queries) PostManualJournal(ctx context.Context, arg PostManualJournalPa
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeManualJournals = `-- name: SummarizeManualJournals :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE j.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE j.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_manual_journal_list j
+WHERE ($2::text IS NULL OR j.status = $2::text)
+  AND ($3::date IS NULL OR j.journal_date >= $3::date)
+  AND ($4::date IS NULL OR j.journal_date <= $4::date)
+  -- A searched word is part of one of the texts, or is the total debit exactly.
+  AND ($5::text IS NULL
+       OR j.search_text ILIKE $5::text
+       OR j.total_debit = $6::numeric)
+`
+
+type SummarizeManualJournalsParams struct {
+	Queue         string
+	Status        *string
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeManualJournalsRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the total debit of the posted ones of the queue shown, on every page. The
+// filters are those of ListManualJournals: change both.
+func (q *Queries) SummarizeManualJournals(ctx context.Context, arg SummarizeManualJournalsParams) (SummarizeManualJournalsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeManualJournals,
+		arg.Queue,
+		arg.Status,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeManualJournalsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateManualJournal = `-- name: UpdateManualJournal :execrows

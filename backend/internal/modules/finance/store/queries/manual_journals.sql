@@ -107,25 +107,43 @@ DELETE FROM fin_manual_journals
 WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: ListManualJournals :many
+-- The filters are those of SummarizeManualJournals: change both.
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'DEBIT'), 0), 4)::numeric AS total_debit,
-       round(coalesce(sum(l.amount_tx) FILTER (WHERE l.side = 'CREDIT'), 0), 4)::numeric AS total_credit
-FROM fin_manual_journals j
-LEFT JOIN fin_manual_journal_lines l ON l.manual_journal_id = j.id
+       j.status, j.currency_code, j.total_debit, j.total_credit
+FROM fin_manual_journal_list j
 WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)
   AND (sqlc.narg(date_to)::date IS NULL OR j.journal_date <= sqlc.narg(date_to)::date)
-GROUP BY j.id
-ORDER BY j.journal_date DESC, j.created_at DESC, j.id DESC
+  -- A searched word is part of one of the texts, or is the total debit exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR j.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR j.total_debit = sqlc.narg(search_amount)::numeric)
+  AND (sqlc.arg(queue)::text <> 'SUBMITTED' OR j.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN sqlc.arg(sort)::text = 'code' THEN j.code END,
+    CASE WHEN sqlc.arg(sort)::text = '-code' THEN j.code END DESC,
+    CASE WHEN sqlc.arg(sort)::text = 'date' THEN j.journal_date END,
+    CASE WHEN sqlc.arg(sort)::text = 'total' THEN j.total_debit END,
+    CASE WHEN sqlc.arg(sort)::text = '-total' THEN j.total_debit END DESC,
+    j.journal_date DESC, j.created_at DESC, j.id DESC
 LIMIT sqlc.arg(page_size)::integer OFFSET sqlc.arg(page_offset)::bigint;
 
--- name: CountManualJournals :one
-SELECT count(*)
-FROM fin_manual_journals j
+-- name: SummarizeManualJournals :one
+-- The documents in each queue, and the total debit of the posted ones of the queue shown, on every page. The
+-- filters are those of ListManualJournals: change both.
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE j.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE j.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(j.total_debit) FILTER (WHERE j.status = 'POSTED' AND sqlc.arg(queue)::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_manual_journal_list j
 WHERE (sqlc.narg(status)::text IS NULL OR j.status = sqlc.narg(status)::text)
   AND (sqlc.narg(date_from)::date IS NULL OR j.journal_date >= sqlc.narg(date_from)::date)
-  AND (sqlc.narg(date_to)::date IS NULL OR j.journal_date <= sqlc.narg(date_to)::date);
+  AND (sqlc.narg(date_to)::date IS NULL OR j.journal_date <= sqlc.narg(date_to)::date)
+  -- A searched word is part of one of the texts, or is the total debit exactly.
+  AND (sqlc.narg(search_pattern)::text IS NULL
+       OR j.search_text ILIKE sqlc.narg(search_pattern)::text
+       OR j.total_debit = sqlc.narg(search_amount)::numeric);
 
 -- name: ListAccountRefs :many
 SELECT id, code, name

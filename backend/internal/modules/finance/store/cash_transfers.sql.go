@@ -54,36 +54,6 @@ func (q *Queries) ChangeCashTransferStatus(ctx context.Context, arg ChangeCashTr
 	return result.RowsAffected(), nil
 }
 
-const countCashTransfers = `-- name: CountCashTransfers :one
-SELECT count(*)
-FROM fin_cash_transfers
-WHERE ($1::text IS NULL OR status = $1::text)
-  AND ($2::uuid IS NULL
-       OR source_cash_account_id = $2::uuid
-       OR destination_cash_account_id = $2::uuid)
-  AND ($3::date IS NULL OR document_date >= $3::date)
-  AND ($4::date IS NULL OR document_date <= $4::date)
-`
-
-type CountCashTransfersParams struct {
-	Status        *string
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-}
-
-func (q *Queries) CountCashTransfers(ctx context.Context, arg CountCashTransfersParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countCashTransfers,
-		arg.Status,
-		arg.CashAccountID,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countPendingCashTransfers = `-- name: CountPendingCashTransfers :one
 SELECT count(*)
 FROM fin_cash_transfers
@@ -267,17 +237,28 @@ func (q *Queries) InsertCashTransfer(ctx context.Context, arg InsertCashTransfer
 }
 
 const listCashTransfers = `-- name: ListCashTransfers :many
-SELECT id, draft_code, number, status, source_cash_account_id, destination_cash_account_id, document_date,
-       reference, currency_code, amount
-FROM fin_cash_transfers
-WHERE ($1::text IS NULL OR status = $1::text)
+SELECT t.id, t.draft_code, t.number, t.status, t.source_cash_account_id, t.destination_cash_account_id,
+       t.document_date, t.reference, t.currency_code, t.amount
+FROM fin_cash_transfer_list t
+WHERE ($1::text IS NULL OR t.status = $1::text)
   AND ($2::uuid IS NULL
-       OR source_cash_account_id = $2::uuid
-       OR destination_cash_account_id = $2::uuid)
-  AND ($3::date IS NULL OR document_date >= $3::date)
-  AND ($4::date IS NULL OR document_date <= $4::date)
-ORDER BY document_date DESC, created_at DESC, id DESC
-LIMIT $6::integer OFFSET $5::bigint
+       OR t.source_cash_account_id = $2::uuid
+       OR t.destination_cash_account_id = $2::uuid)
+  AND ($3::date IS NULL OR t.document_date >= $3::date)
+  AND ($4::date IS NULL OR t.document_date <= $4::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND ($5::text IS NULL
+       OR t.search_text ILIKE $5::text
+       OR t.amount = $6::numeric)
+  AND ($7::text <> 'SUBMITTED' OR t.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $8::text = 'code' THEN t.code END,
+    CASE WHEN $8::text = '-code' THEN t.code END DESC,
+    CASE WHEN $8::text = 'date' THEN t.document_date END,
+    CASE WHEN $8::text = 'total' THEN t.amount END,
+    CASE WHEN $8::text = '-total' THEN t.amount END DESC,
+    t.document_date DESC, t.created_at DESC, t.id DESC
+LIMIT $10::integer OFFSET $9::bigint
 `
 
 type ListCashTransfersParams struct {
@@ -285,6 +266,10 @@ type ListCashTransfersParams struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
 	PageOffset    int64
 	PageSize      int32
 }
@@ -303,12 +288,17 @@ type ListCashTransfersRow struct {
 }
 
 // cash_account_id keeps the transfers that leave from it or arrive at it.
+// The filters are those of SummarizeCashTransfers: change both.
 func (q *Queries) ListCashTransfers(ctx context.Context, arg ListCashTransfersParams) ([]ListCashTransfersRow, error) {
 	rows, err := q.db.Query(ctx, listCashTransfers,
 		arg.Status,
 		arg.CashAccountID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -445,6 +435,64 @@ func (q *Queries) PostCashTransfer(ctx context.Context, arg PostCashTransferPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeCashTransfers = `-- name: SummarizeCashTransfers :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE t.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE t.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(t.amount) FILTER (WHERE t.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_cash_transfer_list t
+WHERE ($2::text IS NULL OR t.status = $2::text)
+  AND ($3::uuid IS NULL
+       OR t.source_cash_account_id = $3::uuid
+       OR t.destination_cash_account_id = $3::uuid)
+  AND ($4::date IS NULL OR t.document_date >= $4::date)
+  AND ($5::date IS NULL OR t.document_date <= $5::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND ($6::text IS NULL
+       OR t.search_text ILIKE $6::text
+       OR t.amount = $7::numeric)
+`
+
+type SummarizeCashTransfersParams struct {
+	Queue         string
+	Status        *string
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeCashTransfersRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
+// filters are those of ListCashTransfers: change both.
+func (q *Queries) SummarizeCashTransfers(ctx context.Context, arg SummarizeCashTransfersParams) (SummarizeCashTransfersRow, error) {
+	row := q.db.QueryRow(ctx, summarizeCashTransfers,
+		arg.Queue,
+		arg.Status,
+		arg.CashAccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeCashTransfersRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateCashTransfer = `-- name: UpdateCashTransfer :execrows

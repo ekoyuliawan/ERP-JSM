@@ -54,37 +54,6 @@ func (q *Queries) ChangeCustomerRefundStatus(ctx context.Context, arg ChangeCust
 	return result.RowsAffected(), nil
 }
 
-const countCustomerRefunds = `-- name: CountCustomerRefunds :one
-SELECT count(*)
-FROM sls_customer_refunds r
-WHERE ($1::text IS NULL OR r.status = $1::text)
-  AND ($2::uuid IS NULL OR r.customer_id = $2::uuid)
-  AND ($3::uuid IS NULL OR r.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR r.document_date >= $4::date)
-  AND ($5::date IS NULL OR r.document_date <= $5::date)
-`
-
-type CountCustomerRefundsParams struct {
-	Status        *string
-	CustomerID    *uuid.UUID
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-}
-
-func (q *Queries) CountCustomerRefunds(ctx context.Context, arg CountCustomerRefundsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countCustomerRefunds,
-		arg.Status,
-		arg.CustomerID,
-		arg.CashAccountID,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countSubmittedCustomerRefunds = `-- name: CountSubmittedCustomerRefunds :one
 SELECT count(*)
 FROM sls_customer_refunds
@@ -300,17 +269,29 @@ func (q *Queries) ListCreditDrawnByRefund(ctx context.Context, userRefundID *uui
 }
 
 const listCustomerRefunds = `-- name: ListCustomerRefunds :many
-SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, c.code AS customer_code, c.name AS customer_name,
+SELECT r.id, r.draft_code, r.number, r.status, r.customer_id, r.customer_code, r.customer_name,
        r.cash_account_id, r.document_date, r.currency_code, r.amount
-FROM sls_customer_refunds r
-JOIN sls_customers c ON c.id = r.customer_id
+FROM sls_customer_refund_list r
 WHERE ($1::text IS NULL OR r.status = $1::text)
   AND ($2::uuid IS NULL OR r.customer_id = $2::uuid)
   AND ($3::uuid IS NULL OR r.cash_account_id = $3::uuid)
   AND ($4::date IS NULL OR r.document_date >= $4::date)
   AND ($5::date IS NULL OR r.document_date <= $5::date)
-ORDER BY r.document_date DESC, r.created_at DESC, r.id DESC
-LIMIT $7::integer OFFSET $6::bigint
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND ($6::text IS NULL
+       OR r.search_text ILIKE $6::text
+       OR r.amount = $7::numeric)
+  AND ($8::text <> 'SUBMITTED' OR r.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $9::text = 'code' THEN r.code END,
+    CASE WHEN $9::text = '-code' THEN r.code END DESC,
+    CASE WHEN $9::text = 'customer' THEN lower(r.customer_name) END,
+    CASE WHEN $9::text = '-customer' THEN lower(r.customer_name) END DESC,
+    CASE WHEN $9::text = 'date' THEN r.document_date END,
+    CASE WHEN $9::text = 'total' THEN r.amount END,
+    CASE WHEN $9::text = '-total' THEN r.amount END DESC,
+    r.document_date DESC, r.created_at DESC, r.id DESC
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListCustomerRefundsParams struct {
@@ -319,6 +300,10 @@ type ListCustomerRefundsParams struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
 	PageOffset    int64
 	PageSize      int32
 }
@@ -337,6 +322,7 @@ type ListCustomerRefundsRow struct {
 	Amount        decimal.Decimal
 }
 
+// The filters are those of SummarizeCustomerRefunds: change both.
 func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefundsParams) ([]ListCustomerRefundsRow, error) {
 	rows, err := q.db.Query(ctx, listCustomerRefunds,
 		arg.Status,
@@ -344,6 +330,10 @@ func (q *Queries) ListCustomerRefunds(ctx context.Context, arg ListCustomerRefun
 		arg.CashAccountID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -444,6 +434,65 @@ func (q *Queries) PostCustomerRefund(ctx context.Context, arg PostCustomerRefund
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeCustomerRefunds = `-- name: SummarizeCustomerRefunds :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE r.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE r.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(r.amount) FILTER (WHERE r.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM sls_customer_refund_list r
+WHERE ($2::text IS NULL OR r.status = $2::text)
+  AND ($3::uuid IS NULL OR r.customer_id = $3::uuid)
+  AND ($4::uuid IS NULL OR r.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR r.document_date >= $5::date)
+  AND ($6::date IS NULL OR r.document_date <= $6::date)
+  -- A searched word is part of one of the texts, or is the Nominal exactly.
+  AND ($7::text IS NULL
+       OR r.search_text ILIKE $7::text
+       OR r.amount = $8::numeric)
+`
+
+type SummarizeCustomerRefundsParams struct {
+	Queue         string
+	Status        *string
+	CustomerID    *uuid.UUID
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeCustomerRefundsRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Nominal of the posted ones of the queue shown, on every page. The
+// filters are those of ListCustomerRefunds: change both.
+func (q *Queries) SummarizeCustomerRefunds(ctx context.Context, arg SummarizeCustomerRefundsParams) (SummarizeCustomerRefundsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeCustomerRefunds,
+		arg.Queue,
+		arg.Status,
+		arg.CustomerID,
+		arg.CashAccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeCustomerRefundsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateCustomerRefund = `-- name: UpdateCustomerRefund :execrows

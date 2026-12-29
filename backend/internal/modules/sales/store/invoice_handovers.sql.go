@@ -42,42 +42,6 @@ func (q *Queries) CancelInvoiceHandover(ctx context.Context, arg CancelInvoiceHa
 	return err
 }
 
-const countInvoiceHandovers = `-- name: CountInvoiceHandovers :one
-SELECT count(*)
-FROM sls_invoice_handovers h
-WHERE ($1::text IS NULL OR h.number ILIKE '%' || $1::text || '%')
-  AND ($2::text IS NULL OR h.status = $2::text)
-  AND ($3::uuid IS NULL OR h.customer_id = $3::uuid)
-  AND ($4::date IS NULL OR h.handover_date >= $4::date)
-  AND ($5::date IS NULL OR h.handover_date <= $5::date)
-  AND ($6::uuid IS NULL OR EXISTS (
-      SELECT 1 FROM sls_invoice_handover_invoices l
-      WHERE l.handover_id = h.id AND l.sales_invoice_id = $6::uuid))
-`
-
-type CountInvoiceHandoversParams struct {
-	Number         *string
-	Status         *string
-	CustomerID     *uuid.UUID
-	DateFrom       *time.Time
-	DateTo         *time.Time
-	SalesInvoiceID *uuid.UUID
-}
-
-func (q *Queries) CountInvoiceHandovers(ctx context.Context, arg CountInvoiceHandoversParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countInvoiceHandovers,
-		arg.Number,
-		arg.Status,
-		arg.CustomerID,
-		arg.DateFrom,
-		arg.DateTo,
-		arg.SalesInvoiceID,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const getHandoverCustomer = `-- name: GetHandoverCustomer :one
 SELECT name, billing_address FROM sls_customers WHERE id = $1 FOR SHARE
 `
@@ -453,36 +417,43 @@ func (q *Queries) ListInvoiceHandoverInvoices(ctx context.Context, handoverID uu
 }
 
 const listInvoiceHandovers = `-- name: ListInvoiceHandovers :many
-SELECT h.id, h.number, h.status, h.customer_id, c.code AS customer_code, h.customer_name, h.handover_date,
-       h.received_date, h.recipient_name,
-       coalesce(t.total, 0)::numeric AS total, t.currency_code::text AS currency_code
-FROM sls_invoice_handovers h
-JOIN sls_customers c ON c.id = h.customer_id
-CROSS JOIN LATERAL (
-    SELECT sum(i.net_total) FILTER (WHERE i.status <> 'VOIDED') AS total, min(i.currency_code) AS currency_code
-    FROM sls_invoice_handover_invoices l
-    JOIN sls_sales_invoices i ON i.id = l.sales_invoice_id
-    WHERE l.handover_id = h.id
-) t
-WHERE ($1::text IS NULL OR h.number ILIKE '%' || $1::text || '%')
-  AND ($2::text IS NULL OR h.status = $2::text)
-  AND ($3::uuid IS NULL OR h.customer_id = $3::uuid)
-  AND ($4::date IS NULL OR h.handover_date >= $4::date)
-  AND ($5::date IS NULL OR h.handover_date <= $5::date)
-  AND ($6::uuid IS NULL OR EXISTS (
+SELECT h.id, h.number, h.status, h.customer_id, h.customer_code, h.customer_name, h.handover_date,
+       h.received_date, h.recipient_name, h.total, h.currency_code
+FROM sls_invoice_handover_list h
+WHERE ($1::text IS NULL OR h.status = $1::text)
+  AND ($2::uuid IS NULL OR h.customer_id = $2::uuid)
+  AND ($3::date IS NULL OR h.handover_date >= $3::date)
+  AND ($4::date IS NULL OR h.handover_date <= $4::date)
+  AND ($5::uuid IS NULL OR EXISTS (
       SELECT 1 FROM sls_invoice_handover_invoices l
-      WHERE l.handover_id = h.id AND l.sales_invoice_id = $6::uuid))
-ORDER BY h.handover_date DESC, h.created_at DESC, h.id DESC
-LIMIT $8::integer OFFSET $7::bigint
+      WHERE l.handover_id = h.id AND l.sales_invoice_id = $5::uuid))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($6::text IS NULL
+       OR h.search_text ILIKE $6::text
+       OR h.total = $7::numeric)
+  AND ($8::text <> 'AWAITING' OR h.status = 'AWAITING')
+ORDER BY
+    CASE WHEN $9::text = 'code' THEN h.number END,
+    CASE WHEN $9::text = '-code' THEN h.number END DESC,
+    CASE WHEN $9::text = 'customer' THEN lower(h.customer_name) END,
+    CASE WHEN $9::text = '-customer' THEN lower(h.customer_name) END DESC,
+    CASE WHEN $9::text = 'date' THEN h.handover_date END,
+    CASE WHEN $9::text = 'total' THEN h.total END,
+    CASE WHEN $9::text = '-total' THEN h.total END DESC,
+    h.handover_date DESC, h.created_at DESC, h.id DESC
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListInvoiceHandoversParams struct {
-	Number         *string
 	Status         *string
 	CustomerID     *uuid.UUID
 	DateFrom       *time.Time
 	DateTo         *time.Time
 	SalesInvoiceID *uuid.UUID
+	SearchPattern  *string
+	SearchAmount   decimal.NullDecimal
+	Queue          string
+	Sort           string
 	PageOffset     int64
 	PageSize       int32
 }
@@ -501,15 +472,18 @@ type ListInvoiceHandoversRow struct {
 	CurrencyCode  string
 }
 
-// A handover's Total leaves out an invoice that has been voided since.
+// The filters are those of SummarizeInvoiceHandovers: change both.
 func (q *Queries) ListInvoiceHandovers(ctx context.Context, arg ListInvoiceHandoversParams) ([]ListInvoiceHandoversRow, error) {
 	rows, err := q.db.Query(ctx, listInvoiceHandovers,
-		arg.Number,
 		arg.Status,
 		arg.CustomerID,
 		arg.DateFrom,
 		arg.DateTo,
 		arg.SalesInvoiceID,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -599,4 +573,67 @@ UPDATE sls_invoice_handover_invoices SET released = true WHERE handover_id = $1
 func (q *Queries) ReleaseInvoiceHandoverInvoices(ctx context.Context, handoverID uuid.UUID) error {
 	_, err := q.db.Exec(ctx, releaseInvoiceHandoverInvoices, handoverID)
 	return err
+}
+
+const summarizeInvoiceHandovers = `-- name: SummarizeInvoiceHandovers :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE h.status = 'AWAITING') AS awaiting_count,
+       count(*) FILTER (WHERE h.status <> 'CANCELLED'
+                          AND ($1::text <> 'AWAITING' OR h.status = 'AWAITING')) AS counted,
+       COALESCE(sum(h.total) FILTER (WHERE h.status <> 'CANCELLED'
+                          AND ($1::text <> 'AWAITING' OR h.status = 'AWAITING')), 0)::numeric
+           AS counted_total
+FROM sls_invoice_handover_list h
+WHERE ($2::text IS NULL OR h.status = $2::text)
+  AND ($3::uuid IS NULL OR h.customer_id = $3::uuid)
+  AND ($4::date IS NULL OR h.handover_date >= $4::date)
+  AND ($5::date IS NULL OR h.handover_date <= $5::date)
+  AND ($6::uuid IS NULL OR EXISTS (
+      SELECT 1 FROM sls_invoice_handover_invoices l
+      WHERE l.handover_id = h.id AND l.sales_invoice_id = $6::uuid))
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($7::text IS NULL
+       OR h.search_text ILIKE $7::text
+       OR h.total = $8::numeric)
+`
+
+type SummarizeInvoiceHandoversParams struct {
+	Queue          string
+	Status         *string
+	CustomerID     *uuid.UUID
+	DateFrom       *time.Time
+	DateTo         *time.Time
+	SalesInvoiceID *uuid.UUID
+	SearchPattern  *string
+	SearchAmount   decimal.NullDecimal
+}
+
+type SummarizeInvoiceHandoversRow struct {
+	AllCount      int64
+	AwaitingCount int64
+	Counted       int64
+	CountedTotal  decimal.Decimal
+}
+
+// The handovers in each queue, and what those of the queue shown that are not Dibatalkan add up to, on
+// every page. The filters are those of ListInvoiceHandovers: change both.
+func (q *Queries) SummarizeInvoiceHandovers(ctx context.Context, arg SummarizeInvoiceHandoversParams) (SummarizeInvoiceHandoversRow, error) {
+	row := q.db.QueryRow(ctx, summarizeInvoiceHandovers,
+		arg.Queue,
+		arg.Status,
+		arg.CustomerID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SalesInvoiceID,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeInvoiceHandoversRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.AwaitingCount,
+		&i.Counted,
+		&i.CountedTotal,
+	)
+	return i, err
 }

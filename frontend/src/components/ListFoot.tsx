@@ -23,7 +23,10 @@ interface ListFootProps {
 export interface ListTotals {
   /** Such as "59 faktur diposting". */
   counted: string;
-  /** The sums under their columns, in the order of the columns. */
+  /**
+   * The sums under their columns, from the first summed column to the last one, in the order of the
+   * columns. One without an amount only keeps the room of its column.
+   */
   figures: { label: string; amount: ReactNode; width: number }[];
   /** The width of the Kode column, under which "Total" stands. */
   codeWidth: number;
@@ -90,23 +93,27 @@ export function ListFoot({
       )}
       {totals !== undefined && (
         <div className={styles.figures}>
-          {totals.figures.map(({ label, amount, width }, at) => (
-            <div
-              key={label}
-              className={styles.figure}
-              style={{
-                width,
-                paddingInlineStart: totals.cellPadding,
-                // The last keeps what the page keeps at its edge.
-                ...(at < totals.figures.length - 1 && { paddingInlineEnd: totals.cellPadding }),
-              }}
-            >
-              <span className={styles.hidden}>{`${messages.documentList.totals} `}</span>
-              {/* Seen where the sum does not stand under its column: a narrow window and paper. */}
-              <span className={styles.name}>{`${label} `}</span>
-              {amount}
-            </div>
-          ))}
+          {totals.figures.map(({ label, amount, width }, at) =>
+            amount === undefined ? (
+              <div key={label} aria-hidden className={styles.spacer} style={{ width }} />
+            ) : (
+              <div
+                key={label}
+                className={styles.figure}
+                style={{
+                  width,
+                  paddingInlineStart: totals.cellPadding,
+                  // The last keeps what the page keeps at its edge.
+                  ...(at < totals.figures.length - 1 && { paddingInlineEnd: totals.cellPadding }),
+                }}
+              >
+                <span className={styles.hidden}>{`${messages.documentList.totals} `}</span>
+                {/* Seen where the sum does not stand under its column: a narrow window and paper. */}
+                <span className={styles.name}>{`${label} `}</span>
+                {amount}
+              </div>
+            ),
+          )}
         </div>
       )}
     </div>

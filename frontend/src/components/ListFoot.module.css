@@ -81,6 +81,11 @@
   .figure {
     width: auto !important;
   }
+
+  /* The sums no longer stand under their columns, so nothing is kept for those without one. */
+  .spacer {
+    display: none;
+  }
 }
 
 @media screen and (min-width: 1024px) {

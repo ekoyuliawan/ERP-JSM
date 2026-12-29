@@ -8,6 +8,7 @@ import type {
   TaxCodeRef,
   VendorRef,
   DocumentListSummary,
+  InvoiceHandoverListSummary,
 } from '../lib/api/client';
 
 /** The Base Currency of every test Instance. */
@@ -134,4 +135,9 @@ export const kasKecilRef: CashMovementCashAccount = {
 export const noListSummary: DocumentListSummary = {
   queues: { all: 0, open: 0, overdue: 0, submitted: 0, no_tax_invoice: 0 },
   posted: { count: 0, total: '0', outstanding: '0' },
+};
+
+export const noHandoverSummary: InvoiceHandoverListSummary = {
+  queues: { all: 0, awaiting: 0 },
+  counted: { count: 0, total: '0' },
 };

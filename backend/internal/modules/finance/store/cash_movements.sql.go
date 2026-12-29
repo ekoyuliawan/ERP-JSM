@@ -79,37 +79,6 @@ func (q *Queries) ChangeCashMovementStatus(ctx context.Context, arg ChangeCashMo
 	return result.RowsAffected(), nil
 }
 
-const countCashMovements = `-- name: CountCashMovements :one
-SELECT count(*)
-FROM fin_cash_movements d
-WHERE d.kind = $1
-  AND ($2::text IS NULL OR d.status = $2::text)
-  AND ($3::uuid IS NULL OR d.cash_account_id = $3::uuid)
-  AND ($4::date IS NULL OR d.document_date >= $4::date)
-  AND ($5::date IS NULL OR d.document_date <= $5::date)
-`
-
-type CountCashMovementsParams struct {
-	Kind          string
-	Status        *string
-	CashAccountID *uuid.UUID
-	DateFrom      *time.Time
-	DateTo        *time.Time
-}
-
-func (q *Queries) CountCashMovements(ctx context.Context, arg CountCashMovementsParams) (int64, error) {
-	row := q.db.QueryRow(ctx, countCashMovements,
-		arg.Kind,
-		arg.Status,
-		arg.CashAccountID,
-		arg.DateFrom,
-		arg.DateTo,
-	)
-	var count int64
-	err := row.Scan(&count)
-	return count, err
-}
-
 const countPendingCashMovements = `-- name: CountPendingCashMovements :one
 SELECT count(*)
 FROM fin_cash_movements
@@ -380,7 +349,7 @@ SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
        a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
        d.currency_code, d.net_total
-FROM fin_cash_movements d
+FROM fin_cash_movement_list d
 JOIN fin_cash_accounts c ON c.id = d.cash_account_id
 JOIN fin_accounts a ON a.id = c.account_id
 WHERE d.kind = $1
@@ -388,8 +357,21 @@ WHERE d.kind = $1
   AND ($3::uuid IS NULL OR d.cash_account_id = $3::uuid)
   AND ($4::date IS NULL OR d.document_date >= $4::date)
   AND ($5::date IS NULL OR d.document_date <= $5::date)
-ORDER BY d.document_date DESC, d.created_at DESC, d.id DESC
-LIMIT $7::integer OFFSET $6::bigint
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($6::text IS NULL
+       OR d.search_text ILIKE $6::text
+       OR d.net_total = $7::numeric)
+  AND ($8::text <> 'SUBMITTED' OR d.status = 'SUBMITTED')
+ORDER BY
+    CASE WHEN $9::text = 'code' THEN d.code END,
+    CASE WHEN $9::text = '-code' THEN d.code END DESC,
+    CASE WHEN $9::text = 'counterparty' THEN lower(d.counterparty) END,
+    CASE WHEN $9::text = '-counterparty' THEN lower(d.counterparty) END DESC,
+    CASE WHEN $9::text = 'date' THEN d.document_date END,
+    CASE WHEN $9::text = 'total' THEN d.net_total END,
+    CASE WHEN $9::text = '-total' THEN d.net_total END DESC,
+    d.document_date DESC, d.created_at DESC, d.id DESC
+LIMIT $11::integer OFFSET $10::bigint
 `
 
 type ListCashMovementsParams struct {
@@ -398,6 +380,10 @@ type ListCashMovementsParams struct {
 	CashAccountID *uuid.UUID
 	DateFrom      *time.Time
 	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+	Queue         string
+	Sort          string
 	PageOffset    int64
 	PageSize      int32
 }
@@ -423,6 +409,7 @@ type ListCashMovementsRow struct {
 	NetTotal        decimal.Decimal
 }
 
+// The filters are those of SummarizeCashMovements: change both.
 func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsParams) ([]ListCashMovementsRow, error) {
 	rows, err := q.db.Query(ctx, listCashMovements,
 		arg.Kind,
@@ -430,6 +417,10 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 		arg.CashAccountID,
 		arg.DateFrom,
 		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+		arg.Queue,
+		arg.Sort,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -549,6 +540,65 @@ func (q *Queries) PostCashMovement(ctx context.Context, arg PostCashMovementPara
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const summarizeCashMovements = `-- name: SummarizeCashMovements :one
+SELECT count(*) AS all_count,
+       count(*) FILTER (WHERE d.status = 'SUBMITTED') AS submitted_count,
+       count(*) FILTER (WHERE d.status = 'POSTED' AND $1::text <> 'SUBMITTED') AS posted_count,
+       COALESCE(sum(d.net_total) FILTER (WHERE d.status = 'POSTED' AND $1::text <> 'SUBMITTED'), 0)::numeric
+           AS posted_total
+FROM fin_cash_movement_list d
+WHERE d.kind = $2
+  AND ($3::text IS NULL OR d.status = $3::text)
+  AND ($4::uuid IS NULL OR d.cash_account_id = $4::uuid)
+  AND ($5::date IS NULL OR d.document_date >= $5::date)
+  AND ($6::date IS NULL OR d.document_date <= $6::date)
+  -- A searched word is part of one of the texts, or is the Total exactly.
+  AND ($7::text IS NULL
+       OR d.search_text ILIKE $7::text
+       OR d.net_total = $8::numeric)
+`
+
+type SummarizeCashMovementsParams struct {
+	Queue         string
+	Kind          string
+	Status        *string
+	CashAccountID *uuid.UUID
+	DateFrom      *time.Time
+	DateTo        *time.Time
+	SearchPattern *string
+	SearchAmount  decimal.NullDecimal
+}
+
+type SummarizeCashMovementsRow struct {
+	AllCount       int64
+	SubmittedCount int64
+	PostedCount    int64
+	PostedTotal    decimal.Decimal
+}
+
+// The documents in each queue, and the Total of the posted ones of the queue shown, on every page. The
+// filters are those of ListCashMovements: change both.
+func (q *Queries) SummarizeCashMovements(ctx context.Context, arg SummarizeCashMovementsParams) (SummarizeCashMovementsRow, error) {
+	row := q.db.QueryRow(ctx, summarizeCashMovements,
+		arg.Queue,
+		arg.Kind,
+		arg.Status,
+		arg.CashAccountID,
+		arg.DateFrom,
+		arg.DateTo,
+		arg.SearchPattern,
+		arg.SearchAmount,
+	)
+	var i SummarizeCashMovementsRow
+	err := row.Scan(
+		&i.AllCount,
+		&i.SubmittedCount,
+		&i.PostedCount,
+		&i.PostedTotal,
+	)
+	return i, err
 }
 
 const updateCashMovement = `-- name: UpdateCashMovement :execrows

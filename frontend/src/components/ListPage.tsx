@@ -91,6 +91,15 @@ export interface ListSums {
   amounts: Partial<Record<string, string>>;
 }
 
+/** The columns from the first one summed on, whose widths put each sum under its own. */
+function fromFirstSummed<Column extends { key: string }>(
+  columns: Column[],
+  amounts: ListSums['amounts'],
+): Column[] {
+  const first = columns.findIndex(({ key }) => amounts[key] !== undefined);
+  return first === -1 ? [] : columns.slice(first);
+}
+
 /**
  * A list of documents, as tall as the window and as wide as the page: its title and way to make a
  * new one, its queues and filters, the rows, which alone scroll, and its foot. Its columns and how
@@ -298,18 +307,18 @@ export function ListPage<Row extends { id: string }>({
                           codeWidth: widths[columns[0]?.width ?? 'code'],
                           cellPadding,
                           scrollbar,
-                          figures: shownColumns.flatMap(({ key, title, width }) => {
-                            const amount = sums.amounts[key];
-                            return amount === undefined
-                              ? []
-                              : [
-                                  {
-                                    label: title,
-                                    amount: <Amount shown={amount} />,
-                                    width: widths[width],
-                                  },
-                                ];
-                          }),
+                          // From the first summed column on, so each sum stands under its own.
+                          figures: fromFirstSummed(shownColumns, sums.amounts).map(
+                            ({ key, title, width }) => {
+                              const amount = sums.amounts[key];
+                              return {
+                                label: title,
+                                amount:
+                                  amount === undefined ? undefined : <Amount shown={amount} />,
+                                width: widths[width],
+                              };
+                            },
+                          ),
                         }
                   }
                 />

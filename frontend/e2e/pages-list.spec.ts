@@ -343,6 +343,7 @@ test.describe('daftar dokumen', () => {
     ['/sales/customer-payments', 'DRAFT-0101'],
     ['/sales/credit-notes', 'DRAFT-0101'],
     ['/sales/customer-refunds', 'DRAFT-0101'],
+    ['/sales/invoice-handovers', 'TTF/2026/03/0001'],
     ['/purchasing/bills', 'DRAFT-0101'],
     ['/purchasing/deposits', 'DRAFT-0101'],
     ['/purchasing/payments', 'DRAFT-0101'],
@@ -774,9 +775,9 @@ test.describe('Cari, urut, dan total di daftar Faktur Penjualan', () => {
   });
 });
 
-// The lists of Pembelian with posted documents at their worst (#529): a Sisa of 13 digits, days past
-// due, and counts of millions, which a list of drafts does not show.
-test.describe('Antrean dan total di daftar Pembelian dengan dokumen diposting terburuk', () => {
+// The lists with posted documents at their worst (#529, #530): a Sisa of 13 digits, days past due,
+// and counts of millions, which a list of drafts does not show.
+test.describe('Antrean dan total di daftar Pembelian, Penjualan, dan Kas dengan dokumen diposting terburuk', () => {
   const list = messages.documentList;
   const lists = [
     ['/purchasing/bills', '/api/v1/ap-bills', messages.apBills.totalLabel, true],
@@ -793,11 +794,58 @@ test.describe('Antrean dan total di daftar Pembelian dengan dokumen diposting te
       messages.openingPayables.totalLabel,
       false,
     ],
+    [
+      '/sales/customer-payments',
+      '/api/v1/customer-payments',
+      messages.customerPayments.cashReceivedLabel,
+      false,
+    ],
+    [
+      '/sales/customer-refunds',
+      '/api/v1/customer-refunds',
+      messages.customerRefunds.amountLabel,
+      false,
+    ],
+    ['/sales/credit-notes', '/api/v1/credit-notes', messages.creditNotes.totalLabel, false],
+    [
+      '/sales/opening-receivables',
+      '/api/v1/opening-receivables',
+      messages.openingReceivables.totalLabel,
+      false,
+    ],
+    ['/cash-bank/receipts', '/api/v1/cash-receipts', messages.cashReceipts.netTotalLabel, false],
+    [
+      '/cash-bank/disbursements',
+      '/api/v1/cash-disbursements',
+      messages.cashDisbursements.netTotalLabel,
+      false,
+    ],
+    ['/cash-bank/transfers', '/api/v1/cash-transfers', messages.cashTransfers.amountLabel, false],
+    [
+      '/sales/invoice-handovers',
+      '/api/v1/invoice-handovers',
+      messages.invoiceHandovers.totalLabel,
+      false,
+    ],
   ] as const;
 
   const worstPosted = (path: string, api: string, owed: boolean) => {
     const { worst } = visits.find(({ route }) => route === path) ?? {};
     const rows = worstOf(responses[api]) as { items: object[] };
+    if (api === '/api/v1/invoice-handovers') {
+      // Its own states and sums: what is not cancelled, and what waits to be received.
+      return {
+        ...worst,
+        [api]: {
+          items: rows.items,
+          total: 9999999,
+          summary: {
+            queues: { all: 9999999, awaiting: 9999999 },
+            counted: { count: 9999999, total: huge },
+          },
+        },
+      };
+    }
     return {
       ...worst,
       [api]: {
@@ -826,6 +874,29 @@ test.describe('Antrean dan total di daftar Pembelian dengan dokumen diposting te
       },
     };
   };
+
+  // Saldo Awal Piutang is owed without a column of what is left, so its overdue queue has its own.
+  for (const width of [1024, 1200]) {
+    test(`umur terburuk di antrean Lewat jatuh tempo Saldo Awal Piutang pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const path = '/sales/opening-receivables';
+      await openAt(
+        page,
+        `${path}?queue=OVERDUE`,
+        page.locator('tbody a').first(),
+        worstPosted(path, '/api/v1/opening-receivables', true),
+      );
+
+      const age = page.getByRole('cell', { name: messages.documentList.days(9999) }).first();
+      await age.scrollIntoViewIfNeeded();
+      expect(
+        await age.evaluate((element) => element.scrollWidth - element.clientWidth),
+      ).toBeLessThanOrEqual(0);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
 
   for (const [path, api, totalLabel, owed] of lists) {
     for (const width of [390, 1024, 1200, 1440]) {

@@ -984,12 +984,6 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Page"
         - $ref: "#/components/parameters/PageSize"
-        - name: number
-          in: query
-          description: Hanya yang nomornya memuat teks ini
-          schema:
-            type: string
-            maxLength: 100
         - name: status
           in: query
           schema:
@@ -1017,6 +1011,14 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - name: queue
+          in: query
+          description: >-
+            Antrean: `AWAITING` hanya yang Menunggu diterima. Nilai lain ditolak (422)
+          schema:
+            type: string
       responses:
         "200":
           description: Satu halaman Tanda Terima beserta jumlah seluruh yang cocok dengan filter
@@ -3573,6 +3575,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Saldo Awal Piutang beserta jumlah seluruh yang cocok dengan filter
@@ -4217,6 +4222,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Penerimaan Pelanggan beserta jumlah seluruh yang cocok dengan filter
@@ -5000,6 +5008,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Pengembalian Dana Pelanggan beserta jumlah seluruh yang cocok dengan filter
@@ -5336,6 +5347,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Nota Kredit beserta jumlah seluruh yang cocok dengan filter
@@ -6041,6 +6055,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Kas Keluar beserta jumlah seluruh yang cocok dengan filter
@@ -6373,6 +6390,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Kas Masuk beserta jumlah seluruh yang cocok dengan filter
@@ -6705,6 +6725,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Transfer Kas/Bank beserta jumlah seluruh yang cocok dengan filter
@@ -7163,6 +7186,9 @@ paths:
           schema:
             type: string
             format: date
+        - $ref: "#/components/parameters/DocumentSearch"
+        - $ref: "#/components/parameters/DocumentSort"
+        - $ref: "#/components/parameters/DocumentQueueFilter"
       responses:
         "200":
           description: Satu halaman Jurnal Umum beserta jumlah seluruh yang cocok dengan filter
@@ -8047,11 +8073,12 @@ components:
       name: search
       in: query
       description: >-
-        Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuannya (No. PO, No. tagihan
-        Vendor, atau referensi), atau nomor Faktur Pajaknya memuat teks ini (tanpa beda huruf besar; `%` dan `_`
-        huruf biasa), atau yang Total-nya (Tunai pada Pembayaran Vendor) persis sama ("133.200.000" atau
-        "133200000"). Pembayaran Vendor juga ditemukan lewat nomor tagihan dan Faktur Pajak yang dibayarnya.
-        Selama mencari, rentang tanggal diabaikan
+        Hanya dokumen yang nomor atau kode drafnya, nama atau kode pihaknya, nomor acuan atau deskripsinya (No. PO,
+        No. tagihan Vendor, referensi, deskripsi atau memo baris), atau nomor Faktur Pajaknya memuat teks ini (tanpa
+        beda huruf besar; `%` dan `_` huruf biasa), atau yang nominalnya persis sama ("133.200.000" atau
+        "133200000"): Total, Tunai pada Penerimaan Pelanggan dan Pembayaran Vendor, Nominal pada Pengembalian Dana
+        dan Transfer Kas/Bank, total debit pada Jurnal Umum. Penerimaan Pelanggan dan Pembayaran Vendor juga
+        ditemukan lewat nomor faktur dan Faktur Pajak yang dilunasinya. Selama mencari, rentang tanggal diabaikan
       schema:
         type: string
         maxLength: 100
@@ -8059,9 +8086,9 @@ components:
       name: sort
       in: query
       description: >-
-        Urutan: `code`, `customer` atau `vendor`, `date`, `due_date`, `total`, atau `outstanding`, sesuai kolom
-        daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan dokumen
-        tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
+        Urutan: `code`, `customer`, `vendor`, atau `counterparty`, `date`, `due_date`, `total`, atau `outstanding`,
+        sesuai daftarnya; diawali `-` untuk turun. Bawaannya `-date`. Yang sama nilainya terbaru lebih dulu, dan
+        dokumen tanpa Sisa selalu di akhir. Nilai lain ditolak (422)
       schema:
         type: string
     DocumentQueueFilter:
@@ -8429,8 +8456,10 @@ components:
     InvoiceHandoverPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/InvoiceHandoverListSummary"
         items:
           type: array
           items:
@@ -12402,11 +12431,17 @@ components:
         line_count:
           description: Jumlah faktur lama di dokumen
           type: integer
+        days_overdue:
+          description: >-
+            Hari lewat jatuh tempo faktur lama terlama yang masih bersisa; hanya ada bila POSTED dan sudah lewat
+          type: integer
     OpeningReceivablePage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -12622,7 +12657,9 @@ components:
       description: >-
         Antrean pekerjaan: `OPEN` POSTED yang masih bersisa (Belum lunas, termasuk Lunas sebagian), `OVERDUE`
         yang masih bersisa dan jatuh temponya sebelum hari ini, `SUBMITTED` Menunggu Posting, `NO_TAX_INVOICE`
-        Tanpa Faktur Pajak. Pembayaran Vendor dan Saldo Awal Utang hanya punya `SUBMITTED`; yang lain ditolak (422)
+        Tanpa Faktur Pajak. Saldo Awal Piutang punya `OPEN`, `OVERDUE`, dan `SUBMITTED`; Pembayaran Vendor, Saldo
+        Awal Utang, Penerimaan Pelanggan, Pengembalian Dana, Nota Kredit, Kas Masuk, Kas Keluar, Transfer Kas/Bank,
+        dan Jurnal Umum hanya `SUBMITTED`; yang lain ditolak (422)
       type: string
       enum: [OPEN, OVERDUE, SUBMITTED, NO_TAX_INVOICE]
       x-enum-varnames: [DocumentQueueOpen, DocumentQueueOverdue, DocumentQueueSubmitted, DocumentQueueNoTaxInvoice]
@@ -12660,6 +12697,33 @@ components:
             total:
               $ref: "#/components/schemas/Decimal4"
             outstanding:
+              $ref: "#/components/schemas/Decimal4"
+    InvoiceHandoverListSummary:
+      description: >-
+        Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
+      type: object
+      additionalProperties: false
+      required: [queues, counted]
+      properties:
+        queues:
+          description: Jumlah Tanda Terima tiap antrean, antrean mana pun yang sedang dipilih
+          type: object
+          additionalProperties: false
+          required: [all, awaiting]
+          properties:
+            all:
+              type: integer
+            awaiting:
+              type: integer
+        counted:
+          description: Tanda Terima di antrean yang dipilih yang tidak Dibatalkan
+          type: object
+          additionalProperties: false
+          required: [count, total]
+          properties:
+            count:
+              type: integer
+            total:
               $ref: "#/components/schemas/Decimal4"
     SettlementStatus:
       description: Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
@@ -12963,8 +13027,10 @@ components:
     CustomerPaymentPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -13122,8 +13188,10 @@ components:
     CustomerRefundPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -13419,8 +13487,10 @@ components:
     CreditNotePage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -13757,8 +13827,10 @@ components:
     CashDisbursementPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -14236,8 +14308,10 @@ components:
     CashReceiptPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -14403,8 +14477,10 @@ components:
     CashTransferPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:
@@ -15167,8 +15243,10 @@ components:
     ManualJournalPage:
       type: object
       additionalProperties: false
-      required: [items, total]
+      required: [items, total, summary]
       properties:
+        summary:
+          $ref: "#/components/schemas/DocumentListSummary"
         items:
           type: array
           items:

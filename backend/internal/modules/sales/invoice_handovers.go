@@ -123,15 +123,23 @@ type HandoverInvoice struct {
 	Total            decimal.Decimal
 }
 
+var handoverSortKeys = []string{"code", "customer", "date", "total"}
+
 // InvoiceHandoverFilter keeps the Invoice Handovers matching every field set; nil fields keep all.
-// Number matches any part of the number, and the date range, inclusive, is of the handover date.
+// The date range, inclusive, is of the handover date.
 type InvoiceHandoverFilter struct {
-	Number         *string
 	Status         *HandoverStatus
 	CustomerID     *uuid.UUID
 	SalesInvoiceID *uuid.UUID
 	DateFrom       *time.Time
 	DateTo         *time.Time
+	// Search keeps those whose number, Customer, recipient, or an invoice or Faktur Pajak number on it
+	// holds it, or whose Total it writes. While searching, the dates are not applied.
+	Search string
+	// Queue keeps those of one queue, which is Menunggu diterima only.
+	Queue *HandoverStatus
+	// Sort is one of handoverSortKeys, descending with "-" before it; empty for latest date first.
+	Sort string
 }
 
 // InvoiceHandoverSummary is one row of the Invoice Handover list.
@@ -147,10 +155,20 @@ type InvoiceHandoverSummary struct {
 	Currency      finance.Currency
 }
 
+// HandoverListSummary is what the list of Tanda Terima adds up over every page of its filters.
+type HandoverListSummary struct {
+	// All and Awaiting count the handovers of each queue, whichever queue is shown.
+	All, Awaiting int64
+	// Counted and Total are of those of the queue shown that are not Dibatalkan.
+	Counted int64
+	Total   decimal.Decimal
+}
+
 // InvoiceHandoverPage counts every match of the filter, not just this page.
 type InvoiceHandoverPage struct {
-	Items []InvoiceHandoverSummary
-	Total int64
+	Items   []InvoiceHandoverSummary
+	Total   int64
+	Summary HandoverListSummary
 }
 
 // InvoiceHandoverFormOptions is what an Invoice Handover form may choose: the Customers with a
@@ -441,34 +459,38 @@ func handoverInvoiceOf(row store.ListInvoiceHandoverInvoicesRow) HandoverInvoice
 }
 
 func (s *service) InvoiceHandovers(ctx context.Context, filter InvoiceHandoverFilter, page core.Page) (InvoiceHandoverPage, error) {
-	var status *string
-	if filter.Status != nil {
-		status = new(string(*filter.Status))
+	pattern, amount := finance.Search(filter.Search)
+	if pattern != nil {
+		filter.DateFrom, filter.DateTo = nil, nil
 	}
-	var (
-		rows  []store.ListInvoiceHandoversRow
-		total int64
-	)
-	err := db.ReadSnapshot(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		var err error
-		if rows, err = q.ListInvoiceHandovers(ctx, store.ListInvoiceHandoversParams{
-			Number: filter.Number, Status: status, CustomerID: filter.CustomerID, SalesInvoiceID: filter.SalesInvoiceID,
-			DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-			PageSize: int32(page.Size), PageOffset: page.Offset(), //nolint:gosec // callers bound the page size far below int32.
-		}); err != nil {
-			return fmt.Errorf("list invoice handovers: %w", err)
-		}
-		if total, err = q.CountInvoiceHandovers(ctx, store.CountInvoiceHandoversParams{
-			Number: filter.Number, Status: status, CustomerID: filter.CustomerID, SalesInvoiceID: filter.SalesInvoiceID,
-			DateFrom: filter.DateFrom, DateTo: filter.DateTo,
-		}); err != nil {
-			return fmt.Errorf("count invoice handovers: %w", err)
-		}
-		return nil
-	})
-	if err != nil {
+	if filter.Queue != nil && *filter.Queue != HandoverAwaiting {
+		return InvoiceHandoverPage{}, core.InvalidField("queue", "harus "+string(HandoverAwaiting))
+	}
+	if err := finance.CheckListOrder(nil, nil, filter.Sort, handoverSortKeys...); err != nil {
 		return InvoiceHandoverPage{}, err
+	}
+	match := store.SummarizeInvoiceHandoversParams{
+		CustomerID: filter.CustomerID, SalesInvoiceID: filter.SalesInvoiceID,
+		DateFrom: filter.DateFrom, DateTo: filter.DateTo, SearchPattern: pattern, SearchAmount: amount,
+	}
+	if filter.Status != nil {
+		match.Status = new(string(*filter.Status))
+	}
+	if filter.Queue != nil {
+		match.Queue = string(*filter.Queue)
+	}
+	// One snapshot for both queries, so the counts and totals always describe the listed items.
+	rows, summary, err := readList(ctx, s, "invoice handovers",
+		(*store.Queries).ListInvoiceHandovers, store.ListInvoiceHandoversParams{
+			Status: match.Status, CustomerID: match.CustomerID, SalesInvoiceID: match.SalesInvoiceID,
+			DateFrom: match.DateFrom, DateTo: match.DateTo, SearchPattern: match.SearchPattern,
+			SearchAmount: match.SearchAmount, Queue: match.Queue, Sort: filter.Sort, PageOffset: page.Offset(),
+			PageSize: int32(page.Size), //nolint:gosec // callers bound the page size far below int32.
+		},
+		(*store.Queries).SummarizeInvoiceHandovers, match,
+	)
+	if err != nil {
+		return InvoiceHandoverPage{}, fmt.Errorf("read invoice handover page: %w", err)
 	}
 	items := make([]InvoiceHandoverSummary, 0, len(rows))
 	for _, r := range rows {
@@ -483,7 +505,14 @@ func (s *service) InvoiceHandovers(ctx context.Context, filter InvoiceHandoverFi
 			Total: r.Total, Currency: currency,
 		})
 	}
-	return InvoiceHandoverPage{Items: items, Total: total}, nil
+	totals := HandoverListSummary{
+		All: summary.AllCount, Awaiting: summary.AwaitingCount, Counted: summary.Counted, Total: summary.CountedTotal,
+	}
+	shown := totals.All
+	if filter.Queue != nil {
+		shown = totals.Awaiting
+	}
+	return InvoiceHandoverPage{Items: items, Total: shown, Summary: totals}, nil
 }
 
 func (s *service) InvoiceHandoverFormOptions(ctx context.Context, kinds HandoverKinds, customerID *uuid.UUID) (InvoiceHandoverFormOptions, error) {

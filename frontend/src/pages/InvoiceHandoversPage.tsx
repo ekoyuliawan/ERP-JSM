@@ -1,6 +1,4 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Input, Typography } from 'antd';
-
 import {
   ChoiceFilter,
   type RefFilter,
@@ -21,22 +19,24 @@ import type { ListRange } from '../components/ListRange';
 import { RowLink } from '../components/ListTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { useMe } from '../hooks/useAuth';
-import { useDraftOver } from '../hooks/useDraftOver';
 import { useInvoiceHandoverFilterOptions, useInvoiceHandovers } from '../hooks/useInvoiceHandovers';
 import type { InvoiceHandoverSummary } from '../lib/api/client';
 import { PermissionDeniedError } from '../lib/api/errors';
 import {
   type InvoiceHandoverSearch,
   handoverFilterCount,
+  handoverQueue,
   handoverStatuses,
   invoiceHandoverPageSize,
   invoiceHandoverSearchDefaults,
 } from '../lib/invoiceHandover';
 import { messages } from '../lib/messages';
+import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
 import type { Destination } from '../lib/sourceDocuments';
 
 const text = messages.invoiceHandovers;
+const listText = messages.documentList;
 const route = getRouteApi('/shell/sales/invoice-handovers');
 
 const detail = ({ id }: { id: string }): Destination => ({
@@ -52,14 +52,21 @@ const columns: readonly ListColumn<InvoiceHandoverSummary>[] = [
     title: text.numberLabel,
     width: 'code',
     always: true,
+    sortKey: 'code',
     render: ({ id, number }) => (
       <RowLink id={id} to={detail({ id })}>
         {number}
       </RowLink>
     ),
   },
-  refColumn('customer', text.customerLabel, ({ customer }) => customer, { always: true }),
-  dateColumn('handover-date', text.handoverDateLabel, ({ handover_date }) => handover_date),
+  refColumn('customer', text.customerLabel, ({ customer }) => customer, {
+    always: true,
+    sortKey: 'customer',
+  }),
+  dateColumn('handover-date', text.handoverDateLabel, ({ handover_date }) => handover_date, {
+    sortKey: 'date',
+    sortsDownFirst: true,
+  }),
   {
     key: 'status',
     title: text.statusLabel,
@@ -68,7 +75,11 @@ const columns: readonly ListColumn<InvoiceHandoverSummary>[] = [
     render: ({ status }) => <InvoiceHandoverStatusLabel status={status} />,
   },
   dateColumn('received-date', text.receivedDateLabel, ({ received_date }) => received_date),
-  amountColumn('total', text.totalLabel, ({ total }) => total),
+  amountColumn('total', text.totalLabel, ({ total }) => total, {
+    always: true,
+    sortKey: 'total',
+    sortsDownFirst: true,
+  }),
 ];
 
 const statusOptions = [
@@ -89,10 +100,13 @@ function InvoiceHandoverList() {
   const navigate = route.useNavigate();
   const me = useMe();
   const options = useInvoiceHandoverFilterOptions();
-  // Over the number searched for, so a new URL, such as the browser's back button, replaces it.
-  const [typed, setTyped] = useDraftOver(search.number);
+  // A search reads every date, so no range stands in its way.
+  const word = search.search.trim();
   const valid =
-    search.date_from === '' || search.date_to === '' || search.date_from <= search.date_to;
+    word !== '' ||
+    search.date_from === '' ||
+    search.date_to === '' ||
+    search.date_from <= search.date_to;
   const query = useInvoiceHandovers(search, valid);
 
   if (query.error instanceof PermissionDeniedError) {
@@ -131,19 +145,12 @@ function InvoiceHandoverList() {
   const liftStatus = () => {
     filter({ status: '' });
   };
+  const summary = query.data?.summary;
+  // Only a list with rows has a foot, whose currency the sum is in.
+  const minorUnit = query.data?.items[0]?.currency.minor_unit ?? 0;
+  // What may hide what is searched, which the empty list offers to lift.
+  const narrowed = search.queue !== '' || search.status !== '' || search.customer_id !== '';
   const activeFilters: ActiveFilter[] = [
-    ...(search.number === ''
-      ? []
-      : [
-          {
-            key: 'number',
-            label: text.numberLabel,
-            value: search.number,
-            onRemove: () => {
-              filter({ number: '' });
-            },
-          },
-        ]),
     ...(search.customer_id === ''
       ? []
       : [
@@ -178,21 +185,41 @@ function InvoiceHandoverList() {
       columns={columns}
       detail={detail}
       muted={isCancelled}
-      lead={
-        <Input.Search
-          id="invoice-handover-number"
-          aria-label={text.searchNumberLabel}
-          // Beside what is typed, so it is still named once filled.
-          prefix={<Typography.Text type="secondary">{text.searchNumberLabel}</Typography.Text>}
-          value={typed ?? search.number}
-          allowClear
-          onChange={({ target }) => {
-            setTyped(target.value);
-          }}
-          onSearch={(number) => {
-            filter({ number: number.trim() });
-          }}
-        />
+      queue={{
+        value: search.queue === '' ? 'all' : search.queue,
+        options: [
+          { value: 'all', label: listText.allQueue, count: summary?.queues.all },
+          { value: handoverQueue, label: text.status.AWAITING, count: summary?.queues.awaiting },
+        ],
+        onChange: (chosen) => {
+          filter({ queue: chosen === handoverQueue ? handoverQueue : '' });
+        },
+      }}
+      search={{
+        word: search.search,
+        ...(narrowed && {
+          onWiden: () => {
+            filter({ queue: '', status: '', customer_id: '' });
+          },
+        }),
+        datesIgnored: search.date_from !== '' || search.date_to !== '',
+        onSearch: (typed) => {
+          void navigate({ search: (prev) => ({ ...prev, search: typed, page: 1 }), replace: true });
+        },
+      }}
+      sort={{
+        value: search.sort === '' ? '-date' : search.sort,
+        onChange: (chosen) => {
+          filter({ sort: chosen === '-date' ? '' : chosen });
+        },
+      }}
+      sums={
+        summary === undefined
+          ? undefined
+          : {
+              counted: text.counted(summary.counted.count),
+              amounts: { total: formatAmount(summary.counted.total, minorUnit) },
+            }
       }
       range={range}
       valid={valid}
@@ -219,8 +246,7 @@ function InvoiceHandoverList() {
       activeFilters={activeFilters}
       filtered={handoverFilterCount(search) > 0}
       onClear={() => {
-        setTyped();
-        filter(invoiceHandoverSearchDefaults);
+        filter({ ...invoiceHandoverSearchDefaults, sort: search.sort });
       }}
       page={search.page}
       pageSize={invoiceHandoverPageSize}
