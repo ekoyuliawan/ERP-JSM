@@ -1,8 +1,8 @@
 import { getRouteApi } from '@tanstack/react-router';
 
-import { amountFigure, type KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { SheetFoot } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -27,16 +27,20 @@ export function CashTransferPage() {
           uncentredFee:
             transfer.fee_account !== undefined && transfer.fee_cost_center === undefined,
         }),
-        figures: transferFigures,
+        facts: transferFacts,
         sheet: (transfer) => <TransferSheet transfer={transfer} />,
       }}
     />
   );
 }
 
-/** Its Nominal, then what leaves the Rekening asal and what the Rekening tujuan receives. */
-function transferFigures(transfer: CashTransfer): KeyFigures {
+/** Between which accounts, its Nominal, then what leaves the one and what the other receives. */
+function transferFacts(transfer: CashTransfer): DocumentFacts {
+  const { source_cash_account: source, destination_cash_account: destination } = transfer;
   return [
+    { label: text.dateLabel, value: formatDate(transfer.document_date) },
+    { label: text.sourceLabel, value: shared.refLabel(source.code, source.name) },
+    { label: text.destinationLabel, value: shared.refLabel(destination.code, destination.name) },
     { ...amountFigure(text.amountLabel, transfer.amount, transfer), lead: true },
     amountFigure(text.outflowLabel, transfer.outflow_amount, transfer),
     amountFigure(text.inflowLabel, transfer.inflow_amount, transfer),
@@ -45,16 +49,8 @@ function transferFigures(transfer: CashTransfer): KeyFigures {
 
 /** The Transfer as a document: between which accounts, its fee, and what moves. */
 function TransferSheet({ transfer }: { transfer: CashTransfer }) {
-  const {
-    source_cash_account: source,
-    destination_cash_account: destination,
-    fee_account: feeAccount,
-    fee_cost_center: feeCostCenter,
-  } = transfer;
+  const { fee_account: feeAccount, fee_cost_center: feeCostCenter } = transfer;
   const facts = [
-    { label: text.dateLabel, value: formatDate(transfer.document_date) },
-    { label: text.sourceLabel, value: shared.refLabel(source.code, source.name) },
-    { label: text.destinationLabel, value: shared.refLabel(destination.code, destination.name) },
     { label: text.referenceLabel, value: transfer.reference },
     {
       label: text.feeAccountLabel,
@@ -72,9 +68,10 @@ function TransferSheet({ transfer }: { transfer: CashTransfer }) {
   ];
   return (
     <>
-      <SheetHead facts={facts} />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={transfer.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={transfer.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals
           minorUnit={transfer.currency.minor_unit}
           rows={[

@@ -1,8 +1,6 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { CircleHalfIcon } from '@phosphor-icons/react/dist/csr/CircleHalf';
 import { CircleIcon } from '@phosphor-icons/react/dist/csr/Circle';
-import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
-import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import type { Settlement, SettlementStatus } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -25,54 +23,69 @@ export function SettlementStanding({ status }: { status: SettlementStatus }) {
   return <StatusLabel {...looks[status]}>{text.status[status]}</StatusLabel>;
 }
 
-/**
- * The Penerimaan Pelanggan that settled a posted invoice and the Nota Kredit that cancelled part
- * of it, beside its sheet. A Uang Muka Pelanggan takes no Nota Kredit: `creditable={false}`.
- */
-export function SettlementRelated({
+/** The Penerimaan Pelanggan that settled a posted invoice, beside its sheet, with what is paid of it. */
+export function SettlementPayments({
+  settlement,
+  total,
+  minorUnit,
+  noPayments = text.noPayments,
+  foot,
+}: {
+  settlement: Settlement;
+  total: string;
+  minorUnit: number;
+  noPayments?: string;
+  /** Under the payments, e.g. an estimate the invoice carries. */
+  foot?: React.ReactNode;
+}) {
+  const share = <PaidShare settlement={settlement} total={total} minorUnit={minorUnit} />;
+  return (
+    <RelatedDocuments
+      title={messages.customerPayments.title}
+      empty={noPayments}
+      entries={settlement.payments.map((payment) => ({
+        id: payment.customer_payment_id,
+        link: customerPayments.routes.detail(payment.customer_payment_id),
+        number: payment.number,
+        detail: formatDate(payment.document_date),
+        value: formatAmount(payment.settled, minorUnit),
+      }))}
+      foot={
+        isPositive(sumAmounts(settlement.payments.map((payment) => payment.settled))) || foot ? (
+          <>
+            {share}
+            {foot}
+          </>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/** The Nota Kredit that cancelled part of a posted invoice, among its related documents. */
+export function SettlementCreditNotes({
   settlement,
   minorUnit,
-  creditable = true,
-  noPayments = text.noPayments,
 }: {
   settlement: Settlement;
   minorUnit: number;
-  creditable?: boolean;
-  noPayments?: string;
 }) {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return (
-    <>
-      <RelatedDocuments
-        title={messages.customerPayments.title}
-        empty={noPayments}
-        entries={settlement.payments.map((payment) => ({
-          id: payment.customer_payment_id,
-          icon: WalletIcon,
-          link: customerPayments.routes.detail(payment.customer_payment_id),
-          number: payment.number,
-          detail: formatDate(payment.document_date),
-          value: money(payment.settled),
-        }))}
-      />
-      {creditable && (
-        <RelatedDocuments
-          title={messages.creditNotes.title}
-          empty={text.noCreditNotes}
-          entries={settlement.credit_notes.map((note) => ({
-            id: note.credit_note_id,
-            icon: FileMinusIcon,
-            link: creditNotes.routes.detail(note.credit_note_id),
-            number: note.number,
-            detail: formatDate(note.document_date),
-            value: money(note.total),
-            ...(compareAmounts(note.reduction, note.total) !== 0 && {
-              note: text.reducedInvoice(money(note.reduction)),
-            }),
-          }))}
-        />
-      )}
-    </>
+    <RelatedDocuments
+      title={messages.creditNotes.title}
+      empty={text.noCreditNotes}
+      entries={settlement.credit_notes.map((note) => ({
+        id: note.credit_note_id,
+        link: creditNotes.routes.detail(note.credit_note_id),
+        number: note.number,
+        detail: formatDate(note.document_date),
+        value: money(note.total),
+        ...(compareAmounts(note.reduction, note.total) !== 0 && {
+          note: text.reducedInvoice(money(note.reduction)),
+        }),
+      }))}
+    />
   );
 }
 
@@ -156,7 +169,6 @@ export function OldDocumentPayments({
       empty={empty}
       entries={oldestFirst.map(({ payment, settled }) => ({
         id: payment.id,
-        icon: WalletIcon,
         link: link(payment.id),
         number: payment.number,
         detail: formatDate(payment.document_date),

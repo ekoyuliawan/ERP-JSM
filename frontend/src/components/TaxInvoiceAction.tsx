@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, theme } from 'antd';
+import { Button, Flex, Form, theme, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
@@ -21,6 +21,7 @@ import { FormDialog } from './FormDialog';
 import type { MoreAction } from './MoreActions';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
+import { SideSection } from './SideSection';
 import { TextField } from './TextField';
 
 const dateId = 'tax-invoice-date';
@@ -99,29 +100,39 @@ export function useTaxInvoiceAction(
   };
 }
 
-/** Who recorded the Faktur Pajak and when, as a fact of the document's sheet. */
-export function taxInvoiceRecordedFact(text: TaxInvoiceText, taxInvoice: TaxInvoice) {
-  return {
-    label: text.taxInvoiceRecordedLabel,
-    value:
-      taxInvoice === undefined
-        ? undefined
-        : text.taxInvoiceRecordedBy(
-            formatDateTime(taxInvoice.recorded_at),
-            taxInvoice.recorded_by.name,
-          ),
-  };
-}
-
-/** The Faktur Pajak as a fact of a sheet: its number and date, or that it is still missing. */
-export function taxInvoiceFact(text: TaxInvoiceText, taxInvoice: TaxInvoice) {
-  return {
-    label: text.taxInvoiceColumn,
-    value:
-      taxInvoice === undefined
-        ? text.taxInvoiceMissing
-        : `${taxInvoice.number}, ${formatDate(taxInvoice.date)}`,
-  };
+/**
+ * The Faktur Pajak of a document among its related ones: its number and date and who recorded it,
+ * or that one is `awaited`; nothing for any other document.
+ */
+export function TaxInvoiceRow({
+  text,
+  taxInvoice,
+  awaited,
+}: {
+  text: TaxInvoiceText;
+  taxInvoice: TaxInvoice;
+  awaited: boolean;
+}) {
+  if (taxInvoice === undefined && !awaited) {
+    return null;
+  }
+  return (
+    <SideSection title={text.taxInvoiceColumn}>
+      <div>{taxInvoice?.number ?? text.taxInvoiceMissing}</div>
+      {taxInvoice !== undefined && (
+        <Typography.Text type="secondary">
+          <div>{formatDate(taxInvoice.date)}</div>
+          <div>
+            {text.taxInvoiceRecordedLabel}:{' '}
+            {text.taxInvoiceRecordedBy(
+              formatDateTime(taxInvoice.recorded_at),
+              taxInvoice.recorded_by.name,
+            )}
+          </div>
+        </Typography.Text>
+      )}
+    </SideSection>
+  );
 }
 
 /** Catat Faktur Pajak as a button of its own. The first record takes it away. */

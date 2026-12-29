@@ -1,10 +1,35 @@
 .list {
   margin: 0;
-  padding-inline-start: var(--ant-padding);
+  padding: 0;
+  list-style: none;
+}
+
+.note {
+  display: flex;
+  gap: var(--ant-margin-xs);
+}
+
+.note + .note {
+  margin-top: var(--ant-margin-xs);
+}
+
+.mark {
+  flex: none;
+  margin-top: var(--ant-margin-xxs);
+  color: var(--ant-color-warning);
 }
 
 /* A number in a sentence, spaced as the text around it. */
 .line {
   height: auto;
   padding: 0;
+}
+
+.foot {
+  display: flex;
+  gap: var(--ant-margin-xs);
+  align-items: center;
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
 }

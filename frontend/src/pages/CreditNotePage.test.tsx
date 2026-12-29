@@ -142,7 +142,7 @@ describe('Detail Nota Kredit', () => {
     renderApp(`/sales/credit-notes/${documentId}`);
     await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
 
-    expect(screen.getByText(text.pph23CorrectionLabel).nextElementSibling).toHaveTextContent(
+    expect(screen.getByRole('region', { name: text.pph23CorrectionLabel })).toHaveTextContent(
       '100.000,00',
     );
     expect(screen.getByText(text.creditMadeLabel).nextElementSibling).toHaveTextContent(

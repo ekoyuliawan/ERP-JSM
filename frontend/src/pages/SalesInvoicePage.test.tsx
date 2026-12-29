@@ -337,7 +337,8 @@ describe('Detail Faktur Penjualan', () => {
   it('memposting Faktur Diajukan lalu menampilkan nomornya dan Entri Jurnal yang menaut ke Buku Besar', async () => {
     const sent: unknown[] = [];
     server.use(
-      signedInAs(reviewer),
+      // An Akun links to the Buku Besar only for one who may open it.
+      signedInAs({ ...reviewer, permissions: [...reviewer.permissions, 'journal_entry.read'] }),
       http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
         response(200).json(submitted),
       ),

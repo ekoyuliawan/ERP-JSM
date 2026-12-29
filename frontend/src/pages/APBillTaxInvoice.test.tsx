@@ -37,7 +37,8 @@ async function openDetail(bill: APBill, me = admin) {
   return userEvent.setup();
 }
 
-const fact = (label: string) => screen.getByText(label).nextElementSibling;
+/** The row of Dokumen terkait, named by its heading. */
+const fact = (label: string) => screen.getByRole('region', { name: label });
 
 // A bill asks for the Uang Muka of its Vendor; most here have none.
 beforeEach(() => {
@@ -69,8 +70,8 @@ describe('Catat Faktur Pajak pada Tagihan Vendor', () => {
       expect(fact(text.taxInvoiceColumn)).toHaveTextContent(number);
     });
     expect(fact(text.taxInvoiceColumn)).toHaveTextContent(formatDate('2026-03-12'));
-    expect(fact(text.taxInvoiceRecordedLabel)).toHaveTextContent(
-      text.taxInvoiceRecordedBy(formatDateTime('2026-03-12T03:00:00Z'), admin.name),
+    expect(fact(text.taxInvoiceColumn)).toHaveTextContent(
+      `${text.taxInvoiceRecordedLabel}: ${text.taxInvoiceRecordedBy(formatDateTime('2026-03-12T03:00:00Z'), admin.name)}`,
     );
     expect(sent).toEqual([{ id: apBill.posted().id, body: { number, date: '2026-03-12' } }]);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

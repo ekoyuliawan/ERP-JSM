@@ -49,8 +49,8 @@ describe('Detail Kas Keluar', () => {
 
     expect(screen.getByText('BCA — Bank BCA Operasional')).toBeInTheDocument();
     expect(screen.getByText('10 Des 2026')).toBeInTheDocument();
-    // Once under the number, once as the party of the sheet.
-    expect(screen.getAllByText('PT Graha Sewa')).toHaveLength(2);
+    // Once, in the strip of facts.
+    expect(screen.getAllByText('PT Graha Sewa')).toHaveLength(1);
     expect(screen.getByText(text.payeeLabel)).toBeInTheDocument();
     expect(screen.getByText('CEK-001')).toBeInTheDocument();
     expect(screen.getByText('Termin akhir')).toBeInTheDocument();
@@ -89,7 +89,7 @@ describe('Detail Kas Keluar', () => {
       entry.getAllByRole('link', { name: shared.refLabel(rent.code, rent.name) }),
     ).toHaveLength(2);
     const bank = entry.getByRole('link', { name: shared.refLabel(bankBca.code, bankBca.name) });
-    expect(bank.closest('li')).toHaveTextContent('1.000.000,50');
+    expect(bank.closest('tr')).toHaveTextContent('1.000.000,50');
     expect(screen.getByRole('link', { name: messages.reports.print })).toHaveAttribute(
       'href',
       `/print/cash-bank/disbursements/${documentId}`,

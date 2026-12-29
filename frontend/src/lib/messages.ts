@@ -393,6 +393,13 @@ export const messages = {
     returnFailed: `${label} gagal dikembalikan ke Draf. Coba lagi beberapa saat lagi.`,
     postFailed: `${label} gagal diposting. Coba lagi beberapa saat lagi.`,
     voidFailed: `${label} gagal dibatalkan. Coba lagi beberapa saat lagi.`,
+    afterPostingTitle: 'Sesudah Posting',
+    afterPostingHelp:
+      'Nomor resmi diberikan dan isi dokumen terkunci. Untuk membatalkannya, gunakan Void.',
+    relatedTitle: 'Dokumen terkait',
+    ledgerLink: 'Lihat di Buku Besar',
+    journalTotalLabel: 'Total',
+    reversalPreviewTitle: 'Jurnal Pembalik',
     deleteFailed: `${label} gagal dihapus. Coba lagi beberapa saat lagi.`,
     conflict: `${label} ini sudah diubah orang lain. Buka ulang untuk melihat versi terbarunya.`,
     notFound: documentNotFound(label),
@@ -402,7 +409,6 @@ export const messages = {
     voidHelp: `Jurnal Pembalik bertanggal void dibuat otomatis dengan menukar sisi setiap baris. Nomor resmi dan Entri Jurnal aslinya tetap utuh, dan ${label} hanya dapat dibatalkan sekali.`,
     confirmVoid: `Void ${label}`,
     journalEntryTitle: 'Entri Jurnal',
-    journalEntryHelp: 'Nominal dalam mata uang dasar, sebagaimana tercatat di Buku Besar.',
     reversalTitle: 'Jurnal Pembalik',
     reversalHelp: (date: string) =>
       `Dibuat saat void, bertanggal ${date}: setiap baris Entri Jurnal dengan sisi ditukar.`,
@@ -422,6 +428,14 @@ export const messages = {
     lines: 'baris',
     line: (no: number) => `Baris ${String(no)}`,
     others: (count: number) => `dan ${String(count)} lainnya`,
+    count: (count: number) => `${String(count)} catatan`,
+    nonBlocking: 'Catatan tidak menghalangi Posting.',
+  },
+  /** In the dialog of a Void, about a recorded Faktur Pajak: of ours, and of a Vendor. */
+  taxInvoiceVoid: {
+    issued: (number: string) => `Faktur Pajak ${number} sudah tercatat. Batalkan juga di Coretax.`,
+    received: (number: string) =>
+      `Faktur Pajak ${number} dari Vendor sudah tercatat. Periksa pengkreditannya di Coretax.`,
   },
   /** The page a Pelanggan or a Vendor is added and changed on (4B). */
   masterPage: {
@@ -438,6 +452,7 @@ export const messages = {
   /** The form and list of every Source Document with lines, whatever its kind. */
   documentForm: {
     linesTitle: 'Baris',
+    showAllLines: (count: number) => `Tampilkan semua ${String(count)} baris`,
     lineNumberLabel: 'No.',
     inLine: (label: string, line: number) => `${label} baris ${String(line)}`,
     refLabel: (code: string, name: string) => `${code} — ${name}`,
@@ -1653,6 +1668,7 @@ export const messages = {
   officialReceipt: {
     title: 'KUITANSI',
     print: 'Cetak Kuitansi',
+    relatedTitle: 'Kuitansi',
     invoiceNumberLabel: 'No. Faktur',
     paymentNumberLabel: 'No. Penerimaan',
     depositNumberLabel: 'No. Uang Muka',
@@ -1865,6 +1881,8 @@ export const messages = {
     cancel: 'Batal',
   },
   journalEntry: {
+    // Shown where an entry was made in another currency than its amounts read in.
+    baseAmounts: 'Nominal dalam mata uang dasar.',
     lineNumberLabel: 'No.',
     accountLabel: 'Akun',
     costCenterLabel: 'Pusat Biaya',
@@ -2689,7 +2707,8 @@ export const messages = {
     outstandingColumn: 'Sisa',
     status: { UNPAID: 'Belum lunas', PARTIAL: 'Lunas sebagian', PAID: 'Lunas' },
     noPayments: 'Belum ada Penerimaan Pelanggan yang diposting untuk faktur ini.',
-    noCreditNotes: 'Belum ada Nota Kredit yang diposting untuk faktur ini.',
+    // Under the heading "Nota Kredit" of Dokumen terkait, which says the rest.
+    noCreditNotes: 'Belum ada',
     noOldInvoicePayments:
       'Belum ada Penerimaan Pelanggan yang diposting untuk faktur di dokumen ini.',
     noOldBillPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan di dokumen ini.',

@@ -4,6 +4,7 @@
   justify-content: space-between;
   align-items: center;
   gap: var(--ant-margin-sm) var(--ant-margin);
+  min-height: var(--ant-control-height);
 }
 
 .name {
@@ -19,60 +20,132 @@
   overflow-wrap: anywhere;
 }
 
-.party {
-  color: var(--ant-color-text-secondary);
-  overflow-wrap: anywhere;
+/* Read out, but not drawn: the bar above the page already names the kind. */
+.unseen {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+}
+
+.standing {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ant-margin-xs);
+}
+
+/* Each standing is a chip of its own. */
+.standing > * {
+  padding: var(--ant-padding-xxs) var(--ant-padding-xs);
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
 }
 
 .actions {
   margin-inline-start: auto;
 }
 
-/* The lead stands at the start, the others at the end. */
-.figures {
+/* The facts in one card, ruled between; the party takes what the others leave. */
+.strip {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--ant-margin-xs) var(--ant-margin-xl);
-  margin-top: var(--ant-margin-sm);
-  padding-top: var(--ant-padding-sm);
-  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  margin-top: var(--ant-margin-xs);
+  overflow: hidden;
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
 }
 
-.leadFigure {
-  margin-inline-end: auto;
-}
-
-.figureLabel {
-  font-size: var(--ant-font-size);
-  color: var(--ant-color-text-secondary);
-}
-
-.figureLine {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
-}
-
-.figureValue {
-  font-size: var(--ant-font-size-figure-minor);
-  font-weight: var(--ant-font-weight-strong);
+.party,
+.fact,
+.money {
+  padding: var(--ant-padding-xs) var(--ant-padding);
+  /* The rule between two facts, which a wrapped strip leaves outside its edge. */
+  border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  margin-inline-start: calc(-1 * var(--ant-line-width));
   overflow-wrap: anywhere;
 }
 
-.leadFigure .figureValue {
-  font-size: var(--ant-font-size-figure);
-  font-weight: var(--ant-font-weight-strong);
-  letter-spacing: var(--ant-letter-spacing-title);
+.party {
+  flex: 1 1 var(--ant-party-width);
+  min-width: min(var(--ant-party-width), 100%);
 }
 
-.figureValue.wrong {
-  color: var(--ant-color-error);
+.fact {
+  flex: 0 1 auto;
+  max-width: min(var(--ant-party-width), 100%);
 }
 
-.figureNote {
+.money {
+  flex: 0 0 auto;
+  max-width: 100%;
+  text-align: end;
+}
+
+.factLabel {
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
   color: var(--ant-color-text-secondary);
+}
+
+.factValue {
+  font-weight: var(--ant-font-weight-medium);
+}
+
+/* The rule of the first fact would stand outside the strip and cut it by a pixel. */
+.strip > :first-child {
+  margin-inline-start: 0;
+  border-inline-start: none;
+}
+
+/* The head stays on screen, so a long name must not fill it. A figure is never cut. */
+.party .factValue,
+.fact .factValue {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* The party is what a document is read for, so it has a line more. */
+.party .factValue {
+  -webkit-line-clamp: 3;
+}
+
+/* Whole for the keyboard, which gets no tooltip, and on paper. */
+.party .factValue:focus-visible,
+.fact .factValue:focus-visible {
+  -webkit-line-clamp: unset;
+}
+
+@media print {
+  .party .factValue,
+  .fact .factValue {
+    -webkit-line-clamp: unset;
+  }
+}
+
+/* Money is rightmost also where no party takes up the room before it. */
+.fact + .money {
+  margin-inline-start: auto;
+}
+
+.money .factValue {
+  font-size: var(--ant-font-size-figure-minor);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.factNote {
+  font-weight: var(--ant-font-weight);
+  color: var(--ant-color-text-secondary);
+}
+
+.factValue.wrong {
+  color: var(--ant-color-error);
 }
 
 .body {
@@ -82,19 +155,37 @@
   align-items: start;
 }
 
-.sheet {
-  min-width: 0;
-  padding: var(--ant-page-padding);
-  background: var(--ant-color-bg-container);
-  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
-  border-radius: var(--ant-border-radius-lg);
-}
-
+.main,
 .aside {
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--ant-page-gap);
+}
+
+.sheet {
+  min-width: 0;
+  background: var(--ant-color-bg-container);
+  border: var(--ant-line-width) solid var(--ant-color-border-secondary);
+  border-radius: var(--ant-border-radius-lg);
+  /* Without a box of its own to scroll, which would hold the column heads back. */
+  overflow: clip;
+}
+
+/* The title of a second set of lines, and what a sheet says above its lines. */
+.sheet > h2 {
+  padding-inline: var(--ant-padding);
+}
+
+.sheet > [role='alert'] {
+  margin: var(--ant-padding-sm) var(--ant-padding);
+}
+
+/* Below the width the column has beside the sheet, its cards stand in a row. */
+.aside {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--ant-side-column-width), 100%), 1fr));
+  align-items: start;
 }
 
 @media (min-width: 1024px) {
@@ -108,6 +199,21 @@
 @media (min-width: 1200px) {
   .body {
     grid-template-columns: minmax(0, 1fr) var(--ant-side-column-width);
+  }
+
+  /* The column leads in the document, and still stands beside the sheet. */
+  .leads .main {
+    grid-area: 1 / 1;
+  }
+
+  .leads .aside {
+    grid-area: 1 / 2;
+  }
+
+  .aside {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
   }
 
   .aside.stays {

@@ -243,6 +243,21 @@ describe('Rekonsiliasi Bank', () => {
     expect(await screen.findByRole('button', { name: text.save })).toBeDisabled();
   });
 
+  // Ticking against a bank statement needs every line, however many: nothing is held back.
+  it('menampilkan semua baris untuk dicentang, juga lebih dari 12', async () => {
+    const lines = Array.from({ length: 13 }, (_, index) =>
+      line(`0190f1d2-0000-7000-8000-000000c001${String(index).padStart(2, '0')}`, {
+        entry_date: '2026-03-02',
+        source_number: `JV/2026/03/${String(index + 100)}`,
+        side: 'DEBIT',
+        amount: '1000',
+      }),
+    );
+    await openReconciliationAs(admin, { ...draft, lines });
+
+    expect(screen.getByRole('row', { name: /JV\/2026\/03\/112/ })).toBeInTheDocument();
+  });
+
   it('menampilkan rekonsiliasi Selesai tanpa centang yang dapat diubah, dengan Buka kembali dan penyelesainya', async () => {
     const reopens: unknown[] = [];
     const { user } = await openReconciliationAs(admin, completed);

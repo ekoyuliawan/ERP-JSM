@@ -1,0 +1,160 @@
+import { Link } from '@tanstack/react-router';
+import { Table, type TableColumnsType } from 'antd';
+import { useId } from 'react';
+
+import { useMe } from '../hooks/useAuth';
+import type { JournalEntry, JournalEntryLine } from '../lib/api/client';
+import { messages } from '../lib/messages';
+import { isForeignEntry } from '../lib/journal';
+import { formatAmount, sumAmounts } from '../lib/money';
+import { can } from '../lib/permissions';
+import { Amount } from './Amount';
+import styles from './JournalEntryCard.module.css';
+import { SheetLines } from './SheetLines';
+
+const text = messages.journalEntry;
+
+interface JournalEntryCardProps {
+  title: string;
+  /** Beside the title, e.g. when a Jurnal Pembalik was made. */
+  help?: string;
+  ledgerText: string;
+  totalText: string;
+  entry: JournalEntry;
+  /** Decimals of the Base Currency, which every amount_base is in. */
+  minorUnit: number;
+}
+
+/** The Account's General Ledger on the entry's date, where a line is recorded. */
+const ledgerOf = (account: JournalEntryLine['account'], date: string) =>
+  ({
+    to: '/finance/general-ledger',
+    search: {
+      account_id: account.id,
+      date_from: date,
+      date_to: date,
+      cost_center_id: '',
+      page: 1,
+    },
+  }) as const;
+
+/** A line with its place in the entry, which is also its row key. */
+interface NumberedLine extends JournalEntryLine {
+  no: number;
+}
+
+/**
+ * A posted document's Journal Entry under its sheet: each line's Account and Pusat Biaya, then what
+ * it debits or credits, with both totals. A User who may read the Buku Besar gets each Account as a
+ * link into it.
+ */
+export function JournalEntryCard({
+  title,
+  help,
+  ledgerText,
+  totalText,
+  entry,
+  minorUnit,
+}: JournalEntryCardProps) {
+  const id = useId();
+  const me = useMe();
+  const reads = me.data !== undefined && can(me.data, 'journal_entry.read');
+  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  const lines = entry.lines.map((line, index) => ({ ...line, no: index + 1 }));
+  const sideTotal = (side: JournalEntryLine['side']) =>
+    money(
+      sumAmounts(entry.lines.filter((line) => line.side === side).map((line) => line.amount_base)),
+    );
+  const first = entry.lines[0];
+  return (
+    <section aria-labelledby={id} className={styles.card}>
+      <div className={styles.head}>
+        <h2 id={id} className={styles.title}>
+          {title}
+        </h2>
+        {help !== undefined && <span className={styles.help}>{help}</span>}
+        {isForeignEntry(entry) && <span className={styles.help}>{text.baseAmounts}</span>}
+        {reads && first !== undefined && (
+          <Link
+            {...ledgerOf(first.account, entry.entry_date)}
+            className={styles.ledger}
+            // A Buku Besar is of one Akun: the first line's, which the document is about.
+            title={text.refLabel(first.account.code, first.account.name)}
+          >
+            {ledgerText}
+          </Link>
+        )}
+      </div>
+      <SheetLines<NumberedLine>
+        rowKey="no"
+        label={title}
+        anchored={false}
+        collapsible={false}
+        tableLayout="fixed"
+        minWidth={560}
+        columns={columns(entry, minorUnit, reads)}
+        dataSource={lines}
+        summary={() => (
+          <Table.Summary.Row className={styles.total ?? ''}>
+            <Table.Summary.Cell index={0} colSpan={2}>
+              {totalText}
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={2} align="right">
+              {sideTotal('DEBIT')}
+            </Table.Summary.Cell>
+            <Table.Summary.Cell index={3} align="right">
+              {sideTotal('CREDIT')}
+            </Table.Summary.Cell>
+          </Table.Summary.Row>
+        )}
+      />
+    </section>
+  );
+}
+
+function columns(
+  entry: JournalEntry,
+  minorUnit: number,
+  reads: boolean,
+): TableColumnsType<NumberedLine> {
+  return [
+    {
+      title: text.accountLabel,
+      key: 'account',
+      render: (_, { account, memo }) => {
+        const name = text.refLabel(account.code, account.name);
+        return (
+          <div className={styles.account}>
+            {reads ? (
+              <Link {...ledgerOf(account, entry.entry_date)} className={styles.name}>
+                {name}
+              </Link>
+            ) : (
+              <span className={styles.name}>{name}</span>
+            )}
+            {memo !== undefined && <span className={styles.memo}>{memo}</span>}
+          </div>
+        );
+      },
+    },
+    {
+      title: text.costCenterLabel,
+      key: 'cost-center',
+      className: styles.centre ?? '',
+      render: (_, { cost_center: center }) =>
+        center === undefined ? '–' : text.refLabel(center.code, center.name),
+    },
+    ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
+      title: text.side[side],
+      key: side.toLowerCase(),
+      align: 'right' as const,
+      className: styles.amount ?? '',
+      render: (_: unknown, line: NumberedLine) =>
+        line.side === side ? (
+          <Amount shown={formatAmount(line.amount_base, minorUnit)} />
+        ) : (
+          <span className={styles.none}>–</span>
+        ),
+    })),
+  ];
+}

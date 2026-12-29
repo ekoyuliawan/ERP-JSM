@@ -5,10 +5,10 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { Amount } from './Amount';
-import type { KeyFigure, KeyFigures } from './DocumentSheet';
+import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentSheet';
 import { DocumentTotals } from './DocumentTotals';
 import { SettlementStanding } from './Settlement';
-import { SheetHead, type SheetFact } from './SheetHead';
+import { SheetDetails, type SheetFact } from './SheetDetails';
 import { LineName, LineNote, SheetFoot, SheetLines } from './SheetLines';
 import { SheetNotes } from './SheetParty';
 
@@ -36,17 +36,23 @@ export function isSettling(document: OpeningDocument<OpeningLine>): boolean {
   return document.lines.some((line) => line.settlement !== undefined);
 }
 
-/** Its Total and how many old documents it brings in; once posted, what they still owe first. */
-export function openingFigures(
-  document: OpeningDocument<OpeningLine>,
-  text: { totalLabel: string; lineCountLabel: string },
+/** Its date, how many old documents it brings in, and its Total; once posted, what they owe. */
+export function openingFacts(
+  document: OpeningDocument<OpeningLine> & { document_date: string },
+  text: { dateLabel: string; totalLabel: string; lineCountLabel: string },
   currentLabel: string,
-): KeyFigures {
-  const money = (amount: string) => formatAmount(amount, document.currency.minor_unit);
-  const count: KeyFigure = { label: text.lineCountLabel, value: String(document.lines.length) };
-  const total = <Amount shown={money(document.total)} struck={document.status === 'VOIDED'} />;
+): DocumentFacts {
+  const count: DocumentFact = {
+    label: text.lineCountLabel,
+    value: String(document.lines.length),
+  };
+  const total = {
+    ...amountFigure(text.totalLabel, document.total, document),
+    lead: true,
+  };
+  const date = { label: text.dateLabel, value: formatDate(document.document_date) };
   if (!isSettling(document)) {
-    return [{ label: text.totalLabel, lead: true, value: total }, count];
+    return [date, count, total];
   }
   const outstanding = sumAmounts(
     document.lines.flatMap(({ settlement }) =>
@@ -54,9 +60,14 @@ export function openingFigures(
     ),
   );
   return [
-    { label: currentLabel, lead: true, value: <Amount shown={money(outstanding)} /> },
-    { label: text.totalLabel, value: total },
+    date,
     count,
+    total,
+    {
+      label: currentLabel,
+      money: true,
+      value: <Amount shown={formatAmount(outstanding, document.currency.minor_unit)} />,
+    },
   ];
 }
 
@@ -89,14 +100,15 @@ export function OpeningSheet<Line extends OpeningLine>(props: OpeningSheetProps<
   const minorUnit = document.currency.minor_unit;
   return (
     <>
-      <SheetHead facts={facts} />
       <SheetLines<Line>
         rowKey="line_no"
         columns={openingColumns(props)}
         dataSource={document.lines}
       />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={document.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={document.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[{ id: totalId, label: text.totalLabel, amount: document.total, final: true }]}

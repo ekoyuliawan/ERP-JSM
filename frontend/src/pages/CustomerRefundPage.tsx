@@ -1,14 +1,11 @@
-import { FileMinusIcon } from '@phosphor-icons/react/dist/csr/FileMinus';
-import { WalletIcon } from '@phosphor-icons/react/dist/csr/Wallet';
 import { getRouteApi } from '@tanstack/react-router';
 
-import { Amount } from '../components/Amount';
-import type { KeyFigures } from '../components/DocumentSheet';
+import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { RelatedDocuments } from '../components/RelatedDocuments';
-import { closingFacts, SheetHead } from '../components/SheetHead';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import { SheetFoot } from '../components/SheetLines';
-import { SheetNotes, SheetParty } from '../components/SheetParty';
+import { SheetNotes } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { CustomerRefund, RefundCreditSource } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
@@ -22,8 +19,8 @@ const route = getRouteApi('/shell/sales/customer-refunds/$customerRefundId');
 
 /** Where the Kredit of a refund can come from: an overpayment or a Nota Kredit. */
 const sourceKinds = {
-  CUSTOMER_PAYMENT: { icon: WalletIcon, routes: customerPayments.routes },
-  CREDIT_NOTE: { icon: FileMinusIcon, routes: creditNotes.routes },
+  CUSTOMER_PAYMENT: { routes: customerPayments.routes },
+  CREDIT_NOTE: { routes: creditNotes.routes },
 } satisfies Record<RefundCreditSource['kind'], unknown>;
 
 export function CustomerRefundPage() {
@@ -38,7 +35,7 @@ export function CustomerRefundPage() {
           of: (refund) => shared.refLabel(refund.customer.code, refund.customer.name),
         },
         date: (refund) => refund.document_date,
-        figures: refundFigures,
+        facts: refundFacts,
         sheet: (refund) => <RefundSheet refund={refund} />,
         related: (refund) => <CreditSources refund={refund} />,
       }}
@@ -46,40 +43,29 @@ export function CustomerRefundPage() {
   );
 }
 
-function refundFigures(refund: CustomerRefund): KeyFigures {
+function refundFacts(refund: CustomerRefund): DocumentFacts {
   return [
-    {
-      label: text.amountLabel,
-      lead: true,
-      value: (
-        <Amount
-          shown={formatAmount(refund.amount, refund.currency.minor_unit)}
-          struck={refund.status === 'VOIDED'}
-        />
-      ),
-    },
-  ];
-}
-
-/** The refund as a document: who is paid back, from which account, and how much. */
-function RefundSheet({ refund }: { refund: CustomerRefund }) {
-  const facts = [
     { label: text.dateLabel, value: formatDate(refund.document_date) },
     {
       label: text.cashAccountLabel,
       value: shared.refLabel(refund.cash_account.code, refund.cash_account.name),
     },
-    { label: text.referenceLabel, value: refund.reference },
-    ...closingFacts(text, customerRefunds.label, refund),
+    refund.reference === undefined
+      ? undefined
+      : { label: text.referenceLabel, value: refund.reference },
+    { ...amountFigure(text.amountLabel, refund.amount, refund), lead: true },
   ];
+}
+
+/** The refund as a document: who is paid back, from which account, and how much. */
+function RefundSheet({ refund }: { refund: CustomerRefund }) {
+  const facts = closingFacts(text, customerRefunds.label, refund);
   return (
     <>
-      <SheetHead
-        facts={facts}
-        party={<SheetParty label={text.customerLabel} name={refund.customer.name} />}
-      />
-      <SheetFoot>
-        <SheetNotes label={text.notesLabel} notes={refund.notes} />
+      <SheetFoot
+        notes={<SheetNotes label={text.notesLabel} notes={refund.notes} />}
+        details={<SheetDetails facts={facts} />}
+      >
         <DocumentTotals
           minorUnit={refund.currency.minor_unit}
           rows={[
@@ -107,7 +93,6 @@ function CreditSources({ refund }: { refund: CustomerRefund }) {
       help={text.creditSourcesHelp}
       entries={refund.credit_sources.map((source) => ({
         id: source.document_id,
-        icon: sourceKinds[source.kind].icon,
         link: sourceKinds[source.kind].routes.detail(source.document_id),
         number: source.number,
         detail: text.creditSourceKind[source.kind],

@@ -1,10 +1,13 @@
-import { Alert, Button, theme } from 'antd';
-import { Fragment, useId } from 'react';
+import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
+import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
+import { Button } from 'antd';
+import { Fragment } from 'react';
 
 import { formatDate, today } from '../lib/dates';
 import { type LineChecks, goToLine } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import styles from './DocumentChecks.module.css';
+import { SideSection } from './SideSection';
 
 const text = messages.documentChecks;
 
@@ -24,8 +27,6 @@ interface DocumentChecksProps {
  * holds nothing back. Nothing while nothing is odd.
  */
 export function DocumentChecks({ date, lines, usesCostCenters }: DocumentChecksProps) {
-  const { token } = theme.useToken();
-  const titleId = useId();
   // API dates start with their year and month.
   const oddDate = date.slice(0, 7) !== today().slice(0, 7);
   const found = [
@@ -40,27 +41,35 @@ export function DocumentChecks({ date, lines, usesCostCenters }: DocumentChecksP
   if (!oddDate && !uncentredFee && found.length === 0) {
     return null;
   }
+  const notes = [
+    ...(oddDate ? [{ key: 'date', note: text.oddDate(formatDate(date)) }] : []),
+    ...found.map(({ label, numbers }) => ({
+      key: label,
+      note: <LineList label={label} numbers={numbers} />,
+    })),
+    ...(uncentredFee ? [{ key: 'fee', note: text.uncentredFee }] : []),
+  ];
   return (
     // Read with the document, not announced as something that just went wrong.
-    <Alert
-      type="warning"
-      showIcon
-      role="region"
-      aria-labelledby={titleId}
-      style={{ marginBottom: token.marginMD }}
-      title={<span id={titleId}>{text.title}</span>}
-      description={
-        <ul className={styles.list}>
-          {oddDate && <li>{text.oddDate(formatDate(date))}</li>}
-          {found.map(({ label, numbers }) => (
-            <li key={label}>
-              <LineList label={label} numbers={numbers} />
-            </li>
-          ))}
-          {uncentredFee && <li>{text.uncentredFee}</li>}
-        </ul>
+    <SideSection
+      title={text.title}
+      count={text.count(notes.length)}
+      foot={
+        <p className={styles.foot}>
+          <InfoIcon aria-hidden />
+          {text.nonBlocking}
+        </p>
       }
-    />
+    >
+      <ul className={styles.list}>
+        {notes.map(({ key, note }) => (
+          <li key={key} className={styles.note}>
+            <WarningIcon aria-hidden weight="fill" className={styles.mark} />
+            <span>{note}</span>
+          </li>
+        ))}
+      </ul>
+    </SideSection>
   );
 }
 

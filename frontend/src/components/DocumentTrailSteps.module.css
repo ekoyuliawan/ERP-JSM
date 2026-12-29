@@ -4,30 +4,43 @@
   list-style: none;
 }
 
-/* Each step hangs from its mark, with a rule down to the next. */
+/* Who did what at the start, when at the end; a long name turns the time to a line of its own. */
 .step {
-  position: relative;
-  padding-inline-start: var(--ant-padding-xl);
-  padding-bottom: var(--ant-padding);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--ant-margin-xs);
+  padding-block: var(--ant-padding-xxs);
   overflow-wrap: anywhere;
 }
 
-.step:not(:last-child)::before {
-  content: '';
-  position: absolute;
-  top: var(--ant-padding-lg);
-  bottom: 0;
-  left: var(--ant-padding-xs);
-  border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
-}
-
 .icon {
-  position: absolute;
-  top: var(--ant-padding-xxs);
-  left: 0;
+  flex: none;
+  align-self: center;
   color: var(--ant-color-primary);
 }
 
-.detail {
+.who {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.who strong {
+  font-weight: var(--ant-font-weight-medium);
+}
+
+.detail,
+.when,
+.why {
+  font-size: var(--ant-font-size-sm);
   color: var(--ant-color-text-secondary);
+}
+
+.when {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+
+.why {
+  flex: 1 0 100%;
 }

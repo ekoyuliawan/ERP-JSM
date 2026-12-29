@@ -3,6 +3,7 @@ import { type ReactNode, useCallback } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { wideDialogWidth } from '../theme';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 const enabledInputs = 'input:not([type="hidden"]):enabled, textarea:enabled, select:enabled';
@@ -16,6 +17,8 @@ interface FormDialogProps {
    * is asked to close.
    */
   busy?: boolean;
+  /** For a dialog that shows more than its inputs, such as a table. */
+  wide?: boolean;
   onClose: () => void;
   /** `close` is what Batal does: like Escape and the close button, it asks before input is lost. */
   children: (close: () => void) => ReactNode;
@@ -26,7 +29,14 @@ interface FormDialogProps {
  * the page under it, changed input is asked about first. It opens with the focus on the first
  * input that can be typed in.
  */
-export function FormDialog({ title, unsaved, busy = false, onClose, children }: FormDialogProps) {
+export function FormDialog({
+  title,
+  unsaved,
+  busy = false,
+  wide = false,
+  onClose,
+  children,
+}: FormDialogProps) {
   useReturnFocus();
   const focusFirstInput = useCallback((body: HTMLDivElement | null) => {
     if (body === null) {
@@ -51,7 +61,14 @@ export function FormDialog({ title, unsaved, busy = false, onClose, children }: 
     <>
       {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
       <UnsavedChangesDialog changes={unsaved} />
-      <Modal open title={title} onCancel={close} footer={null} destroyOnHidden>
+      <Modal
+        open
+        title={title}
+        onCancel={close}
+        footer={null}
+        destroyOnHidden
+        {...(wide && { width: wideDialogWidth })}
+      >
         <div ref={focusFirstInput}>{children(close)}</div>
       </Modal>
     </>
