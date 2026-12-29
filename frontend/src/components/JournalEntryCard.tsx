@@ -96,7 +96,10 @@ export function JournalEntryCard({
       title={title}
       help={
         <>
-          {help !== undefined && <span className={styles.help}>{help}</span>}
+          {help !== undefined && (
+            // Where no link ends the head, this does.
+            <span className={ledgerText === undefined ? styles.endHelp : styles.help}>{help}</span>
+          )}
           {isForeignEntry(entry) && <span className={styles.help}>{text.baseAmounts}</span>}
           {reads && first !== undefined && (
             <Link
@@ -166,6 +169,8 @@ function columns(
     {
       title: text.costCenterLabel,
       key: 'cost-center',
+      // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
+      width: 'var(--ant-short-name-width)',
       className: styles.centre ?? '',
       render: (_, { cost_center: center }) =>
         center === undefined ? '–' : text.refLabel(center.code, center.name),
@@ -174,6 +179,8 @@ function columns(
       title: text.side[side],
       key: side.toLowerCase(),
       align: 'right' as const,
+      // A bold total of 13 digits is wider than a line's figure.
+      width: 'calc(var(--ant-amount-column-width) + var(--ant-padding-lg))',
       className: styles.amount ?? '',
       render: (_: unknown, line: NumberedLine) =>
         line.side === side ? (

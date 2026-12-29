@@ -6,6 +6,7 @@ import {
   draft,
   formOptions,
   idr,
+  journalPreview,
   me,
   posted,
   submitted,
@@ -48,7 +49,7 @@ import { handover, handoverFormOptions, handovers } from './handovers.ts';
 export const oneRow = (items: unknown[]) => ({ items, total: items.length });
 
 /** A list the server queues, with the counts of its queues and the sums of its posted. */
-const summed = (items: unknown[]) => ({
+export const summed = (items: unknown[]) => ({
   ...oneRow(items),
   summary: {
     queues: { all: 67, open: 25, overdue: 5, submitted: 4, no_tax_invoice: 10 },
@@ -192,6 +193,13 @@ export const responses: Record<string, unknown> = {
   [`/api/v1/customer-payments/${payment.id}`]: payment,
   [`/api/v1/vendor-payments/${vendorPayment.id}`]: vendorPayment,
   ...Object.fromEntries(waiting.map(({ api, body }) => [api, body])),
+  ...Object.fromEntries(waiting.map(({ api }) => [`${api}/journal-preview`, journalPreview])),
+  ...Object.fromEntries(
+    [submitted, unposted, worstUnposted].map(({ id }) => [
+      `/api/v1/sales-invoices/${id}/journal-preview`,
+      journalPreview,
+    ]),
+  ),
   [`/api/v1/credit-notes/${note.id}`]: note,
   [`/api/v1/customer-refunds/${refund.id}`]: refund,
   [`/api/v1/opening-receivables/${opening.id}`]: opening,

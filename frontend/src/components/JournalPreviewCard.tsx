@@ -83,7 +83,14 @@ export function JournalPreviewCard({
     <JournalCard title={text.title} help={<span className={styles.help}>{dated(date)}</span>}>
       <div style={{ padding: token.padding }}>
         {query.isFetching || query.error === null ? (
-          <Flex justify="center" gap="small" role="status">
+          <Flex
+            justify="center"
+            align="center"
+            gap="small"
+            role="status"
+            // About the room of a short journal, so the lines below do not jump when it arrives.
+            style={{ minHeight: token.controlHeight * 4 }}
+          >
             <Spin size="small" />
             {text.loading}
           </Flex>
