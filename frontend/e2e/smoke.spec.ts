@@ -523,7 +523,9 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
     .fill('12000000');
   await expect(page.getByLabel(invoices.totalLabel, { exact: true })).toHaveText('13.320.000,00');
   await page.getByRole('button', { name: messages.documentForm.save }).click();
-  await page.getByRole('button', { name: invoicesCycle.submit }).click();
+  // Exact: the form's "Simpan & ajukan" holds the same word, and is still there, loading,
+  // until the Draf opens.
+  await page.getByRole('button', { name: invoicesCycle.submit, exact: true }).click();
   await expect(statusOf(page, 'SUBMITTED')).toBeVisible();
   await confirmPosting(page, invoicesCycle);
   await expect(statusOf(page, 'POSTED')).toBeVisible();
