@@ -33,6 +33,7 @@ import { longDraft, worstDraft } from './fixtures/invoices.ts';
 import { bankAccount } from './fixtures/records.ts';
 import * as cashForms from './fixtures/cashForms.ts';
 import * as invoiceForms from './fixtures/invoiceForms.ts';
+import { visits } from './visits.ts';
 
 // The form of a document with lines, on the grid and bar Faktur Penjualan is first to use.
 test.describe('form dokumen', () => {
@@ -928,4 +929,33 @@ test.describe('isian salah yang berfokus', () => {
     await from.blur();
     await expect.poll(() => mark(from)).toBe('none');
   });
+});
+
+test.describe('form Tanda Terima', () => {
+  const text = messages.invoiceHandovers;
+  const visit = visits.find(({ route }) => route === '/sales/invoice-handovers/new');
+
+  // The fields over the documents turn to more lines in a narrow window.
+  for (const [width, height] of [
+    [1024, 600],
+    [1440, 900],
+  ] as const) {
+    test(`dokumennya tetap terbaca dan bisa dicentang di ${String(width)} x ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const save = page.getByRole('button', { name: text.save });
+      await openAt(page, visit?.path ?? '', save, visit?.worst);
+
+      const documents = page.getByRole('group', { name: text.invoicesLabel });
+      const last = documents.getByRole('checkbox').last();
+      await last.check();
+      await expect(last).toBeInViewport({ ratio: 1 });
+      // Its column heads and at least two rows, however high the fields stand.
+      const box = await page.locator('#baris').boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(108);
+      await expect(save).toBeInViewport({ ratio: 1 });
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
 });
