@@ -871,6 +871,58 @@ describe('Form Penerimaan Pelanggan', () => {
     expect(screen.getByText(text.openCount(12))).toBeInTheDocument();
   });
 
+  it('tidak menyaring daftar pendek dengan pencarian yang tersisa dari daftar sebelumnya', async () => {
+    const many: OpenInvoice[] = Array.from({ length: 12 }, (_, i) => ({
+      ...salesInvoice,
+      id: `0190f1d2-0000-7000-8000-0000000b${String(i).padStart(4, '0')}`,
+      number: `INV/2026/11/${String(i + 1).padStart(4, '0')}`,
+    }));
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices([], many));
+    const user = await openNew();
+    await startPayment(user);
+    await listed('INV/2026/11/0001');
+    await user.type(screen.getByRole('searchbox', { name: text.searchLabel }), '11/0012');
+    server.use(serveOpenInvoices([], [salesInvoice]));
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '12/12/2026');
+
+    expect(await listed(salesInvoice.number)).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+  });
+
+  it('menaruh pesan kesalahan tetap pada barisnya sesudah semua faktur dicentang', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await user.click(await listed(salesInvoice.number));
+    await user.clear(cashOf(2));
+    await user.tab();
+    expect(await screen.findByText(text.cashRequired)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('checkbox', { name: text.pickAllLabel }));
+
+    expect(cashOf(1)).toHaveValue('400.000,00');
+    expect(cashOf(1)).not.toHaveAttribute('aria-invalid', 'true');
+    expect(cashOf(2)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('mengembalikan semua baris beserta isinya sesudah semuanya dilepas lewat kepala kolom', async () => {
+    server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
+    const user = await openNew();
+    await startPayment(user);
+    await listed();
+    await user.type(cashOf(2), '300000');
+    const all = screen.getByRole('checkbox', { name: text.pickAllLabel });
+    await user.click(all);
+    await user.click(all);
+    expect(cashLines()).toBe(0);
+
+    await user.click(screen.getByRole('button', { name: shared.undo }));
+
+    expect(cashLines()).toBe(2);
+    expect(cashOf(2)).toHaveValue('300.000,00');
+  });
+
   it('menghitung ulang sisa faktur setelah penerimaan setiap Tunai berubah, merahkan yang melampaui sisa', async () => {
     server.use(signedInAs(admin), serveOptions, serveOpenInvoices());
     const user = await openNew();

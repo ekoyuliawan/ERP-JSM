@@ -105,12 +105,14 @@ export interface DocumentPartProps<Document, Options, Values extends FieldValues
 
 /** The rows picked from a list, such as the invoices a Penerimaan settles. */
 export interface Picks {
-  /** Puts `line` among the lines, as line `at`. */
-  pick: (at: number, line: object) => void;
+  /** Puts `line`, or a run of lines, among the lines, from line `at`. */
+  pick: (at: number, line: object | object[]) => void;
   /** Takes line `index` out; Urungkan puts it back. */
   unpick: (index: number) => void;
   /** Puts `lines` in place of every line, such as those the Tunai diterima reaches. */
   replace: (lines: readonly object[]) => void;
+  /** Takes every line out; Urungkan puts them back. */
+  clear: () => void;
 }
 
 /** What the parts of a form whose lines are picked from a list are given. */
@@ -491,7 +493,7 @@ function DocumentForm<
     () => heldRefs(saved === undefined ? [] : declaration.held(saved)),
     [saved, declaration],
   );
-  const { removeRow, copyLine, insertLine, moveLine, pickLine, replaceLines } = edits;
+  const { removeRow, copyLine, insertLine, moveLine, pickLine, replaceLines, clearLines } = edits;
   const picks = useMemo<Picks>(
     () => ({
       pick: pickLine,
@@ -499,8 +501,9 @@ function DocumentForm<
         removeRow(false, index);
       },
       replace: replaceLines,
+      clear: clearLines,
     }),
-    [pickLine, removeRow, replaceLines],
+    [clearLines, pickLine, removeRow, replaceLines],
   );
   const [search, setSearch] = useState('');
   const pickParts = useMemo(
@@ -760,7 +763,13 @@ function DocumentForm<
     if (last !== undefined && !formElement.contains(window.document.activeElement)) {
       // The line that was copied, or the one an empty line was put above, in the same column.
       const at =
-        last.kind === 'copied' ? last.index - 1 : last.kind === 'moved' ? last.from : last.index;
+        last.kind === 'copied'
+          ? last.index - 1
+          : last.kind === 'moved'
+            ? last.from
+            : last.kind === 'cleared'
+              ? 0
+              : last.index;
       const row = formElement.querySelector<HTMLTableRowElement>(`tr[data-line="${String(at)}"]`);
       const cell = column === undefined ? undefined : row?.cells[column];
       [cell, row, formElement]
@@ -780,7 +789,7 @@ function DocumentForm<
               : editSaid(last, more)}
           </Typography.Text>
           {/* Only a removal: what was typed since would go with any other. */}
-          {last.kind === 'removed' && (
+          {(last.kind === 'removed' || last.kind === 'cleared') && (
             <>
               <Button
                 type="link"
@@ -1047,9 +1056,9 @@ function DocumentBar<
   );
 }
 
-/** Stands for the rows as a whole among the mistakes, which no field is. */
 const copyNothing = () => undefined;
 
+/** Stands for the rows as a whole among the mistakes, which no field is. */
 const wholeLines = 'lines';
 
 /** What is wrong with a field, after the row it stands in, if it stands in one. */
@@ -1087,6 +1096,8 @@ function editSaid(
       return text.lineInserted(edit.index + 1);
     case 'moved':
       return text.lineMoved(edit.from + 1, edit.to + 1);
+    case 'cleared':
+      return text.allUnpicked;
     case 'cell':
       return text.cellCopied(edit.index, edit.index + 1);
   }

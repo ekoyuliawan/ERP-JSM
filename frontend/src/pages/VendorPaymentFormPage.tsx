@@ -508,6 +508,8 @@ function BillGrid({ form, currency, idPrefix, picks, search }: PickProps) {
     row.candidate === undefined
       ? getValues(linePath(row.line ?? 0, 'number'))
       : billLine(row.candidate.bill, currency.minor_unit).number;
+  // A short list has no search box, so what was typed for another list hides none of its rows.
+  const sought = candidates.length > searchFrom ? search : '';
   return (
     <PickGrid
       columns={billColumns}
@@ -516,7 +518,7 @@ function BillGrid({ form, currency, idPrefix, picks, search }: PickProps) {
       largest={formatAmount(outstandingTotal(candidates), currency.minor_unit)}
       isFound={(row) =>
         row.candidate !== undefined &&
-        isSought(`${row.candidate.bill.number} ${row.candidate.bill.vendor_bill_number}`, search)
+        isSought(`${row.candidate.bill.number} ${row.candidate.bill.vendor_bill_number}`, sought)
       }
       canPick={(row) => row.candidate !== undefined}
       pickLabel={(row) => text.pickLabel(nameOf(row))}

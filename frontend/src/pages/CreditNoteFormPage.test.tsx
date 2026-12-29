@@ -343,6 +343,35 @@ describe('Form Nota Kredit', () => {
     expect(bodies.at(0)?.lines).toEqual([{ invoice_line_no: 2, amount: '1000000' }]);
   });
 
+  it('melewati baris yang tidak bisa dicentang saat pindah baris dengan Alt+panah', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({
+          items: [
+            taxedLine,
+            { ...plainLine, cancelled: plainLine.amount },
+            { ...plainLine, invoice_line_no: 3 },
+          ],
+        }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await screen.findByRole('checkbox', { name: text.pickAllLabel });
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    });
+    const [, one, two, three] = screen.getAllByRole('checkbox');
+    one?.focus();
+
+    await user.keyboard('{Alt>}{ArrowDown}{/Alt}');
+
+    expect(two).toBeDisabled();
+    expect(three).toHaveFocus();
+  });
+
   // Priced alone, 50 carries DPP 46 and PPN 6, and 45 carries DPP 41 and PPN 5 (api/tax-vectors.json's PPN12).
   it.each([
     {

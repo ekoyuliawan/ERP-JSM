@@ -485,13 +485,15 @@ function InvoiceLineGrid({ form, currency, idPrefix, picks, search }: PickProps)
     (row: NoteRow, index: number) => <LineWarnings {...shared} row={row} index={index} />,
     [shared],
   );
+  // A short list has no search box, so what was typed for another list hides none of its rows.
+  const sought = candidates.length > searchFrom ? search : '';
   return (
     <PickGrid
       columns={noteColumns}
       shared={shared}
       rows={rows}
       largest={formatAmount(leftTotal(candidates), currency.minor_unit)}
-      isFound={(row) => isSought(rowName(row), search)}
+      isFound={(row) => isSought(rowName(row), sought)}
       canPick={(row) => row.candidate !== undefined && hasLeft(row.candidate)}
       pickLabel={(row) => text.pickLabel(rowName(row))}
       allLabel={text.pickAllLabel}

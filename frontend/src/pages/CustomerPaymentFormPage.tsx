@@ -567,6 +567,8 @@ function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
   );
   const nameOf = (row: InvoiceRow) =>
     row.candidate?.invoice.number ?? getValues(linePath(row.line ?? 0, 'number'));
+  // A short list has no search box, so what was typed for another list hides none of its rows.
+  const sought = candidates.length > searchFrom ? search : '';
   return (
     <PickGrid
       columns={invoiceColumns}
@@ -577,7 +579,7 @@ function InvoiceGrid({ form, currency, idPrefix, picks, search }: PickProps) {
         row.candidate !== undefined &&
         isSought(
           `${row.candidate.invoice.number} ${text.invoiceKind[row.candidate.invoice.kind]}`,
-          search,
+          sought,
         )
       }
       canPick={(row) => row.candidate !== undefined}

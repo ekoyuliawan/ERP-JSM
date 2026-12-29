@@ -180,12 +180,22 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
     ];
     const key_ = row.dataset.key ?? row.dataset.note;
     const at = lineRows().findIndex((each) => each.dataset.key === key_);
-    const focusCell = (index: number) => {
-      const next = lineRows()[index];
-      next?.cells[column]?.querySelector<HTMLElement>('input, textarea, output[tabindex]')?.focus();
+    // Onto the row at `index`, or the next one on in that direction with something to focus in the
+    // column: a row that cannot be checked has only disabled isian.
+    const focusCell = (index: number, onward: 1 | -1) => {
+      const all = lineRows();
+      for (let each = index; each >= 0 && each < all.length; each += onward) {
+        const isian = all[each]?.cells[column]?.querySelector<HTMLElement>(
+          'input:not(:disabled), textarea:not(:disabled), output[tabindex]',
+        );
+        if (isian) {
+          isian.focus();
+          return;
+        }
+      }
     };
     if (step !== 0) {
-      focusCell(at + step);
+      focusCell(at + step, step);
       return;
     }
     const own = rows.find((candidate) => candidate.key === key_);
@@ -195,7 +205,7 @@ export function PickGrid<Shared extends object, Row extends GridRow>({
         onUnpick(own, line);
       });
       // Its isian were drawn anew; a row that left the screen with its line passes the focus on.
-      focusCell(Math.min(at, lineRows().length - 1));
+      focusCell(Math.min(at, lineRows().length - 1), 1);
     }
   };
   return (

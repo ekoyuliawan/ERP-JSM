@@ -13,7 +13,7 @@ export function rowKey(event: KeyboardEvent) {
   // None for a key from a dropdown, which sits outside the table.
   const cell = target.closest('td');
   const row = cell?.parentElement;
-  const step = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
+  const step: -1 | 0 | 1 = key === 'ArrowUp' ? -1 : key === 'ArrowDown' ? 1 : 0;
   if (
     !(row instanceof HTMLTableRowElement) ||
     // The note under a line belongs to it, and so do the isian in that note.

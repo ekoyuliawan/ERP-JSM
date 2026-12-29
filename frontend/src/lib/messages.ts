@@ -500,6 +500,7 @@ export const messages = {
     errorOnLine: (line: number, message: string) => `Baris ${String(line)}: ${message}`,
     errorOnNamedLine: (name: string, message: string) => `${name}: ${message}`,
     unpicked: (name: string) => `${name} tidak dicentang.`,
+    allUnpicked: 'Semua centang dilepas.',
     noneFound: 'Tidak ada yang cocok dengan pencarian.',
     undo: 'Urungkan',
     barLabel: 'Total dan simpan',

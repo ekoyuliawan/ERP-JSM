@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback } from 'react';
 
 import type { Picks } from '../components/DocumentFormPage';
 import { type Pickable, type PickRow, pickRows } from '../lib/pickRows';
@@ -20,8 +20,8 @@ interface PickRowsOf<Candidate extends Pickable, Line extends object> {
 }
 
 /**
- * The rows of a form whose lines are picked from a list, and what picks and unpicks them. What it
- * answers to stays the same until the candidates change, so rows that did not change are not drawn
+ * The rows of a form whose lines are picked from a list, and what picks and unpicks them. What
+ * picks a row stays the same until the candidates change, so rows that did not change are not drawn
  * again.
  */
 export function usePickRows<Candidate extends Pickable, Line extends object>({
@@ -64,24 +64,30 @@ export function usePickRows<Candidate extends Pickable, Line extends object>({
   );
   /** Picks every row, leaving the lines already there as they are. */
   const pickAll = useCallback(() => {
-    const now = lines();
-    picks.replace(
-      pickRows(candidates, now.map(held)).flatMap((row) => {
-        const line = row.line === undefined ? undefined : now[row.line];
-        if (line !== undefined) {
-          return [line];
+    // Inserted rather than put anew, so what is said of the lines already there moves with them:
+    // the new lines go in by the runs of rows that stand together.
+    const runs: { at: number; lines: Line[] }[] = [];
+    let before = 0;
+    for (const row of pickRows(candidates, lines().map(held))) {
+      if (row.line === undefined) {
+        if (row.candidate === undefined || canPick?.(row.candidate) === false) {
+          continue;
         }
-        return row.candidate === undefined || canPick?.(row.candidate) === false
-          ? []
-          : [checked(row.candidate)];
-      }),
-    );
+        const run = runs.at(-1);
+        if (run !== undefined && run.at + run.lines.length === before) {
+          run.lines.push(checked(row.candidate));
+        } else {
+          runs.push({ at: before, lines: [checked(row.candidate)] });
+        }
+      }
+      before += 1;
+    }
+    for (const run of runs) {
+      picks.pick(run.at, run.lines);
+    }
   }, [candidates, lines, held, checked, picks, canPick]);
   const unpickAll = useCallback(() => {
-    picks.replace([]);
+    picks.clear();
   }, [picks]);
-  return useMemo(
-    () => ({ rows, start, pick, unpick, pickAll, unpickAll }),
-    [rows, start, pick, unpick, pickAll, unpickAll],
-  );
+  return { rows, start, pick, unpick, pickAll, unpickAll };
 }
