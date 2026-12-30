@@ -1,13 +1,11 @@
-import { Link } from '@tanstack/react-router';
 import { Alert, Table, theme, Typography, type TableColumnsType } from 'antd';
 
-import { useMe } from '../hooks/useAuth';
 import type { VATLedger, VATReport, VATRow, VATSection } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
-import { can } from '../lib/permissions';
-import { documentPermission, sourceDocuments } from '../lib/sourceDocuments';
+import { documentPage, sourceDocuments } from '../lib/sourceDocuments';
+import { DocumentNumber } from './DocumentNumber';
 import { FigureList } from './FigureList';
 import { wholeClass } from './pageTable';
 import { growClass, resultClass, resultStrongClass } from './ReportSheet';
@@ -207,12 +205,7 @@ interface VATTableProps {
 }
 
 function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: VATTableProps) {
-  const me = useMe();
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
-  const linked = (row: VATRow) =>
-    !printed &&
-    me.data !== undefined &&
-    can(me.data, documentPermission(sourceDocuments[row.kind], 'read'));
   const columns: TableColumnsType<VATRow> = [
     {
       title: text.taxInvoiceColumn,
@@ -239,12 +232,12 @@ function VATTable({ title, party, rows, totals, minorUnit, loading, printed }: V
       render: (_, row) => (
         <>
           <span className={wholeClass}>
-            {linked(row) ? (
-              <Link {...sourceDocuments[row.kind].routes.detail(row.document_id)}>
-                {row.document_number}
-              </Link>
-            ) : (
+            {printed ? (
               row.document_number
+            ) : (
+              <DocumentNumber page={documentPage(sourceDocuments[row.kind], row.document_id)}>
+                {row.document_number}
+              </DocumentNumber>
             )}
           </span>
           <Sub printed={printed}>{formatDate(row.document_date)}</Sub>

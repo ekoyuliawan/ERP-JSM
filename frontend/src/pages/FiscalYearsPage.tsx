@@ -67,7 +67,7 @@ import {
 } from '../lib/fiscalPeriods';
 import { fiscalYearPageSize } from '../lib/fiscalYearSearch';
 import { messages } from '../lib/messages';
-import { cycleText, sourceDocuments } from '../lib/sourceDocuments';
+import { cycleText, documentPermission, sourceDocuments } from '../lib/sourceDocuments';
 import { can } from '../lib/permissions';
 import { placeServerErrors } from '../lib/serverErrors';
 
@@ -282,7 +282,7 @@ function pendingSummary(documents: PendingDocument[]): string {
   return counts.length === 0 ? (last ?? '') : `${counts.join(', ')} dan ${last ?? ''}`;
 }
 
-/** A link to the list of each kind of document still waiting to be posted in period. */
+/** A link to the list of each kind of document still waiting to be posted in period, that the User may read. */
 function PendingDocumentLinks({
   period,
   documents,
@@ -291,10 +291,15 @@ function PendingDocumentLinks({
   documents: PendingDocument[];
 }) {
   const { token } = theme.useToken();
+  const me = useMe();
   return (
     <Flex gap={token.marginMD}>
       {documents.map(({ document_type }) => {
         const document = sourceDocuments[document_type];
+        // No link to a list the User would be refused; the sentence above still counts them.
+        if (me.data === undefined || !can(me.data, documentPermission(document, 'read'))) {
+          return null;
+        }
         return (
           <Link
             key={document_type}

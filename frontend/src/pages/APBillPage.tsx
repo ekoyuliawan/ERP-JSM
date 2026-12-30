@@ -1,4 +1,4 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -38,7 +38,8 @@ import {
   shownAmount,
   subtractAmounts,
 } from '../lib/money';
-import { apBills, vendorDeposits } from '../lib/sourceDocuments';
+import { apBills, vendorDeposits, documentPage } from '../lib/sourceDocuments';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.apBills;
 const shared = messages.documentForm;
@@ -216,7 +217,9 @@ function depositColumns(minorUnit: number): TableColumnsType<APBillDeposit> {
       title: text.depositNumberLabel,
       key: 'number',
       render: (_, deposit) => (
-        <Link {...vendorDeposits.routes.detail(deposit.vendor_deposit_id)}>{deposit.number}</Link>
+        <DocumentNumber page={documentPage(vendorDeposits, deposit.vendor_deposit_id)}>
+          {deposit.number}
+        </DocumentNumber>
       ),
     },
     {

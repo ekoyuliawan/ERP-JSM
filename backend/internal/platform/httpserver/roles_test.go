@@ -151,7 +151,7 @@ func TestTheStartingRolesAreThereAndSaveAgainAsTheyAre(t *testing.T) {
 		}
 	}
 
-	want := []string{"ADMINISTRATOR", "Akuntan", "Pimpinan", "Staf Kas & Bank", "Staf Penjualan"}
+	want := []string{"ADMINISTRATOR", "Akuntan", "Pimpinan", "Staf Kas & Bank", "Staf Pembelian", "Staf Penjualan"}
 	if !slices.Equal(names, want) {
 		t.Errorf("roles = %v, want %v", names, want)
 	}
@@ -194,8 +194,8 @@ func TestARoleNeedsAUniqueNameAndPermissionsItMayHold(t *testing.T) {
 		})
 	}
 
-	if got := len(listRoles(t, url, admin)); got != 6 {
-		t.Errorf("%d roles after the refusals, want only the 6 there were", got)
+	if got := len(listRoles(t, url, admin)); got != 7 {
+		t.Errorf("%d roles after the refusals, want only the 7 there were", got)
 	}
 }
 

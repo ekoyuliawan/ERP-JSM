@@ -16,4 +16,4 @@ Pada setiap saat minimal satu Administrator aktif. Administrator tidak bisa meno
 - **Wajib ganti password berkala dan aturan campuran huruf, angka, simbol:** Ditolak, sejalan dengan NIST SP 800-63B. Gantinya, password yang umum dipakai ditolak.
 
 ## Consequences
-Permission baru yang ditambahkan migrasi hanya masuk ke `ADMINISTRATOR`. Role lain tidak bertambah izinnya sampai Administrator mencentangnya.
+Permission baru yang ditambahkan migrasi hanya masuk ke `ADMINISTRATOR`. Role lain tidak bertambah izinnya sampai Administrator mencentangnya. Pengecualiannya migrasi yang memang melengkapi Role bawaan, dan itu hanya menyentuh Role bawaan yang belum pernah diubah: namanya sama, tidak pernah disimpan User, dan izinnya persis seperti yang diberikan migrasi sebelumnya (issue #590).

@@ -1,5 +1,5 @@
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Pagination, Table, Typography, type TableColumnsType } from 'antd';
 
 import { AccountFilter } from '../components/AccountFilter';
@@ -22,7 +22,7 @@ import type { Balance, GeneralLedger, GeneralLedgerLine } from '../lib/api/clien
 import { PermissionDeniedError } from '../lib/api/errors';
 import { formatDate, formatDateRange } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { sourceDocumentOf } from '../lib/sourceDocuments';
+import { sourceDocumentOf, documentPage } from '../lib/sourceDocuments';
 import { formatAmount } from '../lib/money';
 import {
   type GeneralLedgerSearch,
@@ -32,6 +32,7 @@ import {
   isRangeValid,
   reportRange,
 } from '../lib/reportSearch';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.reports;
 const route = getRouteApi('/shell/finance/general-ledger');
@@ -358,8 +359,8 @@ function SourceLink({ line }: { line: GeneralLedgerLine }) {
   return source === undefined ? (
     line.source_number
   ) : (
-    <Link {...source.routes.detail(line.source_id)} className={codeClass}>
+    <DocumentNumber page={documentPage(source, line.source_id)} className={codeClass}>
       {line.source_number}
-    </Link>
+    </DocumentNumber>
   );
 }

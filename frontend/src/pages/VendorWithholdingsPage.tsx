@@ -1,6 +1,6 @@
 import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Alert, Button, Form, Table, type TableColumnsType } from 'antd';
 import { useState } from 'react';
 
@@ -38,7 +38,7 @@ import { formatAmount } from '../lib/money';
 import { listRows } from '../lib/queryState';
 import { emptiesLastPage } from '../lib/pagination';
 import { can } from '../lib/permissions';
-import { sourceDocuments } from '../lib/sourceDocuments';
+import { sourceDocuments, documentPage } from '../lib/sourceDocuments';
 import {
   type VendorWithholdingSearch,
   isVendorWithholdingFiltered,
@@ -48,6 +48,7 @@ import {
   vendorWithholdingRange,
   vendorWithholdingStates,
 } from '../lib/vendorWithholdingSearch';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.vendorWithholdings;
 const { refLabel } = messages.documentForm;
@@ -85,9 +86,12 @@ function columns(minorUnit: number): TableColumnsType<VendorWithholding> {
       title: text.billLabel,
       key: 'bill',
       render: (_, { ap_bill_id, kind, bill_number }) => (
-        <Link {...sourceDocuments[kind].routes.detail(ap_bill_id)} className={wholeClass}>
+        <DocumentNumber
+          page={documentPage(sourceDocuments[kind], ap_bill_id)}
+          className={wholeClass}
+        >
           {bill_number}
-        </Link>
+        </DocumentNumber>
       ),
     },
     {

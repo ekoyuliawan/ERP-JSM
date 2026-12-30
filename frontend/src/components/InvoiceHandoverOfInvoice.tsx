@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { Link, linkOptions } from '@tanstack/react-router';
 
 import { useMe } from '../hooks/useAuth';
 import { useHandoversOfInvoice } from '../hooks/useInvoiceHandovers';
@@ -56,9 +56,12 @@ export function InvoiceHandoversOfInvoice({ invoice }: { invoice: Handed }) {
       empty={text.none}
       entries={query.data.items.map((handover) => ({
         id: handover.id,
-        link: {
-          to: '/sales/invoice-handovers/$invoiceHandoverId',
-          params: { invoiceHandoverId: handover.id },
+        page: {
+          permission: 'invoice_handover.read' as const,
+          link: linkOptions({
+            to: '/sales/invoice-handovers/$invoiceHandoverId',
+            params: { invoiceHandoverId: handover.id },
+          }),
         },
         number: handover.number,
         detail: standingOf(handover),

@@ -6,7 +6,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, isPositive } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
-import { vendorPayments } from '../lib/sourceDocuments';
+import { vendorPayments, documentPage } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { CreateVendorPaymentButton } from './CreateVendorPaymentButton';
 import { amountFigure, type DocumentFact, type DocumentFacts } from './DocumentSheet';
@@ -99,7 +99,7 @@ function paidVoidBlock(bill: Bill, text: BillText): VoidBlock | undefined {
     documents: payments.map((payment) => ({
       id: payment.vendor_payment_id,
       number: payment.number,
-      link: vendorPayments.routes.detail(payment.vendor_payment_id),
+      page: documentPage(vendorPayments, payment.vendor_payment_id),
     })),
   };
 }
@@ -118,7 +118,7 @@ function Payments({ bill, text }: { bill: Bill; text: BillText }) {
       }
       entries={(bill.settlement?.payments ?? []).map((payment) => ({
         id: payment.vendor_payment_id,
-        link: vendorPayments.routes.detail(payment.vendor_payment_id),
+        page: documentPage(vendorPayments, payment.vendor_payment_id),
         number: payment.number,
         detail: formatDate(payment.document_date),
         value: formatAmount(payment.settled, minorUnit),

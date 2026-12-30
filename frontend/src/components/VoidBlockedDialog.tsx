@@ -1,17 +1,17 @@
-import { Link } from '@tanstack/react-router';
 import { Button, Flex, Modal, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
-import type { Destination } from '../lib/sourceDocuments';
+import type { DocumentPage } from '../lib/sourceDocuments';
+import { DocumentNumber } from './DocumentNumber';
 
 /** Why a posted document cannot be voided yet, and the ways out. */
 export interface VoidBlock {
   title: string;
   /** What stands in the way and what to do about it, one paragraph each. */
   help: readonly string[];
-  /** The documents in the way, each a link to where it is voided. */
-  documents: readonly { id: string; number: string; link: Destination }[];
+  /** The documents in the way, each opening where it is voided for whoever may open it. */
+  documents: readonly { id: string; number: string; page: DocumentPage }[];
   /** A way out the User may take from here. */
   action?: ReactNode;
 }
@@ -38,9 +38,9 @@ export function VoidBlockedDialog({
         <p key={paragraph}>{paragraph}</p>
       ))}
       <ul>
-        {documents.map(({ id, number, link }) => (
+        {documents.map(({ id, number, page }) => (
           <li key={id}>
-            <Link {...link}>{number}</Link>
+            <DocumentNumber page={page}>{number}</DocumentNumber>
           </li>
         ))}
       </ul>

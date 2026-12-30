@@ -23,7 +23,7 @@ import type { VendorDeposit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, shownAmount } from '../lib/money';
-import { apBills, vendorDeposits } from '../lib/sourceDocuments';
+import { apBills, vendorDeposits, documentPage } from '../lib/sourceDocuments';
 
 const text = messages.vendorDeposits;
 const shared = messages.documentForm;
@@ -105,7 +105,7 @@ function usedVoidBlock(deposit: VendorDeposit) {
         documents: uses.map((use) => ({
           id: use.ap_bill_id,
           number: use.number,
-          link: apBills.routes.detail(use.ap_bill_id),
+          page: documentPage(apBills, use.ap_bill_id),
         })),
       };
 }
@@ -122,7 +122,7 @@ function Uses({ deposit }: { deposit: VendorDeposit }) {
       empty={text.noUses}
       entries={balance.uses.map((use) => ({
         id: use.ap_bill_id,
-        link: apBills.routes.detail(use.ap_bill_id),
+        page: documentPage(apBills, use.ap_bill_id),
         number: use.number,
         detail: formatDate(use.posting_date),
         value: formatAmount(use.amount, currency.minor_unit),

@@ -6,7 +6,7 @@ import type { Me, SalesInvoice, Settlement } from '../lib/api/client';
 import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
-import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
+import { admin, salesInvoiceReader, signedInAs, without } from '../test/auth';
 import { chooseAction, moreActions } from '../test/cycle';
 import { salesInvoice } from '../test/documents';
 import { renderApp } from '../test/renderApp';
@@ -403,6 +403,23 @@ describe('Uang muka di Detail Faktur Penjualan', () => {
       document.querySelector('output[aria-labelledby="sales-invoice-net-total"]'),
     ).toHaveTextContent('6.660.000,00');
     expect(screen.queryByText(text.depositsUndeducted)).not.toBeInTheDocument();
+  });
+
+  it('menulis nomor uang muka tanpa tautan bagi User yang tidak boleh membukanya', async () => {
+    await openDetail(salesInvoice.draft(deducted), without(admin, 'customer_deposit.read'));
+
+    expect(screen.getByText('UMP/2026/03/0001')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'UMP/2026/03/0001' })).not.toBeInTheDocument();
+  });
+
+  it('menulis nomor penerimaan di kolom samping tanpa tautan bagi User yang tidak boleh membukanya', async () => {
+    await openDetail(
+      salesInvoice.posted({ settlement: partly('100000', '13220000') }),
+      without(admin, 'customer_payment.read'),
+    );
+
+    expect(payments().getByText('PP/BCA/2026/03/0001')).toBeInTheDocument();
+    expect(payments().queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('memperingatkan sebelum Ajukan bila uang muka Pelanggan belum dipotong', async () => {

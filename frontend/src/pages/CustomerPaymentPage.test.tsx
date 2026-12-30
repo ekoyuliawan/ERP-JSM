@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
 import { cycleText, customerPayments } from '../lib/sourceDocuments';
-import { admin, customerPaymentReader, signedInAs } from '../test/auth';
+import { admin, customerPaymentReader, signedInAs, without } from '../test/auth';
 import { chooseAction, confirmPosting } from '../test/cycle';
 import { customerPayment } from '../test/documents';
 import { amountText } from '../test/amount';
@@ -62,6 +62,36 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(screen.getByRole('status', { name: text.settledTotalLabel })).toHaveTextContent(
       '1.000.000,00',
     );
+  });
+
+  it.each([
+    ['menautkan uang muka yang dilunasi', admin, true],
+    [
+      'menulis uang muka yang dilunasi tanpa tautan bagi User yang tidak boleh membukanya',
+      without(admin, 'customer_deposit.read'),
+      false,
+    ],
+  ])('%s', async (_, me, linked) => {
+    const [first] = customerPayment.draft().allocations;
+    if (first === undefined) {
+      throw new Error('the draft has no allocation');
+    }
+    const invoice = {
+      ...first.invoice,
+      kind: 'CUSTOMER_DEPOSIT' as const,
+      number: 'UMP/2026/12/0001',
+    };
+    server.use(
+      signedInAs(me),
+      serve(customerPayment.draft({ allocations: [{ ...first, invoice }] })),
+    );
+    renderApp(`/sales/customer-payments/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    const row = within(allocationRow('UMP/2026/12/0001'));
+    expect(row.getByText('UMP/2026/12/0001')).toBeInTheDocument();
+    const link = row.queryByRole('link', { name: 'UMP/2026/12/0001' });
+    expect(link?.getAttribute('href')).toBe(linked ? `/sales/deposits/${invoice.id}` : undefined);
   });
 
   it('menampilkan Diskon pelunasan dan PPh 23 yang dipotong Pelanggan di samping Tunai tiap faktur', async () => {

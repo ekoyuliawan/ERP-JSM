@@ -1,4 +1,4 @@
-import { Link, getRouteApi } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Typography, type TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -24,7 +24,9 @@ import {
   customerPayments,
   isPrintable,
   salesInvoices,
+  documentPage,
 } from '../lib/sourceDocuments';
+import { DocumentNumber } from '../components/DocumentNumber';
 
 const text = messages.customerPayments;
 const shared = messages.documentForm;
@@ -140,7 +142,7 @@ function PaymentSheet({ payment }: { payment: CustomerPayment }) {
 
 const billDocuments = { SALES_INVOICE: salesInvoices, CUSTOMER_DEPOSIT: customerDeposits };
 
-/** Which invoice a line settles: its number, a link where it has a page of its own, and its dates. */
+/** Which invoice a line settles: its number, a link where it has a page the User may open, and its dates. */
 function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoice'] }) {
   return (
     <LineName>
@@ -148,7 +150,9 @@ function SettledInvoice({ invoice }: { invoice: CustomerPaymentAllocation['invoi
         {invoice.kind === 'OPENING_RECEIVABLE' ? (
           invoice.number
         ) : (
-          <Link {...billDocuments[invoice.kind].routes.detail(invoice.id)}>{invoice.number}</Link>
+          <DocumentNumber page={documentPage(billDocuments[invoice.kind], invoice.id)}>
+            {invoice.number}
+          </DocumentNumber>
         )}
       </Typography.Text>
       <div>{text.invoiceKind[invoice.kind]}</div>

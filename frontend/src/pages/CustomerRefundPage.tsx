@@ -11,7 +11,12 @@ import type { CustomerRefund, RefundCreditSource } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
-import { creditNotes, customerPayments, customerRefunds } from '../lib/sourceDocuments';
+import {
+  creditNotes,
+  customerPayments,
+  customerRefunds,
+  documentPage,
+} from '../lib/sourceDocuments';
 
 const text = messages.customerRefunds;
 const shared = messages.documentForm;
@@ -19,8 +24,8 @@ const route = getRouteApi('/shell/sales/customer-refunds/$customerRefundId');
 
 /** Where the Kredit of a refund can come from: an overpayment or a Nota Kredit. */
 const sourceKinds = {
-  CUSTOMER_PAYMENT: { routes: customerPayments.routes },
-  CREDIT_NOTE: { routes: creditNotes.routes },
+  CUSTOMER_PAYMENT: customerPayments,
+  CREDIT_NOTE: creditNotes,
 } satisfies Record<RefundCreditSource['kind'], unknown>;
 
 export function CustomerRefundPage() {
@@ -93,7 +98,7 @@ function CreditSources({ refund }: { refund: CustomerRefund }) {
       help={text.creditSourcesHelp}
       entries={refund.credit_sources.map((source) => ({
         id: source.document_id,
-        link: sourceKinds[source.kind].routes.detail(source.document_id),
+        page: documentPage(sourceKinds[source.kind], source.document_id),
         number: source.number,
         detail: text.creditSourceKind[source.kind],
         value: formatAmount(source.amount, refund.currency.minor_unit),

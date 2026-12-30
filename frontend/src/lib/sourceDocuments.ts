@@ -512,3 +512,13 @@ export function documentPermission(
   const permission = `${document.permissions}.${action}` as const;
   return permission;
 }
+
+/** The page of one document, and the Permission that opens it. */
+export interface DocumentPage {
+  permission: Permission;
+  link: Destination;
+}
+
+export function documentPage(document: SourceDocumentAdapter<unknown>, id: string): DocumentPage {
+  return { permission: documentPermission(document, 'read'), link: document.routes.detail(id) };
+}

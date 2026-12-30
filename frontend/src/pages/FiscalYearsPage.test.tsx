@@ -10,6 +10,7 @@ import {
   permissionDenied,
   signedInAs,
   warehouseStaff,
+  without,
 } from '../test/auth';
 import { approveByKeyboard, askByKeyboard } from '../test/confirm';
 import { deferred } from '../test/deferred';
@@ -392,6 +393,37 @@ describe('Tahun Fiskal & Periode Fiskal', () => {
       '/sales/invoices?status=SUBMITTED&invoice_date_from=2026-03-01&invoice_date_to=2026-03-31',
     );
     expect(within(row('Maret 2026')).getByText(text.open)).toBeInTheDocument();
+  });
+
+  it('menghitung dokumen Diajukan tanpa menautkan daftar yang tidak boleh dibaca', async () => {
+    server.use(
+      http.post('/api/v1/fiscal-periods/{fiscalPeriodId}/close', ({ response }) =>
+        response(409).json({
+          ...outOfOrder,
+          code: 'FISCAL_PERIOD_HAS_PENDING_DOCUMENTS',
+          pending_documents: [
+            { document_type: 'MANUAL_JOURNAL', count: 2 },
+            { document_type: 'SALES_INVOICE', count: 1 },
+          ],
+        }),
+      ),
+    );
+    const { user } = await openFiscalYearsAs(without(admin, 'manual_journal.read'));
+
+    await user.click(within(row('Maret 2026')).getByRole('button', { name: text.close }));
+    await user.click(await screen.findByRole('button', { name: text.confirmClose }));
+
+    expect(
+      await screen.findByText(
+        text.closePending('Maret 2026', '2 Jurnal Umum dan 1 Faktur Penjualan'),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Lihat Faktur Penjualan Diajukan' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'Lihat Jurnal Umum Diajukan' }),
+    ).not.toBeInTheDocument();
   });
 
   it('menyebut Saldo Awal Piutang Diajukan yang menahan penutupan dan menautkan daftarnya', async () => {

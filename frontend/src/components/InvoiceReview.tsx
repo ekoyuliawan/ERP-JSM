@@ -8,9 +8,10 @@ import { formatDate } from '../lib/dates';
 import { goToLine } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, formatQuantity } from '../lib/money';
-import { customerDeposits, salesInvoices } from '../lib/sourceDocuments';
+import { customerDeposits, salesInvoices, documentPage } from '../lib/sourceDocuments';
 import { type DocumentReview, LineList, noReview } from './DocumentChecks';
 import styles from './DocumentChecks.module.css';
+import { DocumentNumber } from './DocumentNumber';
 
 const text = messages.documentChecks;
 
@@ -148,7 +149,8 @@ function DepositTaxNote({
   const { customer_deposit_id: id, number, tax_code: code } = difference;
   return (
     <Note title={text.depositTax}>
-      <Link {...customerDeposits.routes.detail(id)}>{number}</Link> {text.depositTaxCode(code)}{' '}
+      <DocumentNumber page={documentPage(customerDeposits, id)}>{number}</DocumentNumber>{' '}
+      {text.depositTaxCode(code)}{' '}
       <LineList label={text.lineTaxCode(difference.line_tax_code)} numbers={difference.line_nos} />.{' '}
       {text.depositTaxEffect}
     </Note>
