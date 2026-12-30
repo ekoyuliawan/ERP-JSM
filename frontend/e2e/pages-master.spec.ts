@@ -317,12 +317,19 @@ test.describe('master', () => {
 
       expect(await violations(page)).toEqual([]);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-      // What is left of each source is why the dialog is opened: no column waits off to the side.
-      const hidden = await page
+      // Seven columns do not fit a dialog of 680 (#638): the table scrolls inside it, by keyboard
+      // too, and the dialog itself does not.
+      await expect(
+        page.getByRole('group', { name: messages.customers.creditAction }),
+      ).toHaveAttribute('tabindex', '0');
+      const outside = await page
         .getByRole('dialog')
-        .locator('.ant-table-content')
-        .evaluate((box) => box.scrollWidth - box.clientWidth);
-      expect(hidden).toBeLessThanOrEqual(0);
+        .locator('.ant-modal-body')
+        .evaluate((body) => body.scrollWidth - body.clientWidth);
+      expect(outside).toBeLessThanOrEqual(0);
+      await expect(
+        page.getByRole('button', { name: messages.customers.creditClose }).last(),
+      ).toBeFocused();
     });
   }
 

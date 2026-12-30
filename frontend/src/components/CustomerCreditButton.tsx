@@ -2,6 +2,7 @@ import { Alert, Button, Descriptions, Flex, Spin, Table, type TableColumnsType, 
 import { Fragment, useId, useState } from 'react';
 
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
+import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useReturnFocus } from '../hooks/useReturnFocus';
@@ -67,7 +68,8 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
           : uses.map(({ document_id, number, amount }, index) => (
               <Fragment key={document_id}>
                 {index > 0 && ', '}
-                <span className={wholeClass}>{`${number} (${money(amount)})`}</span>
+                <span className={wholeClass}>{number}</span>{' '}
+                <span className={wholeClass}>({money(amount)})</span>
               </Fragment>
             )),
     },
@@ -117,6 +119,8 @@ export function CreditDialog({
   const failure = useLoadFailure(credit);
   useReturnFocus();
   const closeId = useId();
+  // The close button at the head comes first in the dialog, but opening it lands on the foot's.
+  const focusClose = useFocusOnMount();
   // Coba lagi leaves with the message once it succeeds: the focus stays in the dialog.
   const keepFocus = useKeepFocusInPage(closeId);
   let body = (
@@ -140,7 +144,7 @@ export function CreditDialog({
       title={text.creditTitle(customer.name)}
       onCancel={onClose}
       footer={
-        <Button id={closeId} onClick={onClose}>
+        <Button id={closeId} ref={focusClose} onClick={onClose}>
           {text.creditClose}
         </Button>
       }
