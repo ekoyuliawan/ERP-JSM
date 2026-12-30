@@ -388,9 +388,10 @@ test.describe('laporan', () => {
     );
   });
 
+  // An aging report has only the due date here: the document's own date needs 1366px.
   for (const [name, date] of [
-    ['Umur Piutang', '10 Mar 2026'],
-    ['Umur Utang', '10 Mar 2026'],
+    ['Umur Piutang', '9 Apr 2026'],
+    ['Umur Utang', '9 Apr 2026'],
     ['Buku Besar', '10 Apr 2026'],
   ] as const) {
     test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {
