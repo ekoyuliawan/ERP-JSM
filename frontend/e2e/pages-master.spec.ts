@@ -430,6 +430,39 @@ test.describe('halaman berpola sendiri', () => {
     });
   }
 
+  // As many Accounts as a company has (#586): the search stays usable and nothing is pushed aside.
+  for (const width of widths) {
+    test(`cari di 402 Akun lolos axe dan tidak bergulir ke samping pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, '/finance/accounts', page.getByText('1101', { exact: true }), {
+        ...instead,
+        '/api/v1/accounts': ownPages.largeChart,
+      });
+      const search = page.getByRole('searchbox', {
+        name: messages.documentList.searchLabel(messages.accounts.title),
+      });
+
+      await page.keyboard.press('/');
+      await expect(search).toBeFocused();
+      await search.pressSequentially('akun contoh 66', { delay: 30 });
+      await expect(page.getByText('6610', { exact: true })).toBeVisible();
+      await expect(page.getByText('1101', { exact: true })).toHaveCount(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      await search.press('Escape');
+      await expect(page.getByText('1101', { exact: true })).toBeVisible();
+      // The longest word the box takes, without a space, in the sentence that names it.
+      const word = 'x'.repeat(100);
+      await search.fill(word);
+      await expect(page.getByText(messages.accounts.noMatch(word)).first()).toBeVisible();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
+    });
+  }
+
   test('tiap tingkat pohon Bagan Akun menjorok dari induknya', async ({ page }) => {
     await openPage(page, '/finance/accounts', '6103', 1024);
     const left = async (code: string) =>

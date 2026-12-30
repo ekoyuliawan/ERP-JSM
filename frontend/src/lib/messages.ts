@@ -1209,6 +1209,13 @@ export const messages = {
     reportLineRequired: 'Pilih Pos Laporan',
     unmapped: 'Belum dipetakan',
     emptyUnmapped: 'Semua Akun Detail sudah dipetakan ke Pos Laporan.',
+    searchPlaceholder: 'Cari kode atau nama',
+    noMatch: (word: string) => `Tidak ada Akun yang cocok dengan “${word}”.`,
+    noMatchUnmapped: (word: string) =>
+      `Tidak ada Akun belum dipetakan yang cocok dengan “${word}”.`,
+    total: (total: number) => `${count(total)} Akun`,
+    collapseAll: 'Tutup semua',
+    expandAll: 'Buka semua',
     mapped:
       'Akun ini sedang dipakai di Pemetaan Akun. Pindahkan pemetaannya ke Akun lain lebih dulu sebelum menonaktifkan Akun ini atau mengganti Pos Laporan, tipe, maupun jenisnya.',
     activeLabel: 'Aktif',

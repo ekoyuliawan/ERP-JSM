@@ -450,7 +450,8 @@ function ownPageVisits(): Visit[] {
     route: path,
     path,
     instead: ordinary,
-    worst: worstOf(ownPages.instead),
+    // A chart's worst is its length; the other pages of the group don't read it.
+    worst: { ...worstOf(ownPages.instead), '/api/v1/accounts': ownPages.largeChart },
     checkedWorst: true,
   }));
 }

@@ -18,10 +18,18 @@ interface ListSearchProps extends ListSearchControl {
   id: string;
   /** The name of the list searched. */
   list: string;
+  /** What stands in the empty box, for a list that is not searched across dates. */
+  placeholder?: string;
 }
 
 /** The search of a list, beside its title, which "/" moves to (#528). */
-export function ListSearch({ id, list, word, onSearch }: ListSearchProps) {
+export function ListSearch({
+  id,
+  list,
+  placeholder = messages.documentList.searchPlaceholder,
+  word,
+  onSearch,
+}: ListSearchProps) {
   const { draft, type, send } = useSearchDraft(word, onSearch);
   useSlashKey(id);
   useScreenShortcuts(searchListShortcuts);
@@ -32,7 +40,7 @@ export function ListSearch({ id, list, word, onSearch }: ListSearchProps) {
       className={styles.search ?? ''}
       aria-label={messages.documentList.searchLabel(list)}
       aria-keyshortcuts="/"
-      placeholder={messages.documentList.searchPlaceholder}
+      placeholder={placeholder}
       maxLength={100}
       autoComplete="off"
       allowClear

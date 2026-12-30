@@ -1,7 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Alert, Button, Checkbox, Form, Radio, Table, theme, type TableColumnsType } from 'antd';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Flex,
+  Form,
+  Radio,
+  Table,
+  theme,
+  type TableColumnsType,
+} from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import {
@@ -14,6 +24,7 @@ import {
 
 import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
+import { ListSearch } from '../components/ListSearch';
 import { Forbidden } from '../components/Forbidden';
 import { PageBar } from '../components/PageBar';
 import { LoadFailed } from '../components/LoadFailed';
@@ -29,6 +40,7 @@ import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../comp
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
@@ -49,6 +61,7 @@ import {
   toCreateRequest,
   toUpdateRequest,
 } from '../lib/accountForm';
+import { accountWord, searchAccounts } from '../lib/accountSearch';
 import type {
   Account,
   AccountTreeNode,
@@ -64,6 +77,7 @@ import { SelectInput } from '../components/SelectInput';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
+const noKeys: ReadonlySet<string> = new Set();
 
 export function ChartOfAccountsPage() {
   return (
@@ -115,6 +129,21 @@ function ChartOfAccountsContent() {
   // Headers the User folded. Remembering the folded ones rather than the open ones keeps a
   // header that gains its first child, or appears after the page opened, open by default.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // While searching every branch of the result is open, and one folded there is folded for that
+  // word only, so the folds above come back when the search is cleared.
+  const word = accountWord(search.q);
+  const [foldedFor, setFoldedFor] = useState<{ word: string; keys: ReadonlySet<string> }>({
+    word: '',
+    keys: new Set(),
+  });
+  const folded = word === '' ? collapsed : foldedFor.word === word ? foldedFor.keys : noKeys;
+  const setFolded = (keys: ReadonlySet<string>) => {
+    if (word === '') {
+      setCollapsed(keys);
+    } else {
+      setFoldedFor({ word, keys });
+    }
+  };
 
   if (listed.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -125,7 +154,16 @@ function ChartOfAccountsContent() {
   }
 
   const failed = loads.filter(({ failure }) => failure !== null).map(({ query }) => query);
-  const rows = listed.data === undefined ? undefined : toRows(listed.data);
+  const found = listed.data === undefined ? undefined : searchAccounts(listed.data, word);
+  const rows = found === undefined ? undefined : toRows(found.nodes);
+  const parents = parentKeys(rows ?? []);
+  const typed = search.q.trim();
+  const empty =
+    word === ''
+      ? search.unmapped
+        ? text.emptyUnmapped
+        : text.empty
+      : (search.unmapped ? text.noMatchUnmapped : text.noMatch)(typed);
   // The dialog places an Account in the whole chart, under a line of the catalog.
   const editable = chart.data !== undefined && catalog.data !== undefined;
   // A tree with a part still missing says so; what was loaded before stays beside the message.
@@ -197,6 +235,17 @@ function ChartOfAccountsContent() {
     <Page
       fill
       title={text.title}
+      search={
+        <ListSearch
+          id="account-search"
+          list={text.title}
+          placeholder={text.searchPlaceholder}
+          word={search.q}
+          onSearch={(q) => {
+            void navigate({ search: (prev) => ({ ...prev, q }), replace: true });
+          }}
+        />
+      }
       actions={
         canCreate && (
           <Button
@@ -213,15 +262,43 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <PageBar choices={[search.unmapped && text.unmapped]}>
+      <PageBar
+        choices={[
+          search.unmapped && text.unmapped,
+          word !== '' &&
+            messages.documentList.filterValue(messages.documentList.searchLabel(text.title), typed),
+        ]}
+      >
         <Checkbox
           checked={search.unmapped}
           onChange={(event) => {
-            void navigate({ search: { unmapped: event.target.checked } });
+            void navigate({
+              search: (prev) => ({ ...prev, unmapped: event.target.checked }),
+            });
           }}
         >
           {text.unmapped}
         </Checkbox>
+        <Flex gap="small">
+          <Button
+            type="text"
+            disabled={word !== '' || parents.length === 0}
+            onClick={() => {
+              setCollapsed(new Set(parents));
+            }}
+          >
+            {text.collapseAll}
+          </Button>
+          <Button
+            type="text"
+            disabled={word !== '' || parents.length === 0}
+            onClick={() => {
+              setCollapsed(new Set());
+            }}
+          >
+            {text.expandAll}
+          </Button>
+        </Flex>
       </PageBar>
       {failed.length > 0 && (
         <ListNotices>
@@ -234,8 +311,14 @@ function ChartOfAccountsContent() {
             columns={columns}
             {...tableContent(
               { dataSource: complete ? rows : undefined, loading: !complete },
-              <NoData filtered={search.unmapped}>
-                {search.unmapped ? text.emptyUnmapped : text.empty}
+              <NoData filtered={search.unmapped || word !== ''}>
+                {/* Gives the table no width of its own, so a long word wraps instead of pushing the
+                    columns off the page. */}
+                <span
+                  style={{ display: 'block', contain: 'inline-size', overflowWrap: 'anywhere' }}
+                >
+                  {empty}
+                </span>
               </NoData>,
             )}
             scroll={{ x: true }}
@@ -244,23 +327,31 @@ function ChartOfAccountsContent() {
             components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
-              expandedRowKeys: parentKeys(rows ?? []).filter((key) => !collapsed.has(key)),
+              expandedRowKeys: parents.filter((key) => !folded.has(key)),
               onExpand: (expanded, { key }) => {
-                setCollapsed((current) => {
-                  const next = new Set(current);
-                  if (expanded) {
-                    next.delete(key);
-                  } else {
-                    next.add(key);
-                  }
-                  return next;
-                });
+                const next = new Set(folded);
+                if (expanded) {
+                  next.delete(key);
+                } else {
+                  next.add(key);
+                }
+                setFolded(next);
               },
             }}
             pagination={false}
           />
         </ReportSheet>
       )}
+      <ResultAnnouncement
+        query={{
+          data: found === undefined ? undefined : { total: found.count },
+          isError: listed.isError,
+          isFetching: listed.isFetching,
+          isPlaceholderData: listed.isPlaceholderData,
+        }}
+        total={text.total}
+        empty={empty}
+      />
       {editor !== null && catalog.data !== undefined && (
         <MasterRecordDialog
           key={editor.mode === 'edit' ? editor.account.id : 'new'}
