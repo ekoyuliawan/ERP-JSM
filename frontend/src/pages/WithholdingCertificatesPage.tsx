@@ -15,7 +15,7 @@ import { useState } from 'react';
 
 import { CancelOutcome } from '../components/CancelOutcome';
 import { ConfirmButton } from '../components/ConfirmButton';
-import { DateFilter } from '../components/DateFilter';
+import { DateRangeFilter } from '../components/DateFilter';
 import { FilterRow } from '../components/FilterRow';
 import { Forbidden } from '../components/Forbidden';
 import { FilterBar } from '../components/FilterBar';
@@ -344,22 +344,31 @@ function WithholdingCertificates() {
                     }}
                   />
                 </Form.Item>
-                {(
-                  [
-                    ['date_from', text.dateFromLabel],
-                    ['date_to', text.dateToLabel],
-                  ] as const
-                ).map(([name, label]) => (
-                  <DateFilter
-                    key={name}
-                    id={`${idPrefix}-${name}`}
-                    label={label}
-                    value={search[name]}
-                    onChange={(date) => {
-                      onFilter({ [name]: date });
-                    }}
-                  />
-                ))}
+                <DateRangeFilter
+                  label={text.dateRangeLabel}
+                  resetKey=""
+                  from={{
+                    id: `${idPrefix}-date_from`,
+                    label: text.dateFromLabel,
+                    placeholder: messages.documentForm.rangeFrom,
+                    value: search.date_from,
+                    onChange: (date) => {
+                      onFilter({ date_from: date });
+                    },
+                  }}
+                  to={{
+                    id: `${idPrefix}-date_to`,
+                    label: text.dateToLabel,
+                    placeholder: messages.documentForm.rangeTo,
+                    value: search.date_to,
+                    onChange: (date) => {
+                      onFilter({ date_to: date });
+                    },
+                  }}
+                  onRange={(date_from, date_to) => {
+                    onFilter({ date_from, date_to });
+                  }}
+                />
               </FilterRow>
             </FilterBar>
             <ListNotices>

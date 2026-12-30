@@ -9,7 +9,7 @@ import { formatStatementAmount } from '../lib/money';
 import { windowQueries } from '../theme';
 import { CutText } from './CutText';
 import { wholeClass } from './pageTable';
-import { boundedClass, growClass, pinnedEndClass } from './ReportSheet';
+import { boundedClass, foldingHeadClass, growClass, pinnedEndClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 /** One open invoice or bill. */
@@ -133,7 +133,7 @@ function columns(
     ...(dated
       ? [
           {
-            title: text.dateColumn,
+            title: <span className={foldingHeadClass}>{text.dateColumn}</span>,
             key: 'date',
             onCell: cell,
             render: date((line) => formatDate(line.date)),
@@ -147,7 +147,7 @@ function columns(
       render: date((line) => formatDate(line.dueDate)),
     },
     {
-      title: text.daysOverdueLabel,
+      title: <span className={foldingHeadClass}>{text.daysOverdueLabel}</span>,
       key: 'days-overdue',
       align: 'right',
       onCell: cell,

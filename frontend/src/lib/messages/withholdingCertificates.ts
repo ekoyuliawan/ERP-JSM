@@ -17,6 +17,7 @@ export const withholdingCertificates = {
   previousNumber: (number: string, date: string) => `Sebelumnya ${number}, ${date}`,
   customerLabel: 'Pelanggan',
   allCustomers: 'Semua Pelanggan',
+  dateRangeLabel: 'Uang diterima',
   dateFromLabel: 'Uang diterima dari',
   dateToLabel: 'Uang diterima sampai',
   paymentLabel: 'Penerimaan Pelanggan',
