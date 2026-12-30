@@ -76,6 +76,7 @@ const worstFigure = new Set([
   'outstanding',
   'outstanding_amount',
   'ppn_amount',
+  'ppn_collected',
   'settled',
   'statement_balance',
   'subtotal',

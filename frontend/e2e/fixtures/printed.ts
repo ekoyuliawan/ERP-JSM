@@ -61,6 +61,7 @@ export const invoice: Schemas['SalesInvoice'] = {
     amount: '4000000',
     ppn_amount: '440000',
     pph23_amount: '80000',
+    ppn_collected_by_customer: false,
   })),
   total_deposit: '8000000',
   total_deposit_ppn: '880000',

@@ -65,10 +65,19 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 	return gen.UpdateSalesInvoice200JSONResponse(toSalesInvoice(updated)), nil
 }
 
+// ppnCollectedByCustomer is flag, which is never read as false when left out: it decides what the
+// Customer is billed.
+func ppnCollectedByCustomer(flag *bool) (bool, error) {
+	if flag == nil {
+		return false, &core.ValidationError{Fields: []core.FieldError{{Field: "ppn_collected_by_customer", Message: "wajib diisi"}}}
+	}
+	return *flag, nil
+}
+
 func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, error) {
-	// Never read as false when left out: it decides what the Customer is billed.
-	if body.PpnCollectedByCustomer == nil {
-		return sales.SalesInvoiceDraft{}, &core.ValidationError{Fields: []core.FieldError{{Field: "ppn_collected_by_customer", Message: "wajib diisi"}}}
+	collected, err := ppnCollectedByCustomer(body.PpnCollectedByCustomer)
+	if err != nil {
+		return sales.SalesInvoiceDraft{}, err
 	}
 	lines := make([]sales.SalesInvoiceLineInput, 0, len(body.Lines))
 	for _, l := range body.Lines {
@@ -88,7 +97,7 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, e
 		})
 	}
 	return sales.SalesInvoiceDraft{
-		PPNCollectedByCustomer: *body.PpnCollectedByCustomer,
+		PPNCollectedByCustomer: collected,
 
 		Deposits:          deposits,
 		CustomerID:        body.CustomerId,
@@ -163,6 +172,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 			return gen.CustomerDepositDeduction{
 				CustomerDepositId: d.CustomerDepositID, Number: d.Number, Amount: d.Amount,
 				PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
+				PpnCollectedByCustomer: d.PPNCollectedByCustomer,
 			}
 		}),
 		TotalDeposit:    i.TotalDeposit,
@@ -185,6 +195,7 @@ func (s *Server) ListOpenCustomerDeposits(ctx context.Context, request gen.ListO
 			Id: d.ID, Number: d.Number, Description: d.Description, InvoiceDate: openapi_types.Date{Time: d.InvoiceDate},
 			Amount: d.Amount, PpnAmount: d.PPNAmount, Pph23Amount: d.PPh23Amount,
 			Remaining: d.Remaining, RemainingPpn: d.RemainingPPN, RemainingPph23: d.RemainingPPh23,
+			PpnCollectedByCustomer: d.PPNCollectedByCustomer,
 		}
 		if d.PaidOn != nil {
 			out.PaidOn = &openapi_types.Date{Time: *d.PaidOn}

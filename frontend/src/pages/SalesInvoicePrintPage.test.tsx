@@ -201,6 +201,7 @@ describe('Cetak Faktur Penjualan yang memotong uang muka', () => {
             amount: '6000000',
             ppn_amount: '660000',
             pph23_amount: '120000',
+            ppn_collected_by_customer: false,
           },
         ],
         total_deposit: '6000000',

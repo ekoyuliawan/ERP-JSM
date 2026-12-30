@@ -116,8 +116,8 @@ func (q *Queries) ListDepositDeductions(ctx context.Context, arg ListDepositDedu
 }
 
 const listPostedCustomerDeposits = `-- name: ListPostedCustomerDeposits :many
-SELECT i.id, i.number::text AS number, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.total,
-       COALESCE(l.description, '')::text AS description, l.tax_code_id
+SELECT i.id, i.number::text AS number, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.net_total,
+       i.ppn_collected_by_customer, COALESCE(l.description, '')::text AS description, l.tax_code_id
 FROM sls_sales_invoices i
 JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id AND l.line_no = 1
 WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND i.customer_id = $1
@@ -125,15 +125,16 @@ ORDER BY i.invoice_date, i.number
 `
 
 type ListPostedCustomerDepositsRow struct {
-	ID          uuid.UUID
-	Number      string
-	InvoiceDate time.Time
-	Subtotal    decimal.Decimal
-	TotalDpp    decimal.Decimal
-	TotalPpn    decimal.Decimal
-	Total       decimal.Decimal
-	Description string
-	TaxCodeID   *uuid.UUID
+	ID                     uuid.UUID
+	Number                 string
+	InvoiceDate            time.Time
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	NetTotal               decimal.Decimal
+	PpnCollectedByCustomer bool
+	Description            string
+	TaxCodeID              *uuid.UUID
 }
 
 func (q *Queries) ListPostedCustomerDeposits(ctx context.Context, customerID uuid.UUID) ([]ListPostedCustomerDepositsRow, error) {
@@ -152,7 +153,8 @@ func (q *Queries) ListPostedCustomerDeposits(ctx context.Context, customerID uui
 			&i.Subtotal,
 			&i.TotalDpp,
 			&i.TotalPpn,
-			&i.Total,
+			&i.NetTotal,
+			&i.PpnCollectedByCustomer,
 			&i.Description,
 			&i.TaxCodeID,
 		); err != nil {
@@ -168,7 +170,7 @@ func (q *Queries) ListPostedCustomerDeposits(ctx context.Context, customerID uui
 
 const listSalesInvoiceDeposits = `-- name: ListSalesInvoiceDeposits :many
 SELECT u.line_no, u.customer_deposit_id, COALESCE(d.number, d.draft_code)::text AS number, u.amount,
-       u.dpp_amount, u.ppn_amount, u.pph23_amount
+       u.dpp_amount, u.ppn_amount, u.pph23_amount, d.ppn_collected_by_customer
 FROM sls_sales_invoice_deposits u
 JOIN sls_sales_invoices d ON d.id = u.customer_deposit_id
 WHERE u.sales_invoice_id = $1
@@ -176,13 +178,14 @@ ORDER BY u.line_no
 `
 
 type ListSalesInvoiceDepositsRow struct {
-	LineNo            int32
-	CustomerDepositID uuid.UUID
-	Number            string
-	Amount            decimal.Decimal
-	DppAmount         decimal.Decimal
-	PpnAmount         decimal.Decimal
-	Pph23Amount       decimal.Decimal
+	LineNo                 int32
+	CustomerDepositID      uuid.UUID
+	Number                 string
+	Amount                 decimal.Decimal
+	DppAmount              decimal.Decimal
+	PpnAmount              decimal.Decimal
+	Pph23Amount            decimal.Decimal
+	PpnCollectedByCustomer bool
 }
 
 func (q *Queries) ListSalesInvoiceDeposits(ctx context.Context, salesInvoiceID uuid.UUID) ([]ListSalesInvoiceDepositsRow, error) {
@@ -202,6 +205,7 @@ func (q *Queries) ListSalesInvoiceDeposits(ctx context.Context, salesInvoiceID u
 			&i.DppAmount,
 			&i.PpnAmount,
 			&i.Pph23Amount,
+			&i.PpnCollectedByCustomer,
 		); err != nil {
 			return nil, err
 		}
@@ -215,8 +219,8 @@ func (q *Queries) ListSalesInvoiceDeposits(ctx context.Context, salesInvoiceID u
 
 const lockCustomerDeposits = `-- name: LockCustomerDeposits :many
 
-SELECT i.id, i.number, i.draft_code, i.status, i.customer_id, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.total,
-       i.deposit_account_id, l.tax_code_id
+SELECT i.id, i.number, i.draft_code, i.status, i.customer_id, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.net_total,
+       i.ppn_collected_by_customer, i.deposit_account_id, l.tax_code_id
 FROM sls_sales_invoices i
 LEFT JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id AND l.line_no = 1
 WHERE i.id = ANY($1::uuid[]) AND i.kind = 'CUSTOMER_DEPOSIT'
@@ -225,18 +229,19 @@ FOR NO KEY UPDATE OF i
 `
 
 type LockCustomerDepositsRow struct {
-	ID               uuid.UUID
-	Number           *string
-	DraftCode        string
-	Status           string
-	CustomerID       uuid.UUID
-	InvoiceDate      time.Time
-	Subtotal         decimal.Decimal
-	TotalDpp         decimal.Decimal
-	TotalPpn         decimal.Decimal
-	Total            decimal.Decimal
-	DepositAccountID *uuid.UUID
-	TaxCodeID        *uuid.UUID
+	ID                     uuid.UUID
+	Number                 *string
+	DraftCode              string
+	Status                 string
+	CustomerID             uuid.UUID
+	InvoiceDate            time.Time
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	NetTotal               decimal.Decimal
+	PpnCollectedByCustomer bool
+	DepositAccountID       *uuid.UUID
+	TaxCodeID              *uuid.UUID
 }
 
 // A Faktur Penjualan deducting Uang Muka Pelanggan (spec #488): the rows, and what is read to check and
@@ -263,7 +268,8 @@ func (q *Queries) LockCustomerDeposits(ctx context.Context, ids []uuid.UUID) ([]
 			&i.Subtotal,
 			&i.TotalDpp,
 			&i.TotalPpn,
-			&i.Total,
+			&i.NetTotal,
+			&i.PpnCollectedByCustomer,
 			&i.DepositAccountID,
 			&i.TaxCodeID,
 		); err != nil {

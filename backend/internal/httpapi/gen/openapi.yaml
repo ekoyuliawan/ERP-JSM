@@ -13044,7 +13044,7 @@ components:
         Kepala yang sama dengan Faktur Penjualan dan satu nilai (ADR 0023). Akunnya dari Pemetaan Akun
         Uang Muka Penjualan.
       type: object
-      required: [customer_id, invoice_date, due_date]
+      required: [customer_id, invoice_date, due_date, ppn_collected_by_customer]
       properties:
         customer_id:
           type: string
@@ -13061,6 +13061,12 @@ components:
           type: string
         notes:
           type: string
+        ppn_collected_by_customer:
+          description: >
+            PPN dipungut Pelanggan, sama dengan pada Faktur Penjualan. Disimpan false pada uang muka tanpa
+            PPN. Pilihan true untuk Pelanggan yang bukan pemungut ditolak saat Ajukan.
+          type: boolean
+          x-go-type: "*bool"
         description:
           description: Keterangan; boleh kosong pada Draf, wajib untuk diajukan
           type: string
@@ -13085,7 +13091,25 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, draft_code, status, customer, invoice_date, due_date, currency, exchange_rate, description, total, provisional, version, trail]
+        [
+          id,
+          draft_code,
+          status,
+          customer,
+          invoice_date,
+          due_date,
+          currency,
+          exchange_rate,
+          description,
+          total,
+          net_total,
+          vat_collector,
+          ppn_collected_by_customer,
+          ppn_collected,
+          provisional,
+          version,
+          trail,
+        ]
       properties:
         id:
           type: string
@@ -13135,6 +13159,21 @@ components:
           type: boolean
         total:
           description: Nominal + PPN; 0 pada Draf yang belum lengkap
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_total:
+          description: Tagihan bersih; Total dikurangi PPN yang dipungut Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        vat_collector:
+          description: Jenis pemungut Pelanggan; dibekukan saat diajukan, sebelumnya menurut Pelanggan sekarang
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
+        ppn_collected_by_customer:
+          description: PPN dipungut dan disetor sendiri oleh Pelanggan
+          type: boolean
+        ppn_collected:
+          description: PPN yang dipungut Pelanggan; 0 bila PPN dipungut JSM
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         estimated_pph23:
@@ -13259,7 +13298,7 @@ components:
       description: Satu Uang Muka Pelanggan yang dipotong faktur, beserta PPN dan perkiraan PPh 23 sebandingnya
       type: object
       additionalProperties: false
-      required: [customer_deposit_id, number, amount, ppn_amount, pph23_amount]
+      required: [customer_deposit_id, number, amount, ppn_amount, pph23_amount, ppn_collected_by_customer]
       properties:
         customer_deposit_id:
           type: string
@@ -13273,11 +13312,14 @@ components:
           $ref: "#/components/schemas/Decimal4"
         pph23_amount:
           $ref: "#/components/schemas/Decimal4"
+        ppn_collected_by_customer:
+          description: PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama
+          type: boolean
     OpenCustomerDeposit:
       description: Uang Muka Pelanggan POSTED yang masih bersisa
       type: object
       additionalProperties: false
-      required: [id, number, description, invoice_date, amount, ppn_amount, pph23_amount, remaining, remaining_ppn, remaining_pph23]
+      required: [id, number, description, invoice_date, amount, ppn_amount, pph23_amount, remaining, remaining_ppn, remaining_pph23, ppn_collected_by_customer]
       properties:
         id:
           type: string
@@ -13313,6 +13355,9 @@ components:
           description: Tanggal uang muka menjadi lunas; kosong bila belum lunas
           type: string
           format: date
+        ppn_collected_by_customer:
+          description: PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama
+          type: boolean
     LastPricePage:
       type: object
       additionalProperties: false

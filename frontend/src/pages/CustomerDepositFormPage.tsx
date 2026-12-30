@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
 import { Typography } from 'antd';
-import { useMemo } from 'react';
 import { type Control, useWatch } from 'react-hook-form';
 
 import { DateField, NumberInput, RefSelect } from '../components/DocumentFormFields';
@@ -15,10 +14,10 @@ import { DueDateField } from '../components/DueDateField';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
+import { PpnCollectedChoice } from '../components/PpnCollectedChoice';
 import { TextField } from '../components/TextField';
 import { customerDepositFormApi } from '../hooks/useCustomerDeposits';
 import type {
-  Currency,
   CustomerDeposit,
   CustomerDepositFormOptions,
   CustomerDepositInput,
@@ -28,14 +27,16 @@ import {
   customerDepositFields,
   customerDepositInput,
   customerDepositSchema,
+  customerDepositTotals,
   customerDepositValues,
+  lacksDepositValue,
   newCustomerDepositValues,
 } from '../lib/customerDepositForm';
-import { documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
-import { invoiceDueDate } from '../lib/salesInvoiceForm';
+import { formatAmount, subtractAmounts } from '../lib/money';
+import { invoiceDueDate, invoiceVatCollector } from '../lib/salesInvoiceForm';
 import { customerDeposits } from '../lib/sourceDocuments';
+import { collectedStanding, previewCollected } from '../lib/vatCollector';
 
 const text = messages.customerDeposits;
 const editRoute = getRouteApi('/shell/sales/deposits/$customerDepositId/edit');
@@ -71,6 +72,10 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           required
           width="100%"
           offered={options.customers}
+          // The choice of who collects the PPN is the old Pelanggan's.
+          onChosen={() => {
+            form.setValue('ppn_collected_by_customer', null, { shouldDirty: true });
+          }}
         />
       </HeaderField>
       <HeaderField>
@@ -133,105 +138,148 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
   );
 }
 
-/** The Termin of the Customer chosen, without its discount, which no Uang Muka takes. */
-function DepositAside({ form, options }: PartProps) {
+/**
+ * The Termin of the Customer chosen, without its discount, which no Uang Muka takes, and who pays
+ * the PPN.
+ */
+function DepositAside({ form, options, saved, idPrefix }: PartProps) {
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
   const customer = chosenCustomer(options, customerId);
   const term = customer?.payment_term;
+  const totals = usePreview(form.control, options, saved);
   return (
-    <PaymentTermPanel
-      term={term && { id: term.id, name: term.name, net_days: term.net_days }}
-      text={text}
-      note={customer?.billing_address}
-      missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
-    />
+    <>
+      <PaymentTermPanel
+        term={term && { id: term.id, name: term.name, net_days: term.net_days }}
+        text={text}
+        note={customer?.billing_address}
+        missing={customerId === '' ? text.termNoCustomer : text.termInactiveCustomer}
+      />
+      <PpnCollectedChoice
+        control={form.control}
+        name="ppn_collected_by_customer"
+        idPrefix={idPrefix}
+        preview={totals}
+        text={text}
+      />
+    </>
   );
 }
 
-/** Whether the value lacks what Ajukan asks of it, which a Draf is saved without. */
-function lacksValue(description: string, amount: string): boolean {
-  return description.trim() === '' || amount.trim() === '';
-}
-
-/** The totals of the one value as the server will work them out, as the User types. */
+/**
+ * The value as the server will work it out, recomputed as the User types: its totals, and what is
+ * left to bill once the Pelanggan pays its PPN itself.
+ */
 function usePreview(
   control: Control<CustomerDepositValues>,
   options: CustomerDepositFormOptions,
-  currency: Currency,
+  saved: CustomerDeposit | undefined,
 ) {
-  const rules = useMemo(
-    () => new Map(options.tax_codes.map((t) => [t.id, taxRuleOf(t)])),
-    [options],
-  );
-  const [description, amount, taxCodeId] = useWatch({
+  const [customerId, description, amount, tax_code_id, choice] = useWatch({
     control,
-    name: ['description', 'amount', 'tax_code_id'],
+    name: ['customer_id', 'description', 'amount', 'tax_code_id', 'ppn_collected_by_customer'],
   });
-  // Only a complete value counts, as on the saved Draf.
-  return documentTotals([
-    lacksValue(description, amount)
-      ? null
-      : previewLine('1', amount, rules.get(taxCodeId) ?? null, currency),
-  ]);
+  const totals = customerDepositTotals({ description, amount, tax_code_id }, options);
+  const ppn = previewCollected(
+    invoiceVatCollector(customerId, chosenCustomer(options, customerId), saved),
+    totals,
+    choice,
+  );
+  const ppnCollected = ppn.collected ? totals.totalPpn : '0';
+  return {
+    ...totals,
+    ...ppn,
+    ppnCollected,
+    netTotal: subtractAmounts(totals.total, ppnCollected),
+  };
 }
 
-/** What a Customer that withholds PPh 23 is estimated to; nothing for another. */
-function DepositTotals({ form, options, currency }: PartProps) {
-  const totals = usePreview(form.control, options, currency);
+/** Under the value: the PPN the Customer pays itself, and what it is estimated to withhold. */
+function DepositTotals({ form, options, saved, currency }: PartProps) {
+  const totals = usePreview(form.control, options, saved);
   const customerId = useWatch({ control: form.control, name: 'customer_id' });
-  return chosenCustomer(options, customerId)?.withholds_pph23 !== true ? null : (
-    <DocumentTotals
-      minorUnit={currency.minor_unit}
-      rows={[
-        {
-          id: 'customer-deposit-estimated-pph23',
-          label: text.estimatedPph23Label,
-          amount: totals.estimatedPph23,
-        },
-      ]}
-    >
-      <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>
+  const withholds = chosenCustomer(options, customerId)?.withholds_pph23 === true;
+  const rows = [
+    ...(totals.collected
+      ? [
+          {
+            id: 'customer-deposit-ppn-collected',
+            label: text.ppnCollectedLabel,
+            amount: totals.ppnCollected,
+          },
+        ]
+      : []),
+    ...(withholds
+      ? [
+          {
+            id: 'customer-deposit-estimated-pph23',
+            label: text.estimatedPph23Label,
+            amount: totals.estimatedPph23,
+          },
+        ]
+      : []),
+  ];
+  return rows.length === 0 ? null : (
+    <DocumentTotals minorUnit={currency.minor_unit} rows={rows}>
+      {withholds && <Typography.Text type="secondary">{text.estimatedPph23Help}</Typography.Text>}
     </DocumentTotals>
   );
 }
 
-/** The Total in the bar, with what it is worked out from; the saved Uang Muka shows the server's. */
+/**
+ * The Total in the bar with what it is worked out from, or the Tagihan bersih once the Pelanggan
+ * collects the PPN; the saved Uang Muka shows the server's.
+ */
 function DepositTotal({ form, options, saved, currency }: PartProps) {
-  const totals = usePreview(form.control, options, currency);
+  const totals = usePreview(form.control, options, saved);
   const [description, amount] = useWatch({
     control: form.control,
     name: ['description', 'amount'],
   });
   // A new form is not provisional before anything is typed.
   const provisional =
-    lacksValue(description, amount) &&
+    lacksDepositValue(description, amount) &&
     (saved !== undefined || description.trim() !== '' || amount.trim() !== '');
-  return (
+  const before = [
+    // Left out while provisional: a 0 under the Nominal just typed would read as lost.
+    ...(provisional
+      ? []
+      : [{ id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal }]),
+    { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
+    { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
+  ];
+  const total = {
+    id: 'customer-deposit-total',
+    label: provisional ? messages.documentForm.provisionalTotalLabel : text.totalLabel,
+    amount: totals.total,
+  };
+  return totals.collected ? (
     <TotalFigure
-      before={[
-        // Left out while provisional: a 0 under the Nominal just typed would read as lost.
-        ...(provisional
-          ? []
-          : [{ id: 'customer-deposit-amount', label: text.amountLabel, amount: totals.subtotal }]),
-        { id: 'customer-deposit-dpp', label: text.totalDppLabel, amount: totals.totalDpp },
-        { id: 'customer-deposit-ppn', label: text.totalPpnLabel, amount: totals.totalPpn },
-      ]}
-      id="customer-deposit-total"
-      label={provisional ? messages.documentForm.provisionalTotalLabel : text.totalLabel}
-      amount={totals.total}
+      before={[...before, total]}
+      id="customer-deposit-net-total"
+      label={text.netTotalLabel}
+      amount={totals.netTotal}
       minorUnit={currency.minor_unit}
     />
+  ) : (
+    <TotalFigure before={before} {...total} minorUnit={currency.minor_unit} />
   );
 }
 
-function useDepositStanding({ form }: PartProps) {
+function useDepositStanding({ form, options, saved }: PartProps) {
   const [description, amount] = useWatch({
     control: form.control,
     name: ['description', 'amount'],
   });
-  return lacksValue(description, amount)
-    ? { blocks: true, lacking: messages.documentForm.incompleteLabel }
+  const ppn = collectedStanding(usePreview(form.control, options, saved), text);
+  const lacking = lacksDepositValue(description, amount)
+    ? messages.documentForm.incompleteLabel
     : undefined;
+  return {
+    ...(lacking === undefined ? {} : { lacking }),
+    blocks: lacking !== undefined || ppn.blocks,
+    notes: ppn.notes,
+  };
 }
 
 const customerDepositForm: DocumentFormDeclaration<
