@@ -644,9 +644,20 @@ test.describe('detail dokumen', () => {
 
     await expect(page.getByRole('tooltip')).toHaveText(taxName);
 
+    // An A4 sheet less 10 mm margins, narrower than any screen.
+    await page.setViewportSize({ width: 718, height: 1123 });
     await page.emulateMedia({ media: 'print' });
     const printed = page.getByRole('cell').getByText(taxName, { exact: true });
-    expect((await printed.boundingBox())?.height).toBeGreaterThan(1);
+    const above = await code.boundingBox();
+    expect((await printed.boundingBox())?.y).toBeGreaterThanOrEqual(
+      (above?.y ?? 0) + (above?.height ?? 0) - 1,
+    );
+    // Jumlah, which stays at the right edge, covers nothing: every column has its place on paper.
+    const head = (name: string) =>
+      page.getByRole('columnheader', { name, exact: true }).first().boundingBox();
+    const centre = await head(messages.salesInvoices.costCenterLabel);
+    const amount = await head(messages.salesInvoices.amountLabel);
+    expect((centre?.x ?? 0) + (centre?.width ?? 0)).toBeLessThanOrEqual((amount?.x ?? 0) + 1);
   });
 
   // The same shape at every width: the time beside the step's name, the User under it.

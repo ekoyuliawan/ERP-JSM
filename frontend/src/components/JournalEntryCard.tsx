@@ -170,7 +170,8 @@ function columns(
       title: text.costCenterLabel,
       key: 'cost-center',
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
-      width: 'var(--ant-short-name-width)',
+      // A share of the card: a wide one has room for the whole name.
+      width: '22%',
       render: (_, { cost_center: center }) =>
         center === undefined ? '–' : <CutText whole={text.refLabel(center.code, center.name)} />,
     },

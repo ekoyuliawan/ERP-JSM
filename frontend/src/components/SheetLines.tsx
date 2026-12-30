@@ -100,18 +100,24 @@ function TaxCode({ code, name }: { code: string; name: string }) {
 /** From about this many characters a Pusat Biaya is cut, so it takes the focus to be read whole. */
 const centreCutFrom = 14;
 
-/** A line's Pusat Biaya, its code and name in one line; empty while it has none. */
+/**
+ * A line's Pusat Biaya, its code and name in one line; empty while it has none. `roomy` where the
+ * table has few figures, so the name has room beside them.
+ */
 export function LineCostCenter({
   costCenter,
+  roomy = false,
 }: {
   costCenter: { code: string; name: string } | undefined;
+  roomy?: boolean;
 }) {
+  const className = `${styles.centre ?? ''} ${roomy ? (styles.roomy ?? '') : ''}`;
   if (costCenter === undefined) {
-    return <div className={styles.centre} />;
+    return <div className={className} />;
   }
   const label = messages.documentForm.refLabel(costCenter.code, costCenter.name);
   return (
-    <div className={styles.centre} {...(label.length > centreCutFrom && { tabIndex: 0 })}>
+    <div className={className} {...(label.length > centreCutFrom && { tabIndex: 0 })}>
       <CutText whole={label} />
     </div>
   );

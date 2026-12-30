@@ -93,6 +93,16 @@
   }
 }
 
+.centre.roomy {
+  width: var(--ant-short-name-width);
+}
+
+@media (min-width: 1366px) {
+  .centre.roomy {
+    width: var(--ant-line-name-width);
+  }
+}
+
 .more {
   padding-inline: var(--ant-padding-xs);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
@@ -139,7 +149,24 @@
     display: none;
   }
 
+  /* No pointer on paper: a Pusat Biaya and the column's title turn to as many lines as they need. */
+  .centre,
+  .centre.roomy {
+    width: auto;
+    min-width: 0;
+  }
+
+  .centreTitle {
+    white-space: normal;
+  }
+
+  /* A sheet with margins is narrower than any screen: the name gives way, so Jumlah stays on it. */
+  .name {
+    min-width: 0;
+  }
+
   .taxName {
+    display: block;
     position: static;
     width: auto;
     height: auto;

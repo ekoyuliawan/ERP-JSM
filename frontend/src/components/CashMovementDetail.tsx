@@ -158,7 +158,7 @@ function lineColumns(
     {
       title: text.costCenterLabel,
       key: 'cost-center',
-      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} roomy />,
     },
     {
       title: text.sideLabel,
