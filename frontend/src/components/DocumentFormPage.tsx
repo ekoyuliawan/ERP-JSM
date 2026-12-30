@@ -187,7 +187,10 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * offered to be copied.
    */
   namesOnce?: true;
-  /** Under the fields above the lines, on a line of its own, e.g. the Customer's Termin. */
+  /**
+   * Under the fields above the lines, on a line of its own, e.g. the Customer's Termin; in a short
+   * window beside the last of them, where there is room. Its root is a section.
+   */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, with the figures it is worked out from: a TotalFigure. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;

@@ -47,19 +47,32 @@
   }
 }
 
-/* In a short window it takes what the last row of isian leaves, on several lines, as high as that
-   row: a width of its own, not that of its words, so choosing another Vendor moves nothing
-   (DocumentFormPage). */
+/* In a short window it stands beside the last row of isian where a width of its own is free there,
+   not that of its words, so choosing another Vendor moves nothing. So narrow, it turns to a few
+   lines, no higher than that row; on a row of its own it stays one line (DocumentFormPage). */
 @media screen and (min-width: 1024px) and (max-height: 760px) {
-  :global([data-aside]) > .line {
-    flex: 1 1 var(--ant-field-name-width);
-    flex-wrap: wrap;
+  :global([data-aside]) > .panel {
+    flex: 1 1 var(--ant-field-name-max-width);
     align-self: center;
     min-width: 0;
+    container-type: inline-size;
   }
 
-  /* Its words turn too where little is left, such as beside a form with nobody chosen yet. */
-  :global([data-aside]) > .line > :not(.name, .note) {
-    flex: 0 1 auto;
+  /* The sentence that says why there is no Termin is as high as the Termin that takes its place. */
+  :global([data-aside]) > .panel > .line > span {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  /* A row of its own is never narrower than this from 1024px on. */
+  @container (max-width: 880px) {
+    .line {
+      flex-wrap: wrap;
+    }
+
+    /* A long name is cut beside the title, so it takes no line of its own. */
+    .line > .name {
+      max-width: calc(100% - var(--ant-field-date-width));
+    }
   }
 }

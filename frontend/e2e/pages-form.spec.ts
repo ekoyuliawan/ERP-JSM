@@ -1680,6 +1680,78 @@ test.describe('form dokumen di jendela pendek', () => {
     });
   }
 
+  // A Termin with a discount and an address says the most: chosen, it takes no line from the grid.
+  const whom = {
+    ...formOptions.customers[0],
+    payment_term: {
+      id: '0190f1d2-0000-7000-8000-0000000f1002',
+      name: 'Net 30',
+      net_days: 30,
+      discount_percent: '2',
+      discount_days: 10,
+    },
+  };
+  for (const width of [1024, 1280, 1366]) {
+    test(`memilih Pelanggan tidak menggeser kisi pada ${String(width)} × 600`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 600 });
+      await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+        '/api/v1/sales-invoices/form-options': { ...formOptions, customers: [whom] },
+      });
+      await page.clock.runFor(1_000);
+      const place = () => page.locator('#baris thead th').first().boundingBox();
+      const before = await place();
+
+      await page.getByRole('combobox', { name: messages.salesInvoices.customerLabel }).click();
+      await page.getByTitle(whom.name).last().click();
+      await expect(
+        page.getByRole('region', { name: messages.salesInvoices.termTitle }),
+      ).toContainText('Diskon 2%');
+
+      expect(await place()).toEqual(before);
+    });
+  }
+
+  // The room kept for the box about the PPN is as high as the box that comes.
+  test('pilihan PPN dipungut yang menjadi ruang kosong tidak menggeser kisi', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+      '/api/v1/sales-invoices/form-options': {
+        ...formOptions,
+        customers: [{ ...whom, vat_collector: 'GOVERNMENT' }],
+      },
+    });
+    await page.clock.runFor(1_000);
+    await page.getByRole('combobox', { name: messages.salesInvoices.customerLabel }).click();
+    await page.getByTitle(whom.name).last().click();
+    const place = () => page.locator('#baris thead th').first().boundingBox();
+    const before = await place();
+
+    // A line with PPN brings the box, in the room kept for it.
+    await page
+      .getByRole('combobox', { name: shared.inLine(messages.salesInvoices.itemLabel, 1) })
+      .click();
+    await page.getByTitle(formOptions.items[0].name).last().click();
+    await page
+      .getByRole('combobox', { name: shared.inLine(messages.salesInvoices.taxCodeLabel, 1) })
+      .click();
+    await page.getByTitle(/PPN12/).last().click();
+    await page
+      .getByRole('textbox', {
+        name: shared.inLine(messages.salesInvoices.quantityLabel, 1),
+        exact: true,
+      })
+      .fill('1');
+    await page
+      .getByRole('textbox', {
+        name: shared.inLine(messages.salesInvoices.unitPriceLabel, 1),
+        exact: true,
+      })
+      .fill('1000000');
+    await expect(page.getByRole('checkbox')).toBeVisible();
+
+    expect(await place()).toEqual(before);
+  });
+
   test('kalimat panjang di bilah tidak diperas ke banyak baris oleh angkanya', async ({ page }) => {
     await openShort(page, '/sales/invoices/0190f1d2-0000-7000-8000-00000000f017/edit');
 

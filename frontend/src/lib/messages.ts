@@ -933,6 +933,7 @@ export const messages = {
       removeHint: 'hapus baris',
       copyAboveHint: 'salin dari atas',
       // A form whose lines are checked in a list.
+      check: 'Centang atau lepas centang baris',
       uncheck: 'Lepas centang baris',
       spaceKey: 'Spasi',
       checkHint: 'centang',

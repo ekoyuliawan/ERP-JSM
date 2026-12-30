@@ -94,7 +94,7 @@
     display: none;
   }
 
-  /* What is said there in few words turns to a second line before the bar takes a second row. A
+  /* What is said there in few words turns to more lines before the bar takes a second row. A
      long sentence does not: beside the figures it would stand on many lines. */
   .standing[data-brief] {
     flex: 1 1 var(--ant-field-number-width);

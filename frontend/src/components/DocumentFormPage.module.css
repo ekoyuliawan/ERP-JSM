@@ -188,9 +188,11 @@
     column-gap: var(--ant-margin-sm);
   }
 
-  /* What stands after the Termin, such as a choice about the PPN, keeps a row of its own. */
-  .head[data-aside] > section ~ * {
+  /* What else stands there, such as the taxes of a Uang Muka or a choice about the PPN, keeps a
+     row of its own, under the Termin. Nothing in the Termin takes the focus. */
+  .head[data-aside] > :not(section) {
     flex-basis: 100%;
+    order: 1;
   }
 
   /* Three lines in sight, not four. */

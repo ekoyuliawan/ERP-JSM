@@ -11,7 +11,7 @@ import styles from './FormBar.module.css';
 
 const text = messages.documentForm;
 
-/** The longest thing said at the start of the bar that may turn to a second line for the figures. */
+/** The longest thing said at the start of the bar that may turn to more lines for the figures. */
 const briefLength = 40;
 
 const marks = {
