@@ -549,37 +549,12 @@ function usePreviewTotals({ form, currency }: PartProps) {
   };
 }
 
-function useNoteStanding({ form }: PartProps) {
-  const { control } = form;
-  const [invoiceId, reason] = useWatch({ control, name: ['sales_invoice_id', 'reason'] });
-  const lines = useWatch({ control, name: 'lines' });
-  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
-  // Named as the rows are, by the invoice line they cancel.
-  const incompleteAt = lines
-    .filter(isIncompleteCreditNoteLine)
-    .map((line) => Number(line.invoice_line_no))
-    .toSorted((a, b) => a - b);
-  const lacking = [
-    ...(reason.trim() === '' ? [text.reasonMissing] : []),
-    ...(incompleteAt.length > 0 ? [shared.incompleteLines(incompleteAt)] : []),
-    ...(lines.length === 0 ? [shared.noLines] : []),
-  ].join('; ');
-  const exceeds = lines.some((line) => {
-    const chosen = invoiceLineOf(invoiceLines, line);
-    return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
-  });
-  return {
-    ...(lacking === '' ? {} : { lacking }),
-    blocks: lacking !== '' || exceeds,
-  };
-}
-
 /**
- * The Nota Kredit's Total, in the bar, beside what becomes of it: what the invoice still owes, the
- * PPh 23 corrected, how much reduces the invoice and how much is Kredit Pelanggan. Over an invoice
- * whose PPN the Pelanggan collects, those are taken from Nilai ke piutang, which then leads.
+ * What the form works out of the Nota Kredit: the invoice it follows, what of its Total reaches the
+ * receivable, and the PPh 23 it corrects. The figures are unknown while the chosen invoice's lines
+ * are not in.
  */
-function NoteTotal(props: PartProps) {
+function useNoteFigures(props: PartProps) {
   const { form, options, saved, currency } = props;
   const preview = usePreviewTotals(props);
   const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
@@ -588,21 +563,10 @@ function NoteTotal(props: PartProps) {
   const collected =
     invoice?.ppn_collected_by_customer ??
     (saved?.sales_invoice.id === invoiceId && saved.ppn_collected_by_customer);
-  const outstandingRows =
-    invoice === undefined
-      ? []
-      : [
-          {
-            id: 'credit-note-outstanding',
-            label: text.outstandingLabel,
-            amount: invoice.outstanding,
-          },
-        ];
   if (preview === undefined) {
-    return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
+    return { invoice, collected, worked: undefined };
   }
   const { lines, invoiceLines, totals } = preview;
-  const { ppnCollected, netTotal } = creditNoteNetTotal(totals, collected);
   // What reaches the receivable is netTotal less the PPh 23 the Customer withheld above what the services that
   // stay are estimated at.
   const correction =
@@ -617,8 +581,81 @@ function NoteTotal(props: PartProps) {
           invoice.pph23_withheld_left,
           currency,
         );
-  const allocation =
+  return {
+    invoice,
+    collected,
+    worked: {
+      lines,
+      invoiceLines,
+      totals,
+      correction,
+      ...creditNoteNetTotal(totals, collected),
+    },
+  };
+}
+
+function useNoteStanding(props: PartProps) {
+  const { form, currency } = props;
+  const { control } = form;
+  const { collected, worked } = useNoteFigures(props);
+  const reason = useWatch({ control, name: 'reason' });
+  const lines = useWatch({ control, name: 'lines' });
+  const invoiceLines = worked?.invoiceLines ?? [];
+  // Named as the rows are, by the invoice line they cancel.
+  const incompleteAt = lines
+    .filter(isIncompleteCreditNoteLine)
+    .map((line) => Number(line.invoice_line_no))
+    .toSorted((a, b) => a - b);
+  const lacking = [
+    ...(reason.trim() === '' ? [text.reasonMissing] : []),
+    ...(incompleteAt.length > 0 ? [shared.incompleteLines(incompleteAt)] : []),
+    ...(lines.length === 0 ? [shared.noLines] : []),
+  ].join('; ');
+  const exceeds = lines.some((line) => {
+    const chosen = invoiceLineOf(invoiceLines, line);
+    return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
+  });
+  // Refused by Ajukan, and only of lines that all have their value: without one it is worked from nothing.
+  const overCorrected =
+    worked !== undefined &&
+    lines.length > 0 &&
+    lines.every((line) => isPositive(parseAmount(line.amount) ?? '0')) &&
+    compareAmounts(worked.correction, worked.netTotal) > 0;
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
+  return {
+    ...(lacking === '' ? {} : { lacking }),
+    ...(overCorrected && {
+      said: text.pph23OverNote(format(worked.correction), format(worked.netTotal), collected),
+    }),
+    blocks: lacking !== '' || exceeds || overCorrected,
+  };
+}
+
+/**
+ * The Nota Kredit's Total, in the bar, beside what becomes of it: what the invoice still owes, the
+ * PPh 23 corrected, how much reduces the invoice and how much is Kredit Pelanggan. Over an invoice
+ * whose PPN the Pelanggan collects, those are taken from Nilai ke piutang, which then leads.
+ */
+function NoteTotal(props: PartProps) {
+  const { currency } = props;
+  const { invoice, collected, worked } = useNoteFigures(props);
+  const outstandingRows =
     invoice === undefined
+      ? []
+      : [
+          {
+            id: 'credit-note-outstanding',
+            label: text.outstandingLabel,
+            amount: invoice.outstanding,
+          },
+        ];
+  if (worked === undefined) {
+    return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
+  }
+  const { lines, totals, ppnCollected, netTotal, correction } = worked;
+  // No split of a note smaller than its Koreksi PPh 23, which Ajukan refuses: it would be below zero.
+  const allocation =
+    invoice === undefined || compareAmounts(correction, netTotal) > 0
       ? undefined
       : invoiceAllocation(subtractAmounts(netTotal, correction), invoice.outstanding);
   const provisional = lines.some(isIncompleteCreditNoteLine);

@@ -3,6 +3,7 @@ package sales
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -165,6 +166,9 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		taken := reductions[header.SalesInvoiceID]
 		owed := decimal.Max(invoices[0].NetTotal.Sub(finance.PostedTotal(taken)), decimal.Zero)
 		reduction = decimal.Min(net, owed)
+		if net.IsNegative() && amountsFilled(lines) {
+			violations = append(violations, correctionOverCreditNote(header.PpnCollectedByCustomer, correction, net.Add(correction)))
+		}
 		if header.DocumentDate.Before(invoices[0].InvoiceDate) {
 			violations = append(violations, finance.PostingViolation{Field: "document_date", Message: "tanggal tidak boleh lebih awal dari tanggal faktur " + core.FormatDate(invoices[0].InvoiceDate)})
 		} else if violation, found := finance.BackdatedViolation("tanggal Nota Kredit", header.DocumentDate, []finance.PendingReduction{{
@@ -224,6 +228,25 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 		}
 	}
 	return check, nil
+}
+
+// amountsFilled says whether there are lines and each has its Nilai dibatalkan: without them the PPh 23 correction
+// is worked from nothing, and the missing value is what the User is to be told.
+func amountsFilled(lines []store.ListCreditNoteLinesRow) bool {
+	return len(lines) > 0 && !slices.ContainsFunc(lines, func(l store.ListCreditNoteLinesRow) bool { return !l.Amount.Valid })
+}
+
+// correctionOverCreditNote refuses a Nota Kredit of which less reaches the receivable than the PPh 23 it corrects:
+// the split of its value could not be stored. Only PPh 23 withheld above the estimate gets this far, so the User is
+// sent to the receipt that recorded it.
+func correctionOverCreditNote(collected bool, correction, reaching decimal.Decimal) finance.PostingViolation {
+	name := "Total"
+	if collected {
+		name = "nilai ke piutang"
+	}
+	return finance.PostingViolation{Field: "lines", Message: fmt.Sprintf(
+		"Koreksi PPh 23 %s lebih besar dari %s %s. PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu",
+		correction, name, reaching)}
 }
 
 // retax works out again the DPP Nilai Lain and PPN of lines, and the totals in header, from what is left of the
