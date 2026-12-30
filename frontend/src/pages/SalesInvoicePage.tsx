@@ -20,7 +20,7 @@ import {
   SettlementPayments,
   SettlementStanding,
 } from '../components/Settlement';
-import { closingFacts, SheetAbout, SheetDetails } from '../components/SheetDetails';
+import { closingFacts, SheetDetails } from '../components/SheetDetails';
 import {
   LineCostCenter,
   LineName,
@@ -72,6 +72,10 @@ export function SalesInvoicePage() {
         party: {
           label: text.customerLabel,
           of: (invoice) => shared.refLabel(invoice.customer.code, invoice.customer.name),
+          about: (invoice) => [
+            { label: text.subjectLabel, value: invoice.subject },
+            { label: text.servicePeriodLabel, value: servicePeriodText(invoice) },
+          ],
         },
         date: (invoice) => invoice.invoice_date,
         lineChecks: (invoice) => ({
@@ -271,12 +275,6 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
   ];
   return (
     <>
-      <SheetAbout
-        facts={[
-          { label: text.subjectLabel, value: invoice.subject },
-          { label: text.servicePeriodLabel, value: servicePeriodText(invoice) },
-        ]}
-      />
       <SheetLines<SalesInvoiceLine>
         rowKey="line_no"
         columns={lineColumns(

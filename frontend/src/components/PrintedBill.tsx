@@ -68,23 +68,6 @@ export function PrintedBill(props: PrintedBillProps) {
               {billed.nitku !== undefined && <div>{text.nitku(billed.nitku)}</div>}
             </PrintedSection>
           )}
-          {about.length > 0 && (
-            <dl
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'auto 1fr',
-                columnGap: token.marginSM,
-                margin: `${String(token.marginSM)}px 0 0`,
-              }}
-            >
-              {about.map(({ label, value }) => (
-                <div key={label} style={{ display: 'contents' }}>
-                  <dt>{label}</dt>
-                  <dd style={{ margin: 0 }}>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
         </div>
         <div style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '60%' }}>
           <dl
@@ -107,6 +90,25 @@ export function PrintedBill(props: PrintedBillProps) {
           )}
         </div>
       </Flex>
+      {/* Across the sheet, not in the narrow column of the billed party: a short bill then keeps
+          to one page. */}
+      {about.length > 0 && (
+        <dl
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            columnGap: token.marginLG,
+            margin: `${String(token.marginSM)}px 0 0`,
+          }}
+        >
+          {about.map(({ label, value }) => (
+            <div key={label} style={{ display: 'flex', gap: token.marginXS, minWidth: 0 }}>
+              <dt>{label}</dt>
+              <dd style={{ margin: 0 }}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {props.children}
       <PrintedTotals
         id="printed-bill-totals"

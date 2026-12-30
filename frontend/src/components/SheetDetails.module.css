@@ -13,11 +13,6 @@
   overflow-wrap: anywhere;
 }
 
-.about {
-  padding: var(--ant-padding-xs) var(--ant-padding);
-  border-block-end: var(--ant-line-width) solid var(--ant-color-border-secondary);
-}
-
 .label {
   color: var(--ant-color-text-secondary);
 }

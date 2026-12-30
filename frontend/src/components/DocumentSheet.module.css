@@ -116,13 +116,41 @@
   -webkit-line-clamp: 3;
 }
 
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--ant-margin);
+}
+
+/* A part that finds no room beside the one before it takes a line of its own, and keeps to two,
+   as a fact does. */
+.aboutPart {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* A short window has no room for a second line in the head. */
+@media (max-height: 760px) {
+  .aboutPart {
+    -webkit-line-clamp: 1;
+  }
+}
+
 /* Whole for the keyboard, which gets no tooltip, and on paper. */
+.aboutPart:focus-visible {
+  -webkit-line-clamp: unset;
+}
+
 .party .factValue:focus-visible,
 .fact .factValue:focus-visible {
   -webkit-line-clamp: unset;
 }
 
 @media print {
+  .aboutPart,
   .party .factValue,
   .fact .factValue {
     -webkit-line-clamp: unset;
