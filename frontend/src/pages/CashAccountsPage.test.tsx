@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CashAccount } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, cashAccountReader, signedInAs, warehouseStaff } from '../test/auth';
+import { admin, cashAccountReader, signedInAs, warehouseStaff, without } from '../test/auth';
 import { findMainMenu, menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
 import { retryButton } from '../test/retryButton';
@@ -167,6 +167,14 @@ describe('Rekening Kas/Bank', () => {
     expect(cash.getByText(text.kind.CASH)).toBeInTheDocument();
     expect(row('KAS')).toHaveTextContent('1.500.000,50');
     expect(Object.fromEntries(queries.at(-1) ?? [])).toEqual({ page: '1', page_size: '50' });
+  });
+
+  it('tidak menautkan Buku Besar bagi User tanpa journal_entry.read', async () => {
+    await openCashAccountsAs(without(admin, 'journal_entry.read'));
+
+    expect(
+      within(row('BCA')).queryByRole('link', { name: text.ledgerLink('Bank BCA Operasional') }),
+    ).not.toBeInTheDocument();
   });
 
   it('tidak tampil bagi User tanpa cash_account.read, dan rutenya menampilkan 403', async () => {

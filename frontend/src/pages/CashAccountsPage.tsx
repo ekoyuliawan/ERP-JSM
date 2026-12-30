@@ -9,6 +9,7 @@ import { Amount } from '../components/Amount';
 import { nameColumn } from '../components/documentColumns';
 import { SelectField } from '../components/SelectField';
 import { TextField } from '../components/TextField';
+import { useMe } from '../hooks/useAuth';
 import {
   cashAccountApi,
   useCashAccountFormOptions,
@@ -33,6 +34,7 @@ import {
 import { refLabel } from '../lib/itemForm';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
+import { can } from '../lib/permissions';
 
 const text = messages.cashAccounts;
 const route = getRouteApi('/shell/cash-bank/accounts');
@@ -121,9 +123,13 @@ function CashAccountFields({
   );
 }
 
-/** The master with its balance column written in the minor unit of the Base Currency. */
+/**
+ * The master with its balance column written in the minor unit of the Base Currency, and a way to
+ * each Buku Besar for a User who may open it.
+ */
 function cashAccounts(
   minorUnit: number,
+  readsLedger: boolean,
 ): MasterRecordDeclaration<
   CashAccount,
   CashAccountValues,
@@ -153,16 +159,18 @@ function cashAccounts(
         render: ({ balance }) => <Amount shown={formatAmount(balance, minorUnit)} />,
       },
     ],
-    rowActions: ({ name, account }, tabIndex) => (
-      <Link
-        to="/finance/general-ledger"
-        search={{ account_id: account.id }}
-        aria-label={text.ledgerLink(name)}
-        tabIndex={tabIndex}
-      >
-        {text.ledgerColumn}
-      </Link>
-    ),
+    ...(readsLedger && {
+      rowActions: ({ name, account }: CashAccount, tabIndex: number) => (
+        <Link
+          to="/finance/general-ledger"
+          search={{ account_id: account.id }}
+          aria-label={text.ledgerLink(name)}
+          tabIndex={tabIndex}
+        >
+          {text.ledgerColumn}
+        </Link>
+      ),
+    }),
     resolver: () => zodResolver(cashAccountSchema),
     defaults: cashAccountDefaults,
     fields: cashAccountFields,
@@ -176,9 +184,11 @@ export function CashAccountsPage() {
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const query = useCashAccounts(search);
+  const me = useMe();
+  const readsLedger = me.data !== undefined && can(me.data, 'journal_entry.read');
   return (
     <MasterRecordPage
-      master={cashAccounts(query.data?.currency.minor_unit ?? 0)}
+      master={cashAccounts(query.data?.currency.minor_unit ?? 0, readsLedger)}
       search={search}
       onSearch={(change) => void navigate({ search: (prev) => ({ ...prev, ...change }) })}
       query={query}
