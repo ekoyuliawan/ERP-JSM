@@ -30,6 +30,9 @@ import {
   deductionPath,
   emptyDeduction,
   emptyLine,
+  isCompleteBillLine,
+  isIncompleteBillLine,
+  isIncompleteDeduction,
   newAPBillValues,
   totalDeductions,
 } from '../lib/apBillForm';
@@ -47,7 +50,8 @@ import {
   withTypedTaxes,
   taxControl,
 } from '../lib/billForm';
-import { fillValue, lineAt, linePath } from '../lib/documentForm';
+import { fillValue, isBlankLine, lineAt, linePath } from '../lib/documentForm';
+import { lineNumbers } from '../lib/lineChecks';
 import { documentTotals } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import {
@@ -60,7 +64,8 @@ import {
 import { apBills } from '../lib/sourceDocuments';
 
 const text = messages.apBills;
-const { inLine } = messages.documentForm;
+const shared = messages.documentForm;
+const { inLine } = shared;
 const editRoute = getRouteApi('/shell/purchasing/bills/$apBillId/edit');
 const newRoute = getRouteApi('/shell/purchasing/bills/new');
 
@@ -136,7 +141,9 @@ function AmountCell({ form, options, currency, index }: LineCellProps) {
   const preview = previewTaxes(line, rules, true, currency);
   return (
     <ReadValue aria-label={inLine(text.amountLabel, index + 1)}>
-      {preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
+      {isIncompleteBillLine(line)
+        ? '–'
+        : preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
     </ReadValue>
   );
 }
@@ -304,14 +311,28 @@ function usePreview(
     pph23: sumAmounts(shares.map(({ pph23 }) => pph23)),
   };
   const { hasNpwp } = chosenVendor(options, saved, vendorId);
+  // Only a complete line counts, as on the saved Draf.
   const totals = documentTotals(
     lines.map((line) => {
-      const computed = previewTaxes(line, rules, hasNpwp, currency);
+      const computed = isCompleteBillLine(line)
+        ? previewTaxes(line, rules, hasNpwp, currency)
+        : null;
       return computed === null ? null : withTypedTaxes(computed, line);
     }),
   );
+  const incompleteAt = lineNumbers(lines, isIncompleteBillLine);
+  const incompleteDeductionsAt = lineNumbers(deductions, isIncompleteDeduction);
+  const nothingFilled = lines.every(isBlankLine);
   return {
     ...totals,
+    incompleteAt,
+    incompleteDeductionsAt,
+    nothingFilled,
+    // A new form is not provisional before anything is typed; a saved Draf without lines is.
+    provisional:
+      incompleteAt.length > 0 ||
+      incompleteDeductionsAt.length > 0 ||
+      (saved !== undefined && nothingFilled),
     deductions,
     deposits: shares.length === 0 ? undefined : deducted,
     netPayable: subtractAmounts(
@@ -364,7 +385,11 @@ function BillTotal({ form, options, saved, currency }: PartProps) {
         ...(used(totals.totalPpn)
           ? [{ id: 'ap-bill-total-ppn', label: text.ppnLabel, amount: totals.totalPpn }]
           : []),
-        { id: 'ap-bill-total', label: text.totalLabel, amount: totals.total },
+        {
+          id: 'ap-bill-total',
+          label: totals.provisional ? shared.provisionalTotalLabel : text.totalLabel,
+          amount: totals.total,
+        },
         ...(used(withheld)
           ? [{ id: 'ap-bill-total-pph23', label: text.totalPph23Label, amount: less(withheld) }]
           : []),
@@ -397,7 +422,7 @@ function BillTotal({ form, options, saved, currency }: PartProps) {
           : []),
       ]}
       id="ap-bill-net-payable"
-      label={text.netPayableLabel}
+      label={totals.provisional ? text.provisionalNetPayableLabel : text.netPayableLabel}
       amount={totals.netPayable}
       minorUnit={currency.minor_unit}
     />
@@ -411,9 +436,9 @@ function BillTotal({ form, options, saved, currency }: PartProps) {
 function useBillStanding({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
   const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
-  const [vendorId, lines, deposits, postingDate] = useWatch({
+  const [vendorId, lines, deposits, postingDate, billNumber] = useWatch({
     control: form.control,
-    name: ['vendor_id', 'lines', 'deposits', 'posting_date'],
+    name: ['vendor_id', 'lines', 'deposits', 'posting_date', 'vendor_bill_number'],
   });
   const open = useOpenDeposits(vendorId).data;
   const vendor = chosenVendor(options, saved, vendorId);
@@ -424,8 +449,18 @@ function useBillStanding({ form, options, saved, currency }: PartProps) {
   const undeducted =
     deposits.length === 0 &&
     (open ?? []).some((deposit) => depositRefusal(deposit, postingDate) === undefined);
+  const lacking = [
+    ...(billNumber.trim() === '' ? [text.billNumberMissing] : []),
+    ...(totals.incompleteAt.length > 0 ? [shared.incompleteLines(totals.incompleteAt)] : []),
+    ...(totals.incompleteDeductionsAt.length > 0
+      ? [text.incompleteDeductions(totals.incompleteDeductionsAt)]
+      : []),
+    ...(totals.nothingFilled ? [shared.noLines] : []),
+  ].join('; ');
   return {
-    blocks: !isPositive(totals.total) || compareAmounts(totals.netPayable, '0') < 0,
+    ...(lacking === '' ? {} : { lacking }),
+    blocks:
+      lacking !== '' || !isPositive(totals.total) || compareAmounts(totals.netPayable, '0') < 0,
     notes: [...taxNotes(differing), ...(undeducted ? [text.depositsUndeductedShort] : [])],
   };
 }
@@ -449,6 +484,7 @@ const apBillForm: DocumentFormDeclaration<APBill, APBillFormOptions, APBillValue
   ],
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date'],
   useStanding: useBillStanding,
+  dropsBlankLines: true,
   Header: BillHeader,
   framed: {
     columns: lineColumns,

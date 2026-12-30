@@ -69,7 +69,12 @@ export function useLineEdits<Values extends FieldValues>(
   );
 
   const { append, insert, move, remove, replace } = lines;
-  const { append: appendMore, insert: insertMore, remove: removeMore } = moreRows;
+  const {
+    append: appendMore,
+    insert: insertMore,
+    remove: removeMore,
+    replace: replaceMore,
+  } = moreRows;
   const removeRow = useCallback(
     (isMore: boolean, index: number) => {
       const line = lineCopy(getValues(), isMore ? (moreName ?? '') : 'lines', index);
@@ -127,15 +132,27 @@ export function useLineEdits<Values extends FieldValues>(
     replaceLines([]);
     note({ kind: 'cleared', lines: all });
   }, [getValues, note, replaceLines]);
-  /** Takes out the lines with nothing filled in, so the lines left are numbered as they are saved. */
+  /**
+   * Takes out the lines, and the rows of the second grid, with nothing filled in, so those left are
+   * numbered as they are saved.
+   */
   const dropBlankLines = useCallback(() => {
-    const count = (getValues('lines' as Path<Values>) as readonly unknown[]).length;
-    const all = Array.from({ length: count }, (_, index) => lineCopy(getValues(), 'lines', index));
-    const kept = all.filter((line) => !isBlankLine(line));
-    if (kept.length < count) {
+    const rowsOf = (name: string) => {
+      const count = (getValues(name as Path<Values>) as readonly unknown[]).length;
+      const all = Array.from({ length: count }, (_, index) => lineCopy(getValues(), name, index));
+      const kept = all.filter((line) => !isBlankLine(line));
+      return kept.length < count ? kept : undefined;
+    };
+    const kept = rowsOf('lines');
+    if (kept !== undefined) {
       replaceLines(kept);
     }
-  }, [getValues, replaceLines]);
+    const keptMore = moreName === undefined ? undefined : rowsOf(moreName);
+    if (keptMore !== undefined) {
+      replaceMore(keptMore);
+      forget();
+    }
+  }, [forget, getValues, moreName, replaceLines, replaceMore]);
   /**
    * Hands `take` what the line above holds of the field `name`, as if the User had put it there;
    * nothing for a field that has no line above it.

@@ -21,13 +21,14 @@ export function LineAccount({
   account,
   note,
 }: {
-  account: { code: string; name: string };
+  /** Absent on a line of a Draf saved incomplete. */
+  account: { code: string; name: string } | undefined;
   note: string | undefined;
 }) {
   return (
     <LineName>
       <Typography.Text strong>
-        {messages.documentForm.refLabel(account.code, account.name)}
+        {account === undefined ? '–' : messages.documentForm.refLabel(account.code, account.name)}
       </Typography.Text>
       {note !== undefined && <div>{note}</div>}
     </LineName>

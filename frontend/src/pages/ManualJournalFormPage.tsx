@@ -19,7 +19,8 @@ import type {
   ManualJournalFormOptions,
   ManualJournalInput,
 } from '../lib/api/client';
-import { linePath } from '../lib/documentForm';
+import { isBlankLine, isIncompleteAmountLine, linePath } from '../lib/documentForm';
+import { lineNumbers } from '../lib/lineChecks';
 import {
   type ManualJournalValues,
   emptyLine,
@@ -95,11 +96,20 @@ const columns: readonly LineColumn<AmountCellProps<ManualJournalValues>>[] = [
 function JournalTotals({ form, currency }: PartProps) {
   const lines = useWatch({ control: form.control, name: 'lines' });
   const { debit, credit, difference } = lineTotals(lines);
+  const provisional = lines.some(isIncompleteAmountLine);
   return (
     <TotalFigure
       before={[
-        { id: 'manual-journal-total-debit', label: text.totalDebitLabel, amount: debit },
-        { id: 'manual-journal-total-credit', label: text.totalCreditLabel, amount: credit },
+        {
+          id: 'manual-journal-total-debit',
+          label: provisional ? text.provisionalTotalDebitLabel : text.totalDebitLabel,
+          amount: debit,
+        },
+        {
+          id: 'manual-journal-total-credit',
+          label: provisional ? text.provisionalTotalCreditLabel : text.totalCreditLabel,
+          amount: credit,
+        },
       ]}
       id="manual-journal-difference"
       label={text.differenceLabel}
@@ -109,8 +119,18 @@ function JournalTotals({ form, currency }: PartProps) {
   );
 }
 
+/** What a Draf is saved without and Ajukan asks for, or nothing. */
+function lacks({ description, lines }: ManualJournalValues): string {
+  const incompleteAt = lineNumbers(lines, isIncompleteAmountLine);
+  return [
+    ...(description.trim() === '' ? [text.descriptionMissing] : []),
+    ...(incompleteAt.length > 0 ? [messages.documentForm.incompleteLines(incompleteAt)] : []),
+    ...(lines.every(isBlankLine) ? [messages.documentForm.noLines] : []),
+  ].join('; ');
+}
+
 /** Whether the two sides come out equal, without which the journal cannot be submitted. */
-function balance({ lines }: ManualJournalValues) {
+function sides({ lines }: ManualJournalValues) {
   const { debit, heavier } = lineTotals(lines);
   if (heavier !== null) {
     return { said: text.heavier(text.side[heavier]), blocks: true };
@@ -118,6 +138,12 @@ function balance({ lines }: ManualJournalValues) {
   return debit === '0'
     ? { said: text.unbalanced, blocks: true }
     : { said: text.balanced, blocks: false };
+}
+
+function journalStanding(values: ManualJournalValues) {
+  const lacking = lacks(values);
+  const balance = sides(values);
+  return lacking === '' ? balance : { ...balance, blocks: true, lacking };
 }
 
 const manualJournalForm: DocumentFormDeclaration<
@@ -140,7 +166,8 @@ const manualJournalForm: DocumentFormDeclaration<
   emptyLine: () => emptyLine(),
   held: (journal) => journal.lines.flatMap((line) => [line.account, line.cost_center]),
   focusFirstEmpty: ['journal_date', 'description'],
-  useStanding: ({ form }) => useWatch({ control: form.control, compute: balance }),
+  useStanding: ({ form }) => useWatch({ control: form.control, compute: journalStanding }),
+  dropsBlankLines: true,
   Header: JournalHeader,
   framed: { columns, Total: JournalTotals },
 };

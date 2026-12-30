@@ -3,7 +3,7 @@ import { Table, type TableColumnsType, theme } from 'antd';
 import type { CashMovementLine, Me } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, shownAmount } from '../lib/money';
 import { terbilangRupiah } from '../lib/terbilang';
 import type { CashMovement, Counterparty } from './CashMovementDetail';
 import { PrintedName, PrintedPage } from './PrintedPage';
@@ -33,15 +33,17 @@ function lineColumns(
   minorUnit: number,
 ): TableColumnsType<CashMovementLine> {
   const amountOn = (line: CashMovementLine, side: CashMovementLine['side']) =>
-    line.side === side ? formatAmount(line.amount, minorUnit) : '';
+    line.side === side ? shownAmount(line.amount, minorUnit) : '';
   return [
     { title: text.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account }) => (
-        <PrintedName>{messages.documentForm.refLabel(account.code, account.name)}</PrintedName>
-      ),
+      // Only a posted movement is printed, and it names every Akun.
+      render: (_, { account }) =>
+        account !== undefined && (
+          <PrintedName>{messages.documentForm.refLabel(account.code, account.name)}</PrintedName>
+        ),
     },
     {
       title: text.costCenterLabel,

@@ -180,9 +180,19 @@ export function pricedLineRules(text: PricedLineMessages, { partial = false } = 
   };
 }
 
+/** What a new line holds before the User fills it in, which does not make it filled in. */
+const presetFields = new Set(['side', 'tax_basis']);
+
 /** Whether nothing at all is filled in on a line, which a Draf does not keep. */
 export function isBlankLine(line: object): boolean {
-  return Object.values(line).every((value) => typeof value === 'string' && value.trim() === '');
+  // A tax left to the computation is null, and PPN is creditable until the User says otherwise.
+  return Object.entries(line).every(
+    ([field, value]) =>
+      presetFields.has(field) ||
+      value === null ||
+      value === true ||
+      (typeof value === 'string' && value.trim() === ''),
+  );
 }
 
 /** Whether a line that is filled in still lacks one of the fields it needs to be submitted. */
@@ -191,6 +201,36 @@ export function isIncompleteLine<Field extends string>(
   required: readonly Field[],
 ): boolean {
   return !isBlankLine(line) && required.some((field) => line[field].trim() === '');
+}
+
+/** Whether an amount line has all it needs to be counted: its Akun and a readable Nominal. */
+export function isCompleteAmountLine({ account_id, amount }: AmountLineValues): boolean {
+  return account_id !== '' && parseAmount(amount) !== null;
+}
+
+/** Whether a filled-in amount line still lacks its Akun or its Nominal. */
+export function isIncompleteAmountLine(line: AmountLineValues): boolean {
+  return !isBlankLine(line) && (line.account_id === '' || line.amount.trim() === '');
+}
+
+/**
+ * What the request says of the filled-in amount lines of values that passed the schema: amounts
+ * become exact decimal strings, what is not filled in is left out, and so is a line with nothing
+ * on it. `own` adds what only its document's lines hold.
+ */
+export function amountLineInputs<Line extends AmountLineValues, Own extends object>(
+  lines: readonly Line[],
+  own: (line: Line) => Own,
+) {
+  return lines
+    .filter((line) => !isBlankLine(line))
+    .map((line) => ({
+      ...(line.account_id === '' ? {} : { account_id: line.account_id }),
+      side: line.side,
+      ...(line.amount.trim() === '' ? {} : { amount: parseAmount(line.amount) ?? line.amount }),
+      ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
+      ...own(line),
+    }));
 }
 
 /** The header of a document that moves money, whatever else it holds. */

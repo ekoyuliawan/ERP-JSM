@@ -232,7 +232,7 @@ func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (Jour
 	}
 	var missing []PostingViolation
 	if header.Description == "" {
-		missing = append(missing, PostingViolation{Field: "description", Message: "Keterangan wajib diisi"})
+		missing = append(missing, PostingViolation{Field: "description", Message: "Deskripsi wajib diisi"})
 	}
 	for i, row := range rows {
 		if row.AccountID == nil {

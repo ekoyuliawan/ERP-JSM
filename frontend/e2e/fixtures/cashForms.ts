@@ -34,6 +34,7 @@ export const worstJournal: Schemas['ManualJournal'] = {
   status: 'DRAFT',
   number: undefined,
   lines: Array.from({ length: 60 }, (_, index) => ({
+    incomplete: false,
     account: account('6201', unbroken),
     account_type: 'EXPENSE' as const,
     side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),
@@ -69,6 +70,7 @@ export const worstDisbursement: Schemas['CashDisbursement'] = {
   number: undefined,
   lines: Array.from({ length: 60 }, (_, index) => ({
     line_no: index + 1,
+    incomplete: false,
     account: account('6201', unbroken),
     account_type: 'EXPENSE' as const,
     side: index % 2 === 0 ? ('DEBIT' as const) : ('CREDIT' as const),

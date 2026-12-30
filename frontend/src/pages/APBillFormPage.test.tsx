@@ -126,6 +126,36 @@ beforeEach(() => {
 });
 
 describe('Form Tagihan Vendor', () => {
+  it('menyimpan tagihan tanpa nomor dengan baris belum lengkap, dan menyebut yang kurang di bilah', async () => {
+    const bodies: APBillInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/ap-bills', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(apBill.draft());
+      }),
+      serveBill(apBill.draft()),
+    );
+    const user = await openNew();
+    await typeDate(user, dateInput(text.billDateLabel), '10/3/2026');
+    await chooseVendor(user, mitra);
+    await user.type(field(text.unitPriceLabel), '1000000');
+
+    expect(
+      within(bar()).getByText(`${text.billNumberMissing}; ${shared.incompleteLines([1])}`),
+    ).toBeInTheDocument();
+    expect(within(bar()).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(figure(text.provisionalNetPayableLabel)).toContain('0,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.map(({ vendor_bill_number, lines }) => ({ vendor_bill_number, lines }))).toEqual([
+      { vendor_bill_number: '', lines: [{ unit_price: '1000000' }] },
+    ]);
+  });
+
   it('mengisi tanggal pembukuan dan jatuh tempo dari tanggal tagihan dan Termin, lalu menyimpan nilai persis', async () => {
     const bodies: APBillInput[] = [];
     server.use(
@@ -429,7 +459,9 @@ describe('Form Tagihan Vendor', () => {
     }
     const draft = apBill.draft({
       lines: [{ ...line, ppn_amount: '1100001', ppn_overridden: true }],
-      deductions: [{ line_no: 1, description: 'Retensi', account: pph4, amount: '100000' }],
+      deductions: [
+        { incomplete: false, line_no: 1, description: 'Retensi', account: pph4, amount: '100000' },
+      ],
       total_deductions: '100000',
     });
     server.use(signedInAs(admin), serveOptions, serveBill(draft));
@@ -789,6 +821,13 @@ describe('Form Tagihan Vendor: kisi, jalur pajak, dan bilah bawah', () => {
 
     await fillLine(user, '1000000', ppn12);
     await user.click(screen.getByRole('button', { name: text.addDeduction }));
+    await chooseOption(
+      user,
+      document.body,
+      shared.inLine(text.deductionAccountLabel, 1),
+      shared.refLabel(pph4.code, pph4.name),
+    );
+    await user.type(field(text.deductionDescriptionLabel), 'PPh 4 ayat (2)');
     await user.type(field(text.deductionAmountLabel), '100000');
 
     expect(figure(text.ppnLabel)).toBe('110.000,00');

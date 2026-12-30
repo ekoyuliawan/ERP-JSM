@@ -24,6 +24,7 @@ function summary(
     description: 'Gaji Desember',
     status: 'DRAFT',
     returned: false,
+    provisional: false,
     currency: idr,
     total_debit: '1500000.5',
     total_credit: '1000000',

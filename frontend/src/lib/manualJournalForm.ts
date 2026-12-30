@@ -4,9 +4,11 @@ import { requiredDate } from './dates';
 import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
 import {
   type AmountLineValues,
+  amountLineInputs,
   documentFields,
   documentLines,
   documentText,
+  isCompleteAmountLine,
   journalSides,
   positiveAmount,
 } from './documentForm';
@@ -27,16 +29,20 @@ export interface ManualJournalValues {
   lines: ManualJournalLineValues[];
 }
 
-/** The draft rules the server also checks, so most mistakes show before saving. */
+/**
+ * The draft rules the server also checks, so most mistakes show before saving. A Draf may leave
+ * its Keterangan and a line's Akun or Nominal empty: it is saved incomplete, and Ajukan says what
+ * is missing.
+ */
 export function manualJournalSchema(currency: Currency) {
-  const amount = positiveAmount(currency, text);
+  const amount = positiveAmount(currency, text, { partial: true });
   return z.object({
     journal_date: requiredDate(text.dateRequired),
-    description: documentText('long', text.descriptionRequired),
+    description: documentText('long'),
     external_reference: documentText('short'),
     lines: documentLines(
       z.object({
-        account_id: z.string().min(1, { error: text.accountRequired }),
+        account_id: z.string(),
         side: z.enum(journalSides),
         amount,
         cost_center_id: z.string(),
@@ -73,28 +79,23 @@ export function manualJournalValues(journal: ManualJournal): ManualJournalValues
     description: journal.description,
     external_reference: journal.external_reference ?? '',
     lines: journal.lines.map((line) => ({
-      account_id: line.account.id,
+      account_id: line.account?.id ?? '',
       side: line.side,
-      amount: formatAmount(line.amount, journal.currency.minor_unit),
+      amount:
+        line.amount === undefined ? '' : formatAmount(line.amount, journal.currency.minor_unit),
       cost_center_id: line.cost_center?.id ?? '',
       memo: line.memo ?? '',
     })),
   };
 }
 
-/** The request for values that passed the schema: amounts become exact decimal strings. */
+/** The request for values that passed the schema, its lines as amountLineInputs gives them. */
 export function manualJournalInput(values: ManualJournalValues): ManualJournalInput {
   return {
     journal_date: values.journal_date,
     description: values.description,
     ...(values.external_reference === '' ? {} : { external_reference: values.external_reference }),
-    lines: values.lines.map((line) => ({
-      account_id: line.account_id,
-      side: line.side,
-      amount: parseAmount(line.amount) ?? line.amount,
-      ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
-      ...(line.memo === '' ? {} : { memo: line.memo }),
-    })),
+    lines: amountLineInputs(values.lines, ({ memo }) => (memo === '' ? {} : { memo })),
   };
 }
 
@@ -107,12 +108,12 @@ export interface LineTotals {
   heavier: JournalSide | null;
 }
 
-/** Running totals of the amounts typed so far; amounts not yet valid count as nothing. */
+/** Running totals as typed so far; only complete lines count, as on the saved Draf. */
 export function lineTotals(lines: readonly ManualJournalLineValues[]): LineTotals {
   const amountsOn = (side: JournalSide) =>
     lines.flatMap((line) => {
       const amount = parseAmount(line.amount);
-      return line.side === side && amount !== null ? [amount] : [];
+      return line.side === side && isCompleteAmountLine(line) && amount !== null ? [amount] : [];
     });
   const debit = sumAmounts(amountsOn('DEBIT'));
   const credit = sumAmounts(amountsOn('CREDIT'));

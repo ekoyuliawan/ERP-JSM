@@ -86,6 +86,7 @@ describe('Detail Tagihan Vendor', () => {
         lines: [{ ...line, ppn_amount: '1100001', ppn_overridden: true, ppn_creditable: false }],
         deductions: [
           {
+            incomplete: false,
             line_no: 1,
             description: 'Retensi 5%',
             account: account('2120', 'Utang Retensi'),

@@ -44,6 +44,7 @@ const unbalanced: Partial<ManualJournal> = {
   total_credit: '1000000',
   lines: [
     {
+      incomplete: false,
       account: salaries,
       account_type: 'EXPENSE',
       side: 'DEBIT',
@@ -51,7 +52,7 @@ const unbalanced: Partial<ManualJournal> = {
       cost_center: bpo,
       memo: 'BPO',
     },
-    { account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1000000' },
+    { incomplete: false, account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1000000' },
   ],
 };
 
@@ -178,6 +179,8 @@ describe('Form Jurnal Umum', () => {
     renderApp('/finance/manual-journals/new');
     await screen.findByRole('button', { name: shared.save });
 
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
+    await choose(user, shared.inLine(text.accountLabel, 2), shared.refLabel('1101', 'Kas'));
     await user.type(field(text.amountLabel, 1), '3');
     await user.type(field(text.amountLabel, 2), '4');
     await user.keyboard('{Alt>}{ArrowUp}{/Alt}');
@@ -256,6 +259,8 @@ describe('Form Jurnal Umum', () => {
     await screen.findByRole('heading', { name: text.newTitle });
     await screen.findByRole('button', { name: shared.save });
 
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('1101', 'Kas'));
+    await choose(user, shared.inLine(text.accountLabel, 2), shared.refLabel('1101', 'Kas'));
     await user.type(field(text.amountLabel, 1), '0,1');
     await user.type(field(text.amountLabel, 2), '0,35');
     await user.tab();
@@ -271,6 +276,45 @@ describe('Form Jurnal Umum', () => {
 
     expect(total(text.differenceLabel)).toBe('0,00');
     expect(screen.getByText(text.balanced)).toBeInTheDocument();
+  });
+
+  it('menyimpan jurnal tanpa Deskripsi dengan baris belum lengkap, dan menyebut yang kurang di bilah', async () => {
+    const bodies: ManualJournalInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/manual-journals', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(journal());
+      }),
+      serveJournal(journal()),
+    );
+    const user = userEvent.setup();
+    renderApp('/finance/manual-journals/new');
+    await screen.findByRole('heading', { name: text.newTitle });
+    await screen.findByRole('button', { name: shared.save });
+
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
+    // Line 2 is left with nothing on it, which the Draf does not keep.
+    await user.type(field(text.amountLabel, 1), '750000');
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(
+      within(bar).getByText(`${text.descriptionMissing}; ${shared.incompleteLines([1])}`),
+    ).toBeInTheDocument();
+    expect(within(bar).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(total(text.provisionalTotalDebitLabel)).toBe('0,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0007') });
+    expect(bodies).toEqual([
+      {
+        journal_date: '2026-12-10',
+        description: '',
+        lines: [{ side: 'DEBIT', amount: '750000' }],
+      },
+    ]);
   });
 
   it('menolak nominal yang tidak sah per baris sebelum dikirim', async () => {
@@ -297,9 +341,6 @@ describe('Form Jurnal Umum', () => {
       expect(field(text.amountLabel, 1)).toHaveAccessibleDescription(text.amountDecimals(2, 'IDR'));
     });
     expect(field(text.amountLabel, 2)).toHaveAccessibleDescription(text.amountPositive);
-    expect(
-      screen.getByRole('combobox', { name: shared.inLine(text.accountLabel, 1) }),
-    ).toHaveAccessibleDescription(text.accountRequired);
     expect(posted).toBe(false);
   });
 

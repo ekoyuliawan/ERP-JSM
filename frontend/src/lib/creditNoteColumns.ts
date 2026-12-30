@@ -13,7 +13,7 @@ export interface CreditNoteAmountLabels {
 /** Nilai dibatalkan, DPP Nilai Lain and PPN of each line, shared by the detail page and its print. */
 export function creditNoteAmountColumns(
   labels: CreditNoteAmountLabels,
-  money: (amount: string) => ReactNode,
+  money: (amount: string | undefined) => ReactNode,
 ): TableColumnsType<CreditNoteLine> {
   const amounts = [
     { key: 'amount', label: labels.amountLabel, amountOf: (line: CreditNoteLine) => line.amount },

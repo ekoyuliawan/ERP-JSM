@@ -8,7 +8,7 @@ import { DocumentTotals } from '../components/DocumentTotals';
 import { PrintLink } from '../components/PrintLink';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineName, SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineName, LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { SideSection } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -17,7 +17,7 @@ import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { buyerNoteGaps } from '../lib/creditNoteForm';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive } from '../lib/money';
+import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { creditNotes, isPrintable, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.creditNotes;
@@ -37,6 +37,7 @@ export function CreditNotePage() {
         },
         date: (note) => note.document_date,
         facts: creditNoteFacts,
+        incomplete: (note) => note.provisional,
         sheet: (note) => <CreditNoteSheet note={note} />,
         related: (note) => (
           <>
@@ -73,6 +74,16 @@ function useCreditNoteActions(note: CreditNote): DocumentActions {
   };
 }
 
+/** Whether its totals leave something out: no line yet, or one that is incomplete. */
+function totalsProvisional(note: CreditNote): boolean {
+  return note.provisional && (note.lines.length === 0 || note.lines.some((l) => l.incomplete));
+}
+
+/** The label of its Total, which says "sementara" while a line is left out of it. */
+function totalLabel(note: CreditNote): string {
+  return totalsProvisional(note) ? shared.provisionalTotalLabel : text.totalLabel;
+}
+
 /** Its Total, and once posted how much comes off the invoice and how much becomes Kredit Pelanggan. */
 function creditNoteFacts(note: CreditNote): DocumentFacts {
   const share = (label: string, amount: string | undefined): DocumentFact | undefined =>
@@ -85,7 +96,7 @@ function creditNoteFacts(note: CreditNote): DocumentFacts {
         };
   return [
     { label: text.dateLabel, value: formatDate(note.document_date) },
-    { ...amountFigure(text.totalLabel, note.total, note), lead: true },
+    { ...amountFigure(totalLabel(note), note.total, note), lead: true },
     share(text.reductionLabel, note.invoice_reduction),
     share(text.creditMadeLabel, note.credit_amount),
   ];
@@ -95,7 +106,7 @@ function creditNoteFacts(note: CreditNote): DocumentFacts {
 function CreditNoteSheet({ note }: { note: CreditNote }) {
   const minorUnit = note.currency.minor_unit;
   const facts = [
-    { label: text.reasonLabel, value: note.reason },
+    { label: text.reasonLabel, value: note.reason || '–' },
     { label: text.buyerNoteNumberLabel, value: note.buyer_note_number },
     {
       label: text.buyerNoteDateLabel,
@@ -121,7 +132,7 @@ function CreditNoteSheet({ note }: { note: CreditNote }) {
             { id: 'credit-note-subtotal', label: text.subtotalLabel, amount: note.subtotal },
             { id: 'credit-note-dpp', label: text.dppLabel, amount: note.total_dpp },
             { id: 'credit-note-ppn', label: text.ppnLabel, amount: note.total_ppn },
-            { id: 'credit-note-total', label: text.totalLabel, amount: note.total, final: true },
+            { id: 'credit-note-total', label: totalLabel(note), amount: note.total, final: true },
           ]}
         />
       </SheetFoot>
@@ -146,14 +157,17 @@ function BuyerNoteWhileWaiting({ note }: { note: CreditNote }) {
 }
 
 function lineColumns(minorUnit: number): TableColumnsType<CreditNoteLine> {
-  const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
+  const money = (amount: string | undefined) => <Amount shown={shownAmount(amount, minorUnit)} />;
   return [
     { title: shared.lineNumberLabel, dataIndex: 'line_no', key: 'no' },
     {
       title: text.invoiceLineLabel,
       key: 'invoice-line',
       render: (_, line) => (
-        <LineName>{`${String(line.invoice_line_no)}. ${line.description}`}</LineName>
+        <>
+          <LineName>{`${String(line.invoice_line_no)}. ${line.description}`}</LineName>
+          {line.incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
+        </>
       ),
     },
     {

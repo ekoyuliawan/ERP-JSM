@@ -28,7 +28,7 @@ interface AmountFieldProps {
   /** The line's 0-based place in the form's lines. */
   index: number;
   text: AmountLineText;
-  /** Whether to mark it; its schema refuses it empty either way. */
+  /** Whether to mark it: Ajukan refuses it empty, though a Draf is saved without it. */
   required?: boolean;
 }
 

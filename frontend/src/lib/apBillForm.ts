@@ -19,6 +19,8 @@ import {
   documentFields,
   documentLines,
   documentText,
+  isBlankLine,
+  isIncompleteLine,
   type PricedLineValues,
   pricedLineRules,
   positiveAmount,
@@ -53,9 +55,32 @@ export interface APBillValues extends BillHeaderValues {
   deposits: APBillDepositValues[];
 }
 
-/** Σ Nominal of the deductions typed so far. */
-export function totalDeductions(deductions: readonly Pick<APBillDeductionValues, 'amount'>[]) {
-  return sumAmounts(deductions.map(({ amount }) => parseAmount(amount) ?? '0'));
+/** What a line needs to be complete, and so to be counted and submitted. */
+const requiredLineFields = ['account_id', 'description', 'quantity', 'unit_price'] as const;
+const requiredDeductionFields = ['account_id', 'description', 'amount'] as const;
+
+/** Whether `line` is one the bill counts: filled in with all it needs. */
+export function isCompleteBillLine(line: APBillLineValues): boolean {
+  return requiredLineFields.every((field) => line[field].trim() !== '');
+}
+
+export function isIncompleteBillLine({ ...line }: APBillLineValues): boolean {
+  return !isBlankLine(line) && !isCompleteBillLine(line);
+}
+
+export function isIncompleteDeduction(deduction: APBillDeductionValues): boolean {
+  return isIncompleteLine({ ...deduction }, requiredDeductionFields);
+}
+
+/** Σ Nominal of the deductions the bill counts: the complete ones. */
+export function totalDeductions(deductions: readonly APBillDeductionValues[]) {
+  return sumAmounts(
+    deductions.map((deduction) =>
+      requiredDeductionFields.every((field) => deduction[field].trim() !== '')
+        ? (parseAmount(deduction.amount) ?? '0')
+        : '0',
+    ),
+  );
 }
 
 /**
@@ -72,8 +97,8 @@ export function apBillSchema(
       ...billHeaderShape,
       lines: documentLines(
         z.object({
-          account_id: z.string().min(1, { error: text.accountRequired }),
-          ...pricedLineRules(text),
+          account_id: z.string(),
+          ...pricedLineRules(text, { partial: true }),
           ppn_amount: z.string().nullable(),
           pph23_amount: z.string().nullable(),
           tax_basis: z.string(),
@@ -82,10 +107,10 @@ export function apBillSchema(
       ),
       deductions: documentLines(
         z.object({
-          account_id: z.string().min(1, { error: text.accountRequired }),
-          description: documentText('long', text.descriptionRequired),
+          account_id: z.string(),
+          description: documentText('long'),
           cost_center_id: z.string(),
-          amount: positiveAmount(currency, text),
+          amount: positiveAmount(currency, text, { partial: true }),
         }),
       ),
       deposits: z.array(
@@ -170,61 +195,67 @@ export function newAPBillValues(today: string): APBillValues {
 }
 
 export function apBillValues(bill: APBill): APBillValues {
+  const { minor_unit: minorUnit } = bill.currency;
+  // What a Draf saved incomplete lacks is left empty.
+  const typed = (amount: string | undefined) =>
+    amount === undefined ? '' : formatAmount(amount, minorUnit);
   return {
     ...billHeaderValues(bill),
-    lines: bill.lines.map((line) => ({
-      account_id: line.account.id,
-      description: line.description,
-      quantity: formatQuantity(line.quantity),
-      unit_price: formatAmount(line.unit_price, bill.currency.minor_unit),
-      tax_code_id: line.tax_code?.id ?? '',
-      cost_center_id: line.cost_center?.id ?? '',
-      ppn_amount: line.ppn_overridden
-        ? formatAmount(line.ppn_amount, bill.currency.minor_unit)
-        : null,
-      pph23_amount: line.pph23_overridden
-        ? formatAmount(line.pph23_amount, bill.currency.minor_unit)
-        : null,
-      tax_basis: lineValue({
-        quantity: formatQuantity(line.quantity),
-        unit_price: formatAmount(line.unit_price, bill.currency.minor_unit),
-      }),
-      ppn_creditable: line.ppn_creditable,
-    })),
+    lines: bill.lines.map((line) => {
+      const quantity = line.quantity === undefined ? '' : formatQuantity(line.quantity);
+      const unitPrice = typed(line.unit_price);
+      return {
+        account_id: line.account?.id ?? '',
+        description: line.description,
+        quantity,
+        unit_price: unitPrice,
+        tax_code_id: line.tax_code?.id ?? '',
+        cost_center_id: line.cost_center?.id ?? '',
+        ppn_amount: line.ppn_overridden ? typed(line.ppn_amount) : null,
+        pph23_amount: line.pph23_overridden ? typed(line.pph23_amount) : null,
+        tax_basis: lineValue({ quantity, unit_price: unitPrice }),
+        ppn_creditable: line.ppn_creditable,
+      };
+    }),
     deductions: bill.deductions.map((deduction) => ({
-      account_id: deduction.account.id,
+      account_id: deduction.account?.id ?? '',
       description: deduction.description,
       cost_center_id: deduction.cost_center?.id ?? '',
-      amount: formatAmount(deduction.amount, bill.currency.minor_unit),
+      amount: typed(deduction.amount),
     })),
     deposits: bill.deposits.map((deposit) => ({
       vendor_deposit_id: deposit.vendor_deposit_id,
-      amount: formatAmount(deposit.amount, bill.currency.minor_unit),
+      amount: formatAmount(deposit.amount, minorUnit),
     })),
   };
 }
 
 /** The request for values that passed the schema: numbers become exact decimal strings. */
 export function apBillInput(values: APBillValues): APBillInput {
+  const deductions = values.deductions.filter((deduction) => !isBlankLine(deduction));
+  // An isian left empty is left out; the Draf is saved without it.
+  const exact = (typed: string) => parseAmount(typed) ?? typed;
   return {
     ...billHeaderInput(values),
-    lines: values.lines.map((line) => ({
-      account_id: line.account_id,
-      description: line.description,
-      quantity: parseAmount(line.quantity) ?? line.quantity,
-      unit_price: parseAmount(line.unit_price) ?? line.unit_price,
-      ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
-      ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
-      ...changedTaxes(line),
-      ...(line.ppn_creditable ? {} : { ppn_creditable: false }),
-    })),
-    ...(values.deductions.length === 0
+    lines: values.lines
+      .filter((line) => !isBlankLine(line))
+      .map((line) => ({
+        ...(line.account_id === '' ? {} : { account_id: line.account_id }),
+        ...(line.description === '' ? {} : { description: line.description }),
+        ...(line.quantity.trim() === '' ? {} : { quantity: exact(line.quantity) }),
+        ...(line.unit_price.trim() === '' ? {} : { unit_price: exact(line.unit_price) }),
+        ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
+        ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
+        ...changedTaxes(line),
+        ...(line.ppn_creditable ? {} : { ppn_creditable: false }),
+      })),
+    ...(deductions.length === 0
       ? {}
       : {
-          deductions: values.deductions.map((deduction) => ({
-            account_id: deduction.account_id,
-            description: deduction.description,
-            amount: parseAmount(deduction.amount) ?? deduction.amount,
+          deductions: deductions.map((deduction) => ({
+            ...(deduction.account_id === '' ? {} : { account_id: deduction.account_id }),
+            ...(deduction.description === '' ? {} : { description: deduction.description }),
+            ...(deduction.amount.trim() === '' ? {} : { amount: exact(deduction.amount) }),
             ...(deduction.cost_center_id === ''
               ? {}
               : { cost_center_id: deduction.cost_center_id }),

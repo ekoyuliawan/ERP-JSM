@@ -89,6 +89,7 @@ const cashDisbursementForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['cash_account_id', 'document_date'],
   useStanding: ({ form }) => useCashMovementStanding(form, 'DEBIT', text),
+  dropsBlankLines: true,
   Header: DisbursementHeader,
   framed: { columns, Total: NetTotal },
 };

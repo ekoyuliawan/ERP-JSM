@@ -116,8 +116,8 @@ const cancellable = (from: Schemas['CreditNote']): { items: Schemas['Cancellable
     tax_code: formOptions.tax_codes[0],
     amount: each.invoice_line_amount,
     cancelled: '0',
-    dpp_left: each.dpp_amount,
-    ppn_left: each.ppn_amount,
+    dpp_left: each.dpp_amount ?? '0',
+    ppn_left: each.ppn_amount ?? '0',
     revenue_account: each.revenue_account,
   })),
 });

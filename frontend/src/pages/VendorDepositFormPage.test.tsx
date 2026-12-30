@@ -148,15 +148,32 @@ describe('Form Uang Muka Vendor', () => {
     expect(bodies).toEqual([{ ...header, ppn_amount: '1100001', ppn_creditable: false }]);
   });
 
-  it('menunjukkan isian wajib yang kosong sebelum mengirim', async () => {
-    server.use(signedInAs(admin), serveOptions);
+  it('menyimpan Draf yang hanya berisi Vendor dan tanggal, dan menyebut yang kurang di bilah', async () => {
+    const bodies: VendorDepositInput[] = [];
+    server.use(signedInAs(admin), serveOptions, servePost(bodies), serveDeposit);
     const user = await openNew();
+    await typeDate(user, screen.getByLabelText(text.billDateLabel), '10/3/2026');
+    await chooseOption(user, document.body, text.vendorLabel, vendorOption(mitra));
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(
+      within(bar).getByText(`${text.billNumberMissing}; ${shared.incompleteLabel}`),
+    ).toBeInTheDocument();
+    expect(within(bar).getByText(shared.draftStillSaves)).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(field(text.descriptionLabel)).toHaveAccessibleDescription(text.descriptionRequired);
-    expect(field(text.amountLabel)).toHaveAccessibleDescription(text.amountRequired);
-    expect(field(text.billNumberLabel)).toHaveAccessibleDescription(text.billNumberRequired);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        vendor_id: mitra.id,
+        vendor_bill_number: '',
+        bill_date: '2026-03-10',
+        posting_date: '2026-03-10',
+        due_date: '2026-04-09',
+        description: '',
+      },
+    ]);
   });
 
   it('menolak Kode Pajak ber-PPN bagi Vendor bukan PKP', async () => {

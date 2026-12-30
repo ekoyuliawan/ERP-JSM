@@ -6,8 +6,10 @@ import {
   type AmountLineValues,
   type AmountLinedValues,
   type AmountText,
+  amountLineInputs,
   documentLines,
   documentText,
+  isCompleteAmountLine,
   journalSides,
   positiveAmount,
 } from './documentForm';
@@ -18,24 +20,22 @@ export interface CashMovementLineValues extends AmountLineValues {
   description: string;
 }
 
-/** The messages an account line of a Kas Keluar or Kas Masuk is refused with. */
-export interface CashMovementText extends AmountText {
-  accountRequired: string;
-}
-
-/** The Zod schema of one line, shared by Kas Keluar and Kas Masuk. */
-function cashMovementLineSchema(currency: Currency, text: CashMovementText) {
+/**
+ * The Zod schema of one line, shared by Kas Keluar and Kas Masuk. A Draf may leave its Akun or its
+ * Nominal empty: it is saved incomplete, and Ajukan says what is missing.
+ */
+function cashMovementLineSchema(currency: Currency, text: AmountText) {
   return z.object({
-    account_id: z.string().min(1, { error: text.accountRequired }),
+    account_id: z.string(),
     side: z.enum(journalSides),
-    amount: positiveAmount(currency, text),
+    amount: positiveAmount(currency, text, { partial: true }),
     cost_center_id: z.string(),
     description: documentText('long'),
   }) satisfies z.ZodType<CashMovementLineValues>;
 }
 
 /** The lines of a Kas Keluar or Kas Masuk, no more than the server takes. */
-export function cashMovementLines(currency: Currency, text: CashMovementText) {
+export function cashMovementLines(currency: Currency, text: AmountText) {
   return documentLines(cashMovementLineSchema(currency, text));
 }
 
@@ -45,8 +45,8 @@ export function emptyCashMovementLine(defaultSide: JournalSide): CashMovementLin
 }
 
 /**
- * What `positiveSide`'s lines net to less the other side's, as typed so far. Amounts not yet
- * valid count as nothing, and the result is negative while the other side outweighs.
+ * What `positiveSide`'s lines net to less the other side's, as typed so far. Only complete lines
+ * count, as on the saved Draf, and the result is negative while the other side outweighs.
  */
 export function cashMovementNetTotal(
   lines: readonly CashMovementLineValues[],
@@ -56,7 +56,7 @@ export function cashMovementNetTotal(
   const amountsOn = (side: JournalSide) =>
     lines.flatMap((line) => {
       const amount = parseAmount(line.amount);
-      return line.side === side && amount !== null ? [amount] : [];
+      return line.side === side && isCompleteAmountLine(line) && amount !== null ? [amount] : [];
     });
   return subtractAmounts(sumAmounts(amountsOn(positiveSide)), sumAmounts(amountsOn(negativeSide)));
 }
@@ -86,23 +86,17 @@ export function cashMovementLineValues(
   minorUnit: number,
 ): CashMovementLineValues[] {
   return lines.map((line) => ({
-    account_id: line.account.id,
+    account_id: line.account?.id ?? '',
     side: line.side,
-    amount: formatAmount(line.amount, minorUnit),
+    amount: line.amount === undefined ? '' : formatAmount(line.amount, minorUnit),
     cost_center_id: line.cost_center?.id ?? '',
     description: line.description ?? '',
   }));
 }
 
-/** The request's lines for lines that passed the schema: amounts become exact decimal strings. */
+/** The request's lines for lines that passed the schema (documentForm.amountLineInputs). */
 export function cashMovementLineInputs(
   lines: readonly CashMovementLineValues[],
 ): CashMovementLineInput[] {
-  return lines.map((line) => ({
-    account_id: line.account_id,
-    side: line.side,
-    amount: parseAmount(line.amount) ?? line.amount,
-    ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
-    ...(line.description === '' ? {} : { description: line.description }),
-  }));
+  return amountLineInputs(lines, ({ description }) => (description === '' ? {} : { description }));
 }
