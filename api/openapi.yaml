@@ -2963,6 +2963,9 @@ paths:
         Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada
         `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2
         kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan.
+        Dua angka pertama nomor yang baru mengikuti pemungut PPN-nya: `02` bila dipungut instansi
+        pemerintah, `03` bila BUMN atau pemungut lain, dan selain keduanya bila dipungut JSM; yang
+        tidak cocok ditolak 422 pada `number`. Nomor yang sama dicatat ulang tidak diperiksa.
         Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama
         belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak
         mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada
@@ -17530,7 +17533,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         ppn:
-          description: Positif, juga bagi Nota Kredit
+          description: Positif, juga bagi Nota Kredit, kecuali di `output_collected`, tempat Nota Kredit negatif
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         late_credit:
@@ -17590,7 +17593,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [currency, period, date_from, date_to, output, credit_notes, input, output_not_received, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
+        [currency, period, date_from, date_to, output, credit_notes, input, output_collected, output_not_received, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
       properties:
         currency:
           description: Base Currency, mata uang seluruh nominal laporan
@@ -17615,6 +17618,12 @@ components:
             - $ref: "#/components/schemas/VATSection"
         input:
           description: PPN Masukan yang dikreditkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        output_collected:
+          description: >-
+            PPN dipungut Pelanggan: Faktur Penjualan, Uang Muka Pelanggan, dan Nota Kredit (negatif) yang
+            PPN-nya disetor Pelanggan sendiri. Tidak ikut PPN Keluaran, `balance`, maupun `output_ledger`
           allOf:
             - $ref: "#/components/schemas/VATSection"
         input_without_tax_invoice:

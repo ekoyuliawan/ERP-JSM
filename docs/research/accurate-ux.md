@@ -637,7 +637,8 @@ Kemampuan Accurate yang harus ada (atau sengaja diganti) sebelum ERP-JSM layak d
 | Diskon pelunasan cepat | Lampaui (dari Payment Term) | Ada di penjualan (#150) dan pembelian (#445); lewat batas hari diperingatkan di form, tidak ditolak (#198) | selesai |
 | Selisih kurs terealisasi | Adopsi | Belum | Slice Valas, belum dijadwalkan |
 | Uang muka penjualan ber-PPN dan pemotongannya | Adaptasi (Customer Deposit, ADR 0023) | Ada (#495, #496, cetakan #497) | selesai |
-| Laporan SPT PPN | Adaptasi (VAT Report) | Ada sebagai bahan SPT (#493); Faktur Pajak Pengganti beda bulan (#543) dan pelanggan pemungut PPN (#547) belum | #543, #547 |
+| Laporan SPT PPN | Adaptasi (VAT Report) | Ada sebagai bahan SPT (#493), Faktur Pajak Pengganti beda bulan (#543) | selesai |
+| Pelanggan pemungut PPN (BUMN, instansi pemerintah) | Lampaui (PPN tidak masuk piutang, ADR 0025) | Ada (#548–#552): PPN dipungut terpisah di Laporan PPN, kode Faktur Pajak 02/03 diperiksa | selesai |
 | Retur penjualan atas faktur | Adaptasi (Nota Kredit) | Ada (#186–#189, #161) | selesai |
 | Penerimaan dan pembayaran lain | Adopsi | Ada (#138, #139) | selesai |
 | Transfer antar rekening, termasuk valas | Adopsi | Ada tanpa valas (#141) | valas: Slice Valas |

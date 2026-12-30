@@ -45,6 +45,7 @@ type vatReport struct {
 	DateTo                 string     `json:"date_to"`
 	Output                 vatSection `json:"output"`
 	CreditNotes            vatSection `json:"credit_notes"`
+	OutputCollected        vatSection `json:"output_collected"`
 	Input                  vatSection `json:"input"`
 	OutputNotReceived      vatSection `json:"output_not_received"`
 	InputWithoutTaxInvoice vatSection `json:"input_without_tax_invoice"`
