@@ -248,6 +248,8 @@ function Shell() {
                             label: (
                               <div className={styles.account}>
                                 <div className={styles.accountName}>{me.data.name}</div>
+                                {/* In full here: the bar cuts a long one. */}
+                                {roles !== undefined && <div>{roles}</div>}
                                 <div>{me.data.email}</div>
                               </div>
                             ),

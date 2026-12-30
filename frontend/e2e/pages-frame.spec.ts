@@ -653,8 +653,16 @@ test.describe('pencarian dan daftar pintasan', () => {
 test.describe('nama User 100 karakter tanpa spasi', () => {
   const name = 'W'.repeat(100);
   const by = { ...user, name };
+  // Two Roles, the first as long as a Role's name may be.
+  const role = 'R'.repeat(100);
+  const roles = [role, 'Kasir'].map((each, at) => ({
+    id: `0190f1d2-0000-7000-8000-0000000d000${String(at + 1)}`,
+    name: each,
+    is_system: false,
+  }));
+  const held = messages.nav.rolesHeld(role, 1);
   const instead = {
-    '/api/v1/me': { ...me, name },
+    '/api/v1/me': { ...me, name, roles },
     [`/api/v1/sales-invoices/${posted.id}`]: {
       ...posted,
       trail: { ...posted.trail, created_by: by, updated_by: by, posted_by: by },
@@ -679,8 +687,11 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
 
       await expect(page.getByRole('menu')).toBeVisible();
       await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
-      // The bar has room for the start of the name, from 1200px on; the menu spells it out.
-      expect(await clippedText(page)).toEqual(width >= 1200 ? [name] : []);
+      await expect(page.getByRole('menu').getByText(held)).toBeVisible();
+      // The bar has room for the start of the name and Role, from 1200px on; the menu spells
+      // them out.
+      expect(await clippedText(page)).toEqual(width >= 1200 ? [name, held] : []);
+      expect(await pageOverflow(page)).toBe(0);
     });
   }
 
