@@ -26,10 +26,10 @@ import {
   positiveAmount,
   type PricedLineValues,
   pricedLineRules,
-  type Ref,
 } from './documentForm';
 import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
+import { lostRefs } from './documentCopy';
 import { monthSpan, monthsBetween, monthYear, type MonthMove, moveMonths } from './months';
 import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 import { depositsCollected, filledVatCollected } from './vatCollector';
@@ -337,11 +337,6 @@ export function invoiceDueDate(
   return isBefore(held, invoice_date) ? invoice_date : held;
 }
 
-/** Whether `ref` can still be chosen: the form offers only what is active. */
-function offers(offered: readonly { id: string }[], ref: Ref): boolean {
-  return offered.some(({ id }) => id === ref.id);
-}
-
 /**
  * The Periode jasa of a copy made on `day`, as many months after that of `source` as `day` is after
  * its date, and the months whose name moves in the copy's texts: every one of the
@@ -382,22 +377,8 @@ export function salesInvoiceCopy(
   untaxed: string | undefined;
 } {
   const customer = options.customers.find(({ id }) => id === source.customer.id);
-  // Each record no longer offered, with the lines that lose it.
-  const lost = new Map<string, { label: string; ref: Ref; lines: number[] }>();
-  const idIfOffered = (
-    offered: readonly { id: string }[],
-    label: string,
-    ref: Ref | undefined,
-    line: number,
-  ) => {
-    if (ref === undefined || offers(offered, ref)) {
-      return ref?.id ?? '';
-    }
-    const entry = lost.get(ref.id) ?? { label, ref, lines: [] };
-    entry.lines.push(line);
-    lost.set(ref.id, entry);
-    return '';
-  };
+  const lost = lostRefs([text.itemLabel, text.taxCodeLabel, text.costCenterLabel]);
+  const { idIfOffered } = lost;
   const renamed: number[] = [];
   const renamings = new Set<MonthMove>();
   const values = salesInvoiceValues(source);
@@ -440,24 +421,18 @@ export function salesInvoiceCopy(
         ]),
     ...(subject.moved.length === 0 ? [] : [text.copiedSubjectMonth(spoken(subject.moved))]),
   ];
-  // Named by kind, in the order of the form's columns.
-  const kinds: string[] = [text.itemLabel, text.taxCodeLabel, text.costCenterLabel];
-  const inOrder = [...lost.values()].sort(
-    (a, b) => kinds.indexOf(a.label) - kinds.indexOf(b.label),
-  );
-  const named = (ref: Ref) => messages.documentForm.refLabel(ref.code, ref.name);
   const emptied = [
     ...(customer === undefined
-      ? [text.copiedEmptiedRef(text.customerLabel, named(source.customer))]
+      ? [
+          text.copiedEmptiedRef(
+            text.customerLabel,
+            messages.documentForm.refLabel(source.customer.code, source.customer.name),
+          ),
+        ]
       : []),
-    ...inOrder.map(({ label, ref, lines: at }) =>
-      text.copiedEmptiedLines(label, named(ref), at.join(', ')),
-    ),
+    ...lost.emptied(text.copiedEmptiedLines),
   ];
-  const untaxed = inOrder
-    .filter(({ label }) => label === text.taxCodeLabel)
-    .flatMap(({ lines: at }) => at)
-    .sort((a, b) => a - b);
+  const untaxed = lost.linesLosing(text.taxCodeLabel);
   return {
     values: {
       ...values,

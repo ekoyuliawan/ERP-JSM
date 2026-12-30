@@ -3,6 +3,10 @@ export const count = (total: number) => counts.format(total);
 
 export const counts = new Intl.NumberFormat('id-ID');
 
+/** A record a copy left empty, with the lines that lose it. */
+export const emptiedOnLines = (label: string, name: string, lines: string) =>
+  `${label} ${name} (baris ${lines})`;
+
 /** What closes a letter, above its signature. */
 export const regards = 'Hormat kami,';
 

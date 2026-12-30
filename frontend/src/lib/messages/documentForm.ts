@@ -2,6 +2,8 @@ import { joinWithDan } from './shared.ts';
 
 /** The form and list of every Source Document with lines, whatever its kind. */
 export const documentForm = {
+  /** Under the title of the notice above a copied document's form. */
+  copiedUnsaved: 'Belum tersimpan. Periksa isinya, lalu simpan.',
   linesTitle: 'Baris',
   showAllLines: (count: number) => `Tampilkan semua ${String(count)} baris`,
   lineNumberLabel: 'No.',

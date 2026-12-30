@@ -1,8 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
+import { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 
 import { type AmountCellProps, amountLineColumns } from '../components/AmountLineColumns';
+import { CopyNotice } from '../components/CopyNotice';
 import { DateField, LineText } from '../components/DocumentFormFields';
 import {
   type DocumentFormDeclaration,
@@ -10,21 +12,26 @@ import {
   DocumentFormPage,
 } from '../components/DocumentFormPage';
 import { TotalFigure } from '../components/DocumentTotals';
+import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import type { LineColumn } from '../components/LineGrid';
+import { RequirePermission } from '../components/RequirePermission';
 import { TextField } from '../components/TextField';
 import { manualJournalFormApi } from '../hooks/useManualJournals';
+import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
   ManualJournal,
   ManualJournalFormOptions,
   ManualJournalInput,
 } from '../lib/api/client';
+import { today } from '../lib/dates';
 import { isBlankLine, isIncompleteAmountLine, linePath } from '../lib/documentForm';
 import { lineNumbers } from '../lib/lineChecks';
 import {
   type ManualJournalValues,
   emptyLine,
   lineTotals,
+  manualJournalCopy,
   manualJournalFields,
   manualJournalInput,
   manualJournalSchema,
@@ -32,9 +39,10 @@ import {
   newManualJournalValues,
 } from '../lib/manualJournalForm';
 import { messages } from '../lib/messages';
-import { manualJournals } from '../lib/sourceDocuments';
+import { documentPermission, manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
+const newRoute = getRouteApi('/shell/finance/manual-journals/new');
 const editRoute = getRouteApi('/shell/finance/manual-journals/$manualJournalId/edit');
 
 type PartProps = DocumentPartProps<ManualJournal, ManualJournalFormOptions, ManualJournalValues>;
@@ -172,8 +180,43 @@ const manualJournalForm: DocumentFormDeclaration<
   framed: { columns, Total: JournalTotals },
 };
 
+/** The form of a Jurnal Umum copied from another. */
+function NewManualJournalCopy({ sourceId }: { sourceId: string }) {
+  const source = useSourceDocument(manualJournals, sourceId);
+  // The day of the copy, the same for the fields and for what is said about them.
+  const [day] = useState(today);
+  return (
+    <FilledDocumentForm
+      form={manualJournalForm}
+      source={{ query: source, notFound: text.sourceNotFound, loadFailed: text.sourceLoadFailed }}
+      fill={() => source.data}
+      values={(journal, options) => manualJournalCopy(journal, options, day).values}
+      filled
+      notice={(journal, options) => {
+        const { changes, emptied } = manualJournalCopy(journal, options, day);
+        return (
+          <CopyNotice
+            title={text.copiedFrom(journal.number ?? journal.draft_code)}
+            changes={changes}
+            emptiedTitle={text.copiedEmptied}
+            emptied={emptied}
+          />
+        );
+      }}
+    />
+  );
+}
+
 export function NewManualJournalPage() {
-  return <DocumentFormPage form={manualJournalForm} />;
+  const { copy_of } = newRoute.useSearch();
+  return copy_of === undefined ? (
+    <DocumentFormPage form={manualJournalForm} />
+  ) : (
+    // DocumentFormPage asks the same, but only after NewManualJournalCopy has read the journal.
+    <RequirePermission permission={documentPermission(manualJournals, 'create')}>
+      <NewManualJournalCopy key={copy_of} sourceId={copy_of} />
+    </RequirePermission>
+  );
 }
 
 export function EditManualJournalPage() {

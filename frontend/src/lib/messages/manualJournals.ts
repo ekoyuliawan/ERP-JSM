@@ -1,4 +1,4 @@
-import { count } from './shared.ts';
+import { count, emptiedOnLines } from './shared.ts';
 
 export const manualJournals = {
   title: 'Jurnal Umum',
@@ -10,6 +10,18 @@ export const manualJournals = {
   create: 'Buat Jurnal Umum',
   newTitle: 'Jurnal Umum baru',
   editTitle: (code: string) => `Ubah Jurnal Umum ${code}`,
+  copy: 'Salin jurnal',
+  copiedFrom: (number: string) => `Disalin dari Jurnal Umum ${number}`,
+  copiedDate: (date: string) => `Tanggal jurnal menjadi hari ini, ${date}.`,
+  copiedReferenceCleared: (reference: string) => `Referensi eksternal ${reference} dikosongkan.`,
+  copiedDescriptionMonth: (from: string, to: string) => `Deskripsi: ${from} menjadi ${to}.`,
+  copiedMemoMonth: (lines: string, from: string, to: string) =>
+    `Keterangan baris ${lines}: ${from} menjadi ${to}.`,
+  copiedEmptied: 'Dikosongkan karena tidak bisa dipakai lagi:',
+  copiedEmptiedLines: emptiedOnLines,
+  sourceNotFound:
+    'Jurnal Umum yang akan disalin tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
+  sourceLoadFailed: 'Jurnal Umum yang akan disalin gagal dimuat. Coba lagi beberapa saat lagi.',
   dateLabel: 'Tanggal',
   descriptionLabel: 'Deskripsi',
   referenceLabel: 'Referensi eksternal',
