@@ -2660,7 +2660,7 @@ export const messages = {
     currencyLabel: 'Mata uang',
     currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
     linesHelp:
-      'Centang baris Faktur Penjualan yang dibatalkan; hanya baris yang dicentang yang disimpan. Mencentang mengisi seluruh sisanya, dan mengetik nilai di baris yang belum dicentang mencentangnya. Nilai dibatalkan tidak boleh melebihi sisa baris faktur. Total lebih dulu mengurangi sisa faktur; kelebihannya menjadi Kredit Pelanggan.',
+      'Centang baris Faktur Penjualan yang dibatalkan; hanya baris yang dicentang yang disimpan. Mencentang mengisi seluruh sisanya, dan mengetik nilai di baris yang belum dicentang mencentangnya. Nilai dibatalkan tidak boleh melebihi sisa baris faktur. Total lebih dulu mengurangi sisa faktur; kelebihannya menjadi Kredit Pelanggan. Bila PPN faktur dipungut Pelanggan, yang dihitung hanya Nilai ke piutang.',
     loadingInvoiceLines: 'Memuat baris faktur…',
     searchLabel: 'Cari baris faktur',
     linesHelpToggle: 'Cara mengisi baris',
@@ -2679,6 +2679,9 @@ export const messages = {
     dppLabel: 'DPP Nilai Lain',
     ppnLabel: 'PPN',
     totalLabel: 'Total',
+    ppnCollectedLabel: 'PPN dipungut Pelanggan',
+    netTotalLabel: 'Nilai ke piutang',
+    provisionalNetTotalLabel: 'Nilai ke piutang sementara',
     subtotalLabel: `Σ ${cancelledValueLabel}`,
     outstandingLabel: 'Sisa faktur',
     exceedsLine: (left: string) => `Melebihi sisa baris faktur ${left}`,

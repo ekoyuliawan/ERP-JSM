@@ -1094,6 +1094,9 @@ export const creditNote = documentFixtures<CreditNote>({
     total_dpp: '4583333.33',
     total_ppn: '550000',
     total: '5550000',
+    ppn_collected_by_customer: false,
+    ppn_collected: '0',
+    net_total: '5550000',
     version: 3,
     trail: draftTrail('2026-03-20'),
   },
@@ -1118,7 +1121,10 @@ export const creditNote = documentFixtures<CreditNote>({
       ...(isZero(note.total_ppn)
         ? []
         : [{ account: ppnOut, side: 'DEBIT' as const, amount: note.total_ppn }]),
-      { account: receivables, side: 'CREDIT' as const, amount: note.total },
+      { account: receivables, side: 'CREDIT' as const, amount: note.net_total },
+      ...(note.ppn_collected_by_customer
+        ? [{ account: ppnOut, side: 'CREDIT' as const, amount: note.ppn_collected }]
+        : []),
     ],
   }),
 });

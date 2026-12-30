@@ -958,6 +958,7 @@ function collectedVisits(): Visit[] {
   });
   const depositAnswer = `/api/v1/customer-deposits/${depositId}`;
   return [
+    ...collectedNoteVisits(visit),
     visit(
       '/sales/deposits/$customerDepositId',
       `/sales/deposits/${depositId}`,
@@ -985,6 +986,73 @@ function collectedVisits(): Visit[] {
         '/api/v1/sales-invoices/open-deposits': { items: [worstOf(taken)] },
         [`/api/v1/sales-invoices/${invoiceId}`]: { ...worstOf(invoice), id: invoiceId },
       },
+    ),
+  ];
+}
+
+/** A Nota Kredit over a Faktur whose PPN the Pelanggan collects (#550), posted and on its form. */
+function collectedNoteVisits(
+  visit: (route: string, path: string, answers: Answers, worst: Answers) => Visit,
+): Visit[] {
+  const id = '0190f1d2-0000-7000-8000-00000000a217';
+  const draftId = '0190f1d2-0000-7000-8000-00000000a218';
+  const collected = {
+    ...note,
+    id,
+    ppn_collected_by_customer: true,
+    ppn_collected: '550000',
+    net_total: '5000000',
+  };
+  const posted: Schemas['CreditNote'] = {
+    ...collected,
+    invoice_reduction: '1000000',
+    credit_amount: '3900000',
+  };
+  const draft: Schemas['CreditNote'] = {
+    ...collected,
+    id: draftId,
+    status: 'DRAFT',
+    number: undefined,
+    draft_code: 'DRAFT-0018',
+    invoice_reduction: undefined,
+    credit_amount: undefined,
+    pph23_correction: undefined,
+  };
+  const formAnswersOf = (document: Schemas['CreditNote'], money: string) => ({
+    ...formAnswers,
+    '/api/v1/credit-notes/form-options': {
+      currency: idr,
+      invoices: [
+        {
+          id: document.sales_invoice.id,
+          number: document.sales_invoice.number,
+          invoice_date: document.sales_invoice.invoice_date,
+          customer: document.customer,
+          total: money,
+          ppn_collected_by_customer: true,
+          outstanding: money,
+          pph23_withheld_left: '100000',
+          total_deposit_pph23: '0',
+          tax: document.invoice_tax,
+        },
+      ],
+    },
+    '/api/v1/credit-notes/invoice-lines': cancellable(document),
+    [`/api/v1/credit-notes/${draftId}`]: document,
+  });
+  const worstDraft = { ...worstOf(draft), id: draftId };
+  return [
+    visit(
+      '/sales/credit-notes/$creditNoteId',
+      `/sales/credit-notes/${id}`,
+      { ...formAnswers, [`/api/v1/credit-notes/${id}`]: posted },
+      { ...formAnswers, [`/api/v1/credit-notes/${id}`]: { ...worstOf(posted), id } },
+    ),
+    visit(
+      '/sales/credit-notes/$creditNoteId/edit',
+      `/sales/credit-notes/${draftId}/edit`,
+      formAnswersOf(draft, '1000000'),
+      formAnswersOf(worstDraft, '9999999999999'),
     ),
   ];
 }

@@ -43,6 +43,7 @@ import {
   buyerNoteGaps,
   creditNoteFields,
   creditNoteInput,
+  creditNoteNetTotal,
   creditNoteSchema,
   creditNoteTotals,
   invoiceAllocation,
@@ -575,13 +576,18 @@ function useNoteStanding({ form }: PartProps) {
 
 /**
  * The Nota Kredit's Total, in the bar, beside what becomes of it: what the invoice still owes, the
- * PPh 23 corrected, how much of the Total reduces the invoice and how much is Kredit Pelanggan.
+ * PPh 23 corrected, how much reduces the invoice and how much is Kredit Pelanggan. Over an invoice
+ * whose PPN the Pelanggan collects, those are taken from Nilai ke piutang, which then leads.
  */
 function NoteTotal(props: PartProps) {
-  const { form, options, currency } = props;
+  const { form, options, saved, currency } = props;
   const preview = usePreviewTotals(props);
   const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
   const invoice = options.invoices.find(({ id }) => id === invoiceId);
+  // A Draf whose invoice has nothing left to cancel still follows it.
+  const collected =
+    invoice?.ppn_collected_by_customer ??
+    (saved?.sales_invoice.id === invoiceId && saved.ppn_collected_by_customer);
   const outstandingRows =
     invoice === undefined
       ? []
@@ -596,8 +602,9 @@ function NoteTotal(props: PartProps) {
     return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
   }
   const { lines, invoiceLines, totals } = preview;
-  // What reaches the receivable is the Total less the PPh 23 the Customer withheld above what the services that stay
-  // are estimated at.
+  const { ppnCollected, netTotal } = creditNoteNetTotal(totals, collected);
+  // What reaches the receivable is netTotal less the PPh 23 the Customer withheld above what the services that
+  // stay are estimated at.
   const correction =
     invoice === undefined
       ? '0'
@@ -613,11 +620,31 @@ function NoteTotal(props: PartProps) {
   const allocation =
     invoice === undefined
       ? undefined
-      : invoiceAllocation(subtractAmounts(totals.total, correction), invoice.outstanding);
+      : invoiceAllocation(subtractAmounts(netTotal, correction), invoice.outstanding);
+  const provisional = lines.some(isIncompleteCreditNoteLine);
+  const total = {
+    id: 'credit-note-total',
+    label: provisional ? shared.provisionalTotalLabel : text.totalLabel,
+    amount: totals.total,
+  };
+  const collectedRows = collected
+    ? [
+        total,
+        { id: 'credit-note-ppn-collected', label: text.ppnCollectedLabel, amount: ppnCollected },
+      ]
+    : [];
+  const lead = collected
+    ? {
+        id: 'credit-note-net-total',
+        label: provisional ? text.provisionalNetTotalLabel : text.netTotalLabel,
+        amount: netTotal,
+      }
+    : total;
   return (
     <TotalFigure
       before={[
         ...outstandingRows,
+        ...collectedRows,
         ...(isPositive(correction)
           ? [{ id: 'credit-note-pph23', label: text.pph23CorrectionLabel, amount: correction }]
           : []),
@@ -636,11 +663,7 @@ function NoteTotal(props: PartProps) {
               },
             ]),
       ]}
-      id="credit-note-total"
-      label={
-        lines.some(isIncompleteCreditNoteLine) ? shared.provisionalTotalLabel : text.totalLabel
-      }
-      amount={totals.total}
+      {...lead}
       minorUnit={currency.minor_unit}
     />
   );

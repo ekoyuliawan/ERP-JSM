@@ -84,8 +84,20 @@ function totalLabel(note: CreditNote): string {
   return totalsProvisional(note) ? shared.provisionalTotalLabel : text.totalLabel;
 }
 
-/** Its Total, and once posted how much comes off the invoice and how much becomes Kredit Pelanggan. */
+/** What leads it: its Total, or Nilai ke piutang when the Pelanggan collects the PPN. */
+function leadFigure(note: CreditNote) {
+  if (!note.ppn_collected_by_customer) {
+    return { label: totalLabel(note), amount: note.total };
+  }
+  return {
+    label: totalsProvisional(note) ? text.provisionalNetTotalLabel : text.netTotalLabel,
+    amount: note.net_total,
+  };
+}
+
+/** Its leading figure, and once posted how much comes off the invoice and how much becomes Kredit Pelanggan. */
 function creditNoteFacts(note: CreditNote): DocumentFacts {
+  const lead = leadFigure(note);
   const share = (label: string, amount: string | undefined): DocumentFact | undefined =>
     amount === undefined
       ? undefined
@@ -96,7 +108,7 @@ function creditNoteFacts(note: CreditNote): DocumentFacts {
         };
   return [
     { label: text.dateLabel, value: formatDate(note.document_date) },
-    { ...amountFigure(totalLabel(note), note.total, note), lead: true },
+    { ...amountFigure(lead.label, lead.amount, note), lead: true },
     share(text.reductionLabel, note.invoice_reduction),
     share(text.creditMadeLabel, note.credit_amount),
   ];
@@ -133,6 +145,16 @@ function CreditNoteSheet({ note }: { note: CreditNote }) {
             { id: 'credit-note-dpp', label: text.dppLabel, amount: note.total_dpp },
             { id: 'credit-note-ppn', label: text.ppnLabel, amount: note.total_ppn },
             { id: 'credit-note-total', label: totalLabel(note), amount: note.total, final: true },
+            ...(note.ppn_collected_by_customer
+              ? [
+                  {
+                    id: 'credit-note-ppn-collected',
+                    label: text.ppnCollectedLabel,
+                    amount: note.ppn_collected,
+                  },
+                  { id: 'credit-note-net-total', ...leadFigure(note) },
+                ]
+              : []),
           ]}
         />
       </SheetFoot>
