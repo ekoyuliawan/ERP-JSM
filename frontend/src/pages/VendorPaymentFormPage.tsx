@@ -41,7 +41,7 @@ import type {
   VendorPaymentInput,
 } from '../lib/api/client';
 import { formatDate, isDate, today } from '../lib/dates';
-import { emptyLines, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
+import { emptyLines, fillValue, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -61,6 +61,8 @@ import {
 import {
   billLine,
   discountOf,
+  discountOnLeaving,
+  expectedDiscount,
   emptyVendorLine,
   hasFee,
   newVendorPaymentValues,
@@ -319,6 +321,29 @@ function AmountCell({
   label,
   required = false,
 }: CellProps & { name: 'cash' | 'discount'; label: string; required?: boolean }) {
+  const bill = row.candidate?.bill;
+  const isDiscount = name === 'discount';
+  const onTyped = () => {
+    // Not yet on a line while the row is picked by this typing: `start` marks it then.
+    if (isDiscount && row.line !== undefined) {
+      form.setValue(linePath(row.line, 'own_discount'), true);
+    }
+  };
+  // Typed back to what the saved Draf holds, it is no change, so no longer the User's own.
+  const settleOwnDiscount = (line: number) => {
+    const { isDirty } = form.getFieldState(linePath(line, 'discount'));
+    if (!isDirty && !form.getFieldState(linePath(line, 'bill_id')).isDirty) {
+      form.setValue(linePath(line, 'own_discount'), false, { shouldDirty: true });
+    }
+  };
+  // A Potongan the Termin gave is for a bill the Tunai pay off.
+  const judge = (paid: OpenBill, index: number) => {
+    const line = form.getValues(lineAt(index));
+    const discount = discountOnLeaving(paid, line, currency.minor_unit);
+    if (discount !== undefined) {
+      fillValue(form, linePath(index, 'discount'), discount);
+    }
+  };
   return (
     <PickAmount
       control={form.control}
@@ -329,7 +354,18 @@ function AmountCell({
       required={required}
       minorUnit={currency.minor_unit}
       onStart={(typed) => {
-        start(row, { [name]: typed });
+        start(row, { [name]: typed, ...(isDiscount && { own_discount: true }) });
+      }}
+      onTyped={onTyped}
+      onLeft={() => {
+        if (row.line === undefined) {
+          return;
+        }
+        if (isDiscount) {
+          settleOwnDiscount(row.line);
+        } else if (bill !== undefined) {
+          judge(bill, row.line);
+        }
       }}
     />
   );
@@ -380,12 +416,14 @@ function VendorLineWarnings({
 }: CellShared & { row: BillRow; index: number }) {
   const line = useLine(form.control, index);
   const bill = row.candidate?.bill;
+  // The bill's term discount on this date, once the line's Tunai pay it off.
+  const termDiscount = bill && expectedDiscount(bill, line);
   return (
     <LineWarnings
       warnings={[
-        bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
+        termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
-          : text.discountDiffers(formatAmount(bill.discount, currency.minor_unit)),
+          : text.discountDiffers(formatAmount(termDiscount, currency.minor_unit)),
       ]}
     />
   );

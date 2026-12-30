@@ -20,6 +20,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
+import { expectedTermDiscount, type TermDiscount, termDiscountOnLeaving } from './termDiscount';
 
 const text = messages.customerPayments;
 
@@ -382,35 +383,27 @@ export function expectedDeductions(invoice: OpenInvoice): Deductions {
   };
 }
 
-/**
- * Whether the line's Tunai, PPh 23 dipotong and Kredit dipakai fall short of (< 0), meet (0) or
- * pass (> 0) what `discount` leaves of the invoice: only a payment that reaches it pays the invoice
- * off and so earns the discount.
- */
-function paidAgainst(invoice: OpenInvoice, line: CustomerPaymentLineValues, discount: string) {
-  return compareAmounts(
-    sumAmounts([amountOf(line.cash), withheldOf(line), creditUsedOf(line)]),
-    subtractAmounts(invoice.outstanding, discount),
-  );
+/** The line's invoice as the term discount rule reads it: PPh 23 and Kredit dipakai pay it too. */
+function termDiscountOf(invoice: OpenInvoice, line: CustomerPaymentLineValues): TermDiscount {
+  return {
+    outstanding: invoice.outstanding,
+    term: expectedDeductions(invoice).discount,
+    paid:
+      parseAmount(line.cash) === null
+        ? null
+        : sumAmounts([amountOf(line.cash), withheldOf(line), creditUsedOf(line)]),
+  };
 }
 
-/**
- * The Diskon pelunasan a line is expected to hold: the invoice's term discount, or "0" while its
- * amounts do not pay the invoice off. A line with no Tunai typed yet is not judged.
- */
+/** The Diskon pelunasan a line is expected to hold on its amounts. */
 export function expectedDiscount(invoice: OpenInvoice, line: CustomerPaymentLineValues): string {
-  const { discount } = expectedDeductions(invoice);
-  return parseAmount(line.cash) !== null && paidAgainst(invoice, line, discount) < 0
-    ? '0'
-    : discount;
+  return expectedTermDiscount(termDiscountOf(invoice, line));
 }
 
 /**
- * What the form puts in a line's Diskon pelunasan once one of the amounts it turns on is left:
- * emptied when they fall short and it still holds the term discount, filled again when they meet it
- * exactly. Undefined leaves it, as it always does one the User typed. `cashReceived` is given for
- * a line whose Tunai follows the Tunai diterima, which is judged with the Tunai the discount would
- * give it.
+ * What the form puts in a line's Diskon pelunasan once one of the amounts it turns on is left.
+ * `cashReceived` is given for a line whose Tunai follows the Tunai diterima, which is judged with
+ * the Tunai the discount would give it.
  */
 export function discountOnLeaving(
   invoice: OpenInvoice,
@@ -419,24 +412,16 @@ export function discountOnLeaving(
   cashReceived?: string,
 ): string | undefined {
   const { discount } = expectedDeductions(invoice);
-  if (line.own_discount || !isPositive(discount)) {
-    return undefined;
-  }
-  const filled = formatAmount(discount, minorUnit);
   const cash =
     cashReceived === undefined
       ? line.cash
-      : followingCash(invoice.outstanding, { ...line, discount: filled }, cashReceived, minorUnit);
-  if (parseAmount(cash) === null) {
-    return undefined;
-  }
-  const paid = paidAgainst(invoice, { ...line, cash }, discount);
-  if (paid < 0) {
-    return line.discount !== '' && compareAmounts(discountOf(line), discount) === 0
-      ? ''
-      : undefined;
-  }
-  return paid === 0 && line.discount === '' ? filled : undefined;
+      : followingCash(
+          invoice.outstanding,
+          { ...line, discount: formatAmount(discount, minorUnit) },
+          cashReceived,
+          minorUnit,
+        );
+  return termDiscountOnLeaving(termDiscountOf(invoice, { ...line, cash }), line, minorUnit);
 }
 
 /** What an invoice leaves to be received as Tunai once its deductions settle their part. */
