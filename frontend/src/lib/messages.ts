@@ -737,13 +737,107 @@ export const messages = {
     choose: 'pilih',
     open: 'buka',
   },
+  help: {
+    title: 'Bantuan',
+    close: 'Tutup Bantuan',
+    here: 'Di halaman ini',
+    list: [
+      {
+        question: 'Dokumen yang dicari tidak kelihatan?',
+        answer:
+          'Periksa tab, rentang tanggal, dan Saring di atas daftar. Kotak cari mencari tanpa memakai rentang tanggal.',
+      },
+      {
+        question: 'Kolomnya bisa diatur?',
+        answer: 'Bisa. Tombol Atur kolom dan jarak baris di atas daftar memilih kolom yang tampil.',
+      },
+    ],
+    detail: [
+      {
+        question: 'Apa bedanya Draf, Diajukan, dan Diposting?',
+        answer:
+          'Draf masih bisa diubah. Diajukan menunggu diperiksa. Diposting sudah punya nomor resmi dan Entri Jurnal.',
+      },
+      {
+        question: 'Salah sesudah diposting?',
+        answer:
+          'Dokumen Diposting tidak bisa diubah. Buka Aksi lain, pilih Void, lalu buat dokumen baru.',
+      },
+      {
+        question: 'Draf tidak dipakai lagi?',
+        answer: 'Pilih Hapus di halaman Draf itu. Draf dan barisnya dihapus permanen.',
+      },
+    ],
+    review: [
+      {
+        question: 'Apa yang perlu diperiksa?',
+        answer:
+          'Cocokkan isinya, baca Perlu diperiksa, dan lihat Jurnal yang akan terbentuk sebelum Posting.',
+      },
+      {
+        question: 'Dokumennya salah?',
+        answer:
+          'Pilih Kembalikan ke Draf dan tulis alasannya. Sesudah diperbaiki, dokumennya diajukan lagi.',
+      },
+      {
+        question: 'Bisa dibatalkan sesudah Posting?',
+        answer: 'Hanya dengan Void. Dokumennya tidak bisa diubah atau kembali ke Draf.',
+      },
+    ],
+    form: [
+      {
+        question: 'Simpan draf atau Simpan & ajukan?',
+        answer:
+          'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form menyebut apa yang masih kurang.',
+      },
+      {
+        question: 'Salah sesudah diposting?',
+        answer: 'Buka dokumennya, pilih Aksi lain, lalu Void. Sesudah itu buat dokumen baru.',
+      },
+    ],
+    salesInvoiceForm: [
+      {
+        question: 'Simpan draf atau Simpan & ajukan?',
+        answer:
+          'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form menyebut apa yang masih kurang.',
+      },
+      {
+        question: 'Harga terakhir dari mana?',
+        answer:
+          'Dari Faktur Penjualan terbaru yang sudah Diposting untuk Pelanggan, barang/jasa, dan satuan yang sama. Harganya tidak pernah terisi sendiri.',
+      },
+      {
+        question: 'Salah sesudah diposting?',
+        answer: 'Buka fakturnya, pilih Aksi lain, lalu Void. Sesudah itu buat faktur baru.',
+      },
+    ],
+    report: [
+      {
+        question: 'Angkanya dari dokumen yang mana?',
+        answer: 'Dari dokumen yang sudah Diposting. Draf dan dokumen Diajukan belum dihitung.',
+      },
+      {
+        question: 'Bisa dibawa ke Excel?',
+        answer: 'Bisa, dengan tombol Ekspor Excel di atas laporan.',
+      },
+    ],
+    master: [
+      {
+        question: 'Data ini tidak dipakai lagi?',
+        answer: 'Tidak perlu dihapus. Buka datanya, hilangkan centang Aktif, lalu simpan.',
+      },
+      {
+        question: 'Data lama tidak kelihatan?',
+        answer: 'Pilih Nonaktif atau Semua di atas daftarnya.',
+      },
+    ],
+  },
   shortcuts: {
     listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },
-    title: 'Pintasan papan ketik',
     anywhere: 'Di mana saja',
     search: 'Cari dokumen, Pelanggan, Vendor, atau halaman',
-    list: 'Buka daftar pintasan ini',
-    close: 'Tutup menu, pencarian, atau dialog',
+    list: 'Buka atau tutup Bantuan ini',
+    close: 'Tutup menu, pencarian, dialog, atau Bantuan',
     form: {
       title: 'Di form dokumen',
       enter: 'Terima isian lalu ke isian berikutnya',

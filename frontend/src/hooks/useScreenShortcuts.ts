@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 
+import { type HelpEntry, PageHelpContext } from '../lib/pageHelp';
 import { ScreenShortcutsContext, type ShortcutList } from '../lib/shortcuts';
 
 /**
@@ -12,14 +13,28 @@ export function useScreenShortcuts(list: ShortcutList | undefined): void {
   useEffect(() => (list === undefined ? undefined : add(list)), [add, list]);
 }
 
-/** The lists the screens now shown have added, and how one adds its own. */
-export function useScreenShortcutLists() {
-  const [lists, setLists] = useState<readonly ShortcutList[]>([]);
-  const add = useCallback((list: ShortcutList) => {
-    setLists((shown) => [...shown, list]);
+/** Has Bantuan answer for the page on the screen. `entries` is the same from one render to the next. */
+export function usePageHelp(entries: readonly HelpEntry[]): void {
+  const add = useContext(PageHelpContext);
+  useEffect(() => add(entries), [add, entries]);
+}
+
+/** What the screens now shown have added, and how one adds its own. */
+function useAdded<Added>() {
+  const [added, setAdded] = useState<readonly Added[]>([]);
+  const add = useCallback((one: Added) => {
+    setAdded((shown) => [...shown, one]);
     return () => {
-      setLists((shown) => shown.filter((entry) => entry !== list));
+      setAdded((shown) => shown.filter((entry) => entry !== one));
     };
   }, []);
-  return [lists, add] as const;
+  return [added, add] as const;
+}
+
+export function useScreenShortcutLists() {
+  return useAdded<ShortcutList>();
+}
+
+export function usePageHelpLists() {
+  return useAdded<readonly HelpEntry[]>();
 }

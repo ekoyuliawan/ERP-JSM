@@ -175,14 +175,11 @@ describe('pencarian Ctrl K', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('menutup daftar pintasan yang ada di bawahnya saat halaman dibuka', async () => {
+  it('membiarkan Bantuan di samping halaman yang dibuka dari pencarian', async () => {
     const { user } = await openShell('/settings/company');
     await user.keyboard('?');
-    // The list takes the focus a moment after it opens, and would take it out of the search midword.
-    const list = await screen.findByRole('dialog', { name: messages.shortcuts.title });
-    await waitFor(() => {
-      expect(list).toContainElement(document.querySelector(':focus'));
-    });
+    expect(screen.getByRole('complementary', { name: messages.help.title })).toHaveFocus();
+
     await pressSearch(user);
     await waitFor(() => {
       expect(searchField()).toHaveFocus();
@@ -190,10 +187,9 @@ describe('pencarian Ctrl K', () => {
     await user.type(searchField(), 'pelanggan{Enter}');
 
     await waitFor(() => {
-      expect(
-        screen.queryByRole('region', { name: messages.shortcuts.anywhere }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
     });
+    expect(screen.getByRole('complementary', { name: messages.help.title })).toBeInTheDocument();
   });
 
   it('tidak merebut fokus kemudian bila pengguna memilih tetap di halaman', async () => {

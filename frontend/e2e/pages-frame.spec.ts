@@ -371,7 +371,7 @@ test.describe('kerangka halaman', () => {
 
   test('Page Down menggulir isi juga dari bilah atas, yang tetap berfokus', async ({ page }) => {
     await openLongForm(page);
-    const help = page.getByRole('button', { name: messages.shortcuts.title });
+    const help = page.getByRole('button', { name: messages.help.title });
     await help.focus();
     await page.keyboard.press('PageDown');
     await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
@@ -452,7 +452,11 @@ test.describe('kerangka halaman', () => {
 // animation never ends in the page tests.
 test.describe('pencarian dan daftar pintasan', () => {
   const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
-  const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
+  // Beside the page, or a drawer over one too narrow to have it beside.
+  const list = (page: Page) =>
+    page
+      .getByRole('complementary', { name: messages.help.title })
+      .or(page.getByRole('dialog', { name: messages.help.title }));
   const openList = (page: Page) =>
     openAt(
       page,
@@ -476,7 +480,11 @@ test.describe('pencarian dan daftar pintasan', () => {
 
       await page.keyboard.press('?');
       await expect(list(page)).toBeVisible();
-      expect(await violations()).toEqual([]);
+      const beside = await new AxeBuilder({ page })
+        .include(width < 1024 ? '[role="dialog"]' : 'aside')
+        .withTags(wcag)
+        .analyze();
+      expect(beside.violations).toEqual([]);
       expect(await clippedText(page)).toEqual([]);
     });
   }
@@ -589,12 +597,28 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect.poll(covered).toBe(true);
   });
 
+  for (const width of [1024, 1366]) {
+    test(`Bantuan tidak menutup tombol simpan pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const save = page.getByRole('button', { name: messages.documentForm.save });
+      await openAt(page, '/sales/invoices/new', save);
+
+      await page.getByRole('button', { name: messages.help.title }).click();
+      await expect(list(page)).toBeFocused();
+
+      const panel = await list(page).boundingBox();
+      const button = await save.boundingBox();
+      expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(panel?.x ?? 0);
+      expect(await pageOverflow(page)).toBe(0);
+    });
+  }
+
   test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
     await openList(page);
     const account = page.getByRole('button', { name: user.email });
 
     await account.click();
-    await page.getByRole('menuitem', { name: messages.shortcuts.title }).click();
+    await page.getByRole('menuitem', { name: messages.help.title }).click();
     await expect(list(page)).toBeVisible();
     await page.keyboard.press('Escape');
 
@@ -604,7 +628,7 @@ test.describe('pencarian dan daftar pintasan', () => {
 
   test('daftar pintasan dari tombol bantuan mengembalikan fokus ke tombolnya', async ({ page }) => {
     await openList(page);
-    const help = page.getByRole('button', { name: messages.shortcuts.title });
+    const help = page.getByRole('button', { name: messages.help.title });
 
     await help.click();
     await expect(list(page)).toBeVisible();

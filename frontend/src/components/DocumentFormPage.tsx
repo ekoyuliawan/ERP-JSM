@@ -28,7 +28,7 @@ import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSaveKeys } from '../hooks/useSaveKeys';
-import { useScreenShortcuts } from '../hooks/useScreenShortcuts';
+import { usePageHelp, useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -45,6 +45,7 @@ import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
 import { messages } from '../lib/messages';
+import type { HelpEntry } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
@@ -263,6 +264,8 @@ export interface DocumentFormDeclaration<
    * loaded, lead there instead of to the list.
    */
   openedFrom?: { to: Destination; backLabel: string };
+  /** What Bantuan answers on this form, where it has more to say than on any form. */
+  help?: readonly HelpEntry[];
   /**
    * The header fields that have to be filled in, in order on screen: the form opens with the focus
    * on the first that is empty, or on the first of them when each is filled in.
@@ -682,6 +685,7 @@ function DocumentForm<
     [hasGrid, isPicked, canSubmit],
   );
   useScreenShortcuts(shortcuts.list);
+  usePageHelp(declaration.help ?? messages.help.form);
 
   const messagesAbove = (
     <>

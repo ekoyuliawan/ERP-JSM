@@ -1,0 +1,79 @@
+.panel {
+  flex: none;
+  width: var(--ant-help-width);
+  overflow: auto;
+  padding: var(--ant-padding-sm) var(--ant-padding);
+  background: var(--ant-color-bg-container);
+  border-inline-start: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ant-margin-xs);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--ant-font-size-lg);
+}
+
+.section {
+  margin-top: var(--ant-margin-sm);
+  padding-top: var(--ant-padding-sm);
+  border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
+}
+
+.label {
+  margin: 0 0 var(--ant-margin-xs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight);
+}
+
+.list {
+  margin: 0;
+}
+
+.answer {
+  margin-bottom: var(--ant-margin-sm);
+}
+
+.question {
+  font-weight: var(--ant-font-weight-strong);
+}
+
+.text {
+  margin: 0;
+  color: var(--ant-color-text-secondary);
+}
+
+/* What it does at the left and its keys at the right, read in the order of the list. */
+.shortcut {
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ant-margin-sm);
+  padding: var(--ant-padding-xxs) 0;
+}
+
+.keys {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  max-width: 50%;
+  gap: var(--ant-margin-xxs);
+}
+
+.does {
+  margin: 0;
+}
+
+@media print {
+  .panel {
+    display: none;
+  }
+}

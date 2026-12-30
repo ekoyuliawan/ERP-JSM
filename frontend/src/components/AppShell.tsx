@@ -11,7 +11,7 @@ import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRememberOpened } from '../hooks/useRememberOpened';
-import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
+import { usePageHelpLists, useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useScrollKeys } from '../hooks/useScrollKeys';
 import { useSessionExpiry } from '../hooks/useSessionExpiry';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
@@ -19,6 +19,7 @@ import { useSignOut } from '../hooks/useSignOut';
 import { UnauthenticatedError } from '../lib/api/client';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
+import { PageHelpContext } from '../lib/pageHelp';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { contentId, narrowScreen } from '../lib/pageScroller';
 import { roleName } from '../lib/roleForm';
@@ -32,12 +33,12 @@ import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
 import { ForcedPasswordChange } from './ForcedPasswordChange';
 import { LoadFailed } from './LoadFailed';
+import { HelpDrawer, HelpPanel } from './HelpPanel';
 import { OpenPeriod } from './OpenPeriod';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
 import { PageTrail } from './PageTrail';
 import { SessionExpiredDialog } from './SessionExpiredDialog';
-import { ShortcutsDialog } from './ShortcutsDialog';
 
 export function AppShell() {
   // Someone else signing in over the screen starts it over: nothing typed by the other is theirs.
@@ -60,6 +61,7 @@ function Shell() {
   const [listing, setListing] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
+  const [pageHelp, addPageHelp] = usePageHelpLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
   const rolesId = useId();
@@ -78,7 +80,9 @@ function Shell() {
       setSearching(answering);
     },
     list: () => {
-      setListing(answering);
+      // Over a dialog it would open behind it, and take the focus out of it.
+      const inDialog = document.activeElement?.closest('[role="dialog"]') !== null;
+      setListing((open) => answering && !open && !inDialog);
     },
   });
 
@@ -126,8 +130,10 @@ function Shell() {
       keepFocusInPage();
       return;
     }
-    // Neither the list of shortcuts nor the drawer the search was opened over stays on the page.
-    setListing(false);
+    // Neither Bantuan over a narrow page nor the drawer the search was opened over stays on it.
+    if (narrow) {
+      setListing(false);
+    }
     setOpenedBySearch((count) => count + 1);
     const from = pathname;
     const chosenPath = router.buildLocation(chosen).pathname;
@@ -223,14 +229,14 @@ function Shell() {
                       type="text"
                       shape="circle"
                       icon={<QuestionIcon aria-hidden />}
-                      aria-label={messages.shortcuts.title}
-                      title={messages.shortcuts.title}
-                      aria-haspopup="dialog"
+                      aria-label={messages.help.title}
+                      title={messages.help.title}
+                      aria-expanded={listing}
                       aria-keyshortcuts="?"
                       onClick={(event) => {
-                        // As for the search: the dialog gives the focus back to what had it.
+                        // As for the search: Bantuan gives the focus back to what had it.
                         event.currentTarget.focus();
-                        setListing(true);
+                        setListing((open) => !open);
                       }}
                     />
                     <Dropdown
@@ -248,9 +254,9 @@ function Shell() {
                             ),
                             children: [
                               {
-                                key: 'shortcuts',
+                                key: 'help',
                                 icon: <QuestionIcon aria-hidden />,
-                                label: messages.shortcuts.title,
+                                label: messages.help.title,
                                 extra: '?',
                                 onClick: () => {
                                   // The item closes with its menu: the focus goes back to the button.
@@ -302,26 +308,39 @@ function Shell() {
                 </>
               )}
             </header>
-            {/* Focusable so a page can keep the focus here when what held it leaves it. */}
-            <Layout.Content
-              ref={content}
-              id={contentId}
-              data-scroll-restoration-id={contentId}
-              tabIndex={-1}
-              className={styles.content ?? ''}
-            >
-              <div className={styles.page}>
-                <ScreenShortcutsContext value={addScreenShortcuts}>
-                  {me.data === undefined ? (
-                    <Page title={name ?? messages.appName}>
-                      <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
-                    </Page>
-                  ) : (
-                    <Outlet />
-                  )}
-                </ScreenShortcutsContext>
-              </div>
-            </Layout.Content>
+            <div className={styles.stage}>
+              {/* Focusable so a page can keep the focus here when what held it leaves it. */}
+              <Layout.Content
+                ref={content}
+                id={contentId}
+                data-scroll-restoration-id={contentId}
+                tabIndex={-1}
+                className={styles.content ?? ''}
+              >
+                <div className={styles.page}>
+                  <PageHelpContext value={addPageHelp}>
+                    <ScreenShortcutsContext value={addScreenShortcuts}>
+                      {me.data === undefined ? (
+                        <Page title={name ?? messages.appName}>
+                          <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
+                        </Page>
+                      ) : (
+                        <Outlet />
+                      )}
+                    </ScreenShortcutsContext>
+                  </PageHelpContext>
+                </div>
+              </Layout.Content>
+              {listing && !narrow && (
+                <HelpPanel
+                  help={pageHelp.flat()}
+                  screenLists={screenShortcuts}
+                  onClose={() => {
+                    setListing(false);
+                  }}
+                />
+              )}
+            </div>
           </div>
         </div>
         {session.expired && me.data !== undefined && (
@@ -344,14 +363,16 @@ function Shell() {
             }}
             onClosed={handleSearchClosed}
           />
-          <ShortcutsDialog
-            open={listing}
-            screenLists={screenShortcuts}
-            onClose={() => {
-              setListing(false);
-            }}
-            onClosed={keepFocusInPage}
-          />
+          {narrow && (
+            <HelpDrawer
+              open={listing}
+              help={pageHelp.flat()}
+              screenLists={screenShortcuts}
+              onClose={() => {
+                setListing(false);
+              }}
+            />
+          )}
         </ConfigProvider>
       </Layout>
     </PageTitle>

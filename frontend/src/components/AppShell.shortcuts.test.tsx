@@ -1,6 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import idID from 'antd/locale/id_ID';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
@@ -58,7 +57,7 @@ describe('daftar pintasan', () => {
   it('juga dibuka dari tombol bantuan di bilah atas', async () => {
     const { user } = await openShell('/settings/company');
 
-    await user.click(screen.getByRole('button', { name: text.title }));
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
 
     expect(shortcutList()).toBeInTheDocument();
   });
@@ -68,11 +67,13 @@ describe('daftar pintasan', () => {
     const account = screen.getByRole('button', { name: admin.name });
 
     await user.click(account);
-    await user.click(await screen.findByRole('menuitem', { name: new RegExp(text.title) }));
+    await user.click(
+      await screen.findByRole('menuitem', { name: new RegExp(messages.help.title) }),
+    );
 
     expect(shortcutList()).toBeInTheDocument();
     // Escape stays with the menu, whose closing never ends in jsdom; the browser check presses it.
-    await user.click(screen.getByRole('button', { name: idID.global?.close ?? '' }));
+    await user.click(screen.getByRole('button', { name: messages.help.close }));
     await waitFor(() => {
       expect(account).toHaveFocus();
     });

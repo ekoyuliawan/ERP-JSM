@@ -85,6 +85,8 @@ const shape = {
   // Not AntD tokens: what stands in the bar. The search, and the name of the User before it is cut.
   searchWidth: 200,
   accountWidth: 160,
+  // Not an AntD token: Bantuan beside the page.
+  helpWidth: 340,
   // Not AntD tokens: how thick the double rule under a final total is, and how thick the bar of
   // what is paid is.
   totalRuleWidth: 4,

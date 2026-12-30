@@ -13,6 +13,7 @@ import { useSaveMasterRecord } from '../hooks/useMasterRecords';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useSaveKeys } from '../hooks/useSaveKeys';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Customer, Permission } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
@@ -213,6 +214,7 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
 }: MasterRecordFormProps<Record, Values, Create, Update>) {
   const { token } = theme.useToken();
   const { idPrefix, Identity, Billing, Actions, Figures } = page;
+  usePageHelp(messages.help.master);
   const navigate = useNavigate();
   const listSearch = useListSearch();
   const { create, update } = useSaveMasterRecord(page.entity, page.api);

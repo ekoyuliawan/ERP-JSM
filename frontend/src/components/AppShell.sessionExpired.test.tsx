@@ -37,7 +37,7 @@ async function saveAfterTheSessionEnded() {
   await screen.findByRole('button', { name: messages.documentForm.save });
   await user.type(reference(), 'REF-1');
   await user.click(save());
-  const dialog = within(await expired());
+  const dialog = inside(await expired());
   return {
     ...app,
     user,
@@ -54,7 +54,11 @@ async function saveAfterTheSessionEnded() {
   };
 }
 
-async function signIn(user: UserEvent, dialog: ReturnType<typeof within>) {
+function inside(dialog: HTMLElement) {
+  return within(dialog);
+}
+
+async function signIn(user: UserEvent, dialog: ReturnType<typeof inside>) {
   await user.type(dialog.getByLabelText(messages.auth.passwordLabel), 'rahasia-kantor');
   await user.click(dialog.getByRole('button', { name: text.submit }));
 }
@@ -69,7 +73,7 @@ describe('sesi yang habis di tengah form', () => {
     await waitFor(() => {
       expect(dialog.getByLabelText(messages.auth.passwordLabel)).toHaveFocus();
     });
-    const kept = JSON.stringify([{ ...localStorage }, { ...sessionStorage }]);
+    const kept = JSON.stringify([Object.entries(localStorage), Object.entries(sessionStorage)]);
     expect(kept).not.toContain('REF-1');
   });
 

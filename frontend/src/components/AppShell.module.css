@@ -75,7 +75,7 @@
 .userRoles {
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
-  font-weight: normal;
+  font-weight: var(--ant-font-weight);
 }
 
 /* A name or email with no space turns to the next line instead of widening the menu. */
@@ -104,10 +104,19 @@
   transform: none;
 }
 
+/* The page, and Bantuan beside it when open. */
+.stage {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
 /* Positioned, so what is hidden in the page for screen readers does not lengthen the window. */
 .content {
   position: relative;
   display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   outline: none;
 }
@@ -161,8 +170,12 @@
     min-height: 0;
   }
 
+  .stage,
   .content {
     min-height: 0;
+  }
+
+  .content {
     overflow: auto;
   }
 

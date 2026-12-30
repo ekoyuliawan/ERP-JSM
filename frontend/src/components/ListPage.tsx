@@ -6,6 +6,7 @@ import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import { Alert, Button, Space, Typography } from 'antd';
 import { type ReactNode, useId, useMemo } from 'react';
 
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useListCellPadding, useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
@@ -145,6 +146,7 @@ export function ListPage<Row extends { id: string }>({
   selection,
 }: ListPageProps<Row>) {
   const filterButtonId = useId();
+  usePageHelp(messages.help.list);
   const searchId = useId();
   const widths = useListWidths();
   const cellPadding = useListCellPadding();

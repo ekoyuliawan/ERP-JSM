@@ -580,6 +580,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
     Total: InvoiceTotal,
   },
   Totals: InvoiceTotals,
+  help: messages.help.salesInvoiceForm,
 };
 
 /** The form of a Faktur Penjualan copied from another. */
