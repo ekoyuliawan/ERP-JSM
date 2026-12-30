@@ -1,5 +1,5 @@
 import type { VATCollector } from './api/client';
-import { compareAmounts } from './money';
+import { compareAmounts, formatAmount, isPositive } from './money';
 
 /**
  * Above which a VAT Collector pays the PPN of a bill itself; at it or below, JSM collects it as
@@ -28,4 +28,68 @@ export function isOverCollectorLimit(
 /** The transaction code of the Faktur Pajak of an invoice whose PPN `collector` pays itself. */
 export function fakturPajakCode(collector: VATCollector): '02' | '03' | undefined {
   return collector === 'GOVERNMENT' ? '02' : collector === 'OTHER' ? '03' : undefined;
+}
+
+/**
+ * What the Uang Muka deducted decide about PPN dipungut Pelanggan, being one transaction with the
+ * invoice (spec #547): the choice of those that bear PPN when they agree. A deposit without PPN
+ * holds null.
+ */
+export function depositsCollected(
+  deposits: readonly { ppn_collected: boolean | null }[],
+): boolean | undefined {
+  const [first, ...others] = deposits.flatMap(({ ppn_collected }) =>
+    ppn_collected === null ? [] : [ppn_collected],
+  );
+  return others.every((other) => other === first) ? first : undefined;
+}
+
+/**
+ * What PPN dipungut Pelanggan is filled with until the User chooses: what `decided` it, else the
+ * limit of `collector`.
+ */
+export function filledVatCollected(
+  collector: VATCollector,
+  figures: { subtotal: string; total: string; totalPpn: string },
+  decided?: boolean,
+): boolean {
+  return isPositive(figures.totalPpn) && (decided ?? isOverCollectorLimit(collector, figures));
+}
+
+/** PPN dipungut Pelanggan as a form previews it, `choice` being null while the User has not chosen. */
+export function previewCollected(
+  collector: VATCollector,
+  figures: { subtotal: string; total: string; totalPpn: string },
+  choice: boolean | null,
+  decided?: boolean,
+) {
+  const hasPpn = isPositive(figures.totalPpn);
+  const filled = filledVatCollected(collector, figures, decided);
+  return { collector, hasPpn, filled, collected: hasPpn && (choice ?? filled), decided };
+}
+
+export type CollectedPreview = ReturnType<typeof previewCollected>;
+
+/**
+ * What a form says of PPN dipungut Pelanggan before Ajukan: yes for a Pelanggan who collects none is
+ * refused, and a choice other than the limit's is only pointed out. A choice the deducted Uang Muka
+ * decide is held to them instead.
+ */
+export function collectedStanding(
+  { collector, collected, filled, decided }: CollectedPreview,
+  text: {
+    collectedNotCollector: string;
+    governmentLimit: (amount: string) => string;
+    otherCollectorLimit: (amount: string) => string;
+  },
+): { blocks: boolean; notes: string[] } {
+  const blocks = collected && collector === 'NONE';
+  const notes = blocks ? [text.collectedNotCollector] : [];
+  if (collector !== 'NONE' && collected !== filled && decided === undefined) {
+    const limit = formatAmount(vatCollectorLimits[collector].amount, 0);
+    notes.push(
+      (collector === 'GOVERNMENT' ? text.governmentLimit : text.otherCollectorLimit)(limit),
+    );
+  }
+  return { blocks, notes };
 }

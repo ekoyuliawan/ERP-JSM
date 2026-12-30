@@ -167,3 +167,59 @@ describe('Sisa uang muka di Detail Uang Muka Pelanggan', () => {
     expect(screen.getByRole('heading', { name: text.usesTitle })).toBeInTheDocument();
   });
 });
+
+describe('Uang Muka Pelanggan yang PPN-nya dipungut Pelanggan', () => {
+  const collected = {
+    vat_collector: 'OTHER',
+    ppn_collected_by_customer: true,
+    ppn_collected: '1320000',
+    net_total: '12000000',
+  } as const;
+
+  it('menampilkan Total, PPN dipungut, Tagihan bersih, kode Faktur Pajak, dan menagih Tagihan bersih', async () => {
+    open(
+      customerDeposit.posted({
+        ...collected,
+        settlement: { ...unpaid, outstanding: '12000000' },
+      }),
+    );
+    await screen.findByLabelText(text.ppnCollectedLabel);
+
+    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('13.320.000,00');
+    expect(screen.getByLabelText(text.ppnCollectedLabel)).toHaveTextContent('1.320.000,00');
+    expect(screen.getAllByLabelText(text.netTotalLabel).at(-1)).toHaveTextContent('12.000.000,00');
+    expect(figure(text.netTotalLabel)).toHaveTextContent('12.000.000,00');
+    expect(screen.getByText(text.fakturCodeLabel).parentElement).toHaveTextContent('03');
+  });
+
+  it('menghitung bagian terbayar dari Tagihan bersih', async () => {
+    open(
+      customerDeposit.posted({
+        ...collected,
+        settlement: {
+          ...received,
+          payments: [
+            {
+              customer_payment_id: '0190f1d2-0000-7000-8000-00000000b102',
+              number: 'BKM/2026/03/0002',
+              document_date: '2026-03-20',
+              settled: '12000000',
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(
+      await screen.findByText(messages.salesInvoices.paidShare('100', '12.000.000,00')),
+    ).toBeInTheDocument();
+  });
+
+  it('tidak menampilkan apa pun tentang pemungut bila PPN-nya tidak dipungut Pelanggan', async () => {
+    open(customerDeposit.posted());
+    await screen.findByRole('heading', { level: 1 });
+
+    expect(screen.queryByText(text.ppnCollectedLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.netTotalLabel)).not.toBeInTheDocument();
+  });
+});

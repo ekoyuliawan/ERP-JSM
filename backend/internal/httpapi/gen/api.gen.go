@@ -3275,7 +3275,10 @@ type CustomerDeposit struct {
 	ExchangeRate Decimal6           `json:"exchange_rate"`
 	Id           openapi_types.UUID `json:"id"`
 	InvoiceDate  openapi_types.Date `json:"invoice_date"`
-	Notes        *string            `json:"notes,omitempty"`
+
+	// NetTotal Tagihan bersih; Total dikurangi PPN yang dipungut Pelanggan
+	NetTotal Decimal4 `json:"net_total"`
+	Notes    *string  `json:"notes,omitempty"`
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
@@ -3285,6 +3288,12 @@ type CustomerDeposit struct {
 
 	// PpnAmount Tidak ada pada Draf yang belum lengkap
 	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
+
+	// PpnCollected PPN yang dipungut Pelanggan; 0 bila PPN dipungut JSM
+	PpnCollected Decimal4 `json:"ppn_collected"`
+
+	// PpnCollectedByCustomer PPN dipungut dan disetor sendiri oleh Pelanggan
+	PpnCollectedByCustomer bool `json:"ppn_collected_by_customer"`
 
 	// Provisional Total sementara; Draf belum lengkap dan belum bisa diajukan
 	Provisional bool `json:"provisional"`
@@ -3303,8 +3312,11 @@ type CustomerDeposit struct {
 	Total Decimal4 `json:"total"`
 
 	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
-	Trail   DocumentTrail `json:"trail"`
-	Version int           `json:"version"`
+	Trail DocumentTrail `json:"trail"`
+
+	// VatCollector Jenis pemungut Pelanggan; dibekukan saat diajukan, sebelumnya menurut Pelanggan sekarang
+	VatCollector VATCollector `json:"vat_collector"`
+	Version      int          `json:"version"`
 }
 
 // CustomerDepositBalance Sisa uang muka dan Faktur Penjualan POSTED yang memotongnya
@@ -3339,6 +3351,9 @@ type CustomerDepositDeduction struct {
 	//
 	// Example: 1250000.5000
 	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// PpnCollectedByCustomer PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama
+	PpnCollectedByCustomer bool `json:"ppn_collected_by_customer"`
 }
 
 // CustomerDepositDeductionInput defines model for CustomerDepositDeductionInput.
@@ -3377,6 +3392,9 @@ type CustomerDepositInput struct {
 	// InvoiceDate Tanggal uang muka ditagih
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
 	Notes       *string            `json:"notes,omitempty"`
+
+	// PpnCollectedByCustomer PPN dipungut Pelanggan, sama dengan pada Faktur Penjualan. Disimpan false pada uang muka tanpa PPN. Pilihan true untuk Pelanggan yang bukan pemungut ditolak saat Ajukan.
+	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
 
 	// TaxCodeId Kosong untuk uang muka tanpa PPN
 	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
@@ -4529,6 +4547,9 @@ type OpenCustomerDeposit struct {
 	//
 	// Example: 1250000.5000
 	PpnAmount Decimal4 `json:"ppn_amount"`
+
+	// PpnCollectedByCustomer PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama
+	PpnCollectedByCustomer bool `json:"ppn_collected_by_customer"`
 
 	// Remaining Sisa uang muka, sebelum PPN
 	Remaining Decimal4 `json:"remaining"`
@@ -6097,6 +6118,9 @@ type UpdateCustomerDepositRequest struct {
 	// InvoiceDate Tanggal uang muka ditagih
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
 	Notes       *string            `json:"notes,omitempty"`
+
+	// PpnCollectedByCustomer PPN dipungut Pelanggan, sama dengan pada Faktur Penjualan. Disimpan false pada uang muka tanpa PPN. Pilihan true untuk Pelanggan yang bukan pemungut ditolak saat Ajukan.
+	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
 
 	// TaxCodeId Kosong untuk uang muka tanpa PPN
 	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`

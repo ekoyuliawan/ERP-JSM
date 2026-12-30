@@ -236,21 +236,6 @@ func TestSubmitRefusesTheFlagForACustomerThatDoesNotCollectPPN(t *testing.T) {
 	}
 }
 
-func TestAVATCollectorsInvoiceCannotDeductADeposit(t *testing.T) {
-	w := newWorld(t)
-	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-	markCollector(t, w, "OTHER")
-	deposit, _ := w.paidDeposit(t, bank, "2026-03-01", "20000000")
-	body := w.deductingBody("2026-03-10", "100000000", fromDeposit(deposit, "20000000"))
-	body["ppn_collected_by_customer"] = true
-
-	res := w.refusedDeduction(t, body)
-
-	if got := violation(t, res, "deposits.0.customer_deposit_id"); !strings.Contains(got, valueOf(deposit.Number)) {
-		t.Errorf("violation = %q, want one naming %s; body %s", got, valueOf(deposit.Number), res.body)
-	}
-}
-
 func TestACreditNoteOverAVATCollectorsInvoiceIsRefused(t *testing.T) {
 	w := newWorld(t)
 	markCollector(t, w, "OTHER")

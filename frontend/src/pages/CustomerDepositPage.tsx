@@ -26,6 +26,7 @@ import { messages } from '../lib/messages';
 import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { paymentTermName } from '../lib/paymentTermName';
 import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
+import { fakturPajakCode } from '../lib/vatCollector';
 
 const text = messages.customerDeposits;
 const shared = messages.documentForm;
@@ -90,7 +91,7 @@ function DepositSettlement({ deposit }: { deposit: CustomerDeposit }) {
   return (
     <SettlementPayments
       settlement={deposit.settlement}
-      total={deposit.total}
+      total={deposit.net_total}
       minorUnit={minorUnit}
       noPayments={text.noPayments}
       foot={estimate}
@@ -201,7 +202,14 @@ function depositFacts(deposit: CustomerDeposit): DocumentFacts {
     deposit.customer_reference === undefined
       ? undefined
       : { label: text.customerReferenceLabel, value: deposit.customer_reference },
-    { ...amountFigure(totalLabel(deposit), deposit.total, deposit), lead: true },
+    {
+      ...amountFigure(
+        deposit.ppn_collected_by_customer ? text.netTotalLabel : totalLabel(deposit),
+        deposit.net_total,
+        deposit,
+      ),
+      lead: true,
+    },
     spent
       ? money(text.depositRemainingLabel, balance.remaining)
       : settlement === undefined
@@ -225,6 +233,10 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
         deposit.settlement === undefined || deposit.payment_term === undefined
           ? undefined
           : paymentTermName(deposit.payment_term, text),
+    },
+    {
+      label: text.fakturCodeLabel,
+      value: deposit.ppn_collected_by_customer ? fakturPajakCode(deposit.vat_collector) : undefined,
     },
     ...closingFacts(text, customerDeposits.label, deposit),
   ];
@@ -276,6 +288,20 @@ function DepositSheet({ deposit }: { deposit: CustomerDeposit }) {
               amount: deposit.total,
               final: true,
             },
+            ...(deposit.ppn_collected_by_customer
+              ? [
+                  {
+                    id: 'customer-deposit-ppn-collected',
+                    label: text.ppnCollectedLabel,
+                    amount: deposit.ppn_collected,
+                  },
+                  {
+                    id: 'customer-deposit-net-total',
+                    label: text.netTotalLabel,
+                    amount: deposit.net_total,
+                  },
+                ]
+              : []),
           ]}
         />
       </SheetFoot>

@@ -24,7 +24,7 @@ import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
 import { monthYear, moveMonth } from './months';
 import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
-import { isOverCollectorLimit } from './vatCollector';
+import { depositsCollected, filledVatCollected } from './vatCollector';
 
 const text = messages.salesInvoices;
 
@@ -33,6 +33,14 @@ export const estimatedPph23Caption = {
   id: 'sales-invoice-estimated-pph23',
   label: text.estimatedPph23Label,
 };
+
+/** What a Uang Muka holds of who pays its PPN; null on one without PPN. */
+export function depositCollected(deposit: {
+  ppn_amount: string;
+  ppn_collected_by_customer: boolean;
+}): boolean | null {
+  return isPositive(deposit.ppn_amount) ? deposit.ppn_collected_by_customer : null;
+}
 
 /** A line as the form holds it: numbers as typed (id-ID), an unchosen id as "". */
 export interface SalesInvoiceLineValues extends PricedLineValues {
@@ -43,6 +51,8 @@ export interface SalesInvoiceLineValues extends PricedLineValues {
 export interface SalesInvoiceDepositValues {
   customer_deposit_id: string;
   amount: string;
+  /** Whether the Pelanggan collects the deposit's PPN; null on a deposit without PPN. */
+  ppn_collected: boolean | null;
 }
 
 export interface SalesInvoiceValues {
@@ -73,7 +83,11 @@ export function salesInvoiceSchema(currency: Currency) {
       }),
     ),
     deposits: z.array(
-      z.object({ customer_deposit_id: z.string(), amount: positiveAmount(currency, text) }),
+      z.object({
+        customer_deposit_id: z.string(),
+        amount: positiveAmount(currency, text),
+        ppn_collected: z.boolean().nullable(),
+      }),
     ),
     ppn_collected_by_customer: z.boolean().nullable(),
   }) satisfies z.ZodType<SalesInvoiceValues>;
@@ -158,20 +172,18 @@ export function invoiceVatCollector(
   );
 }
 
-/** What PPN dipungut Pelanggan is filled with until the User chooses. */
-export function filledVatCollected(
-  collector: VATCollector,
-  figures: { subtotal: string; total: string; totalPpn: string },
-): boolean {
-  return isPositive(figures.totalPpn) && isOverCollectorLimit(collector, figures);
-}
-
 export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
+  const deposits = invoice.deposits.map((deposit) => ({
+    customer_deposit_id: deposit.customer_deposit_id,
+    amount: formatAmount(deposit.amount, invoice.currency.minor_unit),
+    ppn_collected: depositCollected(deposit),
+  }));
   // A Draf whose stored choice differs from the fill-in was chosen by the User.
-  const filled = filledVatCollected(invoice.vat_collector, {
-    ...invoice,
-    totalPpn: invoice.total_ppn,
-  });
+  const filled = filledVatCollected(
+    invoice.vat_collector,
+    { ...invoice, totalPpn: invoice.total_ppn },
+    depositsCollected(deposits),
+  );
   return {
     customer_id: invoice.customer.id,
     invoice_date: invoice.invoice_date,
@@ -188,10 +200,7 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
       tax_code_id: line.tax_code?.id ?? '',
       cost_center_id: line.cost_center?.id ?? '',
     })),
-    deposits: invoice.deposits.map((deposit) => ({
-      customer_deposit_id: deposit.customer_deposit_id,
-      amount: formatAmount(deposit.amount, invoice.currency.minor_unit),
-    })),
+    deposits,
     ppn_collected_by_customer:
       invoice.ppn_collected_by_customer === filled ? null : invoice.ppn_collected_by_customer,
   };
@@ -212,6 +221,7 @@ export function salesInvoiceInput(
       filledVatCollected(
         invoiceVatCollector(values.customer_id, customer, saved),
         draftFigures(values.lines, options),
+        depositsCollected(values.deposits),
       ),
     // The schema holds both of what the due date is worked out from, so it is always known here.
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,

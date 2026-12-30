@@ -30,7 +30,11 @@ func (s *Server) CreateCustomerDeposit(ctx context.Context, request gen.CreateCu
 	if request.Body == nil {
 		return nil, errMissingBody
 	}
-	created, err := s.sales.CustomerDeposits().Create(ctx, user.ID, customerDepositDraftOf(*request.Body))
+	draft, err := customerDepositDraftOf(*request.Body)
+	if err != nil {
+		return nil, err
+	}
+	created, err := s.sales.CustomerDeposits().Create(ctx, user.ID, draft)
 	if err != nil {
 		return nil, err
 	}
@@ -54,10 +58,14 @@ func (s *Server) UpdateCustomerDeposit(ctx context.Context, request gen.UpdateCu
 		return nil, errMissingBody
 	}
 	body := request.Body
-	draft := customerDepositDraftOf(gen.CustomerDepositInput{
+	draft, err := customerDepositDraftOf(gen.CustomerDepositInput{
 		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate, CustomerReference: body.CustomerReference,
 		Notes: body.Notes, Description: body.Description, Amount: body.Amount, TaxCodeId: body.TaxCodeId,
+		PpnCollectedByCustomer: body.PpnCollectedByCustomer,
 	})
+	if err != nil {
+		return nil, err
+	}
 	updated, err := s.sales.CustomerDeposits().Update(ctx, user.ID, request.CustomerDepositId, draft, body.Version)
 	if err != nil {
 		return nil, err
@@ -139,7 +147,11 @@ func (s *Server) GetCustomerDepositFilterOptions(ctx context.Context, _ gen.GetC
 }
 
 // customerDepositDraftOf is the one line a Uang Muka Pelanggan is kept as.
-func customerDepositDraftOf(body gen.CustomerDepositInput) sales.SalesInvoiceDraft {
+func customerDepositDraftOf(body gen.CustomerDepositInput) (sales.SalesInvoiceDraft, error) {
+	collected, err := ppnCollectedByCustomer(body.PpnCollectedByCustomer)
+	if err != nil {
+		return sales.SalesInvoiceDraft{}, err
+	}
 	return sales.SalesInvoiceDraft{
 		CustomerID:        body.CustomerId,
 		InvoiceDate:       body.InvoiceDate.Time,
@@ -147,7 +159,9 @@ func customerDepositDraftOf(body gen.CustomerDepositInput) sales.SalesInvoiceDra
 		CustomerReference: valueOr(body.CustomerReference),
 		Notes:             valueOr(body.Notes),
 		Lines:             []sales.SalesInvoiceLineInput{customerDepositLine(body)},
-	}
+
+		PPNCollectedByCustomer: collected,
+	}, nil
 }
 
 // customerDepositLine is the one Nominal of body as a line: a quantity of 1 at that price, or neither
@@ -189,7 +203,12 @@ func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
 		PpnAmount:   optionalDecimal(line.PPNAmount),
 		Provisional: i.Provisional,
 
-		Total:          i.Total,
+		Total:                  i.Total,
+		NetTotal:               i.NetTotal,
+		VatCollector:           gen.VATCollector(i.VATCollector),
+		PpnCollectedByCustomer: i.PPNCollectedByCustomer,
+		PpnCollected:           i.PPNCollected,
+
 		EstimatedPph23: i.EstimatedPPh23,
 		Version:        int(i.Version),
 		BilledCustomer: toBilledCustomer(i.BilledCustomer),

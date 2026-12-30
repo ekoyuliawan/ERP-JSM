@@ -6201,6 +6201,8 @@ export interface components {
       due_date: string;
       customer_reference?: string;
       notes?: string;
+      /** @description PPN dipungut Pelanggan, sama dengan pada Faktur Penjualan. Disimpan false pada uang muka tanpa PPN. Pilihan true untuk Pelanggan yang bukan pemungut ditolak saat Ajukan. */
+      ppn_collected_by_customer: boolean;
       /** @description Keterangan; boleh kosong pada Draf, wajib untuk diajukan */
       description?: string;
       /** @description Nominal uang muka sebelum PPN; boleh kosong pada Draf, lebih dari 0 untuk diajukan */
@@ -6244,6 +6246,14 @@ export interface components {
       provisional: boolean;
       /** @description Nominal + PPN; 0 pada Draf yang belum lengkap */
       total: components['schemas']['Decimal4'];
+      /** @description Tagihan bersih; Total dikurangi PPN yang dipungut Pelanggan */
+      net_total: components['schemas']['Decimal4'];
+      /** @description Jenis pemungut Pelanggan; dibekukan saat diajukan, sebelumnya menurut Pelanggan sekarang */
+      vat_collector: components['schemas']['VATCollector'];
+      /** @description PPN dipungut dan disetor sendiri oleh Pelanggan */
+      ppn_collected_by_customer: boolean;
+      /** @description PPN yang dipungut Pelanggan; 0 bila PPN dipungut JSM */
+      ppn_collected: components['schemas']['Decimal4'];
       /** @description Perkiraan PPh 23 yang dipotong Pelanggan; tidak ada bila bukan Pemotong PPh 23 */
       estimated_pph23?: components['schemas']['Decimal4'];
       billed_customer?: components['schemas']['BilledCustomer'];
@@ -6318,6 +6328,8 @@ export interface components {
       amount: components['schemas']['Decimal4'];
       ppn_amount: components['schemas']['Decimal4'];
       pph23_amount: components['schemas']['Decimal4'];
+      /** @description PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama */
+      ppn_collected_by_customer: boolean;
     };
     /** @description Uang Muka Pelanggan POSTED yang masih bersisa */
     OpenCustomerDeposit: {
@@ -6342,6 +6354,8 @@ export interface components {
        * @description Tanggal uang muka menjadi lunas; kosong bila belum lunas
        */
       paid_on?: string;
+      /** @description PPN uang muka itu dipungut Pelanggan; faktur yang memotongnya harus sama */
+      ppn_collected_by_customer: boolean;
     };
     LastPricePage: {
       items: components['schemas']['LastPrice'][];

@@ -40,6 +40,7 @@ type customerDeposit struct {
 func (w world) customerDepositBody(date, amount string, tax *taxCode) map[string]any {
 	body := map[string]any{
 		"customer_id": w.sinar.ID, "invoice_date": date, "due_date": "2026-12-31", "description": "Uang muka jasa", "amount": amount,
+		"ppn_collected_by_customer": false,
 	}
 	if tax != nil {
 		body["tax_code_id"] = tax.ID
