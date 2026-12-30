@@ -216,12 +216,12 @@ describe('Laporan PPN', () => {
           .map((cell) => cell.textContent),
       );
     expect(rows).toContainEqual([
-      `${text.output} — 1201 Piutang Usaha`,
+      `${text.output}: 1201 — Piutang Usaha`,
       '1.980.000,00',
       '1.980.000,00',
       '0,00',
     ]);
-    expect(rows).toContainEqual([`${text.input} — ${text.ledgerUnmapped}`, '', '660.000,00', '']);
+    expect(rows).toContainEqual([`${text.input}: ${text.ledgerUnmapped}`, '', '660.000,00', '']);
   });
 
   it('menaut ke dokumen hanya bagi User yang boleh membacanya', async () => {
