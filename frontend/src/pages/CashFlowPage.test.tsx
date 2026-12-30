@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CashFlow, CashFlowRow, Me } from '../lib/api/client';
@@ -237,6 +238,21 @@ describe('Laporan Arus Kas', () => {
       expect(saved).toEqual(['Laporan-Arus-Kas_2026-01-01_2026-03-31.xlsx']);
     });
     expect(exports).toEqual([{ date_from: '2026-01-01', date_to: '2026-03-31', compare: 'true' }]);
+  });
+
+  it('mengatakan ekspor yang gagal dalam kotak pesan yang dibacakan', async () => {
+    server.use(
+      http.get('/api/v1/reports/cash-flow/export', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    );
+    const { user } = await openCashFlowAs(financialReportReader, q1);
+
+    await user.click(screen.getByRole('button', { name: text.exportExcel }));
+
+    expect(
+      (await screen.findByText(messages.reports.exportFailed)).closest('[role="alert"]'),
+    ).not.toBeNull();
   });
 });
 
