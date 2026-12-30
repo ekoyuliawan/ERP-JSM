@@ -4,22 +4,22 @@
 
 ## Start the application (cloud)
 
-The production image does not build in a cloud container (`go mod download` fails inside it), so build outside it, after `scripts/cloud-setup.sh`:
+After `scripts/cloud-setup.sh`, two commands give the application on a new database with made-up data, and a browser already signed in:
 
 ```bash
-export COMPOSE_PROJECT_NAME=erp-uji TZ=Asia/Jakarta ERP_APP_ORIGIN=http://localhost:8080 \
-  ERP_DATABASE_URL='postgres://erp:erp@localhost:5432/erp?sslmode=disable'
-docker compose up -d --wait db
-(cd frontend && npm run build)
-cp -r frontend/dist/. backend/internal/platform/web/dist/
-(cd backend && go build -o /tmp/erp-api ./cmd/api)
-/tmp/erp-api migrate up
-echo uji-password-yang-panjang | /tmp/erp-api provision --legal-name "PT Uji Siklus" \
-  --npwp 0123456789012345 --base-currency IDR --admin-email admin@uji.test
-(setsid nohup /tmp/erp-api serve >/tmp/erp-api.log 2>&1 </dev/null &)
+scripts/walk-app.sh                   # database, build, server, `npm run walk:seed`
+(cd frontend && npm run walk)         # stays open: run it in the background
 ```
 
-A new database holds no Bagan Akun, no Pemetaan Akun and no master records: enter them first, through their pages. Drive the browser with one Playwright process that stays open between steps, kept in `.scratch/`. #555 makes that driver part of the repo.
+`npm run walk` takes the body of an async function and runs it in that browser; `h`, `m` (`messages`), `expect` and `store` are in scope, and `return` gives the answer. Its header and `h` in `frontend/e2e/walk/drive.ts` say what each helper does; extend them there instead of writing a throwaway driver.
+
+```bash
+curl -s --noproxy 127.0.0.1 --data-binary @- http://127.0.0.1:9333/ <<'JS'
+await h.as('pengaju'); await h.visit(m.nav.sales, m.nav.salesInvoices); return h.text();
+JS
+```
+
+`h.as('admin' | 'pengaju' | 'pemeriksa')` switches User; `frontend/e2e/walk/sample-invoice.walk` is one Faktur Penjualan made by the one and posted by the other. `scripts/walk-app.sh empty` leaves out the seed, for a walk that starts from another chart of accounts; `npm run walk:seed` then keeps that chart and adds the rest (`ERP_WALK_REVENUE=<kode>` names its revenue Akun). `scripts/walk-app.sh stop` stops the server and the browser and deletes that database.
 
 ## Walk
 
@@ -32,4 +32,4 @@ Use fictional data, and type into the forms as staff would.
 5. **Figures**: the reports agree with each other and with the documents, on screen and in Excel.
 6. **Gaps**: name what a Finance clerk would still do outside the application. The seven features of #488 were missing until someone walked the cycle, and the user had asked for some of them before.
 
-**Done when** each point was walked or is reported as not tried, each defect is an issue labelled `needs-triage`, and the gaps are in the report to the user. Stop the server and the database afterwards.
+**Done when** each point was walked or is reported as not tried, each defect is an issue labelled `needs-triage`, and the gaps are in the report to the user. Run `scripts/walk-app.sh stop` afterwards.
