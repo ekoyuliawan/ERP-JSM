@@ -1,5 +1,5 @@
 /// <reference lib="dom" />
-// The three tasks of #289, done with the keyboard alone while everything the screen reader says is
+// The three tasks of #289 and what was added to be heard since, done with the keyboard alone while everything the screen reader says is
 // written down. After a page is opened nothing here clicks or fills through a locator: a locator
 // only tells where the focus has arrived and whether the task is done.
 import { type Locator, type Page, type Route, expect } from '@playwright/test';
@@ -316,4 +316,37 @@ const postInvoice: Task = {
   },
 };
 
-export const tasks = [findInvoice, createInvoice, postInvoice];
+/** What #539 added to be heard: the Role beside the name, Bantuan, and signing in again. */
+const helpAndSignIn: Task = {
+  name: 'Membuka Bantuan, lalu masuk lagi sesudah sesi habis',
+  path: `/sales/invoices/${submitted.id}`,
+  ready: (page) => page.getByRole('button', { name: cycle.post, exact: true }),
+  run: async (page, listener) => {
+    await page.route(
+      (url) => url.pathname.endsWith(`/sales-invoices/${submitted.id}/post`),
+      (route) => route.fulfill({ status: 401, json: { message: 'sesi habis' } }),
+    );
+    await listener.reportFocus();
+
+    const account = page.getByRole('button', { name: new RegExp(`^${me.name},`) });
+    listener.heard(await listener.tabTo(account), me.name);
+
+    const opened = await listener.press('Shift+/');
+    const help = page.getByRole('complementary', { name: messages.help.title });
+    await expect(help).toBeFocused();
+    listener.heard(opened, messages.help.title);
+    await listener.press('Escape');
+    await expect(help).toHaveCount(0);
+    await listener.reportFocus();
+
+    await listener.tabTo(page.getByRole('button', { name: cycle.post, exact: true }));
+    await listener.press('Enter');
+    await listener.tabTo(page.getByRole('button', { name: cycle.confirmPost }));
+    const asked = await listener.press('Enter');
+    await expect(page.getByText(messages.sessionExpired.title)).toBeVisible();
+    listener.heard(asked, messages.sessionExpired.title);
+    await listener.reportFocus();
+  },
+};
+
+export const tasks = [findInvoice, createInvoice, postInvoice, helpAndSignIn];
