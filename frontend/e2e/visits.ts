@@ -754,9 +754,6 @@ function collectedVisits(): Visit[] {
   const depositId = '0190f1d2-0000-7000-8000-00000000a917';
   const invoiceId = '0190f1d2-0000-7000-8000-00000000f017';
   const [offered] = formOptions.customers;
-  if (offered === undefined) {
-    throw new Error('the form options offer no customer');
-  }
   const customers = [{ ...offered, vat_collector: 'OTHER' as const }];
   const deposit: Schemas['CustomerDeposit'] = {
     ...customerDeposit,
