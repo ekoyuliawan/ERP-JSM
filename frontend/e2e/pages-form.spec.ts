@@ -450,6 +450,9 @@ test.describe('form dokumen', () => {
     });
   }
 
+  /** The forms with no folded Catatan: every other one has to have it, or the check says nothing. */
+  const withoutCatatan =
+    /manual-journals|invoice-handovers|sales\/customers\/|purchasing\/vendors\/|settings\/roles/;
   // Enter from the isian before it lands on Catatan, which opens its panel: the next click is for
   // what stands below it, the first line above all (#620).
   for (const visit of visits.filter((each) => /\/(new|edit)$/.test(each.route))) {
@@ -463,9 +466,13 @@ test.describe('form dokumen', () => {
         await page.setViewportSize({ width, height });
         // An ordinary day, with a Catatan of one line at most: a longer one grows down as it must.
         await openAt(page, visit.path, page.locator('form').first(), visit.instead);
-        // The one folded behind its button, which a form of a master does not have.
+        // The one folded behind its button.
         const notes = page.locator('form button[aria-expanded] + div textarea');
-        if ((await notes.count()) === 0) return;
+        if (withoutCatatan.test(visit.route)) {
+          await expect(notes).toHaveCount(0);
+          return;
+        }
+        await expect(notes).toHaveCount(1);
         // The form takes the focus through a timer as it opens, which would take it back.
         await expect(page.locator('form :focus')).toHaveCount(1);
         await notes.focus();
