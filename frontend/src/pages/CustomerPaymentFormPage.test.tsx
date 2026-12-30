@@ -1641,6 +1641,19 @@ describe('Form Penerimaan Pelanggan: Diskon pelunasan hanya bila faktur menjadi 
     expect(discountOf(1)).toHaveValue('40.000,00');
   });
 
+  it('mengosongkan diskon yang diisi form sesudah tanggal melewati batas diskon dan Tunainya dikurangi', async () => {
+    const user = await openPayment([second]);
+    await user.click(checkOf(second.number));
+    server.use(serveOpenInvoices([], [{ ...second, discount: '0' }]));
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '20/12/2026');
+    await screen.findByText(text.discountDiffers('0,00'));
+    expect(discountOf(1)).toHaveValue('40.000,00');
+
+    await retype(user, cashOf(1), '1919999');
+
+    expect(discountOf(1)).toHaveValue('');
+  });
+
   it('menghitung PPh 23 dipotong dan Kredit dipakai sebagai bagian pelunasan', async () => {
     const user = await openPayment([second]);
     await user.click(checkOf(second.number));

@@ -845,6 +845,59 @@ describe('Form Pembayaran Vendor: Potongan hanya bila tagihan menjadi lunas', ()
     ]);
   });
 
+  /** The bill's Termin gives nothing from 25 Maret 2026 on. */
+  const serveByDate = http.get('/api/v1/vendor-payments/open-bills', ({ request, response }) => {
+    const date = new URL(request.url).searchParams.get('date');
+    return response(200).json({
+      items: [date === '2026-03-25' ? { ...discounted, discount: '0' } : discounted],
+    });
+  });
+
+  /** Moves the payment past the discount's days, and waits for that date's list. */
+  async function moveDate(user: User) {
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '25/3/2026');
+    await screen.findByText(text.discountDiffers('0,00'));
+  }
+
+  it('mengosongkan Potongan yang diisi form sesudah tanggal melewati batas diskon dan Tunainya dikurangi', async () => {
+    const { user } = await openPayment();
+    server.use(serveByDate);
+    await checkAll(user);
+    await moveDate(user);
+
+    // The date alone overwrites nothing, nor do Tunai that still reach what the Potongan leaves.
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('218.000,00');
+
+    await retype(user, cashOf(1), '10681999');
+    expect(discountOf(1)).toHaveValue('');
+
+    // Not filled again while the date gives none.
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('');
+
+    // Back within the days, it is once the Tunai are left exact.
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '20/3/2026');
+    await waitFor(() => {
+      expect(remainingOf(1)).toHaveTextContent('218.000,00');
+      expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+    });
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('218.000,00');
+  });
+
+  it('membiarkan Potongan yang diketik sendiri sesudah tanggal melewati batas diskon', async () => {
+    const { user } = await openPayment();
+    server.use(serveByDate);
+    await checkAll(user);
+    await retype(user, discountOf(1), '218000');
+    await moveDate(user);
+
+    await retype(user, cashOf(1), '5000000');
+
+    expect(discountOf(1)).toHaveValue('218.000,00');
+  });
+
   /** A saved Draf that pays the discounted bill off, opened again. */
   async function openPaidOffDraft() {
     const draft = vendorPayment.draft();
@@ -894,6 +947,16 @@ describe('Form Pembayaran Vendor: Potongan hanya bila tagihan menjadi lunas', ()
     expect(unloadPrevented()).toBe(false);
 
     await retype(user, cashOf(1), '5000000');
+    expect(discountOf(1)).toHaveValue('');
+  });
+
+  it('mengosongkan Potongan Draf tersimpan sesudah tanggalnya dipindah melewati batas diskon', async () => {
+    const user = await openPaidOffDraft();
+    server.use(serveByDate);
+    await moveDate(user);
+
+    await retype(user, cashOf(1), '5000000');
+
     expect(discountOf(1)).toHaveValue('');
   });
 });

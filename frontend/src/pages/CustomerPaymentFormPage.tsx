@@ -94,6 +94,7 @@ import {
   salesInvoices,
   type SourceDocumentAdapter,
 } from '../lib/sourceDocuments';
+import { noteTerms, notedTerm } from '../lib/termDiscount';
 
 const text = messages.customerPayments;
 const editRoute = getRouteApi('/shell/sales/customer-payments/$customerPaymentId/edit');
@@ -134,6 +135,7 @@ function useDiscountOnLeaving(form: UseFormReturn<CustomerPaymentValues>, curren
       invoice,
       line,
       currency.minor_unit,
+      notedTerm(form.control, invoice.id),
       follows ? received : undefined,
     );
     if (discount === undefined) {
@@ -288,6 +290,7 @@ function useInvoiceCandidates(control: Control<CustomerPaymentValues>) {
   const customerId = useWatch({ control, name: 'customer_id' });
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenInvoices(customerId, date);
+  noteTerms(control, open.data);
   const candidates = useMemo(
     () =>
       (open.data ?? []).map((invoice) => ({
