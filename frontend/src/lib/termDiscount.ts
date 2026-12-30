@@ -5,7 +5,7 @@
 import { compareAmounts, formatAmount, isPositive, parseAmount, subtractAmounts } from './money';
 
 /** A line of a bill, as far as its term discount goes. */
-export interface TermDiscount {
+export interface DiscountedLine {
   /** What is left of the bill, as an exact decimal. */
   outstanding: string;
   /** What the Termin gives on the date of the payment, as an exact decimal. */
@@ -23,7 +23,7 @@ function paidAgainst(outstanding: string, term: string, paid: string) {
  * The discount a line is expected to hold: the term discount, or "0" while its amounts do not pay
  * the bill off. A line with no Tunai typed yet is not judged.
  */
-export function expectedTermDiscount({ outstanding, term, paid }: TermDiscount): string {
+export function expectedTermDiscount({ outstanding, term, paid }: DiscountedLine): string {
   return paid !== null && paidAgainst(outstanding, term, paid) < 0 ? '0' : term;
 }
 
@@ -33,7 +33,7 @@ export function expectedTermDiscount({ outstanding, term, paid }: TermDiscount):
  * exactly. Undefined leaves it, as it always does one the User typed (`own_discount`).
  */
 export function termDiscountOnLeaving(
-  { outstanding, term, paid }: TermDiscount,
+  { outstanding, term, paid }: DiscountedLine,
   line: { discount: string; own_discount: boolean },
   minorUnit: number,
 ): string | undefined {

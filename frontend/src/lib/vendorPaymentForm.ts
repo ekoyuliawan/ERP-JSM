@@ -25,7 +25,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
-import { expectedTermDiscount, type TermDiscount, termDiscountOnLeaving } from './termDiscount';
+import { expectedTermDiscount, type DiscountedLine, termDiscountOnLeaving } from './termDiscount';
 
 const text = messages.vendorPayments;
 
@@ -212,7 +212,7 @@ export function discountOf(line: Pick<VendorPaymentLineValues, 'discount'>): str
 }
 
 /** The line's bill as the term discount rule reads it: only its Tunai pays it besides. */
-function termDiscountOf(bill: OpenBill, line: VendorPaymentLineValues): TermDiscount {
+function termDiscountOf(bill: OpenBill, line: VendorPaymentLineValues): DiscountedLine {
   return { outstanding: bill.outstanding, term: bill.discount, paid: parseAmount(line.cash) };
 }
 

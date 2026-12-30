@@ -323,9 +323,9 @@ function AmountCell({
 }: CellProps & { name: 'cash' | 'discount'; label: string; required?: boolean }) {
   const bill = row.candidate?.bill;
   // A Potongan the Termin gave is for a bill the Tunai pay off.
-  const judge = (paid: OpenBill, index: number) => {
+  const judge = (openBill: OpenBill, index: number) => {
     const line = form.getValues(lineAt(index));
-    const discount = discountOnLeaving(paid, line, currency.minor_unit);
+    const discount = discountOnLeaving(openBill, line, currency.minor_unit);
     if (discount !== undefined) {
       fillValue(form, linePath(index, 'discount'), discount);
     }

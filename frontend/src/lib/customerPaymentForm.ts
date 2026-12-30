@@ -20,7 +20,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
-import { expectedTermDiscount, type TermDiscount, termDiscountOnLeaving } from './termDiscount';
+import { expectedTermDiscount, type DiscountedLine, termDiscountOnLeaving } from './termDiscount';
 
 const text = messages.customerPayments;
 
@@ -384,7 +384,7 @@ export function expectedDeductions(invoice: OpenInvoice): Deductions {
 }
 
 /** The line's invoice as the term discount rule reads it: PPh 23 and Kredit dipakai pay it too. */
-function termDiscountOf(invoice: OpenInvoice, line: CustomerPaymentLineValues): TermDiscount {
+function termDiscountOf(invoice: OpenInvoice, line: CustomerPaymentLineValues): DiscountedLine {
   return {
     outstanding: invoice.outstanding,
     term: expectedDeductions(invoice).discount,
