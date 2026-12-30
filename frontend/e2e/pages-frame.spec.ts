@@ -597,11 +597,20 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect.poll(covered).toBe(true);
   });
 
+  // The longest form there is: 60 lines and 13-digit amounts, in the page Bantuan narrows.
   for (const width of [1024, 1366]) {
     test(`Bantuan tidak menutup tombol simpan pada ${String(width)}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
+      const { path, worst } =
+        visits.find(
+          ({ route, state }) =>
+            route === '/sales/invoices/$salesInvoiceId/edit' && state === undefined,
+        ) ?? {};
       const save = page.getByRole('button', { name: messages.documentForm.save });
-      await openAt(page, '/sales/invoices/new', save);
+      await openAt(page, path ?? '', page.getByRole('heading', { level: 1 }), worst);
+      // Sixty lines take a while to draw.
+      await expect(save).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(busy)).toHaveCount(0);
 
       await page.getByRole('button', { name: messages.help.title }).click();
       await expect(list(page)).toBeFocused();
@@ -610,6 +619,64 @@ test.describe('pencarian dan daftar pintasan', () => {
       const button = await save.boundingBox();
       expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(panel?.x ?? 0);
       expect(await pageOverflow(page)).toBe(0);
+      expect(
+        await page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth),
+      ).toBe(0);
+    });
+  }
+
+  test('laci Bantuan utuh pada 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openAt(page, '/sales/customers', page.getByRole('heading', { level: 1 }));
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    await expect(list(page)).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page })
+      .include('[role="dialog"]')
+      .withTags(wcag)
+      .analyze();
+    expect(violations).toEqual([]);
+    const sideways = await list(page)
+      .locator('.ant-drawer-body')
+      .evaluate((body) => body.scrollWidth - body.clientWidth);
+    expect(sideways).toBe(0);
+  });
+
+  for (const width of [320, 1200]) {
+    test(`kotak masuk lagi utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 });
+      const email = `${'a'.repeat(60)}@${'b'.repeat(30)}.co.id`;
+      await openAt(page, '/sales/customers', page.getByRole('heading', { level: 1 }), {
+        '/api/v1/me': { ...me, email },
+      });
+      await expect(page.locator(busy)).toHaveCount(0);
+      // The Session ends: what the list asks next is refused.
+      await page.route('**/api/v1/customers?*', (route) =>
+        route.fulfill({
+          status: 401,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Unauthorized',
+            status: 401,
+            code: 'UNAUTHENTICATED',
+          }),
+        }),
+      );
+      await page.locator('label', { hasText: messages.statusFilter.inactive }).click();
+
+      const dialog = page.getByRole('dialog', { name: messages.sessionExpired.title });
+      await expect(dialog.getByLabel(messages.auth.passwordLabel)).toBeFocused();
+      const { violations } = await new AxeBuilder({ page })
+        .include('[role="dialog"]')
+        .withTags(wcag)
+        .analyze();
+      expect(violations).toEqual([]);
+      expect(await pageOverflow(page)).toBe(0);
+      for (const button of await dialog.getByRole('button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
     });
   }
 

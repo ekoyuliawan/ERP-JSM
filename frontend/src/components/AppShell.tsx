@@ -22,7 +22,7 @@ import { messages } from '../lib/messages';
 import { PageHelpContext } from '../lib/pageHelp';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { contentId, narrowScreen } from '../lib/pageScroller';
-import { roleName } from '../lib/roleForm';
+import { rolesSummary } from '../lib/roleForm';
 import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
 import type { Destination } from '../lib/sourceDocuments';
 import { instantTheme } from '../theme';
@@ -107,11 +107,7 @@ function Shell() {
     return <ForcedPasswordChange onLogout={handleLogout} />;
   }
 
-  const [firstRole, ...otherRoles] = me.data?.roles ?? [];
-  const roles =
-    firstRole === undefined
-      ? undefined
-      : messages.nav.rolesHeld(roleName(firstRole), otherRoles.length);
+  const roles = rolesSummary(me.data?.roles ?? []);
 
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });

@@ -53,3 +53,9 @@ export function changedPermissions(
 export function roleName(role: { name: string; is_system: boolean }): string {
   return role.is_system ? text.administratorName : role.name;
 }
+
+/** The Roles of a User in one line: the first, and how many more; nothing for one without any. */
+export function rolesSummary(roles: readonly Parameters<typeof roleName>[0][]): string | undefined {
+  const [first, ...others] = roles;
+  return first === undefined ? undefined : messages.nav.rolesHeld(roleName(first), others.length);
+}

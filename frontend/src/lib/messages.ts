@@ -1087,6 +1087,9 @@ export const messages = {
   forbidden: {
     title: '403',
     description: 'Anda tidak memiliki izin untuk membuka halaman ini.',
+    roles: (held: string) =>
+      `Izin diatur Administrator di Pengaturan, bagian Role. Role Anda sekarang: ${held}.`,
+    home: 'Kembali ke Beranda',
   },
   /** The signature block closing a printed Faktur Penjualan or Nota Kredit. */
   companySignature: {

@@ -57,6 +57,17 @@ describe('shell aplikasi', () => {
     expect(account).toHaveAccessibleName(`${admin.name}, ${shown}`);
   });
 
+  it('menyebut Role pemiliknya di halaman yang tidak boleh dibuka, dengan jalan ke Beranda', async () => {
+    server.use(signedInAs({ ...admin, permissions: [], roles: [role('Kasir Kantor')] }), healthy);
+    renderApp('/settings/users');
+
+    expect(await screen.findByText(messages.forbidden.roles('Kasir Kantor'))).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: messages.forbidden.home })).toHaveAttribute(
+      'href',
+      '/',
+    );
+  });
+
   it('menampilkan User yang login dan kembali ke /login setelah logout', async () => {
     server.use(
       signedIn,
