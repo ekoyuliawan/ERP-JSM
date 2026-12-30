@@ -88,6 +88,20 @@
   }
 }
 
+/* In a short window they would turn the bar to a second row, and take it from the lines (#569). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  .keys {
+    display: none;
+  }
+
+  /* What is said there in few words turns to more lines before the bar takes a second row. A
+     long sentence does not: beside the figures it would stand on many lines. */
+  .standing[data-brief] {
+    flex: 1 1 var(--ant-field-number-width);
+    max-width: max-content;
+  }
+}
+
 .end {
   display: flex;
   flex-wrap: wrap;

@@ -1,6 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Alert, Button, Flex, Form, Typography, theme } from 'antd';
+import { Alert, Button, ConfigProvider, Flex, Form, Typography, theme } from 'antd';
 import {
   type ComponentType,
   type FunctionComponent,
@@ -26,6 +26,7 @@ import { useMe } from '../hooks/useAuth';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSaveKeys } from '../hooks/useSaveKeys';
 import { usePageHelp, useScreenShortcuts } from '../hooks/useScreenShortcuts';
@@ -57,6 +58,7 @@ import {
   cycleText,
   documentPermission,
 } from '../lib/sourceDocuments';
+import { shortFormQuery, shortHeadTheme } from '../theme';
 import { HeldRefs } from './DocumentFormFields';
 import styles from './DocumentFormPage.module.css';
 import { ErrorSteps, type FormMistake } from './ErrorSteps';
@@ -185,7 +187,10 @@ export interface DocumentFrame<Document, Options, Values extends FieldValues> {
    * offered to be copied.
    */
   namesOnce?: true;
-  /** Under the fields above the lines, on a line of its own, e.g. the Customer's Termin. */
+  /**
+   * Under the fields above the lines, on a line of its own, e.g. the Customer's Termin; in a short
+   * window beside the last of them, where there is room. Its root is a section.
+   */
   Aside?: ComponentType<DocumentPartProps<Document, Options, Values>>;
   /** The document's Total in the bar, with the figures it is worked out from: a TotalFigure. */
   Total: ComponentType<DocumentPartProps<Document, Options, Values>>;
@@ -448,6 +453,7 @@ function DocumentForm<
   Input,
 >({ form: declaration, options, current }: DocumentFormProps<Document, Options, Values, Input>) {
   const { token } = theme.useToken();
+  const isShort = useMediaQuery(shortFormQuery);
   const { document, idPrefix, Header, framed, emptyLine, Totals } = declaration;
   const cycle = cycleText(document);
   const navigate = useNavigate();
@@ -909,10 +915,13 @@ function DocumentForm<
               event.target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
             }}
           >
-            <div className={styles.head}>
-              <Header {...parts} />
-              {Aside !== undefined && <Aside {...parts} />}
-            </div>
+            {/* Always here, so a window made shorter does not draw the isian anew. */}
+            <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
+              <div className={styles.head} data-aside={Aside === undefined ? undefined : true}>
+                <Header {...parts} />
+                {Aside !== undefined && <Aside {...parts} />}
+              </div>
+            </ConfigProvider>
             <div className={framed.lane ? styles.area : styles.through}>
               <div
                 id={workScrollerId}
@@ -1007,7 +1016,9 @@ function DocumentForm<
                       onGo={goToMistake}
                     />
                   ) : (
-                    <KeyHints hints={shortcuts.lineHints} />
+                    <div className={styles.lineHints}>
+                      <KeyHints hints={shortcuts.lineHints} />
+                    </div>
                   )}
                 </div>
               </div>

@@ -236,6 +236,19 @@ async function startPayment(user: User) {
 }
 
 describe('Form Penerimaan Pelanggan', () => {
+  // A short window leaves the keys of the lines out of the form: Bantuan names each of them.
+  it('menyebut Spasi untuk mencentang baris di panel Bantuan', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const keys = messages.shortcuts.form;
+
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
+
+    const form = await screen.findByRole('region', { name: keys.title });
+    expect(within(form).getByText(keys.check)).toBeInTheDocument();
+    expect(within(form).getByText(keys.spaceKey)).toBeInTheDocument();
+  });
+
   it('memuat faktur terbuka Pelanggan pada tanggal penerimaan, melunasi tiap faktur penuh bila Tunai diterima kosong', async () => {
     const asked: OpenInvoiceQuery[] = [];
     const bodies: CustomerPaymentInput[] = [];

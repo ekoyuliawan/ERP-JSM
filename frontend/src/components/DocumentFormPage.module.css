@@ -172,3 +172,40 @@
     scroll-margin-bottom: var(--ant-control-height);
   }
 }
+
+/* A laptop's browser is short: what the lines can do without gives them its room (#569). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  /* Bantuan names these keys too. */
+  .lineHints {
+    display: none;
+  }
+
+  /* The isian and what goes with them share their rows (HeaderFields, PaymentTermPanel). */
+  .head[data-aside] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    column-gap: var(--ant-margin-sm);
+  }
+
+  /* What else stands there, such as the taxes of a Uang Muka or a choice about the PPN, keeps a
+     row of its own, under the Termin. Nothing in the Termin takes the focus. */
+  .head[data-aside] > :not(section) {
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  /* Three lines in sight, not four. */
+  .work {
+    min-height: calc(
+      var(--ant-list-head-height) + 3 * var(--ant-grid-row-height) + var(--ant-line-width)
+    );
+  }
+
+  .area {
+    min-height: calc(
+      var(--ant-list-head-height) + 3 * var(--ant-grid-row-height) + var(--ant-line-width) +
+        var(--ant-lane-height)
+    );
+  }
+}

@@ -1,4 +1,4 @@
-import { Checkbox, Form } from 'antd';
+import { Checkbox, Form, theme } from 'antd';
 import { type Control, Controller, type FieldPathByValue, type FieldValues } from 'react-hook-form';
 
 import styles from './CheckboxField.module.css';
@@ -28,7 +28,9 @@ interface CheckboxFieldProps<
  * do not move under the User when the box comes.
  */
 export function CheckboxRoom() {
-  return <div className={styles.room} />;
+  // The token, not its CSS variable: a part of a form may set its isian lower than the page's.
+  const { token } = theme.useToken();
+  return <div className={styles.room} style={{ height: token.controlHeight }} />;
 }
 
 /** A tick of a form, with its note and what is wrong with it tied to the box. */
