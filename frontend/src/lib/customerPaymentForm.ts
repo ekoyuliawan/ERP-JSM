@@ -417,7 +417,10 @@ export function discountOnLeaving(
   noted: string,
   cashReceived?: string,
 ): string | undefined {
-  const given = givenTerm(expectedDeductions(invoice).discount, noted);
+  // Only a date past the Termin leaves none to measure by; one still listing a discount that is
+  // not offered, because it would take all PPh 23 leaves, has filled none.
+  const past = isPositive(invoice.discount) ? '0' : noted;
+  const given = givenTerm(expectedDeductions(invoice).discount, past);
   const cash =
     cashReceived === undefined
       ? line.cash
@@ -427,7 +430,7 @@ export function discountOnLeaving(
           cashReceived,
           minorUnit,
         );
-  return termDiscountOnLeaving(termDiscountOf(invoice, { ...line, cash }), noted, line, minorUnit);
+  return termDiscountOnLeaving(termDiscountOf(invoice, { ...line, cash }), past, line, minorUnit);
 }
 
 /** What an invoice leaves to be received as Tunai once its deductions settle their part. */

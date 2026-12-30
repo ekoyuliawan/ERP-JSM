@@ -875,6 +875,15 @@ describe('Form Pembayaran Vendor: Potongan hanya bila tagihan menjadi lunas', ()
     // Not filled again while the date gives none.
     await retype(user, cashOf(1), '10682000');
     expect(discountOf(1)).toHaveValue('');
+
+    // Back within the days, it is once the Tunai are left exact.
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '20/3/2026');
+    await waitFor(() => {
+      expect(remainingOf(1)).toHaveTextContent('218.000,00');
+      expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+    });
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('218.000,00');
   });
 
   it('membiarkan Potongan yang diketik sendiri sesudah tanggal melewati batas diskon', async () => {
