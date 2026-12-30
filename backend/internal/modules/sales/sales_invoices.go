@@ -34,12 +34,28 @@ type SalesInvoiceDraft struct {
 	DueDate           time.Time
 	CustomerReference string
 	Notes             string
-	Lines             []SalesInvoiceLineInput
+	// Subject (Hal) and ServicePeriod are words of a Faktur Penjualan's bill; a Uang Muka Pelanggan
+	// takes neither.
+	Subject       string
+	ServicePeriod ServicePeriodInput
+	Lines         []SalesInvoiceLineInput
 	// Deposits are the Uang Muka Pelanggan a Faktur Penjualan deducts; a Uang Muka Pelanggan takes none.
 	Deposits []CustomerDepositInput
 	// PPNCollectedByCustomer says the Customer pays the invoice's PPN itself; kept as false on one
 	// without PPN.
 	PPNCollectedByCustomer bool
+}
+
+// ServicePeriodInput is the months a bill's service was given in, each named by any day of it; the zero
+// time is a month not given. A To left out is the From.
+type ServicePeriodInput struct {
+	From, To time.Time
+}
+
+// ServicePeriod is the months a bill's service was given in, each as its first day; To is From for one
+// month.
+type ServicePeriod struct {
+	From, To time.Time
 }
 
 type SalesInvoiceLineInput struct {
@@ -68,9 +84,12 @@ type SalesInvoice struct {
 	DueDate           time.Time
 	CustomerReference string
 	Notes             string
-	Currency          finance.Currency
-	ExchangeRate      decimal.Decimal
-	Lines             []SalesInvoiceLine
+	Subject           string
+	// ServicePeriod is nil on a document without one.
+	ServicePeriod *ServicePeriod
+	Currency      finance.Currency
+	ExchangeRate  decimal.Decimal
+	Lines         []SalesInvoiceLine
 	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
 	Provisional bool
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, and Total
@@ -173,6 +192,9 @@ func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesI
 			DueDate:           draft.DueDate,
 			CustomerReference: core.OptionalText(draft.CustomerReference),
 			Notes:             core.OptionalText(draft.Notes),
+			Subject:           core.OptionalText(draft.Subject),
+			ServicePeriodFrom: optionalTime(draft.ServicePeriod.From),
+			ServicePeriodTo:   optionalTime(draft.ServicePeriod.To),
 			CurrencyCode:      currency.Code,
 			ExchangeRate:      currency.ExchangeRate,
 			Subtotal:          priced.totals.Subtotal,
@@ -221,6 +243,9 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 			DueDate:           draft.DueDate,
 			CustomerReference: core.OptionalText(draft.CustomerReference),
 			Notes:             core.OptionalText(draft.Notes),
+			Subject:           core.OptionalText(draft.Subject),
+			ServicePeriodFrom: optionalTime(draft.ServicePeriod.From),
+			ServicePeriodTo:   optionalTime(draft.ServicePeriod.To),
 			Subtotal:          priced.totals.Subtotal,
 			TotalDpp:          priced.totals.TotalDPP,
 			TotalPpn:          priced.totals.TotalPPN,
@@ -288,6 +313,10 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 	draft.CustomerReference, draft.Notes = strings.TrimSpace(draft.CustomerReference), strings.TrimSpace(draft.Notes)
 	fields = core.AppendTooLong(fields, "customer_reference", draft.CustomerReference, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
+	draft.Subject = strings.TrimSpace(draft.Subject)
+	fields = core.AppendTooLong(fields, "subject", draft.Subject, core.MaxShortText)
+	period, problems := servicePeriodOf(draft.ServicePeriod)
+	draft.ServicePeriod, fields = period, append(fields, problems...)
 	if !s.doc.deposit && len(draft.Lines) > core.MaxDocumentLines {
 		fields = append(fields, core.FieldError{Field: "lines", Message: fmt.Sprintf("paling banyak %d baris", core.MaxDocumentLines)})
 	}
@@ -375,6 +404,35 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 		return pricedDraft{}, &core.ValidationError{Fields: fields}
 	}
 	return out, nil
+}
+
+// servicePeriodOf is in with each month as its first day and a To left out taken from From, or why it is
+// no period.
+func servicePeriodOf(in ServicePeriodInput) (ServicePeriodInput, []core.FieldError) {
+	firstOfMonth := func(t time.Time) time.Time {
+		if t.IsZero() {
+			return t
+		}
+		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
+	}
+	out := ServicePeriodInput{From: firstOfMonth(in.From), To: firstOfMonth(in.To)}
+	switch {
+	case out.From.IsZero() && !out.To.IsZero():
+		return out, []core.FieldError{{Field: "service_period_from", Message: "wajib diisi bila bulan akhir diisi"}}
+	case out.To.IsZero():
+		out.To = out.From
+	case out.To.Before(out.From):
+		return out, []core.FieldError{{Field: "service_period_to", Message: "tidak boleh sebelum bulan awal"}}
+	}
+	return out, nil
+}
+
+// optionalTime is t, or nil for the zero time.
+func optionalTime(t time.Time) *time.Time {
+	if t.IsZero() {
+		return nil
+	}
+	return &t
 }
 
 func headerViolations(ctx context.Context, q *store.Queries, doc arDocument, draft SalesInvoiceDraft) ([]core.FieldError, error) {
@@ -533,6 +591,8 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		DueDate:           row.DueDate,
 		CustomerReference: db.TextOf(row.CustomerReference),
 		Notes:             db.TextOf(row.Notes),
+		Subject:           db.TextOf(row.Subject),
+		ServicePeriod:     servicePeriodRead(row.ServicePeriodFrom, row.ServicePeriodTo),
 		Currency:          currency,
 		ExchangeRate:      row.ExchangeRate,
 		Lines:             lines,
@@ -945,6 +1005,14 @@ func (s *service) AllCustomers(ctx context.Context) ([]CustomerRef, error) {
 		refs = append(refs, CustomerRef(row))
 	}
 	return refs, nil
+}
+
+// servicePeriodRead is the period stored, or nil without one; the table holds both months or neither.
+func servicePeriodRead(from, to *time.Time) *ServicePeriod {
+	if from == nil || to == nil {
+		return nil
+	}
+	return &ServicePeriod{From: *from, To: *to}
 }
 
 // invoiceTermOf is the Payment Term frozen on the invoice, or nil for a DRAFT.

@@ -289,3 +289,30 @@ describe('Cetak Faktur Penjualan untuk Pemungut PPN', () => {
     ]);
   });
 });
+
+describe('Hal dan Periode di Faktur tercetak', () => {
+  it.each([
+    ['2026-10-01', '2026-10-01', 'Oktober 2026'],
+    ['2026-10-01', '2026-12-01', 'Oktober sampai Desember 2026'],
+    ['2026-12-01', '2027-01-01', 'Desember 2026 sampai Januari 2027'],
+  ])('menulis periode %s sampai %s di bawah pihak yang ditagih', async (from, to, written) => {
+    await openPrint(
+      salesInvoice.posted({
+        ...printed,
+        subject: 'Jasa keamanan gedung',
+        service_period_from: from,
+        service_period_to: to,
+      }),
+    );
+
+    expect(valueOf(text.subjectLabel)).toBe('Jasa keamanan gedung');
+    expect(valueOf(text.periodLabel)).toBe(written);
+  });
+
+  it('tidak menampilkan Hal dan Periode yang kosong', async () => {
+    await openPrint(posted);
+
+    expect(screen.queryByText(text.subjectLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.periodLabel)).not.toBeInTheDocument();
+  });
+});

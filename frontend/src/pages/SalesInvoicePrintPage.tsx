@@ -9,6 +9,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatQuantity, shownAmount } from '../lib/money';
 import { percentText } from '../lib/paymentTermForm';
+import { servicePeriodText } from '../lib/servicePeriod';
 import { ppnCollectedRows } from '../lib/printedPpnCollected';
 import { salesInvoices } from '../lib/sourceDocuments';
 
@@ -82,6 +83,13 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       ? undefined
       : { percent: term.discount_percent, deadline: term.discount_deadline };
   const collected = ppnCollectedRows(invoice);
+  const period = servicePeriodText(invoice);
+  const about = [
+    ...(invoice.subject === undefined
+      ? []
+      : [{ label: text.subjectLabel, value: invoice.subject }]),
+    ...(period === undefined ? [] : [{ label: text.periodLabel, value: period }]),
+  ];
   const totals = [
     { label: text.subtotalLabel, amount: invoice.subtotal },
     { label: text.totalDppLabel, amount: invoice.total_dpp },
@@ -101,6 +109,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       bill={invoice}
       company={company}
       title={text.title}
+      about={about}
       voidedLabel={text.voided}
       note={
         discount && text.earlyDiscount(percentText(discount.percent), formatDate(discount.deadline))

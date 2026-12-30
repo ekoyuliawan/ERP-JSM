@@ -921,6 +921,18 @@ test.describe('setiap halaman', () => {
       document: invoice,
     },
     {
+      title: 'Faktur Penjualan tiga baris dengan Hal 100 karakter dan Periode jasa',
+      path: '/print/sales/invoices',
+      api: 'sales-invoices',
+      document: {
+        ...invoice,
+        subject:
+          'Jasa pengamanan, kebersihan, dan pengemudi untuk gedung kantor pusat serta gudang Cakung di Jakarta ',
+        service_period_from: '2025-12-01',
+        service_period_to: '2026-01-01',
+      },
+    },
+    {
       title: 'Faktur Penjualan untuk Pemungut PPN dengan 13 digit',
       path: '/print/sales/invoices',
       api: 'sales-invoices',

@@ -180,6 +180,21 @@ export function readDate(typed: string, todayDate: string): string | undefined {
     .sort((a, b) => distance(a) - distance(b))[0];
 }
 
+/**
+ * The month a User meant by `typed`, as the API date of its first day: "okt 2026", "10/2026",
+ * "1026", or "okt" for the one nearest `todayDate`. An API date or month is read as itself, and
+ * what is no month is undefined.
+ */
+export function readMonth(typed: string, todayDate: string): string | undefined {
+  const text = typed.trim();
+  const whole = /^(\d{4}-\d{2})(-\d{2})?$/.exec(text)?.[1];
+  if (whole !== undefined) {
+    return readDate(`${whole}-01`, todayDate);
+  }
+  // Read as a date on the 1st, so both isian take the same words for a month.
+  return readDate(/^\d{4}(\d{2})?$/.test(text) ? `01${text}` : `1 ${text}`, todayDate);
+}
+
 /** The first and last date of the month `monthsBack` months before the one `date` is in. */
 export function monthRange(date: string, monthsBack: number): { from: string; to: string } {
   const { year, month } = dateParts(date);

@@ -12,7 +12,12 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
-import { hasInvoiceReceipt, hasPaymentReceipt, receiptPpnCollected } from '../lib/officialReceipt';
+import {
+  hasInvoiceReceipt,
+  hasPaymentReceipt,
+  invoiceReceiptPurpose,
+  receiptPpnCollected,
+} from '../lib/officialReceipt';
 import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.officialReceipt;
@@ -55,7 +60,7 @@ function Refusal({ title }: { title: string }) {
 }
 
 function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: Me['company'] }) {
-  const { total_after_credit_notes: amount, settlement, lines } = invoice;
+  const { total_after_credit_notes: amount, settlement } = invoice;
   // A voided invoice has neither.
   if (amount === undefined || settlement === undefined) {
     return <Refusal title={text.invoice.notPrintable} />;
@@ -72,7 +77,7 @@ function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: 
       currency={invoice.currency}
       amount={amount}
       ppnCollected={receiptPpnCollected(invoice)}
-      purpose={[text.invoicePurpose(number, lines[0]?.description ?? '', lines.length > 1)]}
+      purpose={[invoiceReceiptPurpose(invoice, number)]}
       date={invoice.invoice_date}
       awaitingFunds={isPositive(settlement.outstanding)}
     />

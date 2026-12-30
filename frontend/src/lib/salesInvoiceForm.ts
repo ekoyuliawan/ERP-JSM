@@ -22,7 +22,7 @@ import {
 } from './documentForm';
 import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
-import { monthYear, moveMonth } from './months';
+import { addMonths, monthSpan, monthsBetween, monthYear, moveMonth } from './months';
 import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 import { depositsCollected, filledVatCollected } from './vatCollector';
 
@@ -59,6 +59,11 @@ export interface SalesInvoiceValues {
   customer_id: string;
   invoice_date: string;
   customer_reference: string;
+  /** Hal. */
+  subject: string;
+  /** The months of the Periode jasa as API dates, empty while not given; one month has no end. */
+  service_period_from: string;
+  service_period_to: string;
   notes: string;
   lines: SalesInvoiceLineValues[];
   deposits: SalesInvoiceDepositValues[];
@@ -71,10 +76,16 @@ export interface SalesInvoiceValues {
  * a deducted Nominal may hold.
  */
 export function salesInvoiceSchema(currency: Currency) {
-  return z.object({
+  const serviceMonth = z.string().refine((value) => value === '' || isDate(value), {
+    error: text.servicePeriodUnreadable,
+  });
+  const fields = z.object({
     customer_id: z.string().min(1, { error: text.customerRequired }),
     invoice_date: requiredDate(text.invoiceDateRequired),
     customer_reference: documentText('short'),
+    subject: documentText('short'),
+    service_period_from: serviceMonth,
+    service_period_to: serviceMonth,
     notes: documentText('long'),
     lines: documentLines(
       z.object({
@@ -91,12 +102,30 @@ export function salesInvoiceSchema(currency: Currency) {
     ),
     ppn_collected_by_customer: z.boolean().nullable(),
   }) satisfies z.ZodType<SalesInvoiceValues>;
+  return fields.superRefine(({ service_period_from: from, service_period_to: to }, ctx) => {
+    if (from === '' && isDate(to)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['service_period_from'],
+        message: text.servicePeriodFromRequired,
+      });
+    } else if (isBefore(to, from)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['service_period_to'],
+        message: text.servicePeriodOrder,
+      });
+    }
+  });
 }
 
 const headerFields = [
   'customer_id',
   'invoice_date',
   'customer_reference',
+  'subject',
+  'service_period_from',
+  'service_period_to',
   'notes',
   'ppn_collected_by_customer',
 ] as const;
@@ -151,6 +180,9 @@ export function newSalesInvoiceValues(today: string): SalesInvoiceValues {
     customer_id: '',
     invoice_date: today,
     customer_reference: '',
+    subject: '',
+    service_period_from: '',
+    service_period_to: '',
     notes: '',
     lines: [emptyLine()],
     deposits: [],
@@ -188,6 +220,13 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
     customer_id: invoice.customer.id,
     invoice_date: invoice.invoice_date,
     customer_reference: invoice.customer_reference ?? '',
+    subject: invoice.subject ?? '',
+    service_period_from: invoice.service_period_from ?? '',
+    // One month is its start alone, so that moving the start leaves no end behind it.
+    service_period_to:
+      invoice.service_period_to === invoice.service_period_from
+        ? ''
+        : (invoice.service_period_to ?? ''),
     notes: invoice.notes ?? '',
     lines: invoice.lines.map((line) => ({
       item_id: line.item?.id ?? '',
@@ -226,6 +265,11 @@ export function salesInvoiceInput(
     // The schema holds both of what the due date is worked out from, so it is always known here.
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),
+    ...(values.subject === '' ? {} : { subject: values.subject }),
+    ...(values.service_period_from === ''
+      ? {}
+      : { service_period_from: values.service_period_from }),
+    ...(values.service_period_to === '' ? {} : { service_period_to: values.service_period_to }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
     lines: values.lines
       .filter((line) => !isBlankLine(line))
@@ -293,9 +337,27 @@ function offers(offered: readonly { id: string }[], ref: Ref): boolean {
 }
 
 /**
- * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Catatan, and lines, with
- * the month named in each Deskripsi moved to that of `day`, and what is no longer active left
- * empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
+ * The Periode jasa of a copy made on `day`, as many months after that of `source` as `day` is after
+ * its date, and the two months whose name moves in the copy's texts: the start of each Periode jasa,
+ * or without one the month of each date.
+ */
+function copiedService(source: SalesInvoice, day: string) {
+  const { service_period_from: from, service_period_to: to } = source;
+  if (from === undefined || to === undefined) {
+    return { named: { from: source.invoice_date, to: day }, period: undefined };
+  }
+  const months = monthsBetween(source.invoice_date, day);
+  const moved = { from: addMonths(from, months), to: addMonths(to, months) };
+  return {
+    named: { from, to: moved.from },
+    period: { before: monthSpan(from, to), after: monthSpan(moved.from, moved.to), ...moved },
+  };
+}
+
+/**
+ * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Hal, Periode jasa, Catatan,
+ * and lines, with the month named in Hal and each Deskripsi moved as copiedService says, and what
+ * is no longer active left empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
  * lines that leaves without PPN.
  */
 export function salesInvoiceCopy(
@@ -327,9 +389,11 @@ export function salesInvoiceCopy(
   };
   const renamed: number[] = [];
   const values = salesInvoiceValues(source);
+  const { named: month, period } = copiedService(source, day);
+  const subject = moveMonth(values.subject, month.from, month.to);
   const lines = source.lines.map((line, index) => {
     const no = index + 1;
-    const description = moveMonth(line.description, source.invoice_date, day);
+    const description = moveMonth(line.description, month.from, month.to);
     if (description !== line.description) {
       renamed.push(no);
     }
@@ -347,9 +411,15 @@ export function salesInvoiceCopy(
     ...(source.customer_reference === undefined
       ? []
       : [text.copiedReferenceCleared(source.customer_reference)]),
+    ...(period === undefined || period.before === period.after
+      ? []
+      : [text.copiedPeriod(period.before, period.after)]),
     ...(renamed.length === 0
       ? []
-      : [text.copiedMonth(renamed.join(', '), monthYear(source.invoice_date), monthYear(day))]),
+      : [text.copiedMonth(renamed.join(', '), monthYear(month.from), monthYear(month.to))]),
+    ...(subject === values.subject
+      ? []
+      : [text.copiedSubjectMonth(monthYear(month.from), monthYear(month.to))]),
   ];
   // Named by kind, in the order of the form's columns.
   const kinds: string[] = [text.itemLabel, text.taxCodeLabel, text.costCenterLabel];
@@ -375,6 +445,10 @@ export function salesInvoiceCopy(
       customer_id: customer?.id ?? '',
       invoice_date: day,
       customer_reference: '',
+      subject,
+      // One month is its start alone, as on the Draf it becomes.
+      service_period_from: period?.from ?? '',
+      service_period_to: period === undefined || period.to === period.from ? '' : period.to,
       lines,
       // A copy deducts nothing until the User chooses what it deducts.
       deposits: [],

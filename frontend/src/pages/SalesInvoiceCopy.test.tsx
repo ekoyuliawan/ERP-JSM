@@ -440,3 +440,76 @@ describe('Salin faktur', () => {
     expect(await screen.findByText(messages.forbidden.description)).toBeVisible();
   });
 });
+
+describe('Salin faktur dengan Periode jasa', () => {
+  // November's invoice for October's service, copied on 5 Januari: two months on.
+  const billed = salesInvoice.posted({
+    invoice_date: '2026-11-10',
+    due_date: '2026-12-10',
+    subject: 'Jasa keamanan Oktober 2026',
+    service_period_from: '2026-10-01',
+    service_period_to: '2026-11-01',
+    lines: [{ ...draftLine, description: 'Pengamanan Oktober 2026, ditagih November 2026' }],
+  });
+
+  it('menggeser periode dan nama bulan awalnya sebanyak selisih bulan faktur', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoice(billed),
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        server.use(serveInvoice(salesInvoice.draft()));
+        return response(201).json(salesInvoice.draft());
+      }),
+    );
+    const user = await openCopy(billed);
+
+    expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
+      'Jasa keamanan Desember 2026',
+    );
+    expect(description(1)).toHaveValue('Pengamanan Desember 2026, ditagih November 2026');
+    expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue(
+      'Des 2026',
+    );
+    expect(screen.getByRole('textbox', { name: text.servicePeriodToLabel })).toHaveValue(
+      'Jan 2027',
+    );
+    const said = within(screen.getByRole('region', { name: text.copiedFrom(billed.number ?? '') }));
+    for (const change of [
+      text.copiedPeriod('Oktober sampai November 2026', 'Desember 2026 sampai Januari 2027'),
+      text.copiedMonth('1', 'Oktober 2026', 'Desember 2026'),
+      text.copiedSubjectMonth('Oktober 2026', 'Desember 2026'),
+    ]) {
+      expect(said.getByText(change)).toBeVisible();
+    }
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({
+      subject: 'Jasa keamanan Desember 2026',
+      service_period_from: '2026-12-01',
+      service_period_to: '2027-01-01',
+    });
+  });
+
+  it('tanpa Periode jasa menggeser nama bulan faktur, juga di Hal', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoice({ ...december, subject: 'Jasa bulan Desember' }),
+    );
+    await openCopy();
+
+    expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
+      'Jasa bulan Januari',
+    );
+    expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue('');
+    expect(
+      within(notice()).getByText(text.copiedSubjectMonth('Desember 2026', 'Januari 2027')),
+    ).toBeVisible();
+  });
+});

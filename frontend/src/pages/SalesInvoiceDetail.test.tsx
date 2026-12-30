@@ -460,3 +460,28 @@ describe('Uang muka di Detail Faktur Penjualan', () => {
     expect(screen.getByRole('button', { name: cycle.submit })).toBeEnabled();
   });
 });
+
+describe('Hal dan Periode jasa di detail', () => {
+  const fact = (name: string) =>
+    screen.queryByText(name, { selector: 'dt' })?.nextElementSibling ?? null;
+
+  it('menampilkan keduanya di kepala faktur, di atas baris', async () => {
+    await openDetail(
+      salesInvoice.posted({
+        subject: 'Jasa keamanan gedung',
+        service_period_from: '2026-10-01',
+        service_period_to: '2026-12-01',
+      }),
+    );
+
+    expect(fact(text.subjectLabel)).toHaveTextContent('Jasa keamanan gedung');
+    expect(fact(text.servicePeriodLabel)).toHaveTextContent('Oktober sampai Desember 2026');
+  });
+
+  it('tidak menampilkan yang kosong', async () => {
+    await openDetail(salesInvoice.posted());
+
+    expect(fact(text.subjectLabel)).not.toBeInTheDocument();
+    expect(fact(text.servicePeriodLabel)).not.toBeInTheDocument();
+  });
+});

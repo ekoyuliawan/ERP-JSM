@@ -20,7 +20,7 @@ import {
   SettlementPayments,
   SettlementStanding,
 } from '../components/Settlement';
-import { closingFacts, SheetDetails } from '../components/SheetDetails';
+import { closingFacts, SheetAbout, SheetDetails } from '../components/SheetDetails';
 import {
   LineCostCenter,
   LineName,
@@ -44,6 +44,7 @@ import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
+import { servicePeriodText } from '../lib/servicePeriod';
 import { fakturPajakCode } from '../lib/vatCollector';
 import { formatAmount, formatQuantity, isPositive, shownAmount } from '../lib/money';
 import {
@@ -270,6 +271,12 @@ function InvoiceSheet({ invoice }: { invoice: SalesInvoice }) {
   ];
   return (
     <>
+      <SheetAbout
+        facts={[
+          { label: text.subjectLabel, value: invoice.subject },
+          { label: text.servicePeriodLabel, value: servicePeriodText(invoice) },
+        ]}
+      />
       <SheetLines<SalesInvoiceLine>
         rowKey="line_no"
         columns={lineColumns(

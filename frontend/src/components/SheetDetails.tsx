@@ -60,3 +60,15 @@ export function SheetDetails({
     </>
   );
 }
+
+/**
+ * What a document is about, at the head of its sheet, above the lines, such as the Hal of a bill;
+ * nothing while it says nothing. The head of the page stays on screen, so it is not there.
+ */
+export function SheetAbout({ facts }: { facts: readonly SheetFact[] }) {
+  return facts.every(({ value }) => value === undefined) ? null : (
+    <div className={styles.about}>
+      <SheetDetails facts={facts} />
+    </div>
+  );
+}

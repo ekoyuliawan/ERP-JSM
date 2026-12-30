@@ -16,6 +16,8 @@ interface PrintedBillProps {
   bill: SalesInvoice | CustomerDeposit;
   company: Me['company'];
   title: string;
+  /** What the bill is about, under whom it bills and before its lines, such as Hal and Periode. */
+  about?: readonly { label: string; value: string }[];
   voidedLabel: string;
   /** A line under the heading, to the right, such as an early payment discount. */
   note?: string | undefined;
@@ -32,7 +34,7 @@ interface PrintedBillProps {
  * its heading, billed party, totals, Terbilang, payment instructions, and signature.
  */
 export function PrintedBill(props: PrintedBillProps) {
-  const { bill, company, amountDue, note } = props;
+  const { bill, company, amountDue, note, about = [] } = props;
   const { token } = theme.useToken();
   const billed = bill.billed_customer;
   const heading = [
@@ -65,6 +67,23 @@ export function PrintedBill(props: PrintedBillProps) {
               {billed.npwp !== undefined && <div>{text.npwp(billed.npwp)}</div>}
               {billed.nitku !== undefined && <div>{text.nitku(billed.nitku)}</div>}
             </PrintedSection>
+          )}
+          {about.length > 0 && (
+            <dl
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'auto 1fr',
+                columnGap: token.marginSM,
+                margin: `${String(token.marginSM)}px 0 0`,
+              }}
+            >
+              {about.map(({ label, value }) => (
+                <div key={label} style={{ display: 'contents' }}>
+                  <dt>{label}</dt>
+                  <dd style={{ margin: 0 }}>{value}</dd>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
         <div style={{ flex: '0 1 auto', minWidth: 0, maxWidth: '60%' }}>

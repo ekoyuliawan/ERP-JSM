@@ -2116,6 +2116,8 @@ export const messages = {
       `${currency === 'IDR' ? 'Rp' : currency} ${amount}`,
     invoicePurpose: (number: string, description: string, more: boolean) =>
       `${number}, ${description}${more ? ' dan lainnya' : ''}`,
+    invoiceSubjectPurpose: (number: string, subject: string) => `${number}, ${subject}`,
+    servicePeriod: (period: string) => `Periode ${period}`,
     /** A Uang Muka Pelanggan is not named a Faktur on what the Customer is handed. */
     paymentPurpose: (invoices: readonly string[], deposits: readonly string[]) =>
       [
@@ -2157,6 +2159,8 @@ export const messages = {
     dateLabel: 'Tanggal',
     dueDateLabel: 'Jatuh tempo',
     customerReferenceLabel: 'Referensi pelanggan',
+    subjectLabel: 'Hal',
+    periodLabel: 'Periode',
     billedToTitle: 'Kepada',
     npwp: (npwp: string) => `NPWP ${npwp}`,
     nitku: (nitku: string) => `NITKU ${nitku}`,
@@ -2642,6 +2646,8 @@ export const messages = {
       `Referensi Pelanggan (No. PO) ${reference} dikosongkan.`,
     copiedMonth: (lines: string, from: string, to: string) =>
       `Deskripsi baris ${lines}: ${from} menjadi ${to}.`,
+    copiedSubjectMonth: (from: string, to: string) => `Hal: ${from} menjadi ${to}.`,
+    copiedPeriod: (from: string, to: string) => `Periode jasa ${from} menjadi ${to}.`,
     copiedEmptied: 'Dikosongkan karena sudah nonaktif:',
     copiedUntaxed: (lines: string) =>
       `Baris ${lines} dihitung tanpa PPN sampai Kode Pajak dipilih.`,
@@ -2657,6 +2663,13 @@ export const messages = {
     customerLabel: 'Pelanggan',
     allCustomers: 'Semua',
     invoiceDateLabel: 'Tanggal faktur',
+    subjectLabel: 'Hal',
+    servicePeriodLabel: 'Periode jasa',
+    servicePeriodFromLabel: 'Periode jasa dari',
+    servicePeriodToLabel: 'Periode jasa sampai',
+    servicePeriodUnreadable: 'Tulis bulan seperti Okt 2026 atau 10/2026',
+    servicePeriodFromRequired: 'Isi bulan awal',
+    servicePeriodOrder: 'Bulan akhir tidak boleh sebelum bulan awal',
     // The list's heading, as short as its column (board Daftar).
     dateColumn: 'Tanggal',
     dueDateLabel: 'Jatuh tempo',

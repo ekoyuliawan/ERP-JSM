@@ -5409,11 +5409,20 @@ type SalesInvoice struct {
 	// Provisional Draf belum lengkap (tanpa baris, atau ada baris belum lengkap); total-nya sementara
 	Provisional bool `json:"provisional"`
 
+	// ServicePeriodFrom Periode jasa, tanggal 1 bulan awalnya; berpasangan dengan service_period_to
+	ServicePeriodFrom *openapi_types.Date `json:"service_period_from,omitempty"`
+
+	// ServicePeriodTo Tanggal 1 bulan akhir Periode jasa; sama dengan bulan awal untuk satu bulan
+	ServicePeriodTo *openapi_types.Date `json:"service_period_to,omitempty"`
+
 	// Settlement Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED
 	Settlement *Settlement `json:"settlement,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
+
+	// Subject Hal
+	Subject *string `json:"subject,omitempty"`
 
 	// Subtotal Σ Jumlah baris
 	Subtotal Decimal4 `json:"subtotal"`
@@ -5493,6 +5502,15 @@ type SalesInvoiceInput struct {
 
 	// PpnCollectedByCustomer PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara. Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat diajukan
 	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
+
+	// ServicePeriodFrom Bulan awal Periode jasa. Hari apa pun berarti bulannya, disimpan sebagai tanggal 1. Wajib bila service_period_to diisi
+	ServicePeriodFrom *openapi_types.Date `json:"service_period_from,omitempty"`
+
+	// ServicePeriodTo Bulan akhir Periode jasa, tidak sebelum bulan awal; bila kosong sama dengan bulan awal
+	ServicePeriodTo *openapi_types.Date `json:"service_period_to,omitempty"`
+
+	// Subject Hal, pokok tagihan yang tercetak di kepala faktur; paling panjang 100 karakter
+	Subject *string `json:"subject,omitempty"`
 }
 
 // SalesInvoiceLine defines model for SalesInvoiceLine.
@@ -6372,6 +6390,15 @@ type UpdateSalesInvoiceRequest struct {
 
 	// PpnCollectedByCustomer PPN dipungut Pelanggan: Pelanggan pemungut PPN membayar PPN faktur ini sendiri ke negara. Disimpan false pada faktur tanpa PPN; true untuk Pelanggan yang bukan pemungut ditolak saat diajukan
 	PpnCollectedByCustomer *bool `json:"ppn_collected_by_customer"`
+
+	// ServicePeriodFrom Bulan awal Periode jasa. Hari apa pun berarti bulannya, disimpan sebagai tanggal 1. Wajib bila service_period_to diisi
+	ServicePeriodFrom *openapi_types.Date `json:"service_period_from,omitempty"`
+
+	// ServicePeriodTo Bulan akhir Periode jasa, tidak sebelum bulan awal; bila kosong sama dengan bulan awal
+	ServicePeriodTo *openapi_types.Date `json:"service_period_to,omitempty"`
+
+	// Subject Hal, pokok tagihan yang tercetak di kepala faktur; paling panjang 100 karakter
+	Subject *string `json:"subject,omitempty"`
 
 	// Version `version` dari Faktur Penjualan yang sedang diubah
 	Version int `json:"version"`

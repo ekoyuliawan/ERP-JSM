@@ -13285,6 +13285,20 @@ components:
           type: string
         notes:
           type: string
+        subject:
+          description: Hal, pokok tagihan yang tercetak di kepala faktur; paling panjang 100 karakter
+          type: string
+        service_period_from:
+          description: >-
+            Bulan awal Periode jasa. Hari apa pun berarti bulannya, disimpan sebagai tanggal 1. Wajib bila
+            service_period_to diisi
+          type: string
+          format: date
+        service_period_to:
+          description: >-
+            Bulan akhir Periode jasa, tidak sebelum bulan awal; bila kosong sama dengan bulan awal
+          type: string
+          format: date
         lines:
           type: array
           items:
@@ -13818,6 +13832,17 @@ components:
           type: string
         notes:
           type: string
+        subject:
+          description: Hal
+          type: string
+        service_period_from:
+          description: Periode jasa, tanggal 1 bulan awalnya; berpasangan dengan service_period_to
+          type: string
+          format: date
+        service_period_to:
+          description: Tanggal 1 bulan akhir Periode jasa; sama dengan bulan awal untuk satu bulan
+          type: string
+          format: date
         currency:
           $ref: "#/components/schemas/Currency"
         exchange_rate:

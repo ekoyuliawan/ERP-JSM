@@ -13,9 +13,12 @@ import {
 } from 'react';
 
 import { useDraftOver } from '../hooks/useDraftOver';
-import { formatDate, isDate, readDate, today } from '../lib/dates';
+import { formatDate, isDate, readDate, readMonth, today } from '../lib/dates';
+import { shortMonthYear } from '../lib/months';
 
 export interface DateInputProps {
+  /** An isian of a month, whose value is the API date of its first day. */
+  picker?: 'month';
   /** An API date, empty, or what was typed that is no date. */
   value: string;
   /**
@@ -93,23 +96,24 @@ function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
 
 const components = { input: TypedInput };
 
-function shownAs(value: string): string {
-  return isDate(value) ? formatDate(value) : value;
-}
+const day = { read: readDate, show: formatDate, format: 'D MMM YYYY' };
+const month = { read: readMonth, show: shortMonthYear, format: 'MMM YYYY' };
 
 /**
  * The isian tanggal of the application, in place of the browser's own: it shows "23 Des 2026"
  * whatever the browser's language, and takes a day picked from its calendar or typed as
- * readDate reads it.
+ * readDate reads it, or a month with `picker`.
  */
-export function DateInput({ value, onChange, ...props }: DateInputProps) {
+export function DateInput({ value, onChange, picker, ...props }: DateInputProps) {
+  const as = picker === 'month' ? month : day;
+  const shownAs = isDate(value) ? as.show(value) : value;
   const [open, setOpen] = useState(false);
   // What is being typed, until it is accepted.
   const [typed, setTyped] = useDraftOver(value);
   // The same day has to be the same object, or the picker starts over.
-  const day = useMemo(() => (isDate(value) ? dayjs(value) : null), [value]);
+  const picked = useMemo(() => (isDate(value) ? dayjs(value) : null), [value]);
   const typing: Typing = {
-    text: typed ?? shownAs(value),
+    text: typed ?? shownAs,
     open,
     type: setTyped,
     accept: () => {
@@ -118,7 +122,7 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
       }
       setTyped(undefined);
       const text = typed.trim();
-      const next = text === '' ? '' : (readDate(text, today()) ?? text);
+      const next = text === '' ? '' : (as.read(text, today()) ?? text);
       if (next !== value) {
         onChange(next);
       }
@@ -136,12 +140,14 @@ export function DateInput({ value, onChange, ...props }: DateInputProps) {
         components={components}
         open={open}
         onOpenChange={setOpen}
-        value={day}
+        value={picked}
+        {...(picker === undefined ? {} : { picker })}
         // The input shows shownAs; a format of its own as a function would make it read-only.
-        format="D MMM YYYY"
+        format={as.format}
         onChange={(date) => {
           setTyped(undefined);
-          onChange(date === null ? '' : date.format('YYYY-MM-DD'));
+          const chosen = picker === 'month' ? date?.startOf('month') : date;
+          onChange(chosen?.format('YYYY-MM-DD') ?? '');
         }}
         // The calendar leaves the focus in the input: leaving it would accept what was typed, and
         // could turn the month under the pointer. Picking the day already selected changes nothing,

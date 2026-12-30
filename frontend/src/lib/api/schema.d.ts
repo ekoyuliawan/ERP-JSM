@@ -6317,6 +6317,18 @@ export interface components {
       /** @description Referensi pelanggan, misal nomor PO pelanggan */
       customer_reference?: string;
       notes?: string;
+      /** @description Hal, pokok tagihan yang tercetak di kepala faktur; paling panjang 100 karakter */
+      subject?: string;
+      /**
+       * Format: date
+       * @description Bulan awal Periode jasa. Hari apa pun berarti bulannya, disimpan sebagai tanggal 1. Wajib bila service_period_to diisi
+       */
+      service_period_from?: string;
+      /**
+       * Format: date
+       * @description Bulan akhir Periode jasa, tidak sebelum bulan awal; bila kosong sama dengan bulan awal
+       */
+      service_period_to?: string;
       lines: components['schemas']['SalesInvoiceLineInput'][];
       /** @description Uang Muka Pelanggan yang dipotong, tiap uang muka paling banyak sekali. Error per baris memakai field `deposits.<indeks>.<field>`, indeks mulai 0 */
       deposits?: components['schemas']['CustomerDepositDeductionInput'][];
@@ -6581,6 +6593,18 @@ export interface components {
       due_date: string;
       customer_reference?: string;
       notes?: string;
+      /** @description Hal */
+      subject?: string;
+      /**
+       * Format: date
+       * @description Periode jasa, tanggal 1 bulan awalnya; berpasangan dengan service_period_to
+       */
+      service_period_from?: string;
+      /**
+       * Format: date
+       * @description Tanggal 1 bulan akhir Periode jasa; sama dengan bulan awal untuk satu bulan
+       */
+      service_period_to?: string;
       currency: components['schemas']['Currency'];
       /** @description Kurs ke Base Currency; selalu 1 karena Slice 3 hanya menerima Base Currency */
       exchange_rate: components['schemas']['Decimal6'];
