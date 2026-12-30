@@ -182,6 +182,8 @@ export const answers = (
       ...me.permissions,
       'cash_account.create',
       'cash_account.update',
+      // Each Rekening Kas/Bank links to its Buku Besar only for a User who reads the ledger.
+      'journal_entry.read',
       'item.read',
       'item.create',
       'item.update',
