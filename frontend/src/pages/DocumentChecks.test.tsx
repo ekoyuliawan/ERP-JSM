@@ -24,6 +24,7 @@ import {
   cycleText,
   manualJournals,
   openingReceivables,
+  customerDeposits,
   salesInvoices,
 } from '../lib/sourceDocuments';
 import { admin, signedInAs } from '../test/auth';
@@ -85,6 +86,7 @@ const nothing: SalesInvoiceReview = {
   price_differences: [],
   po_used: [],
   duplicates: [],
+  deposit_tax_differences: [],
 };
 
 const serveReview = (review: SalesInvoiceReview | number) =>
@@ -290,6 +292,34 @@ describe('Catatan server pada faktur Diajukan', () => {
   });
   const priced = (title: string, line_no: number) =>
     `${title}${text.lastWas(money('6000000'))} ${earlier.code} (${text.line(line_no)}).`;
+
+  it('menyebut uang muka yang Kode Pajaknya berbeda, dengan tautan dan barisnya', async () => {
+    const depositId = '01926f1e-0000-7000-8000-0000000000d1';
+    await open(invoice(salesInvoice.submitted({ lines: linesLike(2) })), admin, {
+      ...nothing,
+      po_missing_usual: true,
+      deposit_tax_differences: [
+        {
+          customer_deposit_id: depositId,
+          number: 'UMP/2026/02/0001',
+          tax_code: 'PPN11',
+          line_tax_code: 'PPN12',
+          line_nos: [1, 2],
+        },
+      ],
+    });
+    await screen.findByRole('region', { name: text.title });
+
+    expect(doubts()).toEqual([
+      `${text.depositTax}UMP/2026/02/0001 ${text.depositTaxCode('PPN11')} ${text.lineTaxCode('PPN12')}: ${text.lines} 1, 2. ${text.depositTaxEffect}`,
+      `${text.poMissing}${text.poMissingHelp}`,
+    ]);
+    expect(screen.getByRole('link', { name: 'UMP/2026/02/0001' })).toHaveAttribute(
+      'href',
+      customerDeposits.routes.detail(depositId).to.replace(/\$\w+/, depositId),
+    );
+    expect(screen.getByRole('button', { name: text.line(2) })).toBeInTheDocument();
+  });
 
   it('menyebut tagihan ganda, No. PO, dan harga yang berbeda dengan tautan fakturnya', async () => {
     await open(invoice(salesInvoice.submitted()), admin, {

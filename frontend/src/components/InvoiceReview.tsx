@@ -8,7 +8,7 @@ import { formatDate } from '../lib/dates';
 import { goToLine } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { compareAmounts, formatAmount, formatQuantity } from '../lib/money';
-import { salesInvoices } from '../lib/sourceDocuments';
+import { customerDeposits, salesInvoices } from '../lib/sourceDocuments';
 import { type DocumentReview, LineList, noReview } from './DocumentChecks';
 import styles from './DocumentChecks.module.css';
 
@@ -59,6 +59,10 @@ function notesOf(review: SalesInvoiceReview, minorUnit: number): DocumentReview[
           },
         ]
       : []),
+    ...review.deposit_tax_differences.map((difference) => ({
+      key: `deposit-${difference.customer_deposit_id}-${difference.line_tax_code}`,
+      note: <DepositTaxNote difference={difference} />,
+    })),
     ...(review.po_missing_usual
       ? [{ key: 'po-missing', note: <Note title={text.poMissing}>{text.poMissingHelp}</Note> }]
       : []),
@@ -132,6 +136,21 @@ function PriceNote({
         </Button>
         ).
       </span>
+    </Note>
+  );
+}
+
+function DepositTaxNote({
+  difference,
+}: {
+  difference: SalesInvoiceReview['deposit_tax_differences'][number];
+}) {
+  const { customer_deposit_id: id, number, tax_code: code } = difference;
+  return (
+    <Note title={text.depositTax}>
+      <Link {...customerDeposits.routes.detail(id)}>{number}</Link> {text.depositTaxCode(code)}{' '}
+      <LineList label={text.lineTaxCode(difference.line_tax_code)} numbers={difference.line_nos} />.{' '}
+      {text.depositTaxEffect}
     </Note>
   );
 }

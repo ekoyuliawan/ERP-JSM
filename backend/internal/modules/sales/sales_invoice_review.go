@@ -46,6 +46,17 @@ type PriceDifference struct {
 	Invoice ReviewedInvoice
 }
 
+// DepositTaxDifference is a deducted Uang Muka Pelanggan billed on another DPP ratio or PPN rate than
+// LineNos of the invoice, which all have one Tax Code. The Laporan PPN takes the deposit's DPP off the
+// invoice's, so it then shows a wrong DPP (#509).
+type DepositTaxDifference struct {
+	CustomerDepositID uuid.UUID
+	Number            string
+	TaxCode           string
+	LineTaxCode       string
+	LineNos           []int32
+}
+
 // SalesInvoiceReview is what is odd, and what is in order, about a SUBMITTED Faktur Penjualan.
 type SalesInvoiceReview struct {
 	PeriodOpen           bool
@@ -57,7 +68,8 @@ type SalesInvoiceReview struct {
 	// POUsed are the other invoices of the Customer with the same No. PO, apart from Duplicates.
 	POUsed []ReviewedInvoice
 	// Duplicates have the same No. PO, Total and month as well.
-	Duplicates []ReviewedInvoice
+	Duplicates            []ReviewedInvoice
+	DepositTaxDifferences []DepositTaxDifference
 }
 
 // usualPOInvoices is how many of the latest billed invoices have to carry a No. PO before one without is noted.
@@ -101,7 +113,14 @@ func (s *service) ReviewSalesInvoice(ctx context.Context, id uuid.UUID) (SalesIn
 		if review.PeriodOpen, err = s.finance.PeriodOpenOn(ctx, tx, invoice.InvoiceDate); err != nil {
 			return err
 		}
-		if review.PriceDifferences, err = s.priceDifferences(ctx, q, id, invoice.CustomerID); err != nil {
+		lines, err := q.ListSalesInvoiceLines(ctx, id)
+		if err != nil {
+			return fmt.Errorf("read sales invoice lines: %w", err)
+		}
+		if review.PriceDifferences, err = s.priceDifferences(ctx, q, lines, invoice.CustomerID); err != nil {
+			return err
+		}
+		if review.DepositTaxDifferences, err = s.depositTaxDifferences(ctx, q, id, lines); err != nil {
 			return err
 		}
 		return reviewReference(ctx, q, invoice, &review)
@@ -112,11 +131,64 @@ func (s *service) ReviewSalesInvoice(ctx context.Context, id uuid.UUID) (SalesIn
 	return review, nil
 }
 
-func (s *service) priceDifferences(ctx context.Context, q *store.Queries, id, customerID uuid.UUID) ([]PriceDifference, error) {
-	lines, err := q.ListSalesInvoiceLines(ctx, id)
+// depositTaxDifferences compares the Tax Code of each deducted deposit with that of every line that
+// bears PPN, and answers one difference per deposit and line Tax Code.
+func (s *service) depositTaxDifferences(
+	ctx context.Context, q *store.Queries, id uuid.UUID, lines []store.ListSalesInvoiceLinesRow,
+) ([]DepositTaxDifference, error) {
+	deposits, err := q.ListDeductedDepositTaxCodes(ctx, id)
 	if err != nil {
-		return nil, fmt.Errorf("read sales invoice lines: %w", err)
+		return nil, fmt.Errorf("read the tax codes of the deducted deposits: %w", err)
 	}
+	if len(deposits) == 0 {
+		return nil, nil
+	}
+	taxCodeIDs := make([]*uuid.UUID, 0, len(deposits)+len(lines))
+	for _, d := range deposits {
+		taxCodeIDs = append(taxCodeIDs, &d.TaxCodeID)
+	}
+	for _, l := range lines {
+		taxCodeIDs = append(taxCodeIDs, l.TaxCodeID)
+	}
+	taxCodes, err := taxCodesOfDeposits(ctx, s.finance, taxCodeIDs)
+	if err != nil {
+		return nil, err
+	}
+	var differences []DepositTaxDifference
+	for _, d := range deposits {
+		deposit := taxCodes[d.TaxCodeID]
+		// Where the next line of a Tax Code already noted for this deposit goes.
+		noted := map[uuid.UUID]int{}
+		for _, l := range lines {
+			line := taxCodes[valueOfID(l.TaxCodeID)]
+			// A line without PPN has no DPP in the Laporan PPN to take anything off.
+			if !line.PPNRate.IsPositive() || sameDPPAndPPN(deposit.TaxRule, line.TaxRule) {
+				continue
+			}
+			i, found := noted[line.ID]
+			if !found {
+				i = len(differences)
+				noted[line.ID] = i
+				differences = append(differences, DepositTaxDifference{
+					CustomerDepositID: d.CustomerDepositID, Number: d.Number, TaxCode: deposit.Code, LineTaxCode: line.Code,
+				})
+			}
+			differences[i].LineNos = append(differences[i].LineNos, l.LineNo)
+		}
+	}
+	return differences, nil
+}
+
+// sameDPPAndPPN is whether two Tax Codes make the same DPP and PPN of one value, whatever their names
+// and however their DPP ratio is written.
+func sameDPPAndPPN(a, b finance.TaxRule) bool {
+	return int64(a.DPPNumerator)*int64(b.DPPDenominator) == int64(b.DPPNumerator)*int64(a.DPPDenominator) &&
+		a.PPNRate.Equal(b.PPNRate)
+}
+
+func (s *service) priceDifferences(
+	ctx context.Context, q *store.Queries, lines []store.ListSalesInvoiceLinesRow, customerID uuid.UUID,
+) ([]PriceDifference, error) {
 	last, err := q.ListLastPriceLines(ctx, customerID)
 	if err != nil {
 		return nil, fmt.Errorf("list last prices: %w", err)

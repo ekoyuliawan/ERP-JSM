@@ -461,6 +461,12 @@ func (s *Server) ReviewSalesInvoice(ctx context.Context, request gen.ReviewSales
 		PriceDifferences:     differences,
 		PoUsed:               mapSlice(review.POUsed, toReviewedInvoice),
 		Duplicates:           mapSlice(review.Duplicates, toReviewedInvoice),
+		DepositTaxDifferences: mapSlice(review.DepositTaxDifferences, func(d sales.DepositTaxDifference) gen.DepositTaxDifference {
+			return gen.DepositTaxDifference{
+				CustomerDepositId: d.CustomerDepositID, Number: d.Number, TaxCode: d.TaxCode, LineTaxCode: d.LineTaxCode,
+				LineNos: mapSlice(d.LineNos, func(n int32) int { return int(n) }),
+			}
+		}),
 	}, nil
 }
 

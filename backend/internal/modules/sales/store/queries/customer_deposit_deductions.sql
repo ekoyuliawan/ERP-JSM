@@ -53,6 +53,15 @@ JOIN sls_sales_invoices d ON d.id = u.customer_deposit_id
 WHERE u.sales_invoice_id = @sales_invoice_id
 ORDER BY u.line_no;
 
+-- name: ListDeductedDepositTaxCodes :many
+-- The Tax Code of each deducted Uang Muka Pelanggan that billed PPN, for the review of its invoice.
+SELECT u.customer_deposit_id, COALESCE(d.number, d.draft_code)::text AS number, l.tax_code_id::uuid AS tax_code_id
+FROM sls_sales_invoice_deposits u
+JOIN sls_sales_invoices d ON d.id = u.customer_deposit_id
+JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = d.id AND l.line_no = 1
+WHERE u.sales_invoice_id = @sales_invoice_id AND d.total_ppn > 0
+ORDER BY u.line_no;
+
 -- name: SetSalesInvoiceDepositShare :exec
 UPDATE sls_sales_invoice_deposits SET
     dpp_amount   = sqlc.arg(dpp_amount)::numeric,

@@ -3795,6 +3795,21 @@ type Decimal4 = decimal.Decimal
 // Example: 0.916667
 type Decimal6 = decimal.Decimal
 
+// DepositTaxDifference defines model for DepositTaxDifference.
+type DepositTaxDifference struct {
+	CustomerDepositId openapi_types.UUID `json:"customer_deposit_id"`
+	LineNos           []int              `json:"line_nos"`
+
+	// LineTaxCode Kode Pajak baris faktur yang berbeda
+	LineTaxCode string `json:"line_tax_code"`
+
+	// Number Nomor Uang Muka Pelanggan
+	Number string `json:"number"`
+
+	// TaxCode Kode Pajak uang muka
+	TaxCode string `json:"tax_code"`
+}
+
 // DocumentListSummary Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
 type DocumentListSummary struct {
 	// Posted Dokumen POSTED di antrean yang dipilih
@@ -5548,6 +5563,9 @@ type SalesInvoicePage struct {
 type SalesInvoiceReview struct {
 	// CustomerNpwpRecorded NPWP Pelanggan yang dibekukan di faktur ini terisi
 	CustomerNpwpRecorded bool `json:"customer_npwp_recorded"`
+
+	// DepositTaxDifferences Uang muka ber-PPN yang dipotong dengan rasio DPP atau tarif PPN yang berbeda dari baris faktur, satu per uang muka dan Kode Pajak baris
+	DepositTaxDifferences []DepositTaxDifference `json:"deposit_tax_differences"`
 
 	// Duplicates Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda
 	Duplicates []ReviewedInvoice `json:"duplicates"`
