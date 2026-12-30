@@ -23,12 +23,12 @@ import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LineWarnings } from '../components/LineWarnings';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { PickAmount } from '../components/PickAmount';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
 import { PickSearch } from '../components/PickSearch';
 import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SourceNotice } from '../components/SourceNotice';
+import { TermDiscountAmount } from '../components/TermDiscountAmount';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePickRows } from '../hooks/usePickRows';
 import { useSourceDocument } from '../hooks/useSourceDocument';
@@ -41,7 +41,7 @@ import type {
   VendorPaymentInput,
 } from '../lib/api/client';
 import { formatDate, isDate, today } from '../lib/dates';
-import { emptyLines, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
+import { emptyLines, fillValue, lineAt, linePath, moneyHeaderControl } from '../lib/documentForm';
 import { messages } from '../lib/messages';
 import {
   compareAmounts,
@@ -61,6 +61,8 @@ import {
 import {
   billLine,
   discountOf,
+  discountOnLeaving,
+  expectedDiscount,
   emptyVendorLine,
   hasFee,
   newVendorPaymentValues,
@@ -319,17 +321,44 @@ function AmountCell({
   label,
   required = false,
 }: CellProps & { name: 'cash' | 'discount'; label: string; required?: boolean }) {
+  const bill = row.candidate?.bill;
+  // A Potongan the Termin gave is for a bill the Tunai pay off.
+  const judge = (openBill: OpenBill, index: number) => {
+    const line = form.getValues(lineAt(index));
+    const discount = discountOnLeaving(openBill, line, currency.minor_unit);
+    if (discount !== undefined) {
+      fillValue(form, linePath(index, 'discount'), discount);
+    }
+  };
+  const at = row.line;
   return (
-    <PickAmount
-      control={form.control}
+    <TermDiscountAmount
+      form={form}
       idPrefix={idPrefix}
-      name={row.line === undefined ? undefined : linePath(row.line, name)}
       label={label}
       no={no}
       required={required}
       minorUnit={currency.minor_unit}
-      onStart={(typed) => {
-        start(row, { [name]: typed });
+      isDiscount={name === 'discount'}
+      picked={
+        at === undefined
+          ? undefined
+          : {
+              name: linePath(at, name),
+              discount: linePath(at, 'discount'),
+              document: linePath(at, 'bill_id'),
+              setOwn: (own) => {
+                form.setValue(linePath(at, 'own_discount'), own, { shouldDirty: !own });
+              },
+              judge: () => {
+                if (bill !== undefined) {
+                  judge(bill, at);
+                }
+              },
+            }
+      }
+      onStart={(typed, mark) => {
+        start(row, { [name]: typed, ...mark });
       }}
     />
   );
@@ -380,12 +409,14 @@ function VendorLineWarnings({
 }: CellShared & { row: BillRow; index: number }) {
   const line = useLine(form.control, index);
   const bill = row.candidate?.bill;
+  // The bill's term discount on this date, once the line's Tunai pay it off.
+  const termDiscount = bill && expectedDiscount(bill, line);
   return (
     <LineWarnings
       warnings={[
-        bill === undefined || compareAmounts(discountOf(line), bill.discount) === 0
+        termDiscount === undefined || compareAmounts(discountOf(line), termDiscount) === 0
           ? null
-          : text.discountDiffers(formatAmount(bill.discount, currency.minor_unit)),
+          : text.discountDiffers(formatAmount(termDiscount, currency.minor_unit)),
       ]}
     />
   );
