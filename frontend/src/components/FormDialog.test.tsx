@@ -104,7 +104,15 @@ const closings: { way: string; close: (user: UserEvent) => Promise<void> }[] = [
   { way: 'Batal', close: (user) => user.click(screen.getByRole('button', { name: 'Batal' })) },
   {
     way: 'tombol tutup',
-    close: (user) => user.click(screen.getByRole('button', { name: 'Close' })),
+    // The question before input is lost has a close button of its own, and stays in jsdom
+    // after it is answered: the form's dialog opened first, so its button comes first.
+    close: (user) => {
+      const [button] = screen.getAllByRole('button', { name: 'Close' });
+      if (button === undefined) {
+        throw new Error('no close button');
+      }
+      return user.click(button);
+    },
   },
   {
     way: 'Escape',

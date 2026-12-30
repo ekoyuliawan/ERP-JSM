@@ -1,7 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { getRouteApi } from '@tanstack/react-router';
-import { Flex, Form, Input, theme } from 'antd';
+import { Form, Input } from 'antd';
 
+import { FieldPair } from '../components/FieldPair';
 import type { MasterFieldsProps } from '../components/MasterRecordDialog';
 import { type MasterRecordDeclaration, MasterRecordPage } from '../components/MasterRecordPage';
 import { TextField } from '../components/TextField';
@@ -25,7 +26,6 @@ const route = getRouteApi('/shell/finance/tax-codes');
 
 /** The name, then the DPP ratio and rates: typed on a new Tax Code, shown locked on a change. */
 function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode, TaxCodeValues>) {
-  const { token } = theme.useToken();
   const name = (
     <TextField control={control} idPrefix="tax-code" name="name" label={text.nameLabel} required />
   );
@@ -33,7 +33,7 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
     return (
       <>
         {name}
-        <Flex gap={token.marginSM}>
+        <FieldPair hint={text.ruleFixed}>
           <Form.Item label={text.dppLabel} htmlFor="tax-code-dpp">
             <Input id="tax-code-dpp" value={dppOf(record)} disabled />
           </Form.Item>
@@ -43,15 +43,14 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           <Form.Item label={text.pph23RateLabel} htmlFor="tax-code-pph23">
             <Input id="tax-code-pph23" value={percentOfRate(record.pph23_rate)} disabled />
           </Form.Item>
-        </Flex>
-        <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.ruleFixed}</p>
+        </FieldPair>
       </>
     );
   }
   return (
     <>
       {name}
-      <Flex gap={token.marginSM}>
+      <FieldPair hint={text.dppHelp}>
         <TextField
           control={control}
           idPrefix="tax-code"
@@ -66,9 +65,8 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           label={text.dppDenominatorLabel}
           required
         />
-      </Flex>
-      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.dppHelp}</p>
-      <Flex gap={token.marginSM}>
+      </FieldPair>
+      <FieldPair hint={text.ruleLater}>
         <TextField
           control={control}
           idPrefix="tax-code"
@@ -83,8 +81,7 @@ function TaxCodeFields({ form: { control }, record }: MasterFieldsProps<TaxCode,
           label={text.pph23RateLabel}
           required
         />
-      </Flex>
-      <p style={{ color: token.colorTextSecondary, marginTop: 0 }}>{text.ruleLater}</p>
+      </FieldPair>
     </>
   );
 }

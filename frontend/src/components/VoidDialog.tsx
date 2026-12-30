@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Alert, Button, Flex, Form, theme } from 'antd';
+import { Alert, Button, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { useActionFocus } from '../hooks/useActionFocus';
@@ -13,6 +13,7 @@ import { placeServerErrors } from '../lib/serverErrors';
 import { type VoidValues, voidFields, voidSchema } from '../lib/voidForm';
 import { Amount } from './Amount';
 import { DateField } from './DocumentFormFields';
+import { DialogButtons } from './Dialog';
 import { FormDialog } from './FormDialog';
 import type { RecapRow } from './PostingRecap';
 import { requiredMark } from './RequiredMark';
@@ -136,12 +137,12 @@ export function VoidDialog({
               multiline
             />
             {reversal !== undefined && <Reversal {...reversal} />}
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{text.cancel}</Button>
               <Button type="primary" danger htmlType="submit" loading={pending}>
                 {confirmLabel}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

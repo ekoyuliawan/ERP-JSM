@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, theme } from 'antd';
+import { Button, Form, theme } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import { useActionFocus } from '../hooks/useActionFocus';
@@ -7,6 +7,7 @@ import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { messages } from '../lib/messages';
 import { type ReturnValues, returnFields, returnSchema } from '../lib/returnForm';
 import { placeServerErrors } from '../lib/serverErrors';
+import { DialogButtons } from './Dialog';
 import { FormDialog } from './FormDialog';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -96,12 +97,12 @@ export function ReturnDialog({
               multiline
               extra={note}
             />
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{cancelLabel}</Button>
               <Button type="primary" htmlType="submit" loading={pending}>
                 {confirmLabel}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

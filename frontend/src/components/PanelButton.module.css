@@ -3,7 +3,11 @@
   display: inline-flex;
 }
 
+/* The panel reaches the edges of its popup, so what stands at its foot does not stick out of it. */
 .panel {
-  width: var(--ant-list-panel-width);
+  box-sizing: border-box;
+  width: calc(var(--ant-list-panel-width) + 2 * var(--ant-padding-sm));
   max-width: 80vw;
+  margin: calc(-1 * var(--ant-padding-sm));
+  padding: var(--ant-padding-sm);
 }

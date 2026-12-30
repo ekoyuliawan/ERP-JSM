@@ -12,6 +12,7 @@ import {
   type ChangePasswordValues,
 } from '../lib/passwordForm';
 import { placeServerErrors } from '../lib/serverErrors';
+import { DialogButtons } from './Dialog';
 import { FormField } from './FormField';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -144,10 +145,10 @@ export function ChangePasswordForm({
             {secondaryAction}
           </Flex>
         ) : (
-          <Flex justify="end" gap={token.marginSM}>
+          <DialogButtons>
             {secondaryAction}
             {submit}
-          </Flex>
+          </DialogButtons>
         )}
       </Form>
     </>
