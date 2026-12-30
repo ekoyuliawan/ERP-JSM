@@ -4,7 +4,6 @@ import { flushSync } from 'react-dom';
 import type { Control, FieldPath, FieldValues } from 'react-hook-form';
 
 import { useLeftAfterTyping } from '../hooks/useLeftAfterTyping';
-
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { NumberInput } from './DocumentFormFields';

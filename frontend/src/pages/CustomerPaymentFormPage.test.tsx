@@ -1701,6 +1701,25 @@ describe('Form Penerimaan Pelanggan: Diskon pelunasan hanya bila faktur menjadi 
     expect(discountOf(1)).toHaveValue('');
   });
 
+  it('tidak menganggap berubah Draf yang diskonnya diketik lalu dikembalikan seperti semula', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      serveOpenInvoices([], [first]),
+      serveDocument(customerPayment.draft()),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await listed(first.number);
+
+    await user.type(discountOf(1), '1{Backspace}');
+    await user.tab();
+
+    expect(unloadPrevented()).toBe(false);
+  });
+
   it('tidak mengubah diskon Draf tersimpan yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
     const draft = customerPayment.draft();
     const [line] = draft.allocations;

@@ -117,37 +117,6 @@ const CashFollows = createContext<{ invoiceId: string | undefined; stop: () => v
   stop: () => undefined,
 });
 
-/** Fills in the Tunai of the line while it is the only one and still follows; draws nothing. */
-function FollowingCash({ form, currency }: PartProps) {
-  const { invoiceId, stop } = useContext(CashFollows);
-  const { control } = form;
-  const customerId = useWatch({ control, name: 'customer_id' });
-  const date = useWatch({ control, name: 'document_date' });
-  const received = useWatch({ control, name: 'cash_received' });
-  const lines = useWatch({ control, name: 'lines' });
-  const open = useOpenInvoices(customerId, date);
-  const [line, ...others] = lines;
-  const invoice = open.data?.find(({ id }) => id === invoiceId);
-  useFollowingCash(
-    form,
-    line !== undefined && others.length === 0 && invoice?.id === line.invoice_id
-      ? {
-          cash: followingCash(invoice.outstanding, line, received, currency.minor_unit),
-          from: JSON.stringify([
-            date,
-            received,
-            line.invoice_id,
-            line.discount,
-            line.pph23_withheld,
-            line.credit_used,
-          ]),
-        }
-      : undefined,
-    stop,
-  );
-  return null;
-}
-
 /**
  * Empties or fills again the Diskon pelunasan of a line once one of the amounts it turns on is
  * left: a term discount is for an invoice the payment pays off.
@@ -182,6 +151,44 @@ function useDiscountOnLeaving(form: UseFormReturn<CustomerPaymentValues>, curren
       fillValue(form, linePath(index, 'cash'), cash);
     }
   };
+}
+
+/** Fills in the Tunai of the line while it is the only one and still follows; draws nothing. */
+function FollowingCash({ form, currency }: PartProps) {
+  const { invoiceId, stop } = useContext(CashFollows);
+  const { control } = form;
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const received = useWatch({ control, name: 'cash_received' });
+  const lines = useWatch({ control, name: 'lines' });
+  const open = useOpenInvoices(customerId, date);
+  const [line, ...others] = lines;
+  const invoice = open.data?.find(({ id }) => id === invoiceId);
+  const judge = useDiscountOnLeaving(form, currency);
+  useFollowingCash(
+    form,
+    line !== undefined && others.length === 0 && invoice?.id === line.invoice_id
+      ? {
+          cash: followingCash(invoice.outstanding, line, received, currency.minor_unit),
+          from: JSON.stringify([
+            date,
+            received,
+            line.invoice_id,
+            line.discount,
+            line.pph23_withheld,
+            line.credit_used,
+          ]),
+        }
+      : undefined,
+    stop,
+    // Checked again, it comes with the whole term discount, whatever the Tunai diterima pay.
+    () => {
+      if (invoice !== undefined) {
+        judge(invoice, 0);
+      }
+    },
+  );
+  return null;
 }
 
 /** The Tunai diterima, which the Tunai of a followed line are judged by. */
@@ -433,6 +440,13 @@ function AmountCell({
       form.setValue(linePath(row.line, 'own_discount'), true);
     }
   };
+  // Typed back to what the saved Draf holds, it is no change, so no longer the User's own.
+  const settleOwnDiscount = (line: number) => {
+    const { isDirty } = form.getFieldState(linePath(line, 'discount'));
+    if (!isDirty && !form.getFieldState(linePath(line, 'invoice_id')).isDirty) {
+      form.setValue(linePath(line, 'own_discount'), false, { shouldDirty: true });
+    }
+  };
   return (
     <PickAmount
       control={form.control}
@@ -446,13 +460,16 @@ function AmountCell({
         start(row, { [name]: typed, ...(isDiscount && { own_discount: true }) });
       }}
       onTyped={onTyped}
-      onLeft={
-        isDiscount || invoice === undefined || row.line === undefined
-          ? undefined
-          : () => {
-              judge(invoice, row.line ?? 0);
-            }
-      }
+      onLeft={() => {
+        if (row.line === undefined) {
+          return;
+        }
+        if (isDiscount) {
+          settleOwnDiscount(row.line);
+        } else if (invoice !== undefined) {
+          judge(invoice, row.line);
+        }
+      }}
     />
   );
 }

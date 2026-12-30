@@ -285,6 +285,18 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(saved?.allocations).toMatchObject([{ cash: '12980000', discount: '100000' }]);
   });
 
+  it('tidak memberi diskon pada faktur asal yang dicentang lagi saat Tunai diterima tidak melunasinya', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    await user.type(receivedField(), '5000000');
+    await user.tab();
+
+    await user.click(checkOf(source.number));
+    await user.click(checkOf(source.number));
+
+    expect(lineField(text.cashLabel, 2)).toHaveValue('5.000.000,00');
+    expect(lineField(text.discountLabel, 2)).toHaveValue('');
+  });
+
   it('menghitung ulang Tunai baris saat Diskon pelunasan, PPh 23, dan Kredit dipakai diubah', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '13320000');

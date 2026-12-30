@@ -13,12 +13,14 @@ export interface FollowedCash {
  * Puts `followed.cash` on the first line each time `followed.from` changes, and after a spell with
  * nothing to follow. A new figure from the same entries, such as a sisa faktur loaded again after
  * a refused save, changes nothing: what is on screen is not rewritten under the User. A second
- * line calls `onSecondLine`, however it came in.
+ * line calls `onSecondLine`, however it came in, and `onResumed` follows the first figure put on a
+ * line that had nothing to follow, such as one checked again.
  */
 export function useFollowingCash(
   { control, getValues, setValue, getFieldState }: UseFormReturn<CustomerPaymentValues>,
   followed: FollowedCash | undefined,
   onSecondLine: () => void,
+  onResumed: () => void,
 ): void {
   const several = useWatch({
     control,
@@ -36,6 +38,7 @@ export function useFollowingCash(
     if (next.from === appliedFrom.current) {
       return;
     }
+    const resumed = appliedFrom.current === undefined;
     appliedFrom.current = next.from;
     if (getValues('lines.0.cash') !== next.cash) {
       setValue('lines.0.cash', next.cash, {
@@ -43,6 +46,9 @@ export function useFollowingCash(
         // An error shown on it, such as "Tunai wajib diisi", goes once the value answers it.
         shouldValidate: getFieldState('lines.0.cash').invalid,
       });
+    }
+    if (resumed) {
+      onResumed();
     }
   });
   useEffect(() => {
