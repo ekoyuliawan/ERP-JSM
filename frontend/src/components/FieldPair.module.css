@@ -1,0 +1,9 @@
+/* The room kept under the pair is that of the pair, so what is said of it stands under its isian. */
+.pair .side :global(.ant-form-item) {
+  margin-bottom: 0;
+}
+
+/* A label longer than its half turns to a second line rather than push the other one out. */
+.side {
+  min-width: 0;
+}

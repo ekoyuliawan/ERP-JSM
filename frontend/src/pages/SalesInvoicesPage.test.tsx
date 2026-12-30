@@ -648,7 +648,9 @@ describe('Pelunasan di Daftar Faktur Penjualan', () => {
       expect(window.location.search).toContain('settlement_status=UNPAID');
     });
 
-    await user.click(screen.getByRole('button', { name: messages.documentList.clear }));
+    // At the foot of the open panel, which also clears them as the one beside the chips does.
+    const panel = screen.getByRole('dialog', { name: messages.documentList.filterTitle });
+    await user.click(within(panel).getByRole('button', { name: messages.documentList.clear }));
     await waitFor(() => {
       expect(window.location.search).not.toContain('settlement_status');
     });

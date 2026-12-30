@@ -1,11 +1,10 @@
-import { Modal } from 'antd';
 import { type ReactNode } from 'react';
 
 import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
 import { messages } from '../lib/messages';
-import { wideDialogWidth } from '../theme';
+import { Dialog } from './Dialog';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
 const enabledInputs = 'input:not([type="hidden"]):enabled, textarea:enabled, select:enabled';
@@ -50,16 +49,9 @@ export function FormDialog({
     <>
       {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
       <UnsavedChangesDialog changes={unsaved} title={messages.unsavedChanges.discardTitle(title)} />
-      <Modal
-        open
-        title={title}
-        onCancel={close}
-        footer={null}
-        destroyOnHidden
-        {...(wide && { width: wideDialogWidth })}
-      >
+      <Dialog open title={title} onCancel={close} footer={null} destroyOnHidden wide={wide}>
         <div ref={focusFirstInput}>{children(close)}</div>
-      </Modal>
+      </Dialog>
     </>
   );
 }

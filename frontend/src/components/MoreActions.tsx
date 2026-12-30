@@ -5,6 +5,7 @@ import { Button, Dropdown } from 'antd';
 import { type ReactNode, useRef } from 'react';
 
 import type { Destination } from '../lib/sourceDocuments';
+import { menuOverflow } from '../theme';
 import styles from './MoreActions.module.css';
 
 interface NamedAction {
@@ -49,6 +50,7 @@ export function MoreActions({
     <Dropdown
       trigger={['click']}
       autoFocus
+      autoAdjustOverflow={menuOverflow}
       menu={{
         items: actions.map((action) => ({
           key: action.key,

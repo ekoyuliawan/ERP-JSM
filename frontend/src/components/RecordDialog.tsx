@@ -1,7 +1,8 @@
-import { Button, Flex, Form, theme } from 'antd';
+import { Button, Form, theme } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { DialogButtons } from './Dialog';
 import { FormDialog } from './FormDialog';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -62,12 +63,12 @@ export function RecordDialog({
             noValidate
           >
             {children}
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{cancelLabel}</Button>
               <Button type="primary" htmlType="submit" loading={pending}>
                 {submitLabel}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

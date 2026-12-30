@@ -5,6 +5,7 @@ import type { ConfigProviderProps, ThemeConfig } from 'antd';
 import fieldMessage from './components/FieldMessage.module.css';
 import invalidFocus from './components/InvalidFocus.module.css';
 import look from './components/Appearance.module.css';
+import popups from './components/Popups.module.css';
 import primaryButton from './components/PrimaryButton.module.css';
 
 // The palette. Purple marks what is chosen or focused, and links; yellow is the one next step;
@@ -73,6 +74,10 @@ const shape = {
   borderRadiusLG: 10,
   borderRadiusSM: 4,
   controlHeight: 36,
+  // Not an AntD token: the two buttons of a question, such as that of a Void.
+  questionButtonHeight: 32,
+  // Not an AntD token: the widest a question opens, as a dialog of isian does.
+  questionWidth: 480,
   // Not an AntD token: the form a User signs in with.
   signInWidth: 380,
   // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
@@ -236,6 +241,15 @@ const primary = {
 const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
+
+/** A menu that fits on neither side of its button moves along it, and is seen whole. */
+export const menuOverflow = { adjustX: 1, adjustY: 1, shiftY: true } as const;
+
+/**
+ * How far each level of a tree of Akun stands in: its button and the room after it, so a child's
+ * button starts under its parent's Kode.
+ */
+export const treeIndent = 27;
 
 /** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
 export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
@@ -561,6 +575,10 @@ export const appearance: ConfigProviderProps = {
   form: { classNames: { root: fieldMessage.form ?? '' } },
   table: { classNames: { root: look.table ?? '' } },
   typography: { classNames: { root: look.text ?? '' } },
+  // Every menu, question and panel keeps off the edges of the window (Popups.module.css).
+  dropdown: { classNames: { root: popups.popup ?? '' } },
+  popover: { classNames: { root: popups.popup ?? '' } },
+  popconfirm: { classNames: { root: `${popups.popup ?? ''} ${popups.question ?? ''}` } },
   // A long title turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };

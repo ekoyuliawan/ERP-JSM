@@ -1,7 +1,7 @@
 import { CalendarBlankIcon } from '@phosphor-icons/react/dist/csr/CalendarBlank';
 import { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
-import { Checkbox, ConfigProvider, Form, Radio } from 'antd';
+import { Button, Checkbox, ConfigProvider, Form, Radio } from 'antd';
 import type { ReactNode } from 'react';
 
 import type { ListViewControl } from '../hooks/useListView';
@@ -47,6 +47,10 @@ interface ListBarProps {
   /** The isian of Saring, and the id of its button. */
   filters: ReactNode;
   filterButtonId: string;
+  /** Lifts every filter of Saring at once. */
+  onClear: () => void;
+  /** Some filter narrows the list, so there is one to lift. */
+  filtered: boolean;
   columns: readonly { key: string; title: string; always?: boolean }[];
   view: ListViewControl;
 }
@@ -59,6 +63,8 @@ export function ListBar({
   rangeIgnored = false,
   filters,
   filterButtonId,
+  onClear,
+  filtered,
   columns,
   view,
 }: ListBarProps) {
@@ -88,7 +94,24 @@ export function ListBar({
             id={filterButtonId}
             icon={<FunnelIcon aria-hidden />}
             label={text.filterTitle}
-            panel={<FilterPanel>{filters}</FilterPanel>}
+            panel={
+              <FilterPanel
+                title={text.filterTitle}
+                foot={
+                  <Button
+                    type="link"
+                    size="small"
+                    className={styles.clear ?? ''}
+                    disabled={!filtered}
+                    onClick={onClear}
+                  >
+                    {text.clear}
+                  </Button>
+                }
+              >
+                {filters}
+              </FilterPanel>
+            }
           >
             {text.filter}
           </PanelButton>

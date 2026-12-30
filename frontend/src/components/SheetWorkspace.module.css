@@ -10,6 +10,18 @@
   border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
 }
 
+/* An isian of the strip, named as the isian of any form, level with the headings beside it. */
+.strip:has(> .field) {
+  align-items: flex-start;
+}
+
+.field > label {
+  display: block;
+  margin-bottom: var(--ant-margin-xxs);
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+}
+
 /* Figures that belong together, under one small heading. */
 .group {
   display: flex;
@@ -69,10 +81,11 @@
   align-items: center;
   gap: var(--ant-margin-xs) var(--ant-margin);
   margin-top: auto;
-  min-height: var(--ant-foot-height);
-  padding: var(--ant-padding-xs) var(--ant-page-padding);
+  min-height: var(--ant-list-foot-height);
+  padding: var(--ant-padding-xxs) var(--ant-page-padding);
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
-  background: var(--ant-color-bg-container);
+  /* The ground of a list's foot. */
+  background: var(--ant-color-bg-layout);
 }
 
 .end {

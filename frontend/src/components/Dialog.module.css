@@ -1,0 +1,106 @@
+/* A dialog is at most as tall as the window but for a margin: its title and its buttons stay, and
+   what is between them scrolls. Named with AntD's own classes, to outweigh its rules added after
+   this file. */
+.container:global(.ant-modal-container):global(.ant-modal-container) {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - var(--ant-margin-xxl));
+  overflow: hidden;
+  padding: 0;
+}
+
+/* The title is 16px from what it names, and the close button stands on its line. */
+.header:global(.ant-modal-header):global(.ant-modal-header) {
+  flex: none;
+  margin: 0;
+  padding: var(--ant-padding) var(--ant-margin-xxl) var(--ant-padding) var(--ant-padding-lg);
+}
+
+.container :global(.ant-modal-close) {
+  /* The close button is taller than the title's line: their middles meet. */
+  top: calc(
+    var(--ant-padding) +
+      (
+        var(--ant-modal-title-font-size) * var(--ant-modal-title-line-height) -
+          var(--ant-control-height)
+      ) /
+      2
+  );
+  inset-inline-end: var(--ant-padding-sm);
+}
+
+.body:global(.ant-modal-body):global(.ant-modal-body) {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 var(--ant-padding-lg) var(--ant-padding);
+  /* A field brought into sight is left neither under the band of buttons nor without its label
+     under the title. */
+  scroll-padding-block: calc(var(--ant-control-height) + var(--ant-margin-xs))
+    calc(var(--ant-control-height) + 2 * var(--ant-padding-sm) + var(--ant-line-width));
+}
+
+.body:global(.ant-modal-body):has(.band) {
+  padding-bottom: 0;
+}
+
+/* The buttons of a dialog, at the end of their line. */
+.band {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--ant-margin-xs);
+}
+
+/* At the foot of a dialog they are a band of their own, over a line. */
+.body .band,
+.band:global(.ant-modal-footer):global(.ant-modal-footer) {
+  margin: 0;
+  padding: var(--ant-padding-sm) var(--ant-padding-lg);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  background: var(--ant-color-totals-bg);
+}
+
+/* The gap alone parts them: AntD adds a margin of its own between two. */
+.band:global(.ant-modal-footer):global(.ant-modal-footer) > :global(.ant-btn) {
+  margin: 0;
+}
+
+.body .band {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  margin-inline: calc(-1 * var(--ant-padding-lg));
+}
+
+/* Focus on a button of the band does not scroll the body: the band is always in sight. */
+.body .band > * {
+  scroll-margin-bottom: calc(
+    -1 * (var(--ant-control-height) + 2 * var(--ant-padding-sm) + var(--ant-line-width))
+  );
+}
+
+/* What is said under an isian fills the room kept for a message, so the next label stands as far
+   down with it as without, also while there is a message over it. */
+.body :global(.ant-form-item):has(> :global(.ant-form-item-row) :global(.ant-form-item-extra)) {
+  margin-bottom: 0;
+}
+
+.body :global(.ant-form-item) :global(.ant-form-item-extra) {
+  min-height: 0;
+  padding-bottom: calc(
+    var(--ant-form-item-margin-bottom) - var(--ant-padding-xxs) - var(--ant-font-size-sm) *
+      var(--ant-line-height-sm)
+  );
+  font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
+}
+
+/* A value that is only read stands as near its label as the words of an isian do: AntD sets one
+   the height of an isian lower. */
+.body :global(.ant-form-item) output {
+  padding-top: 0;
+}
+
+.body :global(.ant-form-item) :global(.ant-form-item-control-input):has(output) {
+  min-height: 0;
+}

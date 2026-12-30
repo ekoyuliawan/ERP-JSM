@@ -17,7 +17,6 @@ import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { Customer, Permission } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError, VersionConflictError } from '../lib/api/errors';
-import { formatDate, today } from '../lib/dates';
 import { focusFirstError } from '../lib/errorFocus';
 import { type MasterValues, codeAndStatusControl, pageControl } from '../lib/masterRecords';
 import { messages } from '../lib/messages';
@@ -42,6 +41,7 @@ import { requiredMark } from './RequiredMark';
 import { RequirePermission } from './RequirePermission';
 import { SaveErrors } from './SaveErrors';
 import { TextField } from './TextField';
+import { TrailSteps } from './TrailSteps';
 import { Loading, Unavailable } from './Unavailable';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
@@ -392,29 +392,17 @@ function History({ record }: { record: TrackedRecord }) {
           {
             Icon: PencilSimpleIcon,
             label: text.updated,
-            by: record.updated_by,
+            by: record.updated_by.name,
             at: record.updated_at,
           },
         ]
       : []),
-    { Icon: PlusIcon, label: text.created, by: record.created_by, at: record.created_at },
+    { Icon: PlusIcon, label: text.created, by: record.created_by.name, at: record.created_at },
   ];
   return (
     <Card>
       <h2 className={own.heading}>{text.history}</h2>
-      <ul className={own.steps}>
-        {steps.map(({ Icon, label, by, at }) => (
-          <li key={label}>
-            <Icon aria-hidden />
-            <span className={own.who}>
-              {label} <Typography.Text type="secondary">{by.name}</Typography.Text>
-            </span>
-            <Typography.Text type="secondary" className={own.when ?? ''}>
-              {formatDate(today(new Date(at)))}
-            </Typography.Text>
-          </li>
-        ))}
-      </ul>
+      <TrailSteps steps={steps} />
     </Card>
   );
 }

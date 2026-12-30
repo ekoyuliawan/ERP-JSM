@@ -333,6 +333,7 @@ function FiscalYearSection({
   pendingPeriodId,
   onChange,
 }: FiscalYearSectionProps) {
+  const { token } = theme.useToken();
   const columns: TableColumnsType<FiscalPeriod> = [
     { title: text.periodLabel, key: 'period', render: (_, period) => periodName(period) },
     {
@@ -367,25 +368,29 @@ function FiscalYearSection({
       key: 'actions',
       fixed: 'end',
       render: (_, period) => {
+        // As wide in every year, whatever its buttons say, so they stand in one column.
+        const room = { width: token.controlHeight * 3 };
         const kind = changes.find((k) => changeable[k] === period.id);
         if (kind === undefined) {
-          return null;
+          return <div style={room} />;
         }
         const copy = changeText[kind];
         return (
-          <ConfirmButton
-            title={copy.confirm(periodName(period))}
-            description={copy.confirmHelp}
-            confirmLabel={copy.confirmOk}
-            cancelLabel={text.cancel}
-            onConfirm={(button) => onChange(kind, period, button)}
-            type="link"
-            className={rowActionClass}
-            // The pressed button stays on, so the focus can go back to it.
-            disabled={pendingPeriodId !== undefined && pendingPeriodId !== period.id}
-          >
-            {copy.action}
-          </ConfirmButton>
+          <div style={room}>
+            <ConfirmButton
+              title={copy.confirm(periodName(period))}
+              description={copy.confirmHelp}
+              confirmLabel={copy.confirmOk}
+              cancelLabel={text.cancel}
+              onConfirm={(button) => onChange(kind, period, button)}
+              type="link"
+              className={rowActionClass}
+              // The pressed button stays on, so the focus can go back to it.
+              disabled={pendingPeriodId !== undefined && pendingPeriodId !== period.id}
+            >
+              {copy.action}
+            </ConfirmButton>
+          </div>
         );
       },
     });

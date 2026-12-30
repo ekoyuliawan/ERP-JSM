@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { Button, Flex, Form, Input, theme } from 'antd';
+import { Button, Form, Input } from 'antd';
 import { useForm } from 'react-hook-form';
 
 import {
@@ -18,6 +18,7 @@ import {
 import { messages } from '../lib/messages';
 import { placeServerErrors } from '../lib/serverErrors';
 import { DateField } from './DocumentFormFields';
+import { DialogButtons } from './Dialog';
 import { FormDialog } from './FormDialog';
 import { FormField } from './FormField';
 import { requiredMark } from './RequiredMark';
@@ -42,7 +43,6 @@ export function StartBankReconciliationDialog({
   onClose,
   onStarted,
 }: StartBankReconciliationDialogProps) {
-  const { token } = theme.useToken();
   const options = useBankReconciliationFormOptions();
   const start = useStartBankReconciliation();
   const form = useForm<StartReconciliationValues>({
@@ -115,6 +115,7 @@ export function StartBankReconciliationDialog({
               label={text.statementBalanceLabel}
               required
               id={`${idPrefix}-statement-balance`}
+              extra={text.statementBalanceHelp}
             >
               {(field, describedBy) => (
                 <Input
@@ -129,15 +130,12 @@ export function StartBankReconciliationDialog({
                 />
               )}
             </FormField>
-            <p style={{ color: token.colorTextSecondary, marginTop: -token.marginXS }}>
-              {text.statementBalanceHelp}
-            </p>
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close}>{text.cancel}</Button>
               <Button type="primary" htmlType="submit" loading={start.isPending}>
                 {text.startSubmit}
               </Button>
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

@@ -16,7 +16,16 @@ import {
   wcag,
   worstOf,
 } from './browser.ts';
-import { type Schemas, journalPreview, me, posted, submitted, unbroken, user } from './fixtures.ts';
+import {
+  type Schemas,
+  huge,
+  journalPreview,
+  me,
+  posted,
+  submitted,
+  unbroken,
+  user,
+} from './fixtures.ts';
 import { note, others, waiting } from './fixtures/documents.ts';
 import { long, threeLines, unposted, worst, worstUnposted } from './fixtures/invoices.ts';
 import { visits } from './visits.ts';
@@ -228,12 +237,18 @@ test.describe('detail dokumen', () => {
 
   // The column of the names must not be what is squeezed between the columns of figures, and
   // making room for it must not push a figure out of sight.
-  test('baris muat di lembar pada 1200px dengan kolom Barang/Jasa paling sempit 200px', async ({
+  // 190px, from 200px: the Pusat Biaya's title keeps one line now, which the names pay for (#636).
+  test('baris muat di lembar pada 1200px dengan kolom Barang/Jasa paling sempit 190px', async ({
     page,
   }) => {
     await openInvoice(page, posted, 1200);
     const head = page.getByRole('columnheader', { name: messages.salesInvoices.itemLabel });
-    expect((await head.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(200);
+    expect((await head.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(190);
+    const centre = page
+      .getByRole('columnheader', { name: messages.salesInvoices.costCenterLabel })
+      .first();
+    // One line: a title of two is as tall as two lines of 18px.
+    expect((await centre.boundingBox())?.height ?? 0).toBeLessThan(36);
     const hidden = await head.evaluate((cell) => {
       const scroller = cell.closest('table')?.parentElement;
       return scroller ? scroller.scrollWidth - scroller.clientWidth : undefined;
@@ -453,7 +468,8 @@ test.describe('detail dokumen', () => {
       }
       scroller.scrollTop +=
         el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 10;
-      const stops = [...scroller.querySelectorAll<HTMLElement>('a[href], button')];
+      // A line's Kode Pajak and a long Pusat Biaya are stops too (#636).
+      const stops = [...scroller.querySelectorAll<HTMLElement>('a[href], button, [tabindex="0"]')];
       stops[stops.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
     });
 
@@ -557,6 +573,169 @@ test.describe('detail dokumen', () => {
     expect(head?.x).toBe(credit?.x);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     await expect(page.getByRole('button', { name: cycle.moreActions })).toBeHidden();
+  });
+
+  // #636: what a line says stands on the sheet of a 1366 x 650 window, however large its amounts.
+  const thirteenDigits: Schemas['SalesInvoice'] = {
+    ...posted,
+    lines: posted.lines.map((each) => ({
+      ...each,
+      unit_price: huge,
+      amount: huge,
+      dpp_amount: huge,
+      ppn_amount: huge,
+      cost_center: {
+        id: '0190f1d2-0000-7000-8000-00000000c009',
+        code: 'OPS-JKT',
+        name: 'Operasional Jakarta',
+      },
+    })),
+  };
+  /** `openInvoice` answers with the fixtures of each id; this answers with `invoice` itself. */
+  const openAsGiven = async (page: Page, invoice: Schemas['SalesInvoice']) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, `/sales/invoices/${invoice.id}`, title(page), {
+      ...cashier,
+      [`/api/v1/sales-invoices/${invoice.id}`]: invoice,
+    });
+  };
+  const lines = (page: Page) =>
+    page.getByRole('table').filter({ has: page.getByRole('cell', { name: '1', exact: true }) });
+  test('semua kolom baris tampil tanpa digulir pada 1366 x 650 dengan nominal 13 digit', async ({
+    page,
+  }) => {
+    await openAsGiven(page, thirteenDigits);
+    await expect(page.getByRole('cell', { name: 'OPS-JKT — Operasional Jakarta' })).toBeVisible();
+
+    const hidden = await lines(page)
+      .last()
+      .evaluate((table) => {
+        const box = table.parentElement;
+        return box === null ? undefined : box.scrollWidth - box.clientWidth;
+      });
+    expect(hidden).toBeLessThanOrEqual(1);
+  });
+
+  test('baris tanpa keterangan lain setinggi paling banyak 66px pada 1366 x 650', async ({
+    page,
+  }) => {
+    const bare: Schemas['SalesInvoice'] = {
+      ...thirteenDigits,
+      lines: thirteenDigits.lines.map((each) => ({ ...each, revenue_account: undefined })),
+    };
+    await openAsGiven(page, bare);
+    await expect(page.getByRole('cell', { name: 'OPS-JKT — Operasional Jakarta' })).toBeVisible();
+
+    const row = await lines(page)
+      .last()
+      .getByRole('row')
+      .filter({ has: page.getByRole('cell', { name: '1', exact: true }) })
+      .boundingBox();
+    expect(row?.height).toBeLessThanOrEqual(66);
+  });
+
+  test('nama pajak baris dibaca lewat papan ketik, dan tertulis di kertas', async ({ page }) => {
+    await openInvoice(page, posted, 1366);
+    const taxName = posted.lines[0]?.tax_code?.name ?? '';
+    const code = page.getByRole('cell').getByText(posted.lines[0]?.tax_code?.code ?? '', {
+      exact: true,
+    });
+    await code.focus();
+
+    await expect(page.getByRole('tooltip')).toHaveText(taxName);
+
+    // An A4 sheet less 10 mm margins, narrower than any screen.
+    await page.setViewportSize({ width: 718, height: 1123 });
+    await page.emulateMedia({ media: 'print' });
+    const printed = page.getByRole('cell').getByText(taxName, { exact: true });
+    const above = await code.boundingBox();
+    expect((await printed.boundingBox())?.y).toBeGreaterThanOrEqual(
+      (above?.y ?? 0) + (above?.height ?? 0) - 1,
+    );
+    // Jumlah, which stays at the right edge, covers nothing: every column has its place on paper.
+    const head = (name: string) =>
+      page.getByRole('columnheader', { name, exact: true }).first().boundingBox();
+    const centre = await head(messages.salesInvoices.costCenterLabel);
+    const amount = await head(messages.salesInvoices.amountLabel);
+    expect((centre?.x ?? 0) + (centre?.width ?? 0)).toBeLessThanOrEqual((amount?.x ?? 0) + 1);
+  });
+
+  // A row shows its cut texts to the keyboard, but not beside a stop with words of its own.
+  test('Kode Pajak yang difokus hanya membuka nama pajaknya', async ({ page }) => {
+    await openAsGiven(page, thirteenDigits);
+    const { code = '', name = '' } = posted.lines[0]?.tax_code ?? {};
+
+    await page.getByRole('cell').getByText(code, { exact: true }).focus();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    // Longer than the keyboard must rest on a row before the row's cut texts are shown.
+    await page.waitForTimeout(500);
+
+    await expect(page.getByRole('tooltip')).toHaveText([name]);
+  });
+
+  test('Pusat Biaya pendek yang terpotong tetap dibaca utuh lewat papan ketik', async ({
+    page,
+  }) => {
+    const centre = { id: '0190f1d2-0000-7000-8000-00000000c010', code: 'GDG', name: 'Gudang A' };
+    await openAsGiven(page, {
+      ...posted,
+      lines: posted.lines.map((each) => ({ ...each, cost_center: centre })),
+    });
+    const words = page.getByRole('cell').getByText('GDG — Gudang A', { exact: true });
+    expect(await words.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+
+    await words.focus();
+
+    await expect(words).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveText('GDG — Gudang A');
+  });
+
+  // The same shape at every width: the time beside the step's name, the User under it.
+  for (const width of [1280, 1366, 1920]) {
+    test(`Jejak Dokumen menulis waktu di sebelah nama langkah pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openInvoice(page, posted, width);
+      const step = page
+        .getByRole('region', { name: cycle.trailTitle })
+        .getByRole('listitem')
+        .first();
+      const label = await step.getByText(cycle.createdLabel, { exact: true }).boundingBox();
+      const when = await step.getByText(/\d{4}, \d{2}\.\d{2}$/).boundingBox();
+      const who = await step.getByText(posted.trail.created_by.name, { exact: true }).boundingBox();
+
+      expect(Math.abs((when?.y ?? 0) - (label?.y ?? 0))).toBeLessThanOrEqual(2);
+      expect(when?.x).toBeGreaterThan((label?.x ?? 0) + (label?.width ?? 0));
+      expect(who?.y).toBeGreaterThanOrEqual((label?.y ?? 0) + (label?.height ?? 0) - 1);
+      expect(who?.x).toBe(label?.x);
+    });
+  }
+
+  test('nomor faktur di Tanda Terima seberat tautan nomor di tabel lain', async ({ page }) => {
+    const receipt = visits.find(
+      ({ route }) => route === '/sales/invoice-handovers/$invoiceHandoverId',
+    );
+    await openAt(page, receipt?.path ?? '', title(page), receipt?.instead);
+
+    const number = page.getByRole('table').getByRole('link').first();
+    await expect(number).toHaveCSS('font-weight', '600');
+  });
+
+  test('nomor faktur di Tanda Terima tetap satu baris pada 1200px dengan data terburuk', async ({
+    page,
+  }) => {
+    const receipt = visits.find(
+      ({ route }) => route === '/sales/invoice-handovers/$invoiceHandoverId',
+    );
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openAt(page, receipt?.path ?? '', title(page), receipt?.worst);
+
+    const rows = await page
+      .getByRole('table')
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getClientRects().length));
+
+    expect(Math.max(...rows)).toBe(1);
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {
@@ -721,7 +900,10 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        expect(await clippedText(page)).toEqual([]);
+        // A Pusat Biaya keeps one line, and is read whole on hover and on focus (#636).
+        expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
+          [],
+        );
         // A title wider than its column runs under the next one.
         const cut = await page
           .locator('th')
@@ -754,7 +936,10 @@ test.describe('detail dokumen lain', () => {
           );
         }
         expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
-        expect(await clippedText(page)).toEqual([]);
+        // A Pusat Biaya keeps one line, and is read whole on hover and on focus (#636).
+        expect((await clippedText(page)).filter((text) => !text.startsWith('OPS-JKT — '))).toEqual(
+          [],
+        );
       });
     }
   }

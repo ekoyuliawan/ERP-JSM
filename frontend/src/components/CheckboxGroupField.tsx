@@ -37,8 +37,16 @@ interface CheckboxGroupFieldProps<
   inline?: boolean;
 }
 
-/** That the choices did not load, with Coba lagi. */
-export function OptionsFailed({ query, message }: { query: FailableQuery; message: string }) {
+/** That the choices did not load, with Coba lagi; `first` where it stands in their place. */
+export function OptionsFailed({
+  query,
+  message,
+  first = false,
+}: {
+  query: FailableQuery;
+  message: string;
+  first?: boolean;
+}) {
   const { token } = theme.useToken();
   const failed = useLoadFailure(query) !== null;
   // Coba lagi leaves with the message once it succeeds.
@@ -46,7 +54,11 @@ export function OptionsFailed({ query, message }: { query: FailableQuery; messag
   return (
     failed && (
       <div ref={returnFocus}>
-        <LoadFailed message={message} retry={[query]} style={{ marginBlock: token.marginXS }} />
+        <LoadFailed
+          message={message}
+          retry={[query]}
+          style={{ marginBlock: first ? 0 : token.marginXS }}
+        />
       </div>
     )
   );
@@ -86,7 +98,7 @@ export function CheckboxGroupField<
       extra={
         <>
           <span id={extraId}>{extra}</span>
-          {source !== undefined && (
+          {source !== undefined && options !== undefined && (
             <OptionsFailed query={source.query} message={source.failedMessage} />
           )}
         </>
@@ -103,6 +115,10 @@ export function CheckboxGroupField<
         aria-describedby={help === undefined ? extraId : `${extraId} ${helpId}`}
       >
         {note !== undefined && <Typography.Text type="secondary">{note}</Typography.Text>}
+        {/* With no choices to show, why they are missing stands in their place. */}
+        {source !== undefined && options === undefined && (
+          <OptionsFailed query={source.query} message={source.failedMessage} first />
+        )}
         {note === undefined && options === undefined && source?.query.error === null && (
           <Spin size="small" />
         )}

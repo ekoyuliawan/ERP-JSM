@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { Button, Flex, Form, Input, theme } from 'antd';
+import { Button, Form, Input } from 'antd';
 import type { ComponentType, ReactNode } from 'react';
 import {
   type DefaultValues,
@@ -22,6 +22,7 @@ import type { Entity } from '../lib/queryKeys';
 import { placeServerErrors } from '../lib/serverErrors';
 import { CheckboxField } from './CheckboxField';
 import { ConfirmButton } from './ConfirmButton';
+import { DialogButtons } from './Dialog';
 import { FailureMessage } from './FailureMessage';
 import { FormDialog } from './FormDialog';
 import { messages } from '../lib/messages';
@@ -143,7 +144,6 @@ export function MasterRecordDialog<
   onClose,
   onSaved,
 }: MasterRecordDialogProps<Record, Values, Create, Update, Added>) {
-  const { token } = theme.useToken();
   const { text, idPrefix, Fields } = master;
   const { create, update } = useSaveMasterRecord(master.entity, master.api);
   const saving = record === undefined ? create : update;
@@ -239,7 +239,7 @@ export function MasterRecordDialog<
                 disabled={note?.locked}
               />
             )}
-            <Flex justify="end" gap={token.marginSM}>
+            <DialogButtons>
               <Button onClick={close} disabled={busy}>
                 {text.cancel}
               </Button>
@@ -257,7 +257,7 @@ export function MasterRecordDialog<
                   {text.submit}
                 </ConfirmButton>
               )}
-            </Flex>
+            </DialogButtons>
           </Form>
         </>
       )}

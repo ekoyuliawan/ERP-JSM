@@ -3,11 +3,11 @@ import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
 import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 
 import type { DocumentTrail } from '../lib/api/client';
-import { formatDate, formatDateTime } from '../lib/dates';
+import { formatDate } from '../lib/dates';
 import type { messages } from '../lib/messages';
 import { trailSteps } from '../lib/trail';
-import styles from './DocumentTrailSteps.module.css';
 import { SideSection } from './SideSection';
+import { TrailSteps } from './TrailSteps';
 
 type CycleText = ReturnType<typeof messages.sourceDocument>;
 
@@ -23,37 +23,22 @@ export function DocumentTrailSteps({ text, trail }: { text: CycleText; trail: Do
     trail.void_reason === undefined
       ? undefined
       : `${text.voidReasonShownLabel}: ${trail.void_reason}`,
-  ];
+  ].filter((detail) => detail !== undefined);
+  const returnDetails =
+    trail.return_reason === undefined
+      ? []
+      : [`${text.returnReasonShownLabel}: ${trail.return_reason}`];
   return (
     <SideSection title={text.trailTitle}>
-      <ol className={styles.steps}>
-        {trailSteps(text, trail).map(({ label, at, by, voiding, returning }) => {
-          const Icon = voiding ? ProhibitIcon : returning ? ArrowUUpLeftIcon : CheckCircleIcon;
-          return (
-            <li key={label} className={styles.step}>
-              <Icon aria-hidden className={styles.icon} />
-              <span className={styles.who}>
-                <strong>{label}</strong> <span className={styles.detail}>{by.name}</span>
-              </span>
-              <span className={styles.when}>{formatDateTime(at)}</span>
-              {returning && trail.return_reason !== undefined && (
-                <div className={styles.why}>
-                  {`${text.returnReasonShownLabel}: ${trail.return_reason}`}
-                </div>
-              )}
-              {voiding &&
-                voidDetails.map(
-                  (detail) =>
-                    detail !== undefined && (
-                      <div key={detail} className={styles.why}>
-                        {detail}
-                      </div>
-                    ),
-                )}
-            </li>
-          );
-        })}
-      </ol>
+      <TrailSteps
+        steps={trailSteps(text, trail).map(({ label, at, by, voiding, returning }) => ({
+          Icon: voiding ? ProhibitIcon : returning ? ArrowUUpLeftIcon : CheckCircleIcon,
+          label,
+          at,
+          by: by.name,
+          notes: returning ? returnDetails : voiding ? voidDetails : undefined,
+        }))}
+      />
     </SideSection>
   );
 }

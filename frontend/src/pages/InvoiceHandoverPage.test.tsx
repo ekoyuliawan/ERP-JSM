@@ -4,6 +4,7 @@ import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import type { InvoiceHandover } from '../lib/api/client';
+import { formatMoment } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, salesInvoiceReader, signedInAs } from '../test/auth';
 import { chooseAction } from '../test/cycle';
@@ -95,6 +96,44 @@ describe('Rincian Tanda Terima Faktur', () => {
     expect(screen.getByText(text.voidedInvoice)).toBeInTheDocument();
   });
 
+  it('menulis Riwayat sebagai nama langkah, waktunya, lalu nama Usernya', async () => {
+    await open(receivedHandover());
+
+    const trail = within(screen.getByRole('region', { name: text.trailTitle }));
+    expect(trail.getAllByRole('listitem').map((step) => step.textContent)).toEqual([
+      `${text.createdLabel}${formatMoment('2026-03-15T02:00:00Z')}${admin.name}`,
+      `${text.receivedLabel}${formatMoment('2026-03-17T03:00:00Z')}${admin.name}`,
+    ]);
+  });
+
+  it('menjudulkan dialog koreksi "Koreksi penerimaan <nomor>" dan menutupnya dengan Batal', async () => {
+    const user = userEvent.setup();
+    await open(receivedHandover());
+
+    await user.click(screen.getByRole('button', { name: text.correctReceipt }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: text.correctTitle('TTF/2026/03/0001'),
+    });
+    expect(within(dialog).getByRole('button', { name: text.receiptCancel })).toBeInTheDocument();
+    expect(within(dialog).queryByText(text.dialogClose)).not.toBeInTheDocument();
+  });
+
+  it('menutup dialog Catat penerimaan dengan Batal juga', async () => {
+    const user = userEvent.setup();
+    await open();
+
+    await user.click(screen.getByRole('button', { name: text.recordReceipt }));
+
+    const dialog = await screen.findByRole('dialog', {
+      name: text.receiptTitle('TTF/2026/03/0001'),
+    });
+    await user.click(within(dialog).getByRole('button', { name: text.receiptCancel }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
   it('mencatat penerimaan dengan nama penerima, tanggal, dan versinya', async () => {
     const user = userEvent.setup();
     const sent: unknown[] = [];
@@ -160,6 +199,7 @@ describe('Rincian Tanda Terima Faktur', () => {
     await chooseAction(user, text.cancel);
     const dialog = await screen.findByRole('dialog');
     const reason = within(dialog).getByRole('textbox', { name: text.cancelReasonLabel });
+    expect(within(dialog).getByText(text.dialogClose)).toBeInTheDocument();
     // The dialog takes the focus to its first input a moment after it opens.
     await waitFor(() => {
       expect(reason).toHaveFocus();

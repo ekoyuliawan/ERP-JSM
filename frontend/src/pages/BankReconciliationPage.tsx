@@ -3,6 +3,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  ConfigProvider,
   Input,
   Table,
   type TableColumnsType,
@@ -23,7 +24,7 @@ import { SaveErrors } from '../components/SaveErrors';
 import { SheetBar } from '../components/SheetBar';
 import { ReportSheet } from '../components/ReportSheet';
 import { SheetFigure } from '../components/SheetFigure';
-import { FigureGroup, TitleChip, WorkStrip } from '../components/SheetWorkspace';
+import { FigureGroup, stripFieldClass, TitleChip, WorkStrip } from '../components/SheetWorkspace';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
@@ -46,6 +47,7 @@ import { formatDate, formatDateTime } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount, subtractAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
+import { listBarTheme } from '../theme';
 
 const text = messages.bankReconciliations;
 const route = getRouteApi('/shell/cash-bank/reconciliations/$bankReconciliationId');
@@ -253,32 +255,34 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
         )}
       </ListNotices>
       <WorkStrip>
-        <div>
+        <div className={stripFieldClass}>
           <label htmlFor="reconciliation-statement-balance">
             {text.statementBalanceLabel}
             {editable && <RequiredMark />}
           </label>
-          <Input
-            id="reconciliation-statement-balance"
-            inputMode="decimal"
-            required={editable}
-            style={{ display: 'block', width: token.controlHeight * 8, textAlign: 'end' }}
-            value={balanceText}
-            readOnly={!editable}
-            status={statementBalance === null ? 'error' : ''}
-            aria-invalid={statementBalance === null}
-            aria-describedby={
-              statementBalance === null ? 'reconciliation-balance-error' : undefined
-            }
-            onChange={(event) => {
-              setEditedBalance(event.target.value);
-            }}
-            onBlur={() => {
-              if (editedBalance !== undefined && statementBalance !== null) {
-                setEditedBalance(format(statementBalance));
+          <ConfigProvider theme={listBarTheme}>
+            <Input
+              id="reconciliation-statement-balance"
+              inputMode="decimal"
+              required={editable}
+              style={{ display: 'block', width: token.controlHeight * 8, textAlign: 'end' }}
+              value={balanceText}
+              readOnly={!editable}
+              status={statementBalance === null ? 'error' : ''}
+              aria-invalid={statementBalance === null}
+              aria-describedby={
+                statementBalance === null ? 'reconciliation-balance-error' : undefined
               }
-            }}
-          />
+              onChange={(event) => {
+                setEditedBalance(event.target.value);
+              }}
+              onBlur={() => {
+                if (editedBalance !== undefined && statementBalance !== null) {
+                  setEditedBalance(format(statementBalance));
+                }
+              }}
+            />
+          </ConfigProvider>
           {statementBalance === null && (
             <div
               id="reconciliation-balance-error"

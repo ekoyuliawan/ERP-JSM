@@ -4,6 +4,7 @@ import { HttpResponse, http as anyRequest } from 'msw';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import type { Customer, CustomerCredit, Me, PaymentTermRef } from '../lib/api/client';
+import { formatMoment } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { admin, customerReader, signedInAs, warehouseStaff } from '../test/auth';
 import { idr, net30, net45, noListSummary } from '../test/fixtures';
@@ -620,9 +621,10 @@ describe('Pelanggan', () => {
       'PP/BCA/2026/11/0003',
       text.creditSourceKind.CUSTOMER_PAYMENT,
       '28 Nov 2026',
-      '500.000,00',
-      '500.000,00',
+      // What is left stands before how it came about (#638).
       '0,00',
+      '500.000,00',
+      '500.000,00',
       'PP/BCA/2026/12/0001 (300.000,00), PDP/BCA/2026/12/0001 (200.000,00)',
     ]);
     const open = within(dialog).getByText('NK/2026/12/0003').closest('tr');
@@ -637,7 +639,8 @@ describe('Pelanggan', () => {
       within(dialog).getByRole('columnheader', { name: text.creditAmountColumn }),
     ).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: text.creditClose }));
+    // Its words: the close button at the top is named the same.
+    await user.click(within(dialog).getByText(text.creditClose));
     await user.click(
       within(row('TUNAI')).getByRole('button', { name: text.creditTitle('Pembeli Tunai') }),
     );
@@ -667,7 +670,10 @@ describe('Pelanggan', () => {
 
     expect(await within(dialog).findByText(text.creditEmpty)).toBeInTheDocument();
     expect(within(dialog).queryByText(text.creditFailed)).not.toBeInTheDocument();
-    const close = within(dialog).getByRole('button', { name: text.creditClose });
+    const close = within(dialog).getByText(text.creditClose).closest('button');
+    if (close === null) {
+      throw new Error('no button to close the dialog');
+    }
     // Coba lagi has left with the message: the focus stays in the dialog.
     expect(close).toHaveFocus();
     await user.click(close);
@@ -799,8 +805,13 @@ describe('Halaman Pelanggan', () => {
     const [updated, created] = within(
       screen.getByRole('heading', { name: page.history }).parentElement ?? document.body,
     ).getAllByRole('listitem');
-    expect(updated).toHaveTextContent(`${page.updated} ${admin.name}1 Des 2026`);
-    expect(created).toHaveTextContent(`${page.created} Dewi Pembuat1 Nov 2026`);
+    // The step, its time, then who: the newest first.
+    expect(updated).toHaveTextContent(
+      `${page.updated}${formatMoment('2026-12-01T03:00:00Z')}${admin.name}`,
+    );
+    expect(created).toHaveTextContent(
+      `${page.created}${formatMoment('2026-11-01T03:00:00Z')}Dewi Pembuat`,
+    );
   });
 
   it('memuat versi terbaru sesudah konflik, lalu mengirim versi itu', async () => {

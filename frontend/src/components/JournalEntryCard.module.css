@@ -63,10 +63,6 @@ a.name:focus-visible {
   color: var(--ant-color-text-secondary);
 }
 
-.centre {
-  overflow-wrap: anywhere;
-}
-
 /* Never broken: its column holds 13 digits and the sen. */
 .amount {
   white-space: nowrap;

@@ -1,11 +1,12 @@
 import { CopyIcon } from '@phosphor-icons/react/dist/csr/Copy';
 import { useBlocker } from '@tanstack/react-router';
-import { Button, Flex, Form, Modal, theme, Typography } from 'antd';
+import { Button, Flex, Form, theme, Typography } from 'antd';
 import { useState } from 'react';
 
 import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { messages } from '../lib/messages';
+import { Dialog, DialogButtons } from './Dialog';
 import { ReadValue } from './ReadValue';
 
 const text = messages.temporaryPassword;
@@ -52,7 +53,7 @@ export function TemporaryPasswordDialog({
     { id: 'temporary-password-email', label: text.emailLabel, value: email },
   ];
   return (
-    <Modal
+    <Dialog
       open
       title={text.title}
       closable={false}
@@ -87,11 +88,11 @@ export function TemporaryPasswordDialog({
       </Form>
       {/* On the page from the start, so what arrives in it is read out. */}
       <div role="status">{copy}</div>
-      <Flex justify="end">
+      <DialogButtons>
         <Button type="primary" onClick={onClose}>
           {text.done}
         </Button>
-      </Flex>
-    </Modal>
+      </DialogButtons>
+    </Dialog>
   );
 }

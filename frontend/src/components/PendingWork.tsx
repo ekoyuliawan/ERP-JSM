@@ -8,6 +8,7 @@ import { usePendingWork, type WorkRow } from '../hooks/usePendingWork';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatQuantity } from '../lib/money';
+import { menuOverflow } from '../theme';
 import styles from './Home.module.css';
 import { HomeSection } from './HomeSection';
 import { LoadFailed } from './LoadFailed';
@@ -89,6 +90,7 @@ function Task({ row: { title, Icon, count, parts } }: { row: WorkRow }) {
     <Dropdown
       trigger={['click']}
       autoFocus
+      autoAdjustOverflow={menuOverflow}
       menu={{
         items: parts.map((part) => ({
           key: part.label,

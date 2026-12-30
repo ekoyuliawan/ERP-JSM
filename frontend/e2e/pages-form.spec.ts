@@ -2057,6 +2057,12 @@ test.describe('isian salah yang berfokus', () => {
     await expect(input.page().locator('.ant-zoom-appear')).toHaveCount(0);
     await input.blur();
     await expect.poll(() => mark(input)).not.toBe(thickened);
+    // A dialog stands in the middle of the window (#638): it moves while a message unfolds in it.
+    await expect(
+      input
+        .page()
+        .locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
+    ).toHaveCount(0);
     const before = await input.boundingBox();
     await input.focus();
     await expect.poll(() => mark(input)).toBe(thickened);
