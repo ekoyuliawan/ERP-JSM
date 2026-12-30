@@ -11,7 +11,7 @@ import http from 'node:http';
 
 import { type Locator, type Page, chromium, expect } from '@playwright/test';
 
-import { messages as m } from '../../src/lib/messages.ts';
+import { messages as m } from '../../src/lib/messages/index.ts';
 import { type UserKey, base, password, users } from './shared.ts';
 
 const shots = new URL('../../../.scratch/walk/', import.meta.url).pathname;

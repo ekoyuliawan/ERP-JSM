@@ -2,7 +2,7 @@
 // a Pelanggan can hold.
 import { type Schemas, account, idr, longName, me, unbroken } from '../fixtures.ts';
 import { costCenter, journal } from './documents.ts';
-import { messages } from '../../src/lib/messages.ts';
+import { messages } from '../../src/lib/messages/index.ts';
 
 export const big = '9999999999999';
 export const names = (count: number, name: (index: number) => string) =>

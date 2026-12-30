@@ -17,7 +17,7 @@ The touch points of a ticket that adds a Source Document (Uang Muka Pelanggan #4
 ## Frontend
 
 - `npm run gen:api` after the OpenAPI change.
-- **Registry**: an `adapter(...)` in `frontend/src/lib/sourceDocuments.ts` (routes, permissions, label), entries in `frontend/src/lib/queryKeys.ts` and `frontend/src/router.tsx`, a menu item in `frontend/src/lib/navigation.ts`, a row for its Permissions in `frontend/src/lib/permissionTable.ts`, texts in `frontend/src/lib/messages.ts`, the permissions in `frontend/src/test/auth.ts`.
+- **Registry**: an `adapter(...)` in `frontend/src/lib/sourceDocuments.ts` (routes, permissions, label), entries in `frontend/src/lib/queryKeys.ts` and `frontend/src/router.tsx`, a menu item in `frontend/src/lib/navigation.ts`, a row for its Permissions in `frontend/src/lib/permissionTable.ts`, texts in its own `frontend/src/lib/messages/<key>.ts` with its line in `messages/index.ts`, the permissions in `frontend/src/test/auth.ts`.
 - **Pages**: a list, a form and a detail page built on the shared modules (document list, lined document form, document lifecycle), never restyled.
 - **Tests**: a case in `frontend/guardrails/offered-in.test.ts`, the fixtures in `frontend/src/test/documents.ts`, its `everyDocument` entry in `frontend/src/pages/DocumentList.test.tsx`, its menu entries in `frontend/src/components/AppShell.menu.test.tsx`, a test file per page through `renderApp`, its entry in `documents` of `frontend/e2e/visits.ts` (what the page checks open and `npm run shoot` photographs).
 

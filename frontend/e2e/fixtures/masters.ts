@@ -2,7 +2,7 @@
 import { type Schemas, account, huge, idr, me, unbroken, user } from '../fixtures.ts';
 import { note } from './documents.ts';
 import { cashAccounts, holding } from './responses.ts';
-import { messages } from '../../src/lib/messages.ts';
+import { messages } from '../../src/lib/messages/index.ts';
 
 export const audit = { version: 1, updated_at: '2026-04-01T02:00:00Z', updated_by: user };
 /** A Pelanggan and a Vendor also say who made them. */

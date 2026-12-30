@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { messages } from '../src/lib/messages.ts';
+import { messages } from '../src/lib/messages/index.ts';
 import {
   answer,
   answerHealth,

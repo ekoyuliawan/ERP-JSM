@@ -1,0 +1,46 @@
+import { count } from './shared.ts';
+
+export const openingPayables = {
+  title: 'Saldo Awal Utang',
+  /** One of its documents, after a count, such as "4 saldo awal dipilih". */
+  noun: 'saldo awal',
+  empty: 'Belum ada Saldo Awal Utang.',
+  emptyFiltered: 'Tidak ada Saldo Awal Utang yang cocok dengan filter.',
+  total: (total: number) => `${count(total)} Saldo Awal Utang`,
+  posted: (posted: number) => `${count(posted)} saldo awal diposting`,
+  create: 'Buat Saldo Awal Utang',
+  newTitle: 'Saldo Awal Utang baru',
+  editTitle: (code: string) => `Ubah Saldo Awal Utang ${code}`,
+  dateLabel: 'Tanggal saldo awal',
+  dateFromLabel: 'Tanggal saldo awal dari',
+  dateToLabel: 'Tanggal saldo awal sampai',
+  notesLabel: 'Catatan',
+  currencyLabel: 'Mata uang',
+  currencyValue: (code: string, rate: string) => `${code}, kurs ${rate}`,
+  lineCountLabel: 'Jumlah tagihan',
+  vendorLabel: 'Vendor',
+  billNumberLabel: 'No. tagihan lama',
+  billDateLabel: 'Tanggal tagihan lama',
+  dueDateLabel: 'Jatuh tempo',
+  outstandingLabel: 'Sisa tagihan',
+  /** What a posted line still owes, beside the Sisa tagihan it was entered with. */
+  currentLabel: 'Sisa saat ini',
+  totalLabel: 'Total',
+  linesHelp:
+    'Satu baris untuk setiap tagihan lama yang belum lunas pada tanggal saldo awal. Satu dokumen boleh memuat beberapa Vendor.',
+  dateRequired: 'Tanggal saldo awal wajib diisi',
+  vendorRequired: 'Pilih Vendor',
+  billNumberRequired: 'No. tagihan lama wajib diisi',
+  billDateRequired: 'Tanggal tagihan lama wajib diisi',
+  billAfterDate: 'Tanggal tagihan lama tidak boleh setelah tanggal saldo awal',
+  dueDateRequired: 'Jatuh tempo wajib diisi',
+  dueBeforeBill: 'Jatuh tempo tidak boleh lebih awal dari tanggal tagihan lama',
+  outstandingRequired: 'Sisa tagihan wajib diisi',
+  outstandingInvalid: 'Tulis sisa tagihan seperti 1.500.000,50',
+  outstandingPositive: 'Sisa tagihan harus lebih dari 0',
+  amountDecimals: (decimals: number, currency: string) =>
+    `Paling banyak ${String(decimals)} desimal untuk ${currency}`,
+  saveFailed: 'Saldo Awal Utang gagal disimpan. Coba lagi beberapa saat lagi.',
+  notDraft: 'Hanya Saldo Awal Utang berstatus Draf yang dapat diubah.',
+  optionsFailed: 'Pilihan Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
+} as const;

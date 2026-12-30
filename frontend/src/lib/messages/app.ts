@@ -1,0 +1,54 @@
+export const appName = 'ERP-JSM';
+
+export const rejected = 'Ditolak server';
+
+export const noPermission =
+  'Anda tidak memiliki izin untuk melakukan ini. Hubungi administrator bila izin ini Anda perlukan.';
+
+export const retry = 'Coba lagi';
+
+export const busy = 'memproses';
+
+export const printLoadFailed = 'Halaman cetak gagal dimuat. Coba lagi beberapa saat lagi.';
+
+export const sessionLoadFailed = 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.';
+
+export const reload = 'Muat ulang';
+
+export const unsavedChanges = {
+  /** Names the page or dialog the input is on. */
+  discardTitle: (on: string) => `Buang perubahan di “${on}”?`,
+  saveTitle: (code: string) => `Simpan perubahan ${code}?`,
+  saveNewTitle: (label: string) => `Simpan ${label} baru?`,
+  body: 'Isian yang sudah diketik akan hilang.',
+  stay: 'Lanjut mengisi',
+  discard: 'Buang perubahan',
+} as const;
+
+export const date = {
+  unreadable: 'Bukan tanggal. Ketik hari, bulan, tahun, misalnya 1/12/2026.',
+} as const;
+
+/** Written for a chosen value that is not among its field's options, never the raw id. */
+export const unknownChoice = 'Pilihan belum dikenal';
+
+export const forbidden = {
+  title: '403',
+  description: 'Anda tidak memiliki izin untuk membuka halaman ini.',
+  roles: (held: string) =>
+    `Izin diatur Administrator di Pengaturan, bagian Role. Role Anda sekarang: ${held}.`,
+  home: 'Kembali ke Beranda',
+} as const;
+
+export const health = {
+  title: 'Kesehatan Sistem',
+  healthy: 'Aplikasi dan database berjalan normal',
+  unhealthy: 'Database tidak dapat dijangkau',
+  unreachable: 'Server aplikasi tidak dapat dihubungi',
+  applicationLabel: 'Aplikasi',
+  databaseLabel: 'Database',
+  statusLabel: {
+    ok: 'Sehat',
+    unavailable: 'Tidak tersedia',
+  },
+} as const;

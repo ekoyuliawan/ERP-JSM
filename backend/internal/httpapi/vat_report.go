@@ -16,7 +16,7 @@ import (
 // vatPeriodLayout is how a Masa Pajak is asked for.
 const vatPeriodLayout = "2006-01"
 
-// The words the screen and the print say too (lib/messages.ts).
+// The words the screen and the print say too (lib/messages/vatReport.ts).
 const (
 	vatNote = "Bahan mengisi SPT Masa PPN. Kompensasi lebih bayar masa lalu tidak dihitung. " +
 		"PPN Masukan tanpa Faktur Pajak, PPN yang tidak dapat dikreditkan, dan PPN uang muka yang belum " +

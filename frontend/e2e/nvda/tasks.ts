@@ -4,7 +4,7 @@
 // only tells where the focus has arrived and whether the task is done.
 import { type Locator, type Page, type Route, expect } from '@playwright/test';
 
-import { messages } from '../../src/lib/messages.ts';
+import { messages } from '../../src/lib/messages/index.ts';
 import {
   type Schemas,
   customer,
