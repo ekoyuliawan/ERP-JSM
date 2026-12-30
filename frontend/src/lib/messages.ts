@@ -582,6 +582,7 @@ export const messages = {
     wrongUnchosen: 'Pilih…',
     notesFilled: 'sudah diisi',
     readyToSubmit: 'Siap diajukan',
+    submitRefused: (draft: string) => `Belum diajukan, tersimpan sebagai ${draft}`,
     unchangedSinceReturn: 'Belum ada perubahan sejak dikembalikan',
     readyToSave: 'Siap disimpan',
     incomplete: 'Belum lengkap',

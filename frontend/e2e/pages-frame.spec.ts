@@ -63,6 +63,12 @@ test.describe('halaman login', () => {
     });
   }
 
+  test('isinya satu bagian utama, dan tombolnya cukup besar untuk ditunjuk', async ({ page }) => {
+    await openLogin(page);
+    const rules = ['landmark-one-main', 'region', 'target-size'];
+    expect((await new AxeBuilder({ page }).withRules(rules).analyze()).violations).toEqual([]);
+  });
+
   test('huruf dilayani aplikasi sendiri, tanpa permintaan ke server lain', async ({
     page,
     baseURL,

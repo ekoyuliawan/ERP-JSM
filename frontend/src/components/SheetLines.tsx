@@ -133,7 +133,7 @@ interface SheetLinesProps<Row> extends Pick<
   label?: string;
   /** False for a second table of a sheet, whose rows are not the lines its checks lead to. */
   anchored?: boolean;
-  /** False for a table that always shows every row, such as a Journal Entry. */
+  /** False for a table that always shows every row, such as the deposits deducted. */
   collapsible?: boolean;
   /** How wide the table is at the least; a box narrower than that scrolls. */
   minWidth?: number;

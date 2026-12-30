@@ -16,13 +16,13 @@ export function SignInFrame({ title, children }: SignInFrameProps) {
     <>
       <title>{tabTitle(title)}</title>
       <Flex vertical justify="center" align="center" rootClassName={styles.frame ?? ''}>
-        <div className={styles.column}>
+        <main className={styles.column}>
           <p className={styles.brand}>{messages.appName}</p>
           <Card>
             <h1 className={styles.title}>{title}</h1>
             {children}
           </Card>
-        </div>
+        </main>
       </Flex>
     </>
   );

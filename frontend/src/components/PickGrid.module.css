@@ -21,8 +21,9 @@
 }
 
 /* The last figures end where the page's content does, not at the edge of the window. */
-.grid :is(th, td):last-child {
-  --ant-grid-cell-padding: var(--ant-page-padding);
+.grid thead th:last-child,
+.grid td:last-child output {
+  padding-inline-end: var(--ant-page-padding);
 }
 
 /* A checked row is told apart by its colour and the bar at its start. */

@@ -1,6 +1,6 @@
 # ADR 0019: Draf Boleh Belum Lengkap, dan Bantuan Pengisian Mengingatkan Tanpa Memutuskan
 
-_Status: diputuskan 23 Desember 2026, dikerjakan lewat spec #518. Pratinjau Entri Jurnal dan antrean pemeriksaan sudah diterapkan (#531), begitu juga alasan dikembalikan ke Draf (#532) harga terakhir dan catatan pemeriksaan (#533), serta Draf belum lengkap pada Sales Invoice dan Customer Deposit (#534), 29 Desember 2026, dan pada AP Bill, Vendor Deposit, Credit Note, Cash Receipt, Cash Disbursement, dan Manual Journal (#535), 30 Desember 2026; selebihnya belum. Bagian dari tahap 2 ADR 0018. Aturan di bawah melengkapi siklus di ADR 0015._
+_Status: diputuskan 23 Desember 2026, diterapkan lewat spec #518 (#531 sampai #536, selesai 30 Desember 2026), kecuali dua hal yang ditunda: piutang di samping form dan riwayat penggantian Faktur Pajak. Bagian dari tahap 2 ADR 0018. Aturan di bawah melengkapi siklus di ADR 0015._
 
 Prototipe F2 menunjukkan kebutuhan yang belum dilayani: menyimpan pekerjaan yang belum selesai, tahu sebab dokumen dikembalikan, dan melihat kejanggalan sebelum Posting. Dua prinsip dipakai untuk semuanya. Pertama, pekerjaan yang belum selesai hanya punya satu tempat, yaitu Draf. Kedua, aplikasi menolak hal yang pasti salah dan hanya mengingatkan hal yang bisa saja benar.
 

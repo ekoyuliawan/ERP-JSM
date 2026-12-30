@@ -154,6 +154,20 @@ describe('Detail Penerimaan Pelanggan', () => {
     expect(figure(text.overpaymentLabel)).toHaveTextContent('150.000,00');
   });
 
+  it('menyebut Lebih bayar di konfirmasi Posting hanya bila ada', async () => {
+    const ask = async (overpayment: string) => {
+      server.use(signedInAs(admin), serve(customerPayment.submitted({ overpayment })));
+      const { unmount } = renderApp(`/sales/customer-payments/${documentId}`);
+      await userEvent.click(await screen.findByRole('button', { name: cycle.post }));
+      const said = (await screen.findByRole('tooltip')).textContent;
+      unmount();
+      return said;
+    };
+
+    expect(await ask('150000')).toContain(`${text.overpaymentLabel}150.000,00`);
+    expect(await ask('0')).not.toContain(text.overpaymentLabel);
+  });
+
   it('membaca Tunai diterima dan Total dilunasi di kepala, tanpa Lebih bayar bila tidak ada', async () => {
     server.use(signedInAs(admin), serve(customerPayment.draft()));
     renderApp(`/sales/customer-payments/${documentId}`);

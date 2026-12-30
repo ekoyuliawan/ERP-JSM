@@ -234,14 +234,14 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
     expect(screen.getByText(shown)).toBeInTheDocument();
   });
 
-  it('menampilkan Jejak Dokumen di samping, berurutan, dengan waktu dan User tiap langkah', async () => {
+  it('menampilkan Jejak Dokumen di samping, menurut waktu, dengan waktu dan User tiap langkah', async () => {
     await openDetail(salesInvoice.voided());
 
     const trail = within(screen.getByRole('region', { name: cycle.trailTitle }));
     const steps = trail.getAllByRole('listitem');
     expect(steps.map((step) => step.querySelector('strong')?.textContent)).toEqual([
       cycle.createdLabel,
-      cycle.updatedLabel,
+      // No Terakhir diubah: the server's last change is the Void itself.
       cycle.submittedLabel,
       cycle.postedLabel,
       cycle.voidedLabel,

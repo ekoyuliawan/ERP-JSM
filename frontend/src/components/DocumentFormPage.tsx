@@ -1031,6 +1031,9 @@ function DocumentForm<
               isValid={form.formState.isValid}
               lacksLines={hasGrid && edits.lineIds.length === 0}
               canSubmit={canSubmit}
+              refusedDraft={
+                submit.isError && !form.formState.isDirty ? saved?.draft_code : undefined
+              }
               untouchedSinceReturn={
                 !form.formState.isDirty &&
                 saved?.trail.returned_at !== undefined &&
@@ -1061,6 +1064,8 @@ interface DocumentBarProps<
   /** Whether a document made of lines has none. */
   lacksLines: boolean;
   canSubmit: boolean;
+  /** The Draf the server kept but refused to submit, while nothing has been typed since. */
+  refusedDraft: string | undefined;
   /** Whether the Draf stands as it was returned: nothing saved or typed since. */
   untouchedSinceReturn: boolean;
   hints: ReactNode;
@@ -1086,6 +1091,7 @@ function DocumentBar<
   isValid,
   lacksLines,
   canSubmit,
+  refusedDraft,
   untouchedSinceReturn,
   hints,
   actions,
@@ -1093,7 +1099,12 @@ function DocumentBar<
   const { Total } = declaration.framed;
   const { useStanding = useNothingAgainst } = declaration;
   const standing = useStanding(parts);
-  const isReady = isValid && errorCount === 0 && !lacksLines && standing?.blocks !== true;
+  const isReady =
+    isValid &&
+    errorCount === 0 &&
+    !lacksLines &&
+    standing?.blocks !== true &&
+    refusedDraft === undefined;
   // Said only where Simpan would take the Draf as it stands.
   const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
   const notes =
@@ -1101,13 +1112,14 @@ function DocumentBar<
   const said = [
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
+    ...(refusedDraft === undefined ? [] : [text.submitRefused(refusedDraft)]),
     ...(isReady
       ? [canSubmit ? text.readyToSubmit : text.readyToSave]
       : !isValid
         ? [text.incomplete]
         : lacking !== undefined
           ? [lacking]
-          : standing?.said === undefined
+          : standing?.said === undefined && refusedDraft === undefined
             ? [lacksLines ? text.noLines : text.notSubmittable]
             : []),
   ];

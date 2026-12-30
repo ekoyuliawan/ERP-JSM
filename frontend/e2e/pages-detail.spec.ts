@@ -203,10 +203,23 @@ test.describe('detail dokumen', () => {
     await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
 
     await page.getByRole('button', { name: cycle.post, exact: true }).click();
-    await page.getByRole('button', { name: cycle.confirmPost }).click();
+    // By key, which is when a browser shows where the focus is.
+    await page.getByRole('button', { name: cycle.confirmPost }).press('Enter');
 
     const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
     await expect(reason).toBeInViewport({ ratio: 1 });
+    // It takes the focus, and shows it as everything else does, not by the browser's black line.
+    await expect(page.locator(':focus').filter({ hasText: 'Periode Fiskal' })).toHaveCSS(
+      'outline-color',
+      await page.evaluate(() => {
+        const sample = document.body.appendChild(document.createElement('i'));
+        sample.className = document.querySelector('.app-theme')?.className ?? '';
+        sample.style.color = 'var(--ant-color-primary)';
+        const { color } = getComputedStyle(sample);
+        sample.remove();
+        return color;
+      }),
+    );
     // Under the head, not behind it.
     const head = await title(page).locator('xpath=ancestor::header').boundingBox();
     const below = await reason.boundingBox();
@@ -843,7 +856,10 @@ test.describe('alasan dikembalikan', () => {
       await dialog.getByRole('button', { name: cycle.returnToDraft }).click();
       await expect(dialog.getByText(messages.returnForm.tooLong(500))).toBeVisible();
 
-      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      // The message still fades in for a frame or two, which reads as a fainter colour.
+      await expect(async () => {
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      }).toPass({ timeout: 5000 });
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       await onScreen(dialog.getByRole('button', { name: cycle.returnToDraft }));
