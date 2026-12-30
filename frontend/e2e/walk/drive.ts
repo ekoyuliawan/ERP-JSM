@@ -111,6 +111,10 @@ const h = {
     const input = scope.getByLabel(label, { exact: true });
     await input.fill(`${day}/${month}/${year}`);
     await input.press('Enter');
+    // Enter moves on to the next isian, which may open over the line below, as Catatan does.
+    await page.evaluate(() => {
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+    });
   },
   async fill(label: string, value: string, scope: Page | Locator = page) {
     // By role: a nominal's label also names what reads the figure out.
@@ -119,6 +123,27 @@ const h = {
       .or(scope.getByRole('spinbutton', { name: label, exact: true }));
     await field.fill(value);
     await field.blur();
+  },
+  /** Sends the open form with "Simpan & ajukan", and gives the address of its document. */
+  async submit() {
+    await page.getByRole('button', { name: m.documentForm.saveAndSubmit, exact: true }).click();
+    await page
+      .waitForURL((url) => !/\/(new|edit)$/.test(url.pathname))
+      .catch(async () => {
+        throw new Error(`Tidak tersimpan:\n${(await h.text()).slice(0, 1500)}`);
+      });
+    await page.locator('[data-status]').first().waitFor();
+    return new URL(page.url()).pathname;
+  },
+  /** Posts a document from its own page, as `who`, and gives its title once it says Diposting. */
+  async post(path: string, who: UserKey = 'pemeriksa') {
+    await h.as(who);
+    await page.goto(path);
+    const cycle = m.sourceDocument('');
+    await page.getByRole('button', { name: cycle.post, exact: true }).click();
+    await page.getByRole('button', { name: new RegExp(`^${cycle.post} .+`) }).click();
+    await page.locator('[data-status]', { hasText: m.documentStatus.POSTED }).first().waitFor();
+    return page.locator('main h1').innerText();
   },
   /** Answers "Buang perubahan" when leaving a form asks it. */
   async discard() {
