@@ -142,7 +142,7 @@ export function JournalEntryCard({
 }
 
 function columns(
-  entry: Pick<JournalEntry, 'entry_date'>,
+  entry: Pick<JournalEntry, 'entry_date' | 'lines'>,
   minorUnit: number,
   reads: boolean,
 ): TableColumnsType<NumberedLine> {
@@ -170,10 +170,16 @@ function columns(
       title: text.costCenterLabel,
       key: 'cost-center',
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
-      // A share of the card: a wide one has room for the whole name.
-      width: '22%',
+      // A share of the card while a line names one: a wide card then has room for the whole name.
+      width: entry.lines.some(({ cost_center }) => cost_center !== undefined)
+        ? '22%'
+        : 'var(--ant-short-name-width)',
       render: (_, { cost_center: center }) =>
-        center === undefined ? '–' : <CutText whole={text.refLabel(center.code, center.name)} />,
+        center === undefined ? (
+          '–'
+        ) : (
+          <CutText whole={text.refLabel(center.code, center.name)} focusable />
+        ),
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
       title: text.side[side],

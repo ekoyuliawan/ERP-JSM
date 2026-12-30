@@ -9,11 +9,13 @@ interface CutTextProps {
   whole: string;
   /** What stands in the row, when it is more than the text or shorter. */
   children?: ReactNode;
+  /** For a row the keyboard cannot rest on: the text is a Tab stop while it is cut. */
+  focusable?: boolean;
 }
 
 /** Words of the User's own on one line of a table: a long one ends in an ellipsis. */
-export function CutText({ whole, children = whole }: CutTextProps) {
-  const { ref, open, onOpenChange } = useCutText();
+export function CutText({ whole, children = whole, focusable = false }: CutTextProps) {
+  const { ref, cut, open, onOpenChange } = useCutText(focusable ? whole : undefined);
   return (
     <Tooltip
       title={whole}
@@ -23,7 +25,7 @@ export function CutText({ whole, children = whole }: CutTextProps) {
       onOpenChange={onOpenChange}
       classNames={{ root: styles.whole ?? '' }}
     >
-      <span ref={ref} className={styles.cut}>
+      <span ref={ref} className={styles.cut} {...(cut && { tabIndex: 0, 'data-own-words': true })}>
         {children}
       </span>
     </Tooltip>

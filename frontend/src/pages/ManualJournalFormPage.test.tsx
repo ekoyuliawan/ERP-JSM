@@ -632,9 +632,9 @@ describe('Detail Jurnal Umum', () => {
     if (salaryRow === null) {
       throw new Error('no salary line');
     }
-    // The memo reads like the Pusat Biaya's code, so it shows twice.
-    expect(within(salaryRow).getAllByText('BPO')).toHaveLength(2);
-    expect(within(salaryRow).getByText('Business Process')).toBeInTheDocument();
+    // The memo reads like the Pusat Biaya's code, which stands with its name in one line.
+    expect(within(salaryRow).getByText('BPO')).toBeInTheDocument();
+    expect(within(salaryRow).getByText('BPO — Business Process')).toBeInTheDocument();
     expect(within(salaryRow).getAllByText(amountText('1.500.000,50'))).toHaveLength(1);
     // Kas credits 1.000.000 on its line, which is also the total.
     expect(screen.getByRole('status', { name: text.totalDebitLabel })).toHaveTextContent(

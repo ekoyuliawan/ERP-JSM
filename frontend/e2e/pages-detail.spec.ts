@@ -660,6 +660,36 @@ test.describe('detail dokumen', () => {
     expect((centre?.x ?? 0) + (centre?.width ?? 0)).toBeLessThanOrEqual((amount?.x ?? 0) + 1);
   });
 
+  // A row shows its cut texts to the keyboard, but not beside a stop with words of its own.
+  test('Kode Pajak yang difokus hanya membuka nama pajaknya', async ({ page }) => {
+    await openAsGiven(page, thirteenDigits);
+    const { code = '', name = '' } = posted.lines[0]?.tax_code ?? {};
+
+    await page.getByRole('cell').getByText(code, { exact: true }).focus();
+    await expect(page.getByRole('tooltip')).toBeVisible();
+    // Longer than the keyboard must rest on a row before the row's cut texts are shown.
+    await page.waitForTimeout(500);
+
+    await expect(page.getByRole('tooltip')).toHaveText([name]);
+  });
+
+  test('Pusat Biaya pendek yang terpotong tetap dibaca utuh lewat papan ketik', async ({
+    page,
+  }) => {
+    const centre = { id: '0190f1d2-0000-7000-8000-00000000c010', code: 'GDG', name: 'Gudang A' };
+    await openAsGiven(page, {
+      ...posted,
+      lines: posted.lines.map((each) => ({ ...each, cost_center: centre })),
+    });
+    const words = page.getByRole('cell').getByText('GDG — Gudang A', { exact: true });
+    expect(await words.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeGreaterThan(0);
+
+    await words.focus();
+
+    await expect(words).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveText('GDG — Gudang A');
+  });
+
   // The same shape at every width: the time beside the step's name, the User under it.
   for (const width of [1280, 1366, 1920]) {
     test(`Jejak Dokumen menulis waktu di sebelah nama langkah pada ${String(width)}px`, async ({
@@ -689,6 +719,23 @@ test.describe('detail dokumen', () => {
 
     const number = page.getByRole('table').getByRole('link').first();
     await expect(number).toHaveCSS('font-weight', '600');
+  });
+
+  test('nomor faktur di Tanda Terima tetap satu baris pada 1200px dengan data terburuk', async ({
+    page,
+  }) => {
+    const receipt = visits.find(
+      ({ route }) => route === '/sales/invoice-handovers/$invoiceHandoverId',
+    );
+    await page.setViewportSize({ width: 1200, height: 800 });
+    await openAt(page, receipt?.path ?? '', title(page), receipt?.worst);
+
+    const rows = await page
+      .getByRole('table')
+      .getByRole('link')
+      .evaluateAll((links) => links.map((link) => link.getClientRects().length));
+
+    expect(Math.max(...rows)).toBe(1);
   });
 
   test('tampil seperti gambar acuan', async ({ page }) => {

@@ -326,8 +326,8 @@ function invoiceColumns(minorUnit: number): TableColumnsType<InvoiceHandoverInvo
       key: 'number',
       render: (_, { id, kind, number, status }) => (
         <>
-          {/* As heavy as the number links of the other tables. */}
-          <Typography.Text strong>
+          {/* As heavy as the number links of the other tables, and never broken. */}
+          <Typography.Text strong style={{ whiteSpace: 'nowrap' }}>
             <DocumentNumber page={documentPage(handed[kind], id)}>{number}</DocumentNumber>
           </Typography.Text>
           {status === 'VOIDED' && (

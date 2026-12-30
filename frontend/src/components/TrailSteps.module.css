@@ -14,6 +14,11 @@
   overflow-wrap: anywhere;
 }
 
+/* The first step stands nearer its card's title than that title stands to the card above. */
+.step:first-child {
+  padding-block-start: 0;
+}
+
 /* As tall as a line of the name, so it stands on its first line. */
 .icon {
   align-self: start;

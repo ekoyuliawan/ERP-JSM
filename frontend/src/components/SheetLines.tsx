@@ -88,7 +88,7 @@ function TaxCode({ code, name }: { code: string; name: string }) {
   return (
     <LineCode>
       <Tooltip title={name} trigger={['hover', 'focus']} placement="bottomLeft" arrow={false}>
-        <span tabIndex={0} className={styles.taxCode}>
+        <span tabIndex={0} data-own-words className={styles.taxCode}>
           {code}
         </span>
       </Tooltip>
@@ -96,9 +96,6 @@ function TaxCode({ code, name }: { code: string; name: string }) {
     </LineCode>
   );
 }
-
-/** From about this many characters a Pusat Biaya is cut, so it takes the focus to be read whole. */
-const centreCutFrom = 14;
 
 /**
  * A line's Pusat Biaya, its code and name in one line; empty while it has none. `roomy` where the
@@ -115,10 +112,9 @@ export function LineCostCenter({
   if (costCenter === undefined) {
     return <div className={className} />;
   }
-  const label = messages.documentForm.refLabel(costCenter.code, costCenter.name);
   return (
-    <div className={className} {...(label.length > centreCutFrom && { tabIndex: 0 })}>
-      <CutText whole={label} />
+    <div className={className}>
+      <CutText whole={messages.documentForm.refLabel(costCenter.code, costCenter.name)} focusable />
     </div>
   );
 }

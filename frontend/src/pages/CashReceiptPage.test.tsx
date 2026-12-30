@@ -70,8 +70,7 @@ describe('Detail Kas Masuk', () => {
     expect(jasaGiro.getByText(shared.refLabel('4101', 'Pendapatan Jasa'))).toBeInTheDocument();
     expect(jasaGiro.getByText(text.side.CREDIT)).toBeInTheDocument();
     expect(jasaGiro.getByText(amountText('250.000,00'))).toBeInTheDocument();
-    expect(jasaGiro.getByText(bpo.code)).toBeInTheDocument();
-    expect(jasaGiro.getByText(bpo.name)).toBeInTheDocument();
+    expect(jasaGiro.getByText(shared.refLabel(bpo.code, bpo.name))).toBeInTheDocument();
     const tax = within(lineRow('Pajak jasa giro'));
     expect(tax.getByText(text.side.DEBIT)).toBeInTheDocument();
     expect(tax.getByText(amountText('50.000,00'))).toBeInTheDocument();

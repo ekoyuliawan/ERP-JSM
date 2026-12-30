@@ -9,55 +9,76 @@ const rest = 150;
 
 /**
  * Whether a text cut short by an ellipsis is to be shown whole: while the pointer is on it, or the
- * keyboard on its row. Returns the ref of the text, and what its tooltip is given.
+ * keyboard on its row. Returns the ref of the text, and what its tooltip is given. A stop marked
+ * `data-own-words` shows its own words, so the row's other texts stay shut while it has the focus.
+ *
+ * `measured` also tells whether that text is cut now, for one that takes the focus only then.
  */
-export function useCutText() {
+export function useCutText(measured?: string) {
   const text = useRef<HTMLElement>(null);
   const [pointed, setPointed] = useState(false);
   const [focused, setFocused] = useState(false);
+  const [cut, setCut] = useState(false);
   const isCut = () => text.current !== null && text.current.scrollWidth > text.current.clientWidth;
 
-  const ref = useCallback((element: HTMLElement | null) => {
-    text.current = element;
-    const row = element?.closest('tr');
-    if (element === null || !row) {
-      return;
-    }
-    let resting = 0;
-    const leave = () => {
-      window.clearTimeout(resting);
-      setFocused(false);
-    };
-    const enter = ({ target }: FocusEvent) => {
-      if (
-        element.scrollWidth > element.clientWidth &&
-        target instanceof Element &&
-        target.matches(':focus-visible')
-      ) {
+  const ref = useCallback(
+    (element: HTMLElement | null) => {
+      text.current = element;
+      if (element === null) {
+        return;
+      }
+      let sizes: ResizeObserver | undefined;
+      if (measured !== undefined) {
+        sizes = new ResizeObserver(() => {
+          setCut(element.scrollWidth > element.clientWidth);
+        });
+        sizes.observe(element);
+      }
+      const row = element.closest('tr');
+      if (!row) {
+        return () => sizes?.disconnect();
+      }
+      let resting = 0;
+      const leave = () => {
         window.clearTimeout(resting);
-        resting = window.setTimeout(() => {
-          setFocused(true);
-        }, rest);
-      }
-    };
-    const dismiss = ({ key }: KeyboardEvent) => {
-      if (key === 'Escape') {
-        leave();
-      }
-    };
-    row.addEventListener('focusin', enter);
-    row.addEventListener('focusout', leave);
-    row.addEventListener('keydown', dismiss);
-    return () => {
-      window.clearTimeout(resting);
-      row.removeEventListener('focusin', enter);
-      row.removeEventListener('focusout', leave);
-      row.removeEventListener('keydown', dismiss);
-    };
-  }, []);
+        setFocused(false);
+      };
+      const enter = ({ target }: FocusEvent) => {
+        if (
+          element.scrollWidth > element.clientWidth &&
+          target instanceof Element &&
+          target.matches(':focus-visible') &&
+          (target.contains(element) || !target.hasAttribute('data-own-words'))
+        ) {
+          window.clearTimeout(resting);
+          resting = window.setTimeout(() => {
+            setFocused(true);
+          }, rest);
+        }
+      };
+      const dismiss = ({ key }: KeyboardEvent) => {
+        if (key === 'Escape') {
+          leave();
+        }
+      };
+      row.addEventListener('focusin', enter);
+      row.addEventListener('focusout', leave);
+      row.addEventListener('keydown', dismiss);
+      return () => {
+        sizes?.disconnect();
+        window.clearTimeout(resting);
+        row.removeEventListener('focusin', enter);
+        row.removeEventListener('focusout', leave);
+        row.removeEventListener('keydown', dismiss);
+      };
+      // Attached anew for other words: a box of the same size tells a ResizeObserver nothing.
+    },
+    [measured],
+  );
 
   return {
     ref,
+    cut,
     open: pointed || focused,
     onOpenChange: (open: boolean) => {
       setPointed(open && isCut());

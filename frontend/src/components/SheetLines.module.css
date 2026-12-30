@@ -93,14 +93,9 @@
   }
 }
 
+/* A table with few figures has room for the name at every window. */
 .centre.roomy {
-  width: var(--ant-short-name-width);
-}
-
-@media (min-width: 1366px) {
-  .centre.roomy {
-    width: var(--ant-line-name-width);
-  }
+  width: var(--ant-line-name-width);
 }
 
 .more {
