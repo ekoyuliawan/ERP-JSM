@@ -1926,6 +1926,8 @@ export const messages = {
       ].join(', '),
     depositPurpose: (number: string, description: string) => `Uang Muka ${number}, ${description}`,
     withheld: (amount: string) => `PPh 23 dipotong ${amount}`,
+    ppnExcluded: (amount: string) =>
+      `Belum termasuk PPN ${amount} yang dipungut dan disetor oleh Pelanggan.`,
     awaitingFunds: 'Kuitansi ini sah setelah dana diterima di rekening kami.',
     stampDuty: 'Meterai',
     invoice: {
@@ -1978,6 +1980,7 @@ export const messages = {
     depositDeducted: (number: string) => `Dikurangi uang muka ${number}`,
     depositPpnDeducted: (number: string) => `Dikurangi PPN uang muka ${number}`,
     netTotalLabel: 'Tagihan bersih',
+    ppnCollected: (code: string) => `PPN dipungut dan disetor oleh Pelanggan (kode ${code})`,
     inWords: (words: string) => `Terbilang: ${words}`,
     paymentInstructionsTitle: 'Instruksi pembayaran',
     regards,
@@ -3021,6 +3024,8 @@ export const messages = {
     ppnLabel: 'PPN',
     subtotalLabel: `Σ ${cancelledValueLabel}`,
     totalLabel: 'Total',
+    /** What the Pelanggan owes less by this Nota Kredit, its PPN being theirs to pay the state. */
+    netTotalLabel: 'Mengurangi tagihan',
     totalsTitle: 'Total Nota Kredit',
     inWords: (words: string) => `Terbilang: ${words}`,
     preparedBy: 'Dibuat oleh',

@@ -7275,6 +7275,8 @@ export interface components {
       customer: components['schemas']['CustomerRef'];
       sales_invoice: components['schemas']['CreditNoteInvoiceRef'];
       invoice_tax: components['schemas']['CreditNoteInvoiceTax'];
+      /** @description Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan */
+      vat_collector: components['schemas']['VATCollector'];
       /** Format: date */
       document_date: string;
       reason: string;

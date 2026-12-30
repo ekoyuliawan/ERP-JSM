@@ -1,7 +1,7 @@
 // A document of an ordinary day, printed by a company that filled in all of Pengaturan Perusahaan:
 // what has to fit on one sheet (#512).
 import { type Schemas, line, me, posted, user } from '../fixtures.ts';
-import { payment, vendorPayment } from './documents.ts';
+import { note, payment, vendorPayment } from './documents.ts';
 
 /** Every part of the kop and of the signature block, so each takes its room on paper. */
 export const company: Schemas['Me']['company'] = {
@@ -66,6 +66,50 @@ export const invoice: Schemas['SalesInvoice'] = {
   total_deposit: '8000000',
   total_deposit_ppn: '880000',
   net_total: '31080000',
+};
+
+/**
+ * The same Faktur for a Pemungut PPN, with 13 digits whose words run long: the collected PPN row
+ * and Tagihan bersih must still leave the signature on the one sheet (#551).
+ */
+export const collectedInvoice: Schemas['SalesInvoice'] = {
+  ...invoice,
+  vat_collector: 'OTHER',
+  subtotal: '8888888888888',
+  total_dpp: '8148148148147',
+  total_ppn: '977777777778',
+  total: '9866666666666',
+  deposits: invoice.deposits.map((deposit) => ({
+    ...deposit,
+    amount: '555555555555',
+    ppn_amount: '61111111111',
+    ppn_collected_by_customer: true,
+  })),
+  total_deposit: '1111111111110',
+  total_deposit_ppn: '122222222222',
+  ppn_collected_by_customer: true,
+  ppn_collected: '855555555556',
+  net_total: '7777777777778',
+  total_after_credit_notes: '7777777777778',
+  settlement: {
+    outstanding: '7777777777778',
+    status: 'UNPAID',
+    payments: [],
+    credit_notes: [],
+  },
+};
+
+/** A Nota Kredit of that Faktur. */
+export const collectedNote: Schemas['CreditNote'] = {
+  ...note,
+  vat_collector: 'OTHER',
+  subtotal: '7777777777777',
+  total_dpp: '7129629629629',
+  total_ppn: '855555555555',
+  total: '8633333333332',
+  ppn_collected_by_customer: true,
+  ppn_collected: '855555555555',
+  net_total: '7777777777777',
 };
 
 const five = [1, 2, 3, 4, 5];

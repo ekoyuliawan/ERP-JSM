@@ -3,7 +3,7 @@ import { Flex, theme } from 'antd';
 import type { Currency, Me } from '../lib/api/client';
 import { formatLongDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { formatAmount, isPositive } from '../lib/money';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { terbilangRupiah } from '../lib/terbilang';
 import { CompanySignature } from './CompanySignature';
@@ -19,6 +19,8 @@ interface OfficialReceiptProps {
   receivedFrom: string;
   currency: Currency;
   amount: string;
+  /** PPN the Pelanggan pays to the state, which `amount` leaves out and the Kuitansi says so. */
+  ppnCollected?: string;
   /** Untuk pembayaran, one line each. */
   purpose: readonly string[];
   date: string;
@@ -28,7 +30,7 @@ interface OfficialReceiptProps {
 
 /** A Kuitansi (GLOSSARY: Official Receipt) on A4 upright: a print, not a document of its own. */
 export function OfficialReceipt(props: OfficialReceiptProps) {
-  const { company, source, currency, amount, date } = props;
+  const { company, source, currency, amount, ppnCollected, date } = props;
   const { token } = theme.useToken();
   const facts = [
     { label: source.label, value: source.number },
@@ -60,6 +62,13 @@ export function OfficialReceipt(props: OfficialReceiptProps) {
           <span style={{ position: 'absolute', left: -10000 }}>{text.amountLabel} </span>
           <span>{text.amount(currency.code, formatAmount(amount, currency.minor_unit))}</span>
         </div>
+        {ppnCollected !== undefined && isPositive(ppnCollected) && (
+          <p>
+            {text.ppnExcluded(
+              text.amount(currency.code, formatAmount(ppnCollected, currency.minor_unit)),
+            )}
+          </p>
+        )}
         {props.awaitingFunds && <p style={{ fontStyle: 'italic' }}>{text.awaitingFunds}</p>}
         <Flex justify="end" align="end" gap={token.marginLG}>
           <div

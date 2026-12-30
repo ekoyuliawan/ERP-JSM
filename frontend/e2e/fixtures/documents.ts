@@ -206,6 +206,7 @@ export const note: Schemas['CreditNote'] = {
   invoice_tax: { total_ppn: '1320000', tax_invoice_number: '04002600000012345' },
   document_date: '2026-03-20',
   reason: 'Jasa dibatalkan sebagian',
+  vat_collector: 'NONE',
   buyer_note_number: 'NP-0042',
   buyer_note_date: '2026-03-20',
   lines: [

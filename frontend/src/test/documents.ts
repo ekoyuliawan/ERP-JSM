@@ -1094,6 +1094,7 @@ export const creditNote = documentFixtures<CreditNote>({
     total_dpp: '4583333.33',
     total_ppn: '550000',
     total: '5550000',
+    vat_collector: 'NONE',
     ppn_collected_by_customer: false,
     ppn_collected: '0',
     net_total: '5550000',

@@ -71,8 +71,10 @@ type CreditNote struct {
 	// the Credit Note follows. PPNCollected is then its whole PPN, and NetTotal what reaches the receivable:
 	// the Total less it.
 	PPNCollectedByCustomer bool
-	PPNCollected           decimal.Decimal
-	NetTotal               decimal.Decimal
+	// VATCollector is whom the invoice froze as collecting its PPN, which names the Faktur Pajak code on print.
+	VATCollector VATCollector
+	PPNCollected decimal.Decimal
+	NetTotal     decimal.Decimal
 	// InvoiceReduction is what the POSTED Credit Note took off what its invoice still owed, and CreditAmount
 	// what exceeded that and became Kredit Pelanggan (ADR 0016); nil until the Credit Note is posted.
 	InvoiceReduction *decimal.Decimal
@@ -477,6 +479,7 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 		TotalPPN:               row.TotalPpn,
 		Total:                  row.Total,
 		PPNCollectedByCustomer: row.PpnCollectedByCustomer,
+		VATCollector:           VATCollector(row.InvoiceVatCollector),
 		PPNCollected:           row.Total.Sub(row.NetTotal),
 		NetTotal:               row.NetTotal,
 		InvoiceReduction:       nullableDecimal(row.InvoiceReduction),

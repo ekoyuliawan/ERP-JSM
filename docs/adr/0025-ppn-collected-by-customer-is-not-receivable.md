@@ -1,6 +1,6 @@
 # ADR 0025: PPN yang Dipungut Pelanggan Tidak Masuk Piutang
 
-_Status: diputuskan 29 Desember 2026 (spec #547); diterapkan bertahap: Faktur Penjualan (#548), Uang Muka Pelanggan (#549), Nota Kredit (#550)._
+_Status: diputuskan 29 Desember 2026 (spec #547); diterapkan bertahap: Faktur Penjualan (#548), Uang Muka Pelanggan (#549), Nota Kredit (#550), cetakan dan Kuitansi (#551)._
 
 **Customer** yang menjadi **VAT Collector** (instansi pemerintah, BUMN, atau pemungut lain) memungut dan menyetor sendiri PPN atas faktur JSM, sehingga yang ditransfer hanya nilai jasanya. Faktur seperti itu menyimpan pilihan *PPN dipungut Pelanggan*, dan PPN-nya tidak pernah menjadi piutang: jurnalnya Debit `AR_TRADE` sebesar **Tagihan bersih**, Debit `PPN_OUT` sebesar PPN dipungut, Kredit Pendapatan, dan Kredit `PPN_OUT`. Total faktur tetap termasuk PPN, sama dengan Faktur Pajaknya. Akibatnya faktur lunas saat jasanya dibayar, dan Umur Piutang, diskon pelunasan, batas alokasi, serta Tanda Terima ikut benar tanpa aturan sendiri, karena semuanya membaca Tagihan bersih.
 

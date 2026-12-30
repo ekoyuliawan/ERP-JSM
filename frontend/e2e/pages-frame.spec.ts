@@ -792,13 +792,33 @@ test.describe('setiap halaman', () => {
     });
   }
 
-  const { company, invoice, receipt, voucher, wideReceipt } = printedData;
-  for (const { title, path, api, document } of [
+  const { company, invoice, collectedInvoice, collectedNote, receipt, voucher, wideReceipt } =
+    printedData;
+  for (const { title, path, suffix = '', api, document } of [
     {
       title: 'Faktur Penjualan tiga baris dengan potongan uang muka',
       path: '/print/sales/invoices',
       api: 'sales-invoices',
       document: invoice,
+    },
+    {
+      title: 'Faktur Penjualan untuk Pemungut PPN dengan 13 digit',
+      path: '/print/sales/invoices',
+      api: 'sales-invoices',
+      document: collectedInvoice,
+    },
+    {
+      title: 'Kuitansi untuk Pemungut PPN dengan 13 digit',
+      path: '/print/sales/invoices',
+      suffix: '/receipt',
+      api: 'sales-invoices',
+      document: collectedInvoice,
+    },
+    {
+      title: 'Nota Kredit untuk Pemungut PPN dengan 13 digit',
+      path: '/print/sales/credit-notes',
+      api: 'credit-notes',
+      document: collectedNote,
     },
     {
       title: 'Bukti Penerimaan lima faktur',
@@ -830,12 +850,13 @@ test.describe('setiap halaman', () => {
         route.fulfill({ contentType: 'image/svg+xml', body: printedData.logo }),
       );
       await page.setViewportSize({ width: paper.portrait, height: 800 });
-      await page.goto(`${path}/${document.id}`);
+      await page.goto(`${path}/${document.id}${suffix}`);
       // Cetak waits for the logo, as a User who prints does.
       await expect(page.getByRole('button', { name: messages.reports.print })).not.toHaveClass(
         /ant-btn-loading/,
       );
-      await expect(page.locator('td').first()).toBeVisible();
+      // A print is a table of lines or, like the Kuitansi, a list of facts.
+      await expect(page.locator('td, dd').first()).toBeVisible();
       await printInArial(page);
 
       const pdf = await page.pdf({ preferCSSPageSize: true });
