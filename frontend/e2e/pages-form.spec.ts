@@ -27,7 +27,7 @@ import {
   submitted,
   unbroken,
 } from './fixtures.ts';
-import { journal } from './fixtures/documents.ts';
+import { customerDeposit, journal } from './fixtures/documents.ts';
 import { longDraft, worstDraft } from './fixtures/invoices.ts';
 import { bankAccount } from './fixtures/records.ts';
 import * as billForms from './fixtures/billForms.ts';
@@ -649,6 +649,113 @@ test.describe('form dokumen', () => {
       expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
     });
   }
+
+  for (const width of widths) {
+    // break-ui (#549): the same on a Uang Muka, whose Nominal is what the bar ends on.
+    test(`uang muka ber-PPN dipungut 13 digit muat di bilah pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      const depositText = messages.customerDeposits;
+      const [offered] = formOptions.customers;
+      await page.setViewportSize({ width, height: 900 });
+      await openAt(
+        page,
+        `/sales/deposits/${customerDeposit.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          '/api/v1/me': {
+            ...me,
+            permissions: [...me.permissions, 'customer_deposit.create', 'customer_deposit.submit'],
+          },
+          '/api/v1/customer-deposits/form-options': {
+            currency: idr,
+            customers: [{ ...offered, vat_collector: 'OTHER' }],
+            tax_codes: formOptions.tax_codes,
+          },
+          [`/api/v1/customer-deposits/${customerDeposit.id}`]: {
+            ...customerDeposit,
+            status: 'DRAFT',
+            settlement: undefined,
+            amount: '8000000000000',
+            vat_collector: 'OTHER',
+            ppn_collected_by_customer: true,
+          },
+        },
+      );
+      const collected = page.getByRole('checkbox', {
+        name: depositText.ppnCollectedChoiceLabel,
+      });
+      await expect(collected).toBeChecked();
+      const net = bar(page).getByLabel(depositText.netTotalLabel);
+      await expect(net).toHaveText('8.000.000.000.000,00');
+      await expect(net).toBeInViewport({ ratio: 1 });
+
+      await collected.uncheck();
+      await expect(
+        bar(page).getByText(depositText.otherCollectorLimit('10.000.000')),
+      ).toBeInViewport({ ratio: 1 });
+      for (const name of [shared.save, shared.saveAndSubmit]) {
+        await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      }
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+    });
+  }
+
+  // break-ui (#549): a long-running contract deducts many Uang Muka, and every one of them differs.
+  test('dua belas uang muka yang pemungutnya berbeda tidak mendorong tombol keluar di 1024px', async ({
+    page,
+  }) => {
+    const [offered] = formOptions.customers;
+    const many = Array.from({ length: 12 }, (_, at) => ({
+      id: `0190f1d2-0000-7000-8000-0000000c5${String(at).padStart(3, '0')}`,
+      number: `UMP/2026/03/${String(at + 1).padStart(4, '0')}`,
+      description: unbroken,
+      invoice_date: '2026-03-01',
+      amount: '100000',
+      ppn_amount: '11000',
+      pph23_amount: '2000',
+      remaining: '100000',
+      remaining_ppn: '11000',
+      remaining_pph23: '2000',
+      paid_on: '2026-03-05',
+      ppn_collected_by_customer: true,
+    }));
+    await page.setViewportSize({ width: 1024, height: 640 });
+    await openAt(
+      page,
+      `/sales/invoices/${draft.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      {
+        ...asWriter,
+        '/api/v1/sales-invoices/form-options': {
+          ...formOptions,
+          customers: [{ ...offered, vat_collector: 'OTHER' }],
+        },
+        '/api/v1/sales-invoices/open-deposits': { items: many },
+        [`/api/v1/sales-invoices/${draft.id}`]: {
+          ...draft,
+          vat_collector: 'OTHER',
+          ppn_collected_by_customer: false,
+          deposits: many.map((each) => ({
+            customer_deposit_id: each.id,
+            number: each.number,
+            amount: each.amount,
+            ppn_amount: each.ppn_amount,
+            pph23_amount: each.pph23_amount,
+            ppn_collected_by_customer: true,
+          })),
+        },
+      },
+    );
+    await expect(bar(page).getByText(shared.notSubmittable)).toBeInViewport({ ratio: 1 });
+    for (const name of [shared.save, shared.saveAndSubmit]) {
+      await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    }
+    // The lines above the bar keep room to work in.
+    await expect(rows(page).first()).toBeInViewport({ ratio: 1 });
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
 
   test('kisi tidak bergeser saat baris pertama ber-PPN memunculkan pilihan PPN dipungut', async ({
     page,

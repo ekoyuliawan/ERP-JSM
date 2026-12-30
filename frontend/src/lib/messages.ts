@@ -2489,7 +2489,7 @@ export const messages = {
         ? 'PPN uang muka ini dipungut Pelanggan, PPN faktur ini dipungut JSM.'
         : 'PPN uang muka ini dipungut JSM, PPN faktur ini dipungut Pelanggan.',
     collectedDepositsDiffer: (numbers: string) =>
-      `PPN uang muka ${numbers} dipungut berbeda dari PPN faktur ini, sehingga ditolak saat diajukan.`,
+      `PPN uang muka ${numbers} dipungut berbeda dari PPN faktur ini, sehingga ditolak saat diajukan. Samakan pilihan PPN dipungut atau lepaskan uang mukanya.`,
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
     descriptionRequired: 'Deskripsi wajib diisi',
