@@ -21,6 +21,13 @@ func (w world) withTaxInvoice(t *testing.T, invoice submittedInvoice) submittedI
 	return invoice
 }
 
+// withCollectedTaxInvoice is withTaxInvoice of an invoice whose PPN a BUMN or other collector pays.
+func (w world) withCollectedTaxInvoice(t *testing.T, invoice submittedInvoice) submittedInvoice {
+	t.Helper()
+	mustRecordTaxInvoice(t, w.srv.URL, w.admin, invoice.ID, "03"+taxInvoiceNumber[2:], "2026-03-12")
+	return invoice
+}
+
 const taxIncomplete = "CREDIT_NOTE_TAX_INCOMPLETE"
 
 func TestACreditNoteOverAnInvoiceWithPPNIsSubmittedWithoutItsTaxNotesButOnlyPostedOnceTheyAreComplete(t *testing.T) {

@@ -197,7 +197,16 @@ describe('Catat Faktur Pajak', () => {
     });
   });
 
-  it('menampilkan penolakan server di samping nomor, misal nomor yang sudah dipakai faktur lain', async () => {
+  it.each([
+    [
+      'nomor yang sudah dipakai faktur lain',
+      'sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain',
+    ],
+    [
+      'kode transaksi yang salah',
+      'harus diawali 03 karena PPN Faktur Penjualan ini dipungut BUMN atau pemungut lain. Bila PPN-nya dipungut pihak lain, Void Faktur Penjualan ini lalu buat ulang',
+    ],
+  ])('menampilkan penolakan server di samping nomor: %s', async (_, message) => {
     server.use(
       http.put('/api/v1/sales-invoices/{salesInvoiceId}/tax-invoice', ({ response }) =>
         response(422).json({
@@ -205,12 +214,7 @@ describe('Catat Faktur Pajak', () => {
           title: 'Unprocessable Entity',
           status: 422,
           code: 'VALIDATION_FAILED',
-          errors: [
-            {
-              field: 'number',
-              message: 'sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain',
-            },
-          ],
+          errors: [{ field: 'number', message }],
         }),
       ),
     );
@@ -221,11 +225,7 @@ describe('Catat Faktur Pajak', () => {
     await typeDate(user, within(dialog).getByLabelText(text.taxInvoiceDateLabel), '12/3/2026');
     await user.click(within(dialog).getByRole('button', { name: text.saveTaxInvoice }));
 
-    expect(
-      await within(dialog).findByText(
-        'sudah dicatat pada Faktur Penjualan atau Uang Muka Pelanggan lain',
-      ),
-    ).toBeInTheDocument();
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: text.recordTaxInvoice })).toBeInTheDocument();
   });
 
