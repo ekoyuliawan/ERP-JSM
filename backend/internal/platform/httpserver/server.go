@@ -3,6 +3,7 @@
 package httpserver
 
 import (
+	"compress/gzip"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -46,17 +47,35 @@ func NewRouter(deps Deps) (http.Handler, error) {
 	return r, nil
 }
 
-// spaHandler serves static assets and falls back to index.html so that client-side
-// routes (e.g. /settings/company) survive a browser reload.
+// assetsPrefix holds the files Vite names after a hash of their content, so a given name
+// never changes and may be cached for good.
+const assetsPrefix = "assets/"
+
+// compressibleTypes are the application's own text files. API answers never pass through
+// the compressor: they mix stored data with what the user sent, and are small.
+var compressibleTypes = []string{"text/html", "text/css", "text/javascript", "application/javascript", "image/svg+xml"}
+
+// spaHandler serves static assets, gzipped when asked, and falls back to index.html so that
+// client-side routes (e.g. /settings/company) survive a browser reload. A missing file under
+// /assets/ is a 404 instead: an open page from the previous version asking for it would
+// otherwise receive HTML as JavaScript.
 func spaHandler(web fs.FS) http.Handler {
 	files := http.FileServerFS(web)
-	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+	static := http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
 		name := strings.TrimPrefix(req.URL.Path, "/")
 		if name != "" {
 			if info, err := fs.Stat(web, name); err == nil && !info.IsDir() {
+				if strings.HasPrefix(name, assetsPrefix) {
+					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				}
 				files.ServeHTTP(w, req)
 				return
 			}
+		}
+		if strings.HasPrefix(name, assetsPrefix) {
+			http.NotFound(w, req)
+			return
 		}
 		index, err := fs.ReadFile(web, "index.html")
 		if err != nil {
@@ -64,7 +83,15 @@ func spaHandler(web fs.FS) http.Handler {
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("Cache-Control", "no-cache")
 		_, _ = w.Write(index)
+	})
+	compressed := middleware.Compress(gzip.DefaultCompression, compressibleTypes...)(static)
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		// The compressor would gzip a partial answer, which the browser cannot read.
+		req.Header.Del("Range")
+		// The compressor names Vary only on what it compresses; a shared cache needs it on
+		// the plain copy too.
+		w.Header().Set("Vary", "Accept-Encoding")
+		compressed.ServeHTTP(w, req)
 	})
 }
