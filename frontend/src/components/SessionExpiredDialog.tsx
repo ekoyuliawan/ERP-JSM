@@ -33,7 +33,8 @@ export function SessionExpiredDialog({ me, onSignedIn }: SessionExpiredDialogPro
   const signOut = useSignOut({ sessionEnded: true });
   const change = useChangePasswordForm();
   const temporary = me.id === ended.id && me.must_change_password;
-  const focusPassword = useDialogFocus('input[type="password"]');
+  // Over the email, which is filled in and has the focus first.
+  const focusPassword = useDialogFocus('input[type="password"]', { over: true });
   const leave = <Button onClick={signOut}>{messages.auth.logout}</Button>;
   return (
     <Modal
