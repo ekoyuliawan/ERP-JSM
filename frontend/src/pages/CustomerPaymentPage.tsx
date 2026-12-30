@@ -50,6 +50,10 @@ export function CustomerPaymentPage() {
           [
             { label: text.cashReceivedLabel, amount: payment.cash_received },
             { label: text.settledTotalLabel, amount: payment.total_settled },
+            // It becomes Kredit Pelanggan at Posting.
+            ...(isPositive(payment.overpayment)
+              ? [{ label: text.overpaymentLabel, amount: payment.overpayment }]
+              : []),
           ].map(({ label, amount }) => ({
             label,
             value: <Amount shown={formatAmount(amount, payment.currency.minor_unit)} />,

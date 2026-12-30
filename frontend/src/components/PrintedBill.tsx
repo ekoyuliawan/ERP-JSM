@@ -116,26 +116,27 @@ export function PrintedBill(props: PrintedBillProps) {
         rows={props.totals}
         minorUnit={bill.currency.minor_unit}
       />
-      {spellsRupiah(bill) && (
-        <p style={{ margin: `${String(token.marginSM)}px 0 0`, fontStyle: 'italic' }}>
-          {text.inWords(terbilangRupiah(amountDue))}
-        </p>
-      )}
-      {/* Beside each other, the two take the height of one, which keeps a short bill on one page. */}
+      {/* The signature is the tall one, so the Terbilang and the payment instructions stand beside it:
+          that keeps a short bill to a long address on one page. */}
       <Flex
         justify="space-between"
         align="start"
         gap={token.marginLG}
         style={{ breakInside: 'avoid' }}
       >
-        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <div style={{ flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' }}>
+          {spellsRupiah(bill) && (
+            <p style={{ margin: `${String(token.margin)}px 0 0`, fontStyle: 'italic' }}>
+              {text.inWords(terbilangRupiah(amountDue))}
+            </p>
+          )}
           {company.payment_instructions !== undefined && (
             <PrintedSection id="printed-bill-payment" title={text.paymentInstructionsTitle}>
               <div style={{ whiteSpace: 'pre-line' }}>{company.payment_instructions}</div>
             </PrintedSection>
           )}
         </div>
-        <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+        <div style={{ flex: '0 1 auto', maxWidth: '50%', overflowWrap: 'anywhere' }}>
           <CompanySignature company={company} date={bill.invoice_date} />
         </div>
       </Flex>

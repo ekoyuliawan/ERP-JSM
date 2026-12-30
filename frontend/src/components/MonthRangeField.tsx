@@ -58,7 +58,7 @@ export function MonthRangeField<
             aria-label={name}
             placeholder={placeholder}
             // One calendar mark for the box, at its end.
-            {...(index === 0 && { suffixIcon: null })}
+            {...(index === 0 && { suffix: null })}
             value={field.value}
             onChange={field.onChange}
             onBlur={field.onBlur}

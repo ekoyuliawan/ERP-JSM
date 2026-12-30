@@ -852,6 +852,18 @@ describe('Daftar Faktur Penjualan', () => {
     }));
   const code = (name: string) => screen.getByRole('link', { name });
 
+  it('pindah dari isian cari ke baris pertama dengan panah bawah', async () => {
+    serveInvoices(invoices(2));
+    const user = userEvent.setup();
+    renderApp(page);
+    await screen.findByText('DRAFT-0010');
+
+    await user.keyboard('/');
+    await user.keyboard('{ArrowDown}');
+
+    expect(code('DRAFT-0010')).toHaveFocus();
+  });
+
   it('memberi tabel satu perhentian Tab: panah, Home, dan End berpindah baris, Enter membuka', async () => {
     const items = invoices(4);
     serveInvoices(items);

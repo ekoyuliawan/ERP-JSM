@@ -19,6 +19,7 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
+import { visits } from './visits.ts';
 
 // The eight reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
 // Figures of 13 digits and names with no space to turn at are what an Akun or a Pelanggan can hold.
@@ -177,6 +178,40 @@ test.describe('laporan', () => {
           .locator(workScrollerSelector)
           .evaluate((box) => box.scrollWidth - box.clientWidth),
       ).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // The Jumlah of an aging stays in sight, and once cut the ages beside it to other figures: "1.284"
+  // for 1.284.990.000,00 (#540).
+  for (const name of ['Umur Piutang', 'Umur Utang'] as const) {
+    for (const width of [1280, 1366]) {
+      test(`${name} memperlihatkan semua kolom umur utuh pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        // Amounts of 10 digits, as a Pelanggan of JSM owes.
+        const visit = visits.find(({ path }) => path === reportNamed(name).path);
+        await page.setViewportSize({ width, height: 800 });
+        await openAt(page, visit?.path ?? '', page.locator('tfoot td').last(), visit?.instead);
+
+        const box = page.locator(workScrollerSelector);
+        expect(await box.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+      });
+    }
+
+    test(`${name} memudarkan angka yang masuk ke balik Jumlah pada 1024px`, async ({ page }) => {
+      await openReport(page, reportNamed(name), 1024);
+      const fade = () =>
+        page
+          .locator(`${workScrollerSelector} tfoot td`)
+          .last()
+          .evaluate((cell) => getComputedStyle(cell, '::after').opacity);
+      await expect.poll(fade).toBe('1');
+
+      await page.locator(workScrollerSelector).evaluate((box) => {
+        box.scrollLeft = box.scrollWidth;
+      });
+
+      await expect.poll(fade).toBe('0');
     });
   }
 
@@ -353,9 +388,10 @@ test.describe('laporan', () => {
     );
   });
 
+  // An aging report has only the due date here: the document's own date needs 1366px.
   for (const [name, date] of [
-    ['Umur Piutang', '10 Mar 2026'],
-    ['Umur Utang', '10 Mar 2026'],
+    ['Umur Piutang', '9 Apr 2026'],
+    ['Umur Utang', '9 Apr 2026'],
     ['Buku Besar', '10 Apr 2026'],
   ] as const) {
     test(`${name} tidak melipat tanggal pada 1024px`, async ({ page }) => {

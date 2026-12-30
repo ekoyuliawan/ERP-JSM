@@ -13,7 +13,7 @@ import { RelatedDocuments } from '../components/RelatedDocuments';
 import { ReceiptRow } from '../components/ReceiptRow';
 import { SettlementPayments, SettlementStanding } from '../components/Settlement';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineTax, SheetFoot, SheetLines, LineNote } from '../components/SheetLines';
+import { LineName, LineNote, LineTax, SheetFoot, SheetLines } from '../components/SheetLines';
 import { BilledCustomerParty, SheetNotes } from '../components/SheetParty';
 import { SideCard, SideNote } from '../components/SideSection';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
@@ -321,7 +321,7 @@ function valueColumns(minorUnit: number): TableColumnsType<CustomerDeposit> {
       key: 'description',
       render: (_, deposit) => (
         <>
-          <div>{deposit.description === '' ? '–' : deposit.description}</div>
+          <LineName>{deposit.description === '' ? '–' : deposit.description}</LineName>
           {deposit.provisional && <LineNote>{shared.incompleteLabel}</LineNote>}
         </>
       ),

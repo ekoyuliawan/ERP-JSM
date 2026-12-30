@@ -56,6 +56,8 @@ function lineColumns(minorUnit: number): TableColumnsType<SalesInvoiceLine> {
       title: text.unitPriceLabel,
       key: 'unit-price',
       align: 'right',
+      // On one line, as every other column's name: a wrapped one makes the whole row two lines high.
+      onHeaderCell: () => ({ style: { whiteSpace: 'nowrap' } }),
       render: (_, { unit_price }) => shownAmount(unit_price, minorUnit),
     },
     {

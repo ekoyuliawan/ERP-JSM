@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
+import { useStickyTable } from '../hooks/usePrinting';
 import { useStickyOffset } from '../hooks/useStickyHead';
 import { lineRow } from '../lib/lineChecks';
 import { formatAmount } from '../lib/money';
@@ -132,7 +133,7 @@ interface SheetLinesProps<Row> extends Pick<
   label?: string;
   /** False for a second table of a sheet, whose rows are not the lines its checks lead to. */
   anchored?: boolean;
-  /** False for a table that always shows every row, such as a Journal Entry. */
+  /** False for a table that always shows every row, such as the deposits deducted. */
   collapsible?: boolean;
   /** How wide the table is at the least; a box narrower than that scrolls. */
   minWidth?: number;
@@ -157,6 +158,7 @@ export function SheetLines<Row extends object>({
   minWidth,
 }: SheetLinesProps<Row>) {
   const offsetHeader = useStickyOffset();
+  const stickyTable = useStickyTable(minWidth ?? true, { offsetHeader });
   const scrollRegion = useScrollRegion(label);
   const [all, setAll] = useState(false);
   const around = useRef<HTMLDivElement>(null);
@@ -191,8 +193,8 @@ export function SheetLines<Row extends object>({
               ...(anchored ? lineRow((index ?? 0) + 1) : { tabIndex: -1 }),
               ...(collapsed && (index ?? 0) >= sheetRows && { hidden: true }),
             })}
-            scroll={{ x: minWidth ?? true }}
-            sticky={{ offsetHeader }}
+            scroll={stickyTable.scroll}
+            sticky={stickyTable.sticky}
             className={styles.lines ?? ''}
             classNames={{
               header: { cell: styles.headCell ?? '' },

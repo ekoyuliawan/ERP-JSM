@@ -1,4 +1,3 @@
-/* Under each isian its message has a line of its own, so that nothing below moves when it comes. */
 .fields {
   display: flex;
   flex-wrap: wrap;
@@ -19,6 +18,17 @@
 
 .field label {
   white-space: nowrap;
+}
+
+/* Under each isian is room for its message, so that nothing below moves when it comes: a date's is
+   narrow, so the room takes two lines, each half of it. */
+.fields .field :global(.ant-form-item-additional):has(:global(.ant-form-item-explain)) {
+  padding-top: 0;
+}
+
+.fields .field :global(.ant-form-item-explain) > * {
+  font-size: var(--ant-font-size-sm);
+  line-height: calc(var(--ant-form-item-margin-bottom) / 2);
 }
 
 .field[data-holds='name'] {

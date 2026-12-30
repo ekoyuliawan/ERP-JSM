@@ -306,6 +306,46 @@ describe('Form Kas Keluar', () => {
     });
   });
 
+  // The foot went on saying Siap diajukan under the refusal (#540).
+  it('mengatakan Draf tersimpan tetapi belum diajukan, dengan jalan memperbaikinya, sampai diubah', async () => {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveDisbursement(cashDisbursement.draft()),
+      http.put('/api/v1/cash-disbursements/{cashDisbursementId}', ({ response }) =>
+        response(200).json(cashDisbursement.draft({ version: 4 })),
+      ),
+      http.post('/api/v1/cash-disbursements/{cashDisbursementId}/submit', ({ response }) =>
+        response(422).json(
+          rejected([
+            {
+              field: 'account_mapping',
+              code: 'ACCOUNT_MAPPING_MISSING',
+              message: 'Akun Selisih Kas belum dipetakan',
+            },
+          ]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/cash-bank/disbursements/${draftId}/edit`);
+    const bar = within(await screen.findByRole('group', { name: shared.barLabel }));
+    expect(bar.getByText(shared.readyToSubmit)).toBeInTheDocument();
+
+    await user.click(bar.getByRole('button', { name: shared.saveAndSubmit }));
+
+    const refused = shared.submitRefused(cashDisbursement.draft().draft_code);
+    expect(await bar.findByText(refused)).toBeInTheDocument();
+    expect(bar.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: messages.journalPreview.fixes.accountMappings }),
+    ).toHaveAttribute('href', '/finance/account-mappings');
+
+    await user.type(screen.getByLabelText(text.payeeLabel), ' Baru');
+
+    expect(bar.queryByText(refused)).not.toBeInTheDocument();
+  });
+
   it('memberi tahu bahwa Draf sudah diubah orang lain, tanpa menimpanya', async () => {
     server.use(
       signedInAs(admin),

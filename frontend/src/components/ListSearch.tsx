@@ -67,6 +67,16 @@ export function ListSearch({
           event.preventDefault();
           send('');
         }
+        // From the word to what it found: the arrows go on from row to row there.
+        if (event.key === 'ArrowDown') {
+          const first = event.currentTarget
+            .closest('main')
+            ?.querySelector<HTMLElement>('tbody [data-row-stop]');
+          if (first) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
       }}
     />
   );

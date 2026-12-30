@@ -203,10 +203,23 @@ test.describe('detail dokumen', () => {
     await page.getByRole('cell', { name: '50', exact: true }).scrollIntoViewIfNeeded();
 
     await page.getByRole('button', { name: cycle.post, exact: true }).click();
-    await page.getByRole('button', { name: cycle.confirmPost }).click();
+    // By key, which is when a browser shows where the focus is.
+    await page.getByRole('button', { name: cycle.confirmPost }).press('Enter');
 
     const reason = page.getByRole('alert').filter({ hasText: 'Periode Fiskal sudah ditutup' });
     await expect(reason).toBeInViewport({ ratio: 1 });
+    // It takes the focus, and shows it as everything else does, not by the browser's black line.
+    await expect(page.locator(':focus').filter({ hasText: 'Periode Fiskal' })).toHaveCSS(
+      'outline-color',
+      await page.evaluate(() => {
+        const sample = document.body.appendChild(document.createElement('i'));
+        sample.className = document.querySelector('.app-theme')?.className ?? '';
+        sample.style.color = 'var(--ant-color-primary)';
+        const { color } = getComputedStyle(sample);
+        sample.remove();
+        return color;
+      }),
+    );
     // Under the head, not behind it.
     const head = await title(page).locator('xpath=ancestor::header').boundingBox();
     const below = await reason.boundingBox();
@@ -525,6 +538,27 @@ test.describe('detail dokumen', () => {
     await expect(last).toBeVisible();
   });
 
+  // Ctrl P once drew the heads in the widths of the screen: Debit stood over the credits, Kredit
+  // was cut, and the buttons were on paper (#540).
+  test('Ctrl P mencetak tiap judul kolom di atas angkanya, tanpa tombol', async ({ page }) => {
+    await openInvoice(page, posted, 1366);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 703, height: 1000 });
+
+    const journal = page.getByRole('region', { name: cycle.journalEntryTitle });
+    await expect(journal.getByRole('table')).toHaveCount(1);
+    const { side } = messages.journalEntry;
+    const head = await journal.getByRole('columnheader', { name: side.CREDIT }).boundingBox();
+    const amounts = journal.getByRole('row').nth(1).getByRole('cell');
+    const credit = await amounts.last().boundingBox();
+    expect(head?.width).toBeGreaterThan(0);
+    expect(head?.x).toBe(credit?.x);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('button', { name: cycle.moreActions })).toBeHidden();
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openInvoice(page, posted, 1200);
     await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
@@ -725,6 +759,27 @@ test.describe('detail dokumen lain', () => {
     }
   }
 
+  // A name of 100 characters with no space once ran under the Nominal, Kode Pajak and all (#540).
+  test('Keterangan Uang Muka yang panjang tidak mendorong Kode Pajak keluar', async ({ page }) => {
+    for (const visit of visits.filter(({ route }) =>
+      ['/sales/deposits/$customerDepositId', '/purchasing/deposits/$vendorDepositId'].includes(
+        route,
+      ),
+    )) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openAt(page, visit.path, title(page), visit.worst);
+      const value = page.getByRole('table').last();
+      await expect(value).toBeVisible();
+
+      expect(
+        await value.evaluate((table) => {
+          const box = table.parentElement;
+          return box === null ? undefined : box.scrollWidth - box.clientWidth;
+        }),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
+
   // #238: a table that scrolls sideways has no link in every row to carry the keyboard into it.
   test('tabel baris yang lebar bisa difokus dan digulir dengan papan ketik', async ({ page }) => {
     // A Faktur with the longest names and amounts, whose columns cannot fit.
@@ -801,7 +856,10 @@ test.describe('alasan dikembalikan', () => {
       await dialog.getByRole('button', { name: cycle.returnToDraft }).click();
       await expect(dialog.getByText(messages.returnForm.tooLong(500))).toBeVisible();
 
-      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      // The message still fades in for a frame or two, which reads as a fainter colour.
+      await expect(async () => {
+        expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      }).toPass({ timeout: 5000 });
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
       await onScreen(dialog.getByRole('button', { name: cycle.returnToDraft }));

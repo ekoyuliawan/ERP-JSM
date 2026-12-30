@@ -1,8 +1,8 @@
 # ADR 0024: Menu di Rel Kiri, Kepala Terang, dan Tabel Selebar Jendela (Tampilan 4B)
 
-_Status: diputuskan `ekoyuliawan` 28 Desember 2026, diterapkan bertahap (spec #518). Mengganti bingkai gelap, menu atas, dan kepala dokumen gelap di ADR 0018; bagian lain ADR 0018 tetap._
+_Status: diputuskan `ekoyuliawan` 28 Desember 2026, diterapkan seluruhnya (spec #518, tiket #519 sampai #540, selesai 30 Desember 2026). Mengganti bingkai gelap, menu atas, dan kepala dokumen gelap di ADR 0018; bagian lain ADR 0018 tetap._
 
-Demo pertama dinilai terlalu polos, dan tampilan Klasik tidak lagi menjadi keharusan. Pengguna memilih arah "Galeri" lalu meminta audit ketat untuk pemakaian ERP, dengan syarat seleranya kalah bila audit berkata lain. Rancangan pertama mendapat 50 dari 108, dan hasil perbaikannya, **4B**, mendapat 94. Penilaian itu atas gambar rancangan, bukan atas aplikasi. Yang dipilih di sini tetap susunan dan cara kerja, sedangkan huruf, warna, dan ukuran hanya ditulis di berkas tema.
+Demo pertama dinilai terlalu polos, dan tampilan Klasik tidak lagi menjadi keharusan. Pengguna memilih arah "Galeri" lalu meminta audit ketat untuk pemakaian ERP, dengan syarat seleranya kalah bila audit berkata lain. Rancangan pertama mendapat 50 dari 108, dan hasil perbaikannya, **4B**, mendapat 94. Penilaian itu atas gambar rancangan; aplikasinya sendiri mendapat 83 dari 108 (#540). Yang dipilih di sini tetap susunan dan cara kerja, sedangkan huruf, warna, dan ukuran hanya ditulis di berkas tema.
 
 **Rel kiri menggantikan menu atas.** Rel gelap selebar 80px memuat Beranda dan semua modul, berikon dan berlabel. Modul membuka panel berisi halamannya, dan panel menutup sesudah dipakai. ADR 0018 menolak sidebar karena mengambil 240px dari lebar tabel. Rel hanya mengambil 80px, mengembalikan satu baris tinggi layar, dan masih muat bila modul Persediaan ditambahkan. Di bawah 1024px menu tetap berada di balik satu tombol.
 

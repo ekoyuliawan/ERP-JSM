@@ -1,6 +1,6 @@
 # A ticket that changes what a screen looks like
 
-`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024, chosen 28 December 2026). A screen is done when it looks like its 4B picture, not only when its tests pass: #265 and #271 passed every check and review, yet the list came out with four rows of filters for one in the picture and 57px table rows for its 44px (#307), because nobody had opened the picture.
+`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024), which every page has since #540. A screen is done when it looks like its 4B picture, not only when its tests pass: #265 and #271 passed every check and review with four rows of filters for one in the picture (#307), because nobody had opened the picture. Where a page differs from its board on purpose, the PR that built it says why under "Selisih dari 4B".
 
 ## 4B
 
@@ -31,6 +31,7 @@
 5. The bar at the foot of a form wraps instead of pushing its buttons out, tried with 13 digits from 1024 to 1440px.
 6. No table moves while the User works in it: what belongs to the active line has a fixed place outside the rows.
 7. Text is 13px or larger, and its contrast at least 4.5:1.
+8. Ctrl P gives every row and column, and no button. Look at the paper itself (`page.pdf()`): a page shown as print on screen shows neither a head over the wrong column nor a row lost at a page's end.
 
 ## Design skills copied from others
 
@@ -44,12 +45,12 @@
 ## Beside the steps of `/implement`
 
 1. **Before the first test**, open the boards of the page. Something the ticket asks for that no board has a place for (#271: the month buttons) is a question for the user (**Seams** in `docs/agents/implement.md`), with where you would put it on the board.
-2. **Before the review**, shoot the page with `npm run shoot -- <route or address>` in `frontend/` (1440 × 900 and 1200px into `.scratch/`, answered with the data of the page checks, without a build or backend; a new route first needs its entry in `frontend/e2e/visits.ts`), and compare it with the board part by part: frame, title, filters, table, status, totals, spacing, and the seven points above. **Done when every difference is fixed or listed in the PR under "Selisih dari 4B" with its reason.**
+2. **Before the review**, shoot the page with `npm run shoot -- <route or address>` in `frontend/` (1440 × 900 and 1200px into `.scratch/`, answered with the data of the page checks, without a build or backend; a new route first needs its entry in `frontend/e2e/visits.ts`), and compare it with the board part by part: frame, title, filters, table, status, totals, spacing, and the points above. **Done when every difference is fixed or listed in the PR under "Selisih dari 4B" with its reason.**
 3. **A ticket that adds or redraws the reference image of a page type** (list, detail, form, master, report, Beranda, login) also gets both of these. A ticket that repeats a finished pattern stops at step 2.
    - **Worst-case data**, with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type, so the tickets after it are held without the skill.
-   - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else (three rounds on F2 went 29, 29, 31 of 40).
+   - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else.
 
-   **Done when the PR body has a section "Uji tampilan" that says under `break-ui` and under `Tinjauan Tampilan`, in those words, what each found and what became of it**, or "tidak ada temuan". #519 was merged with neither done, and its PR did not say so.
+   **Done when the PR body has a section "Uji tampilan" that says under `break-ui` and under `Tinjauan Tampilan`, in those words, what each found and what became of it**, or "tidak ada temuan".
 
 4. **Reference images**, below, before the PR.
 
@@ -63,9 +64,9 @@ P0 and P1 are fixed on the branch; P2 follows **Findings** in `docs/agents/imple
 
 ## Reference images
 
-CI compares each page type with `frontend/e2e/reference-images/`, and only its runner draws those images: fonts render differently elsewhere. Opening the PR without them failed the first CI run of all four tickets that changed one (#264, #265, #266, #271).
+CI compares each page type with `frontend/e2e/reference-images/`, and only its runner draws those images: fonts render differently elsewhere.
 
-1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`; it takes about a minute and a half, beside `scripts/verify.sh static`.
+1. After the commit of the review fixes, push the branch and run `gh workflow run reference-images.yml --ref <branch>`, beside `scripts/verify.sh static`.
 2. `gh run list --workflow reference-images.yml --branch <branch> --limit 1` gives the run. Its step "Images that differ from the branch" names what changed; nothing there means nothing to commit.
 3. Otherwise empty the snapshots folder (`gh run download` does not overwrite), then `gh run download <run-id> -n reference-images -D frontend/e2e/reference-images`, and look at each changed image, beside the 4B board too. In a cloud container the download needs `*.blob.core.windows.net` among the environment's allowed domains; without it, ask the user to add it.
 4. Commit them once `scripts/verify.sh static` has finished, and give the reason in the PR. No stage of it reads the images, so a commit of images alone needs no second run.

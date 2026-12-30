@@ -1,6 +1,7 @@
 import { Table, type TableProps } from 'antd';
 import { useContext } from 'react';
 
+import { useStickyTable } from '../hooks/usePrinting';
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import { CutText } from './CutText';
 import { tableContent } from './LoadOutline';
@@ -69,6 +70,7 @@ export function ReportTable<Row extends object>({
   const scrollRegion = useScrollRegion(label);
   // A ReportSheet scrolls the table and keeps its heads and its foot, which the table then does not.
   const inSheet = useContext(ReportSheetContext);
+  const stickyTable = useStickyTable(true, !inSheet);
   return (
     <div ref={printed || inSheet ? undefined : scrollRegion}>
       <Table<Row>
@@ -79,8 +81,8 @@ export function ReportTable<Row extends object>({
           printed || emptyText === undefined ? emptyText : <NoData>{emptyText}</NoData>,
         )}
         pagination={pagination}
-        scroll={printed ? {} : { x: true }}
-        sticky={!printed && !inSheet}
+        scroll={printed ? {} : stickyTable.scroll}
+        sticky={!printed && stickyTable.sticky}
         // AntD takes each of these only when it has one.
         {...(printed && paper)}
         {...(!printed && pageTableLook)}

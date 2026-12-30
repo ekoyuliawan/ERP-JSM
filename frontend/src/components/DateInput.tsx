@@ -37,7 +37,7 @@ export interface DateInputProps {
   placeholder?: string;
   style?: CSSProperties;
   /** null leaves out the calendar's mark, where one beside it already says a date goes here. */
-  suffixIcon?: null;
+  suffix?: null;
   /** Marks the input as wrong where no Form.Item around it does. */
   status?: 'error';
   /** Leaves the input without a line of its own, inside a box that draws one. */
@@ -61,7 +61,7 @@ const TypingContext = createContext<Typing | null>(null);
 // The picker would parse each keystroke and drop what it cannot read. Its input, whose own value
 // and onChange are replaced below, shows what the User types instead, and hands it over only when
 // the field is left or Enter is pressed.
-function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
+function TypedInput({ onBlur, onFocus, onKeyDown, ...props }: ComponentProps<'input'>) {
   const typing = useContext(TypingContext);
   if (typing === null) {
     return null;
@@ -73,6 +73,11 @@ function TypedInput({ onBlur, onKeyDown, ...props }: ComponentProps<'input'>) {
       value={typing.text}
       onChange={(event) => {
         typing.type(event.target.value);
+      }}
+      // However it is reached, what is typed replaces what it holds.
+      onFocus={(event) => {
+        event.target.select();
+        onFocus?.(event);
       }}
       onBlur={(event) => {
         typing.accept();
@@ -138,6 +143,8 @@ export function DateInput({ value, onChange, picker, ...props }: DateInputProps)
       <DatePicker
         {...props}
         components={components}
+        // Its button is a stop of the Tab key, which Space, typed for the next isian, would press.
+        allowClear={props['aria-required'] !== true}
         open={open}
         onOpenChange={setOpen}
         value={picked}

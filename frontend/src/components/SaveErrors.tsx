@@ -4,6 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { ServerValidationError } from '../lib/api/errors';
 import { BankReconciliationLink } from './BankReconciliationLink';
 import { FailureMessage } from './FailureMessage';
+import { RefusalFixes } from './RefusalFixes';
 import { refusalAlert } from './RefusalAlert';
 
 interface SaveErrorsProps {
@@ -45,16 +46,18 @@ export function SaveErrors({
   if (alerts === null && error instanceof ServerValidationError) {
     alerts = error.fields
       .filter(({ field }) => !fields.includes(field))
-      .map(({ field, message, reconciliation_id: reconciliationId }) => (
+      .map((refused) => (
         <Alert
-          key={`${field}-${reconciliationId ?? ''}`}
+          key={`${refused.field}-${refused.reconciliation_id ?? ''}`}
           type="error"
           showIcon
           style={style}
-          title={message}
+          title={refused.message}
           description={
-            reconciliationId === undefined ? undefined : (
-              <BankReconciliationLink id={reconciliationId} />
+            refused.reconciliation_id === undefined ? (
+              <RefusalFixes fields={[refused]} />
+            ) : (
+              <BankReconciliationLink id={refused.reconciliation_id} />
             )
           }
         />

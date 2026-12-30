@@ -71,6 +71,25 @@ describe('Void Jurnal Umum', () => {
     });
   });
 
+  // The day it opened with stayed in front of the one typed, and Tab stopped at a button that
+  // empties it, which the first space of the reason then pressed (#540).
+  it('mengganti Tanggal void dengan yang diketik, lalu Tab langsung ke Alasan', async () => {
+    server.use(signedInAs(admin), serveJournal(posted()));
+    const user = userEvent.setup();
+    renderApp(`/finance/manual-journals/${journalId}`);
+    const dialog = await openVoid(user);
+    const date = within(dialog).getByLabelText(messages.voidForm.dateLabel);
+    await waitFor(() => {
+      expect(date).toHaveFocus();
+    });
+
+    await user.keyboard('15122026');
+    await user.tab();
+
+    expect(date).toHaveValue('15 Des 2026');
+    expect(within(dialog).getByLabelText(messages.voidForm.reasonLabel)).toHaveFocus();
+  });
+
   it('menutup kalender dengan Enter tanpa mengirim dialog', async () => {
     const voids: unknown[] = [];
     server.use(

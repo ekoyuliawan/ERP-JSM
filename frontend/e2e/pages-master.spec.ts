@@ -40,6 +40,35 @@ test('kepala kolom tabel izin tetap terlihat saat baris terbawah dicentang', asy
   await expect(column).toBeInViewport({ ratio: 1 });
 });
 
+// The heads and the scrollbar of that table once lay over the foot at a zoom of 200% (#540).
+test('tabel izin tidak menutupi Simpan di jendela pendek', async ({ page }) => {
+  await page.setViewportSize({ width: 683, height: 325 });
+  await openAt(page, '/settings/roles/new', page.getByRole('heading', { level: 1 }), {
+    '/api/v1/me': roleData.manager,
+  });
+  const save = page.getByRole('button', { name: messages.roles.save });
+  const covered = () =>
+    save.evaluate((button) => {
+      const { left, top, width, height } = button.getBoundingClientRect();
+      return [0.1, 0.5, 0.9].some(
+        (part) =>
+          !button.contains(document.elementFromPoint(left + width / 2, top + height * part)),
+      );
+    });
+
+  const end = await page.evaluate(() => document.documentElement.scrollHeight);
+  const hidden: number[] = [];
+  for (let at = 0; at < end; at += 20) {
+    await page.evaluate((top) => {
+      window.scrollTo(0, top);
+    }, at);
+    if (await covered()) {
+      hidden.push(at);
+    }
+  }
+  expect(hidden).toEqual([]);
+});
+
 // What the User page only shows after an action (#394, #395): the dialogs that add and change a
 // User, their questions, the Temporary Password, and the change that password forces, with the
 // longest name and email.

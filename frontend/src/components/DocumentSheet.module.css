@@ -139,21 +139,31 @@
   }
 }
 
-/* Whole for the keyboard, which gets no tooltip, and on paper. */
+/* Whole for the keyboard, which gets no tooltip, and on paper. A block: a box no longer clamped
+   loses the space between a label and its words. */
 .aboutPart:focus-visible {
-  -webkit-line-clamp: unset;
+  display: block;
 }
 
 .party .factValue:focus-visible,
 .fact .factValue:focus-visible {
-  -webkit-line-clamp: unset;
+  display: block;
 }
 
 @media print {
   .aboutPart,
   .party .factValue,
   .fact .factValue {
-    -webkit-line-clamp: unset;
+    display: block;
+  }
+
+  .top .actions {
+    display: none;
+  }
+
+  /* A card beside the sheet is read whole, on whichever sheet of paper has room for it. */
+  .aside > * {
+    break-inside: avoid;
   }
 }
 

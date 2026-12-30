@@ -103,6 +103,28 @@ describe('Jurnal yang akan terbentuk', () => {
     expect(within(region).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  // 62 rows once stood before the lines of the invoice they come from (#540).
+  it('melipat jurnal yang panjang, dengan jumlahnya tetap terlihat', async () => {
+    const invoice = waiting(12, '2026-03-10');
+    const { entry_date, lines } = journal();
+    const many = Array.from({ length: 30 }, () => lines).flat();
+    serveQueue([invoice], () => HttpResponse.json({ entry_date, lines: many }));
+    const user = userEvent.setup();
+    open(invoice);
+    const all = await screen.findByRole('button', {
+      name: messages.documentForm.showAllLines(many.length),
+    });
+    const region = within(await card());
+    const shown = () => region.getAllByRole('row').length;
+    const folded = shown();
+
+    await user.click(all);
+
+    // Its heads and its total are rows too.
+    expect(folded).toBe(12 + 2);
+    expect(shown()).toBe(many.length + 2);
+  });
+
   it('menjadi Entri Jurnal sesudah diposting, tanpa meminta pratinjau lagi', async () => {
     const invoice = waiting(12, '2026-03-10');
     const asked = serveQueue([invoice]);

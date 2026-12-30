@@ -118,7 +118,6 @@ export function JournalEntryCard({
         rowKey="no"
         label={title}
         anchored={false}
-        collapsible={false}
         tableLayout="fixed"
         minWidth={560}
         columns={columns(entry, minorUnit, reads)}

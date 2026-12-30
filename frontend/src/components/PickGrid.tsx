@@ -29,7 +29,7 @@ const usualFigure = 20;
  */
 function amountWidth(largest: string): string {
   return largest.length > usualFigure
-    ? `calc(${String(largest.length)}ch + var(--ant-grid-cell-padding) * 2)`
+    ? `calc(${String(largest.length)}ch + var(--ant-grid-cell-padding) + var(--ant-page-padding))`
     : 'var(--ant-amount-column-width)';
 }
 

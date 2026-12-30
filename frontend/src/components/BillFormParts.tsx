@@ -174,7 +174,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           idPrefix={idPrefix}
           name="tax_invoice_number"
           label={text.taxInvoiceNumberLabel}
-          extra={text.taxInvoiceFormHelp}
+          placeholder={text.taxInvoicePlaceholder}
           revalidates={['tax_invoice_date']}
         />
       </HeaderField>

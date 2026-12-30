@@ -2,29 +2,30 @@ import type { DocumentTrail } from './api/client';
 import type { messages } from './messages';
 
 /**
- * The steps of a Document Trail that have happened, in order, each with when and who: created,
- * last changed, last returned to Draf, submitted, posted, voided.
+ * The steps of a Document Trail that have happened, by their time, each with when and who: created,
+ * last changed, last returned to Draf, submitted, posted, voided. The server counts every step as a
+ * change, so a last change at the moment of one is that step, and is not said twice: a voided
+ * document would read as edited after its Posting.
  */
 export function trailSteps(text: ReturnType<typeof messages.sourceDocument>, trail: DocumentTrail) {
-  const updated = { label: text.updatedLabel, at: trail.updated_at, by: trail.updated_by };
-  const returned = {
-    label: text.returnedLabel,
-    at: trail.returned_at,
-    by: trail.returned_by,
-    returning: true,
-  };
-  // A save made since the return stands after it.
-  const savedSince =
-    trail.returned_at !== undefined && Date.parse(trail.updated_at) > Date.parse(trail.returned_at);
-  return [
-    { label: text.createdLabel, at: trail.created_at, by: trail.created_by },
-    ...(savedSince ? [returned, updated] : [updated, returned]),
+  const steps = [
+    { label: text.returnedLabel, at: trail.returned_at, by: trail.returned_by, returning: true },
     { label: text.submittedLabel, at: trail.submitted_at, by: trail.submitted_by },
     { label: text.postedLabel, at: trail.posted_at, by: trail.posted_by },
     { label: text.voidedLabel, at: trail.voided_at, by: trail.voided_by, voiding: true },
-  ].flatMap(({ label, at, by, ...step }) =>
-    at === undefined || by === undefined
-      ? []
-      : [{ label, at, by, voiding: 'voiding' in step, returning: 'returning' in step }],
-  );
+  ];
+  const changed = steps.every(({ at }) => at !== trail.updated_at)
+    ? [{ label: text.updatedLabel, at: trail.updated_at, by: trail.updated_by }]
+    : [];
+  return [
+    { label: text.createdLabel, at: trail.created_at, by: trail.created_by },
+    ...changed,
+    ...steps,
+  ]
+    .flatMap(({ label, at, by, ...step }) =>
+      at === undefined || by === undefined
+        ? []
+        : [{ label, at, by, voiding: 'voiding' in step, returning: 'returning' in step }],
+    )
+    .sort((one, other) => Date.parse(one.at) - Date.parse(other.at));
 }

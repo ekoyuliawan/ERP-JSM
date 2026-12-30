@@ -21,6 +21,18 @@ body {
   font-weight: var(--ant-font-weight-strong);
 }
 
+/* What takes the focus without being a control, such as a message, in place of the browser's black
+   line. Of no weight: every component that draws its own keeps it. */
+:where(.app-theme :focus-visible) {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+}
+
+/* As large to point at as the least WCAG 2.2 asks, without moving the icon in it. */
+.app-theme .ant-input-password-icon {
+  padding: 5px;
+  margin: -5px -5px -5px -4px;
+}
+
 .app-theme h1:not(.printed-report *) {
   line-height: var(--ant-line-height-heading-4);
   letter-spacing: var(--ant-letter-spacing-title);

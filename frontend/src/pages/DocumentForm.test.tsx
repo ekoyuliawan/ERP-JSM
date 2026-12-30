@@ -1135,6 +1135,21 @@ describe.each(cases)(
         expect(window.document.activeElement?.matches('input, textarea')).toBe(true);
       });
 
+      it.each([
+        { where: 'tanggal kepala', field: date, typed: '05/01/2026', shown: '5 Jan 2026' },
+        { where: 'nominal baris', field: amount, typed: '77', shown: '77,00' },
+      ])('mengganti isi $where yang dicapai dengan papan ketik', async (reached) => {
+        server.use(signedInAs(admin), serveOptions, serveDraft);
+        const user = await openEdit();
+
+        await user.type(reached.field(), '{Enter}');
+        await user.keyboard('{Shift>}{Tab}{/Shift}');
+        expect(reached.field()).toHaveFocus();
+        await user.keyboard(`${reached.typed}{Enter}`);
+
+        expect(reached.field()).toHaveValue(reached.shown);
+      });
+
       it('membuka baris baru sesudah isian terakhir', async () => {
         server.use(signedInAs(admin), serveOptions, serveDraft);
         const user = await openEdit();

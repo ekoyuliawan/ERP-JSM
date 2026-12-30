@@ -17,6 +17,7 @@ import {
   summaries,
   today,
 } from '../fixtures.ts';
+import { responses } from '../fixtures/responses.ts';
 
 const invoices = messages.salesInvoices;
 const form = messages.documentForm;
@@ -145,11 +146,12 @@ const postedNow: Schemas['SalesInvoice'] = {
 };
 
 /**
- * Answers the API as far as the three tasks need it, with the list narrowed by its status
+ * Answers the API as the page checks do, but for what the tasks change: with the list narrowed by its queue
  * and a Posting that stays. Returns the writes it was sent.
  */
 async function serve(page: Page) {
   const writes: string[] = [];
+  const isUpdate = (write: string) => write === `PUT sales-invoices/${draft.id}`;
   let isPosted = false;
   await page.route(
     (url) => url.pathname.startsWith('/api/'),
@@ -163,7 +165,22 @@ async function serve(page: Page) {
       if (call === `POST sales-invoices/${submitted.id}/post`) {
         isPosted = true;
       }
-      const status = url.searchParams.get('status');
+      // The server keeps the Draf and refuses to submit it while a line lacks its Kuantitas (#534).
+      if (call === `POST sales-invoices/${draft.id}/submit` && !writes.some(isUpdate)) {
+        await route.fulfill({
+          status: 422,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Unprocessable Entity',
+            status: 422,
+            code: 'VALIDATION_FAILED',
+            errors: [{ field: 'lines.2.quantity', message: invoices.quantityRequired }],
+          }),
+        });
+        return;
+      }
+      const status = url.searchParams.get('queue');
       const listed = summaries.filter((each) => status === null || each.status === status);
       const target = isPosted ? postedNow : waiting;
       const answers: Record<string, unknown> = {
@@ -173,11 +190,12 @@ async function serve(page: Page) {
         'GET sales-invoices/form-options': formOptions,
         'POST sales-invoices': draft,
         [`POST sales-invoices/${draft.id}/submit`]: created,
+        [`PUT sales-invoices/${draft.id}`]: draft,
         [`GET sales-invoices/${draft.id}`]: created,
         [`GET sales-invoices/${submitted.id}`]: target,
         [`POST sales-invoices/${submitted.id}/post`]: postedNow,
       };
-      const body = answers[call];
+      const body = answers[call] ?? (method === 'GET' ? responses[url.pathname] : undefined);
       if (body === undefined) {
         await route.fulfill({ status: 500, body: `no fixture for ${call}` });
         return;
@@ -216,7 +234,12 @@ const findInvoice: Task = {
     const arrived = await listener.tabTo(page.getByRole('radio', { name: list.allQueue }));
     listener.heard(arrived, list.queues);
     listener.heard(arrived, list.allQueue);
-    const chosen = await listener.press('ArrowRight');
+    // Past the queues between the two, each of which narrows the list as it is reached.
+    const submittedQueue = page.getByRole('radio', { name: list.submittedQueue });
+    let chosen = '';
+    for (let presses = 0; presses < 5 && !(await submittedQueue.isChecked()); presses += 1) {
+      chosen = await listener.press('ArrowRight');
+    }
     listener.heard(chosen, list.submittedQueue);
     const left = summaries.filter((each) => each.status === 'SUBMITTED').length;
     listener.heard(chosen, invoices.total(left));
@@ -247,7 +270,14 @@ const createInvoice: Task = {
     await listener.type(customer.name);
     listener.heard(await listener.press('Enter'), invoices.invoiceDateLabel);
     listener.heard(await listener.press('Enter'), invoices.customerReferenceLabel);
-    listener.heard(await listener.press('Enter'), invoices.notesLabel);
+    for (const label of [
+      invoices.subjectLabel,
+      invoices.servicePeriodFromLabel,
+      invoices.servicePeriodToLabel,
+      invoices.notesLabel,
+    ]) {
+      listener.heard(await listener.press('Enter'), label);
+    }
     let arrived = await listener.press('Enter');
 
     for (const [index, sold] of formOptions.items.slice(0, 3).entries()) {
@@ -273,7 +303,9 @@ const createInvoice: Task = {
     const refused = await listener.press('Control+Enter');
     const quantity = page.getByRole('textbox', { name: field(invoices.quantityLabel, 3) });
     await expect(quantity).toBeFocused();
-    expect(writes).toEqual([]);
+    // The Draf is kept all the same.
+    const create = ['POST sales-invoices', `POST sales-invoices/${draft.id}/submit`];
+    expect(writes).toEqual(create);
     listener.heard(refused, field(invoices.quantityLabel, 3));
     listener.heard(refused, invoices.quantityRequired);
     listener.heard(refused, form.errorCount(1));
@@ -285,7 +317,11 @@ const createInvoice: Task = {
     await expect(page.getByRole('heading', { level: 1 })).toContainText(draft.draft_code);
     await expect(page.getByRole('status').filter({ hasText: cycle.submitted })).toBeVisible();
     listener.heard(saved, cycle.submitted);
-    expect(writes).toEqual(['POST sales-invoices', `POST sales-invoices/${draft.id}/submit`]);
+    expect(writes).toEqual([
+      ...create,
+      `PUT sales-invoices/${draft.id}`,
+      `POST sales-invoices/${draft.id}/submit`,
+    ]);
     await listener.reportFocus();
   },
 };
@@ -308,7 +344,8 @@ const postInvoice: Task = {
     listener.heard(await listener.tabTo(confirm), cycle.confirmPost);
     const done = await listener.press('Enter');
 
-    const success = cycle.posted(postedNow.number ?? '');
+    // The only one that waited: were there another, the page would go on to it.
+    const success = messages.documentQueue.done(submitted.draft_code, postedNow.number ?? '');
     await expect(page.getByRole('status').filter({ hasText: success })).toBeVisible();
     expect(writes).toEqual([`POST sales-invoices/${submitted.id}/post`]);
     listener.heard(done, success);

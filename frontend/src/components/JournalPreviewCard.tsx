@@ -1,48 +1,19 @@
-import { Link, type LinkOptions, linkOptions } from '@tanstack/react-router';
 import { Alert, Flex, Spin, theme } from 'antd';
 
-import { useMe } from '../hooks/useAuth';
 import { useJournalPreview, useSourceDocument } from '../hooks/useSourceDocument';
-import type { FieldError, Permission } from '../lib/api/client';
+import type { FieldError } from '../lib/api/client';
 import type { DocumentVersion } from '../lib/api/sourceDocumentApi';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { shortMonthYear } from '../lib/months';
-import { can } from '../lib/permissions';
 import { type SourceDocumentAdapter, cycleText } from '../lib/sourceDocuments';
 import { JournalCard, JournalEntryCard } from './JournalEntryCard';
 import styles from './JournalEntryCard.module.css';
 import { LoadFailed } from './LoadFailed';
+import { RefusalFixes } from './RefusalFixes';
 import { ViolationList } from './ViolationList';
 
 const text = messages.journalPreview;
-
-/** Where each refusal is put right, for a User who may open it. */
-const fixes: readonly {
-  codes: readonly NonNullable<FieldError['code']>[];
-  label: string;
-  permission: Permission;
-  link: LinkOptions;
-}[] = [
-  {
-    codes: ['ACCOUNT_MAPPING_MISSING', 'CONTROL_ACCOUNT'],
-    label: text.fixes.accountMappings,
-    permission: 'account_mapping.read',
-    link: linkOptions({ to: '/finance/account-mappings' }),
-  },
-  {
-    codes: ['FISCAL_PERIOD_CLOSED'],
-    label: text.fixes.fiscalYears,
-    permission: 'fiscal_period.read',
-    link: linkOptions({ to: '/finance/fiscal-years' }),
-  },
-  {
-    codes: ['ACCOUNT_NOT_POSTABLE'],
-    label: text.fixes.accounts,
-    permission: 'account.read',
-    link: linkOptions({ to: '/finance/accounts' }),
-  },
-];
 
 /**
  * The Journal Entry Posting a Diajukan document would write, above its lines, so that it is read
@@ -122,14 +93,6 @@ function Refusals({
   document: SourceDocumentAdapter<unknown>;
   fields: readonly FieldError[];
 }) {
-  const { token } = theme.useToken();
-  const me = useMe();
-  const links = fixes.filter(
-    ({ codes, permission }) =>
-      me.data !== undefined &&
-      can(me.data, permission) &&
-      fields.some(({ code }) => code !== undefined && codes.includes(code)),
-  );
   return (
     <Alert
       type="error"
@@ -140,15 +103,7 @@ function Refusals({
       description={
         <>
           <ViolationList fields={fields} lineError={cycleText(document).lineError} />
-          {links.length > 0 && (
-            <Flex wrap gap="middle" style={{ marginTop: token.marginXS }}>
-              {links.map(({ label, link }) => (
-                <Link key={label} {...link}>
-                  {label}
-                </Link>
-              ))}
-            </Flex>
-          )}
+          <RefusalFixes fields={fields} />
         </>
       }
     />
