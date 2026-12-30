@@ -85,19 +85,24 @@
   gap: var(--ant-margin-xs);
 }
 
-/* A narrow window holds the queues and the filters closer, so the filters stay on their line,
-   also while a range that crosses a year is on. */
+/* A narrow window holds the queues closer, so the filters stay on their line. Beside a range of
+   dates, which widens its button, they and the filters are closer still: the line then holds a
+   range that crosses a year. */
 @media screen and (max-width: 1239.98px) {
-  .bar {
+  .bar .queues {
+    column-gap: var(--ant-margin);
+  }
+
+  .bar:has(.dates) {
     column-gap: var(--ant-margin-sm);
   }
 
-  .bar .queues {
+  .bar:has(.dates) .queues {
     column-gap: var(--ant-margin-sm);
   }
 
   /* Its own buttons, not those of a panel open beside one. */
-  .bar .controls > span > :global(.ant-btn) {
+  .bar:has(.dates) .controls > span > :global(.ant-btn) {
     padding-inline: var(--ant-padding-xs);
   }
 
