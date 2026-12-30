@@ -1175,25 +1175,21 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
     }) => {
       await openForm(page, 1440, path);
 
+      // Where the text of the last cell of each part ends, from the end of the table.
       const gaps = await lines(page).evaluate((table) =>
-        ['thead th', 'tbody tr[data-line] td', 'tfoot td'].map((cells) => {
-          const cell = [...table.querySelectorAll(cells)].filter((each) =>
-            each.matches(':last-child'),
-          )[0];
-          const range = document.createRange();
-          range.selectNodeContents(cell ?? table);
-          const text = document.createTreeWalker(cell ?? table, NodeFilter.SHOW_TEXT);
-          let last: Node | null = null;
-          while (text.nextNode()) {
-            last = text.currentNode;
-          }
-          if (last !== null) {
-            range.selectNodeContents(last);
-          }
-          return Math.round(
-            table.getBoundingClientRect().right - range.getBoundingClientRect().right,
-          );
-        }),
+        ['thead th:last-child', 'tbody tr[data-line] td:last-child', 'tfoot td:last-child'].map(
+          (last) => {
+            const cell = table.querySelector(last) ?? table;
+            const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            const range = document.createRange();
+            while (text.nextNode()) {
+              range.selectNodeContents(text.currentNode);
+            }
+            return Math.round(
+              table.getBoundingClientRect().right - range.getBoundingClientRect().right,
+            );
+          },
+        ),
       );
       expect(gaps).toEqual([16, 16, 16]);
     });

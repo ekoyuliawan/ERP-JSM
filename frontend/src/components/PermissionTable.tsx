@@ -154,7 +154,8 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
           columns={columns}
           dataSource={sectioned(group)}
           pagination={false}
-          {...stickyTable}
+          scroll={stickyTable.scroll}
+          sticky={stickyTable.sticky}
         />
       </div>
       {notes.length > 0 && (

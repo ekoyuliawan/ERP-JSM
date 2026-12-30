@@ -193,7 +193,8 @@ export function SheetLines<Row extends object>({
               ...(anchored ? lineRow((index ?? 0) + 1) : { tabIndex: -1 }),
               ...(collapsed && (index ?? 0) >= sheetRows && { hidden: true }),
             })}
-            {...stickyTable}
+            scroll={stickyTable.scroll}
+            sticky={stickyTable.sticky}
             className={styles.lines ?? ''}
             classNames={{
               header: { cell: styles.headCell ?? '' },

@@ -81,7 +81,8 @@ export function ReportTable<Row extends object>({
           printed || emptyText === undefined ? emptyText : <NoData>{emptyText}</NoData>,
         )}
         pagination={pagination}
-        {...(printed ? {} : stickyTable)}
+        scroll={printed ? {} : stickyTable.scroll}
+        sticky={!printed && stickyTable.sticky}
         // AntD takes each of these only when it has one.
         {...(printed && paper)}
         {...(!printed && pageTableLook)}
