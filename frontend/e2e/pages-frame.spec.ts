@@ -615,7 +615,7 @@ test.describe('pencarian dan daftar pintasan', () => {
 
   test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
     await openList(page);
-    const account = page.getByRole('button', { name: user.email });
+    const account = page.getByRole('button', { name: new RegExp(`^${user.email},`) });
 
     await account.click();
     await page.getByRole('menuitem', { name: messages.help.title }).click();

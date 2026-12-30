@@ -21,7 +21,7 @@ import {
   manualJournals,
   salesInvoices,
 } from '../lib/sourceDocuments';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, accountButton } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { cashDisbursement, cashReceipt, manualJournal, salesInvoice } from '../test/documents';
 import {
@@ -912,7 +912,7 @@ describe.each(cases)(
       expect(await unsavedQuestion()).toBeInTheDocument();
     });
 
-    it('langsung ke /login bila sesi habis saat menyimpan', async () => {
+    it('meminta masuk lagi di atas formnya bila sesi habis saat menyimpan', async () => {
       server.use(
         signedInAs(admin),
         serveOptions,
@@ -924,12 +924,13 @@ describe.each(cases)(
           ),
         ),
       );
-      const { user } = await openChanged();
+      const { user, reference } = await openChanged();
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
-      expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();
-      expect(window.location.pathname).toBe('/login');
+      // By its words: AntD's ids repeat under test, so a dialog's name is not to be relied on here.
+      expect(await screen.findByText(messages.sessionExpired.title)).toBeInTheDocument();
+      expect(reference).toHaveValue('PO-777');
       expectNoQuestion();
     });
 
@@ -1531,7 +1532,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })));
     const user = await openChanged();
 
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByText(messages.auth.logout));
 
     expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();

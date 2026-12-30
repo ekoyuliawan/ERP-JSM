@@ -101,7 +101,9 @@ describe('sesi yang habis di tengah form', () => {
 
     await signIn(user, dialog);
 
-    expect(await screen.findByRole('button', { name: other.name })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: new RegExp(`^${other.name}`) }),
+    ).toBeInTheDocument();
     await waitFor(() => {
       expect(reference()).toHaveValue('');
     });

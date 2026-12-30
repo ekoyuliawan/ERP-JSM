@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, healthy, signedIn } from '../test/auth';
+import { healthy, signedIn, accountButton } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
@@ -14,7 +14,7 @@ const text = messages.password;
 async function openDialog() {
   const user = userEvent.setup();
   const { router } = renderApp('/');
-  const account = await screen.findByRole('button', { name: admin.name });
+  const account = await screen.findByRole('button', { name: accountButton });
   await user.click(account);
   await user.click(await screen.findByText(text.title));
   const dialog = await screen.findByRole('dialog', { name: text.title });

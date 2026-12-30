@@ -5,7 +5,7 @@ import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
 import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Avatar, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
-import { type MouseEvent, useId, useRef, useState } from 'react';
+import { type MouseEvent, useRef, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -64,7 +64,6 @@ function Shell() {
   const [pageHelp, addPageHelp] = usePageHelpLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
-  const rolesId = useId();
   const failure = useLoadFailure(me);
   useScrollKeys(shell, content);
   // Without the User there is nothing to search or list: a key pressed then must not open a
@@ -288,18 +287,18 @@ function Shell() {
                         ref={userButton}
                         type="text"
                         className={styles.user ?? ''}
-                        aria-label={me.data.name}
-                        aria-describedby={roles === undefined ? undefined : rolesId}
+                        // The Role is read with the name, as it is written under it.
+                        aria-label={
+                          roles === undefined ? me.data.name : `${me.data.name}, ${roles}`
+                        }
                         title={me.data.name}
                       >
                         <Avatar aria-hidden size="small" className={styles.initials ?? ''}>
                           <span data-initials={personInitials(me.data.name)} />
                         </Avatar>
                         <span className={styles.who}>
-                          <span className={styles.userName}>{me.data.name}</span>
-                          <span id={rolesId} className={styles.userRoles}>
-                            {roles}
-                          </span>
+                          <span className={styles.userName}>{me.data.name}</span>{' '}
+                          <span className={styles.userRoles}>{roles}</span>
                         </span>
                         <CaretDownIcon aria-hidden size="1em" />
                       </Button>

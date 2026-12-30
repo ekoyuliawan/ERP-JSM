@@ -564,3 +564,6 @@ export function revocablePermissions(before: Me, after: () => Response | Me) {
 export function without(me: Me, ...revoked: Permission[]): Me {
   return { ...me, permissions: me.permissions.filter((held) => !revoked.includes(held)) };
 }
+
+/** The User's own button in the bar, named after them and their Role. */
+export const accountButton = new RegExp(`^${admin.name},`);

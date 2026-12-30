@@ -44,9 +44,10 @@
   margin-inline-start: auto;
 }
 
-/* Two lines of text: the name, and the Role under it. */
+/* Two lines of text: the name, and the Role under it. Its border takes no room of the bar's. */
 .tools .user {
   height: auto;
+  margin-block: calc(var(--ant-line-width) * -1);
   padding-block: 0;
   padding-inline: var(--ant-padding-xxs);
 }

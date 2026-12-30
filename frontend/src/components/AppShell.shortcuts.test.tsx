@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin } from '../test/auth';
+import { accountButton } from '../test/auth';
 import { asMac, openShell } from '../test/shell';
 
 const text = messages.shortcuts;
@@ -64,7 +64,7 @@ describe('daftar pintasan', () => {
 
   it('juga dibuka dari menu User, lalu fokus kembali ke tombol User', async () => {
     const { user } = await openShell('/settings/company');
-    const account = screen.getByRole('button', { name: admin.name });
+    const account = screen.getByRole('button', { name: accountButton });
 
     await user.click(account);
     await user.click(

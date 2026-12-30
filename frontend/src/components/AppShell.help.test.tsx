@@ -120,7 +120,7 @@ describe('panel Bantuan di bawah 1024px', () => {
 
     const drawer = await screen.findByRole('dialog', { name: text.title });
     expect(panel()).not.toBeInTheDocument();
-    expect(within(drawer).getByText(text.list[0]?.question ?? '')).toBeInTheDocument();
+    expect(within(drawer).getByText(text.list[0].question)).toBeInTheDocument();
     await user.click(within(drawer).getByRole('button', { name: text.close }));
     await waitFor(() => {
       expect(button()).toHaveAttribute('aria-expanded', 'false');

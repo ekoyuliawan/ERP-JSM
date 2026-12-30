@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SearchResults } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, salesInvoiceReader, warehouseStaff } from '../test/auth';
+import { admin, salesInvoiceReader, warehouseStaff, accountButton } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { idr, mitra, net30, sinar } from '../test/fixtures';
 import { openModule } from '../test/menu';
@@ -558,7 +558,7 @@ describe('Terakhir dibuka di Ctrl K', () => {
     expect(Object.keys(window.localStorage)).toContain(`erp-jsm.recent.${admin.id}`);
 
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByRole('menuitem', { name: messages.auth.logout }));
 
     await waitFor(() => {
@@ -577,7 +577,7 @@ describe('Terakhir dibuka di Ctrl K', () => {
       expect(Object.keys(window.localStorage)).toContain(`erp-jsm.recent.${admin.id}`);
     });
 
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByRole('menuitem', { name: messages.auth.logout }));
 
     await waitFor(() => {

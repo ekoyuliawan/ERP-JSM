@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, healthy, signedIn } from '../test/auth';
+import { admin, healthy, signedIn, accountButton } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -30,7 +30,7 @@ describe('halaman login', () => {
     await waitFor(() => {
       expect(router.state.location.href).toBe('/?dari=login');
     });
-    expect(await screen.findByRole('button', { name: admin.name })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: accountButton })).toBeInTheDocument();
   });
 
   it.each([

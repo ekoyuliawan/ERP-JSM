@@ -4,13 +4,21 @@ import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, healthy, signedIn, signedInAs, signedOut, unauthenticated } from '../test/auth';
+import {
+  admin,
+  healthy,
+  signedIn,
+  signedInAs,
+  signedOut,
+  unauthenticated,
+  accountButton,
+} from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
 async function logout() {
   const user = userEvent.setup();
-  await user.click(await screen.findByRole('button', { name: admin.name }));
+  await user.click(await screen.findByRole('button', { name: accountButton }));
   await user.click(await screen.findByText(messages.auth.logout));
 }
 
@@ -20,7 +28,7 @@ describe('shell aplikasi', () => {
     const user = userEvent.setup();
     renderApp('/');
 
-    const account = await screen.findByRole('button', { name: admin.name });
+    const account = await screen.findByRole('button', { name: accountButton });
     expect(account.querySelector('[data-initials="SR"]')).toBeInTheDocument();
     expect(account).toHaveTextContent(admin.name);
     await user.click(account);
@@ -43,10 +51,10 @@ describe('shell aplikasi', () => {
     server.use(signedInAs({ ...admin, roles }), healthy);
     renderApp('/');
 
-    const account = await screen.findByRole('button', { name: admin.name });
+    const account = await screen.findByRole('button', { name: accountButton });
 
     expect(within(account).getByText(shown)).toBeInTheDocument();
-    expect(account).toHaveAccessibleDescription(shown);
+    expect(account).toHaveAccessibleName(`${admin.name}, ${shown}`);
   });
 
   it('menampilkan User yang login dan kembali ke /login setelah logout', async () => {
