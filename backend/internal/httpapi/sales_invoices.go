@@ -107,7 +107,7 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, e
 		CustomerReference: valueOr(body.CustomerReference),
 		Notes:             valueOr(body.Notes),
 		Subject:           valueOr(body.Subject),
-		ServicePeriod:     sales.ServicePeriodInput{From: dateOrZero(body.ServicePeriodFrom), To: dateOrZero(body.ServicePeriodTo)},
+		ServicePeriod:     sales.ServicePeriod{From: dateOrZero(body.ServicePeriodFrom), To: dateOrZero(body.ServicePeriodTo)},
 		Lines:             lines,
 	}, nil
 }

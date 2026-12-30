@@ -496,7 +496,7 @@ describe('Salin faktur dengan Periode jasa', () => {
     });
   });
 
-  it('tanpa Periode jasa menggeser nama bulan faktur, juga di Hal', async () => {
+  it('tanpa Periode jasa membiarkan Hal apa adanya', async () => {
     server.use(
       signedInAs(admin),
       serveOptions(),
@@ -505,11 +505,11 @@ describe('Salin faktur dengan Periode jasa', () => {
     await openCopy();
 
     expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
-      'Jasa bulan Januari',
+      'Jasa bulan Desember',
     );
     expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue('');
     expect(
-      within(notice()).getByText(text.copiedSubjectMonth('Desember 2026', 'Januari 2027')),
-    ).toBeVisible();
+      within(notice()).queryByText(text.copiedSubjectMonth('Desember 2026', 'Januari 2027')),
+    ).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,14 @@
 import { z } from 'zod';
 
-import { addDays, formatDate, isBefore, isDate, requiredDate } from './dates';
+import {
+  addDays,
+  formatDate,
+  isBefore,
+  isDate,
+  monthRange,
+  optionalDate,
+  requiredDate,
+} from './dates';
 import type {
   Currency,
   InvoiceCustomer,
@@ -22,7 +30,7 @@ import {
 } from './documentForm';
 import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
-import { addMonths, monthSpan, monthsBetween, monthYear, moveMonth } from './months';
+import { monthSpan, monthsBetween, monthYear, moveMonth } from './months';
 import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 import { depositsCollected, filledVatCollected } from './vatCollector';
 
@@ -76,9 +84,7 @@ export interface SalesInvoiceValues {
  * a deducted Nominal may hold.
  */
 export function salesInvoiceSchema(currency: Currency) {
-  const serviceMonth = z.string().refine((value) => value === '' || isDate(value), {
-    error: text.servicePeriodUnreadable,
-  });
+  const serviceMonth = optionalDate(text.servicePeriodUnreadable);
   const fields = z.object({
     customer_id: z.string().min(1, { error: text.customerRequired }),
     invoice_date: requiredDate(text.invoiceDateRequired),
@@ -347,7 +353,7 @@ function copiedService(source: SalesInvoice, day: string) {
     return { named: { from: source.invoice_date, to: day }, period: undefined };
   }
   const months = monthsBetween(source.invoice_date, day);
-  const moved = { from: addMonths(from, months), to: addMonths(to, months) };
+  const moved = { from: monthRange(from, -months).from, to: monthRange(to, -months).from };
   return {
     named: { from, to: moved.from },
     period: { before: monthSpan(from, to), after: monthSpan(moved.from, moved.to), ...moved },
@@ -356,8 +362,8 @@ function copiedService(source: SalesInvoice, day: string) {
 
 /**
  * A new Faktur Penjualan of `day` copied from `source`: its Pelanggan, Hal, Periode jasa, Catatan,
- * and lines, with the month named in Hal and each Deskripsi moved as copiedService says, and what
- * is no longer active left empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
+ * and lines, with the month named in each Deskripsi, and in Hal where there is a Periode jasa,
+ * moved as copiedService says, and what is no longer active left empty. `changes` and `emptied` say what was changed and left empty on the way, `untaxed` which
  * lines that leaves without PPN.
  */
 export function salesInvoiceCopy(
@@ -390,7 +396,9 @@ export function salesInvoiceCopy(
   const renamed: number[] = [];
   const values = salesInvoiceValues(source);
   const { named: month, period } = copiedService(source, day);
-  const subject = moveMonth(values.subject, month.from, month.to);
+  // The rule without a Periode jasa is of the Deskripsi alone.
+  const subject =
+    period === undefined ? values.subject : moveMonth(values.subject, month.from, month.to);
   const lines = source.lines.map((line, index) => {
     const no = index + 1;
     const description = moveMonth(line.description, month.from, month.to);

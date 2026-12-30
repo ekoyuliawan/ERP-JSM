@@ -1,4 +1,3 @@
-import { Form, Flex, Typography } from 'antd';
 import {
   type Control,
   type FieldPathByValue,
@@ -8,7 +7,7 @@ import {
 
 import { DateInput } from './DateInput';
 import styles from './DateFilter.module.css';
-import invalidFocus from './InvalidFocus.module.css';
+import { RangeBox } from './RangeBox';
 
 interface MonthEnd<Name> {
   name: Name;
@@ -40,51 +39,35 @@ export function MonthRangeField<
   const start = useMonthEnd(control, idPrefix, from, to.name);
   const end = useMonthEnd(control, idPrefix, to, from.name);
   const ends = [start, end];
-  const invalid = ends.some(({ error }) => error !== undefined);
+  const helpId = `${start.id}-help`;
   return (
-    <Form.Item label={label} htmlFor={start.id}>
-      <Flex
-        align="center"
-        gap="small"
-        className={`${styles.ends ?? ''} ${invalidFocus.range ?? ''}`}
-        data-invalid={invalid}
-        // The box draws the one edge around both inputs, so it is marked and they are not.
-        data-marks-invalid
-      >
-        {ends.map(({ id, field, end: { label: name, placeholder }, error, helpId }, index) => (
-          <div key={id} className={styles.monthEnd}>
-            <DateInput
-              ref={field.ref}
-              id={id}
-              picker="month"
-              variant="borderless"
-              aria-label={name}
-              placeholder={placeholder}
-              // One calendar mark for the box, at its end.
-              {...(index === 0 && { suffixIcon: null })}
-              value={field.value}
-              onChange={field.onChange}
-              onBlur={field.onBlur}
-              aria-invalid={error !== undefined}
-              {...(error !== undefined && { 'aria-describedby': helpId, status: 'error' })}
-            />
-          </div>
-        ))}
-      </Flex>
-      {ends.map(
-        ({ helpId, error }) =>
-          error !== undefined && (
-            <Typography.Text
-              key={helpId}
-              id={helpId}
-              type="danger"
-              className={styles.message ?? ''}
-            >
-              {error}
-            </Typography.Text>
-          ),
-      )}
-    </Form.Item>
+    <RangeBox
+      label={label}
+      htmlFor={start.id}
+      helpId={helpId}
+      messages={ends.map(({ error }) => error)}
+      ends={ends.map(({ id, field, end: { label: name, placeholder }, error }, index) => ({
+        id,
+        className: styles.monthEnd,
+        input: (
+          <DateInput
+            ref={field.ref}
+            id={id}
+            picker="month"
+            variant="borderless"
+            aria-label={name}
+            placeholder={placeholder}
+            // One calendar mark for the box, at its end.
+            {...(index === 0 && { suffixIcon: null })}
+            value={field.value}
+            onChange={field.onChange}
+            onBlur={field.onBlur}
+            aria-invalid={error !== undefined}
+            {...(error !== undefined && { 'aria-describedby': helpId, status: 'error' })}
+          />
+        ),
+      }))}
+    />
   );
 }
 
@@ -99,6 +82,5 @@ function useMonthEnd<Values extends FieldValues, Name extends FieldPathByValue<V
     name: end.name,
     rules: { deps: [other] },
   });
-  const id = `${idPrefix}-${end.name}`;
-  return { id, helpId: `${id}-help`, field, end, error: fieldState.error?.message };
+  return { id: `${idPrefix}-${end.name}`, field, end, error: fieldState.error?.message };
 }

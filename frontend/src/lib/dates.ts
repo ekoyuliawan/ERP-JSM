@@ -116,9 +116,9 @@ export function requiredDate(required: string) {
 
 /** A date a form may leave empty. */
 // Not a union with '', whose error the form resolver would take from its first member.
-export function optionalDate() {
+export function optionalDate(unreadable: string = messages.date.unreadable) {
   return z.string().refine((value) => value === '' || isDate(value), {
-    error: messages.date.unreadable,
+    error: unreadable,
   });
 }
 

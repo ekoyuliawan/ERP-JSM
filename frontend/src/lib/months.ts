@@ -53,12 +53,6 @@ export function monthsBetween(from: string, to: string): number {
   return at(to) - at(from);
 }
 
-/** The first day of the month `months` after the one the API date is in. */
-export function addMonths(date: string, months: number): string {
-  const moved = new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1 + months));
-  return moved.toISOString().slice(0, 10);
-}
-
 /**
  * `text` with the month name of the date `from` turned into that of `to`, and the year written
  * right after it along with it: "Desember 2026", "Desember, 2026", "Desember '26". A month

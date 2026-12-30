@@ -37,7 +37,7 @@ type SalesInvoiceDraft struct {
 	// Subject (Hal) and ServicePeriod are words of a Faktur Penjualan's bill; a Uang Muka Pelanggan
 	// takes neither.
 	Subject       string
-	ServicePeriod ServicePeriodInput
+	ServicePeriod ServicePeriod
 	Lines         []SalesInvoiceLineInput
 	// Deposits are the Uang Muka Pelanggan a Faktur Penjualan deducts; a Uang Muka Pelanggan takes none.
 	Deposits []CustomerDepositInput
@@ -46,14 +46,9 @@ type SalesInvoiceDraft struct {
 	PPNCollectedByCustomer bool
 }
 
-// ServicePeriodInput is the months a bill's service was given in, each named by any day of it; the zero
-// time is a month not given. A To left out is the From.
-type ServicePeriodInput struct {
-	From, To time.Time
-}
-
-// ServicePeriod is the months a bill's service was given in, each as its first day; To is From for one
-// month.
+// ServicePeriod is the months a bill's service was given in. Read back, each is its first day and To
+// is From for one month. Given to a write, each may be any day of its month, the zero time is a month
+// not given, and a To left out is the From.
 type ServicePeriod struct {
 	From, To time.Time
 }
@@ -408,14 +403,14 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 
 // servicePeriodOf is in with each month as its first day and a To left out taken from From, or why it is
 // no period.
-func servicePeriodOf(in ServicePeriodInput) (ServicePeriodInput, []core.FieldError) {
+func servicePeriodOf(in ServicePeriod) (ServicePeriod, []core.FieldError) {
 	firstOfMonth := func(t time.Time) time.Time {
 		if t.IsZero() {
 			return t
 		}
 		return time.Date(t.Year(), t.Month(), 1, 0, 0, 0, 0, time.UTC)
 	}
-	out := ServicePeriodInput{From: firstOfMonth(in.From), To: firstOfMonth(in.To)}
+	out := ServicePeriod{From: firstOfMonth(in.From), To: firstOfMonth(in.To)}
 	switch {
 	case out.From.IsZero() && !out.To.IsZero():
 		return out, []core.FieldError{{Field: "service_period_from", Message: "wajib diisi bila bulan akhir diisi"}}
