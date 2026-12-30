@@ -19,6 +19,7 @@ import { DueDateField } from '../components/DueDateField';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
 import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
 import { ItemChoiceFooter, itemChoiceTable, LastPriceOffer } from '../components/LastPrices';
+import { MonthRangeField } from '../components/MonthRangeField';
 import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { PpnCollectedChoice } from '../components/PpnCollectedChoice';
@@ -139,7 +140,7 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
   );
   return (
     <HeaderFields>
-      <HeaderField holds="name">
+      <HeaderField holds="party">
         <RefSelect
           control={control}
           idPrefix={idPrefix}
@@ -175,6 +176,26 @@ function InvoiceHeader({ form, options, saved, idPrefix }: PartProps) {
           idPrefix={idPrefix}
           name="customer_reference"
           label={text.customerReferenceLabel}
+        />
+      </HeaderField>
+      <HeaderField holds="subject">
+        <TextField control={control} idPrefix={idPrefix} name="subject" label={text.subjectLabel} />
+      </HeaderField>
+      <HeaderField holds="range">
+        <MonthRangeField
+          control={control}
+          idPrefix={idPrefix}
+          label={text.servicePeriodLabel}
+          from={{
+            name: 'service_period_from',
+            label: text.servicePeriodFromLabel,
+            placeholder: shared.rangeFrom,
+          }}
+          to={{
+            name: 'service_period_to',
+            label: text.servicePeriodToLabel,
+            placeholder: shared.rangeTo,
+          }}
         />
       </HeaderField>
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />

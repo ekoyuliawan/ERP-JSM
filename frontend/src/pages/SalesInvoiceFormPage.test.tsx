@@ -1000,6 +1000,9 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     for (const next of [
       screen.getByLabelText(text.invoiceDateLabel),
       screen.getByLabelText(text.customerReferenceLabel),
+      screen.getByLabelText(text.subjectLabel),
+      screen.getByRole('textbox', { name: text.servicePeriodFromLabel }),
+      screen.getByRole('textbox', { name: text.servicePeriodToLabel }),
       screen.getByLabelText(text.notesLabel),
       list(text.itemLabel, 1),
       field(text.descriptionLabel, 1),
@@ -1958,5 +1961,147 @@ describe('Draf Faktur Penjualan yang belum lengkap', () => {
     expect(field(text.descriptionLabel, 1)).toHaveValue('');
     expect(within(bar()).getByText(shared.incompleteLines([1]))).toBeInTheDocument();
     expect(total(shared.provisionalTotalLabel)).toBe('0,00');
+  });
+});
+
+describe('Hal dan Periode jasa', () => {
+  const month = (name: string) => screen.getByRole('textbox', { name });
+  const from = () => month(text.servicePeriodFromLabel);
+  const to = () => month(text.servicePeriodToLabel);
+  const hal = () => screen.getByRole('textbox', { name: text.subjectLabel });
+
+  async function fill(user: ReturnType<typeof userEvent.setup>) {
+    await typeDate(user, screen.getByLabelText(text.invoiceDateLabel), '10/3/2026');
+    await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
+  }
+
+  function serveSave(bodies: SalesInvoiceInput[]) {
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      http.post('/api/v1/sales-invoices', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(salesInvoice.draft());
+      }),
+      serveInvoice(salesInvoice.draft()),
+    );
+  }
+
+  it('menerima bulan yang diketik, dan menyimpannya sebagai tanggal 1 bulan itu', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    serveSave(bodies);
+    const user = await openNew();
+    await fill(user);
+
+    await user.type(hal(), 'Jasa keamanan gedung');
+    await typeDate(user, from(), 'des 2025');
+    await typeDate(user, to(), '1/2026');
+    expect(from()).toHaveValue('Des 2025');
+    expect(to()).toHaveValue('Jan 2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({
+      subject: 'Jasa keamanan gedung',
+      service_period_from: '2025-12-01',
+      service_period_to: '2026-01-01',
+    });
+  });
+
+  it('mengirim bulan awal saja bila bulan akhir kosong, dan tidak mengirim yang kosong', async () => {
+    const bodies: SalesInvoiceInput[] = [];
+    serveSave(bodies);
+    const user = await openNew();
+    await fill(user);
+
+    // Without a year, the month nearest today.
+    await typeDate(user, from(), 'Oktober');
+    expect(from()).toHaveValue('Okt 2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies[0]).toMatchObject({ service_period_from: '2026-10-01' });
+    expect(bodies[0]).not.toHaveProperty('service_period_to');
+    expect(bodies[0]).not.toHaveProperty('subject');
+  });
+
+  it.each([
+    ['bulan akhir tanpa bulan awal', '', 'feb 2026', 'servicePeriodFromRequired'],
+    ['bulan akhir sebelum bulan awal', 'mar 2026', 'feb 2026', 'servicePeriodOrder'],
+    ['ketikan yang bukan bulan', 'besok', '', 'servicePeriodUnreadable'],
+  ] as const)('menolak %s dengan pesan di isiannya', async (_, start, end, message) => {
+    const bodies: SalesInvoiceInput[] = [];
+    serveSave(bodies);
+    const user = await openNew();
+    await fill(user);
+
+    if (start !== '') {
+      await typeDate(user, from(), start);
+    }
+    if (end !== '') {
+      await typeDate(user, to(), end);
+    }
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    expect(await screen.findByText(text[message])).toBeVisible();
+    const wrong = message === 'servicePeriodOrder' ? to() : from();
+    expect(wrong).toHaveAttribute('aria-invalid', 'true');
+    expect(wrong).toHaveAccessibleDescription(text[message]);
+    await waitFor(() => {
+      expect(wrong).toHaveFocus();
+    });
+    expect(bodies).toEqual([]);
+  });
+
+  it('menghapus penolakan urutan begitu bulan awalnya dibetulkan', async () => {
+    serveSave([]);
+    const user = await openNew();
+    await fill(user);
+    await typeDate(user, from(), 'mar 2026');
+    await typeDate(user, to(), 'feb 2026');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+    await screen.findByText(text.servicePeriodOrder);
+
+    await typeDate(user, from(), 'jan 2026');
+
+    await waitFor(() => {
+      expect(screen.queryByText(text.servicePeriodOrder)).not.toBeInTheDocument();
+    });
+  });
+
+  it('memuat isian Draf, dan menyebut penolakan server di isiannya', async () => {
+    const draft = salesInvoice.draft({
+      subject: 'Jasa keamanan',
+      service_period_from: '2026-02-01',
+      service_period_to: '2026-02-01',
+    });
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveInvoice(draft),
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(422).json(
+          rejected([{ field: 'subject', code: 'VALIDATION_FAILED', message: 'terlalu panjang' }]),
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${draft.id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(hal()).toHaveValue('Jasa keamanan');
+    expect(from()).toHaveValue('Feb 2026');
+    // One month is its start alone, so that moving the start does not leave an end behind it.
+    expect(to()).toHaveValue('');
+    await user.type(hal(), ' gedung');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(hal()).toHaveAccessibleDescription('terlalu panjang');
+    });
   });
 });

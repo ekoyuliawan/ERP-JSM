@@ -44,6 +44,7 @@ import { useRecordTaxInvoice } from '../hooks/useSalesInvoices';
 import { messages } from '../lib/messages';
 import { hasInvoiceReceipt } from '../lib/officialReceipt';
 import { paymentTermName } from '../lib/paymentTermName';
+import { servicePeriodText } from '../lib/servicePeriod';
 import { fakturPajakCode } from '../lib/vatCollector';
 import { formatAmount, formatQuantity, isPositive, shownAmount } from '../lib/money';
 import {
@@ -71,6 +72,10 @@ export function SalesInvoicePage() {
         party: {
           label: text.customerLabel,
           of: (invoice) => shared.refLabel(invoice.customer.code, invoice.customer.name),
+          about: (invoice) => [
+            { label: text.subjectLabel, value: invoice.subject },
+            { label: text.servicePeriodLabel, value: servicePeriodText(invoice) },
+          ],
         },
         date: (invoice) => invoice.invoice_date,
         lineChecks: (invoice) => ({

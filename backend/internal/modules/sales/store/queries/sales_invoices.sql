@@ -9,9 +9,10 @@ SELECT nextval('sls_customer_deposit_draft_seq')::bigint;
 
 -- name: InsertSalesInvoice :one
 INSERT INTO sls_sales_invoices (kind, draft_code, customer_id, invoice_date, due_date, customer_reference, notes,
-                                currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
+                                subject, service_period_from, service_period_to, currency_code, exchange_rate, subtotal, total_dpp, total_ppn, total,
                                 ppn_collected_by_customer, created_at, created_by_user_id, updated_at, updated_by_user_id)
 VALUES (@kind, @draft_code, @customer_id, @invoice_date, @due_date, sqlc.narg(customer_reference), sqlc.narg(notes),
+        sqlc.narg(subject), sqlc.narg(service_period_from)::date, sqlc.narg(service_period_to)::date,
         @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric,
         sqlc.arg(total_ppn)::numeric, sqlc.arg(total)::numeric,
@@ -28,7 +29,8 @@ VALUES (@sales_invoice_id, @line_no, sqlc.narg(item_id), sqlc.narg(description),
 
 -- name: GetSalesInvoice :one
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, c.code AS customer_code, c.name AS customer_name, c.withholds_pph23 AS customer_withholds_pph23,
-       i.invoice_date, i.due_date, i.customer_reference, i.notes, i.currency_code,
+       i.invoice_date, i.due_date, i.customer_reference, i.notes,
+       i.subject, i.service_period_from, i.service_period_to, i.currency_code,
        i.exchange_rate, i.subtotal, i.total_dpp, i.total_ppn, i.total, i.total_deposit, i.total_deposit_ppn,
        i.total_deposit_pph23, i.net_total, i.ppn_collected_by_customer, i.version,
        i.customer_vat_collector AS billed_vat_collector, c.vat_collector AS current_vat_collector,
@@ -79,6 +81,9 @@ UPDATE sls_sales_invoices SET
     due_date           = @due_date,
     customer_reference = sqlc.narg(customer_reference),
     notes              = sqlc.narg(notes),
+    subject            = sqlc.narg(subject),
+    service_period_from = sqlc.narg(service_period_from)::date,
+    service_period_to  = sqlc.narg(service_period_to)::date,
     subtotal           = sqlc.arg(subtotal)::numeric,
     total_dpp          = sqlc.arg(total_dpp)::numeric,
     total_ppn          = sqlc.arg(total_ppn)::numeric,

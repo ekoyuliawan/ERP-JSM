@@ -927,7 +927,14 @@ test.describe('form dokumen', () => {
 
     await page.keyboard.type(buyer.name);
     await press('Enter');
-    for (const label of [text.invoiceDateLabel, text.customerReferenceLabel, text.notesLabel]) {
+    for (const label of [
+      text.invoiceDateLabel,
+      text.customerReferenceLabel,
+      text.subjectLabel,
+      text.servicePeriodFromLabel,
+      text.servicePeriodToLabel,
+      text.notesLabel,
+    ]) {
       await focused(label);
       await press('Enter');
     }

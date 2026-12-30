@@ -1,6 +1,5 @@
 import { CheckIcon } from '@phosphor-icons/react/dist/csr/Check';
-import { Button, Flex, Form, theme, Typography } from 'antd';
-import { Fragment } from 'react';
+import { Button, Flex, Form, theme } from 'antd';
 
 import { useDraftOver } from '../hooks/useDraftOver';
 import { isDate, monthRange, today } from '../lib/dates';
@@ -8,7 +7,7 @@ import { messages } from '../lib/messages';
 import type { ReportRange } from '../lib/reportSearch';
 import { DateInput } from './DateInput';
 import styles from './DateFilter.module.css';
-import invalidFocus from './InvalidFocus.module.css';
+import { RangeBox } from './RangeBox';
 
 interface DateFilterProps {
   id: string;
@@ -100,50 +99,32 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
     { ...from, ...start },
     { ...to, ...end },
   ];
-  // Under both inputs, where a message has the width of the range.
-  const shownMessages = [...new Set(inputs.flatMap(({ message }) => message ?? []))];
-  const invalid = shownMessages.length > 0;
   const helpId = `${from.id}-help`;
   return (
-    <Form.Item label={label} htmlFor={from.id}>
-      <Flex
-        align="center"
-        gap="small"
-        className={`${styles.ends ?? ''} ${invalidFocus.range ?? ''}`}
-        data-invalid={invalid}
-        // The range draws the one edge around both inputs, so it is marked and they are not.
-        data-marks-invalid
-      >
-        {inputs.map(({ id, label: name, placeholder, text, message, change }, index) => (
-          <Fragment key={id}>
-            {index > 0 && (
-              <span className={styles.dash} aria-hidden>
-                –
-              </span>
-            )}
-            <div className={styles.end}>
-              <DateInput
-                id={id}
-                value={text}
-                variant="borderless"
-                aria-label={name}
-                placeholder={placeholder}
-                // One calendar mark for the range, at its end.
-                {...(index === 0 && { suffixIcon: null })}
-                aria-invalid={message !== undefined}
-                {...(message !== undefined && { 'aria-describedby': helpId, status: 'error' })}
-                onChange={change}
-              />
-            </div>
-          </Fragment>
-        ))}
-      </Flex>
-      {invalid && (
-        <Typography.Text id={helpId} type="danger" className={styles.message ?? ''}>
-          {shownMessages.join(' ')}
-        </Typography.Text>
-      )}
-    </Form.Item>
+    <RangeBox
+      label={label}
+      htmlFor={from.id}
+      helpId={helpId}
+      messages={inputs.map(({ message }) => message)}
+      ends={inputs.map(({ id, label: name, placeholder, text, message, change }, index) => ({
+        id,
+        className: styles.end,
+        input: (
+          <DateInput
+            id={id}
+            value={text}
+            variant="borderless"
+            aria-label={name}
+            placeholder={placeholder}
+            // One calendar mark for the range, at its end.
+            {...(index === 0 && { suffixIcon: null })}
+            aria-invalid={message !== undefined}
+            {...(message !== undefined && { 'aria-describedby': helpId, status: 'error' })}
+            onChange={change}
+          />
+        ),
+      }))}
+    />
   );
 }
 

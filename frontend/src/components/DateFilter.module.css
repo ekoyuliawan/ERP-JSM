@@ -53,6 +53,15 @@
   width: calc(var(--ant-filter-date-width) + var(--ant-margin-lg));
 }
 
+/* A month is shorter than a date. */
+.monthEnd {
+  width: var(--ant-month-end-width);
+}
+
+.monthEnd:last-child {
+  width: calc(var(--ant-month-end-width) + var(--ant-margin-lg));
+}
+
 /* As wide as the range, without widening it. */
 .message {
   display: block;

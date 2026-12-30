@@ -38,7 +38,7 @@ import {
 import { ButtonLink } from './ButtonLink';
 import { ConfirmButton } from './ConfirmButton';
 import { DocumentChecks, type DocumentReview, noReview } from './DocumentChecks';
-import { type DocumentFacts, DocumentSheet } from './DocumentSheet';
+import { type DocumentFacts, DocumentSheet, type DocumentAbout } from './DocumentSheet';
 import { DocumentStatusLabel, IncompleteLabel } from './DocumentStatusLabel';
 import { DocumentTrailSteps } from './DocumentTrailSteps';
 import { FailureMessage } from './FailureMessage';
@@ -87,6 +87,8 @@ export interface DocumentActions {
 export interface Party<Document> {
   label: string;
   of: (current: Document) => string | undefined;
+  /** What the document is about, under the party's name. */
+  about?: (current: Document) => readonly DocumentAbout[];
 }
 
 /** What one kind of Source Document puts on the arranged detail page (DocumentSheet). */
@@ -560,7 +562,11 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
         party={
           arrangement.party === undefined || party === undefined
             ? undefined
-            : { label: arrangement.party.label, name: party }
+            : {
+                label: arrangement.party.label,
+                name: party,
+                about: arrangement.party.about?.(current) ?? [],
+              }
         }
         facts={facts}
         // Nothing is started on the posted document while the next one is being found.

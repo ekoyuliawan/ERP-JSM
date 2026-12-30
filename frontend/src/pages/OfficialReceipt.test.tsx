@@ -293,3 +293,28 @@ describe('tautan Cetak Kuitansi', () => {
     }
   });
 });
+
+describe('Untuk pembayaran dengan Hal dan Periode jasa', () => {
+  const lines = salesInvoice.draft().lines;
+  const two = [...lines, ...lines.map((line) => ({ ...line, line_no: 2 }))];
+  const october = { service_period_from: '2026-10-01', service_period_to: '2026-10-01' };
+
+  it.each([
+    [
+      'Hal dan Periode, tanpa "dan lainnya"',
+      { subject: 'Jasa keamanan', ...october },
+      'INV/2026/03/0001, Jasa keamanan, Periode Oktober 2026',
+    ],
+    ['Hal saja', { subject: 'Jasa keamanan' }, 'INV/2026/03/0001, Jasa keamanan'],
+    [
+      'Periode saja, sesudah teks baris',
+      october,
+      'INV/2026/03/0001, Jasa Outsourcing Maret dan lainnya, Periode Oktober 2026',
+    ],
+  ])('menulis %s', async (_, held, purpose) => {
+    openInvoiceReceipt({ ...posted, lines: two, ...held });
+    await printButton();
+
+    expect(valueOf(text.purposeLabel)).toBe(purpose);
+  });
+});

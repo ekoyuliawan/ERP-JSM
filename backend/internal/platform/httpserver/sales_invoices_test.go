@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -36,6 +37,9 @@ type salesInvoice struct {
 	DueDate           string             `json:"due_date"`
 	CustomerReference string             `json:"customer_reference"`
 	Notes             string             `json:"notes"`
+	Subject           string             `json:"subject"`
+	ServicePeriodFrom string             `json:"service_period_from"`
+	ServicePeriodTo   string             `json:"service_period_to"`
 	Currency          currency           `json:"currency"`
 	ExchangeRate      string             `json:"exchange_rate"`
 	Lines             []salesInvoiceLine `json:"lines"`
@@ -263,6 +267,98 @@ func TestDeletingADraftInvoiceRemovesItWithItsLinesGivenTheCurrentVersion(t *tes
 	if res := salesInvoices.remove(t, srv.URL, admin, draft.ID, draft.Version); res.status != http.StatusNotFound {
 		t.Errorf("delete it again: status %d, want 404", res.status)
 	}
+}
+
+// Hal and Periode jasa (#594) are words on the bill: the period is kept as the first of its months, and
+// an end left out is the start.
+func TestAnInvoiceKeepsItsSubjectAndTheMonthsOfItsService(t *testing.T) {
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	body := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "12000000", &w.ppn))
+
+	bare := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
+
+	if bare.Subject != "" || bare.ServicePeriodFrom != "" || bare.ServicePeriodTo != "" {
+		t.Errorf("without them: subject %q period %q to %q, want none", bare.Subject, bare.ServicePeriodFrom, bare.ServicePeriodTo)
+	}
+
+	body["subject"], body["service_period_from"] = "  Jasa keamanan gedung ", "2026-02-17"
+	res := salesInvoices.update(t, srv.URL, admin, bare.ID, bare.Version, body)
+
+	if res.status != http.StatusOK {
+		t.Fatalf("update: status %d; body %s", res.status, res.body)
+	}
+	one := decodeInto[salesInvoice](t, salesInvoices.get(t, srv.URL, admin, bare.ID))
+	if one.Subject != "Jasa keamanan gedung" || one.ServicePeriodFrom != "2026-02-01" || one.ServicePeriodTo != "2026-02-01" {
+		t.Errorf("one month: subject %q period %s to %s, want February only", one.Subject, one.ServicePeriodFrom, one.ServicePeriodTo)
+	}
+
+	body["service_period_from"], body["service_period_to"] = "2025-12-01", "2026-01-31"
+	several := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
+
+	if several.ServicePeriodFrom != "2025-12-01" || several.ServicePeriodTo != "2026-01-01" {
+		t.Errorf("several months: %s to %s, want 2025-12-01 to 2026-01-01", several.ServicePeriodFrom, several.ServicePeriodTo)
+	}
+}
+
+func TestAnInvoiceRejectsALongSubjectAndAServicePeriodWithoutItsStartOrOutOfOrder(t *testing.T) {
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	for _, c := range []struct {
+		name string
+		set  map[string]any
+		want []string
+	}{
+		{"101 characters", map[string]any{"subject": strings.Repeat("a", 101)}, []string{"subject"}},
+		{"an end without a start", map[string]any{"service_period_to": "2026-02-01"}, []string{"service_period_from"}},
+		{"an end before the start", map[string]any{"service_period_from": "2026-03-01", "service_period_to": "2026-02-28"}, []string{"service_period_to"}},
+	} {
+		body := w.invoiceBody("2026-03-10", "2026-04-09")
+		maps.Copy(body, c.set)
+
+		res := salesInvoices.create(t, srv.URL, admin, body)
+
+		if res.status != http.StatusBadRequest && res.status != http.StatusUnprocessableEntity {
+			t.Fatalf("%s: status %d; body %s", c.name, res.status, res.body)
+		}
+		if got := res.invalidFields(t); !slices.Equal(got, c.want) {
+			t.Errorf("%s: invalid fields %v, want %v", c.name, got, c.want)
+		}
+	}
+	// Exactly 100, and two days of one month in either order, are both fine.
+	body := w.invoiceBody("2026-03-10", "2026-04-09")
+	body["subject"] = strings.Repeat("é", 100)
+	body["service_period_from"], body["service_period_to"] = "2026-03-20", "2026-03-05"
+	salesInvoices.mustCreate(t, srv.URL, admin, body)
+}
+
+func TestTheSubjectAndServicePeriodAreLockedWithTheSubmittedInvoiceAndComeBackWithTheDraf(t *testing.T) {
+	w := newWorld(t)
+	srv := w.srv
+	admin := w.admin
+	body := w.invoiceBody("2026-03-10", "2026-04-09", invoiceLine(w.jasa, "1", "12000000", &w.ppn))
+	body["subject"], body["service_period_from"] = "Jasa keamanan", "2026-02-01"
+	draft := decodeInto[salesInvoice](t, salesInvoices.mustCreate(t, srv.URL, admin, body))
+	kept := func(state string, got salesInvoice) {
+		t.Helper()
+		if got.Subject != "Jasa keamanan" || got.ServicePeriodFrom != "2026-02-01" || got.ServicePeriodTo != "2026-02-01" {
+			t.Errorf("%s: subject %q period %s to %s, want them as saved", state, got.Subject, got.ServicePeriodFrom, got.ServicePeriodTo)
+		}
+	}
+
+	submitted := decodeInto[salesInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "submit", draft.ID, draft.Version))
+	kept("submitted", submitted)
+	body["subject"] = "Lain"
+	if res := salesInvoices.update(t, srv.URL, admin, draft.ID, submitted.Version, body); res.status == http.StatusOK {
+		t.Errorf("update a submitted invoice: status 200; body %s", res.body)
+	}
+
+	returned := decodeInto[salesInvoice](t, salesInvoices.mustTransition(t, srv.URL, admin, "return-to-draft", draft.ID, submitted.Version))
+	kept("returned", returned)
+	posted := decodeInto[salesInvoice](t, salesInvoices.mustSubmitAndPost(t, srv.URL, admin, draft.ID, returned.Version))
+	kept("posted", posted)
 }
 
 type invoiceFormOptions struct {

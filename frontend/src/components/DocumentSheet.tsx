@@ -42,6 +42,12 @@ export function amountFigure(
   };
 }
 
+/** What a document is about, under its party; a part it does not have has no value. */
+export interface DocumentAbout {
+  label: string;
+  value: string | undefined;
+}
+
 /**
  * The facts of a document, at most five beside its party (spec #518); a place holds undefined where
  * the document's status has none.
@@ -59,7 +65,7 @@ interface DocumentSheetProps {
   /** Beside the title: where the document stands. */
   standing?: ReactNode;
   /** Who the document is with, first in the strip. */
-  party?: { label: string; name: string } | undefined;
+  party?: { label: string; name: string; about?: readonly DocumentAbout[] } | undefined;
   facts: DocumentFacts;
   actions?: ReactNode;
   /** What the last action ended with, above the sheet. */
@@ -147,7 +153,9 @@ export function DocumentSheet({
         </div>
         {(party !== undefined || ordered.length > 0) && (
           <div className={styles.strip}>
-            {party !== undefined && <Fact label={party.label} value={party.name} party />}
+            {party !== undefined && (
+              <Fact label={party.label} value={party.name} about={party.about} party />
+            )}
             {ordered.map((fact) => (
               <Fact key={fact.label} {...fact} />
             ))}
@@ -163,6 +171,30 @@ export function DocumentSheet({
   );
 }
 
+/** The parts side by side, under the party's name; a long one is whole on hover and on focus. */
+function About({ parts }: { parts: readonly DocumentAbout[] }) {
+  const written = parts.flatMap(({ label, value }) =>
+    value === undefined ? [] : [{ label, value }],
+  );
+  if (written.length === 0) {
+    return null;
+  }
+  return (
+    <div className={styles.about}>
+      {written.map(({ label, value }) => (
+        <span
+          key={label}
+          className={styles.aboutPart}
+          title={value}
+          {...(value.length > partyClampedFrom && { tabIndex: 0 })}
+        >
+          <span className={styles.factLabel}>{label}</span> {value}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 /** From about this many characters a fact can be cut, so it takes the focus to be read whole. */
 const clampedFrom = 40;
 /** The same for the party, which has more room. */
@@ -175,7 +207,8 @@ function Fact({
   money = false,
   wrong = false,
   party = false,
-}: DocumentFact & { party?: boolean }) {
+  about = [],
+}: DocumentFact & { party?: boolean; about?: readonly DocumentAbout[] | undefined }) {
   const id = useId();
   const kind = party ? styles.party : money ? styles.money : styles.fact;
   return (
@@ -193,6 +226,7 @@ function Fact({
         {value}
         {note !== undefined && <span className={styles.factNote}> ({note})</span>}
       </div>
+      <About parts={about} />
     </div>
   );
 }

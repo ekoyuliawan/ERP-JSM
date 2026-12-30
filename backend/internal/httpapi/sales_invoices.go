@@ -53,6 +53,7 @@ func (s *Server) UpdateSalesInvoice(ctx context.Context, request gen.UpdateSales
 	draft, err := salesInvoiceDraftOf(gen.SalesInvoiceInput{
 		CustomerId: body.CustomerId, InvoiceDate: body.InvoiceDate, DueDate: body.DueDate,
 		CustomerReference: body.CustomerReference, Notes: body.Notes, Lines: body.Lines, Deposits: body.Deposits,
+		Subject: body.Subject, ServicePeriodFrom: body.ServicePeriodFrom, ServicePeriodTo: body.ServicePeriodTo,
 		PpnCollectedByCustomer: body.PpnCollectedByCustomer,
 	})
 	if err != nil {
@@ -105,6 +106,8 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, e
 		DueDate:           body.DueDate.Time,
 		CustomerReference: valueOr(body.CustomerReference),
 		Notes:             valueOr(body.Notes),
+		Subject:           valueOr(body.Subject),
+		ServicePeriod:     sales.ServicePeriod{From: dateOrZero(body.ServicePeriodFrom), To: dateOrZero(body.ServicePeriodTo)},
 		Lines:             lines,
 	}, nil
 }
@@ -140,7 +143,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		}
 		lines = append(lines, line)
 	}
-	return gen.SalesInvoice{
+	out := gen.SalesInvoice{
 		Id:                i.ID,
 		DraftCode:         i.DraftCode,
 		Number:            i.Number,
@@ -151,6 +154,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		DueDate:           openapi_types.Date{Time: i.DueDate},
 		CustomerReference: optionalString(i.CustomerReference),
 		Notes:             optionalString(i.Notes),
+		Subject:           optionalString(i.Subject),
 		Currency:          toCurrency(i.Currency),
 		ExchangeRate:      i.ExchangeRate,
 		Lines:             lines,
@@ -183,6 +187,11 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		PpnCollectedByCustomer: i.PPNCollectedByCustomer,
 		PpnCollected:           i.PPNCollected,
 	}
+	if i.ServicePeriod != nil {
+		out.ServicePeriodFrom = &openapi_types.Date{Time: i.ServicePeriod.From}
+		out.ServicePeriodTo = &openapi_types.Date{Time: i.ServicePeriod.To}
+	}
+	return out
 }
 
 func (s *Server) ListOpenCustomerDeposits(ctx context.Context, request gen.ListOpenCustomerDepositsRequestObject) (gen.ListOpenCustomerDepositsResponseObject, error) {
@@ -234,6 +243,14 @@ func toTaxInvoice(t *finance.TaxInvoice) *gen.TaxInvoice {
 		Number: t.Number, Date: openapi_types.Date{Time: t.Date}, FirstDate: openapi_types.Date{Time: t.FirstDate},
 		RecordedAt: t.RecordedAt, RecordedBy: *toUserRef(t.RecordedBy),
 	}
+}
+
+// dateOrZero is d, or the zero time for none.
+func dateOrZero(d *openapi_types.Date) time.Time {
+	if d == nil {
+		return time.Time{}
+	}
+	return d.Time
 }
 
 func optionalDate(d *time.Time) *openapi_types.Date {

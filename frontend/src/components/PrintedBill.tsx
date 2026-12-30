@@ -16,6 +16,8 @@ interface PrintedBillProps {
   bill: SalesInvoice | CustomerDeposit;
   company: Me['company'];
   title: string;
+  /** What the bill is about, under whom it bills and before its lines, such as Hal and Periode. */
+  about?: readonly { label: string; value: string }[];
   voidedLabel: string;
   /** A line under the heading, to the right, such as an early payment discount. */
   note?: string | undefined;
@@ -32,7 +34,7 @@ interface PrintedBillProps {
  * its heading, billed party, totals, Terbilang, payment instructions, and signature.
  */
 export function PrintedBill(props: PrintedBillProps) {
-  const { bill, company, amountDue, note } = props;
+  const { bill, company, amountDue, note, about = [] } = props;
   const { token } = theme.useToken();
   const billed = bill.billed_customer;
   const heading = [
@@ -88,6 +90,25 @@ export function PrintedBill(props: PrintedBillProps) {
           )}
         </div>
       </Flex>
+      {/* Across the sheet, not in the narrow column of the billed party: a short bill then keeps
+          to one page. */}
+      {about.length > 0 && (
+        <dl
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            columnGap: token.marginLG,
+            margin: `${String(token.marginSM)}px 0 0`,
+          }}
+        >
+          {about.map(({ label, value }) => (
+            <div key={label} style={{ display: 'flex', gap: token.marginXS, minWidth: 0 }}>
+              <dt>{label}</dt>
+              <dd style={{ margin: 0 }}>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {props.children}
       <PrintedTotals
         id="printed-bill-totals"

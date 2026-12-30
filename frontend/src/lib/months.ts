@@ -35,6 +35,25 @@ export function monthYear(date: string): string {
 }
 
 /**
+ * The months from `from` to `to`, as API dates, the way a bill writes a Periode jasa: "Oktober 2026",
+ * "Oktober sampai Desember 2026", "Desember 2026 sampai Januari 2027".
+ */
+export function monthSpan(from: string, to: string): string {
+  const start = monthOf(from);
+  const end = monthOf(to);
+  if (start.year !== end.year) {
+    return `${monthYear(from)} sampai ${monthYear(to)}`;
+  }
+  return start.name === end.name ? monthYear(from) : `${start.name} sampai ${monthYear(to)}`;
+}
+
+/** How many months the month of `to` is after that of `from`, negative when before. */
+export function monthsBetween(from: string, to: string): number {
+  const at = (date: string) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7));
+  return at(to) - at(from);
+}
+
+/**
  * `text` with the month name of the date `from` turned into that of `to`, and the year written
  * right after it along with it: "Desember 2026", "Desember, 2026", "Desember '26". A month
  * followed by another year speaks of another period and stays, as does a year on its own, such

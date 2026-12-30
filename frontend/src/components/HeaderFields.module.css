@@ -42,6 +42,20 @@
   flex-basis: var(--ant-field-code-width);
 }
 
+.field:is([data-holds='party'], [data-holds='subject']) {
+  flex: 1 1 var(--ant-field-party-width);
+  max-width: var(--ant-field-name-max-width);
+}
+
+.field[data-holds='subject'] {
+  flex-basis: var(--ant-field-subject-width);
+}
+
+/* As wide as its box of two inputs. */
+.field[data-holds='range'] {
+  flex-basis: auto;
+}
+
 .field[data-holds='read'] {
   flex-basis: var(--ant-field-read-width);
 }

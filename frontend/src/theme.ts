@@ -109,6 +109,8 @@ const shape = {
   // may stretch; the height of the label over them; and the folded Catatan once it is open.
   fieldNameWidth: 240,
   fieldNameMaxWidth: 480,
+  fieldPartyWidth: 172,
+  fieldSubjectWidth: 128,
   fieldNumberWidth: 190,
   fieldAmountWidth: 184,
   fieldCodeWidth: 160,
@@ -141,6 +143,7 @@ const shape = {
   // What a statement is compared with, under its longest choice.
   filterCompareWidth: 240,
   filterDateWidth: 100,
+  monthEndWidth: 84,
   motionDurationFast: '120ms',
   motionDurationMid: '160ms',
   motionDurationSlow: '200ms',
