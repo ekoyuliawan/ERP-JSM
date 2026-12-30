@@ -2695,6 +2695,8 @@ export const messages = {
     pph23CorrectionLabel: 'Koreksi PPh 23',
     reductionLabel: 'Pengurang sisa faktur',
     creditMadeLabel: 'Kredit Pelanggan terbentuk',
+    pph23OverNote: (correction: string, amount: string, collected: boolean) =>
+      `Koreksi PPh 23 ${correction} lebih besar dari ${collected ? 'nilai ke piutang' : 'Total'} ${amount}; periksa PPh 23 di penerimaan faktur ini`,
     invoiceRequired: 'Pilih Faktur Penjualan',
     dateRequired: 'Tanggal Nota Kredit wajib diisi',
     reasonMissing: 'Alasan pembatalan belum diisi',

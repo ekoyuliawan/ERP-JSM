@@ -549,8 +549,49 @@ function usePreviewTotals({ form, currency }: PartProps) {
   };
 }
 
-function useNoteStanding({ form }: PartProps) {
+/**
+ * What the form works out of the Nota Kredit: the invoice it follows, what of its Total reaches the
+ * receivable, and the PPh 23 it corrects. The figures are unknown while the chosen invoice's lines
+ * are not in.
+ */
+function useNoteFigures(props: PartProps) {
+  const { form, options, saved, currency } = props;
+  const preview = usePreviewTotals(props);
+  const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
+  const invoice = options.invoices.find(({ id }) => id === invoiceId);
+  // A Draf whose invoice has nothing left to cancel still follows it.
+  const collected =
+    invoice?.ppn_collected_by_customer ??
+    (saved?.sales_invoice.id === invoiceId && saved.ppn_collected_by_customer);
+  if (preview === undefined) {
+    return { invoice, collected, worked: undefined };
+  }
+  const { lines, invoiceLines, totals } = preview;
+  // What reaches the receivable is netTotal less the PPh 23 the Customer withheld above what the services that
+  // stay are estimated at.
+  const correction =
+    invoice === undefined
+      ? '0'
+      : pph23Correction(
+          // What the deducted Uang Muka already carried is no longer part of the estimate.
+          subtractAmounts(
+            remainingEstimatedPph23(invoiceLines, lines, currency),
+            invoice.total_deposit_pph23,
+          ),
+          invoice.pph23_withheld_left,
+          currency,
+        );
+  return {
+    invoice,
+    collected,
+    worked: { lines, totals, correction, ...creditNoteNetTotal(totals, collected) },
+  };
+}
+
+function useNoteStanding(props: PartProps) {
+  const { form, currency } = props;
   const { control } = form;
+  const { collected, worked } = useNoteFigures(props);
   const [invoiceId, reason] = useWatch({ control, name: ['sales_invoice_id', 'reason'] });
   const lines = useWatch({ control, name: 'lines' });
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
@@ -568,9 +609,19 @@ function useNoteStanding({ form }: PartProps) {
     const chosen = invoiceLineOf(invoiceLines, line);
     return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
   });
+  // Refused by Ajukan, and only of lines that all have their value: without one it is worked from nothing.
+  const overCorrected =
+    worked !== undefined &&
+    lines.length > 0 &&
+    incompleteAt.length === 0 &&
+    compareAmounts(worked.correction, worked.netTotal) > 0;
+  const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   return {
     ...(lacking === '' ? {} : { lacking }),
-    blocks: lacking !== '' || exceeds,
+    ...(overCorrected && {
+      said: text.pph23OverNote(format(worked.correction), format(worked.netTotal), collected),
+    }),
+    blocks: lacking !== '' || exceeds || overCorrected,
   };
 }
 
@@ -580,14 +631,8 @@ function useNoteStanding({ form }: PartProps) {
  * whose PPN the Pelanggan collects, those are taken from Nilai ke piutang, which then leads.
  */
 function NoteTotal(props: PartProps) {
-  const { form, options, saved, currency } = props;
-  const preview = usePreviewTotals(props);
-  const invoiceId = useWatch({ control: form.control, name: 'sales_invoice_id' });
-  const invoice = options.invoices.find(({ id }) => id === invoiceId);
-  // A Draf whose invoice has nothing left to cancel still follows it.
-  const collected =
-    invoice?.ppn_collected_by_customer ??
-    (saved?.sales_invoice.id === invoiceId && saved.ppn_collected_by_customer);
+  const { currency } = props;
+  const { invoice, collected, worked } = useNoteFigures(props);
   const outstandingRows =
     invoice === undefined
       ? []
@@ -598,25 +643,10 @@ function NoteTotal(props: PartProps) {
             amount: invoice.outstanding,
           },
         ];
-  if (preview === undefined) {
+  if (worked === undefined) {
     return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
   }
-  const { lines, invoiceLines, totals } = preview;
-  const { ppnCollected, netTotal } = creditNoteNetTotal(totals, collected);
-  // What reaches the receivable is netTotal less the PPh 23 the Customer withheld above what the services that
-  // stay are estimated at.
-  const correction =
-    invoice === undefined
-      ? '0'
-      : pph23Correction(
-          // What the deducted Uang Muka already carried is no longer part of the estimate.
-          subtractAmounts(
-            remainingEstimatedPph23(invoiceLines, lines, currency),
-            invoice.total_deposit_pph23,
-          ),
-          invoice.pph23_withheld_left,
-          currency,
-        );
+  const { lines, totals, ppnCollected, netTotal, correction } = worked;
   const allocation =
     invoice === undefined
       ? undefined
