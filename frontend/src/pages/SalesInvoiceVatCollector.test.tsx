@@ -266,6 +266,22 @@ describe('PPN dipungut Pelanggan di Form Faktur Penjualan', () => {
     expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 
+  it('tidak menampilkan PPN dipungut negatif saat baris baru menanggung PPN lebih kecil dari uang mukanya', async () => {
+    server.use(serveDeposits([deposit]));
+    const user = await openNew();
+    await bill(user, bumn, '100000000');
+    await user.click(
+      await screen.findByRole('checkbox', { name: text.deductDeposit(deposit.number) }),
+    );
+    // Chosen by hand, so the choice no longer follows the lines.
+    await user.click(screen.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel }));
+    await user.click(screen.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel }));
+
+    await setPrice(user, '1000000');
+
+    expect(total(text.ppnCollectedLabel)).toBe('0,00');
+  });
+
   it('mengisi ulang pilihan faktur salinan dari Pelanggan sekarang', async () => {
     server.use(
       serveInvoice(

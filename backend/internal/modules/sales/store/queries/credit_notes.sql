@@ -34,7 +34,8 @@ WHERE n.id = @id;
 -- Each line with the invoice line it cancels: what the invoice line says of its Item, value, Tax Code,
 -- Revenue Account and Cost Center is what the Credit Note line posts to.
 SELECT l.line_no, l.sales_invoice_line_id, l.amount, l.dpp_amount, l.ppn_amount,
-       il.line_no AS invoice_line_no, il.item_id, il.description, il.amount AS invoice_line_amount, il.tax_code_id,
+       il.line_no AS invoice_line_no, il.item_id, COALESCE(il.description, '')::text AS description,
+       COALESCE(il.amount, 0)::numeric AS invoice_line_amount, il.tax_code_id,
        il.revenue_account_id, il.cost_center_id
 FROM sls_credit_note_lines l
 JOIN sls_sales_invoice_lines il ON il.id = l.sales_invoice_line_id
@@ -211,17 +212,18 @@ WHERE status = 'SUBMITTED' AND document_date BETWEEN @from_date AND @to_date;
 -- The lines of a Sales Invoice with what POSTED Credit Notes other than excluded_credit_note_id already
 -- cancelled of each: its value less that is what is left to cancel. dpp_left and ppn_left are its DPP Nilai Lain
 -- and PPN less what those reversed. Ordered by line number.
-SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, il.description, il.amount, il.tax_code_id,
+SELECT il.id, il.sales_invoice_id, il.line_no, il.item_id, COALESCE(il.description, '')::text AS description,
+       COALESCE(il.amount, 0)::numeric AS amount, il.tax_code_id,
        il.revenue_account_id, il.cost_center_id,
        COALESCE((SELECT sum(l.amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> @excluded_credit_note_id AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled,
-       (il.dpp_amount - COALESCE((SELECT sum(l.dpp_amount)
+       (COALESCE(il.dpp_amount, 0) - COALESCE((SELECT sum(l.dpp_amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> @excluded_credit_note_id AND l.sales_invoice_line_id = il.id), 0))::numeric AS dpp_left,
-       (il.ppn_amount - COALESCE((SELECT sum(l.ppn_amount)
+       (COALESCE(il.ppn_amount, 0) - COALESCE((SELECT sum(l.ppn_amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND n.id <> @excluded_credit_note_id AND l.sales_invoice_line_id = il.id), 0))::numeric AS ppn_left

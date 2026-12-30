@@ -328,8 +328,10 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
         revenue_account: revenue,
         cost_center: bpo,
         cancelled: '0',
+        incomplete: false,
       },
     ],
+    provisional: false,
     subtotal: '12000000',
     total_dpp: '11000000',
     total_ppn: '1320000',
@@ -370,11 +372,12 @@ export const salesInvoice = documentFixtures<SalesInvoice>({
         ...(invoice.customer_reference === undefined ? {} : { memo: invoice.customer_reference }),
       },
       ...invoice.lines
-        .filter((line) => !isZero(line.amount))
+        .filter((line) => !isZero(line.amount ?? '0'))
         .map((line) => ({
-          account: line.revenue_account,
+          // Only a complete invoice is posted, whose lines have an account and an amount.
+          account: line.revenue_account ?? revenue,
           side: 'CREDIT' as const,
-          amount: line.amount,
+          amount: line.amount ?? '0',
           ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
           memo: line.description,
         })),
@@ -405,6 +408,7 @@ export const customerDeposit = documentFixtures<CustomerDeposit>({
     dpp_amount: '11000000',
     ppn_amount: '1320000',
     total: '13320000',
+    provisional: false,
     version: 3,
     trail: draftTrail('2026-03-10'),
   },
@@ -428,8 +432,13 @@ export const customerDeposit = documentFixtures<CustomerDeposit>({
     description: `Uang Muka Pelanggan ${deposit.number ?? ''} - ${deposit.billed_customer?.name ?? deposit.customer.name}`,
     lines: [
       { account: receivables, side: 'DEBIT', amount: deposit.total },
-      { account: salesDeposit, side: 'CREDIT', amount: deposit.amount, memo: deposit.description },
-      { account: ppnOut, side: 'CREDIT', amount: deposit.ppn_amount },
+      {
+        account: salesDeposit,
+        side: 'CREDIT',
+        amount: deposit.amount ?? '0',
+        memo: deposit.description,
+      },
+      { account: ppnOut, side: 'CREDIT', amount: deposit.ppn_amount ?? '0' },
     ],
   }),
 });

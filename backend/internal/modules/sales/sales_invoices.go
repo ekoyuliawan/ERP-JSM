@@ -43,10 +43,12 @@ type SalesInvoiceDraft struct {
 }
 
 type SalesInvoiceLineInput struct {
+	// ItemID is uuid.Nil while the line has no Item yet. Quantity and UnitPrice are invalid while
+	// not filled in.
 	ItemID      uuid.UUID
 	Description string
-	Quantity    decimal.Decimal
-	UnitPrice   decimal.Decimal
+	Quantity    decimal.NullDecimal
+	UnitPrice   decimal.NullDecimal
 	// TaxCodeID is nil for a line that bears no PPN, e.g. a reimbursement (ADR 0004).
 	TaxCodeID    *uuid.UUID
 	CostCenterID *uuid.UUID
@@ -69,6 +71,8 @@ type SalesInvoice struct {
 	Currency          finance.Currency
 	ExchangeRate      decimal.Decimal
 	Lines             []SalesInvoiceLine
+	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
+	Provisional bool
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, and Total
 	// Subtotal + TotalPPN.
 	Subtotal decimal.Decimal
@@ -124,18 +128,21 @@ type InvoiceDiscount struct {
 }
 
 type SalesInvoiceLine struct {
-	LineNo      int32
+	LineNo int32
+	// Item is the zero value on a line without one, which only a DRAFT and a Uang Muka Pelanggan have.
 	Item        core.ItemRef
 	Description string
-	Quantity    decimal.Decimal
+	Quantity    decimal.NullDecimal
 	// Unit and RevenueAccount are copied from the Item on every save of a draft.
 	Unit      string
-	UnitPrice decimal.Decimal
-	// Amount is Quantity × UnitPrice rounded half-up to the currency's minor unit.
-	Amount         decimal.Decimal
+	UnitPrice decimal.NullDecimal
+	// Amount is Quantity × UnitPrice rounded half-up to the currency's minor unit. It and the two
+	// amounts of its Tax Code are invalid on an incomplete line.
+	Amount         decimal.NullDecimal
 	TaxCode        *finance.TaxCodeRef
-	DPPAmount      decimal.Decimal
-	PPNAmount      decimal.Decimal
+	DPPAmount      decimal.NullDecimal
+	PPNAmount      decimal.NullDecimal
+	Incomplete     bool
 	RevenueAccount finance.AccountRef
 	CostCenter     *core.CostCenterRef
 	// Cancelled is the Nilai dibatalkan of the line by POSTED Credit Notes; zero on an invoice that is not POSTED.
@@ -173,7 +180,7 @@ func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesI
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
 
-			PpnCollectedByCustomer: s.collects(draft, priced.totals),
+			PpnCollectedByCustomer: s.collects(draft, priced),
 			Now:                    s.now(),
 			By:                     by,
 		}
@@ -219,7 +226,7 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
 
-			PpnCollectedByCustomer: s.collects(draft, priced.totals),
+			PpnCollectedByCustomer: s.collects(draft, priced),
 			Now:                    w.At,
 			By:                     w.By,
 		}
@@ -250,9 +257,10 @@ func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lin
 }
 
 // collects says whether the invoice is stored as one whose PPN the Customer collects: only a Faktur
-// Penjualan with PPN is. Whether its Customer is a VAT Collector waits for submit.
-func (s invoiceDocuments) collects(draft SalesInvoiceDraft, totals finance.DocumentTotals) bool {
-	return !s.doc.deposit && draft.PPNCollectedByCustomer && totals.TotalPPN.IsPositive()
+// Penjualan with PPN is, and an incomplete one keeps the choice until its PPN is known. Whether its
+// Customer is a VAT Collector waits for submit.
+func (s invoiceDocuments) collects(draft SalesInvoiceDraft, priced pricedDraft) bool {
+	return !s.doc.deposit && draft.PPNCollectedByCustomer && (priced.totals.TotalPPN.IsPositive() || priced.incomplete)
 }
 
 // pricedDraft is a draft as it is stored: its lines and deductions, and the totals its header carries.
@@ -260,6 +268,8 @@ type pricedDraft struct {
 	lines    []store.InsertSalesInvoiceLineParams
 	totals   finance.DocumentTotals
 	deposits pricedDeposits
+	// incomplete says the draft has no line, or one that lacks something.
+	incomplete bool
 }
 
 func (s invoiceDocuments) saveDeposits(ctx context.Context, q *store.Queries, id uuid.UUID, priced pricedDraft) error {
@@ -290,9 +300,15 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 	if err != nil {
 		return pricedDraft{}, err
 	}
-	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
-	for _, l := range draft.Lines {
-		line := finance.PricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice}
+	pricing := make([]finance.DraftPricingLine, 0, len(draft.Lines))
+	for i := range draft.Lines {
+		l := &draft.Lines[i]
+		l.Description = strings.TrimSpace(l.Description)
+		values := lineValues{description: l.Description, quantity: l.Quantity, unitPrice: l.UnitPrice}
+		if l.ItemID != uuid.Nil {
+			values.itemID = &l.ItemID
+		}
+		line := finance.DraftPricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice, Incomplete: len(s.doc.missing(values)) > 0}
 		if l.TaxCodeID != nil {
 			if taxCode, found := refs.taxCodes[*l.TaxCodeID]; found {
 				line.Tax = &taxCode.TaxRule
@@ -300,25 +316,23 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 		}
 		pricing = append(pricing, line)
 	}
-	priced := finance.PriceLines(pricing, currency)
+	priced := finance.PriceDraftLines(pricing, currency)
 	out := pricedDraft{lines: make([]store.InsertSalesInvoiceLineParams, 0, len(draft.Lines)), totals: priced.Totals}
 	for i, l := range draft.Lines {
-		l.Description = strings.TrimSpace(l.Description)
+		if isBlank(l) {
+			continue
+		}
 		at := func(field string) string { return s.doc.lineField(i, field) }
 		item, isItem := refs.items[l.ItemID]
 		revenueAccountID, sold := refs.revenueOf[l.ItemID]
 		switch {
-		case s.doc.deposit:
+		case s.doc.deposit || l.ItemID == uuid.Nil:
 		case !isItem:
 			fields = append(fields, core.FieldError{Field: at("item_id"), Message: "harus Barang/Jasa yang terdaftar"})
 		case !sold:
 			fields = append(fields, core.FieldError{Field: at("item_id"), Message: "belum punya Akun Pendapatan"})
 		}
-		if l.Description == "" {
-			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
-		} else {
-			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
-		}
+		fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		fields = append(fields, s.doc.pricingViolations(i, priced.LineViolations(i))...)
 		if l.TaxCodeID != nil && pricing[i].Tax == nil {
 			fields = append(fields, core.FieldError{Field: at("tax_code_id"), Message: "harus Kode Pajak yang terdaftar"})
@@ -329,22 +343,27 @@ func (s invoiceDocuments) priceDraft(ctx context.Context, q *store.Queries, draf
 			}
 		}
 		params := store.InsertSalesInvoiceLineParams{
-			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
-			Description:  l.Description,
+			LineNo:       int32(len(out.lines) + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  core.OptionalText(l.Description),
 			Quantity:     l.Quantity,
 			Unit:         item.Unit,
 			UnitPrice:    l.UnitPrice,
-			Amount:       priced.Lines[i].Amount,
 			TaxCodeID:    l.TaxCodeID,
-			DppAmount:    priced.Lines[i].DPP,
-			PpnAmount:    priced.Lines[i].PPN,
 			CostCenterID: l.CostCenterID,
 		}
-		if !s.doc.deposit {
+		if pricing[i].Incomplete {
+			out.incomplete = true
+		} else {
+			params.Amount = decimal.NewNullDecimal(priced.Lines[i].Amount)
+			params.DppAmount = decimal.NewNullDecimal(priced.Lines[i].DPP)
+			params.PpnAmount = decimal.NewNullDecimal(priced.Lines[i].PPN)
+		}
+		if !s.doc.deposit && l.ItemID != uuid.Nil {
 			params.ItemID, params.RevenueAccountID = &l.ItemID, &revenueAccountID
 		}
 		out.lines = append(out.lines, params)
 	}
+	out.incomplete = out.incomplete || len(out.lines) == 0
 	if !s.doc.deposit {
 		deposits, violations, err := s.priceDeposits(ctx, q, draft.CustomerID, draft.Deposits, currency)
 		if err != nil {
@@ -392,7 +411,9 @@ type invoiceLineRefs struct {
 func (s *service) lineRefs(ctx context.Context, q *store.Queries, lines []SalesInvoiceLineInput) (invoiceLineRefs, error) {
 	var itemIDs, taxCodeIDs, costCenterIDs []uuid.UUID
 	for _, l := range lines {
-		itemIDs = append(itemIDs, l.ItemID)
+		if l.ItemID != uuid.Nil {
+			itemIDs = append(itemIDs, l.ItemID)
+		}
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
 		}
@@ -502,6 +523,7 @@ func (s invoiceDocuments) Get(ctx context.Context, id uuid.UUID) (SalesInvoice, 
 		}
 	}
 	return SalesInvoice{
+		Provisional:       isProvisional(finance.DocumentStatus(row.Status), lines),
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,
@@ -582,7 +604,10 @@ func invoiceEstimatedPPh23(withholds bool, lines []SalesInvoiceLine, currency fi
 	}
 	estimated := make([]pph23Line, 0, len(lines))
 	for _, l := range lines {
-		line := pph23Line{Amount: l.Amount, Cancelled: l.Cancelled}
+		if l.Incomplete {
+			continue
+		}
+		line := pph23Line{Amount: l.Amount.Decimal, Cancelled: l.Cancelled}
 		if l.TaxCode != nil {
 			line.Rule = &l.TaxCode.TaxRule
 		}
@@ -608,13 +633,14 @@ func (s *service) toInvoiceLines(ctx context.Context, rows []store.ListSalesInvo
 		l := SalesInvoiceLine{
 			LineNo:         row.LineNo,
 			Item:           refs.items[valueOfID(row.ItemID)],
-			Description:    row.Description,
+			Description:    db.TextOf(row.Description),
 			Quantity:       row.Quantity,
 			Unit:           row.Unit,
 			UnitPrice:      row.UnitPrice,
 			Amount:         row.Amount,
 			DPPAmount:      row.DppAmount,
 			PPNAmount:      row.PpnAmount,
+			Incomplete:     !row.Amount.Valid,
 			RevenueAccount: refs.accounts[valueOfID(row.RevenueAccountID)].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
@@ -767,6 +793,8 @@ var invoiceSortKeys = []string{"code", "customer", "date", "due_date", "total", 
 
 // SalesInvoiceSummary is one row of the Sales Invoice list.
 type SalesInvoiceSummary struct {
+	// Provisional says a DRAFT is not complete yet, so its Total is that of its complete lines.
+	Provisional bool
 	// Returned marks a Draf sent back and not submitted since.
 	Returned         bool
 	ID               uuid.UUID
@@ -882,6 +910,7 @@ func (s invoiceDocuments) List(ctx context.Context, filter SalesInvoiceFilter, p
 		}
 		items = append(items, SalesInvoiceSummary{
 			Returned:           row.Returned,
+			Provisional:        row.Provisional,
 			DaysOverdue:        finance.DaysOverdue(finance.DocumentStatus(row.Status), row.Outstanding, row.DueDate, today),
 			ID:                 row.ID,
 			DraftCode:          row.DraftCode,

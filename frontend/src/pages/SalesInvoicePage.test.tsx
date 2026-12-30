@@ -55,6 +55,7 @@ const content: Partial<SalesInvoice> = {
       revenue_account: revenue,
       cost_center: bpo,
       cancelled: '0',
+      incomplete: false,
     },
     {
       line_no: 2,
@@ -68,6 +69,7 @@ const content: Partial<SalesInvoice> = {
       ppn_amount: '0',
       revenue_account: otherRevenue,
       cancelled: '0',
+      incomplete: false,
     },
   ],
   subtotal: '350002.51',
@@ -128,6 +130,44 @@ describe('Detail Faktur Penjualan', () => {
     await openDetailAs();
 
     expect(screen.queryByLabelText(text.estimatedPph23Label)).not.toBeInTheDocument();
+  });
+
+  it('menandai Draf yang belum lengkap, totalnya sementara, dan isian yang kosong', async () => {
+    const [first] = salesInvoice.draft().lines;
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(
+          salesInvoice.draft({
+            provisional: true,
+            lines: [
+              ...(first === undefined ? [] : [first]),
+              {
+                line_no: 2,
+                description: 'Lembur menyusul',
+                unit: '',
+                incomplete: true,
+                cancelled: '0',
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    renderApp(`/sales/invoices/${invoiceId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.getByRole('status', { name: shared.provisionalTotalLabel })).toHaveTextContent(
+      '13.320.000,00',
+    );
+    expect(screen.queryByRole('status', { name: text.totalLabel })).not.toBeInTheDocument();
+    const row = lineRow('Lembur menyusul');
+    expect(within(row).getByText(shared.incompleteLabel)).toBeInTheDocument();
+    expect(within(row).queryByText(text.dppLabel)).not.toBeInTheDocument();
+    expect(within(row).getAllByText('–').length).toBeGreaterThanOrEqual(3);
+    // Beside its status, and on its line.
+    expect(screen.getAllByText(shared.incompleteLabel)).toHaveLength(2);
+    expect(screen.getByRole('button', { name: cycle.submit })).not.toHaveClass('ant-btn-primary');
   });
 
   it('menampilkan seluruh field, baris, dan total sebagaimana dihitung server', async () => {

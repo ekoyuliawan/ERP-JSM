@@ -132,7 +132,13 @@ func (s *Server) exportInvoices(ctx context.Context, docs sales.InvoiceDocuments
 	}
 	columns = append(columns, overdueColumn(params.Queue, func(i row) *int { return i.DaysOverdue })...)
 	columns = append(columns,
-		statusColumn(func(i row) string { return statusCell(i.Status, i.Settlement) }),
+		// An incomplete Draf says so, as in the list: its Total is of its complete lines only.
+		statusColumn(func(i row) string {
+			if i.Provisional {
+				return incompleteLabel
+			}
+			return statusCell(i.Status, i.Settlement)
+		}),
 		taxInvoiceColumn(taxInvoiceStillDue, func(i row) (*string, bool) { return i.TaxInvoiceNumber, i.AwaitingTaxInvoice }),
 		amountOf("Total", total).totalled(total),
 		outstandingColumn(func(i row) *finance.SettlementStanding { return i.Settlement }),

@@ -25,6 +25,7 @@ function summary(
 ): SalesInvoiceSummary {
   return {
     returned: false,
+    provisional: false,
     status: 'DRAFT',
     customer: sinar,
     invoice_date: '2026-03-10',
@@ -103,6 +104,16 @@ describe('Daftar Faktur Penjualan', () => {
     ).toBeInTheDocument();
     expect(row('DRAFT-0001').queryByText(messages.documentStatus.DRAFT)).not.toBeInTheDocument();
     expect(row('DRAFT-0002').getByText(messages.documentStatus.DRAFT)).toBeInTheDocument();
+  });
+
+  it('menandai Draf yang belum lengkap', async () => {
+    await openListAs(admin, '/sales/invoices', [{ ...march, provisional: true }, early]);
+
+    const [incomplete, complete] = [march, early].map((invoice) =>
+      screen.getByRole('row', { name: new RegExp(invoice.draft_code) }),
+    );
+    expect(incomplete).toHaveTextContent(messages.documentForm.incompleteLabel);
+    expect(complete).not.toHaveTextContent(messages.documentForm.incompleteLabel);
   });
 
   it('menampilkan Faktur Penjualan dengan Pelanggan, tanggal, jatuh tempo, status, dan total di menu Penjualan', async () => {

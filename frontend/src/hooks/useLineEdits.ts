@@ -8,7 +8,7 @@ import {
   useFieldArray,
 } from 'react-hook-form';
 
-import { fillValue, lineCopy, linesControl, rowsName } from '../lib/documentForm';
+import { fillValue, lineCopy, linesControl, rowsName, isBlankLine } from '../lib/documentForm';
 
 /** What was done to the rows of a form, and what takes it back. */
 type Change =
@@ -127,6 +127,15 @@ export function useLineEdits<Values extends FieldValues>(
     replaceLines([]);
     note({ kind: 'cleared', lines: all });
   }, [getValues, note, replaceLines]);
+  /** Takes out the lines with nothing filled in, so the lines left are numbered as they are saved. */
+  const dropBlankLines = useCallback(() => {
+    const count = (getValues('lines' as Path<Values>) as readonly unknown[]).length;
+    const all = Array.from({ length: count }, (_, index) => lineCopy(getValues(), 'lines', index));
+    const kept = all.filter((line) => !isBlankLine(line));
+    if (kept.length < count) {
+      replaceLines(kept);
+    }
+  }, [getValues, replaceLines]);
   /**
    * Hands `take` what the line above holds of the field `name`, as if the User had put it there;
    * nothing for a field that has no line above it.
@@ -199,6 +208,7 @@ export function useLineEdits<Values extends FieldValues>(
     pickLine,
     replaceLines,
     clearLines,
+    dropBlankLines,
     copyAbove,
     isUndoable,
     undo,

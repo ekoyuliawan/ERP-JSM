@@ -485,6 +485,8 @@ describe.each(cases)(
       const lines = screen.getAllByRole('button', { name: /^Hapus baris/ }).length;
       const amount = screen.getByRole('textbox', { name: text.inLine(amountLabel, lines) });
       await user.clear(amount);
+      // Wrong rather than empty, which some documents may save.
+      await user.type(amount, 'x');
 
       await user.click(screen.getByRole('button', { name: text.save }));
 

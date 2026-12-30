@@ -27,7 +27,7 @@ ORDER BY i.posted_at, i.id;
 
 -- name: ListPostedCustomerDeposits :many
 SELECT i.id, i.number::text AS number, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.total,
-       l.description, l.tax_code_id
+       COALESCE(l.description, '')::text AS description, l.tax_code_id
 FROM sls_sales_invoices i
 JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id AND l.line_no = 1
 WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND i.customer_id = @customer_id

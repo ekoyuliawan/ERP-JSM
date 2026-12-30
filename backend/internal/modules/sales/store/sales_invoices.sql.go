@@ -343,14 +343,14 @@ type InsertSalesInvoiceLineParams struct {
 	SalesInvoiceID   uuid.UUID
 	LineNo           int32
 	ItemID           *uuid.UUID
-	Description      string
-	Quantity         decimal.Decimal
+	Description      *string
+	Quantity         decimal.NullDecimal
 	Unit             string
-	UnitPrice        decimal.Decimal
-	Amount           decimal.Decimal
+	UnitPrice        decimal.NullDecimal
+	Amount           decimal.NullDecimal
 	TaxCodeID        *uuid.UUID
-	DppAmount        decimal.Decimal
-	PpnAmount        decimal.Decimal
+	DppAmount        decimal.NullDecimal
+	PpnAmount        decimal.NullDecimal
 	RevenueAccountID *uuid.UUID
 	CostCenterID     *uuid.UUID
 }
@@ -425,7 +425,7 @@ func (q *Queries) ListInvoicesWithReference(ctx context.Context, arg ListInvoice
 
 const listLastPriceLines = `-- name: ListLastPriceLines :many
 WITH billed AS (
-    SELECT l.item_id, l.unit, l.unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
+    SELECT l.item_id, l.unit, COALESCE(l.unit_price, 0)::numeric AS unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
            rank() OVER (PARTITION BY l.item_id, l.unit
                         ORDER BY i.invoice_date DESC, i.posted_at DESC, i.id DESC) AS recency
     FROM sls_sales_invoices i
@@ -512,13 +512,13 @@ func (q *Queries) ListLatestPostedReferences(ctx context.Context, arg ListLatest
 }
 
 const listLinesOfSalesInvoices = `-- name: ListLinesOfSalesInvoices :many
-SELECT il.sales_invoice_id, il.amount, il.tax_code_id,
+SELECT il.sales_invoice_id, COALESCE(il.amount, 0)::numeric AS amount, il.tax_code_id,
        COALESCE((SELECT sum(l.amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled
 FROM sls_sales_invoice_lines il
-WHERE il.sales_invoice_id = ANY($1::uuid[]) AND il.tax_code_id IS NOT NULL
+WHERE il.sales_invoice_id = ANY($1::uuid[]) AND il.tax_code_id IS NOT NULL AND il.amount IS NOT NULL
 `
 
 type ListLinesOfSalesInvoicesRow struct {
@@ -567,14 +567,14 @@ type ListSalesInvoiceLinesRow struct {
 	SalesInvoiceID   uuid.UUID
 	LineNo           int32
 	ItemID           *uuid.UUID
-	Description      string
-	Quantity         decimal.Decimal
+	Description      *string
+	Quantity         decimal.NullDecimal
 	Unit             string
-	UnitPrice        decimal.Decimal
-	Amount           decimal.Decimal
+	UnitPrice        decimal.NullDecimal
+	Amount           decimal.NullDecimal
 	TaxCodeID        *uuid.UUID
-	DppAmount        decimal.Decimal
-	PpnAmount        decimal.Decimal
+	DppAmount        decimal.NullDecimal
+	PpnAmount        decimal.NullDecimal
 	RevenueAccountID *uuid.UUID
 	CostCenterID     *uuid.UUID
 }
@@ -617,7 +617,7 @@ func (q *Queries) ListSalesInvoiceLines(ctx context.Context, salesInvoiceID uuid
 const listSalesInvoices = `-- name: ListSalesInvoices :many
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
-       i.outstanding, i.settled,
+       i.outstanding, i.settled, i.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_sales_invoices back
                WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -706,6 +706,7 @@ type ListSalesInvoicesRow struct {
 	AwaitingTaxInvoice bool
 	Outstanding        decimal.Decimal
 	Settled            bool
+	Provisional        bool
 	Returned           bool
 }
 
@@ -756,6 +757,7 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 			&i.AwaitingTaxInvoice,
 			&i.Outstanding,
 			&i.Settled,
+			&i.Provisional,
 			&i.Returned,
 		); err != nil {
 			return nil, err

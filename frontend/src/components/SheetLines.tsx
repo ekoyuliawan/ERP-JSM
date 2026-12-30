@@ -51,8 +51,8 @@ export function LineTax({
 }: {
   line: {
     tax_code?: { code: string; name: string } | undefined;
-    dpp_amount: string;
-    ppn_amount: string;
+    dpp_amount?: string | undefined;
+    ppn_amount?: string | undefined;
   };
   text: { noTax: string; dppLabel: string; ppnLabel: string };
   minorUnit: number;
@@ -63,12 +63,16 @@ export function LineTax({
     <>
       <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
       {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
-      <LineNote figure>
-        <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
-      </LineNote>
-      <LineNote figure>
-        <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
-      </LineNote>
+      {line.dpp_amount !== undefined && (
+        <LineNote figure>
+          <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
+        </LineNote>
+      )}
+      {line.ppn_amount !== undefined && (
+        <LineNote figure>
+          <span>{text.ppnLabel}</span> <span>{money(line.ppn_amount)}</span>
+        </LineNote>
+      )}
       {children}
     </>
   );

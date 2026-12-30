@@ -6,7 +6,7 @@ import { PrintedName } from '../components/PrintedPage';
 import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { CustomerDeposit, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { shownAmount } from '../lib/money';
 import { customerDeposits } from '../lib/sourceDocuments';
 
 const text = messages.customerDepositPrint;
@@ -38,7 +38,7 @@ function columns(minorUnit: number): TableColumnsType<CustomerDeposit> {
       title: text.amountLabel,
       key: 'amount',
       align: 'right',
-      render: (_, { amount }) => formatAmount(amount, minorUnit),
+      render: (_, { amount }) => shownAmount(amount, minorUnit),
     },
   ];
 }
@@ -60,9 +60,10 @@ function PrintedDeposit({
       voidedLabel={text.voided}
       totalsTitle={text.totalsTitle}
       totals={[
-        { label: text.amountLabel, amount: deposit.amount },
-        { label: shared.totalDppLabel, amount: deposit.dpp_amount },
-        { label: shared.totalPpnLabel, amount: deposit.ppn_amount },
+        // Only a posted one is printed, which has all of them.
+        { label: text.amountLabel, amount: deposit.amount ?? '0' },
+        { label: shared.totalDppLabel, amount: deposit.dpp_amount ?? '0' },
+        { label: shared.totalPpnLabel, amount: deposit.ppn_amount ?? '0' },
         { label: shared.totalLabel, amount: deposit.total },
       ]}
       amountDue={deposit.total}

@@ -21,9 +21,9 @@ RETURNING id;
 -- name: InsertSalesInvoiceLine :exec
 INSERT INTO sls_sales_invoice_lines (sales_invoice_id, line_no, item_id, description, quantity, unit, unit_price,
                                      amount, tax_code_id, dpp_amount, ppn_amount, revenue_account_id, cost_center_id)
-VALUES (@sales_invoice_id, @line_no, sqlc.narg(item_id), @description, sqlc.arg(quantity)::numeric, @unit,
-        sqlc.arg(unit_price)::numeric, sqlc.arg(amount)::numeric, sqlc.narg(tax_code_id),
-        sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric,
+VALUES (@sales_invoice_id, @line_no, sqlc.narg(item_id), sqlc.narg(description), sqlc.narg(quantity)::numeric, @unit,
+        sqlc.narg(unit_price)::numeric, sqlc.narg(amount)::numeric, sqlc.narg(tax_code_id),
+        sqlc.narg(dpp_amount)::numeric, sqlc.narg(ppn_amount)::numeric,
         sqlc.narg(revenue_account_id), sqlc.narg(cost_center_id));
 
 -- name: GetSalesInvoice :one
@@ -57,13 +57,13 @@ ORDER BY line_no;
 -- name: ListLinesOfSalesInvoices :many
 -- What the PPh 23 estimate of several invoices needs of their lines: each line's amount, Tax Code and what
 -- POSTED Credit Notes cancelled of it, which the Customer is not expected to withhold on.
-SELECT il.sales_invoice_id, il.amount, il.tax_code_id,
+SELECT il.sales_invoice_id, COALESCE(il.amount, 0)::numeric AS amount, il.tax_code_id,
        COALESCE((SELECT sum(l.amount)
                  FROM sls_credit_note_lines l
                  JOIN sls_credit_notes n ON n.id = l.credit_note_id
                  WHERE n.status = 'POSTED' AND l.sales_invoice_line_id = il.id), 0)::numeric AS cancelled
 FROM sls_sales_invoice_lines il
-WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL;
+WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL AND il.amount IS NOT NULL;
 
 -- name: LockSalesInvoice :one
 SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
@@ -103,7 +103,7 @@ WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 -- The filters are those of SummarizeSalesInvoices, and its queues those counted there: change both.
 SELECT i.id, i.draft_code, i.number, i.status, i.customer_id, i.customer_code, i.customer_name,
        i.invoice_date, i.due_date, i.currency_code, i.total, i.tax_invoice_number, i.awaiting_tax_invoice,
-       i.outstanding, i.settled,
+       i.outstanding, i.settled, i.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_sales_invoices back
                WHERE back.id = i.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -313,7 +313,7 @@ WHERE id = @id AND kind = 'CUSTOMER_DEPOSIT';
 -- For each Item and unit ever billed to the Customer, the lines of the latest POSTED Faktur Penjualan that
 -- bills it (latest invoice date, then latest Posting), in line order (GLOSSARY: Last Price).
 WITH billed AS (
-    SELECT l.item_id, l.unit, l.unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
+    SELECT l.item_id, l.unit, COALESCE(l.unit_price, 0)::numeric AS unit_price, l.line_no, i.id AS invoice_id, i.number, i.invoice_date,
            rank() OVER (PARTITION BY l.item_id, l.unit
                         ORDER BY i.invoice_date DESC, i.posted_at DESC, i.id DESC) AS recency
     FROM sls_sales_invoices i

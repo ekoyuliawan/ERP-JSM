@@ -6,6 +6,7 @@ import (
 
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/httpapi/gen"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
@@ -72,10 +73,10 @@ func salesInvoiceDraftOf(body gen.SalesInvoiceInput) (sales.SalesInvoiceDraft, e
 	lines := make([]sales.SalesInvoiceLineInput, 0, len(body.Lines))
 	for _, l := range body.Lines {
 		lines = append(lines, sales.SalesInvoiceLineInput{
-			ItemID:       l.ItemId,
-			Description:  l.Description,
-			Quantity:     l.Quantity,
-			UnitPrice:    l.UnitPrice,
+			ItemID:       valueOfOptionalID(l.ItemId),
+			Description:  valueOr(l.Description),
+			Quantity:     nullDecimalOf(l.Quantity),
+			UnitPrice:    nullDecimalOf(l.UnitPrice),
 			TaxCodeID:    l.TaxCodeId,
 			CostCenterID: l.CostCenterId,
 		})
@@ -103,17 +104,22 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 	lines := make([]gen.SalesInvoiceLine, 0, len(i.Lines))
 	for _, l := range i.Lines {
 		line := gen.SalesInvoiceLine{
-			LineNo:         int(l.LineNo),
-			Item:           gen.ItemRef{Id: l.Item.ID, Code: l.Item.Code, Name: l.Item.Name},
-			Description:    l.Description,
-			Quantity:       l.Quantity,
-			Unit:           l.Unit,
-			UnitPrice:      l.UnitPrice,
-			Amount:         l.Amount,
-			DppAmount:      l.DPPAmount,
-			PpnAmount:      l.PPNAmount,
-			RevenueAccount: toAccountRef(l.RevenueAccount),
-			Cancelled:      l.Cancelled,
+			LineNo:      int(l.LineNo),
+			Incomplete:  l.Incomplete,
+			Description: l.Description,
+			Quantity:    optionalDecimal(l.Quantity),
+			Unit:        l.Unit,
+			UnitPrice:   optionalDecimal(l.UnitPrice),
+			Amount:      optionalDecimal(l.Amount),
+			DppAmount:   optionalDecimal(l.DPPAmount),
+			PpnAmount:   optionalDecimal(l.PPNAmount),
+			Cancelled:   l.Cancelled,
+		}
+		// A line without its Item yet has no Revenue Account either.
+		if l.Item.ID != uuid.Nil {
+			line.Item = &gen.ItemRef{Id: l.Item.ID, Code: l.Item.Code, Name: l.Item.Name}
+			account := toAccountRef(l.RevenueAccount)
+			line.RevenueAccount = &account
 		}
 		if l.TaxCode != nil {
 			ref := toTaxCodeRef(*l.TaxCode)
@@ -130,6 +136,7 @@ func toSalesInvoice(i sales.SalesInvoice) gen.SalesInvoice {
 		DraftCode:         i.DraftCode,
 		Number:            i.Number,
 		Status:            gen.DocumentStatus(i.Status),
+		Provisional:       i.Provisional,
 		Customer:          gen.CustomerRef{Id: i.Customer.ID, Code: i.Customer.Code, Name: i.Customer.Name},
 		InvoiceDate:       openapi_types.Date{Time: i.InvoiceDate},
 		DueDate:           openapi_types.Date{Time: i.DueDate},
@@ -291,6 +298,7 @@ func listInvoices(ctx context.Context, docs sales.InvoiceDocuments, params gen.L
 		outstanding, settlementStatus := standingFields(i.Settlement)
 		items = append(items, gen.SalesInvoiceSummary{
 			Returned:           i.Returned,
+			Provisional:        i.Provisional,
 			Id:                 i.ID,
 			DraftCode:          i.DraftCode,
 			Number:             i.Number,
@@ -447,4 +455,26 @@ func (s *Server) ReviewSalesInvoice(ctx context.Context, request gen.ReviewSales
 
 func toReviewedInvoice(i sales.ReviewedInvoice) gen.ReviewedInvoice {
 	return gen.ReviewedInvoice{Id: i.ID, Code: i.Code, InvoiceDate: openapi_types.Date{Time: i.InvoiceDate}}
+}
+
+// nullDecimalOf is a number a request may leave out.
+func nullDecimalOf(d *decimal.Decimal) decimal.NullDecimal {
+	if d == nil {
+		return decimal.NullDecimal{}
+	}
+	return decimal.NewNullDecimal(*d)
+}
+
+func optionalDecimal(d decimal.NullDecimal) *decimal.Decimal {
+	if !d.Valid {
+		return nil
+	}
+	return &d.Decimal
+}
+
+func valueOfOptionalID(id *uuid.UUID) uuid.UUID {
+	if id == nil {
+		return uuid.Nil
+	}
+	return *id
 }

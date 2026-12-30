@@ -6201,10 +6201,10 @@ export interface components {
       due_date: string;
       customer_reference?: string;
       notes?: string;
-      /** @description Keterangan */
-      description: string;
-      /** @description Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan */
-      amount: components['schemas']['Decimal4'];
+      /** @description Keterangan; boleh kosong pada Draf, wajib untuk diajukan */
+      description?: string;
+      /** @description Nominal uang muka sebelum PPN; boleh kosong pada Draf, lebih dari 0 untuk diajukan */
+      amount?: components['schemas']['Decimal4'];
       /**
        * Format: uuid
        * @description Kosong untuk uang muka tanpa PPN
@@ -6233,12 +6233,16 @@ export interface components {
       currency: components['schemas']['Currency'];
       exchange_rate: components['schemas']['Decimal6'];
       description: string;
-      /** @description Nominal uang muka sebelum PPN */
-      amount: components['schemas']['Decimal4'];
+      /** @description Nominal uang muka sebelum PPN; tidak ada pada Draf yang belum mengisinya */
+      amount?: components['schemas']['Decimal4'];
       tax_code?: components['schemas']['TaxCodeRef'];
-      dpp_amount: components['schemas']['Decimal4'];
-      ppn_amount: components['schemas']['Decimal4'];
-      /** @description Nominal + PPN */
+      /** @description Tidak ada pada Draf yang belum lengkap */
+      dpp_amount?: components['schemas']['Decimal4'];
+      /** @description Tidak ada pada Draf yang belum lengkap */
+      ppn_amount?: components['schemas']['Decimal4'];
+      /** @description Total sementara; Draf belum lengkap dan belum bisa diajukan */
+      provisional: boolean;
+      /** @description Nominal + PPN; 0 pada Draf yang belum lengkap */
       total: components['schemas']['Decimal4'];
       /** @description Perkiraan PPh 23 yang dipotong Pelanggan; tidak ada bila bukan Pemotong PPh 23 */
       estimated_pph23?: components['schemas']['Decimal4'];
@@ -6259,14 +6263,15 @@ export interface components {
       /** @description Kode Pajak aktif, urut kode */
       tax_codes: components['schemas']['InvoiceTaxCode'][];
     };
+    /** @description Pada Draf setiap isian boleh kosong; baris yang belum berisi Barang/Jasa, Uraian, Kuantitas, dan Harga satuan belum lengkap, tidak dihitung ke total, dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak */
     SalesInvoiceLineInput: {
       /** Format: uuid */
-      item_id: string;
-      description: string;
+      item_id?: string;
+      description?: string;
       /** @description Lebih dari 0 */
-      quantity: components['schemas']['Decimal4'];
+      quantity?: components['schemas']['Decimal4'];
       /** @description 0 atau lebih */
-      unit_price: components['schemas']['Decimal4'];
+      unit_price?: components['schemas']['Decimal4'];
       /**
        * Format: uuid
        * @description Kosong untuk baris yang tidak dikenai PPN
@@ -6408,21 +6413,24 @@ export interface components {
     };
     SalesInvoiceLine: {
       line_no: number;
-      item: components['schemas']['ItemRef'];
+      /** @description Baris Draf yang belum lengkap; jumlahnya tidak ada dan tidak dihitung ke total */
+      incomplete: boolean;
+      item?: components['schemas']['ItemRef'];
+      /** @description Kosong pada baris Draf yang belum diisi */
       description: string;
-      quantity: components['schemas']['Decimal4'];
-      /** @description Disalin dari Barang/Jasa setiap kali Draf disimpan */
+      quantity?: components['schemas']['Decimal4'];
+      /** @description Disalin dari Barang/Jasa setiap kali Draf disimpan; kosong tanpa Barang/Jasa */
       unit: string;
-      unit_price: components['schemas']['Decimal4'];
-      /** @description Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang */
-      amount: components['schemas']['Decimal4'];
+      unit_price?: components['schemas']['Decimal4'];
+      /** @description Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang; tidak ada pada baris belum lengkap */
+      amount?: components['schemas']['Decimal4'];
       tax_code?: components['schemas']['TaxCodeRef'];
       /** @description DPP Nilai Lain; 0 tanpa Kode Pajak */
-      dpp_amount: components['schemas']['Decimal4'];
+      dpp_amount?: components['schemas']['Decimal4'];
       /** @description PPN; 0 tanpa Kode Pajak */
-      ppn_amount: components['schemas']['Decimal4'];
+      ppn_amount?: components['schemas']['Decimal4'];
       /** @description Akun Pendapatan Barang/Jasa, disalin setiap kali Draf disimpan */
-      revenue_account: components['schemas']['AccountRef'];
+      revenue_account?: components['schemas']['AccountRef'];
       cost_center?: components['schemas']['CostCenterRef'];
       /** @description Nilai dibatalkan baris ini oleh Nota Kredit POSTED; 0 bila tidak ada atau faktur belum POSTED */
       cancelled: components['schemas']['Decimal4'];
@@ -6480,6 +6488,8 @@ export interface components {
       cost_centers: components['schemas']['CostCenterRef'][];
     };
     SalesInvoiceSummary: {
+      /** @description Draf yang belum lengkap; total-nya sementara */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -6524,6 +6534,8 @@ export interface components {
       /** @description Nomor resmi; baru ada setelah POSTED */
       number?: string;
       status: components['schemas']['DocumentStatus'];
+      /** @description Draf belum lengkap (tanpa baris, atau ada baris belum lengkap); total-nya sementara */
+      provisional: boolean;
       customer: components['schemas']['CustomerRef'];
       /** Format: date */
       invoice_date: string;

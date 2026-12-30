@@ -70,6 +70,7 @@ function overdueInvoice(number: string, days: number, outstanding: string): Sale
     draft_code: 'DRAFT-0001',
     number,
     status: 'POSTED',
+    provisional: false,
     customer: sinar,
     invoice_date: '2026-01-01',
     due_date: addDays(today(), -days),

@@ -62,6 +62,25 @@ describe('Detail Uang Muka Pelanggan', () => {
     expect(within(row).getByText(amountText('12.000.000,00'))).toBeInTheDocument();
   });
 
+  it('menandai Draf yang belum lengkap, tanpa Nominal 0 di bawah Nominal yang diisi', async () => {
+    open(
+      customerDeposit.draft({
+        provisional: true,
+        description: '',
+        dpp_amount: '0',
+        ppn_amount: '0',
+        total: '0',
+      }),
+    );
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(figure(messages.documentForm.provisionalTotalLabel)).toHaveTextContent('0,00');
+    expect(screen.queryByRole('status', { name: text.amountLabel })).not.toBeInTheDocument();
+    // Beside its status, and on its value.
+    expect(screen.getAllByText(messages.documentForm.incompleteLabel)).toHaveLength(2);
+    expect(screen.getByRole('button', { name: cycle.submit })).not.toHaveClass('ant-btn-primary');
+  });
+
   it('menawarkan Buat Penerimaan selama belum lunas', async () => {
     const posted = customerDeposit.posted({ settlement: unpaid });
     open(posted);

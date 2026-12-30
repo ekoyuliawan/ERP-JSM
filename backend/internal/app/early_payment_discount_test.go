@@ -34,7 +34,7 @@ func TestTheEarlyPaymentDiscountOfAnOpenInvoiceRoundsHalfUpAndEndsOnTheLastDisco
 	// 1% of 100.50 is 1.005, which half up makes 1.01 (rounding half to even would make 1.00).
 	invoice, err := in.Sales.SalesInvoices().Create(ctx, in.By(), sales.SalesInvoiceDraft{
 		CustomerID: customer.ID, InvoiceDate: date(time.March, 10), DueDate: date(time.April, 9),
-		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.RequireFromString("100.50")}},
+		Lines: []sales.SalesInvoiceLineInput{{ItemID: in.Item.ID, Description: "Konsultasi", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(decimal.RequireFromString("100.50"))}},
 	})
 	if err != nil {
 		t.Fatalf("create sales invoice: %v", err)

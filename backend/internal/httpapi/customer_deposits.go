@@ -146,18 +146,30 @@ func customerDepositDraftOf(body gen.CustomerDepositInput) sales.SalesInvoiceDra
 		DueDate:           body.DueDate.Time,
 		CustomerReference: valueOr(body.CustomerReference),
 		Notes:             valueOr(body.Notes),
-		Lines: []sales.SalesInvoiceLineInput{{
-			Description: body.Description,
-			Quantity:    decimal.NewFromInt(1),
-			UnitPrice:   body.Amount,
-			TaxCodeID:   body.TaxCodeId,
-		}},
+		Lines:             []sales.SalesInvoiceLineInput{customerDepositLine(body)},
 	}
 }
 
+// customerDepositLine is the one Nominal of body as a line: a quantity of 1 at that price, or neither
+// while the Nominal is not filled in.
+func customerDepositLine(body gen.CustomerDepositInput) sales.SalesInvoiceLineInput {
+	line := sales.SalesInvoiceLineInput{
+		Description: valueOr(body.Description),
+		UnitPrice:   nullDecimalOf(body.Amount),
+		TaxCodeID:   body.TaxCodeId,
+	}
+	if body.Amount != nil {
+		line.Quantity = decimal.NewNullDecimal(decimal.NewFromInt(1))
+	}
+	return line
+}
+
 func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
-	// Saving writes exactly one line (sales.arDocument).
-	line := i.Lines[0]
+	// Saving writes exactly one line (sales.arDocument), none while the Draf has nothing to put in it.
+	var line sales.SalesInvoiceLine
+	if len(i.Lines) > 0 {
+		line = i.Lines[0]
+	}
 	deposit := gen.CustomerDeposit{
 		Id:                i.ID,
 		DraftCode:         i.DraftCode,
@@ -172,9 +184,10 @@ func toCustomerDeposit(i sales.SalesInvoice) gen.CustomerDeposit {
 		ExchangeRate:      i.ExchangeRate,
 
 		Description: line.Description,
-		Amount:      line.Amount,
-		DppAmount:   line.DPPAmount,
-		PpnAmount:   line.PPNAmount,
+		Amount:      optionalDecimal(line.UnitPrice),
+		DppAmount:   optionalDecimal(line.DPPAmount),
+		PpnAmount:   optionalDecimal(line.PPNAmount),
+		Provisional: i.Provisional,
 
 		Total:          i.Total,
 		EstimatedPph23: i.EstimatedPPh23,

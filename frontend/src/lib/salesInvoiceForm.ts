@@ -13,6 +13,8 @@ import {
   documentFields,
   documentLines,
   documentText,
+  isBlankLine,
+  isIncompleteLine,
   positiveAmount,
   type PricedLineValues,
   pricedLineRules,
@@ -66,8 +68,8 @@ export function salesInvoiceSchema(currency: Currency) {
     notes: documentText('long'),
     lines: documentLines(
       z.object({
-        item_id: z.string().min(1, { error: text.itemRequired }),
-        ...pricedLineRules(text),
+        item_id: z.string(),
+        ...pricedLineRules(text, { partial: true }),
       }),
     ),
     deposits: z.array(
@@ -100,6 +102,18 @@ const lineFields = [
 export function salesInvoiceFields(lineCount: number, depositCount: number) {
   const deposits = Array.from({ length: depositCount }, (_, i) => depositAmountPath(i));
   return [...documentFields(headerFields, lineFields, lineCount), ...deposits];
+}
+
+/** What a line needs to be complete, and so to be counted and submitted. */
+const requiredLineFields = ['item_id', 'description', 'quantity', 'unit_price'] as const;
+
+export function isIncompleteSalesLine(line: SalesInvoiceLineValues): boolean {
+  return isIncompleteLine({ ...line }, requiredLineFields);
+}
+
+/** Whether `line` is one the invoice counts: filled in with all it needs. */
+export function isCompleteSalesLine(line: SalesInvoiceLineValues): boolean {
+  return requiredLineFields.every((field) => line[field].trim() !== '');
 }
 
 export function depositAmountPath(index: number): `deposits.${number}.amount` {
@@ -164,10 +178,13 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
     customer_reference: invoice.customer_reference ?? '',
     notes: invoice.notes ?? '',
     lines: invoice.lines.map((line) => ({
-      item_id: line.item.id,
+      item_id: line.item?.id ?? '',
       description: line.description,
-      quantity: formatQuantity(line.quantity),
-      unit_price: formatAmount(line.unit_price, invoice.currency.minor_unit),
+      quantity: line.quantity === undefined ? '' : formatQuantity(line.quantity),
+      unit_price:
+        line.unit_price === undefined
+          ? ''
+          : formatAmount(line.unit_price, invoice.currency.minor_unit),
       tax_code_id: line.tax_code?.id ?? '',
       cost_center_id: line.cost_center?.id ?? '',
     })),
@@ -200,14 +217,20 @@ export function salesInvoiceInput(
     due_date: invoiceDueDate(values, customer, saved) ?? values.invoice_date,
     ...(values.customer_reference === '' ? {} : { customer_reference: values.customer_reference }),
     ...(values.notes === '' ? {} : { notes: values.notes }),
-    lines: values.lines.map((line) => ({
-      item_id: line.item_id,
-      description: line.description,
-      quantity: parseAmount(line.quantity) ?? line.quantity,
-      unit_price: parseAmount(line.unit_price) ?? line.unit_price,
-      ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
-      ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
-    })),
+    lines: values.lines
+      .filter((line) => !isBlankLine(line))
+      .map((line) => ({
+        ...(line.item_id === '' ? {} : { item_id: line.item_id }),
+        ...(line.description === '' ? {} : { description: line.description }),
+        ...(line.quantity.trim() === ''
+          ? {}
+          : { quantity: parseAmount(line.quantity) ?? line.quantity }),
+        ...(line.unit_price.trim() === ''
+          ? {}
+          : { unit_price: parseAmount(line.unit_price) ?? line.unit_price }),
+        ...(line.tax_code_id === '' ? {} : { tax_code_id: line.tax_code_id }),
+        ...(line.cost_center_id === '' ? {} : { cost_center_id: line.cost_center_id }),
+      })),
     ...(values.deposits.length === 0
       ? {}
       : {
@@ -227,7 +250,9 @@ function draftFigures(
   const rules = new Map(tax_codes.map((taxCode) => [taxCode.id, taxRuleOf(taxCode)]));
   return documentTotals(
     lines.map((line) =>
-      previewLine(line.quantity, line.unit_price, rules.get(line.tax_code_id) ?? null, currency),
+      isCompleteSalesLine(line)
+        ? previewLine(line.quantity, line.unit_price, rules.get(line.tax_code_id) ?? null, currency)
+        : null,
     ),
   );
 }

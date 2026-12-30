@@ -210,6 +210,11 @@ export interface Standing {
   said?: string;
   /** Keeps the form from being ready. */
   blocks: boolean;
+  /**
+   * What is still to be filled in before Ajukan, such as "Baris 5 belum lengkap". The Draf is saved
+   * without it, and the bar says both once nothing else is in the way.
+   */
+  lacking?: string;
   /** Said under that, each on its own: what the User may want to look at. */
   notes?: readonly string[];
 }
@@ -269,6 +274,8 @@ export interface DocumentFormDeclaration<
    * lines needs no telling.
    */
   useStanding?: (parts: DocumentPartProps<Document, Options, Values>) => Standing | undefined;
+  /** A line with nothing filled in is not saved, and leaves the form on saving. */
+  dropsBlankLines?: boolean;
   /** The fields above the lines. */
   Header: ComponentType<DocumentPartProps<Document, Options, Values>>;
   framed: DocumentFrame<Document, Options, Values>;
@@ -578,6 +585,10 @@ function DocumentForm<
   const persist = (andSubmit: boolean) => {
     const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values, { options, saved });
+      // Before the refusals of the server are placed, which number the lines as they were saved.
+      if (declaration.dropsBlankLines === true) {
+        edits.dropBlankLines();
+      }
       // As typed, which the schema may have trimmed: what a later change is measured against.
       const typed = structuredClone(form.getValues());
       submit.reset();
@@ -1045,6 +1056,10 @@ function DocumentBar<
   const { useStanding = useNothingAgainst } = declaration;
   const standing = useStanding(parts);
   const isReady = isValid && errorCount === 0 && !lacksLines && standing?.blocks !== true;
+  // Said only where Simpan would take the Draf as it stands.
+  const lacking = isValid && errorCount === 0 ? standing?.lacking : undefined;
+  const notes =
+    lacking === undefined ? standing?.notes : [text.draftStillSaves, ...(standing?.notes ?? [])];
   const said = [
     ...(untouchedSinceReturn ? [text.unchangedSinceReturn] : []),
     ...(standing?.said === undefined ? [] : [standing.said]),
@@ -1052,16 +1067,18 @@ function DocumentBar<
       ? [canSubmit ? text.readyToSubmit : text.readyToSave]
       : !isValid
         ? [text.incomplete]
-        : standing?.said === undefined
-          ? [lacksLines ? text.noLines : text.notSubmittable]
-          : []),
+        : lacking !== undefined
+          ? [lacking]
+          : standing?.said === undefined
+            ? [lacksLines ? text.noLines : text.notSubmittable]
+            : []),
   ];
   return (
     <FormBar
       errorCount={errorCount}
       submitCount={submitCount}
       total={<Total {...parts} />}
-      standing={{ isReady, said, notes: standing?.notes }}
+      standing={{ isReady, said, notes }}
       hints={hints}
     >
       {actions(isReady)}

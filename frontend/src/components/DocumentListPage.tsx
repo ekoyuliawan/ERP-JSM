@@ -79,6 +79,8 @@ export interface DocumentSummary {
   settlement_status?: SettlementStatus | undefined;
   /** Of a Draf sent back and not submitted since. */
   returned?: boolean | undefined;
+  /** Of a Draf saved before it is complete. */
+  provisional?: boolean | undefined;
   /** How long past its due date, where the server says so. */
   days_overdue?: number | undefined;
 }
@@ -236,9 +238,9 @@ function listColumns<Summary extends DocumentSummary, Search extends DocumentSea
       key: 'status',
       title: cycle.statusLabel,
       width: settles ? 'settlement' : sentBack ? 'returnedStatus' : 'status',
-      render: ({ status, settlement_status: settlement, returned }) =>
+      render: ({ status, settlement_status: settlement, returned, provisional }) =>
         settlement === undefined ? (
-          <DocumentStatusLabel status={status} returned={returned} />
+          <DocumentStatusLabel status={status} returned={returned} provisional={provisional} />
         ) : (
           <SettlementStanding status={settlement} />
         ),

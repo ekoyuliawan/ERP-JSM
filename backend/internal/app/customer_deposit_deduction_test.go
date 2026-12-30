@@ -40,7 +40,7 @@ func submittedInvoiceDeducting(t *testing.T, in instance, depositID uuid.UUID) d
 	created, err := in.Sales.SalesInvoices().Create(context.Background(), in.By(), sales.SalesInvoiceDraft{
 		CustomerID: in.Customer.ID, InvoiceDate: date(time.March, 15), DueDate: date(time.April, 14),
 		Lines: []sales.SalesInvoiceLineInput{{
-			ItemID: in.Item.ID, Description: "Jasa", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(5000),
+			ItemID: in.Item.ID, Description: "Jasa", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(5000)),
 		}},
 		Deposits: []sales.CustomerDepositInput{{CustomerDepositID: depositID, Amount: decimal.NewFromInt(1000)}},
 	})

@@ -13044,7 +13044,7 @@ components:
         Kepala yang sama dengan Faktur Penjualan dan satu nilai (ADR 0023). Akunnya dari Pemetaan Akun
         Uang Muka Penjualan.
       type: object
-      required: [customer_id, invoice_date, due_date, description, amount]
+      required: [customer_id, invoice_date, due_date]
       properties:
         customer_id:
           type: string
@@ -13062,10 +13062,10 @@ components:
         notes:
           type: string
         description:
-          description: Keterangan
+          description: Keterangan; boleh kosong pada Draf, wajib untuk diajukan
           type: string
         amount:
-          description: Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
+          description: Nominal uang muka sebelum PPN; boleh kosong pada Draf, lebih dari 0 untuk diajukan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax_code_id:
@@ -13085,7 +13085,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [id, draft_code, status, customer, invoice_date, due_date, currency, exchange_rate, description, amount, dpp_amount, ppn_amount, total, version, trail]
+        [id, draft_code, status, customer, invoice_date, due_date, currency, exchange_rate, description, total, provisional, version, trail]
       properties:
         id:
           type: string
@@ -13117,17 +13117,24 @@ components:
         description:
           type: string
         amount:
-          description: Nominal uang muka sebelum PPN
+          description: Nominal uang muka sebelum PPN; tidak ada pada Draf yang belum mengisinya
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax_code:
           $ref: "#/components/schemas/TaxCodeRef"
         dpp_amount:
-          $ref: "#/components/schemas/Decimal4"
+          description: Tidak ada pada Draf yang belum lengkap
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         ppn_amount:
-          $ref: "#/components/schemas/Decimal4"
+          description: Tidak ada pada Draf yang belum lengkap
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        provisional:
+          description: Total sementara; Draf belum lengkap dan belum bisa diajukan
+          type: boolean
         total:
-          description: Nominal + PPN
+          description: Nominal + PPN; 0 pada Draf yang belum lengkap
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         estimated_pph23:
@@ -13170,8 +13177,11 @@ components:
           items:
             $ref: "#/components/schemas/InvoiceTaxCode"
     SalesInvoiceLineInput:
+      description: >-
+        Pada Draf setiap isian boleh kosong; baris yang belum berisi Barang/Jasa, Uraian, Kuantitas, dan
+        Harga satuan belum lengkap, tidak dihitung ke total, dan menahan Ajukan. Baris yang seluruhnya
+        kosong tidak disimpan. Isian yang salah tetap ditolak
       type: object
-      required: [item_id, description, quantity, unit_price]
       properties:
         item_id:
           type: string
@@ -13450,23 +13460,27 @@ components:
     SalesInvoiceLine:
       type: object
       additionalProperties: false
-      required: [line_no, item, description, quantity, unit, unit_price, amount, dpp_amount, ppn_amount, revenue_account, cancelled]
+      required: [line_no, description, unit, cancelled, incomplete]
       properties:
         line_no:
           type: integer
+        incomplete:
+          description: Baris Draf yang belum lengkap; jumlahnya tidak ada dan tidak dihitung ke total
+          type: boolean
         item:
           $ref: "#/components/schemas/ItemRef"
         description:
+          description: Kosong pada baris Draf yang belum diisi
           type: string
         quantity:
           $ref: "#/components/schemas/Decimal4"
         unit:
-          description: Disalin dari Barang/Jasa setiap kali Draf disimpan
+          description: Disalin dari Barang/Jasa setiap kali Draf disimpan; kosong tanpa Barang/Jasa
           type: string
         unit_price:
           $ref: "#/components/schemas/Decimal4"
         amount:
-          description: Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
+          description: Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang; tidak ada pada baris belum lengkap
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         tax_code:
@@ -13590,8 +13604,11 @@ components:
     SalesInvoiceSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total, awaiting_tax_invoice, returned]
+      required: [id, draft_code, status, customer, invoice_date, due_date, currency, total, awaiting_tax_invoice, returned, provisional]
       properties:
+        provisional:
+          description: Draf yang belum lengkap; total-nya sementara
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -13667,6 +13684,7 @@ components:
         - id
         - draft_code
         - status
+        - provisional
         - customer
         - invoice_date
         - due_date
@@ -13698,6 +13716,9 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/DocumentStatus"
+        provisional:
+          description: Draf belum lengkap (tanpa baris, atau ada baris belum lengkap); total-nya sementara
+          type: boolean
         customer:
           $ref: "#/components/schemas/CustomerRef"
         invoice_date:

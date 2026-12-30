@@ -228,6 +228,16 @@ const agingColumns = {
   amountLabel: 'Jumlah',
 };
 
+/** "3", "3 dan 5", "3, 5, dan 8". */
+function joinWithDan(words: readonly string[]): string {
+  const last = words.at(-1) ?? '';
+  if (words.length < 2) {
+    return last;
+  }
+  const first = words.slice(0, -1).join(', ');
+  return words.length === 2 ? `${first} dan ${last}` : `${first}, dan ${last}`;
+}
+
 export const messages = {
   appName,
   auth: {
@@ -537,6 +547,15 @@ export const messages = {
     incomplete: 'Belum lengkap',
     notSubmittable: 'Belum bisa diajukan',
     noLines: 'Belum ada baris',
+    /** A Draf saved before it is complete (ADR 0019). */
+    provisionalTotalLabel: 'Total sementara',
+    provisionalNetTotalLabel: 'Tagihan bersih sementara',
+    incompleteLabel: 'Belum lengkap',
+    draftStillSaves: 'Draf tetap bisa disimpan',
+    incompleteLines: (lines: readonly number[]) =>
+      lines.length > 3
+        ? `${String(lines.length)} baris belum lengkap`
+        : `Baris ${joinWithDan(lines.map(String))} belum lengkap`,
     errorsLabel: 'Yang perlu diperbaiki',
     errorPosition: (at: number, count: number) => `${String(at)} dari ${String(count)}`,
     previousError: 'Kesalahan sebelumnya',
@@ -2459,7 +2478,6 @@ export const messages = {
       'Uang muka belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan.',
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
-    itemRequired: 'Pilih Barang/Jasa',
     descriptionRequired: 'Deskripsi wajib diisi',
     quantityRequired: 'Kuantitas wajib diisi',
     quantityInvalid: 'Tulis kuantitas seperti 2,5',

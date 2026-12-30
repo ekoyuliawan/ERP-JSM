@@ -168,6 +168,7 @@ func TestADraftInvoiceIsRejectedPerFieldAndLineForWhatNoInvoiceMayHold(t *testin
 	unknownItem["item_id"] = nobody
 	unknownRefs := invoiceLine(w.jasa, "1", "1000", nil)
 	unknownRefs["tax_code_id"], unknownRefs["cost_center_id"] = nobody, nobody
+	// An empty Deskripsi is not wrong on a Draf, only incomplete (sales_invoice_incomplete_test.go).
 	blank := invoiceLine(w.jasa, "1", "1000", nil)
 	blank["description"] = "  "
 	body := w.invoiceBody("2026-03-10", "2026-03-09",
@@ -185,7 +186,7 @@ func TestADraftInvoiceIsRejectedPerFieldAndLineForWhatNoInvoiceMayHold(t *testin
 	want := []string{
 		"customer_id", "due_date",
 		"lines.0.item_id", "lines.1.quantity", "lines.1.unit_price",
-		"lines.2.cost_center_id", "lines.2.tax_code_id", "lines.3.description", "lines.4.unit_price",
+		"lines.2.cost_center_id", "lines.2.tax_code_id", "lines.4.unit_price",
 	}
 	if got := res.invalidFields(t); !slices.Equal(got, want) {
 		t.Errorf("invalid fields = %v\nwant %v; body %s", got, want, res.body)

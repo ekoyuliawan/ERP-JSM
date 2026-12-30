@@ -43,7 +43,8 @@ import type {
   Currency,
 } from '../lib/api/client';
 import { today } from '../lib/dates';
-import { fillValue, lineAt, linePath } from '../lib/documentForm';
+import { fillValue, isBlankLine, lineAt, linePath } from '../lib/documentForm';
+import { lineNumbers } from '../lib/lineChecks';
 import { type TaxRule, documentTotals, previewLine, taxRuleOf } from '../lib/lineTax';
 import { messages } from '../lib/messages';
 import {
@@ -70,11 +71,14 @@ import {
   salesInvoiceInput,
   salesInvoiceSchema,
   salesInvoiceValues,
+  isCompleteSalesLine,
+  isIncompleteSalesLine,
 } from '../lib/salesInvoiceForm';
 import { documentPermission, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoices;
-const { inLine } = messages.documentForm;
+const shared = messages.documentForm;
+const { inLine } = shared;
 const editRoute = getRouteApi('/shell/sales/invoices/$salesInvoiceId/edit');
 const newRoute = getRouteApi('/shell/sales/invoices/new');
 
@@ -92,7 +96,9 @@ interface Catalog {
 function catalogOf(options: SalesInvoiceFormOptions, invoice?: SalesInvoice): Catalog {
   const items = new Map<string, { name: string; unit: string; defaultTaxCodeId?: string }>(
     // A held Item no longer offered keeps the unit the invoice copied from it.
-    (invoice?.lines ?? []).map((line) => [line.item.id, { name: line.item.name, unit: line.unit }]),
+    (invoice?.lines ?? []).flatMap(({ item, unit }) =>
+      item === undefined ? [] : [[item.id, { name: item.name, unit }] as const],
+    ),
   );
   for (const item of options.items) {
     items.set(item.id, {
@@ -329,7 +335,9 @@ function AmountCell({ form, options, saved, currency, index }: LineCellProps) {
   const preview = previewOf(line, catalog, currency);
   return (
     <ReadValue aria-label={inLine(text.amountLabel, index + 1)}>
-      {preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
+      {isIncompleteSalesLine(line)
+        ? '–'
+        : preview !== null && <Amount shown={formatAmount(preview.amount, currency.minor_unit)} />}
     </ReadValue>
   );
 }
@@ -370,16 +378,27 @@ function usePreview(
     ppn: sumAmounts(shares.map(({ ppn }) => ppn)),
     pph23: sumAmounts(shares.map(({ pph23 }) => pph23)),
   };
-  const totals = documentTotals(lines.map((line) => previewOf(line, catalog, currency)));
+  // Only a complete line counts, as on the saved Draf.
+  const totals = documentTotals(
+    lines.map((line) => (isCompleteSalesLine(line) ? previewOf(line, catalog, currency) : null)),
+  );
+  const incompleteAt = lineNumbers(lines, isIncompleteSalesLine);
+  const nothingFilled = lines.every(isBlankLine);
   // What the deposits already carried was withheld when the Customer paid them.
   const estimate = subtractAmounts(totals.estimatedPph23, deducted.pph23);
   const collector = invoiceVatCollector(customerId, catalog.customers.get(customerId), saved);
   const hasPpn = isPositive(totals.totalPpn);
   const filled = filledVatCollected(collector, totals);
   const collected = hasPpn && (choice ?? filled);
-  const ppnCollected = collected ? subtractAmounts(totals.totalPpn, deducted.ppn) : '0';
+  // Never negative, as on the server: an incomplete invoice may bear less PPN than it deducts.
+  const notCarried = subtractAmounts(totals.totalPpn, deducted.ppn);
+  const ppnCollected = collected && compareAmounts(notCarried, '0') > 0 ? notCarried : '0';
   return {
     ...totals,
+    incompleteAt,
+    nothingFilled,
+    // A new form is not provisional before anything is typed; a saved Draf without lines is.
+    provisional: incompleteAt.length > 0 || (saved !== undefined && nothingFilled),
     estimatedPph23: compareAmounts(estimate, '0') > 0 ? estimate : '0',
     deposits: shares.length === 0 ? undefined : deducted,
     collector,
@@ -458,14 +477,18 @@ function InvoiceTotals({ form, options, saved, currency }: PartProps) {
  */
 function InvoiceTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, useCatalog(options, saved), currency, saved);
-  const total = { id: 'sales-invoice-total', label: text.totalLabel, amount: totals.total };
+  const total = {
+    id: 'sales-invoice-total',
+    label: totals.provisional ? shared.provisionalTotalLabel : text.totalLabel,
+    amount: totals.total,
+  };
   return totals.deposits === undefined && !totals.collected ? (
     <TotalFigure before={taxFigures(totals)} {...total} minorUnit={currency.minor_unit} />
   ) : (
     <TotalFigure
       before={[...taxFigures(totals), total]}
       id="sales-invoice-net-total"
-      label={text.netTotalLabel}
+      label={totals.provisional ? shared.provisionalNetTotalLabel : text.netTotalLabel}
       amount={totals.netTotal}
       minorUnit={currency.minor_unit}
     />
@@ -496,8 +519,16 @@ function useInvoiceStanding({ form, options, saved, currency }: PartProps) {
         ]),
     ...(withDeposit ? [text.collectedWithDeposit] : []),
   ];
+  const lacking =
+    totals.incompleteAt.length > 0
+      ? shared.incompleteLines(totals.incompleteAt)
+      : totals.nothingFilled
+        ? shared.noLines
+        : undefined;
   return {
+    ...(lacking === undefined ? {} : { lacking }),
     blocks:
+      lacking !== undefined ||
       !isPositive(totals.total) ||
       compareAmounts(totals.netTotal, '0') < 0 ||
       notCollector ||
@@ -530,6 +561,7 @@ const salesInvoiceForm: DocumentFormDeclaration<
   ],
   focusFirstEmpty: ['customer_id', 'invoice_date'],
   useStanding: useInvoiceStanding,
+  dropsBlankLines: true,
   Header: InvoiceHeader,
   framed: {
     columns: lineColumns,

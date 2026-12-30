@@ -158,6 +158,9 @@ async function postJournal(
   await confirmPosting(page, textCycle);
   await expect(statusOf(page, 'POSTED')).toBeVisible();
   await expect(page.getByRole('heading', { name: textCycle.journalEntryTitle })).toBeVisible();
+  // The end of the queue is said once the queue is read again, and takes the focus: a menu opened
+  // before that closes under the click.
+  await expect(page.getByRole('status').filter({ hasText: 'Antrean selesai' })).toBeFocused();
 }
 
 function rowOf(page: Page, label: string) {

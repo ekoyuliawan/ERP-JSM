@@ -228,6 +228,7 @@ describe('Menu baris', () => {
   it('menutup saat penyimpanan yang ditolak memindahkan fokus ke isian yang salah', async () => {
     const user = await openDraft(draftOf('satu', 'dua'));
     await user.clear(field(text.quantityLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
     const trigger = screen.getByRole('button', { name: shared.lineMenu(2) });
     await user.click(trigger);
     await lastOpened(shared.copyLine);
@@ -279,7 +280,9 @@ describe('Kesalahan di form dokumen', () => {
   async function refused() {
     const user = await openDraft(draftOf('satu', 'dua', 'tiga'));
     await user.clear(field(text.quantityLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
     await user.clear(field(text.unitPriceLabel, 3));
+    await user.type(field(text.unitPriceLabel, 3), 'x');
     await user.click(screen.getByRole('button', { name: shared.save }));
     await screen.findByRole('group', { name: shared.errorsLabel });
     return user;
@@ -301,13 +304,14 @@ describe('Kesalahan di form dokumen', () => {
 
     screen.getByLabelText(text.customerReferenceLabel).focus();
     await user.click(
-      steps().getByRole('button', { name: shared.errorOnLine(1, text.quantityRequired) }),
+      steps().getByRole('button', { name: shared.errorOnLine(1, text.quantityPositive) }),
     );
     expect(field(text.quantityLabel, 1)).toHaveFocus();
   });
 
   it('menuju kesalahan sesudahnya begitu yang ditunjuk sudah benar, tanpa melewatinya', async () => {
     const user = await refused();
+    await user.clear(field(text.quantityLabel, 1));
     await user.type(field(text.quantityLabel, 1), '1');
     await waitFor(() => {
       expect(steps().getByText(shared.errorPosition(1, 1))).toBeInTheDocument();
@@ -325,10 +329,10 @@ describe('Kesalahan di form dokumen', () => {
     await user.click(steps().getByRole('button', { name: shared.allErrors }));
     const items = await screen.findAllByRole('menuitem');
     expect(items.map((item) => item.textContent)).toEqual([
-      shared.errorOnLine(1, text.quantityRequired),
-      shared.errorOnLine(3, text.priceRequired),
+      shared.errorOnLine(1, text.quantityPositive),
+      shared.errorOnLine(3, text.priceInvalid),
     ]);
-    await user.click(await lastOpened(shared.errorOnLine(3, text.priceRequired)));
+    await user.click(await lastOpened(shared.errorOnLine(3, text.priceInvalid)));
 
     await waitFor(() => {
       expect(field(text.unitPriceLabel, 3)).toHaveFocus();
@@ -340,10 +344,12 @@ describe('Kesalahan di form dokumen', () => {
     const user = await refused();
     expect(screen.queryByText(keys.copyAboveHint)).not.toBeInTheDocument();
 
+    await user.clear(field(text.quantityLabel, 1));
     await user.type(field(text.quantityLabel, 1), '1');
     await waitFor(() => {
       expect(steps().getByText(shared.errorPosition(1, 1))).toBeInTheDocument();
     });
+    await user.clear(field(text.unitPriceLabel, 3));
     await user.type(field(text.unitPriceLabel, 3), '1');
 
     await waitFor(() => {
@@ -353,8 +359,47 @@ describe('Kesalahan di form dokumen', () => {
   });
 
   it('memberi kata singkat di sel yang kosong, dan pesan lengkapnya pada isiannya', async () => {
-    const user = await openNew();
-    await user.click(screen.getByRole('button', { name: shared.save }));
+    // Only Ajukan asks for them, so it is the server that says they are missing.
+    server.use(
+      http.put('/api/v1/sales-invoices/{salesInvoiceId}', ({ response }) =>
+        response(200).json(draftOf('satu')),
+      ),
+      http.post('/api/v1/sales-invoices/{salesInvoiceId}/submit', ({ response }) =>
+        response(422).json({
+          type: 'about:blank',
+          title: 'Unprocessable Entity',
+          status: 422,
+          code: 'VALIDATION_FAILED',
+          errors: [
+            // Takes the focus, so both cells are ones left.
+            { field: 'customer_id', code: 'VALIDATION_FAILED', message: 'Pelanggan nonaktif' },
+            { field: 'lines.0.item_id', code: 'VALIDATION_FAILED', message: 'Pilih Barang/Jasa' },
+            {
+              field: 'lines.0.quantity',
+              code: 'VALIDATION_FAILED',
+              message: text.quantityRequired,
+            },
+          ],
+        }),
+      ),
+    );
+    const user = await openDraft(
+      salesInvoice.draft({
+        provisional: true,
+        lines: [
+          {
+            line_no: 1,
+            description: 'satu',
+            unit: '',
+            unit_price: '1000',
+            incomplete: true,
+            cancelled: '0',
+          },
+        ],
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: shared.saveAndSubmit }));
 
     await waitFor(() => {
       expect(field(text.quantityLabel, 1)).toHaveAttribute('placeholder', shared.wrongEmpty);
@@ -362,7 +407,7 @@ describe('Kesalahan di form dokumen', () => {
     expect(field(text.quantityLabel, 1)).toHaveAccessibleDescription(text.quantityRequired);
     expect(screen.getByText(shared.wrongUnchosen)).toBeInTheDocument();
     // Only the message is said of it, not the word drawn in its place.
-    expect(list(text.itemLabel, 1)).toHaveAccessibleDescription(text.itemRequired);
+    expect(list(text.itemLabel, 1)).toHaveAccessibleDescription('Pilih Barang/Jasa');
   });
 });
 
@@ -383,6 +428,7 @@ describe('Satu tombol kuning di form dokumen', () => {
     expect(within(bar()).getByText(shared.readyToSubmit)).toBeInTheDocument();
 
     await user.clear(field(text.quantityLabel, 1));
+    await user.type(field(text.quantityLabel, 1), '0');
     await waitFor(() => {
       expect(yellow()).toEqual([]);
     });

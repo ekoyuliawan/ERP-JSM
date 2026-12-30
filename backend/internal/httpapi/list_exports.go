@@ -351,6 +351,9 @@ func (n listNarrowing) lines() (period string, filters []string) {
 
 // statusCell is what the list's Status column shows: the Pelunasan of a posted document that is
 // owed, else the Document Status.
+// incompleteLabel is the status of a Draf saved before it is complete (GLOSSARY, Incomplete Draft).
+const incompleteLabel = "Belum lengkap"
+
 func statusCell(status finance.DocumentStatus, settlement *finance.SettlementStanding) string {
 	if settlement != nil {
 		return settlementLabels[settlement.Status]
