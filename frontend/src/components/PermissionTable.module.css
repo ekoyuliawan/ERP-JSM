@@ -2,9 +2,35 @@
 .modules {
   display: block;
   width: 100%;
-  padding: var(--ant-padding-xs) var(--ant-padding);
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
   text-align: start;
   color: var(--ant-color-text-secondary);
+}
+
+/* The head is as wide as the names, not centred over them. */
+.tabs.tabs :global(.ant-tabs-extra-content) {
+  align-self: stretch;
+}
+
+/* Each name starts where the head of the list does, 24px under the name before it, and the one
+   chosen is marked by its ground (4B). The classes are said twice to outweigh AntD's. */
+.tabs.tabs :global(.ant-tabs-nav .ant-tabs-tab) {
+  /* Off the line that parts the modules from their pages. */
+  margin: 0 var(--ant-margin-xs) 0 0;
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  border-radius: var(--ant-border-radius);
+}
+
+.tabs.tabs :global(.ant-tabs-nav .ant-tabs-tab + .ant-tabs-tab) {
+  margin-top: var(--ant-margin-xs);
+}
+
+.tabs.tabs :global(.ant-tabs-nav .ant-tabs-tab-active) {
+  background: var(--ant-control-item-bg-active);
+}
+
+.tabs.tabs :global(.ant-tabs-nav .ant-tabs-ink-bar) {
+  display: none;
 }
 
 /* The count stands at the end of its module's line. */

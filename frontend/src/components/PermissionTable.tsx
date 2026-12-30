@@ -60,6 +60,7 @@ export function PermissionModules({ value, onChange }: PermissionProps) {
   return (
     <>
       <Tabs
+        className={styles.tabs ?? ''}
         tabPlacement="start"
         tabBarExtraContent={{
           left: <span className={styles.modules}>{text.modulesLabel}</span>,

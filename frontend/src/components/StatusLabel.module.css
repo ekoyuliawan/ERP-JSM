@@ -33,6 +33,10 @@
   color: var(--ant-color-status-voided);
 }
 
+.error {
+  color: var(--ant-color-error);
+}
+
 .info {
   color: var(--ant-color-info);
 }

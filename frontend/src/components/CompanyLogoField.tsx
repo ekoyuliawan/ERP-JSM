@@ -1,6 +1,6 @@
 import { TrashIcon } from '@phosphor-icons/react/dist/csr/Trash';
 import { UploadSimpleIcon } from '@phosphor-icons/react/dist/csr/UploadSimple';
-import { Alert, Button, Flex, Form, theme, Typography, Upload } from 'antd';
+import { Alert, Button, Flex, theme, Typography, Upload } from 'antd';
 import { useState } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
@@ -59,8 +59,7 @@ export function CompanyLogoField({ version, editable }: CompanyLogoFieldProps) {
   }
 
   return (
-    // A Form of its own only for its label: nothing here is submitted with the settings.
-    <Form layout="vertical" component="div">
+    <>
       {done !== undefined && <SuccessMessage message={done} />}
       {failure !== null && (
         <FailureMessage failure={failure} mayFocus={mayFocus}>
@@ -72,7 +71,7 @@ export function CompanyLogoField({ version, editable }: CompanyLogoFieldProps) {
           />
         </FailureMessage>
       )}
-      <Form.Item label={text.logoLabel} extra={editable ? text.logoHelp : undefined}>
+      <Flex vertical gap={token.marginXS}>
         <Flex vertical align="start" gap={token.marginSM}>
           {version === undefined ? (
             <Typography.Text type="secondary">{text.logoEmpty}</Typography.Text>
@@ -123,8 +122,9 @@ export function CompanyLogoField({ version, editable }: CompanyLogoFieldProps) {
             </Flex>
           )}
         </Flex>
-      </Form.Item>
-    </Form>
+        {editable && <Typography.Text type="secondary">{text.logoHelp}</Typography.Text>}
+      </Flex>
+    </>
   );
 }
 
