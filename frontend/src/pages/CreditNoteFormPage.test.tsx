@@ -751,6 +751,71 @@ describe('Form Nota Kredit', () => {
     expect(figure(text.creditMadeLabel)).toBe('13.320.000,00');
   });
 
+  it.each([
+    {
+      case: 'Total Nota Kredit',
+      collected: false,
+      withheld: '1000000',
+      typed: '100000',
+      said: text.pph23OverNote('762.000,00', '111.000,00', false),
+    },
+    {
+      case: 'Nilai ke piutang bila PPN dipungut Pelanggan, walau Total-nya lebih besar',
+      collected: true,
+      withheld: '1290000',
+      typed: '1000000',
+      said: text.pph23OverNote('1.070.000,00', '1.000.000,00', true),
+    },
+  ])(
+    'menyebut di bilah bahwa Koreksi PPh 23 lebih besar dari $case, sebelum diajukan',
+    async ({ collected, withheld, typed, said }) => {
+      const options = optionsOf('0', recorded, withheld);
+      server.use(
+        signedInAs(admin),
+        http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+          response(200).json({
+            ...options,
+            invoices: options.invoices.map((invoice) => ({
+              ...invoice,
+              ppn_collected_by_customer: collected,
+            })),
+          }),
+        ),
+        http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+          response(200).json({ items: [serviceWithPph23] }),
+        ),
+      );
+      const user = await openNew();
+      await startNote(user);
+      await checkAll(user);
+      await waitFor(() => {
+        expect(amountOf(1)).toHaveValue('12.000.000,00');
+      });
+      // All of the service cancelled corrects less than the value of the note.
+      expect(await screen.findByText(shared.readyToSubmit)).toBeInTheDocument();
+
+      await user.clear(amountOf(1));
+      await user.type(amountOf(1), typed);
+
+      expect(await screen.findByText(said)).toBeInTheDocument();
+      expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+      // Such a note splits into nothing, so no split of it is shown: it would be below zero.
+      expect(screen.queryByLabelText(text.reductionLabel)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(text.creditMadeLabel)).not.toBeInTheDocument();
+
+      // A line without its value is told that, not of a correction worked from nothing: nor is one of 0.
+      await user.type(amountOf(1), '{Control>}a{/Control}0');
+      await waitFor(() => {
+        expect(screen.queryByText(/lebih besar dari/)).not.toBeInTheDocument();
+      });
+      await user.clear(amountOf(1));
+      expect(
+        await screen.findByText(shared.incompleteLines([1]), { exact: false }),
+      ).toBeInTheDocument();
+      expect(screen.queryByText(/lebih besar dari/)).not.toBeInTheDocument();
+    },
+  );
+
   it('menampilkan total nol sebelum faktur dipilih dan atas faktur yang dijawab tanpa baris', async () => {
     server.use(
       signedInAs(admin),
