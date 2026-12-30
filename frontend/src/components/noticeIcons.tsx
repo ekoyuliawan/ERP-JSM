@@ -31,7 +31,7 @@ export const questionIcon = decorative(WarningCircleIcon);
 
 /**
  * The spinner of a busy button, set once for the whole application. Unlike the icons above it
- * speaks: its name joins the button's, so "memproses Ya, posting" says the button is busy, where
+ * speaks: its name joins the button's, so "memproses Posting" says the button is busy, where
  * AntD's own says "loading". `anticon-spin` is what AntD turns an icon by.
  */
 export const busyIcon = (

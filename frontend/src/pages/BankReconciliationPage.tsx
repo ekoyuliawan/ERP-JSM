@@ -222,7 +222,10 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       }
       actions={actions}
     >
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(heading)}
+      />
       <ListNotices>
         {reloadFailure !== undefined && (
           <LoadFailed {...reloadFailure} style={{ marginBlock: token.marginXS }} />

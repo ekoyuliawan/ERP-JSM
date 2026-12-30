@@ -106,7 +106,10 @@ function AccountMappingsContent() {
 
   return (
     <Page fill title={text.title}>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(text.title)}
+      />
       <ListNotices>
         {mutation.isSuccess && <SuccessMessage message={text.saved} />}
         {failure instanceof VersionConflictError && mutation.variables !== undefined ? (

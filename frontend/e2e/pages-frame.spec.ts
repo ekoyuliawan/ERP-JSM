@@ -97,6 +97,23 @@ test.describe('halaman login', () => {
       .not.toBe('none');
   });
 
+  // Faded to 0,65 the yellow button's words read at about 4:1.
+  test('tulisan tombol yang sedang sibuk tetap terbaca, paling sedikit 4,5:1', async ({ page }) => {
+    await open(page, '/login');
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    await expect(page.locator('form').getByRole('img', { name: messages.busy })).toBeVisible();
+
+    await expect(page.locator('form button[type="submit"]')).toHaveCSS('opacity', '1');
+    const contrast = await new AxeBuilder({ page })
+      .include('form button[type="submit"]')
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(contrast.violations).toEqual([]);
+  });
+
   test('tidak beranimasi saat perangkat meminta kurangi gerak', async ({ page }) => {
     await open(page, '/login');
     // A login that never answers keeps the button's spinner on screen.

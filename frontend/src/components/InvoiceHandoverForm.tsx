@@ -90,7 +90,10 @@ export function InvoiceHandoverForm({
 
   return (
     <>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(text.newTitle)}
+      />
       <div className={formStyles.messages}>
         <SaveErrors
           error={save.error}

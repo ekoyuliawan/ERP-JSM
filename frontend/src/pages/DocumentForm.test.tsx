@@ -1388,6 +1388,75 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     expect(window.location.pathname).toBe('/sales/customers');
   });
 
+  const askedButtons = async () =>
+    within(await unsavedQuestion())
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
+  it('menyebut Draf baru dan menawarkan Simpan draf, lalu meneruskan perpindahannya', async () => {
+    let sent = 0;
+    server.use(
+      http.post('/api/v1/manual-journals', () => {
+        sent += 1;
+        return HttpResponse.json(manualJournal.draft(), { status: 201 });
+      }),
+      http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = await openChanged();
+
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    expect(await unsavedQuestion()).toHaveTextContent(
+      messages.unsavedChanges.saveNewTitle(messages.nav.manualJournals),
+    );
+    expect(await askedButtons()).toEqual([
+      messages.unsavedChanges.discard,
+      messages.unsavedChanges.stay,
+      text.save,
+    ]);
+    await answer(user, 'save');
+
+    expect(
+      await screen.findByRole('heading', { name: messages.customers.title }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sales/customers');
+    expect(sent).toBe(1);
+  });
+
+  it('menyebut kode Draf yang diubah', async () => {
+    const draft = manualJournal.draft();
+    server.use(
+      ...serve,
+      http.get('/api/v1/manual-journals/:id', () => HttpResponse.json(draft)),
+    );
+    const user = userEvent.setup();
+    renderApp(`${list}/${draft.id}/edit`);
+    await screen.findByRole('button', { name: text.save });
+    await user.type(reference(), '8');
+
+    await visit(user, messages.nav.finance, messages.nav.manualJournals);
+
+    expect(await unsavedQuestion()).toHaveTextContent(
+      messages.unsavedChanges.saveTitle(draft.draft_code),
+    );
+  });
+
+  it('tetap di form dengan pesannya bila Simpan draf dari pertanyaan itu ditolak', async () => {
+    server.use(http.post('/api/v1/manual-journals', () => new HttpResponse(null, { status: 500 })));
+    const user = await openChanged();
+
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    await answer(user, 'save');
+
+    expect(await screen.findByText(messages.manualJournals.saveFailed)).toBeInTheDocument();
+    expectNoQuestion();
+    expect(window.location.pathname).toBe(`${list}/new`);
+    expect(reference()).toHaveValue('REF-1');
+
+    // The leaving it held is let go: the next one is asked about again.
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    expect(await unsavedQuestion()).toBeInTheDocument();
+  });
+
   it('bertanya pada tombol kembali peramban', async () => {
     const user = await openChanged();
 

@@ -274,7 +274,7 @@ describe('Tambah User', () => {
       expect(within(dialog).getByRole('button', { name: text.cancel })).toBeDisabled();
     });
     await user.keyboard('{Escape}');
-    expect(screen.queryByText(messages.unsavedChanges.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.unsavedChanges.body)).not.toBeInTheDocument();
     gate.resolve();
 
     expect(await passwordDialog()).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('Tambah User', () => {
     gate.resolve();
 
     expect(await passwordDialog()).toBeInTheDocument();
-    expect(screen.queryByText(messages.unsavedChanges.title)).not.toBeInTheDocument();
+    expect(screen.queryByText(messages.unsavedChanges.body)).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/settings/users');
   });
 

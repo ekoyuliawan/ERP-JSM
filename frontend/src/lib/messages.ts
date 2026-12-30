@@ -369,7 +369,10 @@ export const messages = {
   sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',
   unsavedChanges: {
-    title: 'Perubahan belum disimpan',
+    /** Names the page or dialog the input is on. */
+    discardTitle: (on: string) => `Buang perubahan di “${on}”?`,
+    saveTitle: (code: string) => `Simpan perubahan ${code}?`,
+    saveNewTitle: (label: string) => `Simpan ${label} baru?`,
     body: 'Isian yang sudah diketik akan hilang.',
     stay: 'Lanjut mengisi',
     discard: 'Buang perubahan',
@@ -418,7 +421,7 @@ export const messages = {
     postConfirm: (code: string) => `Posting ${label} ${code}?`,
     postHelp:
       'Dokumen mendapat nomor resmi dan Entri Jurnal. Sesudahnya tidak bisa diubah atau dikembalikan ke Draf, hanya bisa dibatalkan lewat Void.',
-    confirmPost: 'Ya, posting',
+    confirmPost: `Posting ${label}`,
     /** The date the Posting confirmation reads back. */
     recapDateLabel: 'Tanggal',
     void: 'Void',
@@ -427,7 +430,7 @@ export const messages = {
     cancel: 'Batal',
     deleteConfirm: (code: string) => `Hapus ${label} ${code}?`,
     deleteHelp: 'Draf dan seluruh barisnya dihapus permanen.',
-    confirmDelete: 'Ya, hapus',
+    confirmDelete: 'Hapus Draf',
     deleted: (code: string) => `${label} ${code} sudah dihapus.`,
     draftSaved: `Draf ${label} tersimpan.`,
     submitted: `${label} sudah diajukan.`,
@@ -1015,9 +1018,9 @@ export const messages = {
     logoUpload: 'Unggah logo',
     logoReplace: 'Ganti logo',
     logoRemove: 'Hapus logo',
-    logoRemoveQuestion: 'Hapus logo?',
+    logoRemoveQuestion: 'Hapus logo Perusahaan?',
     logoRemoveHelp: 'Cetakan dokumen tidak lagi memuat logo.',
-    logoRemoveConfirm: 'Ya, hapus',
+    logoRemoveConfirm: 'Hapus logo',
     logoRemoveCancel: 'Batal',
     logoSaved: 'Logo tersimpan.',
     logoRemoved: 'Logo dihapus.',
@@ -1653,8 +1656,8 @@ export const messages = {
     closeConfirm: (period: string) => `Tutup Periode Fiskal ${period}?`,
     closeConfirmHelp: 'Periode Fiskal yang ditutup menolak semua posting dan void.',
     reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
-    confirmClose: 'Ya, tutup',
-    confirmReopen: 'Ya, buka kembali',
+    confirmClose: 'Tutup periode',
+    confirmReopen: 'Buka kembali periode',
     closedDone: (period: string) => `Periode Fiskal ${period} ditutup.`,
     reopenedDone: (period: string) => `Periode Fiskal ${period} dibuka kembali.`,
     closedBy: (at: string, name: string) => `Ditutup ${at} oleh ${name}`,
@@ -2080,7 +2083,7 @@ export const messages = {
     cancelTitle: (number: string) => `Batalkan Tanda Terima ${number}`,
     cancelHelp: 'Nomornya tidak dipakai lagi, sedangkan dokumennya dapat masuk Tanda Terima baru.',
     cancelReasonLabel: 'Alasan',
-    confirmCancel: 'Ya, batalkan',
+    confirmCancel: 'Batalkan Tanda Terima',
     dialogClose: 'Tutup',
     moreActions: 'Aksi lain',
     none: 'Belum ada Tanda Terima.',
@@ -2886,6 +2889,8 @@ export const messages = {
     oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
     mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
     selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,
+    cancelRecordTitle: (count: number) =>
+      `Batalkan pencatatan ${String(count)} Bukti Potong Vendor?`,
     cancelConfirm: (count: number) =>
       `Menghapus nomor dan tanggal Bukti Potong dari ${String(count)} tagihan; keadaannya kembali Belum dibuat.`,
     recordIntro: (count: number) =>
@@ -2932,6 +2937,7 @@ export const messages = {
     mixedState: 'Pilih Bukti Potong yang keadaannya sama: semua sudah Diterima atau semua belum.',
     selectRow: (payment: string, invoice: string, customer: string) =>
       `Pilih Bukti Potong ${payment}, ${invoice}, ${customer}`,
+    cancelReceiptTitle: (count: number) => `Batalkan penerimaan ${String(count)} Bukti Potong?`,
     cancelConfirm: (count: number) =>
       `Mengembalikan ${String(count)} Bukti Potong ke Belum diterima; nomor dan tanggalnya dihapus.`,
     receiveTitle: 'Terima Bukti Potong',

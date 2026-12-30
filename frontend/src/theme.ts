@@ -280,6 +280,8 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
       colorTextQuaternary: muted,
       colorTextPlaceholder: muted,
       colorTextDisabled: muted,
+      // A busy button keeps its full colour: faded, the words on the yellow one read at 4:1.
+      opacityLoading: 1,
       colorIcon: muted,
       colorIconHover: purpleDeep,
       colorFillTertiary: canvas,

@@ -103,7 +103,12 @@ export function RoleForm({ role, copied, onReload, reloading = false, children }
 
   return (
     <>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(
+          role === undefined ? text.newTitle : text.editTitle(role.name),
+        )}
+      />
       {save.error instanceof VersionConflictError ? (
         <ReloadableConflict
           failure={save.error}

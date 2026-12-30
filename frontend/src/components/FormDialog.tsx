@@ -3,6 +3,7 @@ import { type ReactNode, useCallback } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { messages } from '../lib/messages';
 import { wideDialogWidth } from '../theme';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
@@ -60,7 +61,7 @@ export function FormDialog({
   return (
     <>
       {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog changes={unsaved} title={messages.unsavedChanges.discardTitle(title)} />
       <Modal
         open
         title={title}
