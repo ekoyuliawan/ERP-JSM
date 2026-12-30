@@ -116,6 +116,13 @@
   text-decoration: underline;
 }
 
+/* In a window as narrow as a phone, or zoomed as far, the sum is set smaller rather than cut. */
+@media (max-width: 420px) {
+  .figure {
+    font-size: var(--ant-font-size-heading-3);
+  }
+}
+
 .account {
   display: flex;
   flex-direction: column;

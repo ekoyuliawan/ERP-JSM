@@ -19,7 +19,7 @@ import {
 } from './browser.ts';
 import { visits } from './visits.ts';
 import { huge, me, unbroken } from './fixtures.ts';
-import { cashAccounts } from './fixtures/responses.ts';
+import { cashAccounts, holding } from './fixtures/responses.ts';
 import * as ownPages from './fixtures/ownPages.ts';
 import * as masterData from './fixtures/masters.ts';
 import * as roleData from './fixtures/roles.ts';
@@ -602,6 +602,21 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     });
 
     expect((await insetOf(page.getByText(messages.home.noOverdueInvoices))).under).toBeLessThan(20);
+  });
+
+  // As at a zoom of 400%: the widest figure and the narrowest column (break-ui).
+  test('pada 320px angka kas utuh dan nama Pelanggan tidak ditulis ke bawah', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await openAt(page, '/', page.getByRole('table').first(), {
+      ...visitOf('/')?.instead,
+      '/api/v1/cash-accounts': cashAccounts([holding('1', 'Giro', '999999999999.9999')]),
+    });
+
+    const figure = page.getByRole('region', { name: messages.home.cash }).locator('p a');
+    await onScreen(figure);
+    const head = page.getByRole('columnheader', { name: messages.salesInvoices.customerLabel });
+    expect((await head.boundingBox())?.height).toBeLessThan(48);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   test('nama modul Role sejajar kepalanya, berjarak 24px', async ({ page }) => {
