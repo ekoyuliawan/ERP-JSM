@@ -1,20 +1,47 @@
 .frame {
-  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
   min-height: 100vh;
-  padding: var(--ant-padding-lg);
   background: var(--ant-color-bg-layout);
 }
 
-.column {
+.mark,
+.side {
+  display: flex;
+  justify-content: center;
+  padding: var(--ant-padding-lg);
+}
+
+.mark {
+  background: var(--ant-color-primary);
+  color: var(--ant-color-text-light-solid);
+}
+
+.side {
+  align-items: flex-start;
+}
+
+@media (min-width: 1024px) {
+  .frame {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto;
+  }
+
+  .mark,
+  .side {
+    align-items: center;
+  }
+}
+
+.sheet {
   width: var(--ant-sign-in-width);
   max-width: 100%;
 }
 
-.brand {
-  margin: 0 0 var(--ant-margin-lg);
-  font-size: var(--ant-font-size-heading-4);
-  font-weight: var(--ant-font-weight-strong);
-  text-align: center;
+/* A message keeps 12px from the label or the button under it. */
+.sheet :global(.ant-form-item-with-help .ant-form-item-additional) {
+  padding-bottom: var(--ant-padding-sm);
 }
 
 .title {

@@ -132,6 +132,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/sign-in-brand': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Tanda perusahaan untuk halaman Masuk
+     * @description Tanpa Session. Hanya nama perusahaan dan penanda logo; data perusahaan lain tidak boleh ditambahkan di sini, karena siapa pun yang dapat membuka aplikasi membacanya.
+     */
+    get: operations['getSignInBrand'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/api/v1/sign-in-brand/logo': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Logo perusahaan untuk halaman Masuk
+     * @description Tanpa Session. Alamat gambarnya memuat `logo_version` dari `SignInBrand` (`?v=`), sehingga logo baru tidak tertahan cache.
+     */
+    get: operations['getSignInBrandLogo'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/accounts': {
     parameters: {
       query?: never;
@@ -8172,6 +8212,11 @@ export interface components {
       phone?: string;
       email?: string;
     };
+    SignInBrand: {
+      legal_name: string;
+      /** @description Penanda logo saat ini untuk alamat `GET /api/v1/sign-in-brand/logo?v=`; tidak ada bila belum ada logo */
+      logo_version?: string;
+    };
     /** @enum {string} */
     HealthStatus: 'ok' | 'unavailable';
     Health: {
@@ -9175,6 +9220,49 @@ export interface operations {
       };
       401: components['responses']['Unauthenticated'];
       403: components['responses']['PermissionDenied'];
+    };
+  };
+  getSignInBrand: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Nama perusahaan, dan penanda logo bila ada */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['SignInBrand'];
+        };
+      };
+    };
+  };
+  getSignInBrandLogo: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Berkas logo seperti yang diunggah, dengan jenis yang dibaca dari isinya */
+      200: {
+        headers: {
+          'X-Content-Type-Options': string;
+          [name: string]: unknown;
+        };
+        content: {
+          'image/png': string;
+          'image/jpeg': string;
+        };
+      };
+      404: components['responses']['NotFound'];
     };
   };
   listAccounts: {

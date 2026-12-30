@@ -1070,7 +1070,12 @@ export const visits: Visit[] = [
   ...masterVisits(),
   ...masterPageVisits(),
   ...ownPageVisits(),
-  { route: '/login', path: '/login' },
+  {
+    route: '/login',
+    path: '/login',
+    worst: { '/api/v1/sign-in-brand': { legal_name: unbroken } },
+    checkedWorst: true,
+  },
   {
     route: '/',
     path: '/',

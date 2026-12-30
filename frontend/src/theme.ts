@@ -187,6 +187,11 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     stripHeight: short ? 36 : 44,
     gridRowHeight: gridRowHeight(short),
     footHeight: short ? 52 : 60,
+    // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
+    // kept for its mark, so nothing moves when the answer arrives: the tile, a name of three lines,
+    // and the application's.
+    signInLogoHeight: short ? 64 : 96,
+    signInBrandHeight: short ? 192 : 224,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1440 ? 304 : from1680 ? 400 : 336,
     listTextWidth: below1240 ? 240 : 320,
@@ -216,6 +221,9 @@ const primary = {
 const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
+
+/** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
+export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;

@@ -1,7 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import type { SignInBrand } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { admin, healthy, signedIn, accountButton } from '../test/auth';
 import { renderApp } from '../test/renderApp';
@@ -14,6 +16,10 @@ async function submitLogin(email: string, pass: string) {
   await user.type(await screen.findByLabelText(messages.auth.emailLabel), email);
   await user.type(screen.getByLabelText(messages.auth.passwordLabel), pass);
   await user.click(screen.getByRole('button', { name: messages.auth.submit }));
+}
+
+function brand(answer: SignInBrand) {
+  return http.get('/api/v1/sign-in-brand', ({ response }) => response(200).json(answer));
 }
 
 describe('halaman login', () => {
@@ -94,6 +100,65 @@ describe('halaman login', () => {
     renderApp('/login');
 
     expect(await screen.findByText(messages.auth.forgotPassword)).toBeInTheDocument();
+  });
+
+  it('memuat logo, nama perusahaan, lalu nama aplikasi, tanpa Session', async () => {
+    server.use(brand({ legal_name: 'PT Contoh Karangan', logo_version: 'v1' }));
+    const { container } = renderApp('/login');
+
+    const name = await screen.findByText('PT Contoh Karangan');
+    const logo = container.querySelector('img');
+    expect(logo).toHaveAttribute('src', '/api/v1/sign-in-brand/logo?v=v1');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo?.compareDocumentPosition(name)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(name.compareDocumentPosition(screen.getByText(messages.appName))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it.each([
+    ['belum diunggah', { legal_name: 'PT Contoh Karangan' }, false],
+    ['gagal dimuat', { legal_name: 'PT Contoh Karangan', logo_version: 'rusak' }, true],
+  ])('menampilkan nama perusahaan saja bila logonya %s', async (_, answer, broken) => {
+    server.use(brand(answer));
+    const { container } = renderApp('/login');
+
+    expect(await screen.findByText(answer.legal_name)).toBeInTheDocument();
+    if (broken) {
+      // jsdom loads no picture: the failure is told to it.
+      fireEvent.error(container.querySelector('img') ?? document.body);
+    }
+
+    expect(container.querySelector('img')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      'gagal',
+      http.get('/api/v1/sign-in-brand', ({ response }) =>
+        response.untyped(new HttpResponse(null, { status: 500 })),
+      ),
+    ],
+    [
+      'belum menjawab',
+      http.get('/api/v1/sign-in-brand', () => new Promise<never>(() => undefined)),
+    ],
+  ])('tetap bisa dipakai masuk bila tanda perusahaan %s', async (_, handler) => {
+    server.use(
+      handler,
+      http.post('/api/v1/auth/login', ({ response }) => response(200).json(admin)),
+      signedIn,
+      healthy,
+    );
+    const { router } = renderApp('/login');
+
+    expect(await screen.findByLabelText(messages.auth.emailLabel)).toHaveFocus();
+    expect(screen.getByText(messages.appName)).toBeInTheDocument();
+    await submitLogin(admin.email, password);
+
+    await waitFor(() => {
+      expect(router.state.location.href).toBe('/');
+    });
   });
 
   it('memvalidasi email sebelum mengirim', async () => {

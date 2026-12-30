@@ -1,0 +1,47 @@
+/* Bottom aligned, so the application's name stays where it is when the company's arrives. */
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  width: var(--ant-sign-in-width);
+  max-width: 100%;
+  min-height: var(--ant-sign-in-brand-height);
+  text-align: center;
+}
+
+.tile {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--ant-sign-in-logo-height);
+  max-width: 100%;
+  height: var(--ant-sign-in-logo-height);
+  margin-bottom: var(--ant-margin);
+  padding: var(--ant-padding-sm);
+  background: var(--ant-color-bg-container);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+/* A very wide or very tall logo is scaled down whole inside the tile. */
+.logo {
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A long unbroken name wraps instead of leaving its half. */
+.company {
+  max-width: 100%;
+  margin: 0 0 var(--ant-margin-xs);
+  overflow-wrap: anywhere;
+  font-size: var(--ant-font-size-heading-4);
+  font-weight: var(--ant-font-weight-strong);
+  line-height: var(--ant-line-height-heading-4);
+}
+
+.application {
+  margin: 0;
+  font-size: var(--ant-font-size);
+}

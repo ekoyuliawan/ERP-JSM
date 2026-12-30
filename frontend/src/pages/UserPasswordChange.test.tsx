@@ -76,6 +76,17 @@ describe('Wajib ganti Password sementara', () => {
     });
   });
 
+  it('memakai lembar halaman Masuk, dengan tanda perusahaan', async () => {
+    await openPending(
+      '/',
+      http.get('/api/v1/sign-in-brand', ({ response }) =>
+        response(200).json({ legal_name: 'PT Contoh Karangan' }),
+      ),
+    );
+
+    expect(await screen.findByText('PT Contoh Karangan')).toBeInTheDocument();
+  });
+
   it('juga mengganti halaman cetak', async () => {
     await openPending('/print/finance/trial-balance');
 

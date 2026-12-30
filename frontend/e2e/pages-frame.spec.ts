@@ -132,6 +132,112 @@ test.describe('halaman login', () => {
     expect(await moving(page)).toEqual([]);
   });
 
+  // Made-up logos: the client's own never enters this repository.
+  const drawn = (width: number, height: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${String(width)}" height="${String(height)}">` +
+    `<rect width="100%" height="100%" fill="#1c5dbe"/></svg>`;
+
+  /** Opens the page with the brand's answer held until the returned function is called. */
+  async function openBeforeBrand(page: Page, name: string, logo?: string) {
+    await still(page);
+    await answer(page, {});
+    let release = () => undefined as void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const brand = { legal_name: name, ...(logo === undefined ? {} : { logo_version: '1' }) };
+    await page.route('**/api/v1/sign-in-brand', async (route) => {
+      await held;
+      await route.fulfill({ json: brand });
+    });
+    await page.route('**/api/v1/sign-in-brand/logo*', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: logo ?? '' }),
+    );
+    await page.goto('/login');
+    await expect(submit(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    return release;
+  }
+
+  // Two columns of a short laptop and of a narrow window, and one column.
+  const signInWindows = [
+    { width: 1366, height: 650 },
+    { width: 1024, height: 800 },
+    { width: 800, height: 600 },
+  ];
+  for (const [kind, logo] of [
+    ['logo lebar', drawn(1200, 120)],
+    ['logo tinggi', drawn(120, 1200)],
+    ['tanpa logo', undefined],
+  ] as const) {
+    test(`tanda perusahaan ${kind} dan nama 100 huruf utuh, tanpa menggeser form`, async ({
+      page,
+    }) => {
+      for (const size of signInWindows) {
+        await page.setViewportSize(size);
+        await page.unrouteAll();
+        const release = await openBeforeBrand(page, unbroken, logo);
+        const before = await submit(page).boundingBox();
+
+        release();
+        await expect(page.getByText(unbroken)).toBeVisible();
+        const picture = page.locator('main img');
+        await expect(picture).toHaveCount(logo === undefined ? 0 : 1);
+        if (logo !== undefined) {
+          await expect(picture).toBeVisible();
+          const [tile, image] = await picture.evaluate((img) =>
+            [img.parentElement ?? img, img].map((box) => box.getBoundingClientRect().toJSON()),
+          );
+          expect(image.left).toBeGreaterThanOrEqual(tile.left);
+          expect(image.right).toBeLessThanOrEqual(tile.right);
+          expect(image.height).toBeLessThanOrEqual(tile.height);
+        }
+
+        expect(await submit(page).boundingBox()).toEqual(before);
+        expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+        expect(await clippedText(page)).toEqual([]);
+      }
+    });
+  }
+
+  // No room is kept for a name of five lines: a phone only has to show it whole.
+  test('pada 320px nama 100 huruf turun baris, tidak meluapkan halaman', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const release = await openBeforeBrand(page, unbroken);
+    release();
+    await expect(page.getByText(unbroken)).toBeVisible();
+
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    expect(await clippedText(page)).toEqual([]);
+  });
+
+  test('lembarnya berjarak 32px, dan pesan salah tidak menempel ke yang sesudahnya', async ({
+    page,
+  }) => {
+    await openLogin(page);
+    await expect(page.locator('.ant-card-body')).toHaveCSS('padding', '32px');
+    await submit(page).click();
+    await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
+
+    const boxes = await page.locator('form').evaluate((form) => {
+      const at = (selector: string) =>
+        [...form.querySelectorAll(selector)].map((box) => box.getBoundingClientRect());
+      const [email, password] = at('.ant-input-affix-wrapper, input#login-email');
+      const [emailError, passwordError] = at('.ant-form-item-explain');
+      const [, passwordLabel] = at('label');
+      const [button] = at('button[type="submit"]');
+      const gap = (above?: DOMRect, below?: DOMRect) => (below?.top ?? 0) - (above?.bottom ?? 0);
+      return {
+        underIsian: [gap(email, emailError), gap(password, passwordError)],
+        overNext: [gap(emailError, passwordLabel), gap(passwordError, button)],
+      };
+    });
+    expect(boxes.underIsian).toEqual([4, 4]);
+    for (const room of boxes.overNext) {
+      expect(room).toBeGreaterThanOrEqual(12);
+    }
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await page.setViewportSize({ width: 1200, height: 800 });
     await openLogin(page);
