@@ -5693,7 +5693,7 @@ type SettlementCreditNote struct {
 	DocumentDate openapi_types.Date `json:"document_date"`
 	Number       string             `json:"number"`
 
-	// Reduction Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan
+	// Reduction Bagian nilai ke piutang (`net_total`) yang mengurangi sisa faktur saat Nota Kredit diposting
 	Reduction Decimal4 `json:"reduction"`
 
 	// Total Nilai Nota Kredit itu, PPN termasuk
