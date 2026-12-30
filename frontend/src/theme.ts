@@ -109,8 +109,8 @@ const shape = {
   // may stretch; the height of the label over them; and the folded Catatan once it is open.
   fieldNameWidth: 240,
   fieldNameMaxWidth: 480,
-  fieldPartyWidth: 180,
-  fieldSubjectWidth: 144,
+  fieldPartyWidth: 172,
+  fieldSubjectWidth: 128,
   fieldNumberWidth: 190,
   fieldAmountWidth: 184,
   fieldCodeWidth: 160,
