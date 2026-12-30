@@ -12,11 +12,12 @@ import (
 // collectedInvoice is a Faktur Penjualan with what it says of the PPN its Customer collects.
 type collectedInvoice struct {
 	submittedInvoice
-	VATCollector           string      `json:"vat_collector"`
-	PPNCollectedByCustomer bool        `json:"ppn_collected_by_customer"`
-	PPNCollected           string      `json:"ppn_collected"`
-	NetTotal               string      `json:"net_total"`
-	Settlement             *settlement `json:"settlement"`
+	VATCollector           string           `json:"vat_collector"`
+	PPNCollectedByCustomer bool             `json:"ppn_collected_by_customer"`
+	PPNCollected           string           `json:"ppn_collected"`
+	NetTotal               string           `json:"net_total"`
+	Settlement             *settlement      `json:"settlement"`
+	Deposits               []invoiceDeposit `json:"deposits"`
 }
 
 // markCollector sets whom the Customer SINAR collects PPN for, "NONE", "GOVERNMENT" or "OTHER".
@@ -233,21 +234,6 @@ func TestSubmitRefusesTheFlagForACustomerThatDoesNotCollectPPN(t *testing.T) {
 
 	if got := violation(t, res, "ppn_collected_by_customer"); got == "" {
 		t.Errorf("submit answered %s, want a violation on ppn_collected_by_customer", res.body)
-	}
-}
-
-func TestAVATCollectorsInvoiceCannotDeductADeposit(t *testing.T) {
-	w := newWorld(t)
-	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
-	markCollector(t, w, "OTHER")
-	deposit, _ := w.paidDeposit(t, bank, "2026-03-01", "20000000")
-	body := w.deductingBody("2026-03-10", "100000000", fromDeposit(deposit, "20000000"))
-	body["ppn_collected_by_customer"] = true
-
-	res := w.refusedDeduction(t, body)
-
-	if got := violation(t, res, "deposits.0.customer_deposit_id"); !strings.Contains(got, valueOf(deposit.Number)) {
-		t.Errorf("violation = %q, want one naming %s; body %s", got, valueOf(deposit.Number), res.body)
 	}
 }
 

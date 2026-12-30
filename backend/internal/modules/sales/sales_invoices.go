@@ -180,7 +180,7 @@ func (s invoiceDocuments) Create(ctx context.Context, by uuid.UUID, draft SalesI
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
 
-			PpnCollectedByCustomer: s.collects(draft, priced),
+			PpnCollectedByCustomer: collects(draft, priced),
 			Now:                    s.now(),
 			By:                     by,
 		}
@@ -226,7 +226,7 @@ func (s invoiceDocuments) Update(ctx context.Context, by uuid.UUID, id uuid.UUID
 			TotalPpn:          priced.totals.TotalPPN,
 			Total:             priced.totals.Total,
 
-			PpnCollectedByCustomer: s.collects(draft, priced),
+			PpnCollectedByCustomer: collects(draft, priced),
 			Now:                    w.At,
 			By:                     w.By,
 		}
@@ -256,11 +256,11 @@ func insertInvoiceLines(ctx context.Context, q *store.Queries, id uuid.UUID, lin
 	return nil
 }
 
-// collects says whether the invoice is stored as one whose PPN the Customer collects: only a Faktur
-// Penjualan with PPN is, and an incomplete one keeps the choice until its PPN is known. Whether its
-// Customer is a VAT Collector waits for submit.
-func (s invoiceDocuments) collects(draft SalesInvoiceDraft, priced pricedDraft) bool {
-	return !s.doc.deposit && draft.PPNCollectedByCustomer && (priced.totals.TotalPPN.IsPositive() || priced.incomplete)
+// collects says whether the document is stored as one whose PPN the Customer collects: only one with PPN
+// is, and an incomplete one keeps the choice until its PPN is known. Whether its Customer is a VAT
+// Collector waits for submit.
+func collects(draft SalesInvoiceDraft, priced pricedDraft) bool {
+	return draft.PPNCollectedByCustomer && (priced.totals.TotalPPN.IsPositive() || priced.incomplete)
 }
 
 // pricedDraft is a draft as it is stored: its lines and deductions, and the totals its header carries.
@@ -590,6 +590,7 @@ func toSalesInvoiceDeposits(rows []store.ListSalesInvoiceDepositsRow) []SalesInv
 		deposits = append(deposits, SalesInvoiceDeposit{
 			LineNo: r.LineNo, CustomerDepositID: r.CustomerDepositID, Number: r.Number,
 			Amount: r.Amount, PPNAmount: r.PpnAmount, PPh23Amount: r.Pph23Amount,
+			PPNCollectedByCustomer: r.PpnCollectedByCustomer,
 		})
 	}
 	return deposits

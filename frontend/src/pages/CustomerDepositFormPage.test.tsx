@@ -98,6 +98,7 @@ describe('Form Uang Muka Pelanggan', () => {
         description: 'Uang muka jasa outsourcing',
         amount: '12000000',
         tax_code_id: ppn12.id,
+        ppn_collected_by_customer: false,
       },
     ]);
   });
@@ -136,6 +137,7 @@ describe('Form Uang Muka Pelanggan', () => {
         invoice_date: '2026-03-10',
         due_date: '2026-04-09',
         amount: '12000000',
+        ppn_collected_by_customer: false,
       },
     ]);
   });
@@ -166,5 +168,114 @@ describe('Form Uang Muka Pelanggan', () => {
     await waitFor(() => {
       expect(field(text.amountLabel)).toHaveAccessibleDescription('terlalu besar');
     });
+  });
+});
+
+const bumn = { id: '0190f1d2-0000-7000-8000-0000000c0011', code: 'PLN', name: 'PT PLN' };
+const dinas = { id: '0190f1d2-0000-7000-8000-0000000c0012', code: 'DINAS', name: 'Dinas Cipta' };
+
+const collectorOptions = http.get('/api/v1/customer-deposits/form-options', ({ response }) =>
+  response(200).json({
+    ...formOptions,
+    customers: [
+      ...formOptions.customers,
+      ...(
+        [
+          [bumn, 'OTHER'],
+          [dinas, 'GOVERNMENT'],
+        ] as const
+      ).map(([ref, vat_collector]) => ({
+        ...ref,
+        billing_address: 'Jakarta',
+        withholds_pph23: false,
+        vat_collector,
+        payment_term: net30,
+      })),
+    ],
+  }),
+);
+
+type User = ReturnType<typeof userEvent.setup>;
+
+const choice = () => screen.queryByRole('checkbox', { name: text.ppnCollectedChoiceLabel });
+
+async function chooseOf(user: User, ref: typeof sinar) {
+  await chooseOption(user, document.body, text.customerLabel, shared.refLabel(ref.code, ref.name));
+}
+
+/** A Uang Muka of `amount` with PPN asked of `ref`. */
+async function ask(user: User, ref: typeof sinar, amount: string) {
+  await chooseOf(user, ref);
+  await user.type(field(text.descriptionLabel), 'Uang muka jasa');
+  await user.type(field(text.amountLabel), amount);
+  await chooseOption(
+    user,
+    document.body,
+    text.taxCodeLabel,
+    shared.refLabel(ppn12.code, ppn12.name),
+  );
+}
+
+describe('PPN dipungut Pelanggan di Form Uang Muka Pelanggan', () => {
+  it.each([
+    { of: dinas, amount: '2000000', collected: false },
+    { of: dinas, amount: '2000001', collected: true },
+    { of: bumn, amount: '9009009', collected: false },
+    { of: bumn, amount: '9009010', collected: true },
+  ])(
+    'mengisi pilihan dari batas pemungut: $of.code dengan Nominal $amount',
+    async ({ of, amount, collected }) => {
+      const bodies: CustomerDepositInput[] = [];
+      server.use(
+        signedInAs(admin),
+        collectorOptions,
+        serveDeposit,
+        http.post('/api/v1/customer-deposits', async ({ request, response }) => {
+          bodies.push(await request.json());
+          return response(201).json(customerDeposit.draft());
+        }),
+      );
+      const user = await openNew();
+
+      await ask(user, of, amount);
+
+      expect(choice()).toHaveProperty('checked', collected);
+      expect(screen.queryByLabelText(text.netTotalLabel) !== null).toBe(collected);
+      expect(screen.queryByLabelText(text.ppnCollectedLabel) !== null).toBe(collected);
+      await user.click(screen.getByRole('button', { name: shared.save }));
+      await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+      expect(bodies.map((body) => body.ppn_collected_by_customer)).toEqual([collected]);
+    },
+  );
+
+  it('memperingatkan pilihan yang berbeda dari batas, dan mengisinya lagi saat Pelanggan diganti', async () => {
+    server.use(signedInAs(admin), collectorOptions);
+    const user = await openNew();
+    await ask(user, dinas, '3000000');
+
+    await user.click(screen.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel }));
+
+    expect(screen.getByText(text.governmentLimit('2.000.000'))).toBeInTheDocument();
+    await chooseOf(user, bumn);
+    expect(choice()).not.toBeChecked();
+    expect(screen.queryByText(text.governmentLimit('2.000.000'))).not.toBeInTheDocument();
+    await chooseOf(user, sinar);
+    expect(choice()).not.toBeInTheDocument();
+  });
+
+  it('menahan Ajukan untuk pilihan ya pada Pelanggan yang bukan pemungut', async () => {
+    server.use(
+      signedInAs(admin),
+      collectorOptions,
+      http.get('/api/v1/customer-deposits/{customerDepositId}', ({ response }) =>
+        response(200).json(customerDeposit.draft({ ppn_collected_by_customer: true })),
+      ),
+    );
+    renderApp(`/sales/deposits/${customerDeposit.draft().id}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+
+    expect(choice()).toBeChecked();
+    expect(screen.getByText(text.collectedNotCollector)).toBeInTheDocument();
+    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 });

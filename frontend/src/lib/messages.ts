@@ -55,6 +55,24 @@ const taxInvoiceText = {
   taxInvoiceFailed: 'Faktur Pajak gagal dicatat. Coba lagi beberapa saat lagi.',
 };
 
+/**
+ * What a bill of a Pemungut PPN says, `governmentBase` being the figure the limit of an instansi
+ * pemerintah is read from.
+ */
+const collectedPpnText = (governmentBase: 'Subtotal' | 'Nominal') => ({
+  ppnCollectedChoiceLabel: 'PPN dipungut oleh Pelanggan',
+  ppnCollectedLabel: 'PPN dipungut Pelanggan',
+  netTotalLabel: 'Tagihan bersih',
+  fakturCodeLabel: 'Kode Faktur Pajak',
+  fakturCodeNote: (code: string) => `Faktur Pajak memakai kode ${code}.`,
+  governmentLimit: (amount: string) =>
+    `Instansi pemerintah memungut PPN bila ${governmentBase}, belum termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+  otherCollectorLimit: (amount: string) =>
+    `BUMN atau pemungut lain memungut PPN bila Total, termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
+  collectedNotCollector:
+    'Pelanggan ini bukan pemungut PPN, sehingga PPN dipungut oleh Pelanggan ditolak saat diajukan.',
+});
+
 /** What the bills of a Customer, a Faktur Penjualan and a Uang Muka Pelanggan, say alike. */
 const customerBillText = {
   termNoCustomer: 'Pilih Pelanggan untuk melihat Termin pembayarannya.',
@@ -2373,6 +2391,7 @@ export const messages = {
     totalLabel: 'Total',
     estimatedPph23Label: 'Perkiraan PPh 23',
     estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
+    ...collectedPpnText('Nominal'),
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal uang muka wajib diisi',
     descriptionRequired: 'Keterangan wajib diisi',
@@ -2471,18 +2490,13 @@ export const messages = {
     totalLabel: 'Total',
     estimatedPph23Label: 'Perkiraan PPh 23',
     estimatedPph23Help: 'Informasi saja; tidak mengurangi Total dan tidak dijurnal.',
-    ppnCollectedChoiceLabel: 'PPN dipungut oleh Pelanggan',
-    ppnCollectedLabel: 'PPN dipungut Pelanggan',
-    fakturCodeLabel: 'Kode Faktur Pajak',
-    fakturCodeNote: (code: string) => `Faktur Pajak memakai kode ${code}.`,
-    governmentLimit: (amount: string) =>
-      `Instansi pemerintah memungut PPN bila Subtotal, belum termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
-    otherCollectorLimit: (amount: string) =>
-      `BUMN atau pemungut lain memungut PPN bila Total, termasuk PPN, di atas Rp${amount}. Periksa pilihan PPN dipungut.`,
-    collectedNotCollector:
-      'Pelanggan ini bukan pemungut PPN, sehingga PPN dipungut oleh Pelanggan ditolak saat diajukan.',
-    collectedWithDeposit:
-      'Uang muka belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan.',
+    ...collectedPpnText('Subtotal'),
+    depositCollectedBy: (byCustomer: boolean) =>
+      byCustomer
+        ? 'PPN uang muka ini dipungut Pelanggan, PPN faktur ini dipungut JSM.'
+        : 'PPN uang muka ini dipungut JSM, PPN faktur ini dipungut Pelanggan.',
+    collectedDepositsDiffer: (numbers: string) =>
+      `PPN uang muka ${numbers} dipungut berbeda dari PPN faktur ini, sehingga ditolak saat diajukan. Samakan pilihan PPN dipungut atau lepaskan uang mukanya.`,
     customerRequired: 'Pilih Pelanggan',
     invoiceDateRequired: 'Tanggal faktur wajib diisi',
     descriptionRequired: 'Deskripsi wajib diisi',
@@ -2508,7 +2522,6 @@ export const messages = {
     depositPpnLabel: 'PPN uang muka',
     totalDepositLabel: 'Uang muka dipotong',
     totalDepositPpnLabel: 'PPN uang muka dipotong',
-    netTotalLabel: 'Tagihan bersih',
     depositsUndeducted:
       'Pelanggan ini masih punya uang muka yang belum dipotong. Bila faktur ini memakainya, potong sebelum Ajukan.',
     depositUnpaid: 'Belum lunas',

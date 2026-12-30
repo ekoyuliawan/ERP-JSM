@@ -1415,6 +1415,7 @@ const deposit: OpenCustomerDeposit = {
   remaining_ppn: '3300000',
   remaining_pph23: '600000',
   paid_on: '2026-03-05',
+  ppn_collected_by_customer: false,
 };
 const unpaid: OpenCustomerDeposit = {
   id: '0190f1d2-0000-7000-8000-00000000c402',
@@ -1427,6 +1428,7 @@ const unpaid: OpenCustomerDeposit = {
   remaining: '5000000',
   remaining_ppn: '0',
   remaining_pph23: '0',
+  ppn_collected_by_customer: false,
 };
 
 const deductBox = (number: string) =>

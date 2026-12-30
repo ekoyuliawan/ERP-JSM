@@ -37,6 +37,8 @@ type SalesInvoiceDeposit struct {
 	Amount      decimal.Decimal
 	PPNAmount   decimal.Decimal
 	PPh23Amount decimal.Decimal
+	// PPNCollectedByCustomer is the deposit's: the invoice deducting it is collected the same way.
+	PPNCollectedByCustomer bool
 }
 
 // DepositBalance is what is left of a POSTED Uang Muka Pelanggan (Sisa uang muka) and the POSTED
@@ -70,7 +72,8 @@ type OpenCustomerDeposit struct {
 	RemainingPPh23 decimal.Decimal
 	// PaidOn is the date the deposit was fully received, nil while it is not. Only an invoice dated on
 	// that date or later may deduct it.
-	PaidOn *time.Time
+	PaidOn                 *time.Time
+	PPNCollectedByCustomer bool
 }
 
 func depositField(i int, field string) string {
@@ -314,6 +317,14 @@ func (d deductedDeposits) write(ctx context.Context, q *store.Queries, id uuid.U
 	return nil
 }
 
+// ppnCollector names who pays the PPN of a bill to the state.
+func ppnCollector(byCustomer bool) string {
+	if byCustomer {
+		return "Pelanggan"
+	}
+	return "JSM"
+}
+
 // checkDeposits locks the deposits the invoice header deducts and names what keeps each from being
 // deducted: not POSTED, of another Customer, not dated or not paid by the invoice date, more than is
 // left of it, or more than was left on some day from the invoice date on, since a voided invoice still
@@ -362,12 +373,17 @@ func (c invoiceChecker) checkDeposits(
 			violations = append(violations, finance.PostingViolation{Field: depositField(i, field), Message: fmt.Sprintf(format, args...)})
 		}
 		number := depositNumber(d)
-		paidOn := finance.DepositPaidOn(d.Total, d.InvoiceDate, paid[d.ID])
+		paidOn := finance.DepositPaidOn(d.NetTotal, d.InvoiceDate, paid[d.ID])
 		switch {
 		case d.Status != string(finance.DocumentPosted):
 			refuse("customer_deposit_id", "uang muka %s belum diposting atau sudah dibatalkan", number)
 		case d.CustomerID != header.CustomerID:
 			refuse("customer_deposit_id", "uang muka %s milik Pelanggan lain", number)
+		// A Uang Muka is part of the same transaction, so its PPN, when it bears any, is collected by the
+		// same one as the invoice's (spec #547).
+		case d.TotalPpn.IsPositive() && d.PpnCollectedByCustomer != header.PpnCollectedByCustomer:
+			refuse("customer_deposit_id", "PPN uang muka %s dipungut %s, sedangkan PPN faktur ini dipungut %s; samakan pilihan PPN dipungut atau lepaskan uang muka",
+				number, ppnCollector(d.PpnCollectedByCustomer), ppnCollector(header.PpnCollectedByCustomer))
 		case d.InvoiceDate.After(header.InvoiceDate):
 			refuse("customer_deposit_id", "uang muka %s bertanggal %s, sesudah tanggal faktur %s", number, core.FormatDate(d.InvoiceDate), date)
 		case paidOn == nil:
@@ -509,7 +525,8 @@ func (s *service) OpenCustomerDeposits(ctx context.Context, customerID uuid.UUID
 			ID: r.ID, Number: r.Number, Description: r.Description, InvoiceDate: r.InvoiceDate,
 			Amount: r.Subtotal, PPNAmount: r.TotalPpn, PPh23Amount: pph23,
 			Remaining: r.Subtotal.Sub(t.amount), RemainingPPN: r.TotalPpn.Sub(t.ppn), RemainingPPh23: pph23.Sub(t.pph23),
-			PaidOn: finance.DepositPaidOn(r.Total, r.InvoiceDate, paid[r.ID]),
+			PaidOn:                 finance.DepositPaidOn(r.NetTotal, r.InvoiceDate, paid[r.ID]),
+			PPNCollectedByCustomer: r.PpnCollectedByCustomer,
 		})
 	}
 	return open, nil

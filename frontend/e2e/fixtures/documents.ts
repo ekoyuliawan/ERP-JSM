@@ -518,6 +518,10 @@ export const customerDeposit: Schemas['CustomerDeposit'] = {
   dpp_amount: '11000000',
   ppn_amount: '1320000',
   total: '13320000',
+  net_total: '13320000',
+  vat_collector: 'NONE',
+  ppn_collected_by_customer: false,
+  ppn_collected: '0',
   estimated_pph23: '240000',
   billed_customer: {
     name: customer.name,

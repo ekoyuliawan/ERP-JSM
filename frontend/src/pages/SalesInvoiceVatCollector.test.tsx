@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
@@ -64,6 +64,7 @@ const deposit: OpenCustomerDeposit = {
   remaining_ppn: '3300000',
   remaining_pph23: '600000',
   paid_on: '2026-03-05',
+  ppn_collected_by_customer: true,
 };
 
 const invoiceId = salesInvoice.draft().id;
@@ -113,6 +114,15 @@ async function bill(user: User, ref: typeof budi, price: string, item: typeof ja
   await user.type(field(text.quantityLabel), '1');
   await setPrice(user, price);
 }
+
+const deduct = async (user: User, chosen: OpenCustomerDeposit) => {
+  await user.click(
+    await screen.findByRole('checkbox', { name: text.deductDeposit(chosen.number) }),
+  );
+};
+
+/** What the row of a deposit says when its PPN is paid by the other one. */
+const mismatch = (depositByCustomer: boolean) => text.depositCollectedBy(depositByCustomer);
 
 async function openNew() {
   const user = userEvent.setup();
@@ -250,20 +260,97 @@ describe('PPN dipungut Pelanggan di Form Faktur Penjualan', () => {
     expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
   });
 
-  it('menahan Ajukan untuk uang muka yang dipotong dari faktur yang PPN-nya dipungut Pelanggan', async () => {
-    server.use(serveDeposits([deposit]));
+  it.each([
+    { by: true, price: '5000000' },
+    { by: false, price: '100000000' },
+  ])(
+    'mengikuti pilihan uang muka yang dipotong ($by), bukan batas nominal, dan menyimpannya',
+    async ({ by, price }) => {
+      server.use(serveDeposits([{ ...deposit, ppn_collected_by_customer: by }]));
+      const bodies = serveSaving();
+      const user = await openNew();
+      await bill(user, bumn, price);
+      expect(choice()).toHaveProperty('checked', !by);
+
+      await deduct(user, deposit);
+
+      expect(choice()).toHaveProperty('checked', by);
+      expect(screen.queryByText(text.otherCollectorLimit('10.000.000'))).not.toBeInTheDocument();
+      expect(screen.queryByText(mismatch(by))).not.toBeInTheDocument();
+      await save(user);
+      expect(bodies.map((body) => body.ppn_collected_by_customer)).toEqual([by]);
+    },
+  );
+
+  it.each([true, false])(
+    'menandai uang muka yang pemungut PPN-nya (%s) berbeda dan menahan Ajukan',
+    async (by) => {
+      server.use(serveDeposits([{ ...deposit, ppn_collected_by_customer: by }]));
+      const user = await openNew();
+      await bill(user, bumn, '100000000');
+      await deduct(user, deposit);
+
+      await user.click(screen.getByRole('checkbox', { name: text.ppnCollectedChoiceLabel }));
+
+      expect(screen.getByText(mismatch(by))).toBeInTheDocument();
+      expect(screen.getByText(text.collectedDepositsDiffer(deposit.number))).toBeInTheDocument();
+      expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+    },
+  );
+
+  it('memakai batas nominal bila pilihan uang mukanya berlainan, dan menandai yang berbeda', async () => {
+    const own = {
+      ...deposit,
+      id: '0190f1d2-0000-7000-8000-00000000c402',
+      number: 'UMP/2026/03/0002',
+      ppn_collected_by_customer: false,
+    };
+    server.use(serveDeposits([deposit, own]));
     const user = await openNew();
     await bill(user, bumn, '100000000');
-    expect(screen.queryByText(text.collectedWithDeposit)).not.toBeInTheDocument();
 
-    await user.click(
-      await screen.findByRole('checkbox', { name: text.deductDeposit(deposit.number) }),
+    await deduct(user, deposit);
+    await setPrice(user, '5000000');
+    expect(choice()).toBeChecked();
+    await deduct(user, own);
+
+    expect(choice()).not.toBeChecked();
+    expect(screen.getByText(text.collectedDepositsDiffer(deposit.number))).toBeInTheDocument();
+  });
+
+  it('mengikuti uang muka pada Draf tersimpan, tanpa peringatan batas nominal', async () => {
+    const own = { ...deposit, ppn_collected_by_customer: false };
+    server.use(
+      serveDeposits([own]),
+      // Its lines are above the limit of a BUMN, so only the deposit keeps the choice at no.
+      serveInvoice(
+        salesInvoice.draft({
+          customer: bumn,
+          vat_collector: 'OTHER',
+          ppn_collected_by_customer: false,
+          deposits: [
+            {
+              customer_deposit_id: own.id,
+              number: own.number,
+              amount: '1000000',
+              ppn_amount: '110000',
+              pph23_amount: '20000',
+              ppn_collected_by_customer: false,
+            },
+          ],
+        }),
+      ),
     );
+    const user = userEvent.setup();
+    renderApp(`/sales/invoices/${invoiceId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    expect(choice()).not.toBeChecked();
+    expect(screen.queryByText(text.otherCollectorLimit('10.000.000'))).not.toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByText(text.collectedWithDeposit)).toBeInTheDocument();
-    });
-    expect(screen.getByText(shared.notSubmittable)).toBeInTheDocument();
+    await deduct(user, own);
+
+    // Released, the choice is filled from the limit again.
+    expect(choice()).toBeChecked();
   });
 
   it('tidak menampilkan PPN dipungut negatif saat baris baru menanggung PPN lebih kecil dari uang mukanya', async () => {

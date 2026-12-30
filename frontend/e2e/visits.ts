@@ -4,6 +4,7 @@
 import type { components } from '../src/lib/api/schema.d.ts';
 import { worstOf } from './browser.ts';
 import {
+  account,
   customer,
   draft,
   formOptions,
@@ -848,10 +849,151 @@ function incompleteVisits(): Visit[] {
   });
 }
 
+/** What Posting writes for a Uang Muka whose PPN the Pelanggan pays: it charges the Nominal. */
+function collectedEntry(number: string): Schemas['JournalEntry'] {
+  return {
+    id: '0190f1d2-0000-7000-8000-00000000e917',
+    entry_date: '2026-03-10',
+    entry_kind: 'ORIGINAL',
+    source_type: 'CUSTOMER_DEPOSIT',
+    source_number: number,
+    description: `Uang Muka Pelanggan ${number} - PT Sinar Jaya`,
+    lines: (
+      [
+        ['DEBIT', '1201', 'Piutang Usaha', '12000000'],
+        ['DEBIT', '2101', 'PPN Keluaran', '1320000'],
+        ['CREDIT', '2301', 'Uang Muka Penjualan', '12000000'],
+        ['CREDIT', '2101', 'PPN Keluaran', '1320000'],
+      ] as const
+    ).map(([side, code, name, amount]) => ({
+      account: account(code, name),
+      side,
+      currency_code: 'IDR',
+      exchange_rate: '1',
+      amount_tx: amount,
+      amount_base: amount,
+    })),
+  };
+}
+
+/**
+ * A Uang Muka of a Pemungut PPN (#549), on its detail and its form, and the form of a Faktur that
+ * deducts one whose PPN it chose to pay the other way, marked there.
+ */
+function collectedVisits(): Visit[] {
+  // Ids of their own, so `npm run shoot` opens these states by their addresses.
+  const depositId = '0190f1d2-0000-7000-8000-00000000a917';
+  const invoiceId = '0190f1d2-0000-7000-8000-00000000f017';
+  const [offered] = formOptions.customers;
+  const customers = [{ ...offered, vat_collector: 'OTHER' as const }];
+  const deposit: Schemas['CustomerDeposit'] = {
+    ...customerDeposit,
+    id: depositId,
+    status: 'DRAFT',
+    number: undefined,
+    draft_code: 'DRAFT-0017',
+    customer: offered,
+    vat_collector: 'OTHER',
+    ppn_collected_by_customer: true,
+    ppn_collected: '1320000',
+    net_total: '12000000',
+    settlement: undefined,
+  };
+  const posted: Schemas['CustomerDeposit'] = {
+    ...deposit,
+    status: 'POSTED',
+    number: customerDeposit.number,
+    settlement: { outstanding: '12000000', status: 'UNPAID', payments: [], credit_notes: [] },
+    trail: { ...customerDeposit.trail, journal_entry: collectedEntry('UMP/2026/03/0001') },
+  };
+  const taken: Schemas['OpenCustomerDeposit'] = {
+    id: '0190f1d2-0000-7000-8000-00000000c917',
+    number: 'UMP/2026/03/0001',
+    description: 'Uang muka jasa pemeliharaan gudang',
+    invoice_date: '2026-03-01',
+    amount: '3000000',
+    ppn_amount: '330000',
+    pph23_amount: '60000',
+    remaining: '3000000',
+    remaining_ppn: '330000',
+    remaining_pph23: '60000',
+    paid_on: '2026-03-05',
+    ppn_collected_by_customer: true,
+  };
+  const invoice: Schemas['SalesInvoice'] = {
+    ...draft,
+    id: invoiceId,
+    customer: offered,
+    vat_collector: 'OTHER',
+    // Chosen against the deposit's, which follows the User's own choice from then on.
+    ppn_collected_by_customer: false,
+    deposits: [
+      {
+        customer_deposit_id: taken.id,
+        number: taken.number,
+        amount: '3000000',
+        ppn_amount: '330000',
+        pph23_amount: '60000',
+        ppn_collected_by_customer: true,
+      },
+    ],
+    total_deposit: '3000000',
+    total_deposit_ppn: '330000',
+  };
+  const depositAnswers = {
+    ...formAnswers,
+    '/api/v1/customer-deposits/form-options': {
+      currency: idr,
+      customers,
+      tax_codes: formOptions.tax_codes,
+    },
+  };
+  const visit = (route: string, path: string, answers: Answers, worst: Answers): Visit => ({
+    route,
+    state: 'PPN dipungut',
+    path,
+    instead: answers,
+    worst,
+    checkedWorst: true,
+  });
+  const depositAnswer = `/api/v1/customer-deposits/${depositId}`;
+  return [
+    visit(
+      '/sales/deposits/$customerDepositId',
+      `/sales/deposits/${depositId}`,
+      { ...depositAnswers, [depositAnswer]: posted },
+      { ...depositAnswers, [depositAnswer]: { ...worstOf(posted), id: depositId } },
+    ),
+    visit(
+      '/sales/deposits/$customerDepositId/edit',
+      `/sales/deposits/${depositId}/edit`,
+      { ...depositAnswers, [depositAnswer]: deposit },
+      { ...depositAnswers, [depositAnswer]: { ...worstOf(deposit), id: depositId } },
+    ),
+    visit(
+      '/sales/invoices/$salesInvoiceId/edit',
+      `/sales/invoices/${invoiceId}/edit`,
+      {
+        ...formAnswers,
+        '/api/v1/sales-invoices/form-options': { ...formOptions, customers },
+        '/api/v1/sales-invoices/open-deposits': { items: [taken] },
+        [`/api/v1/sales-invoices/${invoiceId}`]: invoice,
+      },
+      {
+        ...formAnswers,
+        '/api/v1/sales-invoices/form-options': { ...formOptions, customers },
+        '/api/v1/sales-invoices/open-deposits': { items: [worstOf(taken)] },
+        [`/api/v1/sales-invoices/${invoiceId}`]: { ...worstOf(invoice), id: invoiceId },
+      },
+    ),
+  ];
+}
+
 export const visits: Visit[] = [
   ...examinationVisits(),
   ...returnedVisits(),
   ...incompleteVisits(),
+  ...collectedVisits(),
   ...batchPrintVisits(),
   ...handoverVisits(),
   ...reconciliationVisits(),

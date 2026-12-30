@@ -221,14 +221,6 @@ func (c invoiceChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stag
 			return finance.DocumentCheck{}, err
 		}
 		violations = append(violations, refused...)
-		if header.PpnCollectedByCustomer {
-			for i, l := range deducted.lines {
-				violations = append(violations, finance.PostingViolation{
-					Field:   depositField(i, "customer_deposit_id"),
-					Message: fmt.Sprintf("uang muka %s belum bisa dipotong dari faktur yang PPN-nya dipungut Pelanggan; lepaskan dari faktur", l.Number),
-				})
-			}
-		}
 	}
 	incomplete := false
 	switch {

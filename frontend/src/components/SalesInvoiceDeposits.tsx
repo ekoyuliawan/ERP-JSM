@@ -6,7 +6,12 @@ import type { SalesInvoice, SalesInvoiceFormOptions } from '../lib/api/client';
 import { depositRows } from '../lib/depositDeduction';
 import { messages } from '../lib/messages';
 import { chosenCustomerShare, customerDepositRefusal } from '../lib/salesInvoiceDeposits';
-import { depositAmountPath, type SalesInvoiceValues } from '../lib/salesInvoiceForm';
+import {
+  depositAmountPath,
+  depositCollected,
+  type SalesInvoiceValues,
+} from '../lib/salesInvoiceForm';
+import { collectedDiffers } from '../lib/vatCollector';
 import { DepositDeductions } from './DepositDeductions';
 import type { DocumentPartProps } from './DocumentFormPage';
 import { LoadFailed } from './LoadFailed';
@@ -15,14 +20,18 @@ const text = messages.salesInvoices;
 
 /**
  * The Uang Muka Pelanggan of the chosen Pelanggan, under the lines of the form: which the invoice
- * deducts, by how much, and the PPN that goes with it. Nothing while the Pelanggan has none.
+ * deducts, by how much, and the PPN that goes with it. Nothing while the Pelanggan has none. One
+ * deducted whose PPN is not paid as `collected` says of the invoice's is marked.
  */
 export function SalesInvoiceDeposits({
   form,
   saved,
   currency,
   idPrefix,
-}: DocumentPartProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues>) {
+  collected,
+}: DocumentPartProps<SalesInvoice, SalesInvoiceFormOptions, SalesInvoiceValues> & {
+  collected: boolean | undefined;
+}) {
   const [customerId, invoiceDate, chosen, lines] = useWatch({
     control: form.control,
     name: ['customer_id', 'invoice_date', 'deposits', 'lines'],
@@ -50,7 +59,10 @@ export function SalesInvoiceDeposits({
         open === undefined
           ? undefined
           : { description: open.description, date: open.invoice_date, remaining: open.remaining },
-      refusal: open === undefined ? text.depositGone : customerDepositRefusal(open, invoiceDate),
+      refusal:
+        open === undefined
+          ? text.depositGone
+          : (customerDepositRefusal(open, invoiceDate) ?? differing(taken, collected)),
       share: taken && chosenCustomerShare(taken, offered, saved, currency),
     };
   });
@@ -69,9 +81,29 @@ export function SalesInvoiceDeposits({
       lines={lines}
       chosen={chosen}
       onDeduct={(id, amount) => {
-        append({ customer_deposit_id: id, amount }, { shouldFocus: false });
+        const open = offered.find((deposit) => deposit.id === id);
+        append(
+          {
+            customer_deposit_id: id,
+            amount,
+            ppn_collected_by_customer: open === undefined ? null : depositCollected(open),
+          },
+          { shouldFocus: false },
+        );
       }}
       onRemove={remove}
     />
   );
+}
+
+/** What is said of a deducted deposit whose PPN is paid by the other one than the invoice's. */
+function differing(
+  chosen: { ppn_collected_by_customer: boolean | null } | undefined,
+  collected: boolean | undefined,
+) {
+  if (chosen === undefined || collected === undefined || !collectedDiffers(chosen, collected)) {
+    return undefined;
+  }
+  // The deposit's is the other one, whichever the invoice's is.
+  return text.depositCollectedBy(!collected);
 }

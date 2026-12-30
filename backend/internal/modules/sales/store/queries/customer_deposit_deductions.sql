@@ -5,8 +5,8 @@
 -- The Uang Muka Pelanggan named, in id order, held until tx ends so that no invoice deducts them, no
 -- payment of them is voided and none is voided meanwhile. FOR NO KEY UPDATE conflicts with itself and
 -- with the FOR UPDATE of a void, not with the FOR KEY SHARE another draft naming one takes.
-SELECT i.id, i.number, i.draft_code, i.status, i.customer_id, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.total,
-       i.deposit_account_id, l.tax_code_id
+SELECT i.id, i.number, i.draft_code, i.status, i.customer_id, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.net_total,
+       i.ppn_collected_by_customer, i.deposit_account_id, l.tax_code_id
 FROM sls_sales_invoices i
 LEFT JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id AND l.line_no = 1
 WHERE i.id = ANY(@ids::uuid[]) AND i.kind = 'CUSTOMER_DEPOSIT'
@@ -26,8 +26,8 @@ WHERE i.status IN ('POSTED', 'VOIDED') AND u.customer_deposit_id = ANY(@ids::uui
 ORDER BY i.posted_at, i.id;
 
 -- name: ListPostedCustomerDeposits :many
-SELECT i.id, i.number::text AS number, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.total,
-       COALESCE(l.description, '')::text AS description, l.tax_code_id
+SELECT i.id, i.number::text AS number, i.invoice_date, i.subtotal, i.total_dpp, i.total_ppn, i.net_total,
+       i.ppn_collected_by_customer, COALESCE(l.description, '')::text AS description, l.tax_code_id
 FROM sls_sales_invoices i
 JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = i.id AND l.line_no = 1
 WHERE i.kind = 'CUSTOMER_DEPOSIT' AND i.status = 'POSTED' AND i.customer_id = @customer_id
@@ -47,7 +47,7 @@ WHERE u.sales_invoice_id = i.id AND i.id = @sales_invoice_id AND i.status = 'DRA
 
 -- name: ListSalesInvoiceDeposits :many
 SELECT u.line_no, u.customer_deposit_id, COALESCE(d.number, d.draft_code)::text AS number, u.amount,
-       u.dpp_amount, u.ppn_amount, u.pph23_amount
+       u.dpp_amount, u.ppn_amount, u.pph23_amount, d.ppn_collected_by_customer
 FROM sls_sales_invoice_deposits u
 JOIN sls_sales_invoices d ON d.id = u.customer_deposit_id
 WHERE u.sales_invoice_id = @sales_invoice_id
