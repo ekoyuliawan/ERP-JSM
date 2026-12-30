@@ -22,19 +22,29 @@ export type TrialBalanceSearch = z.infer<typeof trialBalanceSearchSchema>;
 
 export const trialBalanceSearchDefaults: TrialBalanceSearch = { date_from: '', date_to: '' };
 
-export const generalLedgerSearchSchema = trialBalanceSearchSchema.extend({
+/** Paper takes every line of the range, so its address names no page. */
+export const generalLedgerPrintSearchSchema = trialBalanceSearchSchema.extend({
   account_id: optionalId,
   cost_center_id: optionalId,
+});
+
+export type GeneralLedgerPrintSearch = z.infer<typeof generalLedgerPrintSearchSchema>;
+
+export const generalLedgerSearchSchema = generalLedgerPrintSearchSchema.extend({
   page: z.number().int().min(1).default(1).catch(1),
 });
 
 export type GeneralLedgerSearch = z.infer<typeof generalLedgerSearchSchema>;
 
 /** Left out of the URL, so a plain link and the default report look the same. */
-export const generalLedgerSearchDefaults: GeneralLedgerSearch = {
+export const generalLedgerPrintSearchDefaults: GeneralLedgerPrintSearch = {
   ...trialBalanceSearchDefaults,
   account_id: '',
   cost_center_id: '',
+};
+
+export const generalLedgerSearchDefaults: GeneralLedgerSearch = {
+  ...generalLedgerPrintSearchDefaults,
   page: 1,
 };
 
@@ -73,7 +83,7 @@ export type GeneralLedgerFilter = operations['exportGeneralLedger']['parameters'
 
 /** What the Buku Besar on screen shows, whichever page: the Excel export takes all of it. */
 export function generalLedgerFilter(
-  search: GeneralLedgerSearch,
+  search: GeneralLedgerPrintSearch,
   range: ReportRange,
 ): GeneralLedgerFilter {
   const filter: GeneralLedgerFilter = { account_id: search.account_id, ...range };
@@ -93,6 +103,12 @@ export function generalLedgerQuery(
     page_size: generalLedgerPageSize,
   };
 }
+
+/** The longest Buku Besar that is printed; a longer one goes to Excel or takes a shorter range. */
+export const generalLedgerPrintLimit = 5000;
+
+/** The largest page the server gives. */
+export const generalLedgerPrintPageSize = 200;
 
 export const profitAndLossSearchSchema = trialBalanceSearchSchema.extend({
   cost_center_id: optionalId,

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -150,12 +150,66 @@ describe('Buku Besar', () => {
     ]);
   });
 
-  it('tidak menawarkan Excel sebelum Akun dipilih', async () => {
+  it('tidak menawarkan Excel maupun Cetak sebelum Akun dipilih', async () => {
     server.use(signedInAs(reportReader), serveOptions);
     renderApp('/finance/general-ledger');
     await screen.findByLabelText(text.accountLabel);
 
     expect(screen.getByRole('button', { name: text.exportExcel })).toBeDisabled();
+    expect(screen.getByRole('link', { name: text.print })).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('membuka cetakan resmi dengan Akun, periode, dan Pusat Biaya yang dipilih', async () => {
+    server.use(signedInAs(reportReader), serveOptions, serveLedger(cashLedger).handler);
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31&cost_center_id=${bpo.id}&page=2`,
+    );
+
+    const link = await screen.findByRole('link', { name: text.print });
+    expect(link).toHaveAttribute('target', '_blank');
+    const at = new URL(link.getAttribute('href') ?? '', window.location.origin);
+    expect(at.pathname).toBe('/print/finance/general-ledger');
+    expect(Object.fromEntries(at.searchParams.entries())).toEqual({
+      account_id: cash.id,
+      date_from: '2026-02-01',
+      date_to: '2026-03-31',
+      cost_center_id: bpo.id,
+    });
+  });
+
+  // A foot repeats on every sheet, so on paper the closing balance is a row after the last line.
+  it.each([
+    ['bukan halaman terakhir', '', 0],
+    ['halaman terakhir', '&page=2', 1],
+  ])('dicetak Ctrl P dari %s daftar', async (_, page, closings) => {
+    server.use(
+      signedInAs(reportReader),
+      serveOptions,
+      serveLedger({ ...cashLedger, total: 52 }).handler,
+    );
+    renderApp(
+      `/finance/general-ledger?account_id=${cash.id}&date_from=2026-02-01&date_to=2026-03-31${page}`,
+    );
+    await screen.findByText('JV/2026/02/0001');
+    // Looked up each time: AntD draws the table anew for paper.
+    const foot = () => screen.getByRole('table').querySelector('tfoot');
+    expect(foot()).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(new Event('beforeprint'));
+    });
+
+    expect(foot()).toBeNull();
+    expect(screen.queryAllByText(text.closingBalance)).toHaveLength(closings);
+    if (closings === 1) {
+      expect(screen.getByLabelText(text.closingBalance)).toHaveTextContent('8.500.000,50 D');
+      expect(screen.getByText(text.closingBalance).closest('tbody')).not.toBeNull();
+    }
+
+    act(() => {
+      window.dispatchEvent(new Event('afterprint'));
+    });
+    expect(foot()).not.toBeNull();
   });
 
   it('meminta Akun lebih dulu, lalu memuat Buku Besar Akun yang dipilih', async () => {

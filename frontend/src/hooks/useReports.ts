@@ -12,12 +12,14 @@ import {
   type ReceivablesAging,
   type TrialBalance,
 } from '../lib/api/client';
-import { ReceivableSubledgerMismatchError, unwrap } from '../lib/api/errors';
+import { LedgerChangedError, ReceivableSubledgerMismatchError, unwrap } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
+import { generalLedgerPrintLimit, generalLedgerPrintPageSize } from '../lib/reportSearch';
 import type {
   BalanceSheetQuery,
   CashFlowQuery,
   VATReportQuery,
+  GeneralLedgerFilter,
   GeneralLedgerQuery,
   ProfitAndLossQuery,
   PayablesAgingQuery,
@@ -30,6 +32,42 @@ async function fetchGeneralLedger(query: GeneralLedgerQuery): Promise<GeneralLed
   return unwrap(
     await api.GET('/api/v1/reports/general-ledger', { params: { query } }),
     'Buku Besar',
+  );
+}
+
+/**
+ * The whole range for paper, its pages collected one after another. A posting while they are
+ * collected moves the count or the closing balance: it is collected once more, then given up, since
+ * lines of two states of the ledger must not share a sheet. A range past the print limit comes back
+ * with its first page only.
+ */
+async function collectGeneralLedger(filter: GeneralLedgerFilter): Promise<GeneralLedger> {
+  const fetchPage = (page: number) =>
+    fetchGeneralLedger({ ...filter, page, page_size: generalLedgerPrintPageSize });
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    const first = await fetchPage(1);
+    if (first.total > generalLedgerPrintLimit) {
+      return first;
+    }
+    const items = [...first.items];
+    for (let page = 2; items.length < first.total; page += 1) {
+      const next = await fetchPage(page);
+      if (next.total !== first.total || !sameBalance(next, first) || next.items.length === 0) {
+        break;
+      }
+      items.push(...next.items);
+    }
+    if (items.length === first.total) {
+      return { ...first, items };
+    }
+  }
+  throw new LedgerChangedError();
+}
+
+function sameBalance(one: GeneralLedger, other: GeneralLedger): boolean {
+  return (
+    one.closing_balance.amount === other.closing_balance.amount &&
+    one.closing_balance.side === other.closing_balance.side
   );
 }
 
@@ -53,6 +91,23 @@ export function useGeneralLedger(query: GeneralLedgerQuery, enabled: boolean) {
     enabled,
     placeholderData: keepPreviousData,
     retry: false,
+  });
+}
+
+/**
+ * The lines a printed Buku Besar holds, as they stood when its view opened: nothing loads them
+ * again behind the User's back while they print.
+ */
+export function useWholeGeneralLedger(filter: GeneralLedgerFilter, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.generalLedger.list({ ...filter, whole: true }),
+    queryFn: () => collectGeneralLedger(filter),
+    enabled,
+    retry: false,
+    staleTime: Infinity,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

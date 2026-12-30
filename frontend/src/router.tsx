@@ -93,6 +93,8 @@ import {
   vatSearchSchema,
   agingSearchDefaults,
   agingSearchSchema,
+  generalLedgerPrintSearchDefaults,
+  generalLedgerPrintSearchSchema,
   generalLedgerSearchDefaults,
   generalLedgerSearchSchema,
   profitAndLossSearchDefaults,
@@ -140,6 +142,7 @@ import { TaxCodesPage } from './pages/TaxCodesPage';
 import { UsersPage } from './pages/UsersPage';
 import { FiscalYearsPage } from './pages/FiscalYearsPage';
 import { GeneralLedgerPage } from './pages/GeneralLedgerPage';
+import { GeneralLedgerPrintPage } from './pages/GeneralLedgerPrintPage';
 import { HealthPage } from './pages/HealthPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
@@ -885,6 +888,14 @@ const trialBalancePrintRoute = createRoute({
   component: TrialBalancePrintPage,
 });
 
+const generalLedgerPrintRoute = createRoute({
+  getParentRoute: () => printRoute,
+  path: '/finance/general-ledger',
+  validateSearch: generalLedgerPrintSearchSchema,
+  search: { middlewares: [stripSearchParams(generalLedgerPrintSearchDefaults)] },
+  component: GeneralLedgerPrintPage,
+});
+
 const profitAndLossPrintRoute = createRoute({
   getParentRoute: () => printRoute,
   path: '/finance/profit-and-loss',
@@ -1024,6 +1035,7 @@ const routeTree = rootRoute.addChildren([
   loginRoute,
   printRoute.addChildren([
     trialBalancePrintRoute,
+    generalLedgerPrintRoute,
     profitAndLossPrintRoute,
     balanceSheetPrintRoute,
     cashFlowPrintRoute,

@@ -13,6 +13,13 @@ export const reports = {
   // Under the title, as Indonesian financial statements name their currency.
   printCurrency: (code: string) => `(Dinyatakan dalam ${code === 'IDR' ? 'Rupiah' : code})`,
   printCostCenter: (code: string, name: string) => `Pusat Biaya ${refLabel(code, name)}`,
+  printAccount: (account: string) => `Akun ${account}`,
+  ledgerChanged:
+    'Buku Besar berubah selagi dikumpulkan karena ada posting baru. Coba lagi untuk memuatnya sebelum mencetak.',
+  ledgerTooLong: (total: number, limit: number) =>
+    `Buku Besar ini memuat ${count(total)} baris, lebih dari ${count(limit)} baris yang dapat dicetak.`,
+  ledgerTooLongHelp: 'Ekspor ke Excel, atau persingkat periodenya.',
+  ledgerShortenPeriod: 'Ubah periode di Buku Besar',
   printedBy: (at: string, name: string) => `Dicetak ${at} oleh ${name}`,
   // CSS content of the margin box under each printed page.
   printPageNumber: '"Halaman " counter(page) " dari " counter(pages)',

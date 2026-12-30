@@ -58,6 +58,12 @@ const documents = [
     message: reports.loadFailed,
   },
   {
+    path: '/print/finance/general-ledger?account_id=0190f1d2-0000-7000-8000-0000000a1101',
+    api: '/api/v1/reports/general-ledger',
+    title: reports.generalLedgerTitle,
+    message: reports.loadFailed,
+  },
+  {
     path: '/print/finance/profit-and-loss',
     api: '/api/v1/reports/profit-and-loss',
     title: reports.profitAndLossTitle,

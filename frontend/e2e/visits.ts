@@ -396,20 +396,21 @@ function reconciliationVisits(): Visit[] {
 
 function reportVisits(): Visit[] {
   const { agingWithOldInvoice, answers, ordinary, payablesWithLongNumber, reports } = reportData;
-  return reports.flatMap(({ path, print }) => {
+  const { ordinaryPaper, paperAnswers } = reportData;
+  return reports.flatMap(({ path }) => {
     const route = path.split('?')[0] ?? path;
     const screen: Visit = { route, path, instead: ordinary, worst: answers, checkedWorst: true };
     const paper: Visit = {
       route: `/print${route}`,
       path: `/print${path}`,
-      instead: ordinary,
+      instead: ordinaryPaper,
       worst: {
-        ...answers,
+        ...paperAnswers,
         '/api/v1/reports/receivables-aging': agingWithOldInvoice,
         '/api/v1/reports/payables-aging': payablesWithLongNumber,
       },
     };
-    return print ? [screen, paper] : [screen];
+    return [screen, paper];
   });
 }
 

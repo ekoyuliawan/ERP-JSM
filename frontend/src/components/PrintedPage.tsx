@@ -11,10 +11,12 @@ import { nameClass } from './pageTable';
 
 const text = messages.reports;
 
-interface PrintedPageProps {
+export interface PrintedPageProps {
   orientation: 'portrait' | 'landscape';
   /** Heads a document with the company's kop; Cetak then waits for its logo. */
   company?: Me['company'];
+  /** What Cetak waits for is still loading, or must not go to paper at all. */
+  cannotPrint?: 'loading' | 'withheld' | undefined;
   children: ReactNode;
 }
 
@@ -30,7 +32,7 @@ const noButtonsOnPaper = (root: string) =>
  * numbered in their margin, a Cetak button that is not printed, and nothing of the
  * application around it.
  */
-export function PrintedPage({ orientation, company, children }: PrintedPageProps) {
+export function PrintedPage({ orientation, company, cannotPrint, children }: PrintedPageProps) {
   const { token } = theme.useToken();
   const contentTheme = useContentTheme();
   // The logo version that has finished loading, or failed to: printing sooner would miss it.
@@ -96,7 +98,8 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
           <ConfigProvider theme={contentTheme}>
             <Button
               type="primary"
-              loading={awaitsLogo}
+              loading={awaitsLogo || cannotPrint === 'loading'}
+              disabled={cannotPrint === 'withheld'}
               icon={<PrinterIcon aria-hidden />}
               onClick={() => {
                 window.print();

@@ -80,6 +80,14 @@ export class ReceivableSubledgerMismatchError extends Error {
   }
 }
 
+/** A Buku Besar was posted to while its pages were being collected for paper. */
+export class LedgerChangedError extends Error {
+  constructor() {
+    super('Buku Besar berubah selagi dikumpulkan');
+    this.name = 'LedgerChangedError';
+  }
+}
+
 /** What the request named does not exist, e.g. a deleted draft. */
 export class NotFoundError extends Error {
   constructor() {

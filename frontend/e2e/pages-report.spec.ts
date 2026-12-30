@@ -6,7 +6,16 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { brokenFigures, clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
+import {
+  brokenFigures,
+  busy,
+  clippedText,
+  openAt,
+  pageOverflow,
+  printInArial,
+  wcag,
+  widths,
+} from './browser.ts';
 import { type Schemas, customer, huge, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
 import {
@@ -19,6 +28,7 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
+import { sheetsOf } from './pdf.ts';
 import { fiscalYears } from './fixtures/ownPages.ts';
 import { measureRoom } from './spacing/measure.ts';
 import { visits } from './visits.ts';
@@ -77,7 +87,7 @@ test.describe('laporan', () => {
   const titleAndActions = (page: Page, report: (typeof reports)[number]) => [
     page.getByRole('heading', { level: 1, name: report.title }),
     page.getByRole('button', { name: text.exportExcel }),
-    ...(report.print ? [page.getByRole('link', { name: text.print })] : []),
+    page.getByRole('link', { name: text.print }),
   ];
 
   for (const width of widths) {
@@ -273,6 +283,70 @@ test.describe('laporan', () => {
     await expect(page.getByText(text.linesShown(1, 50, 120))).toBeVisible();
   });
 
+  const ledgerPath = `/finance/general-ledger?account_id=${generalLedger.account.id}`;
+  const times = (words: string, part: string) => words.split(part).length - 1;
+  const numbers = (count: number) =>
+    Array.from({ length: count }, (_, index) => `JV/2026/04/${String(1000 + index)}`);
+  const sheetsNow = async (page: Page) => {
+    await printInArial(page);
+    return sheetsOf(await page.pdf({ preferCSSPageSize: true }));
+  };
+
+  test('cetakan resmi Buku Besar memuat semua 120 baris di antara kedua saldonya', async ({
+    page,
+  }) => {
+    await openReport(page, reportNamed('Buku Besar'), 1280);
+    const onScreen = await page.locator('main tfoot strong').innerText();
+    const last = page.getByRole('cell', { name: 'JV/2026/04/1119', exact: true });
+    await openAt(page, `/print${ledgerPath}`, last, reportData.paperAnswers);
+
+    const sheets = await sheetsNow(page);
+
+    const paper = sheets.join('\n');
+    expect(sheets.length).toBeGreaterThan(1);
+    expect(numbers(120).filter((number) => times(paper, number) !== 1)).toEqual([]);
+    expect(times(paper, text.openingBalance)).toBe(1);
+    expect(times(paper, text.closingBalance)).toBe(1);
+    expect(sheets[0]).toContain(text.openingBalance);
+    expect(sheets.at(-1)).toContain(text.closingBalance);
+    expect(sheets.at(-1)?.split(text.closingBalance)[1]).toContain(onScreen.replace('\u00a0', ' '));
+    // Every sheet heads its columns and says which of them it is.
+    for (const [index, sheet] of sheets.entries()) {
+      expect(sheet).toContain(text.descriptionLabel);
+      expect(sheet).toContain(`Halaman ${String(index + 1)} dari ${String(sheets.length)}`);
+    }
+  });
+
+  // The list on screen is paged, so Ctrl P gives one page of it: the closing balance belongs after
+  // the last line of the range alone, once, however many sheets that page takes.
+  for (const [number, closings] of [
+    [1, 0],
+    [2, 1],
+  ] as const) {
+    test(`Ctrl P halaman ${String(number)} dari 2 Buku Besar menulis Saldo akhir ${String(closings)} kali`, async ({
+      page,
+    }) => {
+      const paged = { ...generalLedger, total: 100 };
+      await openReport(page, reportNamed('Buku Besar'), 1280, {
+        '/api/v1/reports/general-ledger': paged,
+      });
+      await openAt(
+        page,
+        `${ledgerPath}&page=${String(number)}`,
+        page.getByRole('cell').filter({ hasText: 'JV/2026/04/1049' }),
+        { ...answers, '/api/v1/reports/general-ledger': paged },
+      );
+
+      const sheets = await sheetsNow(page);
+
+      const paper = sheets.join('\n');
+      expect(sheets.length).toBeGreaterThan(1);
+      expect(numbers(50).filter((each) => times(paper, each) !== 1)).toEqual([]);
+      expect(times(paper, text.closingBalance)).toBe(closings);
+      expect(times(sheets.at(-1) ?? '', text.closingBalance)).toBe(closings);
+    });
+  }
+
   test('Neraca Saldo tercetak beserta keterangan cara membaca angkanya', async ({ page }) => {
     await openReport(page, reportNamed('Neraca Saldo'), 1280);
     await page.emulateMedia({ media: 'print' });
@@ -418,10 +492,7 @@ test.describe('laporan', () => {
     for (const report of reports) {
       await openReport(page, report, 1200);
       const title = page.getByRole('heading', { level: 1, name: report.title });
-      // Buku Besar has no printed view: Excel stands where Cetak does elsewhere.
-      const action = report.print
-        ? page.getByRole('link', { name: text.print })
-        : page.getByRole('button', { name: text.exportExcel });
+      const action = page.getByRole('link', { name: text.print });
       const at = await title.boundingBox();
       const first = await page.locator('form label').first().boundingBox();
       const last = await action.boundingBox();
