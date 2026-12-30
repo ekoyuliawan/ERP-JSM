@@ -84,7 +84,7 @@ export const vendorPayments = {
   remainingTotalLabel: 'Total sisa setelah pembayaran',
   linesHelpToggle: 'Cara mengisi baris',
   linesHelp:
-    'Centang tagihan yang dibayar; hanya baris yang dicentang yang disimpan. Mencentang mengisi Potongan Termin dan Tunai sebesar sisanya, dan mengetik nominal di baris yang belum dicentang mencentangnya. Tunai dan Potongan bersama boleh sebagian, tetapi tidak boleh melebihi sisa tagihan. Potongan terisi dari diskon Termin bila masih dalam batas hari. Total Tunai dihitung dari baris.',
+    'Centang tagihan yang dibayar; hanya baris yang dicentang yang disimpan. Mencentang mengisi Potongan Termin dan Tunai sebesar sisanya, dan mengetik nominal di baris yang belum dicentang mencentangnya. Tunai dan Potongan bersama boleh sebagian, tetapi tidak boleh melebihi sisa tagihan. Potongan terisi dari diskon Termin bila masih dalam batas hari dan pembayaran ini melunasi tagihannya; bila Tunai kurang, potongannya dikosongkan. Ubah atau isi sendiri sesuai kesepakatan dengan Vendor. Total Tunai dihitung dari baris.',
   chooseVendorAndDate: 'Pilih Vendor dan tanggal pembayaran lebih dulu',
   noOpenBills: 'Vendor ini tidak punya tagihan terbuka pada tanggal itu.',
   openBillsFailed: 'Tagihan terbuka gagal dimuat. Coba lagi beberapa saat lagi.',

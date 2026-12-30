@@ -25,6 +25,7 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
+import { expectedTermDiscount, type DiscountedLine, termDiscountOnLeaving } from './termDiscount';
 
 const text = messages.vendorPayments;
 
@@ -42,6 +43,8 @@ export interface VendorPaymentLineValues {
   cash: string;
   /** Potongan typed, in id-ID form; "" is none. */
   discount: string;
+  /** The User typed the Potongan, so the form leaves it as it is. Not saved. */
+  own_discount: boolean;
 }
 
 export interface VendorPaymentValues {
@@ -87,6 +90,7 @@ export function vendorPaymentSchema(currency: Currency) {
           invalid: text.discountInvalid,
         }),
       ]),
+      own_discount: z.boolean(),
     })
     .superRefine((value, ctx) => {
       const cash = parseAmount(value.cash);
@@ -154,7 +158,15 @@ export function vendorPaymentFields(lineCount: number) {
 }
 
 export function emptyVendorLine(): VendorPaymentLineValues {
-  return { bill_kind: 'AP_BILL', bill_id: '', number: '', due_date: '', cash: '', discount: '' };
+  return {
+    bill_kind: 'AP_BILL',
+    bill_id: '',
+    number: '',
+    due_date: '',
+    cash: '',
+    discount: '',
+    own_discount: false,
+  };
 }
 
 /**
@@ -190,12 +202,32 @@ export function billLine(bill: OpenBill, minorUnit: number): VendorPaymentLineVa
     due_date: bill.due_date,
     cash: formatAmount(subtractAmounts(bill.outstanding, bill.discount), minorUnit),
     discount: optionalAmount(bill.discount, minorUnit),
+    own_discount: false,
   };
 }
 
 /** The Potongan of a line as an exact decimal; "0" while none is typed. */
 export function discountOf(line: Pick<VendorPaymentLineValues, 'discount'>): string {
   return parseAmount(line.discount) ?? '0';
+}
+
+/** The line's bill as the term discount rule reads it: only its Tunai pays it besides. */
+function termDiscountOf(bill: OpenBill, line: VendorPaymentLineValues): DiscountedLine {
+  return { outstanding: bill.outstanding, term: bill.discount, paid: parseAmount(line.cash) };
+}
+
+/** The Potongan a line is expected to hold on its Tunai. */
+export function expectedDiscount(bill: OpenBill, line: VendorPaymentLineValues): string {
+  return expectedTermDiscount(termDiscountOf(bill, line));
+}
+
+/** What the form puts in a line's Potongan once its Tunai is left. */
+export function discountOnLeaving(
+  bill: OpenBill,
+  line: VendorPaymentLineValues,
+  minorUnit: number,
+): string | undefined {
+  return termDiscountOnLeaving(termDiscountOf(bill, line), line, minorUnit);
 }
 
 /** The Total Potongan the lines typed so far add up to. */
@@ -306,6 +338,7 @@ export function vendorPaymentValues(document: VendorPayment): VendorPaymentValue
         due_date: bill.due_date,
         cash: formatAmount(cash, minorUnit),
         discount: optionalAmount(discount, minorUnit),
+        own_discount: false,
       })),
   };
 }

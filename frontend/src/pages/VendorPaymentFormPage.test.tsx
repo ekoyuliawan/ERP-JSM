@@ -721,3 +721,179 @@ describe('Form Pembayaran Vendor: pesan atas isian yang diisi form', () => {
     });
   });
 });
+
+describe('Form Pembayaran Vendor: Potongan hanya bila tagihan menjadi lunas', () => {
+  // 2% off the 10.900.000 it owes: paid off with 10.682.000 of Tunai.
+
+  /** Types `amount` over what the isian holds, and leaves it. */
+  async function retype(user: User, field: HTMLElement, amount: string) {
+    await user.clear(field);
+    await user.type(field, amount);
+    await user.tab();
+  }
+
+  /** A new payment with the discounted bill listed, and what saving it sends. */
+  async function openPayment() {
+    const bodies: VendorPaymentInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [discounted]),
+      http.post('/api/v1/vendor-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(vendorPayment.draft());
+      }),
+      serveDocument(vendorPayment.draft()),
+    );
+    const user = await startPayment();
+    await waitFor(() => {
+      expect(allBox()).toBeEnabled();
+    });
+    return { user, bodies };
+  }
+
+  it('mengosongkan Potongan begitu Tunai yang kurang satu rupiah ditinggalkan, dan mengisinya lagi saat tepat', async () => {
+    const { user } = await openPayment();
+    await checkAll(user);
+
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '10681999');
+    // Not before the isian is left.
+    expect(discountOf(1)).toHaveValue('218.000,00');
+    await user.tab();
+    expect(discountOf(1)).toHaveValue('');
+
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('218.000,00');
+  });
+
+  it('tidak mengisikan Potongan pada baris yang dimulai dengan mengetik Tunai sebagian, dan Ctrl+S menyimpannya tanpa Potongan', async () => {
+    const { user, bodies } = await openPayment();
+
+    await user.type(cashOf(1), '5000000');
+    // Saved from inside the isian, which leaves it first.
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { bill_kind: 'AP_BILL', bill_id: discounted.id, cash: '5000000' },
+    ]);
+  });
+
+  it('tidak pernah mengubah Potongan yang diketik sendiri, dan memperingatkannya pada tagihan yang baru dibayar sebagian', async () => {
+    const { user } = await openPayment();
+    await checkAll(user);
+    await retype(user, cashOf(1), '5000000');
+    // Emptied by the form, which is what is expected of a part payment: nothing to warn of.
+    expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+
+    // The same figure the form would have filled, typed by the User.
+    await retype(user, discountOf(1), '218000');
+    await retype(user, cashOf(1), '6000000');
+
+    expect(discountOf(1)).toHaveValue('218.000,00');
+    expect(await screen.findByText(text.discountDiffers('0,00'))).toHaveAttribute('role', 'status');
+
+    // Nor filled again once the User has emptied it.
+    await user.clear(discountOf(1));
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('');
+  });
+
+  it('membiarkan Potongan yang diketik di baris yang belum dicentang, dan menyimpan selisih kecilnya', async () => {
+    const { user, bodies } = await openPayment();
+
+    await user.type(discountOf(1), '1000');
+    await retype(user, cashOf(1), '5000000');
+    expect(discountOf(1)).toHaveValue('1.000,00');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { bill_kind: 'AP_BILL', bill_id: discounted.id, cash: '5000000', discount: '1000' },
+    ]);
+  });
+
+  it('menganggap milik sendiri Potongan yang ditempel di baris yang belum dicentang', async () => {
+    const { user } = await openPayment();
+
+    // The term figure in one stroke: what picks the row is all that is typed.
+    await user.click(discountOf(1));
+    await user.paste('218000');
+    await retype(user, cashOf(1), '5000000');
+
+    expect(discountOf(1)).toHaveValue('218.000,00');
+  });
+
+  it('membiarkan tagihan dilunasi Potongan saja yang diketik sendiri', async () => {
+    const { user, bodies } = await openPayment();
+    await checkAll(user);
+
+    await retype(user, discountOf(1), '10900000');
+    await retype(user, cashOf(1), '0');
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { bill_kind: 'AP_BILL', bill_id: discounted.id, cash: '0', discount: '10900000' },
+    ]);
+  });
+
+  /** A saved Draf that pays the discounted bill off, opened again. */
+  async function openPaidOffDraft() {
+    const draft = vendorPayment.draft();
+    const [line] = draft.allocations;
+    if (line === undefined) {
+      throw new Error('the draft has no allocation');
+    }
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveOpenBills([], [discounted]),
+      serveDocument({
+        ...draft,
+        allocations: [{ ...line, cash: '10682000', discount: '218000' }],
+      }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/purchasing/payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    await waitFor(() => {
+      expect(allBox()).toBeEnabled();
+    });
+    return user;
+  }
+
+  it('mengosongkan Potongan Draf tersimpan begitu Tunainya dikurangi, dan mengisinya lagi saat dikembalikan', async () => {
+    const user = await openPaidOffDraft();
+
+    // Only visited, nothing changes.
+    await user.click(cashOf(1));
+    await user.click(discountOf(1));
+    await user.tab();
+    expect(unloadPrevented()).toBe(false);
+
+    await retype(user, cashOf(1), '10681999');
+    expect(discountOf(1)).toHaveValue('');
+    await retype(user, cashOf(1), '10682000');
+    expect(discountOf(1)).toHaveValue('218.000,00');
+    expect(unloadPrevented()).toBe(false);
+  });
+
+  it('tidak menganggap milik sendiri Potongan Draf yang diketik lalu dikembalikan seperti semula', async () => {
+    const user = await openPaidOffDraft();
+
+    await user.type(discountOf(1), '1{Backspace}');
+    await user.tab();
+    expect(unloadPrevented()).toBe(false);
+
+    await retype(user, cashOf(1), '5000000');
+    expect(discountOf(1)).toHaveValue('');
+  });
+});
