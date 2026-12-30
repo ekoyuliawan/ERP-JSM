@@ -25,6 +25,7 @@ export function ForcedPasswordChange({ onLogout }: { onLogout: () => void }) {
         form={form}
         // Once the password is changed, /me says so and the application takes over.
         onChanged={() => undefined}
+        stacked
         secondaryAction={
           <Button icon={<SignOutIcon aria-hidden />} onClick={onLogout}>
             {messages.auth.logout}

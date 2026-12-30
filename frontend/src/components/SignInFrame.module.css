@@ -6,11 +6,12 @@
   background: var(--ant-color-bg-layout);
 }
 
+/* In one column, little room around: a window 600px high then holds mark and sheet. */
 .mark,
 .side {
   display: flex;
   justify-content: center;
-  padding: var(--ant-padding-lg);
+  padding: var(--ant-padding);
 }
 
 .mark {
@@ -31,6 +32,7 @@
   .mark,
   .side {
     align-items: center;
+    padding: var(--ant-padding-lg);
   }
 }
 
@@ -42,6 +44,11 @@
 /* A message keeps 12px from the label or the button under it. */
 .sheet :global(.ant-form-item-with-help .ant-form-item-additional) {
   padding-bottom: var(--ant-padding-sm);
+}
+
+/* And the complaint about an isian is not read as one paragraph with the hint under it. */
+.sheet :global(.ant-form-item-with-help .ant-form-item-extra) {
+  margin-top: var(--ant-margin-xxs);
 }
 
 .title {

@@ -75,6 +75,13 @@ const shape = {
   controlHeight: 36,
   // Not an AntD token: the form a User signs in with.
   signInWidth: 380,
+  // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
+  // kept for its mark, so the form stays put when the answer arrives: the tile, a name of three
+  // lines, and the application's. Both smaller where the mark stands over the form.
+  signInLogoHeight: 96,
+  signInLogoHeightNarrow: 64,
+  signInBrandHeight: 224,
+  signInBrandHeightNarrow: 192,
   // Not AntD tokens: the frame of every page. The rail of modules, the panel one opens, the bar
   // above the page, and the margin at a page's sides.
   railWidth: 96,
@@ -187,11 +194,6 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     stripHeight: short ? 36 : 44,
     gridRowHeight: gridRowHeight(short),
     footHeight: short ? 52 : 60,
-    // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
-    // kept for its mark, so nothing moves when the answer arrives: the tile, a name of three lines,
-    // and the application's.
-    signInLogoHeight: short ? 64 : 96,
-    signInBrandHeight: short ? 192 : 224,
     pageGap: short ? 12 : from1680 ? 20 : 16,
     sideColumnWidth: below1240 ? 288 : below1440 ? 304 : from1680 ? 400 : 336,
     listTextWidth: below1240 ? 240 : 320,

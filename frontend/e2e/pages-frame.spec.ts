@@ -207,6 +207,42 @@ test.describe('halaman login', () => {
     });
   }
 
+  test('tombol kuningnya selebar isian, 16px di bawah isian terakhir', async ({ page }) => {
+    await openLogin(page);
+    const password = await page.locator('form .ant-input-affix-wrapper').boundingBox();
+    const button = await submit(page).boundingBox();
+
+    expect(button?.width).toBe(password?.width);
+    expect((button?.y ?? 0) - ((password?.y ?? 0) + (password?.height ?? 0))).toBe(16);
+  });
+
+  test('ganti password wajib memakai lembar yang sama', async ({ page }) => {
+    await open(page, '/', { '/api/v1/me': { ...me, must_change_password: true } });
+    const change = page.getByRole('button', { name: messages.password.submit });
+    await change.click();
+    await expect(page.locator('.ant-form-item-explain').first()).toBeVisible();
+    await expect(page.locator('.ant-form-item-explain')).toHaveCount(3);
+
+    await expect(page.locator('.ant-card-body')).toHaveCSS('padding', '32px');
+    const boxes = await page.locator('form').evaluate((form) => {
+      const at = (selector: string) =>
+        [...form.querySelectorAll(selector)].map((box) => box.getBoundingClientRect());
+      const [current] = at('.ant-input-affix-wrapper');
+      const [, complaint] = at('.ant-form-item-explain');
+      const [hint] = at('.ant-form-item-extra');
+      const [logout] = at('button[type="button"]:has(svg):not(.ant-input-suffix button)').slice(-1);
+      const [submit] = at('button[type="submit"]');
+      return {
+        widths: [current.width, submit.width, logout.width],
+        underComplaint: hint.top - complaint.bottom,
+        logoutBelow: logout.top > submit.bottom,
+      };
+    });
+    expect(new Set(boxes.widths).size).toBe(1);
+    expect(boxes.underComplaint).toBe(4);
+    expect(boxes.logoutBelow).toBe(true);
+  });
+
   // No room is kept for a name of five lines: a phone only has to show it whole.
   test('pada 320px nama 100 huruf turun baris, tidak meluapkan halaman', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 640 });
