@@ -23,7 +23,6 @@ import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LineWarnings } from '../components/LineWarnings';
 import { LoadFailed } from '../components/LoadFailed';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
-import { PickAmount } from '../components/PickAmount';
 import { type PickColumn, PickGrid } from '../components/PickGrid';
 import { PickSearch } from '../components/PickSearch';
 import { ReadValue } from '../components/ReadValue';
@@ -31,6 +30,7 @@ import { RemainingFigure } from '../components/RemainingFigure';
 import { RequirePermission } from '../components/RequirePermission';
 import { SettledWarning } from '../components/SettledWarning';
 import { SourceNotice } from '../components/SourceNotice';
+import { TermDiscountAmount } from '../components/TermDiscountAmount';
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -430,46 +430,37 @@ function AmountCell({
   const { stop } = useContext(CashFollows);
   const judge = useDiscountOnLeaving(form, currency);
   const invoice = row.candidate?.invoice;
-  const isDiscount = name === 'discount';
-  const onTyped = () => {
-    if (name === 'cash') {
-      stop();
-    }
-    // Not yet on a line while the row is picked by this typing: `start` marks it then.
-    if (isDiscount && row.line !== undefined) {
-      form.setValue(linePath(row.line, 'own_discount'), true);
-    }
-  };
-  // Typed back to what the saved Draf holds, it is no change, so no longer the User's own.
-  const settleOwnDiscount = (line: number) => {
-    const { isDirty } = form.getFieldState(linePath(line, 'discount'));
-    if (!isDirty && !form.getFieldState(linePath(line, 'invoice_id')).isDirty) {
-      form.setValue(linePath(line, 'own_discount'), false, { shouldDirty: true });
-    }
-  };
+  const at = row.line;
   return (
-    <PickAmount
-      control={form.control}
+    <TermDiscountAmount
+      form={form}
       idPrefix={idPrefix}
-      name={row.line === undefined ? undefined : linePath(row.line, name)}
       label={label}
       no={no}
       required={required}
       minorUnit={currency.minor_unit}
-      onStart={(typed) => {
-        start(row, { [name]: typed, ...(isDiscount && { own_discount: true }) });
+      isDiscount={name === 'discount'}
+      picked={
+        at === undefined
+          ? undefined
+          : {
+              name: linePath(at, name),
+              discount: linePath(at, 'discount'),
+              document: linePath(at, 'invoice_id'),
+              setOwn: (own) => {
+                form.setValue(linePath(at, 'own_discount'), own, { shouldDirty: !own });
+              },
+              judge: () => {
+                if (invoice !== undefined) {
+                  judge(invoice, at);
+                }
+              },
+            }
+      }
+      onStart={(typed, mark) => {
+        start(row, { [name]: typed, ...mark });
       }}
-      onTyped={onTyped}
-      onLeft={() => {
-        if (row.line === undefined) {
-          return;
-        }
-        if (isDiscount) {
-          settleOwnDiscount(row.line);
-        } else if (invoice !== undefined) {
-          judge(invoice, row.line);
-        }
-      }}
+      onTyped={name === 'cash' ? stop : undefined}
     />
   );
 }
