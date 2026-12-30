@@ -1,7 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { PlusIcon } from '@phosphor-icons/react/dist/csr/Plus';
 import { WarningIcon } from '@phosphor-icons/react/dist/csr/Warning';
-import { Alert, Button, Checkbox, Form, Radio, Table, theme, type TableColumnsType } from 'antd';
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Flex,
+  Form,
+  Radio,
+  Table,
+  theme,
+  type TableColumnsType,
+} from 'antd';
 import { getRouteApi } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
 import {
@@ -14,6 +24,7 @@ import {
 
 import { AccountExpandIcon, accountTreeClass } from '../components/AccountExpandIcon';
 import { ActiveStatus } from '../components/ActiveStatus';
+import { ListSearch } from '../components/ListSearch';
 import { Forbidden } from '../components/Forbidden';
 import { PageBar } from '../components/PageBar';
 import { LoadFailed } from '../components/LoadFailed';
@@ -29,6 +40,7 @@ import { codeClass, mutedRowClass, pageTableLook, rowActionClass } from '../comp
 import { ReportName } from '../components/ReportTable';
 import { ReportSheet, growClass } from '../components/ReportSheet';
 import { RequirePermission } from '../components/RequirePermission';
+import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
@@ -50,6 +62,7 @@ import {
   toCreateRequest,
   toUpdateRequest,
 } from '../lib/accountForm';
+import { accountWord, searchAccounts } from '../lib/accountSearch';
 import type {
   Account,
   AccountTreeNode,
@@ -59,12 +72,14 @@ import type {
 } from '../lib/api/client';
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
+const noKeys: ReadonlySet<string> = new Set();
 
 export function ChartOfAccountsPage() {
   return (
@@ -89,6 +104,13 @@ function toRows(nodes: AccountTreeNode[]): AccountRow[] {
     children.length === 0
       ? { key: account.id, account }
       : { key: account.id, account, children: toRows(children) },
+  );
+}
+
+function countPostable(nodes: AccountTreeNode[]): number {
+  return nodes.reduce(
+    (sum, { account, children }) => sum + (account.is_postable ? 1 : 0) + countPostable(children),
+    0,
   );
 }
 
@@ -117,6 +139,24 @@ function ChartOfAccountsContent() {
   // Headers the User folded. Remembering the folded ones rather than the open ones keeps a
   // header that gains its first child, or appears after the page opened, open by default.
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  // While searching every branch of the result is open, and one folded there is folded for that
+  // word only, so the folds above come back when the search is cleared.
+  const word = accountWord(search.q);
+  const [searchFolds, setSearchFolds] = useState({ of: '', keys: noKeys });
+  const searched = `${String(search.unmapped)} ${word}`;
+  // Forgotten while drawing, as soon as what is searched changes, so the same word typed again
+  // does not come back folded.
+  if (searchFolds.of !== searched) {
+    setSearchFolds({ of: searched, keys: noKeys });
+  }
+  const folded = word === '' ? collapsed : searchFolds.keys;
+  const setFolded = (keys: ReadonlySet<string>) => {
+    if (word === '') {
+      setCollapsed(keys);
+    } else {
+      setSearchFolds({ of: searched, keys });
+    }
+  };
 
   if (listed.error instanceof PermissionDeniedError) {
     return <Forbidden />;
@@ -127,11 +167,23 @@ function ChartOfAccountsContent() {
   }
 
   const failed = loads.filter(({ failure }) => failure !== null).map(({ query }) => query);
-  const rows = listed.data === undefined ? undefined : toRows(listed.data);
+  const found = listed.data === undefined ? undefined : searchAccounts(listed.data, word);
+  const rows = found === undefined ? undefined : toRows(found.nodes);
+  const parents = parentKeys(rows ?? []);
+  const typed = search.q.trim();
+  const empty =
+    word === ''
+      ? search.unmapped
+        ? text.emptyUnmapped
+        : text.empty
+      : (search.unmapped ? text.noMatchUnmapped : text.noMatch)(typed);
   // The dialog places an Account in the whole chart, under a line of the catalog.
   const editable = chart.data !== undefined && catalog.data !== undefined;
   // A tree with a part still missing says so; what was loaded before stays beside the message.
   const complete = editable && hasOwnData(listed);
+  // Under "Belum dipetakan" the headers are there only to say where an Akun stands.
+  const total =
+    found === undefined ? 0 : search.unmapped ? countPostable(found.nodes) : found.count;
   const canCreate = can(me.data, 'account.create');
   const canUpdate = can(me.data, 'account.update');
   const open = (next: Editor) => {
@@ -199,6 +251,22 @@ function ChartOfAccountsContent() {
     <Page
       fill
       title={text.title}
+      search={
+        <ListSearch
+          id="account-search"
+          list={text.title}
+          placeholder={text.searchPlaceholder}
+          word={search.q}
+          onSearch={(q) => {
+            void navigate({ search: (prev) => ({ ...prev, q }), replace: true });
+            // A new result is read from its top, wherever the last one was scrolled to.
+            const sheet = document.getElementById(workScrollerId);
+            if (sheet !== null) {
+              sheet.scrollTop = 0;
+            }
+          }}
+        />
+      }
       actions={
         canCreate && (
           <Button
@@ -215,15 +283,41 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <PageBar choices={[search.unmapped && text.unmapped]}>
+      <PageBar
+        choices={[
+          search.unmapped && text.unmapped,
+          word !== '' &&
+            messages.documentList.filterValue(messages.documentList.searchLabel(text.title), typed),
+        ]}
+      >
         <Checkbox
           checked={search.unmapped}
           onChange={(event) => {
-            void navigate({ search: { unmapped: event.target.checked } });
+            void navigate({
+              search: (prev) => ({ ...prev, unmapped: event.target.checked }),
+            });
           }}
         >
           {text.unmapped}
         </Checkbox>
+        <Flex gap="small">
+          <Button
+            disabled={word !== '' || parents.length === 0}
+            onClick={() => {
+              setCollapsed(new Set(parents));
+            }}
+          >
+            {text.collapseAll}
+          </Button>
+          <Button
+            disabled={word !== '' || parents.length === 0}
+            onClick={() => {
+              setCollapsed(new Set());
+            }}
+          >
+            {text.expandAll}
+          </Button>
+        </Flex>
       </PageBar>
       {failed.length > 0 && (
         <ListNotices>
@@ -236,8 +330,8 @@ function ChartOfAccountsContent() {
             columns={columns}
             {...tableContent(
               { dataSource: complete ? rows : undefined, loading: !complete },
-              <NoData filtered={search.unmapped}>
-                {search.unmapped ? text.emptyUnmapped : text.empty}
+              <NoData filtered={search.unmapped || word !== ''} quoting>
+                {empty}
               </NoData>,
             )}
             scroll={{ x: true }}
@@ -246,23 +340,32 @@ function ChartOfAccountsContent() {
             components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
-              expandedRowKeys: parentKeys(rows ?? []).filter((key) => !collapsed.has(key)),
+              expandedRowKeys: parents.filter((key) => !folded.has(key)),
               onExpand: (expanded, { key }) => {
-                setCollapsed((current) => {
-                  const next = new Set(current);
-                  if (expanded) {
-                    next.delete(key);
-                  } else {
-                    next.add(key);
-                  }
-                  return next;
-                });
+                const next = new Set(folded);
+                if (expanded) {
+                  next.delete(key);
+                } else {
+                  next.add(key);
+                }
+                setFolded(next);
               },
             }}
             pagination={false}
           />
         </ReportSheet>
       )}
+      <ResultAnnouncement
+        query={{
+          // Nothing is said of a tree that is not on the page.
+          data: complete ? { total } : undefined,
+          isError: listed.isError,
+          isFetching: listed.isFetching,
+          isPlaceholderData: listed.isPlaceholderData,
+        }}
+        total={text.total}
+        empty={empty}
+      />
       {editor !== null && catalog.data !== undefined && (
         <MasterRecordDialog
           key={editor.mode === 'edit' ? editor.account.id : 'new'}

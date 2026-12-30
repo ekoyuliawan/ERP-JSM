@@ -560,3 +560,124 @@ func TestACreditNoteCorrectsNoPPh23ThatIsOnlyTheCentsWithheldBeforeRounding(t *t
 		t.Errorf("certificates = %s, want the one of 200000.4 left as withheld", summaries(got))
 	}
 }
+
+// overWithheldInvoice posts an invoice of one 10000000 service with PPN (total 11100000, Faktur Pajak recorded)
+// whose Customer, a withholder, pays cash of it on 2026-03-15 with pph23 withheld, more than the 200000 the
+// invoice estimates.
+func (w world) overWithheldInvoice(t *testing.T, cash, pph23 string) submittedInvoice {
+	t.Helper()
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	w.postedPayment(t, bank, invoice, "2026-03-15", cash, pph23)
+	return invoice
+}
+
+// creditNoteDraftOf saves a Nota Kredit cancelling amount of line 1 of invoice, with the buyer's note it needs.
+func (w world) creditNoteDraftOf(t *testing.T, invoice submittedInvoice, amount string) creditNote {
+	t.Helper()
+	return decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
+		withBuyerNote(creditNoteBody(invoice, "2026-03-20", "Batal", cancelLine(1, amount)), "NP-1")))
+}
+
+// wantCorrectionRefused expects res to be the refusal of a Nota Kredit smaller than its Koreksi PPh 23, saying message.
+func wantCorrectionRefused(t *testing.T, res response, message string) {
+	t.Helper()
+	if res.status != http.StatusUnprocessableEntity {
+		t.Fatalf("status %d body %s, want 422", res.status, res.body)
+	}
+	if got := res.fieldMessage(t, "lines"); got != message {
+		t.Errorf("message = %q, want %q", got, message)
+	}
+}
+
+func overTotal(correction, total string) string {
+	return "Koreksi PPh 23 " + correction + " lebih besar dari Total " + total +
+		". PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu"
+}
+
+// Refused at Ajukan, where the database would refuse the split at Posting.
+func TestACreditNoteSmallerThanItsPPh23CorrectionIsRefusedAtSubmit(t *testing.T) {
+	for name, c := range map[string]struct{ cash, pph23, cancelled, correction, total string }{
+		"PPh 23 withheld of the value with PPN":                 {"10878000", "222000", "10000", "22200", "11100"},
+		"an invoice still partly unpaid":                        {"5000000", "222000", "10000", "22200", "11100"},
+		"a PPh 23 recorded wrong":                               {"10600000", "500000", "100000", "302000", "111000"},
+		"a correction one rupiah above the Total of the credit": {"10790999", "309001", "100000", "111001", "111000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			draft := w.creditNoteDraftOf(t, w.overWithheldInvoice(t, c.cash, c.pph23), c.cancelled)
+			want := overTotal(c.correction, c.total)
+			wantCorrectionRefused(t, creditNotes.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version), want)
+		})
+	}
+}
+
+func TestACreditNoteNotSmallerThanItsPPh23CorrectionIsPosted(t *testing.T) {
+	for name, c := range map[string]struct{ cash, pph23, correction string }{
+		"above the correction":    {"10878000", "222000", "24000"},
+		"equal to the correction": {"10791000", "309000", "111000"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWorld(t)
+			draft := w.creditNoteDraftOf(t, w.overWithheldInvoice(t, c.cash, c.pph23), "100000")
+
+			posted := decodeInto[creditNote](t, creditNotes.mustSubmitAndPost(t, w.srv.URL, w.admin, draft.ID, draft.Version))
+
+			if posted.Total != "111000" || valueOf(posted.PPh23Correction) != c.correction || valueOf(posted.InvoiceReduction) != "0" {
+				t.Errorf("total %s, correction %s, reduction %s; want 111000, %s and 0",
+					posted.Total, valueOf(posted.PPh23Correction), valueOf(posted.InvoiceReduction), c.correction)
+			}
+		})
+	}
+}
+
+// The PPN a Pungut PPN Customer pays to the state never reaches the receivable, so it does not count against the
+// correction: the Total of 23310 is above the correction of 22420, the Nilai ke piutang of 21000 is not.
+func TestACreditNoteOverAVATCollectorsInvoiceIsMeasuredWithoutThePPNAgainstItsPPh23Correction(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.collectorsInvoice(t, "10000000")
+	w.postedPayment(t, bank, invoice, "2026-03-15", "9778000", "222000")
+	draft := w.draftCollectedNote(t, invoice, "2026-03-20", "21000")
+
+	wantCorrectionRefused(t, creditNotes.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version),
+		"Koreksi PPh 23 22420 lebih besar dari nilai ke piutang 21000. PPh 23 yang dicatat di penerimaan melebihi perkiraan; periksa penerimaan faktur ini dulu")
+}
+
+// A payment posted while the Nota Kredit waits can withhold too much, so the journal preview and Posting look again.
+func TestACreditNoteIsRefusedAtPostingWhenAReceiptWithheldTooMuchAfterItWasSubmitted(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	markWithholder(t, w, true)
+	invoice := w.withTaxInvoice(t, w.postedInvoice(t, "2026-03-10", invoiceLine(w.jasa, "1", "10000000", &w.ppn)))
+	draft := w.creditNoteDraftOf(t, invoice, "10000")
+	submitted := decodeInto[creditNote](t, creditNotes.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version))
+	w.postedPayment(t, bank, invoice, "2026-03-15", "10878000", "222000")
+	want := overTotal("22200", "11100")
+
+	wantCorrectionRefused(t, creditNotes.preview(t, w.srv.URL, w.admin, submitted.ID), want)
+	wantCorrectionRefused(t, creditNotes.transition(t, w.srv.URL, w.admin, "post", submitted.ID, submitted.Version), want)
+}
+
+// A Nota Kredit without its lines or amounts is told that, not of a correction worked from nothing.
+func TestAnIncompleteCreditNoteIsNotToldOfItsPPh23Correction(t *testing.T) {
+	w := newWorld(t)
+	invoice := w.overWithheldInvoice(t, "10878000", "222000")
+	for name, c := range map[string]struct {
+		lines []map[string]any
+		field string
+		want  string
+	}{
+		"no lines":        {nil, "lines", "Nota Kredit membutuhkan minimal satu baris"},
+		"no amount typed": {[]map[string]any{{"invoice_line_no": 1}}, "lines", ""},
+	} {
+		draft := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin,
+			creditNoteBody(invoice, "2026-03-20", "Batal", c.lines...)))
+		res := creditNotes.transition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)
+		if got := res.fieldMessage(t, c.field); got != c.want {
+			t.Errorf("%s: %s = %q, want %q (body %s)", name, c.field, got, c.want, res.body)
+		}
+	}
+}

@@ -69,3 +69,8 @@
     display: none;
   }
 }
+
+.quoting {
+  contain: inline-size;
+  overflow-wrap: anywhere;
+}

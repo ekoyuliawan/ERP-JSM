@@ -1396,6 +1396,13 @@ export const messages = {
     reportLineRequired: 'Pilih Pos Laporan',
     unmapped: 'Belum dipetakan',
     emptyUnmapped: 'Semua Akun Detail sudah dipetakan ke Pos Laporan.',
+    searchPlaceholder: 'Cari kode atau nama',
+    noMatch: (word: string) => `Tidak ada Akun yang cocok dengan “${word}”.`,
+    noMatchUnmapped: (word: string) =>
+      `Tidak ada Akun belum dipetakan yang cocok dengan “${word}”.`,
+    total: (total: number) => `${count(total)} Akun`,
+    collapseAll: 'Tutup semua',
+    expandAll: 'Buka semua',
     mapped:
       'Akun ini sedang dipakai di Pemetaan Akun. Pindahkan pemetaannya ke Akun lain lebih dulu sebelum menonaktifkan Akun ini atau mengganti Pos Laporan, tipe, maupun jenisnya.',
     activeLabel: 'Aktif',
@@ -2882,6 +2889,8 @@ export const messages = {
     pph23CorrectionLabel: 'Koreksi PPh 23',
     reductionLabel: 'Pengurang sisa faktur',
     creditMadeLabel: 'Kredit Pelanggan terbentuk',
+    pph23OverNote: (correction: string, amount: string, collected: boolean) =>
+      `Koreksi PPh 23 ${correction} lebih besar dari ${collected ? 'nilai ke piutang' : 'Total'} ${amount}: PPh 23 di penerimaan melebihi perkiraan, periksa penerimaan faktur ini dulu`,
     invoiceRequired: 'Pilih Faktur Penjualan',
     dateRequired: 'Tanggal Nota Kredit wajib diisi',
     reasonMissing: 'Alasan pembatalan belum diisi',

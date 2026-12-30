@@ -9,6 +9,7 @@ import { deferred } from '../test/deferred';
 import { expectFocusedMessage } from '../test/focus';
 import { menuEntry } from '../test/menu';
 import { renderApp } from '../test/renderApp';
+import { resultAnnouncement } from '../test/resultCount';
 import { expectRequired } from '../test/required';
 import { http, server } from '../test/server';
 import { expectNoQuestion, unloadPrevented } from '../test/unsavedChanges';
@@ -354,7 +355,10 @@ describe('Bagan Akun', () => {
       }),
     );
     const { user } = await openChartAs();
-    const announcement = screen.getByRole('status');
+    // The other status region says how many Akun there are.
+    const announcement = screen
+      .getAllByRole('status')
+      .find((region) => region !== resultAnnouncement());
     expect(announcement).toBeEmptyDOMElement();
 
     await user.click(screen.getByRole('button', { name: text.add }));
@@ -807,5 +811,168 @@ describe('Dialog Tambah Akun yang belum diubah', () => {
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
     // Only the second save reached the server.
     expect(sent).toEqual([expect.objectContaining({ name: 'n'.repeat(100) })]);
+  });
+});
+
+describe('Cari dan cabang di Bagan Akun', () => {
+  const salaries = account({
+    id: '0190f1d2-0000-7000-8000-000000006101',
+    code: '6101',
+    name: 'Beban Gaji',
+    account_type: 'EXPENSE',
+    parent_id: expenses.id,
+    report_line: 'GENERAL_AND_ADMINISTRATIVE_EXPENSES',
+  });
+  const tree = [node(assets, [node(cash)]), node(expenses, [node(salaries)])];
+  const label = messages.documentList.searchLabel(text.title);
+
+  const codes = () =>
+    ['1000', '1101', '6000', '6101'].filter(
+      (code) => screen.queryByText(code, { selector: 'td, td *' }) !== null,
+    );
+  const searchBox = () => screen.getByRole('searchbox', { name: label });
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  async function searchFor(user: ReturnType<typeof userEvent.setup>, word: string) {
+    await user.clear(searchBox());
+    await user.type(searchBox(), `${word}{Enter}`);
+  }
+
+  it('menampilkan akun yang kodenya cocok sebagian beserta induknya', async () => {
+    const { user } = await openChartAs(admin, tree);
+    expect(searchBox()).toHaveAttribute('placeholder', text.searchPlaceholder);
+
+    await searchFor(user, '10');
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['1000', '1101', '6000', '6101']);
+    });
+    await searchFor(user, '610');
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+  });
+
+  it('mencari kata di nama tanpa membedakan huruf besar dan spasi di tepi', async () => {
+    const { user } = await openChartAs(admin, tree);
+
+    await searchFor(user, '  gAJI ');
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+    expect(resultAnnouncement()).toHaveTextContent(text.total(1));
+  });
+
+  it('menampilkan seluruh isi Akun Header yang cocok', async () => {
+    const { user } = await openChartAs(admin, tree);
+
+    await searchFor(user, 'usaha');
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+    expect(resultAnnouncement()).toHaveTextContent(text.total(2));
+  });
+
+  it('menyebut pencariannya bila tidak ada yang cocok', async () => {
+    const { user } = await openChartAs(admin, tree);
+
+    await searchFor(user, 'xyz');
+
+    expect((await screen.findAllByText(text.noMatch('xyz'))).length).toBeGreaterThan(0);
+    expect(screen.queryByText(text.empty)).not.toBeInTheDocument();
+  });
+
+  it('membuka alamat dengan q langsung, juga yang berupa angka', async () => {
+    server.use(signedInAs(admin), serveReportLines, serveChart(tree));
+    renderApp('/finance/accounts?q=6101');
+
+    await screen.findByText('6101', { selector: 'td, td *' });
+    expect(codes()).toEqual(['6000', '6101']);
+    expect(searchBox()).toHaveValue('6101');
+  });
+
+  it('berlaku bersama Belum dipetakan', async () => {
+    server.use(
+      signedInAs(admin),
+      serveReportLines,
+      http.get('/api/v1/accounts', ({ query, response }) =>
+        response(200).json({
+          items: query.get('unmapped') === 'true' ? [node(assets, [node(cash)])] : tree,
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    const { router } = renderApp('/finance/accounts?q=a');
+    await screen.findByText('6101', { selector: 'td, td *' });
+
+    await user.click(screen.getByRole('checkbox', { name: text.unmapped }));
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['1000', '1101']);
+    });
+    // Aset is there only to say where Kas stands.
+    await waitFor(() => {
+      expect(resultAnnouncement()).toHaveTextContent(text.total(1));
+    });
+    expect(router.state.location.search).toEqual({ unmapped: true, q: 'a' });
+    await searchFor(user, 'gaji');
+    expect((await screen.findAllByText(text.noMatchUnmapped('gaji'))).length).toBeGreaterThan(0);
+  });
+
+  it('menutup dan membuka semua cabang', async () => {
+    const { user } = await openChartAs(admin, tree);
+
+    await user.click(button(text.collapseAll));
+    expect(codes()).toEqual(['1000', '6000']);
+
+    await user.click(button(text.expandAll));
+    expect(codes()).toEqual(['1000', '1101', '6000', '6101']);
+  });
+
+  it('membuka hasil selama mencari lalu mengembalikan cabang yang ditutup', async () => {
+    const { user } = await openChartAs(admin, tree);
+    await user.click(button('Perkecil 6000 — Beban Usaha'));
+
+    await searchFor(user, 'gaji');
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+    expect(button(text.collapseAll)).toBeDisabled();
+    expect(button(text.expandAll)).toBeDisabled();
+    // A branch of the result can still be folded, for this word only.
+    await user.click(button('Perkecil 6000 — Beban Usaha'));
+    expect(codes()).toEqual(['6000']);
+    // Another word, then the same one again, comes back open.
+    await searchFor(user, 'beban g');
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+    await searchFor(user, 'gaji');
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+
+    await user.clear(searchBox());
+    await user.keyboard('{Enter}');
+
+    await waitFor(() => {
+      expect(codes()).toEqual(['1000', '1101', '6000']);
+    });
+    expect(button(text.collapseAll)).toBeEnabled();
+  });
+
+  it('tetap bisa mengubah Akun selagi mencari', async () => {
+    const { user } = await openChartAs(admin, tree);
+    await searchFor(user, 'gaji');
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+
+    await user.click(editButton('6101'));
+
+    expect(await screen.findByRole('dialog', { name: text.editTitle('6101') })).toBeInTheDocument();
   });
 });

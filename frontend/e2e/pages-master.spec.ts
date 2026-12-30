@@ -50,12 +50,10 @@ test.describe('tambah User dan Password sementara', () => {
     '/api/v1/roles': roleData.worstList,
   };
 
-  // AntD gives an opening dialog the focus when its animation ends, unless the focus is inside it by
-  // then: a question asked sooner than a person can would lose the focus to the dialog.
-  const opened = (dialog: Locator) =>
-    dialog.evaluate(async (element) => {
-      await Promise.all(element.getAnimations().map((each) => each.finished));
-    });
+  // An opening dialog zooms in, and AntD holds it small for a moment before the animation starts: a
+  // click then lands beside the button, and a dialog with nothing focused takes the focus when the
+  // animation ends, away from a question asked sooner than a person can (#474, #574).
+  const opened = (dialog: Locator) => expect(dialog).not.toHaveClass(/ant-zoom/);
 
   const holds = async (page: Page) => {
     await expect(page.locator(busy)).toHaveCount(0);
@@ -79,6 +77,7 @@ test.describe('tambah User dan Password sementara', () => {
       await page.getByRole('button', { name: messages.users.add }).click();
       const adding = page.getByRole('dialog', { name: messages.users.addTitle });
       await expect(adding.getByLabel(messages.users.nameLabel)).toBeFocused();
+      await opened(adding);
       await adding.getByRole('button', { name: messages.users.submit }).click();
       await expect(adding.getByText(messages.users.rolesRequired)).toBeVisible();
       await holds(page);
@@ -95,6 +94,7 @@ test.describe('tambah User dan Password sementara', () => {
 
       await page.keyboard.press('Escape');
       await expect(secret).toBeVisible();
+      await opened(secret);
       await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
       await expect(secret).toBeHidden();
       await expect(page.getByRole('button', { name: messages.users.add })).toBeFocused();
@@ -126,6 +126,7 @@ test.describe('tambah User dan Password sementara', () => {
       await expect(mine.getByLabel(messages.users.activeLabel)).toBeDisabled();
       await expect(mine.getByText(messages.users.adminRoleSelf)).toBeVisible();
       await holds(page);
+      await opened(mine);
       await mine.getByRole('button', cancel).click();
       await expect(mine).toBeHidden();
 
@@ -153,6 +154,7 @@ test.describe('tambah User dan Password sementara', () => {
       await expect(
         secret.getByRole('button', { name: messages.temporaryPassword.copy }),
       ).toBeFocused();
+      await opened(secret);
       await secret.getByRole('button', { name: messages.temporaryPassword.done }).click();
       await expect(secret).toBeHidden();
       await expect(reset).toBeFocused();
@@ -427,6 +429,39 @@ test.describe('halaman berpola sendiri', () => {
         await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
       }
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // As many Accounts as a company has (#586): the search stays usable and nothing is pushed aside.
+  for (const width of widths) {
+    test(`cari di 402 Akun lolos axe dan tidak bergulir ke samping pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await openAt(page, '/finance/accounts', page.getByText('1101', { exact: true }), {
+        ...instead,
+        '/api/v1/accounts': ownPages.largeChart,
+      });
+      const search = page.getByRole('searchbox', {
+        name: messages.documentList.searchLabel(messages.accounts.title),
+      });
+
+      await page.keyboard.press('/');
+      await expect(search).toBeFocused();
+      await search.pressSequentially('akun contoh 66', { delay: 30 });
+      await expect(page.getByText('6610', { exact: true })).toBeVisible();
+      await expect(page.getByText('1101', { exact: true })).toHaveCount(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+      await search.press('Escape');
+      await expect(page.getByText('1101', { exact: true })).toBeVisible();
+      // The longest word the box takes, without a space, in the sentence that names it.
+      const word = 'x'.repeat(100);
+      await search.fill(word);
+      await expect(page.getByText(messages.accounts.noMatch(word)).first()).toBeVisible();
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect(await clippedText(page)).toEqual([]);
     });
   }
 
