@@ -345,9 +345,9 @@ function ChartOfAccountsContent() {
             {...pageTableLook}
             className={`${pageTableLook.className} ${accountTreeClass}`}
             components={{ ExpandIcon: AccountExpandIcon }}
-            indentSize={treeIndent}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
+              indentSize: treeIndent,
               expandedRowKeys: parents.filter((key) => !folded.has(key)),
               onExpand: (expanded, { key }) => {
                 const next = new Set(folded);

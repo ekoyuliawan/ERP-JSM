@@ -35,6 +35,8 @@ export const resultClass = styles.result ?? '';
 /** The figure in a result that the report is read for. */
 export const resultStrongClass = styles.strong ?? '';
 
+const tallBox = [styles.box, styles.tall].join(' ');
+
 interface ReportSheetProps {
   /** Names the box to the keyboard. */
   label: string;
@@ -57,7 +59,7 @@ export function ReportSheet({ label, foot, footAtEnd = false, children }: Report
         ref={box}
         id={workScrollerId}
         data-scroll-restoration-id={workScrollerId}
-        className={footAtEnd ? `${styles.box} ${styles.tall}` : styles.box}
+        className={footAtEnd ? tallBox : styles.box}
       >
         <div className={styles.content}>{children}</div>
       </div>

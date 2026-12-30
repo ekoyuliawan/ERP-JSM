@@ -688,7 +688,11 @@ test.describe('jarak laporan dan alat Keuangan', () => {
         const cell = row.querySelector('td');
         const button = cell?.querySelector('button')?.getBoundingClientRect().left;
         const code = cell?.querySelector('span[class*="code"]')?.getBoundingClientRect().left;
-        return { level: Number(/level-(\d+)/.exec(row.className)?.[1]), button, code: code ?? 0 };
+        return {
+          level: Number(/level-(\d+)/.exec(row.getAttribute('class') ?? '')?.[1]),
+          button,
+          code: code ?? 0,
+        };
       }),
     );
     const parent = starts.find(({ level }) => level === 0);
@@ -705,9 +709,6 @@ test.describe('jarak laporan dan alat Keuangan', () => {
     page,
   }) => {
     const [year] = fiscalYears.items;
-    if (year === undefined) {
-      throw new Error('tidak ada Tahun Fiskal');
-    }
     const older = {
       ...year,
       id: '0190f1d2-0000-7000-8000-000000f82025',
