@@ -8,7 +8,9 @@ import { messages } from '../lib/messages';
 export async function confirmPosting(user: UserEvent) {
   const text = messages.sourceDocument('');
   await user.click(await screen.findByRole('button', { name: text.post }));
-  await user.click(await screen.findByRole('button', { name: text.confirmPost }));
+  const question = within(await screen.findByRole('tooltip'));
+  // Named by the document, whose label this helper need not know.
+  await user.click(question.getByRole('button', { name: new RegExp(`^${text.post} \\S`) }));
 }
 
 /** Returns the Diajukan document on screen: its button opens the dialog, and the dialog sends. */

@@ -5,6 +5,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import { Button, ConfigProvider, Input } from 'antd';
 import { type ReactNode, useContext } from 'react';
 
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useListWidths } from '../hooks/useContentTheme';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
 import { useListView } from '../hooks/useListView';
@@ -131,6 +132,7 @@ export function MasterList<Record extends ListedRecord>({
 }: MasterListProps<Record>) {
   const { text } = master;
   const widths = useListWidths();
+  usePageHelp(messages.help.master);
   const columns = columnsOf(master, detail, open);
   const listView = useListView(
     `master-${master.idPrefix}`,

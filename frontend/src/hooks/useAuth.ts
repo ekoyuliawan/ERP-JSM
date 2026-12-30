@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { api, type ChangePasswordRequest, type LoginRequest, type Me } from '../lib/api/client';
+import {
+  api,
+  type ChangePasswordRequest,
+  type LoginRequest,
+  type Me,
+  UnauthenticatedError,
+} from '../lib/api/client';
 import { unwrap, unwrapEmpty } from '../lib/api/errors';
 import { queryKeys } from '../lib/queryKeys';
 
@@ -37,13 +43,57 @@ export function useLogin() {
   return useMutation({
     mutationFn: login,
     onSuccess: (me) => {
+      // Nothing read before belongs to whoever this is: a Session that ended leaves its cache
+      // behind when the User goes Back to here.
+      queryClient.removeQueries({
+        predicate: ({ queryKey }) => queryKey[0] !== queryKeys.me.all[0],
+      });
       queryClient.setQueryData(queryKeys.me.all, me);
     },
   });
 }
 
+/**
+ * Signs in where a Session ended, over what is on screen. `userId` is who it was: what someone
+ * else reads must not be what was cached for them. The User with a Temporary Password is not back
+ * until `resume` is called, once they have replaced it.
+ */
+export function useSignInAgain(userId: string, onSignedIn: (other: boolean) => void) {
+  const queryClient = useQueryClient();
+  const resume = () => {
+    onSignedIn(false);
+    // What failed to load while the Session was gone, and what may have changed since.
+    void queryClient.invalidateQueries();
+  };
+  const signIn = useMutation({
+    mutationFn: login,
+    onSuccess: (me) => {
+      const other = me.id !== userId;
+      if (other) {
+        queryClient.removeQueries({
+          predicate: ({ queryKey }) => queryKey[0] !== queryKeys.me.all[0],
+        });
+      }
+      queryClient.setQueryData(queryKeys.me.all, me);
+      if (other) {
+        onSignedIn(true);
+      } else if (!me.must_change_password) {
+        resume();
+      }
+    },
+  });
+  return { signIn, resume };
+}
+
 async function logout(): Promise<void> {
-  unwrapEmpty(await api.POST('/api/v1/auth/logout'), 'logout');
+  try {
+    unwrapEmpty(await api.POST('/api/v1/auth/logout'), 'logout');
+  } catch (error) {
+    // A Session that has ended is logged out.
+    if (!(error instanceof UnauthenticatedError)) {
+      throw error;
+    }
+  }
 }
 
 async function changePassword(body: ChangePasswordRequest): Promise<void> {
@@ -64,11 +114,5 @@ export function useChangePassword() {
 }
 
 export function useLogout() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: logout,
-    onSuccess: () => {
-      queryClient.clear();
-    },
-  });
+  return useMutation({ mutationFn: logout });
 }

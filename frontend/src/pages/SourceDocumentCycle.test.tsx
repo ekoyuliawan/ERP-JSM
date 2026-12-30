@@ -369,6 +369,29 @@ describe.each(cases)('Siklus $document.label', ({ document, page, api, fixtures 
     expect(heard).toEqual([text.posted(number)]);
   });
 
+  it('menamai tombol jawaban konfirmasi Hapus dan Posting dengan kerjanya', async () => {
+    let current: object = fixtures.draft();
+    server.use(
+      signedInAs(admin),
+      serve(api, () => current),
+    );
+    const user = userEvent.setup();
+    const names = () =>
+      within(screen.getByRole('tooltip'))
+        .getAllByRole('button')
+        .map((button) => button.textContent);
+    const { unmount } = renderApp(`${page}/${id}`);
+
+    await user.click(await screen.findByRole('button', { name: text.delete }));
+    expect(names()).toEqual(['Batal', 'Hapus Draf']);
+    unmount();
+
+    current = fixtures.submitted();
+    renderApp(`${page}/${id}`);
+    await user.click(await screen.findByRole('button', { name: text.post }));
+    expect(names()).toEqual(['Batal', `Posting ${document.label}`]);
+  });
+
   it('tidak membacakan ikon pada konfirmasi Posting dan pesan berhasilnya', async () => {
     let current: object = fixtures.submitted();
     server.use(

@@ -15,6 +15,7 @@ import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import {
   useCreateInvoiceHandover,
   useInvoiceHandoverFormOptions,
@@ -49,6 +50,7 @@ export function InvoiceHandoverForm({
 }: {
   start: { customer_id: string; invoice_id: string };
 }) {
+  usePageHelp(messages.help.handoverForm);
   const navigate = useNavigate();
   const save = useCreateInvoiceHandover();
   const { control, handleSubmit, setError, formState } = useForm<HandoverValues>({
@@ -90,7 +92,10 @@ export function InvoiceHandoverForm({
 
   return (
     <>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(text.newTitle)}
+      />
       <div className={formStyles.messages}>
         <SaveErrors
           error={save.error}

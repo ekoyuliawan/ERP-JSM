@@ -1,6 +1,7 @@
 import { theme, Typography } from 'antd';
 import type { ReactNode } from 'react';
 
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { messages } from '../lib/messages';
 import { FilterRow } from './FilterRow';
@@ -41,6 +42,7 @@ export function ReportPage({
   choices = [],
   children,
 }: ReportPageProps) {
+  usePageHelp(messages.help.report);
   return (
     <Page fill title={title} actions={actions} {...(subtitle !== undefined && { note: subtitle })}>
       <div className={styles.bar}>

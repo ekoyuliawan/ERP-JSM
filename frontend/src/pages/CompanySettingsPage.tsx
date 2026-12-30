@@ -182,7 +182,10 @@ function CompanySettingsForm({
 
   return (
     <>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(text.title)}
+      />
       <Form
         layout="vertical"
         requiredMark={requiredMark}

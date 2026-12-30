@@ -34,6 +34,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StatusLabel } from '../components/StatusLabel';
 import { UnreceivedWithholdingCertificatesReport } from '../components/UnreceivedWithholdingCertificatesReport';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useMe } from '../hooks/useAuth';
 import {
   useCancelWithholdingReceipt,
@@ -159,6 +160,7 @@ export function WithholdingCertificatesPage() {
 }
 
 function WithholdingCertificates() {
+  usePageHelp(messages.help.certificates);
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();
@@ -237,7 +239,7 @@ function WithholdingCertificates() {
       {!none && <span>{text.selectedCount(chosen.length)}</span>}
       {!allReceived && !noneReceived && <span>{text.mixedState}</span>}
       <ConfirmButton
-        title={text.cancelReceipt}
+        title={text.cancelReceiptTitle(chosen.length)}
         description={text.cancelConfirm(chosen.length)}
         confirmLabel={text.cancelReceipt}
         cancelLabel={text.cancel}

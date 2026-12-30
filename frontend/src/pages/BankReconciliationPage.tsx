@@ -28,6 +28,7 @@ import { SuccessMessage } from '../components/SuccessMessage';
 import { UnsavedChangesDialog } from '../components/UnsavedChangesDialog';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { reconciliationLineColumns } from '../components/reconciliationLineColumns';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useChangeBankReconciliation } from '../hooks/useBankReconciliations';
 import { usePageSubject } from '../hooks/usePageSubject';
@@ -99,6 +100,7 @@ interface WorkspaceProps {
 }
 
 function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps) {
+  usePageHelp(messages.help.reconciliation);
   const { token } = theme.useToken();
   const minorUnit = reconciliation.currency.minor_unit;
   const isDraft = reconciliation.status === 'DRAFT';
@@ -222,7 +224,10 @@ function Workspace({ reconciliation, me, reloadFailure, change }: WorkspaceProps
       }
       actions={actions}
     >
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={messages.unsavedChanges.discardTitle(heading)}
+      />
       <ListNotices>
         {reloadFailure !== undefined && (
           <LoadFailed {...reloadFailure} style={{ marginBlock: token.marginXS }} />

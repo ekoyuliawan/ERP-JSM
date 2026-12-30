@@ -1,5 +1,5 @@
 import { FileXlsIcon } from '@phosphor-icons/react/dist/csr/FileXls';
-import { Button, Flex, Typography } from 'antd';
+import { Alert, Button, Flex } from 'antd';
 
 import { useExcelExport } from '../hooks/useReportExports';
 import type { ReportFile } from '../lib/api/reportFile';
@@ -18,9 +18,7 @@ export function ExcelExportButton({ download, disabled }: ExcelExportButtonProps
   return (
     <Flex align="center" gap="small">
       {/* The server explains what it cannot export, such as a range past Excel's row limit. */}
-      {exported.isError && (
-        <Typography.Text type="danger">{exportFailure(exported.error)}</Typography.Text>
-      )}
+      {exported.isError && <Alert type="error" showIcon title={exportFailure(exported.error)} />}
       <Button
         icon={<FileXlsIcon aria-hidden />}
         loading={exported.isPending}

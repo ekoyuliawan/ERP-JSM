@@ -3,6 +3,7 @@ import { useNavigate, useRouter } from '@tanstack/react-router';
 import { Alert, Button, theme } from 'antd';
 import { type ReactNode, useId, useState } from 'react';
 
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useFocusOnArrival } from '../hooks/useFocusOnArrival';
@@ -207,6 +208,7 @@ function DocumentDetail<Document extends CycleDocument>(props: DocumentDetailPro
   const useActions = arrangement.useActions ?? useNoActions;
   const { more, buttons, dialogs, voidBlock } = useActions(current);
   const useReview = arrangement.useReview ?? useNoReview;
+  usePageHelp(current.status === 'SUBMITTED' ? messages.help.review : messages.help.detail);
   const review = useReview(current);
   const { journal_entry: entry, reversal_journal_entry: reversal } = current.trail;
   const { token } = theme.useToken();

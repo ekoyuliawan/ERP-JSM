@@ -21,7 +21,7 @@ import {
   manualJournals,
   salesInvoices,
 } from '../lib/sourceDocuments';
-import { admin, signedInAs } from '../test/auth';
+import { admin, signedInAs, accountButton } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { cashDisbursement, cashReceipt, manualJournal, salesInvoice } from '../test/documents';
 import {
@@ -912,7 +912,7 @@ describe.each(cases)(
       expect(await unsavedQuestion()).toBeInTheDocument();
     });
 
-    it('langsung ke /login bila sesi habis saat menyimpan', async () => {
+    it('meminta masuk lagi di atas formnya bila sesi habis saat menyimpan', async () => {
       server.use(
         signedInAs(admin),
         serveOptions,
@@ -924,12 +924,13 @@ describe.each(cases)(
           ),
         ),
       );
-      const { user } = await openChanged();
+      const { user, reference } = await openChanged();
 
       await user.click(screen.getByRole('button', { name: text.save }));
 
-      expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();
-      expect(window.location.pathname).toBe('/login');
+      // By its words: AntD's ids repeat under test, so a dialog's name is not to be relied on here.
+      expect(await screen.findByText(messages.sessionExpired.title)).toBeInTheDocument();
+      expect(reference).toHaveValue('PO-777');
       expectNoQuestion();
     });
 
@@ -1388,6 +1389,75 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     expect(window.location.pathname).toBe('/sales/customers');
   });
 
+  const askedButtons = async () =>
+    within(await unsavedQuestion())
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
+  it('menyebut Draf baru dan menawarkan Simpan draf, lalu meneruskan perpindahannya', async () => {
+    let sent = 0;
+    server.use(
+      http.post('/api/v1/manual-journals', () => {
+        sent += 1;
+        return HttpResponse.json(manualJournal.draft(), { status: 201 });
+      }),
+      http.get('/api/v1/customers', () => HttpResponse.json({ items: [], total: 0 })),
+    );
+    const user = await openChanged();
+
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    expect(await unsavedQuestion()).toHaveTextContent(
+      messages.unsavedChanges.saveNewTitle(messages.nav.manualJournals),
+    );
+    expect(await askedButtons()).toEqual([
+      messages.unsavedChanges.discard,
+      messages.unsavedChanges.stay,
+      text.save,
+    ]);
+    await answer(user, 'save');
+
+    expect(
+      await screen.findByRole('heading', { name: messages.customers.title }),
+    ).toBeInTheDocument();
+    expect(window.location.pathname).toBe('/sales/customers');
+    expect(sent).toBe(1);
+  });
+
+  it('menyebut kode Draf yang diubah', async () => {
+    const draft = manualJournal.draft();
+    server.use(
+      ...serve,
+      http.get('/api/v1/manual-journals/:id', () => HttpResponse.json(draft)),
+    );
+    const user = userEvent.setup();
+    renderApp(`${list}/${draft.id}/edit`);
+    await screen.findByRole('button', { name: text.save });
+    await user.type(reference(), '8');
+
+    await visit(user, messages.nav.finance, messages.nav.manualJournals);
+
+    expect(await unsavedQuestion()).toHaveTextContent(
+      messages.unsavedChanges.saveTitle(draft.draft_code),
+    );
+  });
+
+  it('tetap di form dengan pesannya bila Simpan draf dari pertanyaan itu ditolak', async () => {
+    server.use(http.post('/api/v1/manual-journals', () => new HttpResponse(null, { status: 500 })));
+    const user = await openChanged();
+
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    await answer(user, 'save');
+
+    expect(await screen.findByText(messages.manualJournals.saveFailed)).toBeInTheDocument();
+    expectNoQuestion();
+    expect(window.location.pathname).toBe(`${list}/new`);
+    expect(reference()).toHaveValue('REF-1');
+
+    // The leaving it held is let go: the next one is asked about again.
+    await visit(user, messages.nav.sales, messages.nav.customers);
+    expect(await unsavedQuestion()).toBeInTheDocument();
+  });
+
   it('bertanya pada tombol kembali peramban', async () => {
     const user = await openChanged();
 
@@ -1462,7 +1532,7 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     server.use(http.post('/api/v1/auth/logout', () => new HttpResponse(null, { status: 204 })));
     const user = await openChanged();
 
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByText(messages.auth.logout));
 
     expect(await screen.findByRole('button', { name: messages.auth.submit })).toBeInTheDocument();

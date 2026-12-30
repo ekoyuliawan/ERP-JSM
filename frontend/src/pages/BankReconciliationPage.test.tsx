@@ -113,6 +113,17 @@ function tickBox(number: string, amount: string): HTMLElement {
 }
 
 describe('Rekonsiliasi Bank', () => {
+  it('dijawab Bantuan dengan pertanyaan tentang rekonsiliasinya', async () => {
+    const { user } = await openReconciliationAs();
+
+    await user.keyboard('?');
+
+    const panel = screen.getByRole('complementary', { name: messages.help.title });
+    for (const { question } of messages.help.reconciliation) {
+      expect(within(panel).getByText(question)).toBeInTheDocument();
+    }
+  });
+
   it('menghitung ulang selisih setiap centang, dan Selesai nonaktif selama selisih bukan 0', async () => {
     const { user } = await openReconciliationAs();
 

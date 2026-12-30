@@ -24,6 +24,7 @@ import { SideSection } from '../components/SideSection';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
 import { Loading, Unavailable } from '../components/Unavailable';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useMe } from '../hooks/useAuth';
 import { useChangeInvoiceHandover, useInvoiceHandover } from '../hooks/useInvoiceHandovers';
@@ -105,6 +106,7 @@ interface HandoverDetailProps {
 }
 
 function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
+  usePageHelp(messages.help.handover);
   const { token } = theme.useToken();
   const [dialog, setDialog] = useState<Dialog>();
   const [done, setDone] = useState<string>();

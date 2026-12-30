@@ -27,9 +27,12 @@ export function useBulkSubmit(document: SourceDocumentAdapter<{ version: number 
   const queryClient = useQueryClient();
   // Which of them is being submitted, counted from 1.
   const [at, setAt] = useState(0);
+  // What a lost Session left of the last one: the mutation fails, and still has to say this.
+  const [cutShort, setCutShort] = useState<BulkSubmitResult>();
   const submit = useMutation({
     mutationFn: async (drafts: readonly ChosenDraft[]): Promise<BulkSubmitResult> => {
       const failures: BulkSubmitResult['failures'] = [];
+      setCutShort(undefined);
       for (const [index, draft] of drafts.entries()) {
         setAt(index + 1);
         try {
@@ -37,8 +40,11 @@ export function useBulkSubmit(document: SourceDocumentAdapter<{ version: number 
           const { version } = await document.api.get(draft.id);
           await document.api.transition('submit', { id: draft.id, version });
         } catch (error) {
-          // A lost Session is no document's failure: the User is on the way to /login.
+          // A lost Session stops the rest, which stay Draf. Thrown on, so the User is asked to
+          // sign in again.
           if (error instanceof UnauthenticatedError) {
+            const left = drafts.slice(index).map((each) => ({ ...each, error }));
+            setCutShort({ of: drafts.length, failures: [...failures, ...left] });
             throw error;
           }
           // The mutation itself succeeds, so what a refusal means for the menus is said here.
@@ -53,11 +59,11 @@ export function useBulkSubmit(document: SourceDocumentAdapter<{ version: number 
     onSettled: () => invalidateEntity(queryClient, document.entity),
   });
   // Leaving the list would lose what failed, and closing the tab would stop half way. A filter or
-  // a page is the same list, and a lost Session goes to /login whatever runs.
+  // a page is the same list, and /login is reached whatever runs.
   useBlocker({
     shouldBlockFn: ({ current, next }) =>
       submit.isPending && next.pathname !== current.pathname && next.pathname !== '/login',
     enableBeforeUnload: () => submit.isPending,
   });
-  return { submit, at };
+  return { submit, at, result: submit.data ?? cutShort };
 }

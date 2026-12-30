@@ -40,6 +40,17 @@ async function open(handover = awaitingHandover(), me = admin) {
 }
 
 describe('Rincian Tanda Terima Faktur', () => {
+  it('dijawab Bantuan dengan pertanyaan tentang Tanda Terima', async () => {
+    await open();
+
+    await userEvent.setup().keyboard('?');
+
+    const panel = screen.getByRole('complementary', { name: messages.help.title });
+    for (const { question } of messages.help.handover) {
+      expect(within(panel).getByText(question)).toBeInTheDocument();
+    }
+  });
+
   it('menampilkan faktur yang diserahkan, dengan tautan ke fakturnya dan cetakannya', async () => {
     await open();
 

@@ -97,6 +97,23 @@ test.describe('halaman login', () => {
       .not.toBe('none');
   });
 
+  // Faded to 0,65 the yellow button's words read at about 4:1.
+  test('tulisan tombol yang sedang sibuk tetap terbaca, paling sedikit 4,5:1', async ({ page }) => {
+    await open(page, '/login');
+    await page.route('**/api/v1/auth/login', () => undefined);
+    await page.getByLabel(messages.auth.emailLabel).fill(user.email);
+    await page.getByLabel(messages.auth.passwordLabel, { exact: true }).fill('kata-sandi-uji');
+    await submit(page).click();
+    await expect(page.locator('form').getByRole('img', { name: messages.busy })).toBeVisible();
+
+    await expect(page.locator('form button[type="submit"]')).toHaveCSS('opacity', '1');
+    const contrast = await new AxeBuilder({ page })
+      .include('form button[type="submit"]')
+      .withRules(['color-contrast'])
+      .analyze();
+    expect(contrast.violations).toEqual([]);
+  });
+
   test('tidak beranimasi saat perangkat meminta kurangi gerak', async ({ page }) => {
     await open(page, '/login');
     // A login that never answers keeps the button's spinner on screen.
@@ -354,7 +371,7 @@ test.describe('kerangka halaman', () => {
 
   test('Page Down menggulir isi juga dari bilah atas, yang tetap berfokus', async ({ page }) => {
     await openLongForm(page);
-    const help = page.getByRole('button', { name: messages.shortcuts.title });
+    const help = page.getByRole('button', { name: messages.help.title });
     await help.focus();
     await page.keyboard.press('PageDown');
     await expect.poll(() => scrolledDown(page)).toBeGreaterThan(100);
@@ -435,7 +452,11 @@ test.describe('kerangka halaman', () => {
 // animation never ends in the page tests.
 test.describe('pencarian dan daftar pintasan', () => {
   const search = (page: Page) => page.getByRole('combobox', { name: messages.search.title });
-  const list = (page: Page) => page.getByRole('dialog', { name: messages.shortcuts.title });
+  // Beside the page, or a drawer over one too narrow to have it beside.
+  const list = (page: Page) =>
+    page
+      .getByRole('complementary', { name: messages.help.title })
+      .or(page.getByRole('dialog', { name: messages.help.title }));
   const openList = (page: Page) =>
     openAt(
       page,
@@ -459,7 +480,11 @@ test.describe('pencarian dan daftar pintasan', () => {
 
       await page.keyboard.press('?');
       await expect(list(page)).toBeVisible();
-      expect(await violations()).toEqual([]);
+      const beside = await new AxeBuilder({ page })
+        .include(width < 1024 ? '[role="dialog"]' : 'aside')
+        .withTags(wcag)
+        .analyze();
+      expect(beside.violations).toEqual([]);
       expect(await clippedText(page)).toEqual([]);
     });
   }
@@ -572,12 +597,95 @@ test.describe('pencarian dan daftar pintasan', () => {
     await expect.poll(covered).toBe(true);
   });
 
+  // The longest form there is: 60 lines and 13-digit amounts, in the page Bantuan narrows.
+  for (const width of [1024, 1366]) {
+    test(`Bantuan tidak menutup tombol simpan pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const { path, worst } =
+        visits.find(
+          ({ route, state }) =>
+            route === '/sales/invoices/$salesInvoiceId/edit' && state === undefined,
+        ) ?? {};
+      const save = page.getByRole('button', { name: messages.documentForm.save });
+      await openAt(page, path ?? '', page.getByRole('heading', { level: 1 }), worst);
+      // Sixty lines take a while to draw.
+      await expect(save).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator(busy)).toHaveCount(0);
+
+      await page.getByRole('button', { name: messages.help.title }).click();
+      await expect(list(page)).toBeFocused();
+
+      const panel = await list(page).boundingBox();
+      const button = await save.boundingBox();
+      expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(panel?.x ?? 0);
+      expect(await pageOverflow(page)).toBe(0);
+      expect(
+        await page.getByRole('main').evaluate((main) => main.scrollWidth - main.clientWidth),
+      ).toBe(0);
+    });
+  }
+
+  test('laci Bantuan utuh pada 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openAt(page, '/sales/customers', page.getByRole('heading', { level: 1 }));
+
+    await page.getByRole('button', { name: messages.help.title }).click();
+    await expect(list(page)).toBeVisible();
+
+    const { violations } = await new AxeBuilder({ page })
+      .include('[role="dialog"]')
+      .withTags(wcag)
+      .analyze();
+    expect(violations).toEqual([]);
+    const sideways = await list(page)
+      .locator('.ant-drawer-body')
+      .evaluate((body) => body.scrollWidth - body.clientWidth);
+    expect(sideways).toBe(0);
+  });
+
+  for (const width of [320, 1200]) {
+    test(`kotak masuk lagi utuh pada ${String(width)}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 640 });
+      const email = `${'a'.repeat(60)}@${'b'.repeat(30)}.co.id`;
+      await openAt(page, '/sales/customers', page.getByRole('heading', { level: 1 }), {
+        '/api/v1/me': { ...me, email },
+      });
+      await expect(page.locator(busy)).toHaveCount(0);
+      // The Session ends: what the list asks next is refused.
+      await page.route('**/api/v1/customers?*', (route) =>
+        route.fulfill({
+          status: 401,
+          contentType: 'application/problem+json',
+          body: JSON.stringify({
+            type: 'about:blank',
+            title: 'Unauthorized',
+            status: 401,
+            code: 'UNAUTHENTICATED',
+          }),
+        }),
+      );
+      await page.locator('label', { hasText: messages.statusFilter.inactive }).click();
+
+      const dialog = page.getByRole('dialog', { name: messages.sessionExpired.title });
+      await expect(dialog.getByLabel(messages.auth.passwordLabel)).toBeFocused();
+      const { violations } = await new AxeBuilder({ page })
+        .include('[role="dialog"]')
+        .withTags(wcag)
+        .analyze();
+      expect(violations).toEqual([]);
+      expect(await pageOverflow(page)).toBe(0);
+      for (const button of await dialog.getByRole('button').all()) {
+        await expect(button).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
+
   test('daftar pintasan dibuka dari menu User dan fokus kembali ke tombolnya', async ({ page }) => {
     await openList(page);
-    const account = page.getByRole('button', { name: user.email });
+    const account = page.getByRole('button', { name: new RegExp(`^${user.email},`) });
 
     await account.click();
-    await page.getByRole('menuitem', { name: messages.shortcuts.title }).click();
+    await page.getByRole('menuitem', { name: messages.help.title }).click();
     await expect(list(page)).toBeVisible();
     await page.keyboard.press('Escape');
 
@@ -587,7 +695,7 @@ test.describe('pencarian dan daftar pintasan', () => {
 
   test('daftar pintasan dari tombol bantuan mengembalikan fokus ke tombolnya', async ({ page }) => {
     await openList(page);
-    const help = page.getByRole('button', { name: messages.shortcuts.title });
+    const help = page.getByRole('button', { name: messages.help.title });
 
     await help.click();
     await expect(list(page)).toBeVisible();
@@ -612,8 +720,16 @@ test.describe('pencarian dan daftar pintasan', () => {
 test.describe('nama User 100 karakter tanpa spasi', () => {
   const name = 'W'.repeat(100);
   const by = { ...user, name };
+  // Two Roles, the first as long as a Role's name may be.
+  const role = 'R'.repeat(100);
+  const roles = [role, 'Kasir'].map((each, at) => ({
+    id: `0190f1d2-0000-7000-8000-0000000d000${String(at + 1)}`,
+    name: each,
+    is_system: false,
+  }));
+  const held = messages.nav.rolesHeld(role, 1);
   const instead = {
-    '/api/v1/me': { ...me, name },
+    '/api/v1/me': { ...me, name, roles },
     [`/api/v1/sales-invoices/${posted.id}`]: {
       ...posted,
       trail: { ...posted.trail, created_by: by, updated_by: by, posted_by: by },
@@ -638,8 +754,11 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
 
       await expect(page.getByRole('menu')).toBeVisible();
       await expect(page.getByRole('menu').getByText(me.email)).toBeVisible();
-      // The bar has room for the start of the name, from 1200px on; the menu spells it out.
-      expect(await clippedText(page)).toEqual(width >= 1200 ? [name] : []);
+      await expect(page.getByRole('menu').getByText(held)).toBeVisible();
+      // The bar has room for the start of the name and Role, from 1200px on; the menu spells
+      // them out.
+      expect(await clippedText(page)).toEqual(width >= 1200 ? [name, held] : []);
+      expect(await pageOverflow(page)).toBe(0);
     });
   }
 

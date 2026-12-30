@@ -28,7 +28,7 @@ import { useLineEdits } from '../hooks/useLineEdits';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { usePageSubject } from '../hooks/usePageSubject';
 import { useSaveKeys } from '../hooks/useSaveKeys';
-import { useScreenShortcuts } from '../hooks/useScreenShortcuts';
+import { usePageHelp, useScreenShortcuts } from '../hooks/useScreenShortcuts';
 import {
   useDocumentChange,
   useDocumentFormOptions,
@@ -45,6 +45,7 @@ import { focusFirstError, wholeLinesError } from '../lib/errorFocus';
 import { afterIsian, beforeIsian, isianOf } from '../lib/formKeys';
 import { CopyAbove } from '../lib/lineCells';
 import { messages } from '../lib/messages';
+import type { HelpEntry } from '../lib/pageHelp';
 import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { documentFailure } from '../lib/queryState';
@@ -263,6 +264,8 @@ export interface DocumentFormDeclaration<
    * loaded, lead there instead of to the list.
    */
   openedFrom?: { to: Destination; backLabel: string };
+  /** What Bantuan answers on this form, where it has more to say than on any form. */
+  help?: readonly HelpEntry[];
   /**
    * The header fields that have to be filled in, in order on screen: the form opens with the focus
    * on the first that is empty, or on the first of them when each is filled in.
@@ -582,7 +585,7 @@ function DocumentForm<
 
   // Saves the Draf and, when asked, submits it too. A Draf the Posting Engine rejects stays
   // saved here, each rule it breaks shown on the field or line it names.
-  const persist = (andSubmit: boolean) => {
+  const persist = (andSubmit: boolean, onSaved: () => void) => {
     const saveDraft = async (values: Values) => {
       const body = declaration.toInput(values, { options, saved });
       // Before the refusals of the server are placed, which number the lines as they were saved.
@@ -603,6 +606,7 @@ function DocumentForm<
         if (andSubmit) {
           latest = await submit.mutateAsync({ id: latest.id, version: latest.version });
         }
+        onSaved();
         // A User who is leaving, or has left while this saved, goes where they chose.
         if (unsaved.saved()) {
           return;
@@ -629,15 +633,27 @@ function DocumentForm<
   };
   // A second save asked for before the first is on its way would create a second Draf.
   const sending = useRef(false);
+  // Whether it went through, which the question asked on leaving needs to know.
   const send = async (andSubmit: boolean) => {
     if (sending.current || changedDocument !== undefined) {
-      return;
+      return false;
     }
     sending.current = true;
+    let done = false;
     try {
-      await persist(andSubmit)();
+      await persist(andSubmit, () => {
+        done = true;
+      })();
     } finally {
       sending.current = false;
+    }
+    return done;
+  };
+  // A save already on its way is not sent again, and a document no longer a Draf cannot be.
+  const canSaveOnLeave = !busy && changedDocument === undefined;
+  const saveOnLeave = async () => {
+    if (!(await send(false))) {
+      unsaved.stay();
     }
   };
   useSaveKeys({
@@ -669,10 +685,21 @@ function DocumentForm<
     [hasGrid, isPicked, canSubmit],
   );
   useScreenShortcuts(shortcuts.list);
+  usePageHelp(declaration.help ?? messages.help.form);
 
   const messagesAbove = (
     <>
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog
+        changes={unsaved}
+        title={
+          !canSaveOnLeave
+            ? messages.unsavedChanges.discardTitle(title)
+            : saved === undefined
+              ? messages.unsavedChanges.saveNewTitle(document.label)
+              : messages.unsavedChanges.saveTitle(saved.draft_code)
+        }
+        onSave={canSaveOnLeave ? saveOnLeave : undefined}
+      />
       {saved === undefined && declaration.notice}
       <FailureMessage failure={changedDocument?.id}>
         {changedDocument !== undefined && (

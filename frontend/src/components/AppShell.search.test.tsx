@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { SearchResults } from '../lib/api/client';
 import { messages } from '../lib/messages';
-import { admin, salesInvoiceReader, warehouseStaff } from '../test/auth';
+import { admin, salesInvoiceReader, warehouseStaff, accountButton } from '../test/auth';
 import { deferred } from '../test/deferred';
 import { idr, mitra, net30, sinar } from '../test/fixtures';
 import { openModule } from '../test/menu';
@@ -175,14 +175,11 @@ describe('pencarian Ctrl K', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('menutup daftar pintasan yang ada di bawahnya saat halaman dibuka', async () => {
+  it('membiarkan Bantuan di samping halaman yang dibuka dari pencarian', async () => {
     const { user } = await openShell('/settings/company');
     await user.keyboard('?');
-    // The list takes the focus a moment after it opens, and would take it out of the search midword.
-    const list = await screen.findByRole('dialog', { name: messages.shortcuts.title });
-    await waitFor(() => {
-      expect(list).toContainElement(document.querySelector(':focus'));
-    });
+    expect(screen.getByRole('complementary', { name: messages.help.title })).toHaveFocus();
+
     await pressSearch(user);
     await waitFor(() => {
       expect(searchField()).toHaveFocus();
@@ -190,10 +187,9 @@ describe('pencarian Ctrl K', () => {
     await user.type(searchField(), 'pelanggan{Enter}');
 
     await waitFor(() => {
-      expect(
-        screen.queryByRole('region', { name: messages.shortcuts.anywhere }),
-      ).not.toBeInTheDocument();
+      expect(screen.getByRole('main')).toHaveFocus();
     });
+    expect(screen.getByRole('complementary', { name: messages.help.title })).toBeInTheDocument();
   });
 
   it('tidak merebut fokus kemudian bila pengguna memilih tetap di halaman', async () => {
@@ -562,7 +558,7 @@ describe('Terakhir dibuka di Ctrl K', () => {
     expect(Object.keys(window.localStorage)).toContain(`erp-jsm.recent.${admin.id}`);
 
     await user.keyboard('{Escape}');
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByRole('menuitem', { name: messages.auth.logout }));
 
     await waitFor(() => {
@@ -581,7 +577,7 @@ describe('Terakhir dibuka di Ctrl K', () => {
       expect(Object.keys(window.localStorage)).toContain(`erp-jsm.recent.${admin.id}`);
     });
 
-    await user.click(screen.getByRole('button', { name: admin.name }));
+    await user.click(screen.getByRole('button', { name: accountButton }));
     await user.click(await screen.findByRole('menuitem', { name: messages.auth.logout }));
 
     await waitFor(() => {

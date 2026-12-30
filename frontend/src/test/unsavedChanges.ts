@@ -7,11 +7,11 @@ import { messages } from '../lib/messages';
 
 const text = messages.unsavedChanges;
 
-// Found by its title, not its accessible name: under test AntD gives every generated id the same
+// Found by what it says, not its accessible name: under test AntD gives every generated id the same
 // value, so the dialog's name is whatever element on the page took that id first. A closed dialog
 // stays in the page with its leave animation, which jsdom never ends.
 function shownQuestion(): HTMLElement | null {
-  const dialog = screen.queryByText(text.title)?.closest<HTMLElement>('[role="dialog"]') ?? null;
+  const dialog = screen.queryByText(text.body)?.closest<HTMLElement>('[role="dialog"]') ?? null;
   return dialog?.classList.contains('ant-zoom-leave') === true ? null : dialog;
 }
 
@@ -29,8 +29,9 @@ export function expectNoQuestion() {
   expect(shownQuestion()).toBeNull();
 }
 
-export async function answer(user: UserEvent, choice: 'stay' | 'discard') {
-  await user.click(within(await unsavedQuestion()).getByRole('button', { name: text[choice] }));
+export async function answer(user: UserEvent, choice: 'stay' | 'discard' | 'save') {
+  const name = choice === 'save' ? messages.documentForm.save : text[choice];
+  await user.click(within(await unsavedQuestion()).getByRole('button', { name }));
 }
 
 /** Asks for another page, as a link, Ctrl K, or the browser's back button does. */

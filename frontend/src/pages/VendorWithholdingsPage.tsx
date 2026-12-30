@@ -245,7 +245,7 @@ function VendorWithholdings() {
       {canUpdate && (
         <>
           <ConfirmButton
-            title={text.cancelRecord}
+            title={text.cancelRecordTitle(chosen.length)}
             description={text.cancelConfirm(chosen.length)}
             confirmLabel={text.cancelRecord}
             cancelLabel={text.cancel}

@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"slices"
 	"testing"
@@ -66,6 +67,44 @@ func permissionsOf(t *testing.T, baseURL string, cookie *http.Cookie) []string {
 	}
 	slices.Sort(current.Permissions)
 	return current.Permissions
+}
+
+func TestMeNamesTheRolesOfTheUserInOrder(t *testing.T) {
+	in := newInstance(t)
+	grantUser(t, in.Pool, "keuangan@jsm.co.id", map[string][]string{
+		"penyunting": {"company_settings.update"},
+		"Pembaca":    {"company_settings.read"},
+	})
+	srv := in.srv
+	rolesOf := func(cookie *http.Cookie) []string {
+		t.Helper()
+		res := call(t, http.MethodGet, srv.URL+"/api/v1/me", nil, cookie)
+		if res.status != http.StatusOK {
+			t.Fatalf("/me status %d, want 200; body %s", res.status, res.body)
+		}
+		var current struct {
+			Roles []struct {
+				Name     string `json:"name"`
+				IsSystem bool   `json:"is_system"`
+			} `json:"roles"`
+		}
+		if err := json.Unmarshal(res.body, &current); err != nil {
+			t.Fatal(err)
+		}
+		names := []string{}
+		for _, role := range current.Roles {
+			names = append(names, fmt.Sprintf("%s:%t", role.Name, role.IsSystem))
+		}
+		return names
+	}
+
+	if got := rolesOf(in.admin); !slices.Equal(got, []string{"ADMINISTRATOR:true"}) {
+		t.Errorf("admin roles = %v, want the system Role", got)
+	}
+	want := []string{"Pembaca:false", "penyunting:false"}
+	if got := rolesOf(loginAs(t, srv.URL, "keuangan@jsm.co.id")); !slices.Equal(got, want) {
+		t.Errorf("two-role User roles = %v, want %v", got, want)
+	}
 }
 
 type companySettings struct {

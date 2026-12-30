@@ -21,6 +21,7 @@ import { PastEndNotice } from '../components/PastEndNotice';
 import { RequirePermission } from '../components/RequirePermission';
 import { ResultAnnouncement } from '../components/ResultAnnouncement';
 import { StartBankReconciliationDialog } from '../components/StartBankReconciliationDialog';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useMe } from '../hooks/useAuth';
 import {
   useBankReconciliationFormOptions,
@@ -99,6 +100,7 @@ export function BankReconciliationsPage() {
 }
 
 function BankReconciliationList() {
+  usePageHelp(messages.help.reconciliations);
   const search = route.useSearch();
   const navigate = route.useNavigate();
   const me = useMe();

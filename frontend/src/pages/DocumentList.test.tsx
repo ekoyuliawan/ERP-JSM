@@ -1126,6 +1126,38 @@ describe('Memilih banyak dokumen di daftar, dan mengekspornya', () => {
     expect(noBar()).not.toBeInTheDocument();
   });
 
+  it('mengatakan yang belum diajukan bila sesi habis di tengah jalan', async () => {
+    serve();
+    server.use(
+      http.get(`${api}/:id`, ({ params }) =>
+        HttpResponse.json(params.id === draft.id ? draft : otherDraft),
+      ),
+      http.post(`${api}/:id/submit`, ({ params }) =>
+        params.id === draft.id
+          ? HttpResponse.json(salesInvoice.submitted({ id: draft.id }))
+          : HttpResponse.json(
+              { type: 'about:blank', title: 'Unauthorized', status: 401, code: 'UNAUTHENTICATED' },
+              { status: 401 },
+            ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderApp(page);
+    await loaded();
+    await user.click(box(draft.draft_code));
+    await user.click(box(otherDraft.draft_code));
+
+    await user.click(within(bar()).getByRole('button', { name: row.submitChosen(2, list.noun) }));
+
+    expect(await screen.findByText(row.submitted(1, 2, list.noun))).toBeInTheDocument();
+    expect(
+      screen.getByText(row.submitFailure(otherDraft.draft_code, row.submitSessionEnded), {
+        exact: false,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(messages.sessionExpired.title)).toBeInTheDocument();
+  });
+
   /** A submit of the first Draf that answers only once released. */
   function holdSubmit() {
     const held = deferred();

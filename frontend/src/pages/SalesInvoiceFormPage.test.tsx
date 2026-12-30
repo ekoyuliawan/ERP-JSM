@@ -968,7 +968,7 @@ describe('Papan ketik di form Faktur Penjualan', () => {
     expect(within(bar).getByText(keys.saveHint)).toBeInTheDocument();
     expect(within(bar).getByText(keys.submitHint)).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: messages.shortcuts.title }));
+    await user.click(screen.getByRole('button', { name: messages.help.title }));
     const form = await screen.findByRole('region', { name: keys.title });
     for (const does of [
       keys.enter,

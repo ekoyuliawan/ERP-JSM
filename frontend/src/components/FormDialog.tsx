@@ -1,8 +1,10 @@
 import { Modal } from 'antd';
-import { type ReactNode, useCallback } from 'react';
+import { type ReactNode } from 'react';
 
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { messages } from '../lib/messages';
 import { wideDialogWidth } from '../theme';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
 
@@ -38,20 +40,7 @@ export function FormDialog({
   children,
 }: FormDialogProps) {
   useReturnFocus();
-  const focusFirstInput = useCallback((body: HTMLDivElement | null) => {
-    if (body === null) {
-      return;
-    }
-    // The dialog is not yet in the document while React commits it.
-    const due = setTimeout(() => {
-      if (!body.contains(document.activeElement)) {
-        body.querySelector<HTMLElement>(enabledInputs)?.focus();
-      }
-    });
-    return () => {
-      clearTimeout(due);
-    };
-  }, []);
+  const focusFirstInput = useDialogFocus(enabledInputs);
   const close = () => {
     if (!busy) {
       unsaved.guard(onClose);
@@ -60,7 +49,7 @@ export function FormDialog({
   return (
     <>
       {/* Beside the dialog, not inside it: its Escape would reach the dialog's too. */}
-      <UnsavedChangesDialog changes={unsaved} />
+      <UnsavedChangesDialog changes={unsaved} title={messages.unsavedChanges.discardTitle(title)} />
       <Modal
         open
         title={title}

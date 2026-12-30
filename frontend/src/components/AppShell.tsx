@@ -11,15 +11,18 @@ import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRememberOpened } from '../hooks/useRememberOpened';
-import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
+import { usePageHelpLists, useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useScrollKeys } from '../hooks/useScrollKeys';
+import { useSessionExpiry } from '../hooks/useSessionExpiry';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { useSignOut } from '../hooks/useSignOut';
 import { UnauthenticatedError } from '../lib/api/client';
 import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
+import { PageHelpContext } from '../lib/pageHelp';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { contentId, narrowScreen } from '../lib/pageScroller';
+import { rolesSummary } from '../lib/roleForm';
 import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
 import type { Destination } from '../lib/sourceDocuments';
 import { instantTheme } from '../theme';
@@ -30,13 +33,20 @@ import { ChangePasswordDialog } from './ChangePasswordDialog';
 import { CommandSearch } from './CommandSearch';
 import { ForcedPasswordChange } from './ForcedPasswordChange';
 import { LoadFailed } from './LoadFailed';
+import { HelpDrawer, HelpPanel } from './HelpPanel';
 import { OpenPeriod } from './OpenPeriod';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
 import { PageTrail } from './PageTrail';
-import { ShortcutsDialog } from './ShortcutsDialog';
+import { SessionExpiredDialog } from './SessionExpiredDialog';
 
 export function AppShell() {
+  // Someone else signing in over the screen starts it over: nothing typed by the other is theirs.
+  const { generation } = useSessionExpiry();
+  return <Shell key={generation} />;
+}
+
+function Shell() {
   const me = useMe();
   const handleLogout = useSignOut();
   const navigate = useNavigate();
@@ -48,9 +58,10 @@ export function AppShell() {
   const rail = useRef<RailHandle>(null);
   const userButton = useRef<HTMLButtonElement>(null);
   const [searching, setSearching] = useState(false);
-  const [listing, setListing] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
+  const [pageHelp, addPageHelp] = usePageHelpLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
   const failure = useLoadFailure(me);
@@ -58,14 +69,21 @@ export function AppShell() {
   // Without the User there is nothing to search or list: a key pressed then must not open a
   // dialog over the failure, nor once the Session is read after all.
   // Nor over the change of a Temporary Password, which stands in for the whole application.
-  const forced = me.data?.must_change_password === true;
+  const temporary = me.data?.must_change_password === true;
+  const session = useSessionExpiry(me.data !== undefined && !temporary);
+  // One set while the User was in the middle of the page is replaced over it, not in place of it.
+  const forced = temporary && !session.expired;
   const signedIn = me.data !== undefined && !forced;
+  // Nor over the question to sign in again, which nothing may stand in front of.
+  const answering = signedIn && !session.expired;
   useShortcutKeys({
     search: () => {
-      setSearching(signedIn);
+      setSearching(answering);
     },
-    list: () => {
-      setListing(signedIn);
+    help: () => {
+      // Over a dialog it would open behind it, and take the focus out of it.
+      const inDialog = document.activeElement?.closest('[role="dialog"]') !== null;
+      setHelpOpen((open) => answering && !open && !inDialog);
     },
   });
 
@@ -91,6 +109,8 @@ export function AppShell() {
     return <ForcedPasswordChange onLogout={handleLogout} />;
   }
 
+  const roles = rolesSummary(me.data?.roles ?? []);
+
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });
   };
@@ -107,8 +127,10 @@ export function AppShell() {
       keepFocusInPage();
       return;
     }
-    // Neither the list of shortcuts nor the drawer the search was opened over stays on the page.
-    setListing(false);
+    // Neither Bantuan over a narrow page nor the drawer the search was opened over stays on it.
+    if (narrow) {
+      setHelpOpen(false);
+    }
     setOpenedBySearch((count) => count + 1);
     const from = pathname;
     const chosenPath = router.buildLocation(chosen).pathname;
@@ -204,14 +226,14 @@ export function AppShell() {
                       type="text"
                       shape="circle"
                       icon={<QuestionIcon aria-hidden />}
-                      aria-label={messages.shortcuts.title}
-                      title={messages.shortcuts.title}
-                      aria-haspopup="dialog"
+                      aria-label={messages.help.title}
+                      title={messages.help.title}
+                      aria-expanded={helpOpen}
                       aria-keyshortcuts="?"
                       onClick={(event) => {
-                        // As for the search: the dialog gives the focus back to what had it.
+                        // As for the search: Bantuan gives the focus back to what had it.
                         event.currentTarget.focus();
-                        setListing(true);
+                        setHelpOpen((open) => !open);
                       }}
                     />
                     <Dropdown
@@ -224,19 +246,21 @@ export function AppShell() {
                             label: (
                               <div className={styles.account}>
                                 <div className={styles.accountName}>{me.data.name}</div>
+                                {/* In full here: the bar cuts a long one. */}
+                                {roles !== undefined && <div>{roles}</div>}
                                 <div>{me.data.email}</div>
                               </div>
                             ),
                             children: [
                               {
-                                key: 'shortcuts',
+                                key: 'help',
                                 icon: <QuestionIcon aria-hidden />,
-                                label: messages.shortcuts.title,
+                                label: messages.help.title,
                                 extra: '?',
                                 onClick: () => {
                                   // The item closes with its menu: the focus goes back to the button.
                                   userButton.current?.focus();
-                                  setListing(true);
+                                  setHelpOpen(true);
                                 },
                               },
                               {
@@ -263,13 +287,19 @@ export function AppShell() {
                         ref={userButton}
                         type="text"
                         className={styles.user ?? ''}
-                        aria-label={me.data.name}
+                        // The Role is read with the name, as it is written under it.
+                        aria-label={
+                          roles === undefined ? me.data.name : `${me.data.name}, ${roles}`
+                        }
                         title={me.data.name}
                       >
                         <Avatar aria-hidden size="small" className={styles.initials ?? ''}>
                           <span data-initials={personInitials(me.data.name)} />
                         </Avatar>
-                        <span className={styles.userName}>{me.data.name}</span>
+                        <span className={styles.who}>
+                          <span className={styles.userName}>{me.data.name}</span>{' '}
+                          <span className={styles.userRoles}>{roles}</span>
+                        </span>
                         <CaretDownIcon aria-hidden size="1em" />
                       </Button>
                     </Dropdown>
@@ -277,28 +307,44 @@ export function AppShell() {
                 </>
               )}
             </header>
-            {/* Focusable so a page can keep the focus here when what held it leaves it. */}
-            <Layout.Content
-              ref={content}
-              id={contentId}
-              data-scroll-restoration-id={contentId}
-              tabIndex={-1}
-              className={styles.content ?? ''}
-            >
-              <div className={styles.page}>
-                <ScreenShortcutsContext value={addScreenShortcuts}>
-                  {me.data === undefined ? (
-                    <Page title={name ?? messages.appName}>
-                      <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
-                    </Page>
-                  ) : (
-                    <Outlet />
-                  )}
-                </ScreenShortcutsContext>
-              </div>
-            </Layout.Content>
+            <div className={styles.stage}>
+              {/* Focusable so a page can keep the focus here when what held it leaves it. */}
+              <Layout.Content
+                ref={content}
+                id={contentId}
+                data-scroll-restoration-id={contentId}
+                tabIndex={-1}
+                className={styles.content ?? ''}
+              >
+                <div className={styles.page}>
+                  <PageHelpContext value={addPageHelp}>
+                    <ScreenShortcutsContext value={addScreenShortcuts}>
+                      {me.data === undefined ? (
+                        <Page title={name ?? messages.appName}>
+                          <LoadFailed message={messages.sessionLoadFailed} retry={[me]} />
+                        </Page>
+                      ) : (
+                        <Outlet />
+                      )}
+                    </ScreenShortcutsContext>
+                  </PageHelpContext>
+                </div>
+              </Layout.Content>
+              {helpOpen && !narrow && (
+                <HelpPanel
+                  help={pageHelp.flat()}
+                  screenLists={screenShortcuts}
+                  onClose={() => {
+                    setHelpOpen(false);
+                  }}
+                />
+              )}
+            </div>
           </div>
         </div>
+        {session.expired && me.data !== undefined && (
+          <SessionExpiredDialog me={me.data} onSignedIn={session.renew} />
+        )}
         {changingPassword && (
           <ChangePasswordDialog
             onClose={() => {
@@ -316,14 +362,16 @@ export function AppShell() {
             }}
             onClosed={handleSearchClosed}
           />
-          <ShortcutsDialog
-            open={listing}
-            screenLists={screenShortcuts}
-            onClose={() => {
-              setListing(false);
-            }}
-            onClosed={keepFocusInPage}
-          />
+          {narrow && (
+            <HelpDrawer
+              open={helpOpen}
+              help={pageHelp.flat()}
+              screenLists={screenShortcuts}
+              onClose={() => {
+                setHelpOpen(false);
+              }}
+            />
+          )}
         </ConfigProvider>
       </Layout>
     </PageTitle>

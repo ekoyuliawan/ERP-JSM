@@ -34,6 +34,12 @@ const paymentTermDiscount = (percent: string, days: number, net: number) =>
   `${percent}/${String(days)} n/${String(net)}`;
 
 /** What Catat Faktur Pajak says on a Faktur Penjualan and on a Tagihan Vendor alike. */
+const askOrSaveHelp = {
+  question: 'Simpan draf atau Simpan & ajukan?',
+  answer:
+    'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form mengatakan apakah dokumennya sudah siap.',
+};
+
 const taxInvoiceText = {
   recordTaxInvoice: 'Catat Faktur Pajak',
   taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
@@ -271,6 +277,15 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
     forgotPassword: 'Lupa password? Hubungi administrator.',
   },
+  /** The question over a screen whose Session has ended. */
+  sessionExpired: {
+    title: 'Sesi Anda sudah habis',
+    body: 'Masuk lagi untuk melanjutkan. Halaman ini dan isiannya masih ada di belakang kotak ini.',
+    /** Beside the change of a Temporary Password asked for there. */
+    kept: 'Halaman dan isiannya masih ada di belakang kotak ini.',
+    otherUser: 'Masuk dengan akun lain akan membuang isian itu.',
+    submit: 'Masuk lagi',
+  },
   password: {
     title: 'Ganti password',
     current: 'Password lama',
@@ -369,7 +384,10 @@ export const messages = {
   sessionLoadFailed: 'Aplikasi gagal dimuat. Coba lagi beberapa saat lagi.',
   reload: 'Muat ulang',
   unsavedChanges: {
-    title: 'Perubahan belum disimpan',
+    /** Names the page or dialog the input is on. */
+    discardTitle: (on: string) => `Buang perubahan di “${on}”?`,
+    saveTitle: (code: string) => `Simpan perubahan ${code}?`,
+    saveNewTitle: (label: string) => `Simpan ${label} baru?`,
     body: 'Isian yang sudah diketik akan hilang.',
     stay: 'Lanjut mengisi',
     discard: 'Buang perubahan',
@@ -418,7 +436,7 @@ export const messages = {
     postConfirm: (code: string) => `Posting ${label} ${code}?`,
     postHelp:
       'Dokumen mendapat nomor resmi dan Entri Jurnal. Sesudahnya tidak bisa diubah atau dikembalikan ke Draf, hanya bisa dibatalkan lewat Void.',
-    confirmPost: 'Ya, posting',
+    confirmPost: `Posting ${label}`,
     /** The date the Posting confirmation reads back. */
     recapDateLabel: 'Tanggal',
     void: 'Void',
@@ -427,7 +445,7 @@ export const messages = {
     cancel: 'Batal',
     deleteConfirm: (code: string) => `Hapus ${label} ${code}?`,
     deleteHelp: 'Draf dan seluruh barisnya dihapus permanen.',
-    confirmDelete: 'Ya, hapus',
+    confirmDelete: 'Hapus Draf',
     deleted: (code: string) => `${label} ${code} sudah dihapus.`,
     draftSaved: `Draf ${label} tersimpan.`,
     submitted: `${label} sudah diajukan.`,
@@ -682,6 +700,7 @@ export const messages = {
     submitRefused: 'gagal diajukan. Coba lagi beberapa saat lagi',
     submitConflict: 'sudah diubah orang lain',
     submitGone: 'sudah tidak ada',
+    submitSessionEnded: 'sesi habis sebelum diajukan',
     /** Heads the print of several documents, and names its tab. */
     printTitle: (chosen: number, label: string) => `Cetak ${count(chosen)} ${label}`,
     printNothing: 'Tidak ada dokumen yang dipilih untuk dicetak.',
@@ -731,13 +750,172 @@ export const messages = {
     choose: 'pilih',
     open: 'buka',
   },
+  help: {
+    title: 'Bantuan',
+    close: 'Tutup Bantuan',
+    here: 'Di halaman ini',
+    list: [
+      {
+        question: 'Dokumen yang dicari tidak kelihatan?',
+        answer:
+          'Periksa tab, rentang tanggal, dan Saring di atas daftar. Kotak cari mencari tanpa memakai rentang tanggal.',
+      },
+      {
+        question: 'Kolomnya bisa diatur?',
+        answer: 'Bisa. Tombol Atur kolom dan jarak baris di atas daftar memilih kolom yang tampil.',
+      },
+    ],
+    detail: [
+      {
+        question: 'Apa bedanya Draf, Diajukan, dan Diposting?',
+        answer:
+          'Draf masih bisa diubah. Diajukan menunggu diperiksa. Diposting sudah punya nomor resmi dan Entri Jurnal.',
+      },
+      {
+        question: 'Salah sesudah diposting?',
+        answer:
+          'Dokumen Diposting tidak bisa diubah. Buka Aksi lain, pilih Void, lalu buat dokumen baru.',
+      },
+      {
+        question: 'Draf tidak dipakai lagi?',
+        answer: 'Pilih Hapus di halaman Draf itu. Draf dan barisnya dihapus permanen.',
+      },
+    ],
+    review: [
+      {
+        question: 'Apa yang perlu diperiksa?',
+        answer:
+          'Cocokkan isinya, baca Perlu diperiksa, dan lihat Jurnal yang akan terbentuk sebelum Posting.',
+      },
+      {
+        question: 'Dokumennya salah?',
+        answer:
+          'Pilih Kembalikan ke Draf dan tulis alasannya. Sesudah diperbaiki, dokumennya diajukan lagi.',
+      },
+      {
+        question: 'Bisa dibatalkan sesudah Posting?',
+        answer: 'Hanya dengan Void. Dokumennya tidak bisa diubah atau kembali ke Draf.',
+      },
+    ],
+    form: [
+      askOrSaveHelp,
+      {
+        question: 'Salah sesudah diposting?',
+        answer: 'Buka dokumennya, pilih Aksi lain, lalu Void. Sesudah itu buat dokumen baru.',
+      },
+    ],
+    salesInvoiceForm: [
+      askOrSaveHelp,
+      {
+        question: 'Harga terakhir dari mana?',
+        answer:
+          'Dari Faktur Penjualan terbaru yang sudah Diposting untuk Pelanggan, Barang/Jasa, dan satuan yang sama. Harganya tidak pernah terisi sendiri.',
+      },
+      {
+        question: 'Salah sesudah diposting?',
+        answer: 'Buka fakturnya, pilih Aksi lain, lalu Void. Sesudah itu buat faktur baru.',
+      },
+    ],
+    report: [
+      {
+        question: 'Angkanya dari dokumen yang mana?',
+        answer: 'Dari dokumen yang sudah Diposting. Draf dan dokumen Diajukan belum dihitung.',
+      },
+      {
+        question: 'Bisa dibawa ke Excel?',
+        answer: 'Bisa, dengan tombol Ekspor Excel di atas laporan.',
+      },
+    ],
+    account: [
+      {
+        question: 'Akun ini tidak dipakai lagi?',
+        answer:
+          'Buka akunnya, hilangkan centang Aktif, lalu simpan. Akun yang dipakai di Pemetaan Akun dipindahkan dulu di sana.',
+      },
+    ],
+    roles: [
+      {
+        question: 'Role tidak dipakai lagi?',
+        answer:
+          'Buka Role itu, pilih Aksi lain, lalu Hapus Role. Hanya bisa bila tidak diberikan ke User mana pun, juga yang nonaktif.',
+      },
+    ],
+    role: [
+      {
+        question: 'Ingin Role yang mirip?',
+        answer: 'Buka Role yang paling dekat, pilih Salin Role, lalu ubah izinnya.',
+      },
+      {
+        question: 'Bagaimana memberikannya ke User?',
+        answer: 'Di halaman User, buka User itu lalu pilih Role-nya.',
+      },
+    ],
+    handover: [
+      {
+        question: 'Isinya salah?',
+        answer: 'Tanda Terima tidak bisa diubah. Pilih Batalkan Tanda Terima, lalu buat yang baru.',
+      },
+      {
+        question: 'Pelanggan sudah menandatangani?',
+        answer:
+          'Pilih Catat penerimaan, lalu isi nama penerima dan tanggal terima. Bila salah isi, pakai Koreksi penerimaan.',
+      },
+    ],
+    handoverForm: [
+      {
+        question: 'Faktur yang dicari tidak ada?',
+        answer:
+          'Yang ditawarkan hanya milik Pelanggan yang dipilih, sudah Diposting, dan belum ada di Tanda Terima lain.',
+      },
+      {
+        question: 'Bisa diubah sesudah disimpan?',
+        answer: 'Tidak. Yang salah dibatalkan, lalu dibuat baru.',
+      },
+    ],
+    certificates: [
+      {
+        question: 'Bukti Potong dari Pelanggan sudah datang?',
+        answer: 'Centang barisnya, pilih Terima Bukti Potong, lalu isi nomor dan tanggalnya.',
+      },
+      {
+        question: 'Salah dicatat?',
+        answer: 'Centang barisnya, lalu pilih Batalkan penerimaan.',
+      },
+    ],
+    reconciliations: [
+      {
+        question: 'Bagaimana memulainya?',
+        answer: 'Pilih Mulai Rekonsiliasi, lalu isi rekening, tanggal, dan saldo rekening koran.',
+      },
+    ],
+    reconciliation: [
+      {
+        question: 'Kenapa Selesai belum bisa dipilih?',
+        answer:
+          'Selisihnya harus 0. Centang baris yang sudah ada di rekening koran, dan periksa saldo rekening koran.',
+      },
+      {
+        question: 'Ada baris yang belum tampil di rekening koran?',
+        answer: 'Biarkan tidak dicentang. Baris itu terbawa ke rekonsiliasi berikutnya.',
+      },
+    ],
+    master: [
+      {
+        question: 'Data ini tidak dipakai lagi?',
+        answer: 'Tidak perlu dihapus. Buka datanya, hilangkan centang Aktif, lalu simpan.',
+      },
+      {
+        question: 'Data lama tidak kelihatan?',
+        answer: 'Pilih Nonaktif atau Semua di atas daftarnya.',
+      },
+    ],
+  },
   shortcuts: {
     listSearch: { title: 'Pencarian daftar', focus: 'Cari di daftar ini' },
-    title: 'Pintasan papan ketik',
     anywhere: 'Di mana saja',
     search: 'Cari dokumen, Pelanggan, Vendor, atau halaman',
-    list: 'Buka daftar pintasan ini',
-    close: 'Tutup menu, pencarian, atau dialog',
+    list: 'Buka atau tutup Bantuan ini',
+    close: 'Tutup menu, pencarian, dialog, atau Bantuan yang sedang Anda pakai',
     form: {
       title: 'Di form dokumen',
       enter: 'Terima isian lalu ke isian berikutnya',
@@ -789,6 +967,9 @@ export const messages = {
     related: 'Laporan terkait',
     closePanel: 'Tutup menu',
     toHome: (appName: string) => `${appName}, ke Beranda`,
+    /** The Role under the User's name, and how many more they hold. */
+    rolesHeld: (first: string, others: number) =>
+      others === 0 ? first : `${first} dan ${count(others)} lainnya`,
     openPeriod: (month: string) => `Terbuka mulai ${month}`,
     noOpenPeriod: 'Tidak ada periode terbuka',
     home: 'Beranda',
@@ -987,6 +1168,9 @@ export const messages = {
   forbidden: {
     title: '403',
     description: 'Anda tidak memiliki izin untuk membuka halaman ini.',
+    roles: (held: string) =>
+      `Izin diatur Administrator di Pengaturan, bagian Role. Role Anda sekarang: ${held}.`,
+    home: 'Kembali ke Beranda',
   },
   /** The signature block closing a printed Faktur Penjualan or Nota Kredit. */
   companySignature: {
@@ -1019,9 +1203,9 @@ export const messages = {
     logoUpload: 'Unggah logo',
     logoReplace: 'Ganti logo',
     logoRemove: 'Hapus logo',
-    logoRemoveQuestion: 'Hapus logo?',
+    logoRemoveQuestion: 'Hapus logo Perusahaan?',
     logoRemoveHelp: 'Cetakan dokumen tidak lagi memuat logo.',
-    logoRemoveConfirm: 'Ya, hapus',
+    logoRemoveConfirm: 'Hapus logo',
     logoRemoveCancel: 'Batal',
     logoSaved: 'Logo tersimpan.',
     logoRemoved: 'Logo dihapus.',
@@ -1664,8 +1848,8 @@ export const messages = {
     closeConfirm: (period: string) => `Tutup Periode Fiskal ${period}?`,
     closeConfirmHelp: 'Periode Fiskal yang ditutup menolak semua posting dan void.',
     reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
-    confirmClose: 'Ya, tutup',
-    confirmReopen: 'Ya, buka kembali',
+    confirmClose: 'Tutup periode',
+    confirmReopen: 'Buka kembali periode',
     closedDone: (period: string) => `Periode Fiskal ${period} ditutup.`,
     reopenedDone: (period: string) => `Periode Fiskal ${period} dibuka kembali.`,
     closedBy: (at: string, name: string) => `Ditutup ${at} oleh ${name}`,
@@ -2094,7 +2278,7 @@ export const messages = {
     cancelTitle: (number: string) => `Batalkan Tanda Terima ${number}`,
     cancelHelp: 'Nomornya tidak dipakai lagi, sedangkan dokumennya dapat masuk Tanda Terima baru.',
     cancelReasonLabel: 'Alasan',
-    confirmCancel: 'Ya, batalkan',
+    confirmCancel: 'Batalkan Tanda Terima',
     dialogClose: 'Tutup',
     moreActions: 'Aksi lain',
     none: 'Belum ada Tanda Terima.',
@@ -2905,6 +3089,8 @@ export const messages = {
     oneVendor: 'Pilih tagihan satu Vendor untuk dicatat bersama.',
     mixedState: 'Pilih tagihan yang keadaannya sama: semua Belum dibuat atau semua Sudah dibuat.',
     selectRow: (bill: string, vendor: string) => `Pilih ${bill}, ${vendor}`,
+    cancelRecordTitle: (count: number) =>
+      `Batalkan pencatatan ${String(count)} Bukti Potong Vendor?`,
     cancelConfirm: (count: number) =>
       `Menghapus nomor dan tanggal Bukti Potong dari ${String(count)} tagihan; keadaannya kembali Belum dibuat.`,
     recordIntro: (count: number) =>
@@ -2951,6 +3137,7 @@ export const messages = {
     mixedState: 'Pilih Bukti Potong yang keadaannya sama: semua sudah Diterima atau semua belum.',
     selectRow: (payment: string, invoice: string, customer: string) =>
       `Pilih Bukti Potong ${payment}, ${invoice}, ${customer}`,
+    cancelReceiptTitle: (count: number) => `Batalkan penerimaan ${String(count)} Bukti Potong?`,
     cancelConfirm: (count: number) =>
       `Mengembalikan ${String(count)} Bukti Potong ke Belum diterima; nomor dan tanggalnya dihapus.`,
     receiveTitle: 'Terima Bukti Potong',
