@@ -37,6 +37,8 @@ export interface CustomerPaymentLineValues {
   cash: string;
   /** Diskon pelunasan typed, in id-ID form; "" is none. */
   discount: string;
+  /** The User typed the Diskon pelunasan, so the form leaves it as it is. Not saved. */
+  own_discount: boolean;
   /** PPh 23 dipotong typed, in id-ID form; "" is none. */
   pph23_withheld: string;
   /** Kredit dipakai typed, in id-ID form; "" is none. */
@@ -69,6 +71,7 @@ export function customerPaymentSchema(currency: Currency) {
           invalid: text.discountRequired,
         }),
       ]),
+      own_discount: z.boolean(),
       pph23_withheld: z.union([
         z.literal(''),
         typedAmount(currency, text, { required: text.pph23Required, invalid: text.pph23Required }),
@@ -130,6 +133,7 @@ export function emptyLine(): CustomerPaymentLineValues {
     due_date: '',
     cash: '',
     discount: '',
+    own_discount: false,
     pph23_withheld: '',
     credit_used: '',
   };
@@ -235,6 +239,7 @@ export function customerPaymentValues(document: CustomerPayment): CustomerPaymen
         due_date: invoice.due_date,
         cash: formatAmount(cash, minorUnit),
         discount: optionalAmount(discount, minorUnit),
+        own_discount: false,
         pph23_withheld: optionalAmount(pph23_withheld, minorUnit),
         credit_used: optionalAmount(credit_used, minorUnit),
       })),
@@ -299,6 +304,7 @@ export function chosenLine(invoice: OpenInvoice, minorUnit: number): CustomerPay
     due_date: invoice.due_date,
     cash: '',
     discount: optionalAmount(discount, minorUnit),
+    own_discount: false,
     pph23_withheld: optionalAmount(withheld, minorUnit),
     // Credit is drawn on purpose, never offered: it starts at none.
     credit_used: '',
@@ -376,6 +382,63 @@ export function expectedDeductions(invoice: OpenInvoice): Deductions {
   };
 }
 
+/**
+ * Whether the line's Tunai, PPh 23 dipotong and Kredit dipakai fall short of (< 0), meet (0) or
+ * pass (> 0) what `discount` leaves of the invoice: only a payment that reaches it pays the invoice
+ * off and so earns the discount.
+ */
+function paidAgainst(invoice: OpenInvoice, line: CustomerPaymentLineValues, discount: string) {
+  return compareAmounts(
+    sumAmounts([amountOf(line.cash), withheldOf(line), creditUsedOf(line)]),
+    subtractAmounts(invoice.outstanding, discount),
+  );
+}
+
+/**
+ * The Diskon pelunasan a line is expected to hold: the invoice's term discount, or "0" while its
+ * amounts do not pay the invoice off. A line with no Tunai typed yet is not judged.
+ */
+export function expectedDiscount(invoice: OpenInvoice, line: CustomerPaymentLineValues): string {
+  const { discount } = expectedDeductions(invoice);
+  return parseAmount(line.cash) !== null && paidAgainst(invoice, line, discount) < 0
+    ? '0'
+    : discount;
+}
+
+/**
+ * What the form puts in a line's Diskon pelunasan once one of the amounts it turns on is left:
+ * emptied when they fall short and it still holds the term discount, filled again when they meet it
+ * exactly. Undefined leaves it, as it always does one the User typed. `cashReceived` is given for
+ * a line whose Tunai follows the Tunai diterima, which is judged with the Tunai the discount would
+ * give it.
+ */
+export function discountOnLeaving(
+  invoice: OpenInvoice,
+  line: CustomerPaymentLineValues,
+  minorUnit: number,
+  cashReceived?: string,
+): string | undefined {
+  const { discount } = expectedDeductions(invoice);
+  if (line.own_discount || !isPositive(discount)) {
+    return undefined;
+  }
+  const filled = formatAmount(discount, minorUnit);
+  const cash =
+    cashReceived === undefined
+      ? line.cash
+      : followingCash(invoice.outstanding, { ...line, discount: filled }, cashReceived, minorUnit);
+  if (parseAmount(cash) === null) {
+    return undefined;
+  }
+  const paid = paidAgainst(invoice, { ...line, cash }, discount);
+  if (paid < 0) {
+    return line.discount !== '' && compareAmounts(discountOf(line), discount) === 0
+      ? ''
+      : undefined;
+  }
+  return paid === 0 && line.discount === '' ? filled : undefined;
+}
+
 /** What an invoice leaves to be received as Tunai once its deductions settle their part. */
 function cashLeft(invoice: OpenInvoice, deductions: Deductions): string {
   return subtractAmounts(
@@ -388,7 +451,8 @@ function cashLeft(invoice: OpenInvoice, deductions: Deductions): string {
  * The lines that settle `open` (oldest due date first, as the server lists them) with the Tunai
  * received: each from what is left of it until the Tunai run out, and the invoices the Tunai no
  * longer reach left out. With no Tunai typed yet, every invoice is settled in full. The PPh 23
- * dipotong starts as what is left of the invoice's estimate, and the Tunai settle the rest.
+ * dipotong starts as what is left of the invoice's estimate, and the Tunai settle the rest. The one
+ * the Tunai only pay in part takes no Diskon pelunasan.
  */
 export function linesForOpenInvoices(
   open: readonly OpenInvoice[],
@@ -409,8 +473,13 @@ export function linesForOpenInvoices(
       break;
     }
     const fullCash = cashLeft(invoice, expectedDeductions(invoice));
-    const cash = compareAmounts(fullCash, left) < 0 ? fullCash : left;
-    lines.push({ ...chosenLine(invoice, minorUnit), cash: formatAmount(cash, minorUnit) });
+    const inPart = compareAmounts(left, fullCash) < 0;
+    const cash = inPart ? left : fullCash;
+    lines.push({
+      ...chosenLine(invoice, minorUnit),
+      ...(inPart && { discount: '' }),
+      cash: formatAmount(cash, minorUnit),
+    });
     left = subtractAmounts(left, cash);
   }
   return lines;

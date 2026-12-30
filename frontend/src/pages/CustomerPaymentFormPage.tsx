@@ -35,6 +35,7 @@ import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { customerPaymentFormApi, useOpenInvoices } from '../hooks/useCustomerPayments';
 import { useLoadFailure } from '../hooks/useLoadFailure';
 import { useFollowingCash } from '../hooks/useFollowingCash';
+import { useLeftAfterTyping } from '../hooks/useLeftAfterTyping';
 import { usePickRows } from '../hooks/usePickRows';
 import { useSourceDocument } from '../hooks/useSourceDocument';
 import type {
@@ -60,9 +61,10 @@ import {
   type CustomerPaymentValues,
   customerPaymentValues,
   discountOf,
+  discountOnLeaving,
   discountTotal,
   emptyLine,
-  expectedDeductions,
+  expectedDiscount,
   followingCash,
   leftAfterDeductions,
   linesForOpenInvoices,
@@ -115,6 +117,42 @@ const CashFollows = createContext<{ invoiceId: string | undefined; stop: () => v
   stop: () => undefined,
 });
 
+/**
+ * Empties or fills again the Diskon pelunasan of a line once one of the amounts it turns on is
+ * left: a term discount is for an invoice the payment pays off.
+ */
+function useDiscountOnLeaving(form: UseFormReturn<CustomerPaymentValues>, currency: Currency) {
+  const { invoiceId: followed } = useContext(CashFollows);
+  return (invoice: OpenInvoice, index: number) => {
+    const { lines, cash_received: received } = form.getValues();
+    const line = lines[index];
+    if (line === undefined) {
+      return;
+    }
+    const follows = lines.length === 1 && line.invoice_id === followed;
+    const discount = discountOnLeaving(
+      invoice,
+      line,
+      currency.minor_unit,
+      follows ? received : undefined,
+    );
+    if (discount === undefined) {
+      return;
+    }
+    fillValue(form, linePath(index, 'discount'), discount);
+    // With it, not a render later: Ctrl S saves what the form holds as soon as the isian is left.
+    if (follows) {
+      const cash = followingCash(
+        invoice.outstanding,
+        { ...line, discount },
+        received,
+        currency.minor_unit,
+      );
+      fillValue(form, linePath(index, 'cash'), cash);
+    }
+  };
+}
+
 /** Fills in the Tunai of the line while it is the only one and still follows; draws nothing. */
 function FollowingCash({ form, currency }: PartProps) {
   const { invoiceId, stop } = useContext(CashFollows);
@@ -126,6 +164,7 @@ function FollowingCash({ form, currency }: PartProps) {
   const open = useOpenInvoices(customerId, date);
   const [line, ...others] = lines;
   const invoice = open.data?.find(({ id }) => id === invoiceId);
+  const judge = useDiscountOnLeaving(form, currency);
   useFollowingCash(
     form,
     line !== undefined && others.length === 0 && invoice?.id === line.invoice_id
@@ -142,12 +181,48 @@ function FollowingCash({ form, currency }: PartProps) {
         }
       : undefined,
     stop,
+    // Checked again, it comes with the whole term discount, whatever the Tunai diterima pay.
+    () => {
+      if (invoice !== undefined) {
+        judge(invoice, 0);
+      }
+    },
   );
   return null;
 }
 
+/** The Tunai diterima, which the Tunai of a followed line are judged by. */
+function CashReceivedField({ form, idPrefix, currency }: PartProps) {
+  const { control, getValues } = form;
+  const customerId = useWatch({ control, name: 'customer_id' });
+  const date = useWatch({ control, name: 'document_date' });
+  const open = useOpenInvoices(customerId, date);
+  const { invoiceId } = useContext(CashFollows);
+  const judge = useDiscountOnLeaving(form, currency);
+  const left = useLeftAfterTyping(() => {
+    const invoice = open.data?.find(({ id }) => id === invoiceId);
+    if (invoice !== undefined && getValues('lines.0.invoice_id') === invoiceId) {
+      judge(invoice, 0);
+    }
+  });
+  return (
+    <NumberInput
+      control={control}
+      idPrefix={idPrefix}
+      name="cash_received"
+      label={text.cashReceivedLabel}
+      id="customer-payment-cash-received"
+      required
+      width="100%"
+      format={(amount) => formatAmount(amount, currency.minor_unit)}
+      onTyped={left.onTyped}
+      onLeft={left.onLeft}
+    />
+  );
+}
+
 function DocumentHeader(props: PartProps) {
-  const { form, options, idPrefix, currency, onLinesReplaced } = props;
+  const { form, options, idPrefix, onLinesReplaced } = props;
   const { control } = form;
   return (
     <>
@@ -187,16 +262,7 @@ function DocumentHeader(props: PartProps) {
           text={text}
           beside={
             <HeaderField holds="amount">
-              <NumberInput
-                control={control}
-                idPrefix={idPrefix}
-                name="cash_received"
-                label={text.cashReceivedLabel}
-                id="customer-payment-cash-received"
-                required
-                width="100%"
-                format={(amount) => formatAmount(amount, currency.minor_unit)}
-              />
+              <CashReceivedField {...props} />
             </HeaderField>
           }
         />
@@ -362,6 +428,25 @@ function AmountCell({
   required?: boolean;
 }) {
   const { stop } = useContext(CashFollows);
+  const judge = useDiscountOnLeaving(form, currency);
+  const invoice = row.candidate?.invoice;
+  const isDiscount = name === 'discount';
+  const onTyped = () => {
+    if (name === 'cash') {
+      stop();
+    }
+    // Not yet on a line while the row is picked by this typing: `start` marks it then.
+    if (isDiscount && row.line !== undefined) {
+      form.setValue(linePath(row.line, 'own_discount'), true);
+    }
+  };
+  // Typed back to what the saved Draf holds, it is no change, so no longer the User's own.
+  const settleOwnDiscount = (line: number) => {
+    const { isDirty } = form.getFieldState(linePath(line, 'discount'));
+    if (!isDirty && !form.getFieldState(linePath(line, 'invoice_id')).isDirty) {
+      form.setValue(linePath(line, 'own_discount'), false, { shouldDirty: true });
+    }
+  };
   return (
     <PickAmount
       control={form.control}
@@ -372,9 +457,19 @@ function AmountCell({
       required={required}
       minorUnit={currency.minor_unit}
       onStart={(typed) => {
-        start(row, { [name]: typed });
+        start(row, { [name]: typed, ...(isDiscount && { own_discount: true }) });
       }}
-      onTyped={name === 'cash' ? stop : undefined}
+      onTyped={onTyped}
+      onLeft={() => {
+        if (row.line === undefined) {
+          return;
+        }
+        if (isDiscount) {
+          settleOwnDiscount(row.line);
+        } else if (invoice !== undefined) {
+          judge(invoice, row.line);
+        }
+      }}
     />
   );
 }
@@ -425,8 +520,8 @@ function CustomerLineWarnings({
   const line = useLine(form.control, index);
   const invoice = row.candidate?.invoice;
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
-  // What checking the invoice on this date would fill in.
-  const termDiscount = invoice && expectedDeductions(invoice).discount;
+  // The invoice's term discount on this date, once the line's amounts pay it off.
+  const termDiscount = invoice && expectedDiscount(invoice, line);
   return (
     <LineWarnings
       warnings={[
