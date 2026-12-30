@@ -598,7 +598,7 @@ function useNoteStanding(props: PartProps) {
   const { form, currency } = props;
   const { control } = form;
   const { collected, worked } = useNoteFigures(props);
-  const [invoiceId, reason] = useWatch({ control, name: ['sales_invoice_id', 'reason'] });
+  const reason = useWatch({ control, name: 'reason' });
   const lines = useWatch({ control, name: 'lines' });
   const invoiceLines = worked?.invoiceLines ?? [];
   // Named as the rows are, by the invoice line they cancel.
