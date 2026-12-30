@@ -250,7 +250,7 @@ if (!roles.some((role) => role.name === 'Staf Pembelian')) {
   );
 }
 const allRoles = must(await api.GET('/api/v1/roles')).items;
-for (const user of [users.pengaju, users.pemeriksa]) {
+for (const user of [users.pengaju, users.akuntan, users.pemeriksa]) {
   const created = must(
     await api.POST('/api/v1/users', {
       body: {
