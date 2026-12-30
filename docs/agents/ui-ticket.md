@@ -1,6 +1,6 @@
 # A ticket that changes what a screen looks like
 
-`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024), which every page has since #540. A screen is done when it looks like its 4B picture, not only when its tests pass: #265 and #271 passed every check and review with four rows of filters for one in the picture (#307), because nobody had opened the picture. Where a page differs from its board on purpose, the PR that built it says why under "Selisih dari 4B".
+`docs/agents/implement.md` routes here. The look is the user's choice: **4B** (ADR 0024), which every page has since #540. A screen is done when it looks like its 4B picture, not only when its tests pass: #265 and #271 passed every check and review with four rows of filters for one in the picture (#307), because nobody had opened the picture. The look as a whole is finished under **When the look is finished** below. Where a page differs from its board on purpose, the PR that built it says why under "Selisih dari 4B".
 
 ## 4B
 
@@ -31,7 +31,16 @@
 5. The bar at the foot of a form wraps instead of pushing its buttons out, tried with 13 digits from 1024 to 1440px.
 6. No table moves while the User works in it: what belongs to the active line has a fixed place outside the rows.
 7. Text is 13px or larger, and its contrast at least 4.5:1.
-8. Ctrl P gives every row and column, and no button. Look at the paper itself (`page.pdf()`): a page shown as print on screen shows neither a head over the wrong column nor a row lost at a page's end.
+8. **Room**, at every window: the text of a box 8px or more from its sides (a key's name 5px) and 4px from its top and bottom; 16px between the contents of two columns; 8px between a label and the value beside it, and between two boxes; 6px between an icon and its word; 8px between an open menu or question and the edge of the window. A title stands nearer to what it names than to what comes before it. Left edges on a page are the same or 8px or more apart: 1 to 7px reads as a mistake. The foot of a list stands at the end of the window, also under three rows.
+9. Ctrl P gives every row and column, and no button. Look at the paper itself (`page.pdf()`): a page shown as print on screen shows neither a head over the wrong column nor a row lost at a page's end.
+
+### When the look is finished
+
+On 30 December 2026 the user opened the demo of a look reported at 83 of 108 and found it cramped and untidy: "UI/UX adalah kesan pertama". The rubric had no score for tidiness, so nobody had asked. The look is called finished, and JSM staff try it, when all three hold:
+
+- 90 of 108 or more by the rubric of `.claude/skills/rancang-tampilan/brief.md`, from a judge who built none of it;
+- its **Tidiness** passes, which no other score makes up for;
+- the user says, after trying it, that it is fit.
 
 ## Design skills copied from others
 
@@ -45,12 +54,12 @@
 ## Beside the steps of `/implement`
 
 1. **Before the first test**, open the boards of the page. Something the ticket asks for that no board has a place for (#271: the month buttons) is a question for the user (**Seams** in `docs/agents/implement.md`), with where you would put it on the board.
-2. **Before the review**, shoot the page with `npm run shoot -- <route or address>` in `frontend/` (1440 × 900 and 1200px into `.scratch/`, answered with the data of the page checks, without a build or backend; a new route first needs its entry in `frontend/e2e/visits.ts`), and compare it with the board part by part: frame, title, filters, table, status, totals, spacing, and the points above. **Done when every difference is fixed or listed in the PR under "Selisih dari 4B" with its reason.**
-3. **A ticket that adds or redraws the reference image of a page type** (list, detail, form, master, report, Beranda, login) also gets both of these. A ticket that repeats a finished pattern stops at step 2.
-   - **Worst-case data**, with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type, so the tickets after it are held without the skill.
-   - **A Tampilan review**, with the prompt below. It is the PR's one reviewer (**Code review** in `docs/agents/implement.md`) when only the look changes; when the change needs that reviewer for its behaviour or risk, the thread answers the prompt itself. One round: a fresh reviewer always finds something else.
+2. **Before the review**, shoot the page with `npm run shoot -- <route or address>` in `frontend/` (1440 × 900 and 1200px into `.scratch/`, answered with the data of the page checks, without a build or backend; a new route first needs its entry in `frontend/e2e/visits.ts`), and compare it with the board part by part: frame, title, filters, table, status, totals, room, and the points above. **Done when every difference is fixed or listed in the PR under "Selisih dari 4B" with its reason.**
+3. **Two checks more:**
+   - **Worst-case data**, for a ticket that adds or redraws the reference image of a page type (list, detail, form, master, report, Beranda, login), with the `break-ui` skill, through the fixtures in `frontend/e2e/` instead of its toggle: a 100-character name without spaces, 13-digit amounts, 60 lines (`npm run shoot -- <route> --keadaan terburuk`), nothing at all (`--keadaan kosong`). Each real break is fixed and becomes a check in the `frontend/e2e/pages-*.spec.ts` of its page type, so the tickets after it are held without the skill.
+   - **A Tampilan review**, for every ticket that changes a look, with the prompt below, by the PR's one reviewer (**Code review** in `docs/agents/implement.md`). When the change needs that reviewer for its behaviour or risk too, one prompt holds both. The hand that built a page does not review its look: it did so for most tickets of #518, reported no P0 or P1, and the user found cramped pages within minutes. One round: a fresh reviewer always finds something else.
 
-   **Done when the PR body has a section "Uji tampilan" that says under `break-ui` and under `Tinjauan Tampilan`, in those words, what each found and what became of it**, or "tidak ada temuan".
+   **Done when the PR body has a section "Uji tampilan" that says under `break-ui` and under `Tinjauan Tampilan`, in those words, what each found and what became of it**, or "tidak ada temuan", and who reviewed, and which pictures were opened.
 
 4. **Reference images**, below, before the PR.
 
@@ -58,7 +67,7 @@
 
 Give it the paths of your screenshots (both widths, and the loading, empty and failed states: `--keadaan memuat`, `kosong`, `gagal`), of the boards and of the ticket, then:
 
-> You are the TAMPILAN reviewer of a screen of a B2B ERP. Read-only: edit nothing, start no agents. Read `.claude/skills/impeccable/reference/operate.md`, `.claude/skills/impeccable/reference/critique-rubric.md` and "What every 4B screen keeps" in `docs/agents/ui-ticket.md`, and look at every picture. Report (a) each visible difference from the 4B board, with what it costs the user; (b) what slows down or misleads the person doing this screen's daily work. Name the picture and the place for each finding and rate it P0 (blocks the work), P1 (serious) or P2. The 4B look, the labels of `GLOSSARY.md` and Ant Design tokens are decided: propose fixes inside them. Under 500 words.
+> You are the TAMPILAN reviewer of a screen of a B2B ERP. Read-only: edit nothing, start no agents. Read `.claude/skills/impeccable/reference/operate.md`, `.claude/skills/impeccable/reference/critique-rubric.md` and "What every 4B screen keeps" in `docs/agents/ui-ticket.md`, and look at every picture. Report (a) each visible difference from the 4B board, with what it costs the user; (b) what slows down or misleads the person doing this screen's daily work; (c) what is cramped, out of line, unevenly spaced or drawn differently from its sibling pages, with the distance in pixels. End with the list of the pictures you opened. Name the picture and the place for each finding and rate it P0 (blocks the work), P1 (serious) or P2. The 4B look, the labels of `GLOSSARY.md` and Ant Design tokens are decided: propose fixes inside them. Under 700 words.
 
 P0 and P1 are fixed on the branch; P2 follows **Findings** in `docs/agents/implement.md`.
 
