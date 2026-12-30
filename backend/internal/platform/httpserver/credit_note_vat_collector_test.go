@@ -33,7 +33,7 @@ func (w world) postedCollectedNote(t *testing.T, invoice submittedInvoice, date,
 func (w world) collectorsInvoice(t *testing.T, price string) submittedInvoice {
 	t.Helper()
 	markCollector(t, w, "OTHER")
-	return w.withTaxInvoice(t, w.postedCollected(t, w.collectedBody("2026-03-10", price, true)).submittedInvoice)
+	return w.withCollectedTaxInvoice(t, w.postedCollected(t, w.collectedBody("2026-03-10", price, true)).submittedInvoice)
 }
 
 func (w world) outstandingOf(t *testing.T, invoice submittedInvoice) string {
@@ -134,7 +134,7 @@ func TestCancellingTheWholeVATCollectorsInvoiceThatDeductedADepositLeavesTheDepo
 	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
 	markCollector(t, w, "OTHER")
 	deposit := w.receivedDeposit(t, bank, "2026-03-01", "30000000", true)
-	invoice := w.withTaxInvoice(t, w.postedCollected(t,
+	invoice := w.withCollectedTaxInvoice(t, w.postedCollected(t,
 		w.deductingCollected("2026-03-10", "100000000", true, fromDeposit(deposit.customerDeposit, "30000000"))).submittedInvoice)
 
 	posted := w.postedCollectedNote(t, invoice, "2026-03-20", "100000000")

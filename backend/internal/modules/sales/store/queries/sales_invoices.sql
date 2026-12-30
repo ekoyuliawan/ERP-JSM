@@ -66,7 +66,8 @@ FROM sls_sales_invoice_lines il
 WHERE il.sales_invoice_id = ANY(@sales_invoice_ids::uuid[]) AND il.tax_code_id IS NOT NULL AND il.amount IS NOT NULL;
 
 -- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date,
+       ppn_collected_by_customer, coalesce(customer_vat_collector, 'NONE')::text AS vat_collector
 FROM sls_sales_invoices
 WHERE id = @id AND kind = @kind
 FOR UPDATE;

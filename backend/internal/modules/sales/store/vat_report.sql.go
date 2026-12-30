@@ -15,6 +15,7 @@ import (
 
 const listVATSalesDocuments = `-- name: ListVATSalesDocuments :many
 SELECT i.kind, i.id, i.number::text AS number, i.invoice_date AS document_date,
+       i.ppn_collected_by_customer,
        i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_first_date,
        i.void_date,
        -- The date of the first Penerimaan Pelanggan that received a Uang Muka Pelanggan, none otherwise. A
@@ -60,6 +61,7 @@ WHERE i.status IN ('POSTED', 'VOIDED') AND i.total_ppn <> 0
              AND p.document_date BETWEEN $1 AND $2)))
 UNION ALL
 SELECT 'CREDIT_NOTE'::text, n.id, n.number::text, COALESCE(n.buyer_note_date, n.document_date),
+       n.ppn_collected_by_customer,
        i.customer_name, i.customer_npwp, i.tax_invoice_number, i.tax_invoice_date, i.tax_invoice_first_date,
        n.void_date,
        '{}'::date[], '{}'::date[],
@@ -78,20 +80,21 @@ type ListVATSalesDocumentsParams struct {
 }
 
 type ListVATSalesDocumentsRow struct {
-	Kind                string
-	ID                  uuid.UUID
-	Number              string
-	DocumentDate        time.Time
-	CustomerName        *string
-	CustomerNpwp        *string
-	TaxInvoiceNumber    *string
-	TaxInvoiceDate      *time.Time
-	TaxInvoiceFirstDate *time.Time
-	VoidDate            *time.Time
-	ReceivedDates       []time.Time
-	ReceiptVoidDates    []time.Time
-	Dpp                 decimal.Decimal
-	Ppn                 decimal.Decimal
+	Kind                   string
+	ID                     uuid.UUID
+	Number                 string
+	DocumentDate           time.Time
+	PpnCollectedByCustomer bool
+	CustomerName           *string
+	CustomerNpwp           *string
+	TaxInvoiceNumber       *string
+	TaxInvoiceDate         *time.Time
+	TaxInvoiceFirstDate    *time.Time
+	VoidDate               *time.Time
+	ReceivedDates          []time.Time
+	ReceiptVoidDates       []time.Time
+	Dpp                    decimal.Decimal
+	Ppn                    decimal.Decimal
 }
 
 // The POSTED and VOIDED Faktur Penjualan, Uang Muka Pelanggan and Nota Kredit with PPN dated between
@@ -113,6 +116,7 @@ func (q *Queries) ListVATSalesDocuments(ctx context.Context, arg ListVATSalesDoc
 			&i.ID,
 			&i.Number,
 			&i.DocumentDate,
+			&i.PpnCollectedByCustomer,
 			&i.CustomerName,
 			&i.CustomerNpwp,
 			&i.TaxInvoiceNumber,

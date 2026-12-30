@@ -241,6 +241,18 @@ export const vatReport: Schemas['VATReport'] = {
   input: vatSection('AP_BILL', 12),
   input_without_tax_invoice: vatSection('AP_BILL', 3),
   input_not_creditable: vatSection('VENDOR_DEPOSIT', 3),
+  // A Nota Kredit's amounts are negative here, so the widest figure is one with a minus.
+  output_collected: {
+    ...vatSection('CUSTOMER_DEPOSIT', 2),
+    rows: [
+      ...vatSection('CUSTOMER_DEPOSIT', 2).rows,
+      ...vatSection('CREDIT_NOTE', 1).rows.map((row) => ({
+        ...row,
+        dpp: `-${big}`,
+        ppn: `-${big}`,
+      })),
+    ],
+  },
   voided_later: vatSection('SALES_INVOICE', 2).rows.map((row) => ({
     ...row,
     void_date: '2026-05-03',
