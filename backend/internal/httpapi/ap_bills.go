@@ -154,6 +154,7 @@ func listBills(ctx context.Context, bills procurement.BillDocuments, params gen.
 		outstanding, settlementStatus := standingFields(b.Settlement)
 		return gen.APBillSummary{
 			Returned:         b.Returned,
+			Provisional:      b.Provisional,
 			Id:               b.ID,
 			DraftCode:        b.DraftCode,
 			Number:           b.Number,
@@ -233,10 +234,10 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate, body.TaxInvoiceFirstDate),
 		Lines: mapSlice(body.Lines, func(l gen.APBillLineInput) procurement.APBillLineInput {
 			return procurement.APBillLineInput{
-				Description:  l.Description,
-				AccountID:    l.AccountId,
-				Quantity:     l.Quantity,
-				UnitPrice:    l.UnitPrice,
+				Description:  valueOr(l.Description),
+				AccountID:    idOrZero(l.AccountId),
+				Quantity:     nullDecimalOf(l.Quantity),
+				UnitPrice:    nullDecimalOf(l.UnitPrice),
 				TaxCodeID:    l.TaxCodeId,
 				CostCenterID: l.CostCenterId,
 
@@ -250,7 +251,8 @@ func apBillDraftOf(body gen.APBillInput) procurement.APBillDraft {
 		}),
 		Deductions: mapSlice(deductions, func(d gen.APBillDeductionInput) procurement.APBillDeductionInput {
 			return procurement.APBillDeductionInput{
-				Description: d.Description, AccountID: d.AccountId, Amount: d.Amount, CostCenterID: d.CostCenterId,
+				Description: valueOr(d.Description), AccountID: idOrZero(d.AccountId), Amount: nullDecimalOf(d.Amount),
+				CostCenterID: d.CostCenterId,
 			}
 		}),
 	}
@@ -261,13 +263,14 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		line := gen.APBillLine{
 			LineNo:      int(l.LineNo),
 			Description: l.Description,
-			Account:     toAccountRef(l.Account),
-			Quantity:    l.Quantity,
-			UnitPrice:   l.UnitPrice,
-			Amount:      l.Amount,
-			DppAmount:   l.DPPAmount,
-			PpnAmount:   l.PPNAmount,
-			Pph23Amount: l.PPh23Amount,
+			Incomplete:  l.Incomplete,
+			Account:     optionalAccountRef(l.Account),
+			Quantity:    optionalDecimal(l.Quantity),
+			UnitPrice:   optionalDecimal(l.UnitPrice),
+			Amount:      optionalDecimal(l.Amount),
+			DppAmount:   optionalDecimal(l.DPPAmount),
+			PpnAmount:   optionalDecimal(l.PPNAmount),
+			Pph23Amount: optionalDecimal(l.PPh23Amount),
 
 			PpnComputed:     l.PPNComputed,
 			Pph23Computed:   l.PPh23Computed,
@@ -307,7 +310,8 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		TotalPph23:       b.TotalPPh23,
 		Deductions: mapSlice(b.Deductions, func(d procurement.APBillDeduction) gen.APBillDeduction {
 			deduction := gen.APBillDeduction{
-				LineNo: int(d.LineNo), Description: d.Description, Account: toAccountRef(d.Account), Amount: d.Amount,
+				LineNo: int(d.LineNo), Description: d.Description, Account: optionalAccountRef(d.Account),
+				Amount: optionalDecimal(d.Amount), Incomplete: d.Incomplete,
 			}
 			if d.CostCenter != nil {
 				ref := toCostCenterRef(*d.CostCenter)
@@ -331,6 +335,7 @@ func toAPBill(b procurement.APBill) gen.APBill {
 		Settlement:        toAPBillSettlement(b.Settlement),
 		Version:           int(b.Version),
 		Trail:             toDocumentTrail(b.Trail),
+		Provisional:       b.Provisional,
 	}
 }
 

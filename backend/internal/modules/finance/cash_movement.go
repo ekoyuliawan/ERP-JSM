@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -139,9 +140,10 @@ type CashMovementDraft struct {
 }
 
 type CashMovementDraftLine struct {
+	// AccountID is uuid.Nil and Amount invalid while the line has none yet (ADR 0019).
 	AccountID    uuid.UUID
 	Side         JournalSide
-	Amount       decimal.Decimal
+	Amount       decimal.NullDecimal
 	Description  string
 	CostCenterID *uuid.UUID
 }
@@ -160,24 +162,31 @@ type CashMovement struct {
 	Currency     Currency
 	ExchangeRate decimal.Decimal
 	Lines        []CashMovementLine
-	NetTotal     decimal.Decimal
-	Version      int32
-	Trail        DocumentTrail
+	// Provisional says a DRAFT is not complete yet, so its NetTotal is that of its complete lines.
+	Provisional bool
+	NetTotal    decimal.Decimal
+	Version     int32
+	Trail       DocumentTrail
 }
 
 type CashMovementLine struct {
+	// Account is the zero value and Amount invalid on a line without one, which only a DRAFT has.
 	Account     AccountRef
 	AccountType AccountType
 	Side        JournalSide
-	Amount      decimal.Decimal
+	Amount      decimal.NullDecimal
 	Description string
 	CostCenter  *core.CostCenterRef
+	// Incomplete says the line lacks an Account or an Amount, so it is in no total.
+	Incomplete bool
 }
 
 // CashMovementSummary is a Kas Keluar or Kas Masuk as a list shows it, without its lines.
 type CashMovementSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
+	Returned bool
+	// Provisional says a DRAFT is not complete yet, so its NetTotal is that of its complete lines.
+	Provisional  bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -341,29 +350,41 @@ func (m cashMovements) Update(ctx context.Context, by uuid.UUID, id uuid.UUID, d
 }
 
 func (m cashMovements) insertLines(ctx context.Context, q *store.Queries, documentID uuid.UUID, lines []CashMovementDraftLine) error {
-	for i, l := range lines {
+	no := 0
+	for _, l := range lines {
+		if isBlankCashLine(l) {
+			continue
+		}
+		no++
 		rows, err := q.InsertCashMovementLine(ctx, store.InsertCashMovementLineParams{
 			CashMovementID: documentID,
-			LineNo:         int32(i + 1), //nolint:gosec // the draft check caps lines far below int32.
-			AccountID:      l.AccountID,
+			LineNo:         int32(no), //nolint:gosec // the draft check caps lines far below int32.
+			AccountID:      idOrNil(l.AccountID),
 			Description:    core.OptionalText(l.Description),
 			Side:           string(l.Side),
 			Amount:         l.Amount,
 			CostCenterID:   l.CostCenterID,
 		})
 		if err != nil {
-			return fmt.Errorf("insert %s line %d: %w", m.kind.name, i+1, err)
+			return fmt.Errorf("insert %s line %d: %w", m.kind.name, no, err)
 		}
 		if rows != 1 {
-			return fmt.Errorf("insert %s line %d: document %s not found", m.kind.name, i+1, documentID)
+			return fmt.Errorf("insert %s line %d: document %s not found", m.kind.name, no, documentID)
 		}
 	}
 	return nil
 }
 
+// isBlankCashLine says whether nothing at all is filled in on l, which a save does not keep. Its
+// Sisi is not something the User filled in: every line starts with one.
+func isBlankCashLine(l CashMovementDraftLine) bool {
+	return l.AccountID == uuid.Nil && !l.Amount.Valid && l.CostCenterID == nil && l.Description == ""
+}
+
 // checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading
-// in tx. Whether the Cash Account is active, the total above zero and the lines fit the rules of
-// the document wait for submit.
+// in tx. A Draf may be saved incomplete (ADR 0019): a line may lack its Account or Nominal.
+// Whether the Cash Account is active, the document complete, the total above zero and the lines fit
+// the rules of the document wait for submit.
 func (m cashMovements) checkDraft(ctx context.Context, tx pgx.Tx, draft CashMovementDraft, currency Currency) (CashMovementDraft, error) {
 	var fields []core.FieldError
 	draft.Counterparty, draft.Reference, draft.Notes = strings.TrimSpace(draft.Counterparty), strings.TrimSpace(draft.Reference), strings.TrimSpace(draft.Notes)
@@ -394,14 +415,13 @@ func (m cashMovements) checkDraft(ctx context.Context, tx pgx.Tx, draft CashMove
 		l.Description = strings.TrimSpace(l.Description)
 		lines[i], refs[i] = l, lineRefs{AccountID: l.AccountID, CostCenterID: l.CostCenterID}
 		at := func(field string) string { return LineField(i, field) }
-		if l.AccountID == uuid.Nil {
-			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "wajib diisi"})
-		}
 		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
 			fields = append(fields, core.FieldError{Field: at("side"), Message: "harus DEBIT atau CREDIT"})
 		}
-		if message := amountError(l.Amount, currency); message != "" {
-			fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
+		if l.Amount.Valid {
+			if message := amountError(l.Amount.Decimal, currency); message != "" {
+				fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
+			}
 		}
 		fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 	}
@@ -476,8 +496,12 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 	}
 	for _, l := range rows {
 		line := CashMovementLine{
-			Account: AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName}, AccountType: AccountType(l.AccountType),
 			Side: JournalSide(l.Side), Amount: l.Amount, Description: db.TextOf(l.Description),
+			Incomplete: l.AccountID == nil || !l.Amount.Valid,
+		}
+		if l.AccountID != nil {
+			line.Account = AccountRef{ID: *l.AccountID, Code: l.AccountCode, Name: l.AccountName}
+			line.AccountType = AccountType(l.AccountType)
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]
@@ -485,7 +509,15 @@ func (m cashMovements) build(ctx context.Context, tx pgx.Tx, row store.GetCashMo
 		}
 		document.Lines = append(document.Lines, line)
 	}
+	document.Provisional = isProvisionalCashMovement(document)
 	return document, nil
+}
+
+// isProvisionalCashMovement says whether a DRAFT could not be submitted as it stands: it has no line,
+// or an incomplete one. fin_cash_movement_list works it out the same way.
+func isProvisionalCashMovement(document CashMovement) bool {
+	return document.Status == DocumentDraft && (len(document.Lines) == 0 ||
+		slices.ContainsFunc(document.Lines, func(l CashMovementLine) bool { return l.Incomplete }))
 }
 
 // cashAccountIn reads the Cash Account through the caller's transaction, so a document is shown
@@ -553,8 +585,8 @@ func (m cashMovements) List(ctx context.Context, filter CashMovementFilter, page
 			return CashMovementPage{}, fmt.Errorf("%s %s: %w", m.kind.name, row.ID, err)
 		}
 		items = append(items, CashMovementSummary{
-			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
+			Returned: row.Returned, Provisional: row.Provisional,
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: DocumentStatus(row.Status),
 			CashAccount: toCashAccountRef(store.ListCashAccountRefsRow{
 				ID: row.CashAccountID, Code: row.CashAccountCode, Name: row.CashAccountName, Kind: row.CashAccountKind,
 				AccountID: row.AccountID, AccountCode: row.AccountCode, AccountName: row.AccountName,
@@ -586,10 +618,13 @@ type sideAmount struct {
 	Amount decimal.Decimal
 }
 
+// draftSideAmounts is what the complete lines of a draft move; an incomplete one moves nothing.
 func draftSideAmounts(lines []CashMovementDraftLine) []sideAmount {
-	out := make([]sideAmount, len(lines))
-	for i, l := range lines {
-		out[i] = sideAmount{Side: l.Side, Amount: l.Amount}
+	out := make([]sideAmount, 0, len(lines))
+	for _, l := range lines {
+		if l.AccountID != uuid.Nil && l.Amount.Valid {
+			out = append(out, sideAmount{Side: l.Side, Amount: l.Amount.Decimal})
+		}
 	}
 	return out
 }

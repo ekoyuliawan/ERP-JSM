@@ -13,8 +13,8 @@ RETURNING id;
 
 -- name: InsertCreditNoteLine :exec
 INSERT INTO sls_credit_note_lines (credit_note_id, line_no, sales_invoice_line_id, amount, dpp_amount, ppn_amount)
-VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.arg(amount)::numeric,
-        sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric);
+VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.narg(amount)::numeric,
+        sqlc.narg(dpp_amount)::numeric, sqlc.narg(ppn_amount)::numeric);
 
 -- name: GetCreditNote :one
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
@@ -97,7 +97,7 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- name: ListCreditNotes :many
 -- The filters are those of SummarizeCreditNotes: change both.
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
-       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total,
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total, n.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_credit_notes back
                WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned

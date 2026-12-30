@@ -96,23 +96,36 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 	if !cashAccount.IsActive {
 		violations = append(violations, PostingViolation{Field: "cash_account_id", Message: fmt.Sprintf("Rekening Kas/Bank %s nonaktif", cashAccount.Code)})
 	}
-	ids := make([]uuid.UUID, len(lines))
-	for i, l := range lines {
-		ids[i] = l.AccountID
+	ids := make([]uuid.UUID, 0, len(lines))
+	for _, l := range lines {
+		if l.AccountID != nil {
+			ids = append(ids, *l.AccountID)
+		}
 	}
 	holdings, err := s.LockAccountHoldings(ctx, tx, ids)
 	if err != nil {
 		return DocumentCheck{}, err
 	}
-	sides := make([]sideAmount, len(lines))
+	sides := make([]sideAmount, 0, len(lines))
 	request := JournalRequest{
 		Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: make([]JournalRequestLine, 0, len(lines)+1),
 	}
+	missing := false
 	for i, l := range lines {
 		side := JournalSide(l.Side)
-		sides[i] = sideAmount{Side: side, Amount: l.Amount}
-		switch held := holdings[l.AccountID]; {
+		if l.AccountID == nil {
+			violations = append(violations, PostingViolation{Field: LineField(i, "account_id"), Message: "Pilih Akun"})
+		}
+		if !l.Amount.Valid {
+			violations = append(violations, PostingViolation{Field: LineField(i, "amount"), Message: "Nominal wajib diisi"})
+		}
+		if l.AccountID == nil || !l.Amount.Valid {
+			missing = true
+			continue
+		}
+		sides = append(sides, sideAmount{Side: side, Amount: l.Amount.Decimal})
+		switch held := holdings[*l.AccountID]; {
 		case held.CashAccountCode != "":
 			violations = append(violations, PostingViolation{
 				Field:   LineField(i, "account_id"),
@@ -125,17 +138,21 @@ func (s *service) checkCashMovement(ctx context.Context, tx pgx.Tx, kind cashMov
 			})
 		}
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: l.AccountID, Side: side, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Description),
+			AccountID: *l.AccountID, Side: side, AmountTx: l.Amount.Decimal, CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Description),
+			Fields: JournalLineFields{Account: LineField(i, "account_id"), CostCenter: LineField(i, "cost_center_id")},
 		})
 	}
 	net := netCashTotal(kind.defaultSide, sides)
 	if !net.Equal(header.NetTotal) {
 		return DocumentCheck{}, fmt.Errorf("%s %s: its lines sum to %s, but it holds a net total of %s", kind.name, id, net, header.NetTotal)
 	}
-	incomplete := !net.IsPositive()
-	if incomplete {
+	incomplete := missing || !net.IsPositive()
+	switch {
+	// What the total would be refused for follows from what the lines still lack, already named.
+	case missing:
+	case incomplete:
 		violations = append(violations, PostingViolation{Field: "net_total", Message: "Total bersih harus lebih dari 0"})
-	} else {
+	default:
 		request.Lines = append(request.Lines, JournalRequestLine{
 			AccountID: cashAccount.Account.ID, Side: kind.cashAccountSide(), AmountTx: net,
 			Fields: JournalLineFields{Account: "cash_account_id"},

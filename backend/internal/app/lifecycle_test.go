@@ -272,8 +272,8 @@ var manualJournal = sourceDocument{
 		j, err := in.Finance.CreateManualJournal(context.Background(), in.By(), finance.ManualJournalDraft{
 			JournalDate: date, Description: "Gaji",
 			Lines: []finance.ManualJournalDraftLine{
-				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(1000), CostCenterID: &in.CostCenter.ID, Memo: "Gaji Maret"},
-				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(1000)},
+				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(1000)), CostCenterID: &in.CostCenter.ID, Memo: "Gaji Maret"},
+				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(1000))},
 			},
 		})
 		if err != nil {
@@ -294,14 +294,17 @@ var manualJournal = sourceDocument{
 		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
 			JournalDate: date(time.March, 15), Description: "Gaji diubah",
 			Lines: []finance.ManualJournalDraftLine{
-				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewFromInt(2000)},
-				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewFromInt(2000)},
+				{AccountID: in.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(2000))},
+				{AccountID: in.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(2000))},
 			},
 		}, version)
 		return err
 	},
 	editInvalid: func(in instance, id uuid.UUID, version int) error {
-		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{JournalDate: date(time.March, 15)}, version)
+		_, err := in.Finance.UpdateManualJournal(context.Background(), in.By(), id, finance.ManualJournalDraft{
+			JournalDate: date(time.March, 15),
+			Lines:       []finance.ManualJournalDraftLine{{Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(decimal.NewFromInt(-1))}},
+		}, version)
 		return err
 	},
 	breakChecks: func(t *testing.T, in instance) ([]string, func(t *testing.T)) {
@@ -963,7 +966,7 @@ func cashMovementSourceDocument(k cashMovementKind) sourceDocument {
 		return finance.CashMovementDraft{
 			CashAccountID: cashAccountID, DocumentDate: date, Counterparty: "PT Mitra",
 			Lines: []finance.CashMovementDraftLine{
-				{AccountID: k.account(in).ID, Side: k.side, Amount: decimal.NewFromInt(amount), CostCenterID: &in.CostCenter.ID, Description: "Maret"},
+				{AccountID: k.account(in).ID, Side: k.side, Amount: decimal.NewNullDecimal(decimal.NewFromInt(amount)), CostCenterID: &in.CostCenter.ID, Description: "Maret"},
 			},
 		}
 	}

@@ -146,8 +146,8 @@ type (
 
 func toCashMovementSummaryWire(d finance.CashMovementSummary) cashMovementSummaryWire {
 	return cashMovementSummaryWire{
-		Returned: d.Returned,
-		Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+		Returned: d.Returned, Provisional: d.Provisional,
+		Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Counterparty: optionalString(d.Counterparty), Reference: optionalString(d.Reference), Currency: toCurrency(d.Currency), NetTotal: d.NetTotal,
 	}
@@ -163,7 +163,7 @@ func toCashMovementWire(d finance.CashMovement) cashMovementWire {
 		CashAccount: toCashMovementCashAccount(d.CashAccount), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 		Counterparty: optionalString(d.Counterparty), Reference: optionalString(d.Reference), Notes: optionalString(d.Notes),
 		Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: mapIndexed(d.Lines, toCashMovementLine),
-		NetTotal: d.NetTotal, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+		NetTotal: d.NetTotal, Version: int(d.Version), Trail: toDocumentTrail(d.Trail), Provisional: d.Provisional,
 	}
 }
 
@@ -301,7 +301,7 @@ func cashMovementDraftOf(in cashMovementInput) finance.CashMovementDraft {
 		Reference: textOrEmpty(in.Reference), Notes: textOrEmpty(in.Notes),
 		Lines: mapSlice(in.Lines, func(l gen.CashMovementLineInput) finance.CashMovementDraftLine {
 			return finance.CashMovementDraftLine{
-				AccountID: l.AccountId, Side: finance.JournalSide(l.Side), Amount: l.Amount,
+				AccountID: idOrZero(l.AccountId), Side: finance.JournalSide(l.Side), Amount: nullDecimalOf(l.Amount),
 				Description: textOrEmpty(l.Description), CostCenterID: l.CostCenterId,
 			}
 		}),
@@ -317,9 +317,10 @@ func toCashMovementCashAccount(c finance.CashAccountRef) gen.CashMovementCashAcc
 
 func toCashMovementLine(i int, l finance.CashMovementLine) gen.CashMovementLine {
 	line := gen.CashMovementLine{
-		LineNo: i + 1, Account: toAccountRef(l.Account), AccountType: gen.AccountType(l.AccountType),
+		LineNo: i + 1, Incomplete: l.Incomplete,
+		Account: optionalAccountRef(l.Account), AccountType: optionalAccountType(l.AccountType),
 		Description: optionalString(l.Description),
-		Side:        gen.JournalSide(l.Side), Amount: l.Amount,
+		Side:        gen.JournalSide(l.Side), Amount: optionalDecimal(l.Amount),
 	}
 	if l.CostCenter != nil {
 		ref := toCostCenterRef(*l.CostCenter)

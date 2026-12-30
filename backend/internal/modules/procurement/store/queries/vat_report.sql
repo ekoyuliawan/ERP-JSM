@@ -24,7 +24,7 @@ WHERE b.status IN ('POSTED', 'VOIDED') AND b.total_ppn <> 0
 -- ap_bill_ids deduct, each Uang Muka Vendor's in the order they were posted: finance's Laporan PPN
 -- takes its DPP and PPN off the bills.
 SELECT u.ap_bill_id, u.vendor_deposit_id, u.amount, u.ppn_amount, b.void_date,
-       dep.subtotal, dep.currency_code, dl.dpp_amount, dl.ppn_creditable
+       dep.subtotal, dep.currency_code, dl.dpp_amount::numeric AS dpp_amount, dl.ppn_creditable
 FROM prc_ap_bill_deposits u
 JOIN prc_ap_bills b ON b.id = u.ap_bill_id
 JOIN prc_ap_bills dep ON dep.id = u.vendor_deposit_id

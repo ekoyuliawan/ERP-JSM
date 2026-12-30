@@ -1464,6 +1464,9 @@ type APBill struct {
 	Number      *string            `json:"number,omitempty"`
 	PostingDate openapi_types.Date `json:"posting_date"`
 
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
+
 	// Settlement Sisa dan pembayaran; hanya pada tagihan POSTED
 	Settlement *APBillSettlement `json:"settlement,omitempty"`
 
@@ -1521,27 +1524,30 @@ type APBill struct {
 
 // APBillDeduction defines model for APBillDeduction.
 type APBillDeduction struct {
-	Account AccountRef `json:"account"`
+	Account *AccountRef `json:"account,omitempty"`
 
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	Amount      Decimal4       `json:"amount"`
+	Amount      *Decimal4      `json:"amount,omitempty"`
 	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
 	Description string         `json:"description"`
-	LineNo      int            `json:"line_no"`
+
+	// Incomplete Baris Draf yang belum lengkap; tidak dihitung ke total
+	Incomplete bool `json:"incomplete"`
+	LineNo     int  `json:"line_no"`
 }
 
 // APBillDeductionInput Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2), PPh 21, atau retensi.
 type APBillDeductionInput struct {
 	// AccountId Akun Detail aktif bertipe Aset atau Liabilitas
-	AccountId openapi_types.UUID `json:"account_id"`
+	AccountId *openapi_types.UUID `json:"account_id,omitempty"`
 
 	// Amount Lebih dari 0, paling banyak sebanyak desimal mata uang
-	Amount       Decimal4            `json:"amount"`
+	Amount       *Decimal4           `json:"amount,omitempty"`
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
-	Description  string              `json:"description"`
+	Description  *string             `json:"description,omitempty"`
 }
 
 // APBillDeposit Satu Uang Muka Vendor yang dipotong tagihan, beserta PPN dan PPh 23 sebandingnya
@@ -1632,17 +1638,17 @@ type APBillInput struct {
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
-	// VendorBillNumber Nomor tagihan dari Vendor
+	// VendorBillNumber Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
 	VendorBillNumber string             `json:"vendor_bill_number"`
 	VendorId         openapi_types.UUID `json:"vendor_id"`
 }
 
 // APBillLine defines model for APBillLine.
 type APBillLine struct {
-	Account AccountRef `json:"account"`
+	Account *AccountRef `json:"account,omitempty"`
 
 	// Amount Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang
-	Amount      Decimal4       `json:"amount"`
+	Amount      *Decimal4      `json:"amount,omitempty"`
 	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
 	Description string         `json:"description"`
 
@@ -1650,11 +1656,14 @@ type APBillLine struct {
 	//
 	//
 	// Example: 1250000.5000
-	DppAmount Decimal4 `json:"dpp_amount"`
-	LineNo    int      `json:"line_no"`
+	DppAmount *Decimal4 `json:"dpp_amount,omitempty"`
+
+	// Incomplete Baris Draf yang belum lengkap; tidak dihitung ke total
+	Incomplete bool `json:"incomplete"`
+	LineNo     int  `json:"line_no"`
 
 	// Pph23Amount PPh 23 yang dipotong dari Vendor atas baris ini
-	Pph23Amount Decimal4 `json:"pph23_amount"`
+	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
 
 	// Pph23Computed Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -1667,7 +1676,7 @@ type APBillLine struct {
 	//
 	//
 	// Example: 1250000.5000
-	PpnAmount Decimal4 `json:"ppn_amount"`
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
 
 	// PpnComputed PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
 	PpnComputed   Decimal4 `json:"ppn_computed"`
@@ -1680,22 +1689,22 @@ type APBillLine struct {
 	//
 	//
 	// Example: 1250000.5000
-	Quantity Decimal4    `json:"quantity"`
+	Quantity *Decimal4   `json:"quantity,omitempty"`
 	TaxCode  *TaxCodeRef `json:"tax_code,omitempty"`
 
 	// UnitPrice Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	UnitPrice Decimal4 `json:"unit_price"`
+	UnitPrice *Decimal4 `json:"unit_price,omitempty"`
 }
 
-// APBillLineInput defines model for APBillLineInput.
+// APBillLineInput Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak. PPN dan PPh 23 yang diketik tetap tersimpan pada baris yang belum lengkap
 type APBillLineInput struct {
 	// AccountId Akun Detail aktif bertipe Beban, Aset, atau Liabilitas
-	AccountId    openapi_types.UUID  `json:"account_id"`
+	AccountId    *openapi_types.UUID `json:"account_id,omitempty"`
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
-	Description  string              `json:"description"`
+	Description  *string             `json:"description,omitempty"`
 
 	// Pph23Amount PPh 23 yang diubah pengguna mengikuti Coretax; kosong berarti dihitung. 0 sampai nilai baris, rupiah penuh, hanya pada Kode Pajak bertarif PPh 23. Sama dengan hitungan berarti tidak diubah.
 	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
@@ -1707,13 +1716,13 @@ type APBillLineInput struct {
 	PpnCreditable *bool `json:"ppn_creditable,omitempty"`
 
 	// Quantity Lebih dari 0
-	Quantity Decimal4 `json:"quantity"`
+	Quantity *Decimal4 `json:"quantity,omitempty"`
 
 	// TaxCodeId Kosong untuk baris tanpa PPN dan PPh 23
 	TaxCodeId *openapi_types.UUID `json:"tax_code_id,omitempty"`
 
 	// UnitPrice 0 atau lebih
-	UnitPrice Decimal4 `json:"unit_price"`
+	UnitPrice *Decimal4 `json:"unit_price,omitempty"`
 }
 
 // APBillPage defines model for APBillPage.
@@ -1781,6 +1790,9 @@ type APBillSummary struct {
 	// Outstanding Sisa yang belum lunas; hanya ada pada dokumen POSTED
 	Outstanding *Decimal4          `json:"outstanding,omitempty"`
 	PostingDate openapi_types.Date `json:"posting_date"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
 
 	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
 	Returned bool `json:"returned"`
@@ -2310,7 +2322,10 @@ type CashDisbursement struct {
 	// Number Nomor resmi `BKK/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payee,omitempty"`
-	Reference    *string `json:"reference,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool    `json:"provisional"`
+	Reference   *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2366,7 +2381,10 @@ type CashDisbursementSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payee,omitempty"`
-	Reference    *string `json:"reference,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool    `json:"provisional"`
+	Reference   *string `json:"reference,omitempty"`
 
 	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
 	Returned bool `json:"returned"`
@@ -2446,29 +2464,32 @@ type CashMovementFormOptions struct {
 
 // CashMovementLine Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang tersimpan.
 type CashMovementLine struct {
-	Account AccountRef `json:"account"`
+	Account *AccountRef `json:"account,omitempty"`
 
 	// AccountType Tipe Akun baris ini
-	AccountType AccountType `json:"account_type"`
+	AccountType *AccountType `json:"account_type,omitempty"`
 
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	Amount      Decimal4       `json:"amount"`
+	Amount      *Decimal4      `json:"amount,omitempty"`
 	CostCenter  *CostCenterRef `json:"cost_center,omitempty"`
 	Description *string        `json:"description,omitempty"`
-	LineNo      int            `json:"line_no"`
-	Side        JournalSide    `json:"side"`
+
+	// Incomplete Baris Draf yang belum lengkap; tidak dihitung ke total
+	Incomplete bool        `json:"incomplete"`
+	LineNo     int         `json:"line_no"`
+	Side       JournalSide `json:"side"`
 }
 
-// CashMovementLineInput Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya.
+// CashMovementLineInput Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya. Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak
 type CashMovementLineInput struct {
 	// AccountId Akun Detail yang dibebani atau diisi; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
-	AccountId openapi_types.UUID `json:"account_id"`
+	AccountId *openapi_types.UUID `json:"account_id,omitempty"`
 
 	// Amount Nominal baris; lebih dari 0
-	Amount Decimal4 `json:"amount"`
+	Amount *Decimal4 `json:"amount,omitempty"`
 
 	// CostCenterId Pusat Biaya; wajib bila Akunnya mewajibkannya
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
@@ -2502,7 +2523,10 @@ type CashReceipt struct {
 	// Number Nomor resmi `BKM/{kode rekening}/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payer,omitempty"`
-	Reference    *string `json:"reference,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool    `json:"provisional"`
+	Reference   *string `json:"reference,omitempty"`
 
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
@@ -2558,7 +2582,10 @@ type CashReceiptSummary struct {
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number       *string `json:"number,omitempty"`
 	Counterparty *string `json:"payer,omitempty"`
-	Reference    *string `json:"reference,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool    `json:"provisional"`
+	Reference   *string `json:"reference,omitempty"`
 
 	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
 	Returned bool `json:"returned"`
@@ -3008,7 +3035,10 @@ type CreditNote struct {
 
 	// Pph23Correction Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
 	Pph23Correction *Decimal4 `json:"pph23_correction,omitempty"`
-	Reason          string    `json:"reason"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool   `json:"provisional"`
+	Reason      string `json:"reason"`
 
 	// SalesInvoice Faktur Penjualan yang dibatalkan sebuah Nota Kredit
 	SalesInvoice CreditNoteInvoiceRef `json:"sales_invoice"`
@@ -3054,7 +3084,7 @@ type CreditNoteInput struct {
 	Lines        []CreditNoteLineInput `json:"lines"`
 	Notes        *string               `json:"notes,omitempty"`
 
-	// Reason Alasan pembatalan; wajib
+	// Reason Alasan pembatalan; boleh kosong pada Draf, wajib untuk diajukan
 	Reason string `json:"reason"`
 
 	// SalesInvoiceId Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
@@ -3080,14 +3110,17 @@ type CreditNoteInvoiceTax struct {
 // CreditNoteLine defines model for CreditNoteLine.
 type CreditNoteLine struct {
 	// Amount Nilai dibatalkan
-	Amount     Decimal4       `json:"amount"`
+	Amount     *Decimal4      `json:"amount,omitempty"`
 	CostCenter *CostCenterRef `json:"cost_center,omitempty"`
 
 	// Description Uraian baris faktur
 	Description string `json:"description"`
 
 	// DppAmount DPP Nilai Lain atas Nilai dibatalkan; 0 tanpa Kode Pajak
-	DppAmount Decimal4 `json:"dpp_amount"`
+	DppAmount *Decimal4 `json:"dpp_amount,omitempty"`
+
+	// Incomplete Baris Draf yang belum lengkap; tidak dihitung ke total
+	Incomplete bool `json:"incomplete"`
 
 	// InvoiceLineAmount Nilai baris faktur yang dibatalkan
 	InvoiceLineAmount Decimal4 `json:"invoice_line_amount"`
@@ -3098,7 +3131,7 @@ type CreditNoteLine struct {
 	LineNo        int     `json:"line_no"`
 
 	// PpnAmount PPN atas Nilai dibatalkan; 0 tanpa Kode Pajak
-	PpnAmount Decimal4 `json:"ppn_amount"`
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
 
 	// RevenueAccount Akun Pendapatan baris faktur
 	RevenueAccount AccountRef  `json:"revenue_account"`
@@ -3108,7 +3141,7 @@ type CreditNoteLine struct {
 // CreditNoteLineInput defines model for CreditNoteLineInput.
 type CreditNoteLineInput struct {
 	// Amount Nilai dibatalkan: lebih dari 0 dan tidak melebihi nilai baris faktur dikurangi Σ Nilai dibatalkan Nota Kredit POSTED lain atas baris itu
-	Amount Decimal4 `json:"amount"`
+	Amount *Decimal4 `json:"amount,omitempty"`
 
 	// InvoiceLineNo Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit
 	InvoiceLineNo int `json:"invoice_line_no"`
@@ -3135,6 +3168,9 @@ type CreditNoteSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
 
 	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
 	Returned bool `json:"returned"`
@@ -4330,6 +4366,9 @@ type ManualJournal struct {
 	Lines             []ManualJournalLine `json:"lines"`
 	Number            *string             `json:"number,omitempty"`
 
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
+
 	// Status Document Status setiap Source Document: DRAFT → SUBMITTED → POSTED → VOIDED. Hanya DRAFT yang dapat diubah atau dihapus.
 	Status DocumentStatus `json:"status"`
 
@@ -4374,27 +4413,30 @@ type ManualJournalInput struct {
 
 // ManualJournalLine defines model for ManualJournalLine.
 type ManualJournalLine struct {
-	Account AccountRef `json:"account"`
+	Account *AccountRef `json:"account,omitempty"`
 
 	// AccountType Tipe Akun baris ini
-	AccountType AccountType `json:"account_type"`
+	AccountType *AccountType `json:"account_type,omitempty"`
 
 	// Amount Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
 	//
 	// Example: 1250000.5000
-	Amount     Decimal4       `json:"amount"`
+	Amount     *Decimal4      `json:"amount,omitempty"`
 	CostCenter *CostCenterRef `json:"cost_center,omitempty"`
-	Memo       *string        `json:"memo,omitempty"`
-	Side       JournalSide    `json:"side"`
+
+	// Incomplete Baris Draf yang belum lengkap; tidak dihitung ke total
+	Incomplete bool        `json:"incomplete"`
+	Memo       *string     `json:"memo,omitempty"`
+	Side       JournalSide `json:"side"`
 }
 
-// ManualJournalLineInput defines model for ManualJournalLineInput.
+// ManualJournalLineInput Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak
 type ManualJournalLineInput struct {
-	AccountId openapi_types.UUID `json:"account_id"`
+	AccountId *openapi_types.UUID `json:"account_id,omitempty"`
 
 	// Amount Nominal dalam mata uang jurnal; lebih dari 0, desimal tidak melebihi minor unit-nya
-	Amount       Decimal4            `json:"amount"`
+	Amount       *Decimal4           `json:"amount,omitempty"`
 	CostCenterId *openapi_types.UUID `json:"cost_center_id,omitempty"`
 	Memo         *string             `json:"memo,omitempty"`
 	Side         JournalSide         `json:"side"`
@@ -4424,6 +4466,9 @@ type ManualJournalSummary struct {
 
 	// Number Nomor resmi; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
 
 	// Returned Draf yang dikembalikan ke Draf dan belum diajukan lagi
 	Returned bool `json:"returned"`
@@ -5866,7 +5911,7 @@ type UpdateAPBillRequest struct {
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
-	// VendorBillNumber Nomor tagihan dari Vendor
+	// VendorBillNumber Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
 	VendorBillNumber string             `json:"vendor_bill_number"`
 	VendorId         openapi_types.UUID `json:"vendor_id"`
 
@@ -6071,7 +6116,7 @@ type UpdateCreditNoteRequest struct {
 	Lines        []CreditNoteLineInput `json:"lines"`
 	Notes        *string               `json:"notes,omitempty"`
 
-	// Reason Alasan pembatalan; wajib
+	// Reason Alasan pembatalan; boleh kosong pada Draf, wajib untuk diajukan
 	Reason string `json:"reason"`
 
 	// SalesInvoiceId Faktur Penjualan POSTED yang dibatalkan sebagian atau seluruhnya
@@ -6311,7 +6356,7 @@ type UpdateUserRequest struct {
 // UpdateVendorDepositRequest defines model for UpdateVendorDepositRequest.
 type UpdateVendorDepositRequest struct {
 	// Amount Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
-	Amount Decimal4 `json:"amount"`
+	Amount *Decimal4 `json:"amount,omitempty"`
 
 	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
 	BillDate openapi_types.Date `json:"bill_date"`
@@ -6347,7 +6392,7 @@ type UpdateVendorDepositRequest struct {
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
-	// VendorBillNumber Nomor tagihan dari Vendor
+	// VendorBillNumber Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
 	VendorBillNumber string             `json:"vendor_bill_number"`
 	VendorId         openapi_types.UUID `json:"vendor_id"`
 
@@ -6640,7 +6685,7 @@ type VendorBankAccount struct {
 // VendorDeposit defines model for VendorDeposit.
 type VendorDeposit struct {
 	// Amount Nominal uang muka sebelum PPN
-	Amount Decimal4 `json:"amount"`
+	Amount *Decimal4 `json:"amount,omitempty"`
 
 	// Balance Sisa uang muka; hanya pada yang POSTED
 	Balance  *VendorDepositBalance `json:"balance,omitempty"`
@@ -6655,7 +6700,7 @@ type VendorDeposit struct {
 	//
 	//
 	// Example: 1250000.5000
-	DppAmount Decimal4 `json:"dpp_amount"`
+	DppAmount *Decimal4 `json:"dpp_amount,omitempty"`
 
 	// DraftCode Kode sementara DRAFT-xxxx, diberikan saat dibuat
 	DraftCode string             `json:"draft_code"`
@@ -6680,7 +6725,7 @@ type VendorDeposit struct {
 	PostingDate openapi_types.Date `json:"posting_date"`
 
 	// Pph23Amount PPh 23 yang dipotong dari Vendor atas uang muka ini
-	Pph23Amount Decimal4 `json:"pph23_amount"`
+	Pph23Amount *Decimal4 `json:"pph23_amount,omitempty"`
 
 	// Pph23Computed Nilai uang atau kuantitas (NUMERIC(20,4)) sebagai string desimal, tidak pernah `number`, agar tidak dibulatkan oleh JavaScript (coding-standards.md §2a).
 	//
@@ -6693,7 +6738,7 @@ type VendorDeposit struct {
 	//
 	//
 	// Example: 1250000.5000
-	PpnAmount Decimal4 `json:"ppn_amount"`
+	PpnAmount *Decimal4 `json:"ppn_amount,omitempty"`
 
 	// PpnComputed PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah
 	PpnComputed   Decimal4 `json:"ppn_computed"`
@@ -6701,6 +6746,9 @@ type VendorDeposit struct {
 
 	// PpnOverridden ppn_amount diubah pengguna
 	PpnOverridden bool `json:"ppn_overridden"`
+
+	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+	Provisional bool `json:"provisional"`
 
 	// Settlement Sisa dan pembayaran; hanya pada tagihan POSTED
 	Settlement *APBillSettlement `json:"settlement,omitempty"`
@@ -6745,7 +6793,7 @@ type VendorDepositFormOptions struct {
 // VendorDepositInput Kepala yang sama dengan Tagihan Vendor dan satu nilai (ADR 0021). Akunnya dari Pemetaan Akun Uang Muka Pembelian.
 type VendorDepositInput struct {
 	// Amount Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan
-	Amount Decimal4 `json:"amount"`
+	Amount *Decimal4 `json:"amount,omitempty"`
 
 	// BillDate Tanggal tagihan Vendor, dasar jatuh tempo
 	BillDate openapi_types.Date `json:"bill_date"`
@@ -6781,7 +6829,7 @@ type VendorDepositInput struct {
 	// TaxInvoiceNumber Nomor Faktur Pajak dari Vendor, 17 angka tanpa pemisah; diisi bersama tax_invoice_date, unik di antara dokumen Pembelian yang tidak VOIDED. Tanpa keduanya, Draf tidak memuat Faktur Pajak
 	TaxInvoiceNumber *string `json:"tax_invoice_number,omitempty"`
 
-	// VendorBillNumber Nomor tagihan dari Vendor
+	// VendorBillNumber Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
 	VendorBillNumber string             `json:"vendor_bill_number"`
 	VendorId         openapi_types.UUID `json:"vendor_id"`
 }

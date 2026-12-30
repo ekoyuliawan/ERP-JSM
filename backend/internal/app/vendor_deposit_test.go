@@ -18,7 +18,7 @@ func (in instance) vendorDepositDraft(t *testing.T, d time.Time, number string) 
 	t.Helper()
 	return procurement.APBillDraft{
 		VendorID: in.vendor(t).ID, VendorBillNumber: number, BillDate: d, PostingDate: d, DueDate: d.AddDate(0, 0, 30),
-		Lines: []procurement.APBillLineInput{{Description: "Uang muka jasa", UnitPrice: decimal.NewFromInt(1000), TaxCodeID: &in.PPN.ID}},
+		Lines: []procurement.APBillLineInput{{Description: "Uang muka jasa", UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(1000)), TaxCodeID: &in.PPN.ID}},
 	}
 }
 
@@ -53,7 +53,7 @@ var vendorDeposit = sourceDocument{
 		draft := procurement.APBillDraft{
 			VendorID: deposit.Vendor.ID, VendorBillNumber: deposit.VendorBillNumber,
 			BillDate: date(time.March, 15), PostingDate: date(time.March, 15), DueDate: date(time.April, 14),
-			Lines: []procurement.APBillLineInput{{Description: "Uang muka diubah", UnitPrice: decimal.NewFromInt(2000)}},
+			Lines: []procurement.APBillLineInput{{Description: "Uang muka diubah", UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(2000))}},
 		}
 		_, err = in.Procurement.VendorDeposits().Update(context.Background(), in.By(), id, draft, version)
 		return err

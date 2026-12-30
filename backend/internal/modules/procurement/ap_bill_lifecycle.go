@@ -174,6 +174,9 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	if !vendor.IsActive {
 		violations = append(violations, finance.PostingViolation{Field: "vendor_id", Message: "Vendor nonaktif"})
 	}
+	// What a Draf saved before it was complete still lacks (ADR 0019).
+	missing := c.doc.incompleteViolations(header, lines, deductions)
+	violations = append(violations, missing...)
 	numbered, err := c.numberTaken(ctx, q, header)
 	if err != nil {
 		return finance.DocumentCheck{}, err
@@ -205,8 +208,10 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	owing := header
 	owing.TotalDeposit, owing.TotalDepositPpn, owing.TotalDepositPph23 = deposits.total, deposits.ppn, deposits.pph23
 	net := netPayable(owing, withheld)
-	incomplete := false
+	incomplete := len(missing) > 0
 	switch {
+	// Its totals leave out what is missing, so nothing is said of them.
+	case incomplete:
 	case c.doc.deposit && !header.Subtotal.IsPositive():
 		violations = append(violations, finance.PostingViolation{Field: "amount", Message: "harus lebih dari 0"})
 		incomplete = true
@@ -281,13 +286,17 @@ func (c billChecker) freeze(
 	}
 	withheld := decimal.Zero
 	for _, l := range lines {
+		// An incomplete line withholds nothing: the submit is refused.
+		if !l.Amount.Valid {
+			continue
+		}
 		if l.Pph23Overridden {
-			withheld = withheld.Add(l.Pph23Amount)
+			withheld = withheld.Add(l.Pph23Amount.Decimal)
 			continue
 		}
 		amount := decimal.Zero
 		if l.TaxCodeID != nil {
-			amount = taxCodes[*l.TaxCodeID].ForPayee(vendor.Npwp != nil).EstimatePPh23(l.Amount, currency)
+			amount = taxCodes[*l.TaxCodeID].ForPayee(vendor.Npwp != nil).EstimatePPh23(l.Amount.Decimal, currency)
 		}
 		withheld = withheld.Add(amount)
 		if err := q.SetAPBillLinePPh23(ctx, store.SetAPBillLinePPh23Params{Pph23Amount: amount, ApBillID: id, LineNo: l.LineNo}); err != nil {
@@ -317,6 +326,10 @@ func numberTakenBy(header store.GetAPBillRow, holder string) []finance.PostingVi
 // numberTaken refuses a number the Vendor already has on a bill submitted or posted, or on a row of a
 // Saldo Awal Utang that is.
 func (c billChecker) numberTaken(ctx context.Context, q *store.Queries, header store.GetAPBillRow) ([]finance.PostingViolation, error) {
+	// A Draf without the number yet collides with nothing.
+	if header.VendorBillNumber == "" {
+		return nil, nil
+	}
 	others, err := q.ListAPBillsOfVendorNumber(ctx, store.ListAPBillsOfVendorNumberParams{
 		VendorID: header.VendorID, VendorBillNumber: header.VendorBillNumber, ExcludedID: header.ID,
 	})
@@ -422,6 +435,9 @@ func (c billChecker) refusedLines(
 		violations = append(violations, finance.PostingViolation{Field: c.doc.lineField(i, field), Message: message})
 	}
 	for i, l := range lines {
+		if !l.Amount.Valid {
+			continue
+		}
 		if l.AccountID != nil {
 			account := accounts[*l.AccountID]
 			for _, reason := range refusedAccount(account, holdings[*l.AccountID], billLineAccountTypes, "Beban, Aset, atau Liabilitas") {
@@ -457,7 +473,9 @@ func (c billChecker) refusedDeductions(
 ) ([]finance.PostingViolation, error) {
 	accountIDs := make([]uuid.UUID, 0, len(deductions))
 	for _, d := range deductions {
-		accountIDs = append(accountIDs, d.AccountID)
+		if d.AccountID != nil {
+			accountIDs = append(accountIDs, *d.AccountID)
+		}
 	}
 	accounts, holdings, err := c.lockNamedAccounts(ctx, tx, accountIDs)
 	if err != nil {
@@ -465,7 +483,10 @@ func (c billChecker) refusedDeductions(
 	}
 	var violations []finance.PostingViolation
 	for i, d := range deductions {
-		for _, reason := range refusedAccount(accounts[d.AccountID], holdings[d.AccountID], deductionAccountTypes, "Aset atau Liabilitas") {
+		if len(missingDeduction(db.TextOf(d.Description), d.AccountID, d.Amount)) > 0 {
+			continue
+		}
+		for _, reason := range refusedAccount(accounts[*d.AccountID], holdings[*d.AccountID], deductionAccountTypes, "Aset atau Liabilitas") {
 			violations = append(violations, finance.PostingViolation{Field: deductionField(i, "account_id"), Message: reason})
 		}
 	}
@@ -475,10 +496,13 @@ func (c billChecker) refusedDeductions(
 // lineDebit is what the line's Account is debited by: its amount, with the PPN that cannot be
 // credited.
 func lineDebit(l store.ListAPBillLinesRow) decimal.Decimal {
-	if l.PpnCreditable {
-		return l.Amount
+	if !l.Amount.Valid {
+		return decimal.Zero
 	}
-	return l.Amount.Add(l.PpnAmount)
+	if l.PpnCreditable {
+		return l.Amount.Decimal
+	}
+	return l.Amount.Decimal.Add(l.PpnAmount.Decimal)
 }
 
 // uncreditedPPN sums the PPN that cannot be credited: of the deposits deducted, and of the bill's
@@ -490,8 +514,8 @@ func uncreditedPPN(lines []store.ListAPBillLinesRow, deposits deductedDeposits) 
 		}
 	}
 	for _, l := range lines {
-		if !l.PpnCreditable {
-			ofLines = ofLines.Add(l.PpnAmount)
+		if l.Amount.Valid && !l.PpnCreditable {
+			ofLines = ofLines.Add(l.PpnAmount.Decimal)
 		}
 	}
 	return ofDeposits, ofLines
@@ -527,13 +551,13 @@ func billJournal(
 	}
 	credited := decimal.Zero
 	for i, l := range lines {
-		if l.PpnCreditable {
-			credited = credited.Add(l.PpnAmount)
+		if l.Amount.Valid && l.PpnCreditable {
+			credited = credited.Add(l.PpnAmount.Decimal)
 		}
 		if !postsAmount(l) {
 			continue
 		}
-		debit := finance.JournalRequestLine{Side: finance.JournalSideDebit, AmountTx: lineDebit(l), CostCenterID: l.CostCenterID, Memo: l.Description}
+		debit := finance.JournalRequestLine{Side: finance.JournalSideDebit, AmountTx: lineDebit(l), CostCenterID: l.CostCenterID, Memo: db.TextOf(l.Description)}
 		if l.AccountID == nil {
 			debit.Mapping = finance.AccountMappingPurchaseDeposit
 		} else {
@@ -550,8 +574,11 @@ func billJournal(
 	mapped(finance.AccountMappingPPNIn, finance.JournalSideDebit, credited, "")
 	mapped(finance.AccountMappingPPh23Payable, finance.JournalSideCredit, withheld, "")
 	for i, d := range deductions {
+		if len(missingDeduction(db.TextOf(d.Description), d.AccountID, d.Amount)) > 0 {
+			continue
+		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: d.AccountID, Side: finance.JournalSideCredit, AmountTx: d.Amount, CostCenterID: d.CostCenterID, Memo: d.Description,
+			AccountID: *d.AccountID, Side: finance.JournalSideCredit, AmountTx: d.Amount.Decimal, CostCenterID: d.CostCenterID, Memo: db.TextOf(d.Description),
 			Fields: finance.JournalLineFields{Account: deductionField(i, "account_id"), CostCenter: deductionField(i, "cost_center_id")},
 		})
 	}

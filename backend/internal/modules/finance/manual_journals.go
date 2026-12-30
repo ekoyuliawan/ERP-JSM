@@ -3,6 +3,7 @@ package finance
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -156,8 +157,8 @@ func (s *service) ReturnManualJournalToDraft(ctx context.Context, by uuid.UUID, 
 }
 
 // manualJournalDocument is the Manual Journal as a Source Document of the lifecycle. Its own
-// check finds nothing the Posting Engine does not: a Manual Journal names only Accounts and Cost
-// Centers, which the engine checks.
+// check finds only what a Draf saved incomplete still lacks: a Manual Journal names only Accounts
+// and Cost Centers, which the engine checks.
 func manualJournalDocument(q *store.Queries) SourceDocument {
 	// statusChange is the status write that moves the document from one status to another.
 	statusChange := func(from, to DocumentStatus, w DocumentWrite) store.ChangeManualJournalStatusParams {
@@ -175,11 +176,14 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 			return LockedDocument{Status: DocumentStatus(row.Status), Version: row.Version, JournalEntryID: row.JournalEntryID, SubmittedByUserID: row.SubmittedByUserID}, err
 		},
 		Check: func(ctx context.Context, tx pgx.Tx, id uuid.UUID, _ CheckStage) (DocumentCheck, error) {
-			request, description, err := journalRequestOf(ctx, q.WithTx(tx), id)
+			request, description, missing, err := journalRequestOf(ctx, q.WithTx(tx), id)
 			if err != nil {
 				return DocumentCheck{}, err
 			}
-			return DocumentCheck{Journal: request, Describe: func(string) string { return description }}, nil
+			return DocumentCheck{
+				Journal: request, Violations: missing, JournalIncomplete: len(missing) > 0,
+				Describe: func(string) string { return description },
+			}, nil
 		},
 		MarkSubmitted: func(ctx context.Context, tx pgx.Tx, w DocumentWrite) (int64, error) {
 			change := statusChange(DocumentDraft, DocumentSubmitted, w)
@@ -211,27 +215,42 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 	}
 }
 
-// journalRequestOf is the stored journal as the Posting Engine checks it, with its description.
-func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalRequest, string, error) {
+// journalRequestOf is the stored journal as the Posting Engine checks it, with its description and
+// what it still lacks. An incomplete line is left out of the request and named by its own index.
+func journalRequestOf(ctx context.Context, q *store.Queries, id uuid.UUID) (JournalRequest, string, []PostingViolation, error) {
 	header, err := q.GetManualJournal(ctx, id)
 	if err != nil {
-		return JournalRequest{}, "", fmt.Errorf("read manual journal: %w", err)
+		return JournalRequest{}, "", nil, fmt.Errorf("read manual journal: %w", err)
 	}
 	rows, err := q.ListManualJournalLines(ctx, id)
 	if err != nil {
-		return JournalRequest{}, "", fmt.Errorf("read manual journal lines: %w", err)
+		return JournalRequest{}, "", nil, fmt.Errorf("read manual journal lines: %w", err)
 	}
 	request := JournalRequest{
 		Date: header.JournalDate, CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate,
 		Lines: make([]JournalRequestLine, 0, len(rows)),
 	}
-	for _, row := range rows {
+	var missing []PostingViolation
+	if header.Description == "" {
+		missing = append(missing, PostingViolation{Field: "description", Message: "Keterangan wajib diisi"})
+	}
+	for i, row := range rows {
+		if row.AccountID == nil {
+			missing = append(missing, PostingViolation{Field: LineField(i, "account_id"), Message: "Pilih Akun"})
+		}
+		if !row.Amount.Valid {
+			missing = append(missing, PostingViolation{Field: LineField(i, "amount"), Message: "Nominal wajib diisi"})
+		}
+		if row.AccountID == nil || !row.Amount.Valid {
+			continue
+		}
 		request.Lines = append(request.Lines, JournalRequestLine{
-			AccountID: row.AccountID, Side: JournalSide(row.Side), AmountTx: row.Amount,
+			AccountID: *row.AccountID, Side: JournalSide(row.Side), AmountTx: row.Amount.Decimal,
 			CostCenterID: row.CostCenterID, Memo: db.TextOf(row.Memo),
+			Fields: JournalLineFields{Account: LineField(i, "account_id"), CostCenter: LineField(i, "cost_center_id")},
 		})
 	}
-	return request, header.Description, nil
+	return request, header.Description, missing, nil
 }
 
 func requireVersion(version int) error {
@@ -242,38 +261,47 @@ func requireVersion(version int) error {
 }
 
 func insertLines(ctx context.Context, q *store.Queries, journalID uuid.UUID, lines []ManualJournalDraftLine) error {
-	for i, l := range lines {
+	no := 0
+	for _, l := range lines {
+		if isBlankJournalLine(l) {
+			continue
+		}
+		no++
 		rows, err := q.InsertManualJournalLine(ctx, store.InsertManualJournalLineParams{
 			ManualJournalID: journalID,
-			LineNo:          int32(i + 1), //nolint:gosec // checkDraft caps lines far below int32.
-			AccountID:       l.AccountID,
+			LineNo:          int32(no), //nolint:gosec // checkDraft caps lines far below int32.
+			AccountID:       idOrNil(l.AccountID),
 			Side:            string(l.Side),
 			Amount:          l.Amount,
 			CostCenterID:    l.CostCenterID,
 			Memo:            core.OptionalText(l.Memo),
 		})
 		if err != nil {
-			return fmt.Errorf("insert manual journal line %d: %w", i+1, err)
+			return fmt.Errorf("insert manual journal line %d: %w", no, err)
 		}
 		if rows != 1 {
-			return fmt.Errorf("insert manual journal line %d: journal %s not found", i+1, journalID)
+			return fmt.Errorf("insert manual journal line %d: journal %s not found", no, journalID)
 		}
 	}
 	return nil
 }
 
+// isBlankJournalLine says whether nothing at all is filled in on l, which a save does not keep.
+// Its Sisi is not something the User filled in: every line starts with one.
+func isBlankJournalLine(l ManualJournalDraftLine) bool {
+	return l.AccountID == uuid.Nil && !l.Amount.Valid && l.CostCenterID == nil && l.Memo == ""
+}
+
 // checkDraft trims draft and rejects what no draft may hold, with every problem at once, reading
-// in tx. Whether the journal balances, and whether its Accounts and Cost Centers may still be
-// posted to, are the Posting Engine's rules and wait for submit.
+// in tx. A Draf may be saved incomplete (ADR 0019): a line may lack its Account or Nominal, and the
+// journal its Keterangan. Whether it is complete and balances, and whether its Accounts and Cost
+// Centers may still be posted to, wait for submit.
 func (s *service) checkDraft(ctx context.Context, tx pgx.Tx, draft ManualJournalDraft, currency Currency) (ManualJournalDraft, error) {
 	var fields []core.FieldError
 	draft.Description = strings.TrimSpace(draft.Description)
 	draft.ExternalReference = strings.TrimSpace(draft.ExternalReference)
 	if draft.JournalDate.IsZero() {
 		fields = append(fields, core.FieldError{Field: "journal_date", Message: "wajib diisi"})
-	}
-	if draft.Description == "" {
-		fields = append(fields, core.FieldError{Field: "description", Message: "wajib diisi"})
 	}
 	fields = core.AppendTooLong(fields, "description", draft.Description, core.MaxLongText)
 	fields = core.AppendTooLong(fields, "external_reference", draft.ExternalReference, core.MaxShortText)
@@ -286,14 +314,13 @@ func (s *service) checkDraft(ctx context.Context, tx pgx.Tx, draft ManualJournal
 		l.Memo = strings.TrimSpace(l.Memo)
 		lines[i] = l
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
-		if l.AccountID == uuid.Nil {
-			fields = append(fields, core.FieldError{Field: at("account_id"), Message: "wajib diisi"})
-		}
 		if l.Side != JournalSideDebit && l.Side != JournalSideCredit {
 			fields = append(fields, core.FieldError{Field: at("side"), Message: "harus DEBIT atau CREDIT"})
 		}
-		if message := amountError(l.Amount, currency); message != "" {
-			fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
+		if l.Amount.Valid {
+			if message := amountError(l.Amount.Decimal, currency); message != "" {
+				fields = append(fields, core.FieldError{Field: at("amount"), Message: message})
+			}
 		}
 		fields = core.AppendTooLong(fields, at("memo"), l.Memo, core.MaxLongText)
 	}
@@ -433,24 +460,40 @@ func (s *service) toManualJournal(ctx context.Context, tx pgx.Tx, row store.FinM
 	}
 	for _, l := range rows {
 		line := ManualJournalLine{
-			Account:     AccountRef{ID: l.AccountID, Code: l.AccountCode, Name: l.AccountName},
-			AccountType: AccountType(l.AccountType),
-			Side:        JournalSide(l.Side),
-			Amount:      l.Amount,
-			Memo:        db.TextOf(l.Memo),
+			Side:       JournalSide(l.Side),
+			Amount:     l.Amount,
+			Memo:       db.TextOf(l.Memo),
+			Incomplete: l.AccountID == nil || !l.Amount.Valid,
+		}
+		if l.AccountID != nil {
+			line.Account = AccountRef{ID: *l.AccountID, Code: l.AccountCode, Name: l.AccountName}
+			line.AccountType = AccountType(l.AccountType)
 		}
 		if l.CostCenterID != nil {
 			ref := costCenters[*l.CostCenterID]
 			line.CostCenter = &ref
 		}
-		if line.Side == JournalSideDebit {
-			journal.TotalDebit = journal.TotalDebit.Add(line.Amount)
-		} else {
-			journal.TotalCredit = journal.TotalCredit.Add(line.Amount)
+		switch {
+		case line.Incomplete:
+		case line.Side == JournalSideDebit:
+			journal.TotalDebit = journal.TotalDebit.Add(line.Amount.Decimal)
+		default:
+			journal.TotalCredit = journal.TotalCredit.Add(line.Amount.Decimal)
 		}
 		journal.Lines = append(journal.Lines, line)
 	}
+	journal.Provisional = isProvisionalJournal(journal)
 	return journal, nil
+}
+
+// isProvisionalJournal says whether a DRAFT could not be submitted as it stands: it has no
+// Keterangan or line, or an incomplete line. fin_manual_journal_list works it out the same way.
+func isProvisionalJournal(journal ManualJournal) bool {
+	if journal.Status != DocumentDraft {
+		return false
+	}
+	return journal.Description == "" || len(journal.Lines) == 0 ||
+		slices.ContainsFunc(journal.Lines, func(l ManualJournalLine) bool { return l.Incomplete })
 }
 
 func (s *service) ManualJournals(ctx context.Context, filter ManualJournalFilter, page core.Page) (ManualJournalPage, error) {
@@ -518,6 +561,7 @@ func toManualJournalSummary(row store.ListManualJournalsRow) (ManualJournalSumma
 	}
 	return ManualJournalSummary{
 		Returned:          row.Returned,
+		Provisional:       row.Provisional,
 		ID:                row.ID,
 		DraftCode:         row.DraftCode,
 		Number:            row.Number,

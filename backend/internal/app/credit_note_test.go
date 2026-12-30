@@ -78,7 +78,7 @@ func creditNoteState(n sales.CreditNote) documentState {
 func (in instance) creditNoteDraft(invoiceID uuid.UUID, date time.Time, amount decimal.Decimal) sales.CreditNoteDraft {
 	return sales.CreditNoteDraft{
 		SalesInvoiceID: invoiceID, DocumentDate: date, Reason: "Jasa dibatalkan",
-		Lines: []sales.CreditNoteLineInput{{InvoiceLineNo: 1, Amount: amount}},
+		Lines: []sales.CreditNoteLineInput{{InvoiceLineNo: 1, Amount: decimal.NewNullDecimal(amount)}},
 	}
 }
 

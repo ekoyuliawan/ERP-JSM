@@ -11769,8 +11769,9 @@ components:
         name:
           type: string
     APBillLineInput:
+      description: >-
+        Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak. PPN dan PPh 23 yang diketik tetap tersimpan pada baris yang belum lengkap
       type: object
-      required: [description, account_id, quantity, unit_price]
       properties:
         description:
           type: string
@@ -11813,7 +11814,6 @@ components:
         Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2),
         PPh 21, atau retensi.
       type: object
-      required: [description, account_id, amount]
       properties:
         description:
           type: string
@@ -11839,7 +11839,7 @@ components:
           type: string
           format: uuid
         vendor_bill_number:
-          description: Nomor tagihan dari Vendor
+          description: Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
           type: string
         bill_date:
           description: Tanggal tagihan Vendor, dasar jatuh tempo
@@ -12013,13 +12013,13 @@ components:
         Kepala yang sama dengan Tagihan Vendor dan satu nilai (ADR 0021). Akunnya dari Pemetaan Akun
         Uang Muka Pembelian.
       type: object
-      required: [vendor_id, vendor_bill_number, bill_date, posting_date, due_date, description, amount]
+      required: [vendor_id, vendor_bill_number, bill_date, posting_date, due_date, description]
       properties:
         vendor_id:
           type: string
           format: uuid
         vendor_bill_number:
-          description: Nomor tagihan dari Vendor
+          description: Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan
           type: string
         bill_date:
           description: Tanggal tagihan Vendor, dasar jatuh tempo
@@ -12099,10 +12099,6 @@ components:
         - currency
         - exchange_rate
         - description
-        - amount
-        - dpp_amount
-        - ppn_amount
-        - pph23_amount
         - ppn_computed
         - pph23_computed
         - ppn_overridden
@@ -12114,7 +12110,12 @@ components:
         - duplicates
         - version
         - trail
+        - provisional
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid
@@ -12226,19 +12227,16 @@ components:
       required:
         - line_no
         - description
-        - account
-        - quantity
-        - unit_price
-        - amount
-        - dpp_amount
-        - ppn_amount
-        - pph23_amount
         - ppn_computed
         - pph23_computed
         - ppn_overridden
         - pph23_overridden
         - ppn_creditable
+        - incomplete
       properties:
+        incomplete:
+          description: Baris Draf yang belum lengkap; tidak dihitung ke total
+          type: boolean
         line_no:
           type: integer
         description:
@@ -12281,8 +12279,11 @@ components:
     APBillDeduction:
       type: object
       additionalProperties: false
-      required: [line_no, description, account, amount]
+      required: [line_no, description, incomplete]
       properties:
+        incomplete:
+          description: Baris Draf yang belum lengkap; tidak dihitung ke total
+          type: boolean
         line_no:
           type: integer
         description:
@@ -12405,8 +12406,12 @@ components:
     APBillSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, vendor, vendor_bill_number, bill_date, posting_date, due_date, currency, total, awaiting_tax_invoice, returned]
+      required: [id, draft_code, status, vendor, vendor_bill_number, bill_date, posting_date, due_date, currency, total, awaiting_tax_invoice, returned, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -12945,7 +12950,12 @@ components:
         - duplicates
         - version
         - trail
+        - provisional
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid
@@ -14889,7 +14899,7 @@ components:
     CreditNoteLineInput:
       type: object
       additionalProperties: false
-      required: [invoice_line_no, amount]
+      required: [invoice_line_no]
       properties:
         invoice_line_no:
           description: Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit
@@ -14916,7 +14926,7 @@ components:
           type: string
           format: date
         reason:
-          description: Alasan pembatalan; wajib
+          description: Alasan pembatalan; boleh kosong pada Draf, wajib untuk diajukan
           type: string
         buyer_note_number:
           description: Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date`
@@ -14972,8 +14982,11 @@ components:
     CreditNoteLine:
       type: object
       additionalProperties: false
-      required: [line_no, invoice_line_no, item, description, invoice_line_amount, amount, dpp_amount, ppn_amount, revenue_account]
+      required: [line_no, invoice_line_no, item, description, invoice_line_amount, revenue_account, incomplete]
       properties:
+        incomplete:
+          description: Baris Draf yang belum lengkap; tidak dihitung ke total
+          type: boolean
         line_no:
           type: integer
         invoice_line_no:
@@ -15011,8 +15024,12 @@ components:
     CreditNote:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail]
+      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid
@@ -15085,8 +15102,12 @@ components:
     CreditNoteSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, document_date, currency, total, returned]
+      required: [id, draft_code, status, customer, sales_invoice, document_date, currency, total, returned, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -15306,9 +15327,11 @@ components:
         is_active:
           type: boolean
     CashMovementLineInput:
-      description: Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya.
+      description: >-
+        Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya.
+        Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak
       type: object
-      required: [account_id, side, amount]
+      required: [side]
       properties:
         account_id:
           description: Akun Detail yang dibebani atau diisi; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
@@ -15370,8 +15393,11 @@ components:
       description: Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang tersimpan.
       type: object
       additionalProperties: false
-      required: [line_no, account, account_type, side, amount]
+      required: [line_no, side, incomplete]
       properties:
+        incomplete:
+          description: Baris Draf yang belum lengkap; tidak dihitung ke total
+          type: boolean
         line_no:
           type: integer
         account:
@@ -15425,8 +15451,12 @@ components:
     CashDisbursementSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned]
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -15471,8 +15501,12 @@ components:
     CashDisbursement:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail]
+      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid
@@ -15554,8 +15588,12 @@ components:
     CashReceiptSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned]
+      required: [id, draft_code, status, cash_account, document_date, currency, net_total, returned, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -15955,8 +15993,12 @@ components:
     CashReceipt:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail]
+      required: [id, draft_code, status, cash_account, document_date, currency, exchange_rate, lines, net_total, version, trail, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid
@@ -16697,8 +16739,10 @@ components:
         name:
           type: string
     ManualJournalLineInput:
+      description: >-
+        Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak
       type: object
-      required: [account_id, side, amount]
+      required: [side]
       properties:
         account_id:
           type: string
@@ -16746,8 +16790,11 @@ components:
     ManualJournalLine:
       type: object
       additionalProperties: false
-      required: [account, account_type, side, amount]
+      required: [side, incomplete]
       properties:
+        incomplete:
+          description: Baris Draf yang belum lengkap; tidak dihitung ke total
+          type: boolean
         account:
           $ref: "#/components/schemas/AccountRef"
         account_type:
@@ -16765,8 +16812,12 @@ components:
     ManualJournalSummary:
       type: object
       additionalProperties: false
-      required: [id, draft_code, journal_date, description, status, currency, total_debit, total_credit, returned]
+      required: [id, draft_code, journal_date, description, status, currency, total_debit, total_credit, returned, provisional]
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         returned:
           description: Draf yang dikembalikan ke Draf dan belum diajukan lagi
           type: boolean
@@ -16810,7 +16861,12 @@ components:
         - total_credit
         - version
         - trail
+        - provisional
       properties:
+        provisional:
+          description: >-
+            Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
+          type: boolean
         id:
           type: string
           format: uuid

@@ -49,7 +49,7 @@ var apBill = sourceDocument{
 		draft := procurement.APBillDraft{
 			VendorID: bill.Vendor.ID, VendorBillNumber: bill.VendorBillNumber,
 			BillDate: date(time.March, 15), PostingDate: date(time.March, 15), DueDate: date(time.April, 14),
-			Lines: []procurement.APBillLineInput{{AccountID: in.Salaries.ID, Description: "Jasa diubah", Quantity: decimal.NewFromInt(2), UnitPrice: decimal.NewFromInt(1000)}},
+			Lines: []procurement.APBillLineInput{{AccountID: in.Salaries.ID, Description: "Jasa diubah", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(2)), UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(1000))}},
 		}
 		_, err = in.Procurement.APBills().Update(context.Background(), in.By(), id, draft, version)
 		return err
@@ -118,7 +118,7 @@ func (in instance) apBillDraft(t *testing.T, d time.Time, number string) procure
 	return procurement.APBillDraft{
 		VendorID: in.vendor(t).ID, VendorBillNumber: number, BillDate: d, PostingDate: d, DueDate: d.AddDate(0, 0, 30),
 		Lines: []procurement.APBillLineInput{{
-			AccountID: in.Salaries.ID, Description: "Jasa konsultan", Quantity: decimal.NewFromInt(1), UnitPrice: decimal.NewFromInt(1000),
+			AccountID: in.Salaries.ID, Description: "Jasa konsultan", Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: decimal.NewNullDecimal(decimal.NewFromInt(1000)),
 			TaxCodeID: &in.PPN.ID, CostCenterID: &in.CostCenter.ID,
 		}},
 	}

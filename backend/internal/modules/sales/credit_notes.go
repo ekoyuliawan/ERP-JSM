@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -35,9 +36,10 @@ type CreditNoteDraft struct {
 }
 
 // CreditNoteLineInput cancels Amount (Nilai dibatalkan) of the line of the invoice numbered InvoiceLineNo.
+// Amount is invalid while not filled in, which only a Draf may be (ADR 0019).
 type CreditNoteLineInput struct {
 	InvoiceLineNo int32
-	Amount        decimal.Decimal
+	Amount        decimal.NullDecimal
 }
 
 // CreditNote is a Credit Note (GLOSSARY: Credit Note, label Nota Kredit) with every amount as the
@@ -58,6 +60,8 @@ type CreditNote struct {
 	Currency        finance.Currency
 	ExchangeRate    decimal.Decimal
 	Lines           []CreditNoteLine
+	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
+	Provisional bool
 	// Subtotal is Σ Amount, TotalDPP Σ DPPAmount, TotalPPN Σ PPNAmount, and Total Subtotal + TotalPPN.
 	Subtotal decimal.Decimal
 	TotalDPP decimal.Decimal
@@ -100,11 +104,13 @@ type CreditNoteLine struct {
 	Description       string
 	InvoiceLineAmount decimal.Decimal
 	TaxCode           *finance.TaxCodeRef
-	Amount            decimal.Decimal
-	DPPAmount         decimal.Decimal
-	PPNAmount         decimal.Decimal
-	RevenueAccount    finance.AccountRef
-	CostCenter        *core.CostCenterRef
+	// Amount, DPPAmount and PPNAmount are invalid on an incomplete line, which only a DRAFT has.
+	Amount         decimal.NullDecimal
+	DPPAmount      decimal.NullDecimal
+	PPNAmount      decimal.NullDecimal
+	Incomplete     bool
+	RevenueAccount finance.AccountRef
+	CostCenter     *core.CostCenterRef
 }
 
 // CreditNoteFilter keeps the Credit Notes matching every field set; nil fields keep all. Date ranges are
@@ -128,7 +134,9 @@ type CreditNoteFilter struct {
 // CreditNoteSummary is one row of the Credit Note list.
 type CreditNoteSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned     bool
+	Returned bool
+	// Provisional says a DRAFT is not complete yet, so its Total is that of its complete lines.
+	Provisional  bool
 	ID           uuid.UUID
 	DraftCode    string
 	Number       *string
@@ -275,11 +283,7 @@ type pricedCreditNote struct {
 func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *CreditNoteDraft, currency finance.Currency) (pricedCreditNote, error) {
 	var fields []core.FieldError
 	draft.Reason, draft.BuyerNoteNumber, draft.Notes = strings.TrimSpace(draft.Reason), strings.TrimSpace(draft.BuyerNoteNumber), strings.TrimSpace(draft.Notes)
-	if draft.Reason == "" {
-		fields = append(fields, core.FieldError{Field: "reason", Message: "wajib diisi"})
-	} else {
-		fields = core.AppendTooLong(fields, "reason", draft.Reason, core.MaxLongText)
-	}
+	fields = core.AppendTooLong(fields, "reason", draft.Reason, core.MaxLongText)
 	fields = core.AppendTooLong(fields, "buyer_note_number", draft.BuyerNoteNumber, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
 	switch {
@@ -330,19 +334,24 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 	if fields = append(fields, lineFields...); len(fields) > 0 {
 		return pricedCreditNote{}, &core.ValidationError{Fields: fields}
 	}
-	priced := finance.PriceLines(pricing, currency)
+	priced := finance.PriceDraftLines(pricing, currency)
 	for i, l := range draft.Lines {
-		priced.Lines[i] = creditedTax(priced.Lines[i], invoiceLines[l.InvoiceLineNo])
+		if l.Amount.Valid {
+			priced.Lines[i] = creditedTax(priced.Lines[i], invoiceLines[l.InvoiceLineNo])
+		}
 	}
 	out := pricedCreditNote{customerID: customerID, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: finance.TotalsOf(priced.Lines)}
 	for i, l := range draft.Lines {
-		out.lines = append(out.lines, store.InsertCreditNoteLineParams{
+		params := store.InsertCreditNoteLineParams{
 			LineNo:             int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
 			SalesInvoiceLineID: invoiceLines[l.InvoiceLineNo].ID,
-			Amount:             priced.Lines[i].Amount,
-			DppAmount:          priced.Lines[i].DPP,
-			PpnAmount:          priced.Lines[i].PPN,
-		})
+		}
+		if l.Amount.Valid {
+			params.Amount = decimal.NewNullDecimal(priced.Lines[i].Amount)
+			params.DppAmount = decimal.NewNullDecimal(priced.Lines[i].DPP)
+			params.PpnAmount = decimal.NewNullDecimal(priced.Lines[i].PPN)
+		}
+		out.lines = append(out.lines, params)
 	}
 	return out, nil
 }
@@ -358,7 +367,7 @@ func creditedTax(priced finance.PricedLine, invoiceLine store.ListInvoiceLinesTo
 // named twice, a value no line may have or that is more than is left of the invoice line, and the lines
 // as finance prices them, each at 1 × its cancelled value with the Tax Code of its invoice line. No
 // line is priced when the invoice itself is not one a draft may name.
-func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLineInput, invoiceLines map[int32]store.ListInvoiceLinesToCancelRow, currency finance.Currency) ([]core.FieldError, []finance.PricingLine, error) {
+func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLineInput, invoiceLines map[int32]store.ListInvoiceLinesToCancelRow, currency finance.Currency) ([]core.FieldError, []finance.DraftPricingLine, error) {
 	var fields []core.FieldError
 	var taxCodeIDs []uuid.UUID
 	for _, row := range invoiceLines {
@@ -371,10 +380,10 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 		return nil, nil, fmt.Errorf("resolve tax codes: %w", err)
 	}
 	seen := map[int32]bool{}
-	pricing := make([]finance.PricingLine, 0, len(lines))
+	pricing := make([]finance.DraftPricingLine, 0, len(lines))
 	for i, l := range lines {
 		at := func(field string) string { return fmt.Sprintf("lines.%d.%s", i, field) }
-		priced := finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
+		priced := finance.DraftPricingLine{Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: l.Amount, Incomplete: !l.Amount.Valid}
 		invoiceLine, found := invoiceLines[l.InvoiceLineNo]
 		switch {
 		case invoiceLines == nil:
@@ -391,13 +400,15 @@ func (s *service) creditNoteLineFields(ctx context.Context, lines []CreditNoteLi
 			}
 		}
 		seen[l.InvoiceLineNo] = true
-		amountFields := finance.AmountFieldErrors(at("amount"), l.Amount, currency)
-		if len(amountFields) == 0 && !l.Amount.IsPositive() {
-			amountFields = []core.FieldError{{Field: at("amount"), Message: "harus lebih dari 0"}}
-		}
-		fields = append(fields, amountFields...)
-		if left := invoiceLine.Amount.Sub(invoiceLine.Cancelled); found && len(amountFields) == 0 && l.Amount.GreaterThan(left) {
-			fields = append(fields, core.FieldError{Field: at("amount"), Message: fmt.Sprintf("melebihi sisa baris faktur yang dapat dibatalkan, yaitu %s", left)})
+		if l.Amount.Valid {
+			amountFields := finance.AmountFieldErrors(at("amount"), l.Amount.Decimal, currency)
+			if len(amountFields) == 0 && !l.Amount.Decimal.IsPositive() {
+				amountFields = []core.FieldError{{Field: at("amount"), Message: "harus lebih dari 0"}}
+			}
+			fields = append(fields, amountFields...)
+			if left := invoiceLine.Amount.Sub(invoiceLine.Cancelled); found && len(amountFields) == 0 && l.Amount.Decimal.GreaterThan(left) {
+				fields = append(fields, core.FieldError{Field: at("amount"), Message: fmt.Sprintf("melebihi sisa baris faktur yang dapat dibatalkan, yaitu %s", left)})
+			}
 		}
 		pricing = append(pricing, priced)
 	}
@@ -446,6 +457,7 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 		Currency:         currency,
 		ExchangeRate:     row.ExchangeRate,
 		Lines:            lines,
+		Provisional:      isProvisionalCreditNote(finance.DocumentStatus(row.Status), row.Reason, lines),
 		Subtotal:         row.Subtotal,
 		TotalDPP:         row.TotalDpp,
 		TotalPPN:         row.TotalPpn,
@@ -457,6 +469,13 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 		Version:          row.Version,
 		Trail:            trail,
 	}, nil
+}
+
+// isProvisionalCreditNote says whether a DRAFT could not be submitted as it stands: it has no Alasan
+// or line, or an incomplete line. sls_credit_note_list works it out the same way.
+func isProvisionalCreditNote(status finance.DocumentStatus, reason string, lines []CreditNoteLine) bool {
+	return status == finance.DocumentDraft && (reason == "" || len(lines) == 0 ||
+		slices.ContainsFunc(lines, func(l CreditNoteLine) bool { return l.Incomplete }))
 }
 
 func nullableDecimal(d decimal.NullDecimal) *decimal.Decimal {
@@ -480,7 +499,7 @@ func (s *service) toCreditNoteLines(ctx context.Context, rows []store.ListCredit
 	for _, row := range rows {
 		l := CreditNoteLine{
 			LineNo: row.LineNo, InvoiceLineNo: row.InvoiceLineNo, Item: refs.items[valueOfID(row.ItemID)], Description: row.Description,
-			InvoiceLineAmount: row.InvoiceLineAmount, Amount: row.Amount, DPPAmount: row.DppAmount, PPNAmount: row.PpnAmount,
+			InvoiceLineAmount: row.InvoiceLineAmount, Amount: row.Amount, DPPAmount: row.DppAmount, PPNAmount: row.PpnAmount, Incomplete: !row.Amount.Valid,
 			RevenueAccount: refs.accounts[valueOfID(row.RevenueAccountID)].AccountRef,
 		}
 		l.TaxCode, l.CostCenter = refs.taxCode(row.TaxCodeID), refs.costCenter(row.CostCenterID)
@@ -535,8 +554,8 @@ func (s *service) CreditNotes(ctx context.Context, filter CreditNoteFilter, page
 			return CreditNotePage{}, err
 		}
 		items = append(items, CreditNoteSummary{
-			Returned: row.Returned,
-			ID:       row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
+			Returned: row.Returned, Provisional: row.Provisional,
+			ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
 			Customer:     CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
 			SalesInvoice: CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber)},
 			DocumentDate: row.DocumentDate, Currency: currency, Total: row.Total,

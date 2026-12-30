@@ -268,9 +268,9 @@ type InsertCreditNoteLineParams struct {
 	CreditNoteID       uuid.UUID
 	LineNo             int32
 	SalesInvoiceLineID uuid.UUID
-	Amount             decimal.Decimal
-	DppAmount          decimal.Decimal
-	PpnAmount          decimal.Decimal
+	Amount             decimal.NullDecimal
+	DppAmount          decimal.NullDecimal
+	PpnAmount          decimal.NullDecimal
 }
 
 func (q *Queries) InsertCreditNoteLine(ctx context.Context, arg InsertCreditNoteLineParams) error {
@@ -417,9 +417,9 @@ ORDER BY l.line_no
 type ListCreditNoteLinesRow struct {
 	LineNo             int32
 	SalesInvoiceLineID uuid.UUID
-	Amount             decimal.Decimal
-	DppAmount          decimal.Decimal
-	PpnAmount          decimal.Decimal
+	Amount             decimal.NullDecimal
+	DppAmount          decimal.NullDecimal
+	PpnAmount          decimal.NullDecimal
 	InvoiceLineNo      int32
 	ItemID             *uuid.UUID
 	Description        string
@@ -466,7 +466,7 @@ func (q *Queries) ListCreditNoteLines(ctx context.Context, creditNoteID uuid.UUI
 
 const listCreditNotes = `-- name: ListCreditNotes :many
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, n.invoice_number,
-       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total,
+       n.customer_id, n.customer_code, n.customer_name, n.document_date, n.currency_code, n.total, n.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM sls_credit_notes back
                WHERE back.id = n.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -526,6 +526,7 @@ type ListCreditNotesRow struct {
 	DocumentDate   time.Time
 	CurrencyCode   string
 	Total          decimal.Decimal
+	Provisional    bool
 	Returned       bool
 }
 
@@ -565,6 +566,7 @@ func (q *Queries) ListCreditNotes(ctx context.Context, arg ListCreditNotesParams
 			&i.DocumentDate,
 			&i.CurrencyCode,
 			&i.Total,
+			&i.Provisional,
 			&i.Returned,
 		); err != nil {
 			return nil, err

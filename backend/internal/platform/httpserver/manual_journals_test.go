@@ -153,7 +153,7 @@ func TestADraftIsRejectedPerFieldAndLineForWhatNoJournalMayHold(t *testing.T) {
 	got := manualJournals.create(t, srv.URL, admin, body).invalidFields(t)
 
 	want := []string{
-		"description", "journal_date", "lines.0.amount", "lines.1.amount", "lines.2.account_id",
+		"journal_date", "lines.0.amount", "lines.1.amount", "lines.2.account_id",
 		"lines.3.side", "lines.4.cost_center_id", "lines.5.amount", "lines.6.amount",
 	}
 	if !slices.Equal(got, want) {

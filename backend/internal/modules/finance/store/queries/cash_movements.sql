@@ -20,7 +20,7 @@ RETURNING id;
 
 -- name: InsertCashMovementLine :execrows
 INSERT INTO fin_cash_movement_lines (cash_movement_id, line_no, account_id, description, side, amount, cost_center_id)
-SELECT d.id, @line_no, @account_id, sqlc.narg(description), @side, sqlc.arg(amount)::numeric, sqlc.narg(cost_center_id)
+SELECT d.id, @line_no, sqlc.narg(account_id), sqlc.narg(description), @side, sqlc.narg(amount)::numeric, sqlc.narg(cost_center_id)
 FROM fin_cash_movements d
 WHERE d.id = @cash_movement_id;
 
@@ -35,10 +35,10 @@ FROM fin_cash_movements
 WHERE kind = @kind AND id = @id;
 
 -- name: ListCashMovementLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.description, l.side,
-       l.amount, l.cost_center_id
+SELECT l.account_id, COALESCE(a.code, '')::text AS account_code, COALESCE(a.name, '')::text AS account_name,
+       COALESCE(a.account_type, '')::text AS account_type, l.description, l.side, l.amount, l.cost_center_id
 FROM fin_cash_movement_lines l
-JOIN fin_accounts a ON a.id = l.account_id
+LEFT JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.cash_movement_id = @cash_movement_id
 ORDER BY l.line_no;
 
@@ -119,7 +119,7 @@ WHERE kind = @kind AND id = @id AND version = @version AND status = 'DRAFT';
 SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash_account_code,
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
        a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
-       d.currency_code, d.net_total,
+       d.currency_code, d.net_total, d.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_cash_movements back
                WHERE back.id = d.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
