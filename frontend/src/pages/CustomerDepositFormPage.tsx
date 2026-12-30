@@ -11,7 +11,7 @@ import {
 } from '../components/DocumentFormPage';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
-import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderPair } from '../components/HeaderFields';
 import { NotesField } from '../components/NotesField';
 import { PaymentTermPanel } from '../components/PaymentTermPanel';
 import { PpnCollectedChoice } from '../components/PpnCollectedChoice';
@@ -112,27 +112,29 @@ function DepositHeader({ form, options, saved, currency, idPrefix }: PartProps) 
           format={(amount) => formatAmount(amount, currency.minor_unit)}
         />
       </HeaderField>
-      <HeaderField holds="code">
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="tax_code_id"
-          label={text.taxCodeLabel}
-          id={`${idPrefix}-tax-code`}
-          placeholder={text.noTax}
-          width="100%"
-          offered={options.tax_codes}
-          clearable
-        />
-      </HeaderField>
-      <HeaderField holds="number">
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="customer_reference"
-          label={text.customerReferenceLabel}
-        />
-      </HeaderField>
+      <HeaderPair>
+        <HeaderField holds="code">
+          <RefSelect
+            control={control}
+            idPrefix={idPrefix}
+            name="tax_code_id"
+            label={text.taxCodeLabel}
+            id={`${idPrefix}-tax-code`}
+            placeholder={text.noTax}
+            width="100%"
+            offered={options.tax_codes}
+            clearable
+          />
+        </HeaderField>
+        <HeaderField holds="number">
+          <TextField
+            control={control}
+            idPrefix={idPrefix}
+            name="customer_reference"
+            label={text.customerReferenceLabel}
+          />
+        </HeaderField>
+      </HeaderPair>
       <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
     </HeaderFields>
   );

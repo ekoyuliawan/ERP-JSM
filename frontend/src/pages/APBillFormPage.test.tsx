@@ -676,6 +676,22 @@ describe('Form Tagihan Vendor', () => {
     });
   });
 
+  it('melipatnya di balik Lainnya, yang terbuka saat isiannya difokus dan bertanda bila terisi', async () => {
+    server.use(signedInAs(admin), serveOptions);
+    const user = await openNew();
+    const more = screen.getByRole('button', { name: shared.moreFields });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(within(more).queryByRole('img', { name: shared.notesFilled })).not.toBeInTheDocument();
+
+    await user.click(more);
+
+    const number = screen.getByLabelText(text.taxInvoiceNumberLabel);
+    expect(number).toHaveFocus();
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.type(number, '1');
+    expect(screen.getByRole('img', { name: shared.notesFilled })).toBeInTheDocument();
+  });
+
   it('membuka Draf dengan Faktur Pajaknya', async () => {
     server.use(
       signedInAs(admin),

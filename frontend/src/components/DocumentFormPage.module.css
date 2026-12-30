@@ -175,6 +175,14 @@
 
 /* A laptop's browser is short: what the lines can do without gives them its room (#569). */
 @media screen and (min-width: 1024px) and (max-height: 760px) {
+  .head {
+    padding-top: var(--ant-padding-xxs);
+  }
+
+  .head[data-aside] section > div {
+    padding-bottom: var(--ant-padding-xxs);
+  }
+
   /* Bantuan names these keys too. */
   .lineHints {
     display: none;

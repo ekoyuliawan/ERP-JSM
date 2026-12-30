@@ -5,7 +5,16 @@ import styles from './HeaderFields.module.css';
 
 /** The fields of a form above its lines: beside each other, on as many lines as they need. */
 export function HeaderFields({ children }: { children: ReactNode }) {
-  return <div className={styles.fields}>{children}</div>;
+  return (
+    <div className={styles.fields} data-header-fields>
+      {children}
+    </div>
+  );
+}
+
+/** Two fields that are read together, such as a fee's Akun and its Nominal: never on two lines. */
+export function HeaderPair({ children }: { children: ReactNode }) {
+  return <div className={styles.pair}>{children}</div>;
 }
 
 /**

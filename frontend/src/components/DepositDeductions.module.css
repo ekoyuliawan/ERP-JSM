@@ -1,0 +1,24 @@
+/* The heading stands 16px under what is above, and 8px over its own rows. */
+.deposits > h2 {
+  margin-block: var(--ant-margin-xs) var(--ant-margin-xs);
+}
+
+/* Rows as tall as those of the lines above, with the isian filling its cell. */
+.deposits :global(.ant-table-tbody) :global(.ant-table-cell) {
+  position: relative;
+  height: var(--ant-grid-row-height);
+  /* Over AntD's own, which is named more closely than a class here. */
+  padding-block: 0 !important;
+  vertical-align: middle;
+}
+
+.deposits :global(.ant-table-tbody) td:has(input[inputmode='decimal']) {
+  padding-inline: 0;
+}
+
+.name {
+  max-width: var(--ant-notes-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

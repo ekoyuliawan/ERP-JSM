@@ -20,15 +20,38 @@
   white-space: nowrap;
 }
 
-/* Under each isian is room for its message, so that nothing below moves when it comes: a date's is
-   narrow, so the room takes two lines, each half of it. */
-.fields .field :global(.ant-form-item-additional):has(:global(.ant-form-item-explain)) {
-  padding-top: 0;
-}
-
+/* Under each isian is room for a line of message, 4px off its edge, so that nothing below moves
+   when it comes. A longer one lies over what follows, so it moves nothing either. */
 .fields .field :global(.ant-form-item-explain) > * {
   font-size: var(--ant-font-size-sm);
-  line-height: calc(var(--ant-form-item-margin-bottom) / 2);
+  line-height: var(--ant-head-line-height);
+}
+
+/* A choice keeps a box under it for what failed to load, which takes no room while it is empty. */
+.field :global(.ant-form-item-extra):empty {
+  display: none;
+}
+
+.field :global(.ant-form-item-additional):not(:has(:global(.ant-form-item-extra):not(:empty))) {
+  position: relative;
+}
+
+.field
+  :global(.ant-form-item-additional):not(:has(:global(.ant-form-item-extra):not(:empty)))
+  :global(.ant-form-item-explain) {
+  position: absolute;
+  z-index: 2;
+  inset-inline: 0;
+  top: var(--ant-padding-xxs);
+  background: var(--ant-color-bg-container);
+}
+
+.pair {
+  display: flex;
+  flex: none;
+  align-items: flex-start;
+  column-gap: var(--ant-margin-sm);
+  min-width: 0;
 }
 
 .field[data-holds='name'] {
@@ -70,9 +93,17 @@
   flex-basis: var(--ant-field-read-width);
 }
 
+/* What is said of the fields and the lines stands close under the fields, in the room of their
+   messages, and clear of what follows. */
 .note {
-  padding-bottom: var(--ant-padding-xs);
+  margin-top: calc(var(--ant-margin-xs) - var(--ant-form-item-margin-bottom));
+  padding-bottom: var(--ant-padding-sm);
   color: var(--ant-color-text-secondary);
+}
+
+/* A message takes that room: the sentence steps under it, and nothing else moves. */
+.fields:has(:global(.ant-form-item-explain)) ~ .note {
+  transform: translateY(var(--ant-padding-sm));
 }
 
 .section {
@@ -115,6 +146,12 @@
   .field:nth-child(n) {
     flex: 1 1 100%;
     max-width: none;
+  }
+
+  .pair {
+    flex: 1 1 100%;
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

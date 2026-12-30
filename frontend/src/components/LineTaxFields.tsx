@@ -180,9 +180,10 @@ export function LineTaxFields({
     computed !== null && bears.pph23 ? (typedTax(held.pph23) ?? computed.pph23) : '0';
   const showsPpn = computed !== null && bears.ppn;
   const showsPph23 = computed !== null && bears.pph23;
-  // What is typed stands on the first row, what differs from the computation under it.
+  // What is typed comes first, then what differs from the computation: beside it where there is
+  // room, so the taxes of a line take one row.
   return (
-    <Flex vertical align="start" gap={token.marginXXS}>
+    <Flex align="start" gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`} wrap>
       <Flex align="start" gap={token.marginLG} wrap>
         {showsPpn && (
           <>
@@ -234,8 +235,12 @@ export function LineTaxFields({
           />
         )}
       </Flex>
-      {/* Wrapped close, or the second difference would fall under the foot of the lane. */}
-      <Flex align="center" gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`} wrap>
+      <Flex
+        align="center"
+        gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`}
+        wrap
+        style={{ minHeight: token.controlHeight }}
+      >
         {showsPpn && (
           <TaxDifference
             held={held.ppn}

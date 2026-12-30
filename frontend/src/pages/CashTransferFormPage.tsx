@@ -9,7 +9,7 @@ import {
 } from '../components/DocumentFormPage';
 import { TotalFigure } from '../components/DocumentTotals';
 import { ChoiceSelect, NumberInput, RefSelect } from '../components/DocumentFormFields';
-import { FormSection, HeaderField, HeaderFields } from '../components/HeaderFields';
+import { FormSection, HeaderField, HeaderFields, HeaderPair } from '../components/HeaderFields';
 import { MoneyHeaderFields } from '../components/MoneyHeaderFields';
 import { cashTransferFormApi } from '../hooks/useCashTransfers';
 import type { CashTransfer, CashTransferFormOptions, CashTransferInput } from '../lib/api/client';
@@ -97,31 +97,33 @@ function TransferHeader({ form, options, currency }: PartProps) {
       </HeaderFields>
       <FormSection title={text.feeTitle} help={text.feeHelp}>
         <HeaderFields>
-          <HeaderField holds="account">
-            <RefSelect
-              control={control}
-              idPrefix={idPrefix}
-              name="fee_account_id"
-              label={text.feeAccountLabel}
-              id={`${idPrefix}-fee-account`}
-              required={charged}
-              width="100%"
-              offered={options.fee_accounts}
-              clearable
-            />
-          </HeaderField>
-          <HeaderField holds="amount">
-            <NumberInput
-              control={control}
-              idPrefix={idPrefix}
-              name="fee_amount"
-              label={text.feeAmountLabel}
-              id={`${idPrefix}-fee-amount`}
-              required={charged}
-              width="100%"
-              format={format}
-            />
-          </HeaderField>
+          <HeaderPair>
+            <HeaderField holds="account">
+              <RefSelect
+                control={control}
+                idPrefix={idPrefix}
+                name="fee_account_id"
+                label={text.feeAccountLabel}
+                id={`${idPrefix}-fee-account`}
+                required={charged}
+                width="100%"
+                offered={options.fee_accounts}
+                clearable
+              />
+            </HeaderField>
+            <HeaderField holds="amount">
+              <NumberInput
+                control={control}
+                idPrefix={idPrefix}
+                name="fee_amount"
+                label={text.feeAmountLabel}
+                id={`${idPrefix}-fee-amount`}
+                required={charged}
+                width="100%"
+                format={format}
+              />
+            </HeaderField>
+          </HeaderPair>
           <HeaderField holds="account">
             <RefSelect
               control={control}

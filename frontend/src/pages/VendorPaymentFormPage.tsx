@@ -17,7 +17,7 @@ import { TotalFigure } from '../components/DocumentTotals';
 import { FilledDocumentForm } from '../components/FilledDocumentForm';
 import { openedFor } from '../components/openedFor';
 import { FoldedHelp } from '../components/FoldedHelp';
-import { HeaderField, HeaderFields } from '../components/HeaderFields';
+import { HeaderField, HeaderFields, HeaderPair } from '../components/HeaderFields';
 import { LineAmount } from '../components/LineAmount';
 import { LineDocumentCell } from '../components/LineDocumentCell';
 import { LineWarnings } from '../components/LineWarnings';
@@ -101,31 +101,33 @@ function TransferFeeFields({ form, options, idPrefix, currency }: PartProps) {
   const charged = hasFee({ fee_account_id, fee_amount, fee_cost_center_id });
   return (
     <>
-      <HeaderField holds="account">
-        <RefSelect
-          control={control}
-          idPrefix={idPrefix}
-          name="fee_account_id"
-          label={text.feeAccountLabel}
-          id="vendor-payment-fee-account"
-          required={charged}
-          width="100%"
-          offered={options.fee_accounts}
-          clearable
-        />
-      </HeaderField>
-      <HeaderField holds="amount">
-        <NumberInput
-          control={control}
-          idPrefix={idPrefix}
-          name="fee_amount"
-          label={text.feeAmountLabel}
-          id="vendor-payment-fee-amount"
-          required={charged}
-          width="100%"
-          format={(amount) => formatAmount(amount, currency.minor_unit)}
-        />
-      </HeaderField>
+      <HeaderPair>
+        <HeaderField holds="account">
+          <RefSelect
+            control={control}
+            idPrefix={idPrefix}
+            name="fee_account_id"
+            label={text.feeAccountLabel}
+            id="vendor-payment-fee-account"
+            required={charged}
+            width="100%"
+            offered={options.fee_accounts}
+            clearable
+          />
+        </HeaderField>
+        <HeaderField holds="amount">
+          <NumberInput
+            control={control}
+            idPrefix={idPrefix}
+            name="fee_amount"
+            label={text.feeAmountLabel}
+            id="vendor-payment-fee-amount"
+            required={charged}
+            width="100%"
+            format={(amount) => formatAmount(amount, currency.minor_unit)}
+          />
+        </HeaderField>
+      </HeaderPair>
       <HeaderField holds="account">
         <RefSelect
           control={control}

@@ -1,36 +1,20 @@
-/* The fields beside each other over the documents, turning to the next line where they must. */
-.fields {
-  display: flex;
-  flex: none;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  gap: 0 var(--ant-margin);
-  padding: var(--ant-padding-xs) var(--ant-page-padding) 0;
+/* The fields over the documents, closed off from them by a line. */
+.head {
   border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
 }
 
-.fields > * {
-  min-width: 0;
+/* The sentence about the checkboxes stands close under them, and clear of the documents. */
+.enclosures :global(.ant-form-item) {
+  margin-bottom: var(--ant-padding-sm);
 }
 
-.customer {
-  flex: 2 1 calc(var(--ant-control-height) * 7);
+.enclosures :global(.ant-form-item-control-input) {
+  min-height: 0;
 }
 
-.date {
-  flex: 0 1 calc(var(--ant-control-height) * 5);
-}
-
-.words {
-  flex: 1 1 calc(var(--ant-control-height) * 5);
-}
-
-.enclosures {
-  flex: 0 0 100%;
-}
-
-.fields :global(.ant-form-item) {
-  margin-bottom: var(--ant-margin-sm);
+/* Nothing is kept under an isian for words it does not have. */
+.enclosures :global(.ant-form-item-extra) {
+  min-height: 0;
 }
 
 .total {
@@ -38,9 +22,4 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: var(--ant-margin-xxs) var(--ant-margin-lg);
-}
-
-/* Nothing is kept under an isian for words it does not have. */
-.fields :global(.ant-form-item-extra) {
-  min-height: 0;
 }

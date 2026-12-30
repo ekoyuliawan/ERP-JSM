@@ -27,6 +27,12 @@
   box-shadow: var(--ant-box-shadow-secondary);
 }
 
+/* Several fields stand side by side, as wide as they need. */
+.panel[data-opens]:has([data-header-fields]) {
+  width: max-content;
+  max-width: 80vw;
+}
+
 /* Beside the button, level with it: what is below, the first line among it, stays in reach. Only a
    Catatan of several lines grows down over it. */
 .panel[data-opens] {
@@ -41,7 +47,7 @@
   inset-inline-end: 100%;
 }
 
-/* Room for its message comes only with one, so one line of it is no taller than the row. */
+/* Its message lies over what is under the panel, so one line of fields is no taller than the row. */
 .panel[data-opens] :global(.ant-form-item) {
   margin-bottom: 0;
 }

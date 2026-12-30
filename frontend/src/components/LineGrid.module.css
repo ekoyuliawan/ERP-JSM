@@ -25,7 +25,13 @@
   top: 0;
   z-index: 3;
   height: var(--ant-list-head-height);
+  padding-block: var(--ant-padding-xxs);
   line-height: var(--ant-head-line-height);
+}
+
+/* What belongs to the column before it stands as far from it as two columns do. */
+.grid thead th[data-muted] {
+  padding-inline-start: var(--ant-grid-cell-padding);
 }
 
 /* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
@@ -116,7 +122,7 @@
 }
 
 .cell[data-muted] output {
-  padding-inline-start: 0;
+  padding-inline-start: calc(var(--ant-margin) - var(--ant-grid-cell-padding));
   color: var(--ant-color-text-secondary);
 }
 
@@ -216,6 +222,11 @@
   white-space: nowrap;
 }
 
+/* The last button of a line ends where the page's content does, not at the edge of the window. */
+.grid tbody tr[data-line] > td.remove {
+  padding-inline-end: var(--ant-page-padding);
+}
+
 .grid .remove button {
   width: var(--ant-line-button-width);
   height: var(--ant-line-button-width);
@@ -237,11 +248,11 @@
 }
 
 .removeColumn {
-  width: calc(var(--ant-line-button-width) + var(--ant-padding-xs));
+  width: calc(var(--ant-line-button-width) + var(--ant-page-padding));
 }
 
 .menuColumn {
-  width: calc(2 * var(--ant-line-button-width) + var(--ant-padding-xs));
+  width: calc(2 * var(--ant-line-button-width) + var(--ant-page-padding));
 }
 
 .figureColumn {
@@ -293,8 +304,12 @@
     position: absolute;
     inset-inline: 0;
     bottom: 0;
-    height: var(--ant-lane-height);
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
+    /* What differs of both taxes takes a second row, which grows up over the lines, and moves
+       none. */
+    min-height: var(--ant-lane-height);
     padding: var(--ant-padding-xxs) var(--ant-page-padding);
     border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
     background: var(--ant-color-primary-bg);

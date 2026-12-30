@@ -95,6 +95,10 @@
     display: none;
   }
 
+  .bar {
+    padding-block: var(--ant-padding-xxs);
+  }
+
   /* What is said there in few words turns to more lines before the bar takes a second row. A
      long sentence does not: beside the figures it would stand on many lines. */
   .standing[data-brief] {
@@ -108,14 +112,14 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--ant-margin-xs) var(--ant-margin-lg);
+  gap: var(--ant-margin-xs) var(--ant-margin-sm);
   margin-inline-start: auto;
 }
 
 .actions {
   display: flex;
   align-items: center;
-  gap: var(--ant-margin-sm);
+  gap: var(--ant-margin-xs);
 }
 
 /* Batal reads as the way out beside the two buttons, not as a link in passing. */

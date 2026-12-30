@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { Button, Form } from 'antd';
+import { Button, ConfigProvider, Form } from 'antd';
 import { useForm, useWatch } from 'react-hook-form';
 
 import { Amount } from './Amount';
@@ -8,6 +8,7 @@ import { CheckboxGroupField } from './CheckboxGroupField';
 import { DateField } from './DocumentFormFields';
 import formStyles from './DocumentFormPage.module.css';
 import { FormBar } from './FormBar';
+import { HeaderField, HeaderFields } from './HeaderFields';
 import { HandoverDocumentsField } from './HandoverDocumentsField';
 import styles from './InvoiceHandoverForm.module.css';
 import { requiredMark } from './RequiredMark';
@@ -15,6 +16,7 @@ import { SaveErrors } from './SaveErrors';
 import { SelectField } from './SelectField';
 import { TextField } from './TextField';
 import { UnsavedChangesDialog } from './UnsavedChangesDialog';
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import {
   useCreateInvoiceHandover,
@@ -31,6 +33,7 @@ import {
 import { messages } from '../lib/messages';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { placeServerErrors } from '../lib/serverErrors';
+import { shortFormQuery, shortHeadTheme } from '../theme';
 
 const text = messages.invoiceHandovers;
 
@@ -51,6 +54,7 @@ export function InvoiceHandoverForm({
   start: { customer_id: string; invoice_id: string };
 }) {
   usePageHelp(messages.help.handoverForm);
+  const isShort = useMediaQuery(shortFormQuery);
   const navigate = useNavigate();
   const save = useCreateInvoiceHandover();
   const { control, handleSubmit, setError, formState } = useForm<HandoverValues>({
@@ -112,61 +116,69 @@ export function InvoiceHandoverForm({
         noValidate
         rootClassName={formStyles.sheet ?? ''}
       >
-        <div className={styles.fields}>
-          <div className={styles.customer}>
-            <SelectField
-              control={control}
-              idPrefix="invoice-handover"
-              name="customer_id"
-              label={text.customerLabel}
-              required
-              source={{ query: customers, failedMessage: text.customersFailed }}
-              options={(customers.data?.customers ?? []).map(({ id, code, name }) => ({
-                value: id,
-                label: messages.documentForm.refLabel(code, name),
-              }))}
-            />
+        {/* The fields stand as those of a document's form do. */}
+        <ConfigProvider theme={isShort ? shortHeadTheme : {}}>
+          <div className={`${formStyles.head ?? ''} ${styles.head ?? ''}`}>
+            <HeaderFields>
+              <HeaderField holds="name">
+                <SelectField
+                  control={control}
+                  idPrefix="invoice-handover"
+                  name="customer_id"
+                  label={text.customerLabel}
+                  required
+                  source={{ query: customers, failedMessage: text.customersFailed }}
+                  options={(customers.data?.customers ?? []).map(({ id, code, name }) => ({
+                    value: id,
+                    label: messages.documentForm.refLabel(code, name),
+                  }))}
+                />
+              </HeaderField>
+              <HeaderField>
+                <DateField
+                  control={control}
+                  idPrefix="invoice-handover"
+                  id="invoice-handover-handover_date"
+                  name="handover_date"
+                  label={text.handoverDateLabel}
+                  required
+                />
+              </HeaderField>
+              <HeaderField holds="name">
+                <TextField
+                  control={control}
+                  idPrefix="invoice-handover"
+                  name="other_enclosures"
+                  label={text.otherEnclosuresLabel}
+                />
+              </HeaderField>
+              <HeaderField holds="name">
+                <TextField
+                  control={control}
+                  idPrefix="invoice-handover"
+                  name="notes"
+                  label={text.notesLabel}
+                  multiline
+                />
+              </HeaderField>
+            </HeaderFields>
+            <div className={styles.enclosures}>
+              <CheckboxGroupField
+                control={control}
+                idPrefix="invoice-handover"
+                name="enclosures"
+                label={text.enclosuresLabel}
+                extra={text.enclosuresHelp}
+                required={false}
+                inline
+                options={handoverEnclosures.map((value) => ({
+                  value,
+                  label: text.enclosure[value],
+                }))}
+              />
+            </div>
           </div>
-          <div className={styles.date}>
-            <DateField
-              control={control}
-              idPrefix="invoice-handover"
-              id="invoice-handover-handover_date"
-              name="handover_date"
-              label={text.handoverDateLabel}
-              required
-            />
-          </div>
-          <div className={styles.words}>
-            <TextField
-              control={control}
-              idPrefix="invoice-handover"
-              name="other_enclosures"
-              label={text.otherEnclosuresLabel}
-            />
-          </div>
-          <div className={styles.words}>
-            <TextField
-              control={control}
-              idPrefix="invoice-handover"
-              name="notes"
-              label={text.notesLabel}
-              multiline
-            />
-          </div>
-          <div className={styles.enclosures}>
-            <CheckboxGroupField
-              control={control}
-              idPrefix="invoice-handover"
-              name="enclosures"
-              label={text.enclosuresLabel}
-              extra={text.enclosuresHelp}
-              required={false}
-              inline
-              options={handoverEnclosures.map((value) => ({ value, label: text.enclosure[value] }))}
-            />
-          </div>
-        </div>
+        </ConfigProvider>
         <HandoverDocumentsField
           control={control}
           invoices={invoices}

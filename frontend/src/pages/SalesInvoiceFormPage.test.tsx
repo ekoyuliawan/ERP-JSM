@@ -293,7 +293,7 @@ describe('Form Faktur Penjualan', () => {
     await typeDate(user, date, '31/2/2026');
 
     // No date to count from, and what was typed is not dropped.
-    expect(screen.getByLabelText(text.dueDateLabel)).toBeEmptyDOMElement();
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent(/^–$/);
     expect(date).toHaveValue('31/2/2026');
     await user.click(screen.getByRole('button', { name: shared.save }));
 
@@ -1203,7 +1203,7 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     const user = await openNew();
 
     await typeDate(user, invoiceDate(), '10/3/2026');
-    expect(dueDate()).toBeEmptyDOMElement();
+    expect(dueDate()).toHaveTextContent(/^–$/);
     await choose(user, text.customerLabel, shared.refLabel('SINAR', 'PT Sinar Jaya'));
 
     expect(dueDate()).toHaveTextContent(/^9 Apr 2026$/);
@@ -1215,7 +1215,7 @@ describe('Jatuh tempo dan Termin pembayaran', () => {
     await typeDate(user, invoiceDate(), '20/3/2026');
     expect(dueDate()).toHaveTextContent(/^3 Apr 2026$/);
     await typeDate(user, invoiceDate(), '');
-    expect(dueDate()).toBeEmptyDOMElement();
+    expect(dueDate()).toHaveTextContent(/^–$/);
   });
 
   it('menampilkan dan menyimpan jatuh tempo Draf menurut Termin sekarang, tanpa menganggapnya berubah saat dibuka', async () => {
