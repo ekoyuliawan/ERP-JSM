@@ -23,7 +23,8 @@ const (
 		"diterima tidak dijumlahkan."
 	vatVoidedWarning = "Dokumen berikut, atau penerimaan uang mukanya, di-void sesudah masa ini berakhir. " +
 		"SPT masa ini mungkin perlu dibetulkan."
-	vatLedgerNote = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
+	vatCollectedNote = "Disetor Pelanggan sendiri, tidak masuk PPN Keluaran maupun Kurang atau Lebih bayar."
+	vatLedgerNote    = "Selisih wajar bila tanggal Faktur Pajak berbeda bulan dengan dokumennya, ada Jurnal Umum, " +
 		"Kas Keluar, atau Kas Masuk ke Akun PPN (misalnya setoran PPN), PPN Masukan belum punya Faktur Pajak, " +
 		"uang muka belum diterima atau diterima di bulan lain, atau dokumen di-void di bulan lain."
 )
@@ -57,6 +58,7 @@ func (s *Server) GetVATReport(ctx context.Context, request gen.GetVATReportReque
 		Output:                 toVATSection(report.Output),
 		CreditNotes:            toVATSection(report.CreditNotes),
 		Input:                  toVATSection(report.Input),
+		OutputCollected:        toVATSection(report.OutputCollected),
 		OutputNotReceived:      toVATSection(report.OutputNotReceived),
 		InputWithoutTaxInvoice: toVATSection(report.InputWithoutTaxInvoice),
 		InputNotCreditable:     toVATSection(report.InputNotCreditable),
@@ -140,18 +142,26 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		return nil, err
 	}
 	sections := []struct {
-		title   string
-		section finance.VATSection
+		title       string
+		sectionNote string
+		section     finance.VATSection
+		// optional sections are left out while they have no row, so a report without collected PPN
+		// reads as it did before the section existed.
+		optional bool
 	}{
-		{"PPN Keluaran", report.Output},
-		{"Nota Kredit", report.CreditNotes},
-		{"PPN Masukan", report.Input},
-		{"PPN uang muka belum diterima (tidak dijumlahkan)", report.OutputNotReceived},
-		{"PPN Masukan tanpa Faktur Pajak (tidak dijumlahkan)", report.InputWithoutTaxInvoice},
-		{"PPN tidak dapat dikreditkan (tidak dijumlahkan)", report.InputNotCreditable},
+		{title: "PPN Keluaran", section: report.Output},
+		{title: "Nota Kredit", section: report.CreditNotes},
+		{title: "PPN dipungut Pelanggan", sectionNote: vatCollectedNote, section: report.OutputCollected, optional: true},
+		{title: "PPN Masukan", section: report.Input},
+		{title: "PPN uang muka belum diterima (tidak dijumlahkan)", section: report.OutputNotReceived},
+		{title: "PPN Masukan tanpa Faktur Pajak (tidak dijumlahkan)", section: report.InputWithoutTaxInvoice},
+		{title: "PPN tidak dapat dikreditkan (tidak dijumlahkan)", section: report.InputNotCreditable},
 	}
 	for _, part := range sections {
-		if err := sheet.vatSection(part.title, part.section); err != nil {
+		if part.optional && len(part.section.Rows) == 0 {
+			continue
+		}
+		if err := sheet.vatSection(part.title, part.sectionNote, part.section); err != nil {
 			return nil, err
 		}
 	}
@@ -215,10 +225,15 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 	}, nil
 }
 
-// vatSection writes the section's title, its rows and its totals.
-func (s *reportSheet) vatSection(title string, section finance.VATSection) error {
+// vatSection writes the section's title, the note under it if any, its rows and its totals.
+func (s *reportSheet) vatSection(title, sectionNote string, section finance.VATSection) error {
 	if err := s.write([]any{title}, excelize.RowOpts{StyleID: s.bold}); err != nil {
 		return err
+	}
+	if sectionNote != "" {
+		if err := s.write([]any{sectionNote}); err != nil {
+			return err
+		}
 	}
 	for _, r := range section.Rows {
 		note := ""

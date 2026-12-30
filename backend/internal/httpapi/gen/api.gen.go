@@ -2195,11 +2195,14 @@ type CancellableInvoice struct {
 	InvoiceDate openapi_types.Date `json:"invoice_date"`
 	Number      string             `json:"number"`
 
-	// Outstanding Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
+	// Outstanding Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
 	Outstanding Decimal4 `json:"outstanding"`
 
 	// Pph23WithheldLeft PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server
 	Pph23WithheldLeft Decimal4 `json:"pph23_withheld_left"`
+
+	// PpnCollectedByCustomer PPN faktur ini dipungut Pelanggan, sehingga Nota Kredit atasnya hanya mengurangi piutang sebesar nilai jasanya
+	PpnCollectedByCustomer bool `json:"ppn_collected_by_customer"`
 
 	// Tax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
 	Tax CreditNoteInvoiceTax `json:"tax"`
@@ -3009,7 +3012,7 @@ type CreditNote struct {
 	BuyerNoteDate   *openapi_types.Date `json:"buyer_note_date,omitempty"`
 	BuyerNoteNumber *string             `json:"buyer_note_number,omitempty"`
 
-	// CreditAmount Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
+	// CreditAmount Bagian net_total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
 	CreditAmount *Decimal4          `json:"credit_amount,omitempty"`
 	Currency     Currency           `json:"currency"`
 	Customer     CustomerRef        `json:"customer"`
@@ -3022,19 +3025,28 @@ type CreditNote struct {
 	ExchangeRate Decimal6           `json:"exchange_rate"`
 	Id           openapi_types.UUID `json:"id"`
 
-	// InvoiceReduction Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
+	// InvoiceReduction Bagian net_total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
 	InvoiceReduction *Decimal4 `json:"invoice_reduction,omitempty"`
 
 	// InvoiceTax Pajak faktur yang dibatalkan, untuk kelengkapan nota pembatalan: bila `total_ppn` > 0, Posting mensyaratkan Faktur Pajak faktur tercatat serta nomor dan tanggal nota pembatalan pembeli
 	InvoiceTax CreditNoteInvoiceTax `json:"invoice_tax"`
 	Lines      []CreditNoteLine     `json:"lines"`
-	Notes      *string              `json:"notes,omitempty"`
+
+	// NetTotal Nilai ke piutang, yaitu Total dikurangi PPN yang dipungut Pelanggan
+	NetTotal Decimal4 `json:"net_total"`
+	Notes    *string  `json:"notes,omitempty"`
 
 	// Number Nomor resmi `NK/{YYYY}/{MM}/{SEQ:4}`; baru ada setelah POSTED
 	Number *string `json:"number,omitempty"`
 
-	// Pph23Correction Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+	// Pph23Correction Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = net_total; baru ada setelah POSTED
 	Pph23Correction *Decimal4 `json:"pph23_correction,omitempty"`
+
+	// PpnCollected PPN yang dipungut Pelanggan, yaitu seluruh PPN Nota Kredit bila dipungut, selain itu 0
+	PpnCollected Decimal4 `json:"ppn_collected"`
+
+	// PpnCollectedByCustomer PPN faktur asalnya dipungut Pelanggan (Pemungut PPN), dan Nota Kredit mengikutinya
+	PpnCollectedByCustomer bool `json:"ppn_collected_by_customer"`
 
 	// Provisional Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap
 	Provisional bool   `json:"provisional"`
@@ -3055,8 +3067,11 @@ type CreditNote struct {
 	TotalPpn Decimal4 `json:"total_ppn"`
 
 	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
-	Trail   DocumentTrail `json:"trail"`
-	Version int           `json:"version"`
+	Trail DocumentTrail `json:"trail"`
+
+	// VatCollector Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan
+	VatCollector VATCollector `json:"vat_collector"`
+	Version      int          `json:"version"`
 }
 
 // CreditNoteFilterOptions defines model for CreditNoteFilterOptions.
@@ -3782,6 +3797,21 @@ type Decimal4 = decimal.Decimal
 //
 // Example: 0.916667
 type Decimal6 = decimal.Decimal
+
+// DepositTaxDifference defines model for DepositTaxDifference.
+type DepositTaxDifference struct {
+	CustomerDepositId openapi_types.UUID `json:"customer_deposit_id"`
+	LineNos           []int              `json:"line_nos"`
+
+	// LineTaxCode Kode Pajak baris faktur yang berbeda
+	LineTaxCode string `json:"line_tax_code"`
+
+	// Number Nomor Uang Muka Pelanggan
+	Number string `json:"number"`
+
+	// TaxCode Kode Pajak uang muka
+	TaxCode string `json:"tax_code"`
+}
 
 // DocumentListSummary Hitungan atas semua halaman, mengikuti tanggal, filter, dan pencarian
 type DocumentListSummary struct {
@@ -5394,7 +5424,7 @@ type SalesInvoice struct {
 	// Total Subtotal + Total PPN
 	Total Decimal4 `json:"total"`
 
-	// TotalAfterCreditNotes Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
+	// TotalAfterCreditNotes Tagihan bersih dikurangi Σ net_total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
 	TotalAfterCreditNotes *Decimal4 `json:"total_after_credit_notes,omitempty"`
 
 	// TotalDeposit Σ nilai uang muka yang dipotong, sebelum PPN
@@ -5540,6 +5570,9 @@ type SalesInvoiceReview struct {
 	// CustomerNpwpRecorded NPWP Pelanggan yang dibekukan di faktur ini terisi
 	CustomerNpwpRecorded bool `json:"customer_npwp_recorded"`
 
+	// DepositTaxDifferences Uang muka ber-PPN yang dipotong dengan rasio DPP atau tarif PPN yang berbeda dari baris faktur, satu per uang muka dan Kode Pajak baris
+	DepositTaxDifferences []DepositTaxDifference `json:"deposit_tax_differences"`
+
 	// Duplicates Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda
 	Duplicates []ReviewedInvoice `json:"duplicates"`
 
@@ -5684,7 +5717,7 @@ type SettlementCreditNote struct {
 	DocumentDate openapi_types.Date `json:"document_date"`
 	Number       string             `json:"number"`
 
-	// Reduction Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan
+	// Reduction Bagian nilai ke piutang (`net_total`) yang mengurangi sisa faktur saat Nota Kredit diposting
 	Reduction Decimal4 `json:"reduction"`
 
 	// Total Nilai Nota Kredit itu, PPN termasuk
@@ -6604,6 +6637,9 @@ type VATReport struct {
 	// Output PPN Keluaran
 	Output VATSection `json:"output"`
 
+	// OutputCollected PPN dipungut Pelanggan: Faktur Penjualan, Uang Muka Pelanggan, dan Nota Kredit (negatif) yang PPN-nya disetor Pelanggan sendiri. Tidak ikut PPN Keluaran, `balance`, maupun `output_ledger`
+	OutputCollected VATSection `json:"output_collected"`
+
 	// OutputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
 	OutputLedger VATLedger `json:"output_ledger"`
 
@@ -6633,7 +6669,7 @@ type VATRow struct {
 	PartyName  string  `json:"party_name"`
 	PartyNpwp  *string `json:"party_npwp"`
 
-	// Ppn Positif, juga bagi Nota Kredit
+	// Ppn Positif, juga bagi Nota Kredit, kecuali di `output_collected`, tempat Nota Kredit negatif
 	Ppn Decimal4 `json:"ppn"`
 
 	// ReceiptVoided `void_date` adalah tanggal void Penerimaan Pelanggan yang menentukan masa sebuah Uang Muka Pelanggan yang masih `POSTED`, bukan void dokumennya

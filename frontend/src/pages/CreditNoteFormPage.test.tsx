@@ -56,6 +56,7 @@ function optionsOf(
         invoice_date: '2026-03-10',
         customer: sinar,
         total: '13000000',
+        ppn_collected_by_customer: false,
         outstanding,
         pph23_withheld_left: pph23WithheldLeft,
         total_deposit_pph23: depositPph23,
@@ -1174,5 +1175,75 @@ describe('Form Nota Kredit: pesan atas isian yang diisi form', () => {
     await waitFor(() => {
       expect(screen.queryByText(text.amountPositive)).not.toBeInTheDocument();
     });
+  });
+});
+
+describe('Form Nota Kredit atas faktur yang PPN-nya dipungut Pelanggan', () => {
+  const serveCollected = (outstanding: string, pph23WithheldLeft = '0') => {
+    const options = optionsOf(outstanding, recorded, pph23WithheldLeft);
+    return http.get('/api/v1/credit-notes/form-options', ({ response }) =>
+      response(200).json({
+        ...options,
+        invoices: options.invoices.map((invoice) => ({
+          ...invoice,
+          ppn_collected_by_customer: true,
+        })),
+      }),
+    );
+  };
+
+  async function cancelTenMillion(outstanding: string) {
+    server.use(signedInAs(admin), serveCollected(outstanding), serveInvoiceLines);
+    const user = await openNew();
+    await startNote(user);
+    await waitFor(() => {
+      expect(amountOf(1)).toBeEnabled();
+    });
+    await user.type(amountOf(1), '10.000.000');
+    await user.tab();
+  }
+
+  it('memperlihatkan Total, PPN dipungut Pelanggan, dan nilai yang mengurangi piutang', async () => {
+    await cancelTenMillion('12000000');
+
+    expect(figure(text.totalLabel)).toBe('11.100.000,00');
+    expect(figure(text.ppnCollectedLabel)).toBe('1.100.000,00');
+    expect(figure(text.netTotalLabel)).toBe('10.000.000,00');
+    expect(figure(text.reductionLabel)).toBe('10.000.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('0,00');
+  });
+
+  it('menjadikan Kredit Pelanggan hanya nilai tanpa PPN yang melebihi sisa faktur', async () => {
+    await cancelTenMillion('4000000');
+
+    expect(figure(text.reductionLabel)).toBe('4.000.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('6.000.000,00');
+  });
+
+  it('mengurangkan Koreksi PPh 23 dari nilai ke piutang, bukan dari Total', async () => {
+    server.use(
+      signedInAs(admin),
+      serveCollected('13000000', '240000'),
+      http.get('/api/v1/credit-notes/invoice-lines', ({ response }) =>
+        response(200).json({ items: [serviceWithPph23] }),
+      ),
+    );
+    const user = await openNew();
+    await startNote(user);
+    await checkAll(user);
+    await waitFor(() => {
+      expect(amountOf(1)).toHaveValue('12.000.000,00');
+    });
+
+    await user.clear(amountOf(1));
+    await user.type(amountOf(1), '5000000');
+
+    await waitFor(() => {
+      expect(figure(text.totalLabel)).toBe('5.550.000,00');
+    });
+    expect(figure(text.netTotalLabel)).toBe('5.000.000,00');
+    expect(figure(text.pph23CorrectionLabel)).toBe('100.000,00');
+    expect(figure(text.reductionLabel)).toBe('4.900.000,00');
+    expect(figure(text.creditMadeLabel)).toBe('0,00');
   });
 });

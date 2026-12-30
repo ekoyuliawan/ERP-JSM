@@ -238,6 +238,18 @@ export function invoiceAllocation(
   return { reduction, credit: subtractAmounts(total, reduction) };
 }
 
+/**
+ * What of a Nota Kredit reaches the receivable: its Total, without its PPN when the Pelanggan
+ * collects the PPN of the invoice, which was never owed.
+ */
+export function creditNoteNetTotal(
+  { total, totalPpn }: Pick<DocumentTotals, 'total' | 'totalPpn'>,
+  collected: boolean,
+): { ppnCollected: string; netTotal: string } {
+  const ppnCollected = collected ? totalPpn : NOTHING;
+  return { ppnCollected, netTotal: subtractAmounts(total, ppnCollected) };
+}
+
 /** Whether any of the invoice lines still has value left to cancel, which is all a Nota Kredit needs of its invoice. */
 export function hasLeftToCancel(
   lines: readonly { amount?: string | undefined; cancelled: string }[],

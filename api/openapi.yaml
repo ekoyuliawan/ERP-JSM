@@ -2963,6 +2963,9 @@ paths:
         Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada
         `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2
         kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan.
+        Dua angka pertama nomor yang baru mengikuti pemungut PPN-nya: `02` bila dipungut instansi
+        pemerintah, `03` bila BUMN atau pemungut lain, dan selain keduanya bila dipungut JSM; yang
+        tidak cocok ditolak 422 pada `number`. Nomor yang sama dicatat ulang tidak diperiksa.
         Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama
         belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak
         mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada
@@ -6507,8 +6510,7 @@ paths:
       description: >
         Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal
         faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED
-        lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi
-        Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan
+        lain (`CREDIT_NOTE_LINE_EXCEEDED`), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan
         Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus
         dalam satu 422; dokumen tetap DRAFT. Kelengkapan pajak atas faktur ber-PPN (Faktur Pajak faktur
         tercatat, nota pembatalan pembeli terisi, tanggal sama) tidak diperiksa di sini, karena nota pembeli
@@ -6550,8 +6552,10 @@ paths:
         sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya
         lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap
         bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN
-        Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang
-        dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
+        Keluaran, dan Kredit Piutang Usaha sebesar Total. Atas faktur yang PPN-nya dipungut Pelanggan,
+        Kredit Piutang Usaha sebesar `net_total` dan PPN yang dipungut dikredit ke Akun PPN Keluaran.
+        `net_total` dikurangi Koreksi PPh 23 mengurangi sisa faktur; kelebihannya menjadi Kredit
+        Pelanggan. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai.
         Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field
         `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan
         tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan
@@ -13400,7 +13404,7 @@ components:
     SalesInvoiceReview:
       type: object
       additionalProperties: false
-      required: [period_open, customer_npwp_recorded, po_missing_usual, price_differences, po_used, duplicates]
+      required: [period_open, customer_npwp_recorded, po_missing_usual, price_differences, po_used, duplicates, deposit_tax_differences]
       properties:
         period_open:
           description: Periode Fiskal tanggal faktur terbuka
@@ -13428,6 +13432,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReviewedInvoice"
+        deposit_tax_differences:
+          description: >
+            Uang muka ber-PPN yang dipotong dengan rasio DPP atau tarif PPN yang berbeda dari baris faktur,
+            satu per uang muka dan Kode Pajak baris
+          type: array
+          items:
+            $ref: "#/components/schemas/DepositTaxDifference"
+    DepositTaxDifference:
+      type: object
+      additionalProperties: false
+      required: [customer_deposit_id, number, tax_code, line_tax_code, line_nos]
+      properties:
+        customer_deposit_id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor Uang Muka Pelanggan
+          type: string
+        tax_code:
+          description: Kode Pajak uang muka
+          type: string
+        line_tax_code:
+          description: Kode Pajak baris faktur yang berbeda
+          type: string
+        line_nos:
+          type: array
+          items:
+            type: integer
     PriceDifference:
       type: object
       additionalProperties: false
@@ -13855,7 +13887,7 @@ components:
           $ref: "#/components/schemas/TaxInvoice"
         total_after_credit_notes:
           description: >
-            Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu
+            Tagihan bersih dikurangi Σ net_total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu
             nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
@@ -14440,7 +14472,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         reduction:
-          description: Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan
+          description: Bagian nilai ke piutang (`net_total`) yang mengurangi sisa faktur saat Nota Kredit diposting
           allOf:
             - $ref: "#/components/schemas/Decimal4"
     Settlement:
@@ -15069,7 +15101,7 @@ components:
     CreditNote:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail, provisional]
+      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, vat_collector, ppn_collected_by_customer, ppn_collected, net_total, version, trail, provisional]
       properties:
         provisional:
           description: >-
@@ -15092,6 +15124,11 @@ components:
           $ref: "#/components/schemas/CreditNoteInvoiceRef"
         invoice_tax:
           $ref: "#/components/schemas/CreditNoteInvoiceTax"
+        vat_collector:
+          description: >-
+            Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
         document_date:
           type: string
           format: date
@@ -15128,16 +15165,27 @@ components:
           description: Σ Nilai dibatalkan + Σ PPN
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        ppn_collected_by_customer:
+          description: PPN faktur asalnya dipungut Pelanggan (Pemungut PPN), dan Nota Kredit mengikutinya
+          type: boolean
+        ppn_collected:
+          description: PPN yang dipungut Pelanggan, yaitu seluruh PPN Nota Kredit bila dipungut, selain itu 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_total:
+          description: Nilai ke piutang, yaitu Total dikurangi PPN yang dipungut Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         invoice_reduction:
-          description: Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
+          description: Bagian net_total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         credit_amount:
-          description: Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
+          description: Bagian net_total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         pph23_correction:
-          description: Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+          description: Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = net_total; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         version:
@@ -15195,7 +15243,7 @@ components:
       description: Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
-      required: [id, number, invoice_date, customer, total, outstanding, pph23_withheld_left, total_deposit_pph23, tax]
+      required: [id, number, invoice_date, customer, total, ppn_collected_by_customer, outstanding, pph23_withheld_left, total_deposit_pph23, tax]
       properties:
         id:
           type: string
@@ -15209,8 +15257,11 @@ components:
           $ref: "#/components/schemas/CustomerRef"
         total:
           $ref: "#/components/schemas/Decimal4"
+        ppn_collected_by_customer:
+          description: PPN faktur ini dipungut Pelanggan, sehingga Nota Kredit atasnya hanya mengurangi piutang sebesar nilai jasanya
+          type: boolean
         outstanding:
-          description: Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
+          description: Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         pph23_withheld_left:
@@ -17488,7 +17539,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         ppn:
-          description: Positif, juga bagi Nota Kredit
+          description: Positif, juga bagi Nota Kredit, kecuali di `output_collected`, tempat Nota Kredit negatif
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         late_credit:
@@ -17548,7 +17599,7 @@ components:
       type: object
       additionalProperties: false
       required:
-        [currency, period, date_from, date_to, output, credit_notes, input, output_not_received, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
+        [currency, period, date_from, date_to, output, credit_notes, input, output_collected, output_not_received, input_without_tax_invoice, input_not_creditable, voided_later, balance, output_ledger, input_ledger]
       properties:
         currency:
           description: Base Currency, mata uang seluruh nominal laporan
@@ -17573,6 +17624,12 @@ components:
             - $ref: "#/components/schemas/VATSection"
         input:
           description: PPN Masukan yang dikreditkan
+          allOf:
+            - $ref: "#/components/schemas/VATSection"
+        output_collected:
+          description: >-
+            PPN dipungut Pelanggan: Faktur Penjualan, Uang Muka Pelanggan, dan Nota Kredit (negatif) yang
+            PPN-nya disetor Pelanggan sendiri. Tidak ikut PPN Keluaran, `balance`, maupun `output_ledger`
           allOf:
             - $ref: "#/components/schemas/VATSection"
         input_without_tax_invoice:

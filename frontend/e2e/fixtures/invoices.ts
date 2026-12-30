@@ -149,9 +149,10 @@ export const review: Schemas['SalesInvoiceReview'] = {
   ],
   po_used: [],
   duplicates: [],
+  deposit_tax_differences: [],
 };
 
-/** Every kind of note at once, and more prices than are written out. */
+/** Every kind of note at once, and more prices and lines than are written out. */
 export const crowdedReview: Schemas['SalesInvoiceReview'] = {
   ...review,
   price_differences: Array.from({ length: 12 }, (_, index) => ({
@@ -170,4 +171,13 @@ export const crowdedReview: Schemas['SalesInvoiceReview'] = {
     ...earlier,
     id: `${earlier.id.slice(0, -3)}${String(200 + index)}`,
   })),
+  deposit_tax_differences: [
+    {
+      customer_deposit_id: `${earlier.id.slice(0, -3)}300`,
+      number: 'UMP/2026/02/10000',
+      tax_code: 'PPN-DPP-NILAI-LAIN-11-12',
+      line_tax_code: 'PPN-DPP-PENUH-11-PERSEN',
+      line_nos: Array.from({ length: 12 }, (_, index) => index + 1),
+    },
+  ],
 };

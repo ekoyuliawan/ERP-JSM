@@ -23,6 +23,12 @@ const printed: Partial<SalesInvoice> = {
     .lines.map((line) => ({ ...line, quantity: '2.5', unit_price: '4800000' })),
 };
 const posted = salesInvoice.posted(printed);
+const depositDeducted = {
+  customer_deposit_id: '0190f1d2-0000-7000-8000-00000000f301',
+  number: 'UMP/2026/03/0001',
+  pph23_amount: '0',
+  ppn_collected_by_customer: true,
+};
 const invoiceId = posted.id;
 
 function serving(invoice: SalesInvoice) {
@@ -222,5 +228,64 @@ describe('Cetak Faktur Penjualan yang memotong uang muka', () => {
         exact: false,
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('Cetak Faktur Penjualan untuk Pemungut PPN', () => {
+  /** The rows of the printed totals. */
+  const totalRows = () =>
+    within(screen.getByRole('region', { name: text.totalsTitle }))
+      .getAllByRole('row')
+      .map((row) => row.textContent);
+
+  it.each([
+    ['GOVERNMENT', '02'],
+    ['OTHER', '03'],
+  ] as const)(
+    'mengurangkan PPN yang dipungut %s dengan kode %s, lalu Tagihan bersih dan Terbilangnya',
+    async (collector, code) => {
+      await openPrint({
+        ...posted,
+        vat_collector: collector,
+        ppn_collected_by_customer: true,
+        ppn_collected: '1320000',
+        net_total: '12000000',
+      });
+
+      expect(totalRows()).toEqual([
+        'Subtotal12.000.000,00',
+        'DPP Nilai Lain11.000.000,00',
+        'PPN1.320.000,00',
+        'Total13.320.000,00',
+        `PPN dipungut dan disetor oleh Pelanggan (kode ${code})1.320.000,00`,
+        'Tagihan bersih12.000.000,00',
+      ]);
+      expect(screen.getByText(text.inWords('Dua belas juta rupiah'))).toBeInTheDocument();
+    },
+  );
+
+  it('mengurangkan uang muka lebih dulu, lalu hanya PPN sisanya yang dipungut', async () => {
+    await openPrint({
+      ...posted,
+      vat_collector: 'OTHER',
+      ppn_collected_by_customer: true,
+      ppn_collected: '990000',
+      net_total: '9000000',
+      deposits: [
+        {
+          ...depositDeducted,
+          amount: '3000000',
+          ppn_amount: '330000',
+        },
+      ],
+    });
+
+    expect(totalRows().slice(3)).toEqual([
+      'Total13.320.000,00',
+      `${text.depositDeducted(depositDeducted.number)}3.000.000,00`,
+      `${text.depositPpnDeducted(depositDeducted.number)}330.000,00`,
+      'PPN dipungut dan disetor oleh Pelanggan (kode 03)990.000,00',
+      'Tagihan bersih9.000.000,00',
+    ]);
   });
 });

@@ -2,10 +2,10 @@
 SELECT nextval('sls_credit_note_draft_seq')::bigint;
 
 -- name: InsertCreditNote :one
-INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, document_date, reason, buyer_note_number,
+INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, ppn_collected_by_customer, document_date, reason, buyer_note_number,
                               buyer_note_date, notes, currency_code, exchange_rate, subtotal, total_dpp, total_ppn,
                               total, created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES (@draft_code, @sales_invoice_id, @customer_id, @document_date, @reason, sqlc.narg(buyer_note_number),
+VALUES (@draft_code, @sales_invoice_id, @customer_id, @ppn_collected_by_customer, @document_date, @reason, sqlc.narg(buyer_note_number),
         sqlc.narg(buyer_note_date), sqlc.narg(notes), @currency_code, sqlc.arg(exchange_rate)::numeric,
         sqlc.arg(subtotal)::numeric, sqlc.arg(total_dpp)::numeric, sqlc.arg(total_ppn)::numeric,
         sqlc.arg(total)::numeric, @now, @by, @now, @by)
@@ -20,7 +20,7 @@ VALUES (@credit_note_id, @line_no, @sales_invoice_line_id, sqlc.narg(amount)::nu
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.ppn_collected_by_customer, n.net_total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number, coalesce(i.customer_vat_collector, 'NONE')::text AS invoice_vat_collector,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
@@ -52,6 +52,7 @@ FOR UPDATE;
 UPDATE sls_credit_notes SET
     sales_invoice_id   = @sales_invoice_id,
     customer_id        = @customer_id,
+    ppn_collected_by_customer = @ppn_collected_by_customer,
     document_date      = @document_date,
     reason             = @reason,
     buyer_note_number  = sqlc.narg(buyer_note_number),
@@ -68,7 +69,7 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 
 -- name: AllocateCreditNote :exec
 -- The posting effect: what the Credit Note took off its invoice, what exceeded it (the Kredit Pelanggan) and the
--- PPh 23 it corrected, which together are its Total.
+-- PPh 23 it corrected, which together are its net_total.
 UPDATE sls_credit_notes SET invoice_reduction = sqlc.arg(invoice_reduction)::numeric, credit_amount = sqlc.arg(credit_amount)::numeric,
     pph23_correction = sqlc.arg(pph23_correction)::numeric
 WHERE id = @id;
@@ -252,7 +253,7 @@ ORDER BY n.number;
 -- The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
 -- name.
 SELECT * FROM (
-    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.total_deposit_pph23, i.tax_invoice_number,
+    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.ppn_collected_by_customer, i.total_deposit_pph23, i.tax_invoice_number,
            (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)

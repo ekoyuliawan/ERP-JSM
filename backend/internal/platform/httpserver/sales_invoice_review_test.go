@@ -37,8 +37,15 @@ type invoiceReview struct {
 		Percent   *string         `json:"percent"`
 		Invoice   reviewedInvoice `json:"invoice"`
 	} `json:"price_differences"`
-	POUsed     []reviewedInvoice `json:"po_used"`
-	Duplicates []reviewedInvoice `json:"duplicates"`
+	POUsed                []reviewedInvoice `json:"po_used"`
+	Duplicates            []reviewedInvoice `json:"duplicates"`
+	DepositTaxDifferences []struct {
+		CustomerDepositID string `json:"customer_deposit_id"`
+		Number            string `json:"number"`
+		TaxCode           string `json:"tax_code"`
+		LineTaxCode       string `json:"line_tax_code"`
+		LineNos           []int  `json:"line_nos"`
+	} `json:"deposit_tax_differences"`
 }
 
 func (w world) lastPrices(t *testing.T, cookie *http.Cookie, customerID string) response {
@@ -325,4 +332,78 @@ func otherCustomerBody(code string) map[string]any {
 	body := customerBody(code)
 	body["name"] = "CV Budi"
 	return body
+}
+
+// depositTaxSummary renders "number tax-code vs line-tax-code [lines]; ..." of a review.
+func (w world) depositTaxSummary(t *testing.T, id string) string {
+	t.Helper()
+	out := ""
+	for _, d := range w.reviewOf(t, id).DepositTaxDifferences {
+		out += fmt.Sprintf("%s %s vs %s %v; ", d.Number, d.TaxCode, d.LineTaxCode, d.LineNos)
+	}
+	return out
+}
+
+// The DPP of a deducted deposit comes off the invoice's in the Laporan PPN, so one billed on another
+// DPP ratio or PPN rate than the invoice's lines leaves it wrong (#509).
+func TestAReviewNotesADepositWhoseTaxCodeComputesOtherThanTheInvoiceLines(t *testing.T) {
+	w := newWorld(t)
+	bank := createCashAccount(t, w.served, bca("BCA", w.cash))
+	code := func(name string, numerator, denominator int, ppnRate string) taxCode {
+		return createTaxCode(t, w.srv.URL, w.admin, map[string]any{
+			"code": name, "name": name, "dpp_numerator": numerator, "dpp_denominator": denominator,
+			"ppn_rate": ppnRate, "pph23_rate": "0.02",
+		})
+	}
+	full11 := code("PPN11", 1, 1, "0.11")
+	full12 := code("PPN12FULL", 1, 1, "0.12")
+	sameAsPPN12 := code("PPN12B", 22, 24, "0.12")
+	noPPN := code("PPH23", 1, 1, "0")
+
+	deposit := func(amount string, tax *taxCode) customerDeposit {
+		d := w.postedCustomerDeposit(t, w.customerDepositBody("2026-03-10", amount, tax))
+		w.postedReceipt(t, bank, "2026-03-10", d.Total, depositReceipt(d, d.Total))
+		return d
+	}
+	// submitted is a Faktur Penjualan of one line per tax code, each worth price, deducting d in full.
+	submitted := func(d customerDeposit, price string, lines ...*taxCode) string {
+		var body []map[string]any
+		for _, tax := range lines {
+			body = append(body, invoiceLine(w.jasa, "1", price, tax))
+		}
+		invoice := w.invoiceBody("2026-04-10", "2026-12-31", body...)
+		invoice["deposits"] = []map[string]any{fromDeposit(d, d.Amount)}
+		draft := w.createDeducting(t, invoice)
+		return decodeInto[deductingInvoice](t, salesInvoices.mustTransition(t, w.srv.URL, w.admin, "submit", draft.ID, draft.Version)).ID
+	}
+
+	for name, c := range map[string]struct {
+		amount  string
+		deposit *taxCode
+		lines   []*taxCode
+		want    string // after the deposit number
+	}{
+		"deducted whole":                {"100000000", &full11, []*taxCode{&w.ppn}, "PPN11 vs PPN12 [1]"},
+		"nearly whole":                  {"95000000", &full11, []*taxCode{&w.ppn}, "PPN11 vs PPN12 [1]"},
+		"in part":                       {"30000000", &full11, []*taxCode{&w.ppn}, "PPN11 vs PPN12 [1]"},
+		"another rate on the same DPP":  {"30000000", &full11, []*taxCode{&full12}, "PPN11 vs PPN12FULL [1]"},
+		"another ratio at the same PPN": {"30000000", &w.ppn, []*taxCode{&full11}, "PPN12 vs PPN11 [1]"},
+		"the lines that differ only":    {"30000000", &full11, []*taxCode{&w.ppn, &full11, &w.ppn}, "PPN11 vs PPN12 [1 3]"},
+		"the same Tax Code":             {"30000000", &w.ppn, []*taxCode{&w.ppn}, ""},
+		"the same sum, another name":    {"30000000", &sameAsPPN12, []*taxCode{&w.ppn}, ""},
+		"lines without PPN":             {"30000000", &w.ppn, []*taxCode{&w.ppn, &noPPN, nil}, ""},
+		"a deposit without PPN":         {"30000000", nil, []*taxCode{&w.ppn}, ""},
+		"a deposit of a 0% Tax Code":    {"30000000", &noPPN, []*taxCode{&w.ppn}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := deposit(c.amount, c.deposit)
+			want := ""
+			if c.want != "" {
+				want = *d.Number + " " + c.want + "; "
+			}
+			if got := w.depositTaxSummary(t, submitted(d, "100000000", c.lines...)); got != want {
+				t.Errorf("differences = %q, want %q", got, want)
+			}
+		})
+	}
 }

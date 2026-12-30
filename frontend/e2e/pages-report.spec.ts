@@ -414,6 +414,7 @@ test.describe('laporan', () => {
           input: { ...vatReport.input, rows: [] },
           input_without_tax_invoice: { ...vatReport.input_without_tax_invoice, rows: [] },
           input_not_creditable: { ...vatReport.input_not_creditable, rows: [] },
+          output_collected: { ...vatReport.output_collected, rows: [] },
           voided_later: [],
         },
       };

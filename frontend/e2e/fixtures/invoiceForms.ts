@@ -155,6 +155,7 @@ export const instead = {
         invoice_date: note.sales_invoice.invoice_date,
         customer,
         total: big,
+        ppn_collected_by_customer: false,
         outstanding: big,
         pph23_withheld_left: '0',
         total_deposit_pph23: '0',

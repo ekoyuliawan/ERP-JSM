@@ -31,6 +31,9 @@ const bill: VATRow = {
   receipt_voided: false,
 };
 
+const collectedId = '0190f1d2-0000-7000-8000-000000001005';
+const collectedNoteId = '0190f1d2-0000-7000-8000-000000003001';
+
 const march: VATReport = {
   ...emptyVatReport,
   output: {
@@ -163,6 +166,42 @@ describe('Laporan PPN', () => {
     expect(screen.getByRole('heading', { name: text.inputWithoutTaxInvoice })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: text.inputNotCreditable })).toBeInTheDocument();
     expect(screen.getByText('TV/2026/03/0008')).toBeInTheDocument();
+  });
+
+  it('memisahkan PPN dipungut Pelanggan sesudah Nota Kredit, di luar Kurang bayar', async () => {
+    await openVatReportAs(financialReportReader, {
+      ...march,
+      output_collected: {
+        rows: [
+          { ...vatRow, document_id: collectedId, document_number: 'INV/2026/03/0005' },
+          {
+            ...vatRow,
+            kind: 'CREDIT_NOTE',
+            document_id: collectedNoteId,
+            document_number: 'NK/2026/03/0001',
+            dpp: '-5500000',
+            ppn: '-660000',
+          },
+        ],
+        total_dpp: '5500000',
+        total_ppn: '660000',
+      },
+    });
+
+    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
+    expect(headings.indexOf(text.outputCollected)).toBe(headings.indexOf(text.creditNotes) + 1);
+    const section = screen.getByRole('region', { name: text.outputCollected });
+    expect(within(section).getByText(text.outputCollectedNote)).toBeInTheDocument();
+    expect(cells('NK/2026/03/0001').join(' | ')).toContain('(660.000,00)');
+    expect(within(section).getByText(text.subtotal).closest('tr')).toHaveTextContent('660.000,00');
+    expect(figure(text.underpaid)).toBe('1.320.000,00');
+  });
+
+  it('tidak menyebut PPN dipungut Pelanggan bila tidak ada', async () => {
+    await openVatReportAs(financialReportReader);
+
+    expect(screen.queryByRole('heading', { name: text.outputCollected })).not.toBeInTheDocument();
+    expect(screen.queryByText(text.outputCollectedNote)).not.toBeInTheDocument();
   });
 
   it('membandingkan dengan buku besar, juga bila Akun PPN belum ditunjuk', async () => {

@@ -104,6 +104,58 @@ describe('Cetak Kuitansi dari Faktur Penjualan', () => {
     expect(valueOf(text.purposeLabel)).toBe('INV/2026/03/0001, Jasa Outsourcing Maret dan lainnya');
   });
 
+  const collected: Partial<SalesInvoice> = {
+    vat_collector: 'OTHER',
+    ppn_collected_by_customer: true,
+    ppn_collected: '1320000',
+    net_total: '12000000',
+  };
+  const excluded = (amount: string) =>
+    `Belum termasuk PPN Rp ${amount} yang dipungut dan disetor oleh Pelanggan.`;
+
+  it.each([
+    ['belum lunas', posted],
+    ['lunas', paid],
+  ])('Pemungut PPN, %s: nominal Tagihan bersih dan PPN yang tidak termasuk', async (_, of) => {
+    openInvoiceReceipt({ ...of, ...collected, total_after_credit_notes: '12000000' });
+    await printButton();
+
+    expect(screen.getByText('Rp 12.000.000,00')).toBeInTheDocument();
+    expect(valueOf(text.inWordsLabel)).toBe('Dua belas juta rupiah');
+    expect(screen.getByText(excluded('1.320.000,00'))).toBeInTheDocument();
+  });
+
+  it('Pemungut PPN dengan Nota Kredit sebagian: PPN yang disebut sudah dikurangi PPN-nya', async () => {
+    openInvoiceReceipt({
+      ...posted,
+      ...collected,
+      total_after_credit_notes: '7000000',
+      settlement: {
+        ...unpaid,
+        credit_notes: [
+          {
+            credit_note_id: '0190f1d2-0000-7000-8000-00000000f201',
+            number: 'NK/2026/03/0001',
+            document_date: '2026-03-20',
+            total: '5550000',
+            reduction: '5000000',
+          },
+        ],
+      },
+    });
+    await printButton();
+
+    expect(screen.getByText('Rp 7.000.000,00')).toBeInTheDocument();
+    expect(screen.getByText(excluded('770.000,00'))).toBeInTheDocument();
+  });
+
+  it('bukan Pemungut PPN: tanpa baris PPN', async () => {
+    openInvoiceReceipt(posted);
+    await printButton();
+
+    expect(screen.queryByText(/^Belum termasuk PPN/)).not.toBeInTheDocument();
+  });
+
   it('tanpa kota penandatanganan, tanggal faktur tetap tercetak', async () => {
     server.use(
       signedInAs(salesInvoiceReader),
