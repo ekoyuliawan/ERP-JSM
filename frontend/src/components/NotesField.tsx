@@ -26,7 +26,7 @@ interface NotesFieldProps<
 
 /**
  * The Catatan of a document, folded behind a button that marks whether it holds something. The
- * isian stays on the page while it is folded, and opens over what is under it once it has the
+ * isian stays on the page while it is folded, and opens beside the button once it has the
  * focus: Enter and Tab reach it as any other, and nothing on the form moves.
  */
 export function NotesField<

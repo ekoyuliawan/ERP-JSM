@@ -73,6 +73,22 @@ const uncovered = (part: Locator) =>
     return top !== null && (element === top || element.contains(top));
   });
 
+/** The names of the isian below Catatan, in the window, that its open panel lies over. */
+const coveredBelow = (notes: Locator) =>
+  notes.evaluate((textarea) => {
+    const panel = textarea.closest('[data-opens]');
+    const from = panel?.parentElement?.querySelector('button')?.getBoundingClientRect().bottom ?? 0;
+    return [...(textarea.closest('form')?.querySelectorAll('input, textarea') ?? [])].flatMap(
+      (isian) => {
+        const box = isian.getBoundingClientRect();
+        const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+        return box.top >= from && panel?.contains(top) === true && !panel.contains(isian)
+          ? [isian.getAttribute('aria-label') ?? isian.id]
+          : [];
+      },
+    );
+  });
+
 /** Scrolls the lines until `part` stands half under their foot, where the strip and the bar are. */
 const scrollUnderFoot = (part: Locator) =>
   part.evaluate((element) => {
@@ -431,6 +447,40 @@ test.describe('form dokumen', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
       await folded.click();
       await expect(notes).not.toBeInViewport({ ratio: 1 });
+    });
+  }
+
+  /** The forms with no folded Catatan: every other one has to have it, or the check says nothing. */
+  const withoutCatatan =
+    /manual-journals|invoice-handovers|sales\/customers\/|purchasing\/vendors\/|settings\/roles/;
+  // Enter from the isian before it lands on Catatan, which opens its panel: the next click is for
+  // what stands below it, the first line above all (#620).
+  for (const visit of visits.filter((each) => /\/(new|edit)$/.test(each.route))) {
+    test(`Catatan yang terbuka tidak menutupi isian di bawahnya: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
+      page,
+    }) => {
+      for (const [width, height] of [
+        [1440, 900],
+        [1366, 650],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        // An ordinary day, with a Catatan of one line at most: a longer one grows down as it must.
+        await openAt(page, visit.path, page.locator('form').first(), visit.instead);
+        // The one folded behind its button.
+        const notes = page.locator('form button[aria-expanded] + div textarea');
+        if (withoutCatatan.test(visit.route)) {
+          await expect(notes).toHaveCount(0);
+          return;
+        }
+        await expect(notes).toHaveCount(1);
+        // The form takes the focus through a timer as it opens, which would take it back.
+        await expect(page.locator('form :focus')).toHaveCount(1);
+        await notes.focus();
+
+        await expect(notes).toBeInViewport({ ratio: 1 });
+        expect(await uncovered(notes)).toBe(true);
+        expect(await coveredBelow(notes)).toEqual([]);
+      }
     });
   }
 
