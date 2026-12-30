@@ -6634,6 +6634,9 @@ type VATReport struct {
 	// Output PPN Keluaran
 	Output VATSection `json:"output"`
 
+	// OutputCollected PPN dipungut Pelanggan: Faktur Penjualan, Uang Muka Pelanggan, dan Nota Kredit (negatif) yang PPN-nya disetor Pelanggan sendiri. Tidak ikut PPN Keluaran, `balance`, maupun `output_ledger`
+	OutputCollected VATSection `json:"output_collected"`
+
 	// OutputLedger Pembanding buku besar: mutasi Akun PPN bulan itu (PPN Keluaran kredit dikurangi debit, PPN Masukan debit dikurangi kredit) dan selisihnya dengan laporan (mutasi dikurangi jumlah di laporan). Akun, mutasi, dan selisih null selagi Akunnya belum ditunjuk di Pemetaan Akun.
 	OutputLedger VATLedger `json:"output_ledger"`
 
@@ -6663,7 +6666,7 @@ type VATRow struct {
 	PartyName  string  `json:"party_name"`
 	PartyNpwp  *string `json:"party_npwp"`
 
-	// Ppn Positif, juga bagi Nota Kredit
+	// Ppn Positif, juga bagi Nota Kredit, kecuali di `output_collected`, tempat Nota Kredit negatif
 	Ppn Decimal4 `json:"ppn"`
 
 	// ReceiptVoided `void_date` adalah tanggal void Penerimaan Pelanggan yang menentukan masa sebuah Uang Muka Pelanggan yang masih `POSTED`, bukan void dokumennya

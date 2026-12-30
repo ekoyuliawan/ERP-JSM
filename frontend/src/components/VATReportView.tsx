@@ -68,9 +68,17 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
     section: VATSection | undefined;
     /** Left out of the report when it has no row, as it is no part of the sum. */
     optional?: boolean;
+    note?: string;
   }[] = [
     { title: text.output, party: text.customerColumn, section: data?.output },
     { title: text.creditNotes, party: text.customerColumn, section: data?.credit_notes },
+    {
+      title: text.outputCollected,
+      party: text.customerColumn,
+      section: data?.output_collected,
+      optional: true,
+      note: text.outputCollectedNote,
+    },
     { title: text.input, party: text.vendorColumn, section: data?.input },
     {
       title: text.outputNotReceived,
@@ -102,10 +110,11 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
         </section>
       )}
       {sections.map(
-        ({ title, party, section, optional = false }) =>
+        ({ title, party, section, optional = false, note }) =>
           !(optional && (section === undefined || section.rows.length === 0)) && (
             <section key={title} aria-label={title}>
               <RowsTitle>{title}</RowsTitle>
+              {note !== undefined && <SectionNote printed={printed}>{note}</SectionNote>}
               <VATTable
                 title={title}
                 party={party}
@@ -141,15 +150,38 @@ export function VATReportView({ data, loading, printed = false }: VATViewProps) 
         <section aria-label={text.ledgerTitle}>
           <RowsTitle>{text.ledgerTitle}</RowsTitle>
           <LedgerTable data={data} minorUnit={minorUnit} printed={printed} />
-          <Typography.Paragraph
-            {...(!printed && { type: 'secondary' })}
-            style={{ marginTop: token.marginSM, paddingInline: printed ? 0 : token.paddingSM }}
-          >
+          <SectionNote printed={printed} below>
             {text.ledgerNote}
-          </Typography.Paragraph>
+          </SectionNote>
         </section>
       )}
     </>
+  );
+}
+
+/** What a section has to say beside its rows, above them or `below`. */
+function SectionNote({
+  printed,
+  below = false,
+  children,
+}: {
+  printed: boolean;
+  below?: boolean;
+  children: string;
+}) {
+  const { token } = theme.useToken();
+  return (
+    <Typography.Paragraph
+      {...(!printed && { type: 'secondary' })}
+      // Above its rows it starts where the section's title does; below a table it is set in a little.
+      style={
+        below
+          ? { marginTop: token.marginSM, paddingInline: printed ? 0 : token.paddingSM }
+          : { marginBottom: token.marginXS }
+      }
+    >
+      {children}
+    </Typography.Paragraph>
   );
 }
 

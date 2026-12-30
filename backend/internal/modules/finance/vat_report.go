@@ -47,6 +47,9 @@ type VATDocument struct {
 	PartyName string
 	// PartyNPWP is empty without one.
 	PartyNPWP string
+	// PPNCollectedByCustomer says the Customer pays the PPN to the state itself (VAT Collector), so it is
+	// no part of what JSM owes.
+	PPNCollectedByCustomer bool
 	// TaxInvoiceNumber and TaxInvoiceDate are those of the Faktur Pajak, of a Nota Kredit that of its
 	// invoice; empty and nil while none is recorded.
 	TaxInvoiceNumber string
@@ -105,6 +108,10 @@ type VATAmounts struct {
 	DPP, PPN decimal.Decimal
 }
 
+func (a VATAmounts) neg() VATAmounts {
+	return VATAmounts{DPP: a.DPP.Neg(), PPN: a.PPN.Neg()}
+}
+
 type VATSection struct {
 	Rows   []VATRow
 	Totals VATAmounts
@@ -130,6 +137,10 @@ type VATReport struct {
 	Output      VATSection
 	CreditNotes VATSection
 	Input       VATSection
+	// OutputCollected are the sales documents whose PPN the Customer pays to the state itself, a Nota
+	// Kredit's amounts negative. No part of Balance nor of OutputLedger: their journals put the PPN in
+	// PPN Keluaran and take it out again (ADR 0025).
+	OutputCollected VATSection
 	// OutputNotReceived are the Uang Muka Pelanggan booked in the month with neither a Faktur Pajak nor
 	// money for them, shown but not summed.
 	OutputNotReceived VATSection
@@ -224,6 +235,10 @@ func vatReportOf(month time.Time, documents []VATDocument) VATReport {
 				if d.VoidDate.After(report.Masa.To) {
 					report.VoidedLater = append(report.VoidedLater, VATRow{VATDocument: d, Amounts: d.Counted, LateCredit: late})
 				}
+			case d.PPNCollectedByCustomer && d.Kind == VATCreditNote:
+				report.OutputCollected.add(d, d.Counted.neg(), late)
+			case d.PPNCollectedByCustomer:
+				report.OutputCollected.add(d, d.Counted, late)
 			case d.Kind == VATSalesInvoice, d.Kind == VATCustomerDeposit:
 				report.Output.add(d, d.Counted, late)
 			case d.Kind == VATCreditNote:

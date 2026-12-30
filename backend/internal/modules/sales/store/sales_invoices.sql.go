@@ -771,7 +771,8 @@ func (q *Queries) ListSalesInvoices(ctx context.Context, arg ListSalesInvoicesPa
 }
 
 const lockSalesInvoice = `-- name: LockSalesInvoice :one
-SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date
+SELECT status, version, journal_entry_id, submitted_by_user_id, tax_invoice_number, tax_invoice_first_date,
+       ppn_collected_by_customer, coalesce(customer_vat_collector, 'NONE')::text AS vat_collector
 FROM sls_sales_invoices
 WHERE id = $1 AND kind = $2
 FOR UPDATE
@@ -783,12 +784,14 @@ type LockSalesInvoiceParams struct {
 }
 
 type LockSalesInvoiceRow struct {
-	Status              string
-	Version             int32
-	JournalEntryID      *uuid.UUID
-	SubmittedByUserID   *uuid.UUID
-	TaxInvoiceNumber    *string
-	TaxInvoiceFirstDate *time.Time
+	Status                 string
+	Version                int32
+	JournalEntryID         *uuid.UUID
+	SubmittedByUserID      *uuid.UUID
+	TaxInvoiceNumber       *string
+	TaxInvoiceFirstDate    *time.Time
+	PpnCollectedByCustomer bool
+	VatCollector           string
 }
 
 func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoiceParams) (LockSalesInvoiceRow, error) {
@@ -801,6 +804,8 @@ func (q *Queries) LockSalesInvoice(ctx context.Context, arg LockSalesInvoicePara
 		&i.SubmittedByUserID,
 		&i.TaxInvoiceNumber,
 		&i.TaxInvoiceFirstDate,
+		&i.PpnCollectedByCustomer,
+		&i.VatCollector,
 	)
 	return i, err
 }
