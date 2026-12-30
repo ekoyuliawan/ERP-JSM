@@ -13,6 +13,7 @@ import { useMediaQuery } from '../hooks/useMediaQuery';
 import { useRememberOpened } from '../hooks/useRememberOpened';
 import { useScreenShortcutLists } from '../hooks/useScreenShortcuts';
 import { useScrollKeys } from '../hooks/useScrollKeys';
+import { useSessionExpiry } from '../hooks/useSessionExpiry';
 import { useShortcutKeys } from '../hooks/useShortcutKeys';
 import { useSignOut } from '../hooks/useSignOut';
 import { UnauthenticatedError } from '../lib/api/client';
@@ -35,9 +36,16 @@ import { OpenPeriod } from './OpenPeriod';
 import { Page } from './Page';
 import { PageTitle } from './PageTitle';
 import { PageTrail } from './PageTrail';
+import { SessionExpiredDialog } from './SessionExpiredDialog';
 import { ShortcutsDialog } from './ShortcutsDialog';
 
 export function AppShell() {
+  // Someone else signing in over the screen starts it over: nothing typed by the other is theirs.
+  const { generation } = useSessionExpiry();
+  return <Shell key={generation} />;
+}
+
+function Shell() {
   const me = useMe();
   const handleLogout = useSignOut();
   const navigate = useNavigate();
@@ -62,12 +70,15 @@ export function AppShell() {
   // Nor over the change of a Temporary Password, which stands in for the whole application.
   const forced = me.data?.must_change_password === true;
   const signedIn = me.data !== undefined && !forced;
+  const session = useSessionExpiry(signedIn);
+  // Nor over the question to sign in again, which nothing may stand in front of.
+  const answering = signedIn && !session.expired;
   useShortcutKeys({
     search: () => {
-      setSearching(signedIn);
+      setSearching(answering);
     },
     list: () => {
-      setListing(signedIn);
+      setListing(answering);
     },
   });
 
@@ -313,6 +324,9 @@ export function AppShell() {
             </Layout.Content>
           </div>
         </div>
+        {session.expired && me.data !== undefined && (
+          <SessionExpiredDialog me={me.data} onSignedIn={session.renew} onLogout={handleLogout} />
+        )}
         {changingPassword && (
           <ChangePasswordDialog
             onClose={() => {

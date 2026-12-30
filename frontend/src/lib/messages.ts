@@ -271,6 +271,13 @@ export const messages = {
     loginFailed: 'Login gagal. Coba lagi beberapa saat lagi.',
     forgotPassword: 'Lupa password? Hubungi administrator.',
   },
+  /** The question over a screen whose Session has ended. */
+  sessionExpired: {
+    title: 'Sesi Anda sudah habis',
+    body: 'Masuk lagi untuk melanjutkan. Halaman ini dan isiannya masih ada di belakang kotak ini.',
+    otherUser: 'Masuk dengan akun lain akan membuang isian itu.',
+    submit: 'Masuk lagi',
+  },
   password: {
     title: 'Ganti password',
     current: 'Password lama',

@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
@@ -74,7 +75,23 @@ describe('shell aplikasi', () => {
     expect(router.state.location.search).toEqual({ redirect: '/?dari=bookmark' });
   });
 
-  it('401 di tengah sesi membersihkan cache dan mengarahkan ke /login?redirect=…', async () => {
+  it('401 di halaman tanpa bingkai membersihkan cache dan mengarahkan ke /login?redirect=…', async () => {
+    server.use(
+      signedIn,
+      http.get('/api/v1/reports/trial-balance', ({ response }) =>
+        response.untyped(HttpResponse.json(unauthenticated, { status: 401 })),
+      ),
+    );
+    const { router, queryClient } = renderApp('/print/finance/trial-balance');
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/login');
+    });
+    expect(router.state.location.search).toEqual({ redirect: '/print/finance/trial-balance' });
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('Keluar dengan sesi yang sudah habis tetap ke /login, dengan cache bersih', async () => {
     server.use(
       signedIn,
       healthy,
@@ -87,7 +104,6 @@ describe('shell aplikasi', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/login');
     });
-    expect(router.state.location.search).toEqual({ redirect: '/' });
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 });

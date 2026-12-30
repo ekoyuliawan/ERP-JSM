@@ -8,6 +8,7 @@ import type { AppRuntime } from './appRuntime';
 import { alertIcons, busyIcon } from './components/noticeIcons';
 import { NoData } from './components/Page';
 import { useContentTheme } from './hooks/useContentTheme';
+import { SessionExpiryContext } from './lib/sessionExpiry';
 import { appearance, iconDefaults } from './theme';
 
 interface AppProps {
@@ -30,7 +31,9 @@ export function App({ runtime }: AppProps) {
       <IconContext value={iconDefaults}>
         <AntdApp className="app-theme">
           <QueryClientProvider client={runtime.queryClient}>
-            <RouterProvider router={runtime.router} />
+            <SessionExpiryContext value={runtime.sessionExpiry}>
+              <RouterProvider router={runtime.router} />
+            </SessionExpiryContext>
           </QueryClientProvider>
         </AntdApp>
       </IconContext>

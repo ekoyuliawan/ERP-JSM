@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 
 import { forgetRecentlyOpened } from '../lib/recentlyOpened';
@@ -10,6 +11,7 @@ import { useLogout, useMe } from './useAuth';
 export function useSignOut() {
   const logout = useLogout();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const userId = useMe().data?.id;
   return () => {
     // Before the server answers: a Session that has ended already refuses, and the names must go.
@@ -18,7 +20,11 @@ export function useSignOut() {
     }
     logout.mutate(undefined, {
       onSuccess: () => {
-        void navigate({ to: '/login', ignoreBlocker: true });
+        // Clear only once the shell has gone: its still-mounted queries would otherwise
+        // refetch straight back into the emptied cache, and be refused.
+        void navigate({ to: '/login', ignoreBlocker: true }).then(() => {
+          queryClient.clear();
+        });
       },
     });
   };

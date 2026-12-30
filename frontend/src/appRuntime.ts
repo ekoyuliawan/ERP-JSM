@@ -2,6 +2,7 @@ import type { QueryClient } from '@tanstack/react-query';
 
 import { noteNavigationFocus } from './hooks/useFocusFirstEmpty';
 import { createAppQueryClient } from './lib/queryClient';
+import { type SessionExpiry, createSessionExpiry } from './lib/sessionExpiry';
 import { type AppRouter, createAppRouter } from './router';
 
 interface AppRuntimeOptions {
@@ -14,15 +15,21 @@ interface AppRuntimeOptions {
 export interface AppRuntime {
   queryClient: QueryClient;
   router: AppRouter;
+  sessionExpiry: SessionExpiry;
 }
 
 export function createAppRuntime({ retry, staleTime }: AppRuntimeOptions = {}): AppRuntime {
-  // Any lost Session lands here: drop everything cached for the old Session and send the
-  // User to /login, remembering where they were.
+  const sessionExpiry = createSessionExpiry();
+  // Any lost Session lands here. A screen that can have the User sign in again does so where it
+  // is, and keeps what they typed. Otherwise everything cached for the old Session is dropped and
+  // the User sent to /login, remembering where they were.
   const onUnauthenticated = () => {
     const { pathname, href } = router.state.location;
     if (pathname === '/login') {
       queryClient.clear();
+      return;
+    }
+    if (sessionExpiry.expire()) {
       return;
     }
     // Clear only once the shell has gone: its still-mounted queries would otherwise
@@ -37,5 +44,5 @@ export function createAppRuntime({ retry, staleTime }: AppRuntimeOptions = {}): 
   const queryClient = createAppQueryClient({ retry, staleTime, onUnauthenticated });
   const router = createAppRouter(queryClient);
   router.subscribe('onBeforeNavigate', noteNavigationFocus);
-  return { queryClient, router };
+  return { queryClient, router, sessionExpiry };
 }
