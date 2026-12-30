@@ -72,6 +72,7 @@ export function ListBar({
         {lead !== undefined && <div className={styles.lead}>{lead}</div>}
         <div className={styles.controls}>
           <PanelButton
+            className={styles.dates ?? ''}
             icon={<CalendarBlankIcon aria-hidden />}
             label={range.label}
             buttonLabel={text.filterValue(range.label, dates)}

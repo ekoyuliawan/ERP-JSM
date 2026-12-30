@@ -5755,6 +5755,14 @@ type SettlementPayment struct {
 // SettlementStatus Status pelunasan faktur, diturunkan dari sisanya dan tidak disimpan sebagai Document Status
 type SettlementStatus string
 
+// SignInBrand defines model for SignInBrand.
+type SignInBrand struct {
+	LegalName string `json:"legal_name"`
+
+	// LogoVersion Penanda logo saat ini untuk alamat `GET /api/v1/sign-in-brand/logo?v=`; tidak ada bila belum ada logo
+	LogoVersion *string `json:"logo_version,omitempty"`
+}
+
 // TaxCode Kode Pajak (GLOSSARY: Tax Code). DPP Nilai Lain = nilai baris × `dpp_numerator` ÷ `dpp_denominator`; PPN = DPP × `ppn_rate`. DPP, PPN, dan perkiraan PPh 23 dibulatkan half-up per baris ke rupiah penuh, atau ke minor unit untuk mata uang lain (ADR 0022). Rasio dan tarif tidak berubah setelah dibuat.
 type TaxCode struct {
 	// Code Kode unik (tanpa membedakan huruf besar/kecil), tidak dapat diubah setelah dibuat
@@ -10116,6 +10124,12 @@ type ServerInterface interface {
 	// Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
 	// (GET /api/v1/search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
+	// GetSignInBrand Tanda perusahaan untuk halaman Masuk
+	// (GET /api/v1/sign-in-brand)
+	GetSignInBrand(w http.ResponseWriter, r *http.Request)
+	// GetSignInBrandLogo Logo perusahaan untuk halaman Masuk
+	// (GET /api/v1/sign-in-brand/logo)
+	GetSignInBrandLogo(w http.ResponseWriter, r *http.Request)
 	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(w http.ResponseWriter, r *http.Request, params ListTaxCodesParams)
@@ -11711,6 +11725,18 @@ func (_ Unimplemented) VoidSalesInvoice(w http.ResponseWriter, r *http.Request, 
 // Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
 // (GET /api/v1/search)
 func (_ Unimplemented) Search(w http.ResponseWriter, r *http.Request, params SearchParams) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSignInBrand Tanda perusahaan untuk halaman Masuk
+// (GET /api/v1/sign-in-brand)
+func (_ Unimplemented) GetSignInBrand(w http.ResponseWriter, r *http.Request) {
+	w.WriteHeader(http.StatusNotImplemented)
+}
+
+// GetSignInBrandLogo Logo perusahaan untuk halaman Masuk
+// (GET /api/v1/sign-in-brand/logo)
+func (_ Unimplemented) GetSignInBrandLogo(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNotImplemented)
 }
 
@@ -22101,6 +22127,34 @@ func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// GetSignInBrand operation middleware
+func (siw *ServerInterfaceWrapper) GetSignInBrand(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignInBrand(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSignInBrandLogo operation middleware
+func (siw *ServerInterfaceWrapper) GetSignInBrandLogo(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignInBrandLogo(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListTaxCodes operation middleware
 func (siw *ServerInterfaceWrapper) ListTaxCodes(w http.ResponseWriter, r *http.Request) {
 
@@ -24287,6 +24341,12 @@ func HandlerWithOptions(si ServerInterface, options ChiServerOptions) http.Handl
 	})
 	r.Group(func(r chi.Router) {
 		r.Put(options.BaseURL+"/api/v1/company-settings/logo", wrapper.SaveCompanyLogo)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sign-in-brand", wrapper.GetSignInBrand)
+	})
+	r.Group(func(r chi.Router) {
+		r.Get(options.BaseURL+"/api/v1/sign-in-brand/logo", wrapper.GetSignInBrandLogo)
 	})
 	r.Group(func(r chi.Router) {
 		r.Get(options.BaseURL+"/api/v1/accounts", wrapper.ListAccounts)
@@ -48107,6 +48167,110 @@ func (response Search422ApplicationProblemPlusJSONResponse) VisitSearchResponse(
 	return err
 }
 
+type GetSignInBrandRequestObject struct {
+}
+
+type GetSignInBrandResponseObject interface {
+	VisitGetSignInBrandResponse(w http.ResponseWriter) error
+}
+
+type GetSignInBrand200JSONResponse SignInBrand
+
+func (response GetSignInBrand200JSONResponse) VisitGetSignInBrandResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSignInBrandLogoRequestObject struct {
+}
+
+type GetSignInBrandLogoResponseObject interface {
+	VisitGetSignInBrandLogoResponse(w http.ResponseWriter) error
+}
+
+type GetSignInBrandLogo200ResponseHeaders struct {
+	XContentTypeOptions string
+}
+
+type GetSignInBrandLogo200ImagejpegResponse struct {
+	Body          io.Reader
+	Headers       GetSignInBrandLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetSignInBrandLogo200ImagejpegResponse) VisitGetSignInBrandLogoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/jpeg")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+		}
+		w.Header().Set("X-Content-Type-Options", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetSignInBrandLogo200ImagepngResponse struct {
+	Body          io.Reader
+	Headers       GetSignInBrandLogo200ResponseHeaders
+	ContentLength int64
+}
+
+func (response GetSignInBrandLogo200ImagepngResponse) VisitGetSignInBrandLogoResponse(w http.ResponseWriter) error {
+
+	w.Header().Set("Content-Type", "image/png")
+	if response.ContentLength != 0 {
+		w.Header().Set("Content-Length", fmt.Sprint(response.ContentLength))
+	}
+	{
+		v, err := runtime.StyleParamWithOptions("simple", false, "X-Content-Type-Options", response.Headers.XContentTypeOptions, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return fmt.Errorf("error styling response header X-Content-Type-Options: %w", err)
+		}
+		w.Header().Set("X-Content-Type-Options", v)
+	}
+	w.WriteHeader(200)
+
+	if closer, ok := response.Body.(io.ReadCloser); ok {
+		defer closer.Close()
+	}
+	_, err := io.Copy(w, response.Body)
+	return err
+}
+
+type GetSignInBrandLogo404ApplicationProblemPlusJSONResponse struct {
+	NotFoundApplicationProblemPlusJSONResponse
+}
+
+func (response GetSignInBrandLogo404ApplicationProblemPlusJSONResponse) VisitGetSignInBrandLogoResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundApplicationProblemPlusJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/problem+json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListTaxCodesRequestObject struct {
 	Params ListTaxCodesParams
 }
@@ -53448,6 +53612,12 @@ type StrictServerInterface interface {
 	// Search Mencari dokumen, Pelanggan, dan Vendor dari Ctrl K
 	// (GET /api/v1/search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
+	// GetSignInBrand Tanda perusahaan untuk halaman Masuk
+	// (GET /api/v1/sign-in-brand)
+	GetSignInBrand(ctx context.Context, request GetSignInBrandRequestObject) (GetSignInBrandResponseObject, error)
+	// GetSignInBrandLogo Logo perusahaan untuk halaman Masuk
+	// (GET /api/v1/sign-in-brand/logo)
+	GetSignInBrandLogo(ctx context.Context, request GetSignInBrandLogoRequestObject) (GetSignInBrandLogoResponseObject, error)
 	// ListTaxCodes Daftar Kode Pajak berhalaman, diurutkan menurut kode
 	// (GET /api/v1/tax-codes)
 	ListTaxCodes(ctx context.Context, request ListTaxCodesRequestObject) (ListTaxCodesResponseObject, error)
@@ -60513,6 +60683,54 @@ func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params S
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchResponseObject); ok {
 		if err := validResponse.VisitSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSignInBrand operation middleware
+func (sh *strictHandler) GetSignInBrand(w http.ResponseWriter, r *http.Request) {
+	var request GetSignInBrandRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSignInBrand(ctx, request.(GetSignInBrandRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSignInBrand")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSignInBrandResponseObject); ok {
+		if err := validResponse.VisitGetSignInBrandResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSignInBrandLogo operation middleware
+func (sh *strictHandler) GetSignInBrandLogo(w http.ResponseWriter, r *http.Request) {
+	var request GetSignInBrandLogoRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetSignInBrandLogo(ctx, request.(GetSignInBrandLogoRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSignInBrandLogo")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSignInBrandLogoResponseObject); ok {
+		if err := validResponse.VisitGetSignInBrandLogoResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

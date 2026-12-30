@@ -352,7 +352,9 @@ function MasterRecordForm<Record extends TrackedRecord, Values extends PageValue
                 label={page.text.activeLabel}
               />
             )}
-            <Divider />
+            {/* What the last isian keeps under it stands above the rule, and a card's own room
+                under it, as between two cards of Pengaturan. */}
+            <Divider style={{ marginBlock: `0 ${String(token.margin)}px` }} />
             <h2 className={own.heading}>{text.billing}</h2>
             <Billing form={form} record={start} />
           </Card>
