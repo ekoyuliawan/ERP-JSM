@@ -7,6 +7,7 @@ import {
   documentNotPrintable,
   regards,
   taxInvoiceText,
+  emptiedOnLines,
 } from './shared.ts';
 
 export const officialReceipt = {
@@ -119,7 +120,6 @@ export const salesInvoices = {
   voidPaidNotesHelp: 'Sebelum faktur bisa dibatalkan, Void juga Nota Kreditnya.',
   copy: 'Salin faktur',
   copiedFrom: (number: string) => `Disalin dari Faktur Penjualan ${number}`,
-  copiedUnsaved: 'Belum tersimpan. Periksa isinya, lalu simpan.',
   copiedDate: (date: string) => `Tanggal faktur menjadi hari ini, ${date}.`,
   copiedDueByTerm: 'Jatuh tempo mengikuti Termin pembayaran Pelanggan.',
   copiedDueUnset: 'Jatuh tempo terisi sesudah Pelanggan dipilih.',
@@ -133,8 +133,7 @@ export const salesInvoices = {
   copiedEmptied: 'Dikosongkan karena sudah nonaktif:',
   copiedUntaxed: (lines: string) => `Baris ${lines} dihitung tanpa PPN sampai Kode Pajak dipilih.`,
   copiedEmptiedRef: (label: string, name: string) => `${label} ${name}`,
-  copiedEmptiedLines: (label: string, name: string, lines: string) =>
-    `${label} ${name} (baris ${lines})`,
+  copiedEmptiedLines: emptiedOnLines,
   sourceNotFound:
     'Faktur Penjualan yang akan disalin tidak ditemukan. Bila masih Draf, mungkin sudah dihapus.',
   sourceLoadFailed:

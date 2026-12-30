@@ -1,7 +1,14 @@
 import { z } from 'zod';
 
-import { requiredDate } from './dates';
-import type { Currency, JournalSide, ManualJournal, ManualJournalInput } from './api/client';
+import { formatDate, requiredDate } from './dates';
+import type {
+  Currency,
+  JournalSide,
+  ManualJournal,
+  ManualJournalFormOptions,
+  ManualJournalInput,
+} from './api/client';
+import { lostRefs } from './documentCopy';
 import {
   type AmountLineValues,
   amountLineInputs,
@@ -13,6 +20,7 @@ import {
   positiveAmount,
 } from './documentForm';
 import { messages } from './messages';
+import { monthYear, moveMonths } from './months';
 import { formatAmount, parseAmount, subtractAmounts, sumAmounts } from './money';
 
 const text = messages.manualJournals;
@@ -86,6 +94,62 @@ export function manualJournalValues(journal: ManualJournal): ManualJournalValues
       cost_center_id: line.cost_center?.id ?? '',
       memo: line.memo ?? '',
     })),
+  };
+}
+
+/**
+ * A new Jurnal Umum of `day` copied from `source`: its Deskripsi and lines, with the month of the
+ * source's date named in them moved to that of `day`. The Referensi eksternal points at another
+ * month's paper and is left empty, as is what the form no longer offers. `changes` and `emptied`
+ * say what was changed and left empty on the way.
+ */
+export function manualJournalCopy(
+  source: ManualJournal,
+  options: ManualJournalFormOptions,
+  day: string,
+): { values: ManualJournalValues; changes: string[]; emptied: string[] } {
+  const move = { from: source.journal_date, to: day };
+  const moveNamed = (words: string) => moveMonths(words, [move]);
+  const lost = lostRefs([text.accountLabel, text.costCenterLabel]);
+  const values = manualJournalValues(source);
+  const description = moveNamed(values.description);
+  const renamed: number[] = [];
+  const lines = source.lines.map((line, index) => {
+    const no = index + 1;
+    const memo = moveNamed(line.memo ?? '');
+    if (memo.moved.length > 0) {
+      renamed.push(no);
+    }
+    return {
+      ...(values.lines[index] ?? emptyLine()),
+      account_id: lost.idIfOffered(options.accounts, text.accountLabel, line.account, no),
+      cost_center_id: lost.idIfOffered(
+        options.cost_centers,
+        text.costCenterLabel,
+        line.cost_center,
+        no,
+      ),
+      memo: memo.text,
+    };
+  });
+  const from = monthYear(move.from);
+  const to = monthYear(move.to);
+  return {
+    values: {
+      journal_date: day,
+      description: description.text,
+      external_reference: '',
+      lines,
+    },
+    changes: [
+      text.copiedDate(formatDate(day)),
+      ...(source.external_reference === undefined
+        ? []
+        : [text.copiedReferenceCleared(source.external_reference)]),
+      ...(description.moved.length === 0 ? [] : [text.copiedDescriptionMonth(from, to)]),
+      ...(renamed.length === 0 ? [] : [text.copiedMemoMonth(renamed.join(', '), from, to)]),
+    ],
+    emptied: lost.emptied(text.copiedEmptiedLines),
   };
 }
 

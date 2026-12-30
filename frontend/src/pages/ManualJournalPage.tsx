@@ -1,4 +1,4 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { getRouteApi, linkOptions } from '@tanstack/react-router';
 import type { TableColumnsType } from 'antd';
 
 import { Amount } from '../components/Amount';
@@ -13,12 +13,14 @@ import {
   SheetLines,
 } from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
-import { SourceDocumentPage } from '../components/SourceDocumentPage';
+import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
+import { useMe } from '../hooks/useAuth';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
 import { compareAmounts, shownAmount, subtractAmounts } from '../lib/money';
+import { can } from '../lib/permissions';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -39,9 +41,27 @@ export function ManualJournalPage() {
         facts: journalFacts,
         incomplete: (journal) => journal.provisional,
         sheet: (journal) => <JournalSheet journal={journal} />,
+        useActions: useJournalActions,
       }}
     />
   );
+}
+
+/** Salin jurnal, whatever its status, to a User who may create them. */
+function useJournalActions(journal: ManualJournal): DocumentActions {
+  const me = useMe();
+  if (me.data === undefined || !can(me.data, 'manual_journal.create')) {
+    return { more: [] };
+  }
+  return {
+    more: [
+      {
+        key: 'copy',
+        label: text.copy,
+        link: linkOptions({ to: '/finance/manual-journals/new', search: { copy_of: journal.id } }),
+      },
+    ],
+  };
 }
 
 /** Whether its totals leave something out: no line yet, or one that is incomplete. */

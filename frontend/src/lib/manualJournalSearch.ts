@@ -1,4 +1,4 @@
-import type { z } from 'zod';
+import { z } from 'zod';
 
 import {
   type DateRange,
@@ -31,3 +31,11 @@ export const manualJournalDateRange: DateRange<ManualJournalSearch> = {
   from: 'date_from',
   to: 'date_to',
 };
+
+/**
+ * What the form of a new Jurnal Umum may be opened with: the journal it copies, as that one's page
+ * links to it. A value that is no id is left out, so the form opens empty instead of failing.
+ */
+export const newManualJournalSearchSchema = z.object({
+  copy_of: z.uuid().optional().catch(undefined),
+});

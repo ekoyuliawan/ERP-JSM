@@ -2,27 +2,24 @@ import { Alert, theme } from 'antd';
 
 import { messages } from '../lib/messages';
 
-const text = messages.salesInvoices;
-
 /**
- * Above a Faktur Penjualan copied from another: where it comes from, what was changed on the way
- * (`changes`), and what was left empty (`emptied`), `untaxed` saying which lines that leaves
- * without PPN.
+ * Above a document copied from another: where it comes from (`title`), what was changed on the
+ * way (`changes`), what was left empty (`emptied`, under `emptiedTitle`), and what that leads to.
  */
-export function InvoiceCopyNotice({
-  from,
+export function CopyNotice({
+  title,
   changes,
+  emptiedTitle,
   emptied,
-  untaxed,
+  consequence,
 }: {
-  /** The number of the invoice copied. */
-  from: string;
+  title: string;
   changes: readonly string[];
+  emptiedTitle: string;
   emptied: readonly string[];
-  untaxed: string | undefined;
+  consequence?: string | undefined;
 }) {
   const { token } = theme.useToken();
-  const title = text.copiedFrom(from);
   return (
     <section aria-label={title}>
       <Alert
@@ -32,13 +29,13 @@ export function InvoiceCopyNotice({
         title={title}
         description={
           <>
-            <div>{text.copiedUnsaved}</div>
+            <div>{messages.documentForm.copiedUnsaved}</div>
             {changes.map((change) => (
               <div key={change}>{change}</div>
             ))}
             {emptied.length > 0 && (
               <>
-                <div>{text.copiedEmptied}</div>
+                <div>{emptiedTitle}</div>
                 <ul>
                   {emptied.map((what) => (
                     <li key={what}>{what}</li>
@@ -46,7 +43,7 @@ export function InvoiceCopyNotice({
                 </ul>
               </>
             )}
-            {untaxed !== undefined && <div>{untaxed}</div>}
+            {consequence !== undefined && <div>{consequence}</div>}
           </>
         }
       />

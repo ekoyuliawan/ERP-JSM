@@ -24,7 +24,11 @@ import {
   cashMovementSearchSchema,
   cashTransferSearchSchema,
 } from './lib/cashMovementSearch';
-import { manualJournalSearchDefaults, manualJournalSearchSchema } from './lib/manualJournalSearch';
+import {
+  manualJournalSearchDefaults,
+  manualJournalSearchSchema,
+  newManualJournalSearchSchema,
+} from './lib/manualJournalSearch';
 import {
   openingReceivableSearchDefaults,
   openingReceivableSearchSchema,
@@ -785,6 +789,7 @@ const manualJournalsRoute = createRoute({
 const newManualJournalRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: '/finance/manual-journals/new',
+  validateSearch: newManualJournalSearchSchema,
   component: NewManualJournalPage,
 });
 

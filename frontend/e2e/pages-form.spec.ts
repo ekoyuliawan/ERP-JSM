@@ -1099,6 +1099,41 @@ test.describe('form Kas & Bank, Jurnal Umum, dan Saldo Awal Piutang', () => {
     });
   }
 
+  for (const width of widths) {
+    test(`salinan Jurnal Umum dengan yang tidak bisa dipakai lagi tetap utuh pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await openAt(
+        page,
+        `/finance/manual-journals/new?copy_of=${worstJournal.id}`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...instead,
+          '/api/v1/manual-journals/form-options': { currency: idr, accounts: [], cost_centers: [] },
+        },
+      );
+      const text = messages.manualJournals;
+      const notice = page.getByRole('region', {
+        name: text.copiedFrom(worstJournal.number ?? worstJournal.draft_code),
+      });
+      await expect(notice).toContainText(text.copiedEmptied);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+      expect((await new AxeBuilder({ page }).withTags(wcag).analyze()).violations).toEqual([]);
+      for (const name of [shared.save, shared.saveAndSubmit]) {
+        await expect(bar(page).getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+      }
+      // The notice does not leave the grid without room to work in.
+      const line = page.getByRole('textbox', {
+        name: shared.inLine(text.amountLabel, 1),
+        exact: true,
+      });
+      await line.focus();
+      await expect(line).toBeInViewport({ ratio: 1 });
+    });
+  }
+
   for (const [kind, path] of gridForms) {
     test(`baris ${kind} setinggi satu baris teks pada 1200px, juga untuk data terburuk`, async ({
       page,

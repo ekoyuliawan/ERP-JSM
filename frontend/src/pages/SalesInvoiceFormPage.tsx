@@ -17,7 +17,7 @@ import { openedFor } from '../components/openedFor';
 import { DocumentTotals, TotalFigure } from '../components/DocumentTotals';
 import { DueDateField } from '../components/DueDateField';
 import { HeaderField, HeaderFields } from '../components/HeaderFields';
-import { InvoiceCopyNotice } from '../components/InvoiceCopyNotice';
+import { CopyNotice } from '../components/CopyNotice';
 import { ItemChoiceFooter, itemChoiceTable, LastPriceOffer } from '../components/LastPrices';
 import { MonthRangeField } from '../components/MonthRangeField';
 import { NotesField } from '../components/NotesField';
@@ -619,11 +619,12 @@ function NewSalesInvoiceCopy({ sourceId }: { sourceId: string }) {
       notice={(invoice, options) => {
         const { changes, emptied, untaxed } = salesInvoiceCopy(invoice, options, day);
         return (
-          <InvoiceCopyNotice
-            from={invoice.number ?? invoice.draft_code}
+          <CopyNotice
+            title={text.copiedFrom(invoice.number ?? invoice.draft_code)}
             changes={changes}
+            emptiedTitle={text.copiedEmptied}
             emptied={emptied}
-            untaxed={untaxed}
+            consequence={untaxed}
           />
         );
       }}
