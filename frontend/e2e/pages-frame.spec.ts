@@ -141,9 +141,11 @@ test.describe('halaman login', () => {
   async function openBeforeBrand(page: Page, name: string, logo?: string) {
     await still(page);
     await answer(page, {});
-    let release = () => undefined as void;
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
+    let release: () => void = () => undefined;
+    const held = new Promise<boolean>((resolve) => {
+      release = () => {
+        resolve(true);
+      };
     });
     const brand = { legal_name: name, ...(logo === undefined ? {} : { logo_version: '1' }) };
     await page.route('**/api/v1/sign-in-brand', async (route) => {
@@ -185,12 +187,17 @@ test.describe('halaman login', () => {
         await expect(picture).toHaveCount(logo === undefined ? 0 : 1);
         if (logo !== undefined) {
           await expect(picture).toBeVisible();
-          const [tile, image] = await picture.evaluate((img) =>
-            [img.parentElement ?? img, img].map((box) => box.getBoundingClientRect().toJSON()),
-          );
-          expect(image.left).toBeGreaterThanOrEqual(tile.left);
-          expect(image.right).toBeLessThanOrEqual(tile.right);
-          expect(image.height).toBeLessThanOrEqual(tile.height);
+          const inside = await picture.evaluate((image) => {
+            const own = image.getBoundingClientRect();
+            const tile = image.parentElement?.getBoundingClientRect();
+            return (
+              tile !== undefined &&
+              own.left >= tile.left &&
+              own.right <= tile.right &&
+              own.height <= tile.height
+            );
+          });
+          expect(inside).toBe(true);
         }
 
         expect(await submit(page).boundingBox()).toEqual(before);
