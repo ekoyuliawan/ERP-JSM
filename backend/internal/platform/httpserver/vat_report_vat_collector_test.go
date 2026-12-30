@@ -138,12 +138,13 @@ func TestRecordingAFakturPajakRefusesATransactionCodeThatDisagreesWithWhoCollect
 		refused  []string
 		says     string
 		taken    string
+		serial   int
 	}{
-		"government":            {invoices, government, []string{"01", "03", "04"}, "harus diawali 02", "02"},
-		"BUMN or other":         {invoices, other, []string{"02", "04"}, "harus diawali 03", "03"},
-		"JSM of a collector":    {invoices, ours, []string{"02", "03"}, "tidak boleh diawali 02 atau 03", "04"},
-		"JSM":                   {invoices, plain, []string{"02", "03"}, "tidak boleh diawali 02 atau 03", "01"},
-		"a collector's deposit": {deposits, deposit.ID, []string{"02", "04"}, "harus diawali 03", "03"},
+		"government":            {invoices, government, []string{"01", "03", "04"}, "harus diawali 02", "02", 201},
+		"BUMN or other":         {invoices, other, []string{"02", "04"}, "harus diawali 03", "03", 202},
+		"JSM of a collector":    {invoices, ours, []string{"02", "03"}, "tidak boleh diawali 02 atau 03", "04", 203},
+		"JSM":                   {invoices, plain, []string{"02", "03"}, "tidak boleh diawali 02 atau 03", "01", 204},
+		"a collector's deposit": {deposits, deposit.ID, []string{"02", "04"}, "harus diawali 03", "03", 205},
 	} {
 		t.Run(name, func(t *testing.T) {
 			for i, code := range c.refused {
@@ -156,8 +157,7 @@ func TestRecordingAFakturPajakRefusesATransactionCodeThatDisagreesWithWhoCollect
 					t.Errorf("code %s: message %q, want it to say %q and to Void", code, message, c.says)
 				}
 			}
-			serial := len(c.id) + len(name)
-			w.mustRecordFaktur(t, c.path, c.id, codedFakturNumber(c.taken, 200+serial), "2026-03-10")
+			w.mustRecordFaktur(t, c.path, c.id, codedFakturNumber(c.taken, c.serial), "2026-03-10")
 		})
 	}
 }

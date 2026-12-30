@@ -142,16 +142,16 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		return nil, err
 	}
 	sections := []struct {
-		title   string
-		note    string
-		section finance.VATSection
+		title       string
+		sectionNote string
+		section     finance.VATSection
 		// optional sections are left out while they have no row, so a report without collected PPN
 		// reads as it did before the section existed.
 		optional bool
 	}{
 		{title: "PPN Keluaran", section: report.Output},
 		{title: "Nota Kredit", section: report.CreditNotes},
-		{title: "PPN dipungut Pelanggan", note: vatCollectedNote, section: report.OutputCollected, optional: true},
+		{title: "PPN dipungut Pelanggan", sectionNote: vatCollectedNote, section: report.OutputCollected, optional: true},
 		{title: "PPN Masukan", section: report.Input},
 		{title: "PPN uang muka belum diterima (tidak dijumlahkan)", section: report.OutputNotReceived},
 		{title: "PPN Masukan tanpa Faktur Pajak (tidak dijumlahkan)", section: report.InputWithoutTaxInvoice},
@@ -161,7 +161,7 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 		if part.optional && len(part.section.Rows) == 0 {
 			continue
 		}
-		if err := sheet.vatSection(part.title, part.note, part.section); err != nil {
+		if err := sheet.vatSection(part.title, part.sectionNote, part.section); err != nil {
 			return nil, err
 		}
 	}
@@ -226,12 +226,12 @@ func (s *Server) ExportVATReport(ctx context.Context, request gen.ExportVATRepor
 }
 
 // vatSection writes the section's title, the note under it if any, its rows and its totals.
-func (s *reportSheet) vatSection(title, note string, section finance.VATSection) error {
+func (s *reportSheet) vatSection(title, sectionNote string, section finance.VATSection) error {
 	if err := s.write([]any{title}, excelize.RowOpts{StyleID: s.bold}); err != nil {
 		return err
 	}
-	if note != "" {
-		if err := s.write([]any{note}); err != nil {
+	if sectionNote != "" {
+		if err := s.write([]any{sectionNote}); err != nil {
 			return err
 		}
 	}
