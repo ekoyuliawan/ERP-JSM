@@ -76,8 +76,19 @@ const shape = {
   controlHeight: 36,
   // Not an AntD token: the two buttons of a question, such as that of a Void.
   questionButtonHeight: 32,
+  // Not an AntD token: the widest a question opens, as a dialog of isian does.
+  questionWidth: 480,
   // Not an AntD token: the form a User signs in with.
   signInWidth: 380,
+  // Not AntD tokens: on the sheet before a Session, the tile of the company's logo, and the room
+  // kept for its mark, so the form stays put when the answer arrives: the tile, a name of three
+  // lines, and the application's. Both smaller where the mark stands over the form.
+  signInLogoHeight: 96,
+  signInLogoHeightNarrow: 64,
+  signInBrandHeight: 224,
+  signInBrandHeightNarrow: 192,
+  // Not an AntD token: the room of the sheet with its complaints, so it grows downwards in it.
+  signInSheetHeight: 400,
   // Not AntD tokens: the frame of every page. The rail of modules, the panel one opens, the bar
   // above the page, and the margin at a page's sides.
   railWidth: 96,
@@ -222,6 +233,9 @@ const field = { activeBorderColor: purple, hoverBorderColor: ink };
 
 /** A menu that fits on neither side of its button moves along it, and is seen whole. */
 export const menuOverflow = { adjustX: 1, adjustY: 1, shiftY: true } as const;
+
+/** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
+export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;

@@ -26,7 +26,7 @@
 /* No wider than a dialog of isian, so a long name turns to a new line in it. */
 .question:global(.ant-popconfirm) :global(.ant-popover-container) {
   box-sizing: border-box;
-  max-width: 480px;
+  max-width: var(--ant-question-width);
   overflow-wrap: anywhere;
   padding: var(--ant-padding);
 }

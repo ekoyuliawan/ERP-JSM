@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"hash/crc32"
 	"image"
 	"image/jpeg"
 	"image/png"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -223,6 +225,56 @@ func TestChangingTheCompanyLogoNeedsTheUpdatePermission(t *testing.T) {
 		if res := sendBytes(t, method, url, nil, "application/octet-stream"); res.status != http.StatusUnauthorized {
 			t.Errorf("%s without a Session: status %d, want 401", method, res.status)
 		}
+	}
+}
+
+// Before anyone signs in the server tells the company's name and logo, and nothing else of it.
+func TestSignInBrandNeedsNoSessionAndTellsOnlyTheNameAndTheLogo(t *testing.T) {
+	in := newInstance(t)
+	update := validUpdate(1)
+	update.SignatoryName, update.Phone, update.Email = "Budi Santoso", "021-555 0101", "keuangan@jsm.co.id"
+	update.PaymentInstructions = "Transfer ke BCA 123-456-7890"
+	if res := call(t, http.MethodPut, in.srv.URL+"/api/v1/company-settings", update, in.admin); res.status != http.StatusOK {
+		t.Fatalf("save: status %d body %s", res.status, res.body)
+	}
+	brandURL, pictureURL := in.srv.URL+"/api/v1/sign-in-brand", in.srv.URL+"/api/v1/sign-in-brand/logo"
+	brand := func() map[string]string {
+		t.Helper()
+		res := call(t, http.MethodGet, brandURL, nil)
+		if res.status != http.StatusOK {
+			t.Fatalf("GET brand: status %d body %s, want 200", res.status, res.body)
+		}
+		var told map[string]string
+		if err := json.Unmarshal(res.body, &told); err != nil {
+			t.Fatalf("GET brand: %v in %s", err, res.body)
+		}
+		return told
+	}
+
+	if got, want := brand(), map[string]string{"legal_name": update.LegalName}; !maps.Equal(got, want) {
+		t.Fatalf("brand without a logo = %v, want %v", got, want)
+	}
+	if res := call(t, http.MethodGet, pictureURL, nil); res.status != http.StatusNotFound || res.problemCode(t) != "NOT_FOUND" {
+		t.Fatalf("logo before any upload: status %d body %s, want 404 NOT_FOUND", res.status, res.body)
+	}
+	uploaded := testPNG(t, 40, 20)
+	if res := putLogo(t, in, uploaded); res.status != http.StatusNoContent {
+		t.Fatalf("upload: status %d body %s", res.status, res.body)
+	}
+
+	want := map[string]string{"legal_name": update.LegalName, "logo_version": logoVersion(t, in)}
+	if got := brand(); !maps.Equal(got, want) {
+		t.Errorf("brand = %v, want %v", got, want)
+	}
+	res := call(t, http.MethodGet, pictureURL, nil)
+	if res.status != http.StatusOK || !bytes.Equal(res.body, uploaded) {
+		t.Fatalf("GET logo: status %d, %d bytes, want 200 and the %d uploaded", res.status, len(res.body), len(uploaded))
+	}
+	if got := res.header.Get("Content-Type"); got != "image/png" {
+		t.Errorf("Content-Type = %q, want image/png", got)
+	}
+	if got := res.header.Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Errorf("X-Content-Type-Options = %q, want nosniff", got)
 	}
 }
 

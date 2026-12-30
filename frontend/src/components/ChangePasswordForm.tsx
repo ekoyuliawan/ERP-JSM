@@ -1,4 +1,4 @@
-import { Button, ConfigProvider, Form, Input } from 'antd';
+import { Button, ConfigProvider, Flex, Form, Input, theme } from 'antd';
 import idID from 'antd/locale/id_ID';
 import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
@@ -53,10 +53,18 @@ interface ChangePasswordFormProps {
   onChanged: () => void;
   /** What stands beside the submit button, such as Batal. */
   secondaryAction: ReactNode;
+  /** On the sheet before the application: both as wide as the isian, the next step on top. */
+  stacked?: boolean;
 }
 
 /** The User's current password, the new one twice, and what a password has to be. */
-export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangePasswordFormProps) {
+export function ChangePasswordForm({
+  form,
+  onChanged,
+  secondaryAction,
+  stacked = false,
+}: ChangePasswordFormProps) {
+  const { token } = theme.useToken();
   const change = useChangePassword();
   const { control, handleSubmit, setError, setFocus, getFieldState, trigger, formState } = form;
   const save = async (values: ChangePasswordValues) => {
@@ -70,6 +78,12 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
   const onSubmit = handleSubmit(save, (errors) => {
     focusFirstError(errors, changePasswordFields, setFocus);
   });
+
+  const submit = (
+    <Button type="primary" htmlType="submit" loading={change.isPending || formState.isSubmitting}>
+      {text.submit}
+    </Button>
+  );
 
   return (
     <>
@@ -125,16 +139,17 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
             </FormField>
           );
         })}
-        <DialogButtons>
-          {secondaryAction}
-          <Button
-            type="primary"
-            htmlType="submit"
-            loading={change.isPending || formState.isSubmitting}
-          >
-            {text.submit}
-          </Button>
-        </DialogButtons>
+        {stacked ? (
+          <Flex vertical gap={token.marginSM}>
+            {submit}
+            {secondaryAction}
+          </Flex>
+        ) : (
+          <DialogButtons>
+            {secondaryAction}
+            {submit}
+          </DialogButtons>
+        )}
       </Form>
     </>
   );

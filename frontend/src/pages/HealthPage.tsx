@@ -1,21 +1,32 @@
-import { Alert, Descriptions, Flex, Tag } from 'antd';
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
+import { Alert, Card, Descriptions, Flex } from 'antd';
 
+import { FormColumn } from '../components/FormColumn';
 import { LoadedData } from '../components/LoadedContent';
 import { Page } from '../components/Page';
+import { StatusLabel } from '../components/StatusLabel';
 import { useHealth } from '../hooks/useHealth';
 import type { Health } from '../lib/api/client';
 import { messages } from '../lib/messages';
 
-interface StatusTagProps {
+interface HealthStatusProps {
   status: Health['status'];
   testId: string;
 }
 
-function StatusTag({ status, testId }: StatusTagProps) {
+function HealthStatus({ status, testId }: HealthStatusProps) {
+  const healthy = status === 'ok';
   return (
-    <Tag color={status === 'ok' ? 'success' : 'error'} data-testid={testId}>
-      {messages.health.statusLabel[status]}
-    </Tag>
+    <span data-testid={testId}>
+      <StatusLabel
+        Icon={healthy ? CheckCircleIcon : WarningCircleIcon}
+        tone={healthy ? 'posted' : 'error'}
+        solid
+      >
+        {messages.health.statusLabel[status]}
+      </StatusLabel>
+    </span>
   );
 }
 
@@ -28,12 +39,13 @@ function Status({ status, database }: Health) {
         showIcon
         title={healthy ? messages.health.healthy : messages.health.unhealthy}
       />
-      <Descriptions column={1}>
+      {/* Bordered, so the names and what they say stand in two columns. */}
+      <Descriptions bordered column={1} size="small">
         <Descriptions.Item label={messages.health.applicationLabel}>
-          <StatusTag status={status} testId="health-application" />
+          <HealthStatus status={status} testId="health-application" />
         </Descriptions.Item>
         <Descriptions.Item label={messages.health.databaseLabel}>
-          <StatusTag status={database} testId="health-database" />
+          <HealthStatus status={database} testId="health-database" />
         </Descriptions.Item>
       </Descriptions>
     </Flex>
@@ -43,10 +55,14 @@ function Status({ status, database }: Health) {
 export function HealthPage() {
   const health = useHealth();
   return (
-    <Page title={messages.health.title}>
-      <LoadedData message={messages.health.unreachable} query={health}>
-        {(data) => <Status {...data} />}
-      </LoadedData>
+    <Page title={messages.health.title} paper={false}>
+      <FormColumn>
+        <Card>
+          <LoadedData message={messages.health.unreachable} query={health}>
+            {(data) => <Status {...data} />}
+          </LoadedData>
+        </Card>
+      </FormColumn>
     </Page>
   );
 }

@@ -1,8 +1,9 @@
-import { Card, Flex } from 'antd';
+import { Card, ConfigProvider, theme } from 'antd';
 import type { ReactNode } from 'react';
 
-import { messages } from '../lib/messages';
 import { tabTitle } from '../lib/navigation';
+import { signInTheme } from '../theme';
+import { SignInBrand } from './SignInBrand';
 import styles from './SignInFrame.module.css';
 
 interface SignInFrameProps {
@@ -10,20 +11,31 @@ interface SignInFrameProps {
   children: ReactNode;
 }
 
-/** The screen before there is a Session: a sheet of paper on the canvas. */
+/**
+ * The screen before there is a Session: the company's mark on purple, and a sheet of paper beside
+ * it, or under it where the window is narrow.
+ */
 export function SignInFrame({ title, children }: SignInFrameProps) {
+  const { token } = theme.useToken();
   return (
     <>
       <title>{tabTitle(title)}</title>
-      <Flex vertical justify="center" align="center" rootClassName={styles.frame ?? ''}>
-        <main className={styles.column}>
-          <p className={styles.brand}>{messages.appName}</p>
-          <Card>
-            <h1 className={styles.title}>{title}</h1>
-            {children}
-          </Card>
-        </main>
-      </Flex>
+      <main className={styles.frame}>
+        <div className={styles.mark}>
+          <SignInBrand />
+        </div>
+        <div className={styles.side}>
+          <div className={styles.room}>
+            <Card
+              rootClassName={styles.sheet ?? ''}
+              styles={{ body: { padding: token.paddingXL } }}
+            >
+              <h1 className={styles.title}>{title}</h1>
+              <ConfigProvider theme={signInTheme}>{children}</ConfigProvider>
+            </Card>
+          </div>
+        </div>
+      </main>
     </>
   );
 }

@@ -333,7 +333,9 @@ for (const window of windows) {
       await arrive(page, item);
       const { primary } = await item.opens(page);
       const body = page.locator('.ant-modal-body');
-      await body.evaluate((element) => element.scrollTo(0, 0));
+      await body.evaluate((element) => {
+        element.scrollTo(0, 0);
+      });
 
       await (primary ?? body).focus();
 

@@ -8,3 +8,8 @@ export const LOGO_HEIGHT = 64;
 export function companyLogoUrl(version: string): string {
   return `/api/v1/company-settings/logo?v=${encodeURIComponent(version)}`;
 }
+
+/** The same picture before there is a Session, at an address of its own. */
+export function signInLogoUrl(version: string): string {
+  return `/api/v1/sign-in-brand/logo?v=${encodeURIComponent(version)}`;
+}

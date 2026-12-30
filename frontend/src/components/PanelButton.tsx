@@ -4,7 +4,10 @@ import { type FocusEvent, type ReactNode, useRef, useState } from 'react';
 import { useFocusOnOpen } from '../hooks/useFocusOnOpen';
 import styles from './PanelButton.module.css';
 
-interface PanelButtonProps extends Pick<ButtonProps, 'icon' | 'type' | 'children' | 'id'> {
+interface PanelButtonProps extends Pick<
+  ButtonProps,
+  'icon' | 'type' | 'children' | 'id' | 'className'
+> {
   /** Names the panel, and the button when it shows no words or needs more of them. */
   label: string;
   buttonLabel?: string;

@@ -377,14 +377,23 @@ test.describe('daftar dokumen', () => {
     });
   }
 
-  test('antrean dan saringan Faktur Penjualan tetap satu baris pada 1200px', async ({ page }) => {
-    await openList(page, 1200);
-    const [first, filters] = [
-      await box(page.getByRole('radiogroup')),
-      await box(page.getByRole('button', { name: text.filter, exact: true })),
-    ];
-    expect(filters.y).toBeLessThan(first.y + first.height);
-  });
+  // A range that is on makes its button wider, the more so where it crosses a year (#639).
+  for (const [dates, path] of [
+    ['tanpa rentang', '/sales/invoices'],
+    ['dengan sebulan', '/sales/invoices?invoice_date_from=2026-04-01&invoice_date_to=2026-04-30'],
+    ['lintas tahun', '/sales/invoices?invoice_date_from=2025-12-31&invoice_date_to=2026-09-30'],
+  ] as const) {
+    test(`antrean dan saringan Faktur Penjualan satu baris pada 1200px ${dates}`, async ({
+      page,
+    }) => {
+      await openList(page, 1200, path);
+      const [first, filters] = [
+        await box(page.getByRole('radiogroup')),
+        await box(page.getByRole('button', { name: text.view, exact: true })),
+      ];
+      expect(filters.y).toBeLessThan(first.y + first.height);
+    });
+  }
 
   // The wider rail took this column from the list at 1366px (#635).
   for (const path of ['/purchasing/bills', '/purchasing/deposits']) {
