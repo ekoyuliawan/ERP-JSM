@@ -59,7 +59,7 @@ const tokenValues = rule(
 );
 
 const namedButton = rule(
-  'Tombol tanpa teks butuh aria-label dari messages.ts (coding-standards.md §3).',
+  'Tombol tanpa teks butuh aria-label dari src/lib/messages/ (coding-standards.md §3).',
   (report) => ({
     'JSXElement[openingElement.name.name=/^(Button|ButtonLink)$/]'({ openingElement, children }) {
       const readable = children.some(
@@ -76,7 +76,7 @@ const shownAttribute =
   /^(title|label|placeholder|description|extra|help|alt|okText|cancelText|subTitle|aria-label)$/;
 
 const screenText = rule(
-  'Teks di layar diambil dari src/lib/messages.ts, dengan Label UI dari GLOSSARY.md (coding-standards.md §3).',
+  'Teks di layar diambil dari src/lib/messages/, dengan Label UI dari GLOSSARY.md (coding-standards.md §3).',
   (report) => ({
     JSXText(node) {
       if (letter.test(node.value)) {

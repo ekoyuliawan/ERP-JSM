@@ -1,0 +1,47 @@
+import { count } from './shared.ts';
+
+export const fiscalPeriods = {
+  title: 'Tahun Fiskal & Periode Fiskal',
+  loadFailed: 'Tahun Fiskal gagal dimuat. Coba lagi beberapa saat lagi.',
+  empty: 'Belum ada Tahun Fiskal. Buat Tahun Fiskal pertama untuk membuka Periode Fiskal.',
+  create: 'Buat Tahun Fiskal',
+  createTitle: 'Buat Tahun Fiskal',
+  startYearLabel: 'Tahun mulai',
+  startYearHelp:
+    'Tahun kalender bulan pertama Tahun Fiskal. Tahun berikutnya harus menyambung tahun terakhir.',
+  startYearInvalid: 'Tahun mulai harus antara 1900 dan 9998',
+  submit: 'Buat',
+  cancel: 'Batal',
+  created: (name: string) => `${name} dibuat beserta 12 Periode Fiskal.`,
+  createFailed: 'Tahun Fiskal gagal dibuat. Coba lagi beberapa saat lagi.',
+  periodLabel: 'Periode Fiskal',
+  datesLabel: 'Tanggal',
+  statusLabel: 'Status',
+  historyLabel: 'Riwayat',
+  actionsLabel: 'Aksi',
+  open: 'Terbuka',
+  closed: 'Ditutup',
+  close: 'Tutup',
+  reopen: 'Buka kembali',
+  closeConfirm: (period: string) => `Tutup Periode Fiskal ${period}?`,
+  closeConfirmHelp: 'Periode Fiskal yang ditutup menolak semua posting dan void.',
+  reopenConfirm: (period: string) => `Buka kembali Periode Fiskal ${period}?`,
+  confirmClose: 'Tutup periode',
+  confirmReopen: 'Buka kembali periode',
+  closedDone: (period: string) => `Periode Fiskal ${period} ditutup.`,
+  reopenedDone: (period: string) => `Periode Fiskal ${period} dibuka kembali.`,
+  closedBy: (at: string, name: string) => `Ditutup ${at} oleh ${name}`,
+  reopenedBy: (at: string, name: string) => `Dibuka kembali ${at} oleh ${name}`,
+  closeOutOfOrder:
+    'Hanya Periode Fiskal Terbuka yang paling awal yang dapat ditutup. Daftar sudah dimuat ulang.',
+  reopenOutOfOrder:
+    'Hanya Periode Fiskal yang terakhir ditutup yang dapat dibuka kembali. Daftar sudah dimuat ulang.',
+  closePending: (period: string, pending: string) =>
+    `Periode Fiskal ${period} belum dapat ditutup: masih ada ${pending} berstatus Diajukan bertanggal di dalamnya. Posting atau kembalikan ke Draf dulu, lalu tutup lagi.`,
+  closeRetainedEarningsUnmapped:
+    'Periode terakhir Tahun Fiskal belum dapat ditutup karena Akun Laba Ditahan belum dipetakan: Jurnal Penutup memindahkan laba tahun ini ke Akun itu.',
+  closingEntries: (numbers: string[]) => `Jurnal Penutup: ${numbers.join(', ')}`,
+  conflict: 'Periode Fiskal sudah diubah orang lain. Daftar sudah dimuat ulang; coba lagi.',
+  changeFailed: 'Status Periode Fiskal gagal diubah. Coba lagi beberapa saat lagi.',
+  total: (total: number) => `${count(total)} Tahun Fiskal`,
+} as const;

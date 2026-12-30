@@ -16,7 +16,7 @@ The touch points of a ticket that adds an Account Mapping code (`SALES_DISCOUNT`
 ## Contract and frontend
 
 - `api/openapi.yaml`: the `AccountMappingCode` enum, its description and `x-enum-varnames`; then `go generate ./...` and `npm run gen:api`.
-- `accountMappings.codes.<CODE>` in `frontend/src/lib/messages.ts` (label and hint, the typed `Record` fails to compile without it), and a case in `frontend/src/pages/AccountMappingsPage.test.tsx`.
+- `accountMappings.codes.<CODE>` in `frontend/src/lib/messages/accountMappings.ts` (label and hint, the typed `Record` fails to compile without it), and a case in `frontend/src/pages/AccountMappingsPage.test.tsx`.
 
 ## Docs
 

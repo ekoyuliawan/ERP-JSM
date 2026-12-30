@@ -1,0 +1,56 @@
+import { count, joinWithDan, vendorBillText } from './shared.ts';
+
+export const apBills = {
+  ...vendorBillText,
+  title: 'Tagihan Vendor',
+  /** One of its documents, after a count, such as "4 tagihan dipilih". */
+  noun: 'tagihan',
+  empty: 'Belum ada Tagihan Vendor.',
+  emptyFiltered: 'Tidak ada Tagihan Vendor yang cocok dengan filter.',
+  total: (total: number) => `${count(total)} Tagihan Vendor`,
+  posted: (posted: number) => `${count(posted)} tagihan diposting`,
+  create: 'Buat Tagihan Vendor',
+  newTitle: 'Tagihan Vendor baru',
+  editTitle: (code: string) => `Ubah Tagihan Vendor ${code}`,
+  amountLabel: 'Jumlah',
+  saveFailed: 'Tagihan Vendor gagal disimpan. Coba lagi beberapa saat lagi.',
+  notDraft: 'Hanya Tagihan Vendor berstatus Draf yang dapat diubah.',
+  optionsFailed:
+    'Pilihan Vendor, Akun, Kode Pajak, dan Pusat Biaya gagal dimuat. Coba lagi beberapa saat lagi.',
+  noPayments: 'Belum ada Pembayaran Vendor yang diposting untuk tagihan ini.',
+  voidPaidTitle: 'Tagihan ini belum bisa dibatalkan',
+  taxInvoiceConflict: 'Tagihan Vendor berubah. Muat ulang halaman ini.',
+  taxLane: (line: number) => `Pajak baris ${String(line)}`,
+  noLineTax: 'Tidak ada pajak pada baris ini.',
+  lineTaxNeedsAmount: 'Isi Kuantitas dan Harga satuan untuk menghitung pajaknya.',
+  ppnDiffersOnLine: (line: number) => `PPN baris ${String(line)} berbeda dari hitungan`,
+  ppnDiffersOnLines: (lines: number) => `PPN ${String(lines)} baris berbeda dari hitungan`,
+  pph23DiffersOnLine: (line: number) => `PPh 23 baris ${String(line)} berbeda dari hitungan`,
+  pph23DiffersOnLines: (lines: number) => `PPh 23 ${String(lines)} baris berbeda dari hitungan`,
+  totalDeductionsLabel: 'Pengurang',
+  incompleteDeductions: (rows: readonly number[]) =>
+    rows.length > 3
+      ? `${String(rows.length)} baris pengurang belum lengkap`
+      : `Baris pengurang ${joinWithDan(rows.map(String))} belum lengkap`,
+  openDeposits: (available: string) => `Potong uang muka, tersedia ${available}`,
+  depositsUndeductedShort: 'Uang muka Vendor belum dipotong',
+  depositsTitle: 'Potong uang muka',
+  deductColumnLabel: 'Potong',
+  deductDeposit: (number: string) => `Potong ${number}`,
+  depositNumberLabel: 'Uang Muka Vendor',
+  depositDateLabel: 'Tanggal pembukuan',
+  depositRemainingLabel: 'Sisa uang muka',
+  depositAmountLabel: 'Nilai dipotong',
+  depositAmountOf: (number: string) => `Nilai dipotong ${number}`,
+  depositPpnLabel: 'PPN uang muka',
+  depositPph23Label: 'PPh 23 uang muka',
+  totalDepositLabel: 'Uang muka dipotong',
+  totalDepositPpnLabel: 'PPN uang muka dipotong',
+  depositsUndeducted:
+    'Vendor ini masih punya uang muka yang belum dipotong. Bila tagihan ini memakainya, potong sebelum Ajukan.',
+  depositUnpaid: 'Belum lunas',
+  depositBookedAfter: (date: string) => `Dibukukan ${date}, sesudah tanggal pembukuan tagihan`,
+  depositPaidAfter: (date: string) => `Baru lunas ${date}, sesudah tanggal pembukuan tagihan`,
+  depositGone: 'Tidak bisa dipotong lagi. Lepaskan centangnya.',
+  depositsFailed: 'Uang muka Vendor gagal dimuat. Coba lagi beberapa saat lagi.',
+} as const;

@@ -2,7 +2,7 @@
 // logo, and the narrowest window (docs/agents/ui-ticket.md, Worst-case data).
 import { type Page, expect, test } from '@playwright/test';
 
-import { messages } from '../src/lib/messages.ts';
+import { messages } from '../src/lib/messages/index.ts';
 import { openAt } from './browser.ts';
 import { me } from './fixtures.ts';
 import * as ownPages from './fixtures/ownPages.ts';

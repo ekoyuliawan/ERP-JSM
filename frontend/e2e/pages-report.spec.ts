@@ -4,7 +4,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { messages } from '../src/lib/messages.ts';
+import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
 import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
 import { type Schemas, customer, huge, unbroken } from './fixtures.ts';

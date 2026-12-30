@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { messages } from '../src/lib/messages.ts';
+import { messages } from '../src/lib/messages/index.ts';
 import { openAt, worstOf } from './browser.ts';
 import { responses } from './fixtures/responses.ts';
 import { visits } from './visits.ts';

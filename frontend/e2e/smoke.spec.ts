@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
-import { messages } from '../src/lib/messages.ts';
+import { messages } from '../src/lib/messages/index.ts';
 import { monthNames } from '../src/lib/months.ts';
 
 const adminEmail = process.env.E2E_ADMIN_EMAIL ?? 'admin@e2e.test';
