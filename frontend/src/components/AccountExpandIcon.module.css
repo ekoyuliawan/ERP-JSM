@@ -10,3 +10,9 @@
 .tree :global(.ant-table-row-indent) {
   height: 0;
 }
+
+/* Beside the middle of the Kode, not a line under it. */
+.tree :global(.ant-table-row-expand-icon) {
+  position: relative;
+  inset-block-start: calc(-1 * var(--ant-line-width));
+}

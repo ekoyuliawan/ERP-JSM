@@ -217,6 +217,12 @@ const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
 
+/**
+ * How far each level of a tree of Akun stands in: its button and the room after it, so a child's
+ * button starts under its parent's Kode.
+ */
+export const treeIndent = 27;
+
 /** How wide a dialog of isian opens. */
 export const dialogWidth = 480;
 

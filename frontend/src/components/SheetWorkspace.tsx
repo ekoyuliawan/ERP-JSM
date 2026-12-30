@@ -7,6 +7,9 @@ export function WorkStrip({ children }: { children: ReactNode }) {
   return <div className={styles.strip}>{children}</div>;
 }
 
+/** An isian of the strip under its label. */
+export const stripFieldClass = styles.field ?? '';
+
 /** Figures that belong together, named by one small heading. */
 export function FigureGroup({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();

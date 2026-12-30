@@ -76,6 +76,7 @@ import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
+import { treeIndent } from '../theme';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
@@ -338,6 +339,7 @@ function ChartOfAccountsContent() {
             {...pageTableLook}
             className={`${pageTableLook.className} ${accountTreeClass}`}
             components={{ ExpandIcon: AccountExpandIcon }}
+            indentSize={treeIndent}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
               expandedRowKeys: parents.filter((key) => !folded.has(key)),

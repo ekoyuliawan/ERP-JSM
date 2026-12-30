@@ -359,6 +359,24 @@ describe('Bukti Potong', () => {
     expect(served.lists.length).toBeGreaterThanOrEqual(asked);
   });
 
+  it('menyaring tanggal uang diterima dengan satu isian rentang, seperti halaman lain', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 3, 16, 14, 30));
+    const { user, served } = await openAs();
+
+    await user.click(
+      within(screen.getByRole('group', { name: text.dateRangeLabel })).getByRole('button', {
+        name: messages.documentForm.thisMonth,
+      }),
+    );
+
+    await waitFor(() => {
+      const query = served.lists.at(-1);
+      expect(query?.get('date_from')).toBe('2026-04-01');
+      expect(query?.get('date_to')).toBe('2026-04-30');
+    });
+  });
+
   it('mengumumkan jumlah hasil sesudah disaring, juga bila nol, dan diam saat rentang terbalik', async () => {
     const { user } = await openAs();
     const region = resultAnnouncement();

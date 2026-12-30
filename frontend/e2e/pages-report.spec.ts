@@ -6,7 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
+import { brokenFigures, clippedText, openAt, pageOverflow, busy, widths, wcag } from './browser.ts';
 import { type Schemas, customer, huge, unbroken } from './fixtures.ts';
 import { aging, certificates, unreceived } from './fixtures/records.ts';
 import {
@@ -19,6 +19,8 @@ import {
   responses,
 } from './fixtures/responses.ts';
 import * as reportData from './fixtures/reports.ts';
+import { fiscalYears } from './fixtures/ownPages.ts';
+import { measureRoom } from './spacing/measure.ts';
 import { visits } from './visits.ts';
 
 // The eight reports: title, Excel and Cetak in the frame, then their filters and table on a sheet.
@@ -476,6 +478,235 @@ test.describe('laporan', () => {
       '/api/v1/reports/trial-balance': reportData.shownTrialBalance,
     });
     await expect(page).toHaveScreenshot('laporan.png', { animations: 'disabled' });
+  });
+});
+
+// Room (point 8 of "What every 4B screen keeps") that pages-spacing.spec.ts does not measure: it
+// looks at one window, with ordinary figures, and at no edge.
+test.describe('jarak laporan dan alat Keuangan', () => {
+  const { answers, generalLedger, reports, trialBalance } = reportData;
+
+  const pathOf = (name: (typeof reports)[number]['name']) => {
+    const found = reports.find((each) => each.name === name);
+    if (found === undefined) {
+      throw new Error(`tidak ada laporan ${name}`);
+    }
+    return found.path;
+  };
+  const openSized = async (
+    page: Page,
+    path: string,
+    width: number,
+    instead: Record<string, unknown>,
+    height = 800,
+  ) => {
+    await page.setViewportSize({ width, height });
+    await openAt(page, path, page.locator('main table, main form').first(), instead);
+    await page.waitForLoadState('networkidle');
+    await expect(page.locator(busy)).toHaveCount(0);
+  };
+  const visited = (route: string) => {
+    const found = visits.find((each) => each.route === route && each.state === undefined);
+    if (found === undefined) {
+      throw new Error(`tidak ada kunjungan ${route}`);
+    }
+    return found;
+  };
+  const columnsTooClose = async (page: Page) =>
+    (await page.evaluate(measureRoom)).filter(({ kind }) => kind === 'kolom');
+  const scrolledToEnd = (page: Page) =>
+    page.locator(workScrollerSelector).evaluate((box) => {
+      box.scrollTo(box.scrollWidth, 0);
+    });
+
+  for (const width of [1366, 1280, 1200]) {
+    for (const name of ['Laba Rugi', 'Neraca', 'Arus Kas', 'Neraca Saldo'] as const) {
+      test(`kolom ${name} berjarak 16px pada ${String(width)}px`, async ({ page }) => {
+        await openSized(page, pathOf(name), width, answers);
+
+        expect(await columnsTooClose(page)).toEqual([]);
+      });
+    }
+
+    for (const name of ['Umur Piutang', 'Umur Utang'] as const) {
+      test(`${name} dengan nominal 13 digit: tidak patah, dan "> 90 hari" 16px dari garis Jumlah pada ${String(width)}px`, async ({
+        page,
+      }) => {
+        await openSized(page, pathOf(name), width, answers);
+
+        expect(await brokenFigures(page)).toEqual([]);
+        // Read at its end: before that the pinned Jumlah stands over the columns yet to come.
+        await scrolledToEnd(page);
+        expect(await columnsTooClose(page)).toEqual([]);
+        // From the words of each cell before the pinned column to the line at its start.
+        const rooms = await page
+          .locator('main td:has(+ td[class*="pinnedEnd"])')
+          .evaluateAll((cells) =>
+            cells.flatMap((cell) => {
+              const words = document.createRange();
+              words.selectNodeContents(cell);
+              const drawn = words.getBoundingClientRect();
+              const line = cell.nextElementSibling?.getBoundingClientRect().left ?? 0;
+              return drawn.width === 0 ? [] : [line - drawn.right];
+            }),
+          );
+        expect(rooms.length).toBeGreaterThan(0);
+        expect(Math.min(...rooms)).toBeGreaterThanOrEqual(15.5);
+      });
+    }
+  }
+
+  const bottom = async (part: Locator) => {
+    const box = await part.boundingBox();
+    return box === null ? 0 : box.y + box.height;
+  };
+  const few = {
+    '/api/v1/reports/general-ledger': {
+      ...generalLedger,
+      total: 3,
+      items: generalLedger.items.slice(2, 5),
+    },
+  };
+
+  test('Saldo akhir Buku Besar yang pendek berdiri di ujung, barisnya tidak diregangkan', async ({
+    page,
+  }) => {
+    await openSized(page, pathOf('Buku Besar'), 1366, { ...answers, ...few }, 650);
+
+    const closing = page.locator('main tfoot tr');
+    const end = await bottom(page.locator(workScrollerSelector));
+    expect(Math.abs((await bottom(closing)) - end)).toBeLessThanOrEqual(1);
+    for (const number of ['JV/2026/04/1002', 'JV/2026/04/1004']) {
+      const row = await page.getByRole('row').filter({ hasText: number }).boundingBox();
+      expect(row?.height).toBe(30);
+    }
+    // The page numbers under it are a foot as that of a list.
+    await expect(page.locator('main .ant-pagination')).toHaveCSS(
+      'background-color',
+      await closing
+        .locator('td')
+        .first()
+        .evaluate((cell) => getComputedStyle(cell).backgroundColor),
+    );
+  });
+
+  for (const width of [1366, 1200]) {
+    test(`nama Pusat Biaya yang biasa terbaca utuh di Buku Besar pada ${String(width)}px`, async ({
+      page,
+    }) => {
+      await openSized(page, pathOf('Buku Besar'), width, { ...answers, ...few });
+
+      expect((await clippedText(page)).filter((words) => words.startsWith('OPS-JKT'))).toEqual([]);
+    });
+  }
+
+  test('Neraca Saldo yang pendek tidak meregangkan barisnya', async ({ page }) => {
+    await openSized(
+      page,
+      pathOf('Neraca Saldo'),
+      1366,
+      {
+        ...answers,
+        '/api/v1/reports/trial-balance': { ...trialBalance, rows: trialBalance.rows.slice(0, 2) },
+      },
+      650,
+    );
+
+    for (const row of await page.locator('main tbody tr.ant-table-row').all()) {
+      expect((await row.boundingBox())?.height).toBe(30);
+    }
+    const last = await bottom(page.locator('main tbody tr.ant-table-row').last());
+    const total = await page.locator('main tfoot tr').first().boundingBox();
+    expect(Math.abs((total?.y ?? 0) - last)).toBeLessThanOrEqual(1);
+  });
+
+  test('isian Rekonsiliasi Bank berlabel 13, setinggi 32, dan bilahnya seperti kaki daftar', async ({
+    page,
+  }) => {
+    const visit = visited('/cash-bank/reconciliations/$bankReconciliationId');
+    await openSized(page, visit.path, 1366, visit.instead ?? {});
+
+    const balance = page.getByRole('textbox', {
+      name: messages.bankReconciliations.statementBalanceLabel,
+    });
+    expect((await balance.boundingBox())?.height).toBe(32);
+    await expect(page.locator('label[for="reconciliation-statement-balance"]')).toHaveCSS(
+      'font-size',
+      '13px',
+    );
+    const bar = page.getByRole('group', { name: messages.documentForm.barLabel });
+    await expect(bar).toHaveCSS('background-color', 'rgb(241, 239, 245)');
+  });
+
+  test('tombol buka Bagan Akun mulai di tepi Kode induknya', async ({ page }) => {
+    const visit = visited('/finance/accounts');
+    await openSized(page, visit.path, 1366, visit.instead ?? {});
+
+    const starts = await page.locator('main tbody tr.ant-table-row').evaluateAll((rows) =>
+      rows.map((row) => {
+        const cell = row.querySelector('td');
+        const button = cell?.querySelector('button')?.getBoundingClientRect().left;
+        const code = cell?.querySelector('span[class*="code"]')?.getBoundingClientRect().left;
+        return { level: Number(/level-(\d+)/.exec(row.className)?.[1]), button, code: code ?? 0 };
+      }),
+    );
+    const parent = starts.find(({ level }) => level === 0);
+    const child = starts.find(({ level }) => level === 1);
+    const leaf = starts.find(({ level }) => level === 2);
+    expect(Math.abs((child?.button ?? 0) - (parent?.code ?? -99))).toBeLessThanOrEqual(0.5);
+    // The same step at every level.
+    expect(
+      Math.abs((leaf?.code ?? 0) - 2 * (child?.code ?? 0) + (parent?.code ?? 0)),
+    ).toBeLessThanOrEqual(0.5);
+  });
+
+  test('Tutup dan Buka Tahun Fiskal sekolom di setiap tahun, 16px dari Riwayat', async ({
+    page,
+  }) => {
+    const [year] = fiscalYears.items;
+    if (year === undefined) {
+      throw new Error('tidak ada Tahun Fiskal');
+    }
+    const older = {
+      ...year,
+      id: '0190f1d2-0000-7000-8000-000000f82025',
+      name: 'TF 2025',
+      periods: year.periods.map((period) => ({
+        ...period,
+        id: period.id.replace('-000000f9', '-000000e9'),
+        closed_at: undefined,
+        closed_by: undefined,
+        reopened_at: undefined,
+        reopened_by: undefined,
+      })),
+    };
+    const visit = visited('/finance/fiscal-years');
+    await openSized(page, visit.path, 1366, {
+      ...visit.instead,
+      '/api/v1/fiscal-years': { ...fiscalYears, items: [year, older], total: 2 },
+    });
+
+    const heads = page.getByRole('columnheader', { name: messages.fiscalPeriods.actionsLabel });
+    await expect(heads).toHaveCount(2);
+    const lefts = await heads.evaluateAll((cells) =>
+      cells.map((cell) => cell.getBoundingClientRect().left),
+    );
+    expect(lefts[0]).toBeCloseTo(lefts[1] ?? 0, 0);
+    // What is seen of Riwayat, cut or not, ends 16px before the buttons of its row.
+    const rooms = await page.locator('main tbody tr.ant-table-row').evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const cells = [...row.querySelectorAll('td')];
+        const history = cells.at(-2);
+        const actions = cells.at(-1);
+        const button = actions?.querySelector('button');
+        const seen = history?.querySelector('[class*="cut"]')?.getBoundingClientRect();
+        return button == null || seen === undefined
+          ? []
+          : [button.getBoundingClientRect().left - seen.right];
+      }),
+    );
+    expect(rooms.length).toBeGreaterThan(0);
+    expect(Math.min(...rooms)).toBeGreaterThanOrEqual(15.5);
   });
 });
 
