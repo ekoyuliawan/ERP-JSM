@@ -3,10 +3,10 @@ import { type ReactNode, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { usePageSubject } from '../hooks/usePageSubject';
-import type { CostCenterRef } from '../lib/api/client';
+import type { AccountRef, CostCenterRef } from '../lib/api/client';
 import { formatPrintedAt } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { PrintedPage } from './PrintedPage';
+import { PrintedPage, type PrintedPageProps } from './PrintedPage';
 
 const text = messages.reports;
 
@@ -15,6 +15,11 @@ interface PrintedReportProps {
   /** The range or the date the report covers, in words. */
   period: string;
   costCenter?: CostCenterRef | null | undefined;
+  /** The one Account the report is of, such as a Buku Besar's. */
+  account?: AccountRef | undefined;
+  /** Why Cetak cannot be pressed yet, or at all. */
+  cannotPrint?: PrintedPageProps['cannotPrint'];
+  dense?: PrintedPageProps['dense'];
   /** The report's currency, once the report has loaded. */
   currencyCode: string | undefined;
   orientation: 'portrait' | 'landscape';
@@ -26,6 +31,9 @@ export function PrintedReport({
   title,
   period,
   costCenter,
+  account,
+  cannotPrint,
+  dense,
   currencyCode,
   orientation,
   children,
@@ -39,7 +47,7 @@ export function PrintedReport({
     return null;
   }
   return (
-    <PrintedPage orientation={orientation}>
+    <PrintedPage orientation={orientation} cannotPrint={cannotPrint} dense={dense}>
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}
@@ -48,6 +56,9 @@ export function PrintedReport({
         <h1 style={{ fontSize: token.fontSizeHeading4, margin: `${String(token.marginSM)}px 0 0` }}>
           {title}
         </h1>
+        {account !== undefined && (
+          <div>{text.printAccount(text.refLabel(account.code, account.name))}</div>
+        )}
         <div>{period}</div>
         {currencyCode !== undefined && <div>{text.printCurrency(currencyCode)}</div>}
         {costCenter != null && <div>{text.printCostCenter(costCenter.code, costCenter.name)}</div>}

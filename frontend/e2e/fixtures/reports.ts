@@ -95,15 +95,8 @@ export const trialBalance: Schemas['TrialBalance'] = {
   totals: amounts,
 };
 export const balance: Schemas['Balance'] = { amount: big, side: 'DEBIT' };
-export const generalLedger: Schemas['GeneralLedger'] = {
-  account: account('1102', 'Bank BCA'),
-  currency: idr,
-  date_from: '2026-04-01',
-  date_to: '2026-04-30',
-  opening_balance: balance,
-  closing_balance: balance,
-  total: 120,
-  items: Array.from({ length: 50 }, (_, index) => ({
+const ledgerLines = (count: number): Schemas['GeneralLedger']['items'] =>
+  Array.from({ length: count }, (_, index) => ({
     entry_date: '2026-04-10',
     source_type: 'MANUAL_JOURNAL',
     source_id: journal.id,
@@ -115,7 +108,21 @@ export const generalLedger: Schemas['GeneralLedger'] = {
     side: 'DEBIT',
     amount: big,
     balance,
-  })),
+  }));
+export const generalLedger: Schemas['GeneralLedger'] = {
+  account: account('1102', 'Bank BCA'),
+  currency: idr,
+  date_from: '2026-04-01',
+  date_to: '2026-04-30',
+  opening_balance: balance,
+  closing_balance: balance,
+  total: 120,
+  items: ledgerLines(50),
+};
+/** All 120 of them in one answer, as paper collects them in pages of 200. */
+export const wholeGeneralLedger: Schemas['GeneralLedger'] = {
+  ...generalLedger,
+  items: ledgerLines(120),
 };
 export const buckets: Schemas['AgingAmounts'] = {
   current: big,
@@ -287,7 +294,6 @@ export const reports = [
     title: text.profitAndLossTitle,
     column: '1 Jan 2026 – 15 Apr 2026',
     last: 'Laba (Rugi) Usaha',
-    print: true,
   },
   {
     name: 'Neraca',
@@ -295,7 +301,6 @@ export const reports = [
     title: text.balanceSheetTitle,
     column: '15 Apr 2026',
     last: 'Total Aset',
-    print: true,
   },
   {
     name: 'Arus Kas',
@@ -303,7 +308,6 @@ export const reports = [
     title: text.cashFlowTitle,
     column: '1 Jan 2026 – 15 Apr 2026',
     last: 'Saldo akhir kas',
-    print: true,
   },
   {
     name: 'Laporan PPN',
@@ -311,7 +315,6 @@ export const reports = [
     title: messages.vatReport.title,
     column: messages.vatReport.dppColumn,
     last: messages.vatReport.input,
-    print: true,
   },
   {
     name: 'Neraca Saldo',
@@ -319,7 +322,6 @@ export const reports = [
     title: text.trialBalanceTitle,
     column: text.openingGroup,
     last: text.totalLabel,
-    print: true,
   },
   {
     name: 'Buku Besar',
@@ -327,7 +329,6 @@ export const reports = [
     title: text.generalLedgerTitle,
     column: text.balanceLabel,
     last: 'JV/2026/04/1049',
-    print: false,
   },
   {
     name: 'Umur Piutang',
@@ -335,7 +336,6 @@ export const reports = [
     title: messages.receivablesAging.title,
     column: messages.receivablesAging.customerOrInvoiceLabel,
     last: text.totalLabel,
-    print: true,
   },
   {
     name: 'Umur Utang',
@@ -343,14 +343,22 @@ export const reports = [
     title: messages.payablesAging.title,
     column: messages.payablesAging.vendorOrBillLabel,
     last: text.totalLabel,
-    print: true,
   },
 ] as const;
 
 // Paper has one width, so a print is opened with figures and names of an ordinary length.
-export const ordinary = JSON.parse(
-  JSON.stringify(answers).replaceAll(big, '1284990000').replaceAll(unbroken, longName),
-) as Record<string, unknown>;
+const toOrdinary = (worst: Record<string, unknown>) =>
+  JSON.parse(
+    JSON.stringify(worst).replaceAll(big, '1284990000').replaceAll(unbroken, longName),
+  ) as Record<string, unknown>;
+
+/** What a printed report is answered with, at its worst and on an ordinary day. */
+export const paperAnswers = {
+  ...answers,
+  '/api/v1/reports/general-ledger': wholeGeneralLedger,
+};
+export const ordinary = toOrdinary(answers);
+export const ordinaryPaper = toOrdinary(paperAnswers);
 
 const rows = names(4, (index) => ['Kas', 'Bank BCA', 'Piutang Usaha', 'Utang Usaha'][index] ?? '');
 // Opening balance, movement, and closing balance of each, on the Debit or the Credit side.
