@@ -31,7 +31,7 @@ import {
   createCashAccountRequest,
   updateCashAccountRequest,
 } from '../lib/cashAccountForm';
-import { refLabel } from '../lib/itemForm';
+import { refLabel } from '../lib/messages/shared';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { can } from '../lib/permissions';
@@ -145,11 +145,16 @@ function cashAccounts(
     searchable: false,
     codeLocked: true,
     columns: [
-      { key: 'kind', title: text.kindLabel, width: 'date', render: ({ kind }) => text.kind[kind] },
+      { key: 'kind', title: text.kindLabel, width: 'days', render: ({ kind }) => text.kind[kind] },
       nameColumn<CashAccount>('bank', text.bankColumn, bankLineOf, { yields: 2 }),
-      nameColumn<CashAccount>('account', text.accountLabel, ({ account }) => refLabel(account), {
-        yields: 1,
-      }),
+      nameColumn<CashAccount>(
+        'account',
+        text.accountLabel,
+        ({ account }) => refLabel(account.code, account.name),
+        {
+          yields: 1,
+        },
+      ),
       {
         key: 'balance',
         title: text.balanceColumn,

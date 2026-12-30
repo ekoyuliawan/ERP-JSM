@@ -13,7 +13,7 @@
 .range .preset {
   height: auto;
   padding: var(--ant-padding-xxs) 0;
-  gap: var(--ant-margin-xxs);
+  gap: var(--ant-icon-gap);
   font-size: var(--ant-font-size-sm);
   font-weight: inherit;
 }
@@ -48,8 +48,10 @@
   width: var(--ant-filter-date-width);
 }
 
-/* With room for the calendar mark. */
+/* With room for the calendar mark, which stands at the end of the box as in any isian, however
+   wide the box is. */
 .end:last-child {
+  flex: 1 0 auto;
   width: calc(var(--ant-filter-date-width) + var(--ant-margin-lg));
 }
 
@@ -59,6 +61,7 @@
 }
 
 .monthEnd:last-child {
+  flex: 1 0 auto;
   width: calc(var(--ant-month-end-width) + var(--ant-margin-lg));
 }
 

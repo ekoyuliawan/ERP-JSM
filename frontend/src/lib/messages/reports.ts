@@ -1,4 +1,4 @@
-import { count } from './shared.ts';
+import { count, refLabel } from './shared.ts';
 
 export const reports = {
   generalLedgerTitle: 'Buku Besar',
@@ -66,7 +66,7 @@ export const reports = {
   credit: 'Kredit',
   balanceLabel: 'Saldo',
   sideShort: { DEBIT: 'D', CREDIT: 'K' },
-  refLabel: (code: string, name: string) => `${code} — ${name}`,
+  refLabel,
   total: (total: number) => `${count(total)} baris`,
   ledgerEmpty: 'Tidak ada baris Entri Jurnal dalam rentang ini.',
   trialBalanceEmpty: 'Belum ada saldo maupun mutasi sampai tanggal akhir rentang ini.',

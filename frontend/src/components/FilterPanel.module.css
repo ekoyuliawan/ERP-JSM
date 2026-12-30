@@ -4,6 +4,11 @@
   gap: var(--ant-margin-sm);
 }
 
-.fields :global(.ant-select) {
+.fields :global(.ant-select),
+.fields :global(.ant-picker) {
   width: 100%;
+}
+
+.grouped {
+  gap: var(--ant-margin);
 }

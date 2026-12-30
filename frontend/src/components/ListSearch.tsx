@@ -20,6 +20,10 @@ interface ListSearchProps extends ListSearchControl {
   list: string;
   /** What stands in the empty box, for a list that is not searched across dates. */
   placeholder?: string;
+  /** What the box is called, for a list whose own words say it. */
+  label?: string;
+  /** False where the word is searched only on Enter. */
+  live?: boolean;
 }
 
 /** The search of a list, beside its title, which "/" moves to (#528). */
@@ -27,10 +31,12 @@ export function ListSearch({
   id,
   list,
   placeholder = messages.documentList.searchPlaceholder,
+  label = messages.documentList.searchLabel(list),
+  live = true,
   word,
   onSearch,
 }: ListSearchProps) {
-  const { draft, type, send } = useSearchDraft(word, onSearch);
+  const { draft, type, send } = useSearchDraft(word, onSearch, live);
   useSlashKey(id);
   useScreenShortcuts(searchListShortcuts);
   return (
@@ -38,7 +44,7 @@ export function ListSearch({
       id={id}
       type="search"
       className={styles.search ?? ''}
-      aria-label={messages.documentList.searchLabel(list)}
+      aria-label={label}
       aria-keyshortcuts="/"
       placeholder={placeholder}
       maxLength={100}

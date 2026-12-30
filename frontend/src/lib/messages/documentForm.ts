@@ -1,4 +1,4 @@
-import { joinWithDan } from './shared.ts';
+import { joinWithDan, refLabel } from './shared.ts';
 
 /** The form and list of every Source Document with lines, whatever its kind. */
 export const documentForm = {
@@ -10,7 +10,7 @@ export const documentForm = {
   inLine: (label: string, line: number) => `${label} baris ${String(line)}`,
   errorInRow: (title: string, row: number, message: string) =>
     `${title}, baris ${String(row)}: ${message}`,
-  refLabel: (code: string, name: string) => `${code} — ${name}`,
+  refLabel,
   addLine: 'Tambah baris',
   removeLine: (line: number) => `Hapus baris ${String(line)}`,
   lineRemoved: (line: number) => `Baris ${String(line)} dihapus.`,

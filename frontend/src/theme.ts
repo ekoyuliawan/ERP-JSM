@@ -76,12 +76,14 @@ const shape = {
   signInWidth: 380,
   // Not AntD tokens: the frame of every page. The rail of modules, the panel one opens, the bar
   // above the page, and the margin at a page's sides.
-  railWidth: 80,
+  railWidth: 96,
   panelWidth: 288,
   railItemHeight: 56,
   railSymbolSize: 34,
   barHeight: 48,
   pagePadding: 16,
+  // Not an AntD token: an icon and its word, such as a status's.
+  iconGap: 6,
   // Not AntD tokens: what stands in the bar. The search, and the name of the User before it is cut.
   searchWidth: 200,
   accountWidth: 160,
@@ -93,7 +95,6 @@ const shape = {
   meterHeight: 8,
   totalsWidth: 320,
   // Not an AntD token: the room of a second, shorter name in the same row, as a Pusat Biaya.
-  shortNameWidth: 120,
   // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
   recapWidth: 360,
   lineNoteWidth: 88,
@@ -110,7 +111,7 @@ const shape = {
   fieldNameWidth: 240,
   fieldNameMaxWidth: 480,
   fieldPartyWidth: 172,
-  fieldSubjectWidth: 128,
+  fieldSubjectWidth: 120,
   fieldNumberWidth: 190,
   fieldAmountWidth: 184,
   fieldCodeWidth: 160,
@@ -153,6 +154,7 @@ export const windowQueries = {
   short: '(max-height: 760px)',
   below1240: '(max-width: 1239.98px)',
   below1366: '(max-width: 1365.98px)',
+  below1440: '(max-width: 1439.98px)',
   from1680: '(min-width: 1680px)',
 } as const;
 
@@ -175,7 +177,7 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // description may run in a list before it wraps, and the least room it keeps. Then a document's line
 // grid, whose text is a size smaller where its many columns would not fit: the text, the room at the
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
-function sized({ short, below1240, below1366, from1680 }: WindowSize) {
+function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
   return {
     // The lane under a line grid: a line of isian, and under it what differs from the computation,
     // of each tax on its own line where the window is too narrow for both.
@@ -186,10 +188,11 @@ function sized({ short, below1240, below1366, from1680 }: WindowSize) {
     gridRowHeight: gridRowHeight(short),
     footHeight: short ? 52 : 60,
     pageGap: short ? 12 : from1680 ? 20 : 16,
-    sideColumnWidth: below1240 ? 288 : below1366 ? 304 : from1680 ? 400 : 336,
+    sideColumnWidth: below1240 ? 288 : below1440 ? 304 : from1680 ? 400 : 336,
     listTextWidth: below1240 ? 240 : 320,
     filterRefWidth: below1240 ? 172 : 184,
     lineNameWidth: below1240 ? 160 : 200,
+    shortNameWidth: below1240 ? 104 : 120,
     gridFontSize: below1366 ? '13px' : '14px',
     gridCellPadding: gridPadding({ below1240, below1366 }),
     amountColumnWidth: below1240 ? 148 : below1366 ? 152 : 166,
@@ -212,6 +215,9 @@ const primary = {
 const popupShadow = '0 0 0 1px rgb(34 24 56 / 14%), 0 16px 40px -12px rgb(34 24 56 / 35%)';
 
 const field = { activeBorderColor: purple, hoverBorderColor: ink };
+
+/** How wide a dialog of isian opens. */
+export const dialogWidth = 480;
 
 /** How wide a dialog that shows a table opens, such as a Void with its Jurnal Pembalik. */
 export const wideDialogWidth = 680;
@@ -242,11 +248,13 @@ const marks = {
   colorPrimaryEdge: yellowEdge,
   colorMeter: purpleFaint,
   colorMeterLate: redBar,
+  // The band under the figures of a total.
+  colorTotalsBg: band,
 };
 
-/** What a cell of a table keeps at its sides. */
-export function cellPaddingInlineAt({ below1240 }: WindowSize): number {
-  return below1240 ? 8 : 10;
+/** What a cell of a table keeps at its sides: less below 1440px, where the rail leaves less. */
+function cellPaddingInlineAt({ below1440 }: WindowSize): number {
+  return below1440 ? 8 : 10;
 }
 
 /** The whole application but the rail, in a window of `size`. */
@@ -363,6 +371,7 @@ export function contentThemeAt(size: WindowSize): ThemeConfig {
       Card: { bodyPadding: 16, headerFontSize: 16 },
       Select: { ...field, optionSelectedBg: purpleWash, optionSelectedColor: ink },
       Input: field,
+      Modal: { titleFontSize: text.fontSizeXL },
       InputNumber: field,
       DatePicker: field,
       Checkbox: { colorTextDisabled: faded },
@@ -404,7 +413,7 @@ export const frameTheme: ThemeConfig = {
 
 /** A document's lines on its sheet: seven columns and more beside the side column. */
 export const sheetLinesTheme: ThemeConfig = {
-  components: { Table: { cellPaddingInlineSM: 4 } },
+  components: { Table: { cellPaddingInlineSM: 8 } },
 };
 
 /** A line grid: its isian stand in cells, as tall as the line, with nothing kept below them. */
@@ -435,19 +444,19 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     check: 40,
     code: 148,
     // Of a number that names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011.
-    longCode: 188,
-    name: below1366 ? 156 : 160,
+    longCode: 184,
+    name: below1366 ? 140 : 144,
     // Under a heading as long as "Tanggal faktur", and as "Tanggal pengembalian".
-    date: below1366 ? 108 : 112,
+    date: below1366 ? 112 : 116,
     longDate: below1366 ? 156 : 160,
     // A long heading that sorts, such as "Tanggal pembayaran" in bold beside its mark.
-    sortedLongDate: below1366 ? 164 : 168,
+    sortedLongDate: below1366 ? 168 : 172,
     status: below1366 ? 116 : 122,
     // With "Dikembalikan" among them (#532): only while a Draf sent back is on the page.
     returnedStatus: below1366 ? 124 : 128,
     // With "Lunas sebagian" among them.
     settlement: below1366 ? 138 : 144,
-    taxInvoice: below1366 ? 150 : 156,
+    taxInvoice: below1366 ? 148 : 156,
     reference: below1366 ? 140 : 150,
     count: 130,
     // A date with its time, as "20 April 2026 pukul 01.30", and a date under a heading as long as
@@ -455,6 +464,8 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     moment: 208,
     // An NPWP of 16 digits.
     taxId: 176,
+    // An email address, which is longer than a name.
+    email: 176,
     // The buttons of a master's row, such as Kredit Pelanggan or Reset password.
     actions: 152,
     // Days past due, such as "120 hari".
@@ -492,11 +503,14 @@ export function listThemesAt(size: WindowSize): Record<'medium' | 'compact', The
 
 /** A row of filters: nothing is kept under an isian for a message it does not have. */
 export const filterTheme: ThemeConfig = {
-  components: {
-    Form: { itemMarginBottom: 0, verticalLabelPadding: 0 },
-    // Both ends of a range stand inside one edge.
-    DatePicker: { paddingInline: 8 },
-  },
+  token: { controlHeight: 32 },
+  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: 0 } },
+};
+
+/** A panel of groups of choices, such as Atur kolom's: each title stands clear of its first one. */
+export const groupedFilterTheme: ThemeConfig = {
+  ...filterTheme,
+  components: { Form: { itemMarginBottom: 0, verticalLabelPadding: '0 0 8px' } },
 };
 
 /**

@@ -11,6 +11,7 @@ import type {
 } from './api/client';
 import { documentText } from './documentForm';
 import { messages } from './messages';
+import { refLabel } from './messages/shared';
 
 const text = messages.accounts;
 
@@ -176,7 +177,7 @@ export function parentOptions(nodes: AccountTreeNode[], editing?: Account): Pare
     const { account } = node;
     const eligible = !account.is_postable && account.is_active && account.id !== editing?.id;
     if (eligible || account.id === editing?.parent_id) {
-      options.push({ value: account.id, label: `${account.code} · ${account.name}` });
+      options.push({ value: account.id, label: refLabel(account.code, account.name) });
     }
     node.children.forEach(visit);
   };

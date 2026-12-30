@@ -300,6 +300,7 @@ function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
         ledger !== undefined &&
         ledger.total > 0 && (
           <Pagination
+            size="small"
             className={pagerClass}
             align="end"
             current={page}

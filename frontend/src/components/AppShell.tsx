@@ -238,6 +238,7 @@ function Shell() {
                     />
                     <Dropdown
                       trigger={['click']}
+                      classNames={{ root: styles.accountMenu ?? '' }}
                       menu={{
                         items: [
                           {

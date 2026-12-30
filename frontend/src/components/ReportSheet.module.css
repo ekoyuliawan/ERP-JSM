@@ -111,6 +111,17 @@
 
 /* A statement compared with another has six columns: a narrower window holds them closer. */
 @media screen and (max-width: 1239.98px) {
+  /* And in the smaller letters of a list there. */
+  .box :global(.ant-table-wrapper):has(.compared) :is(th, td) {
+    font-size: var(--ant-font-size-sm);
+  }
+
+  /* A heading that opens is as large as one that does not. */
+  .box :global(.ant-table-wrapper):has(.compared) td button {
+    font-size: inherit;
+    line-height: inherit;
+  }
+
   .box :global(.ant-table-wrapper) th:not(:first-child),
   .box :global(.ant-table-wrapper) td:not(:first-child) {
     padding-inline: var(--ant-padding-xxs);

@@ -79,6 +79,16 @@
   font-weight: var(--ant-font-weight);
 }
 
+/* The options of the account menu start where the name over them does: AntD sets those of a group in
+   by a margin. */
+.accountMenu :global(.ant-dropdown-menu-item-group-list) {
+  margin: 0;
+}
+
+.accountMenu:global(.ant-dropdown) :global(.ant-dropdown-menu .ant-dropdown-menu-item-group-title) {
+  padding-inline: calc(var(--ant-padding-xs) + var(--ant-padding-sm));
+}
+
 /* A name or email with no space turns to the next line instead of widening the menu. */
 .account {
   max-width: var(--ant-list-text-width);

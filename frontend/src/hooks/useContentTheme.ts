@@ -20,6 +20,7 @@ function sizedHook<Sized>(themeAt: (size: WindowSize) => Sized) {
       short: useMediaQuery(windowQueries.short),
       below1240: useMediaQuery(windowQueries.below1240),
       below1366: useMediaQuery(windowQueries.below1366),
+      below1440: useMediaQuery(windowQueries.below1440),
       from1680: useMediaQuery(windowQueries.from1680),
     };
     const key = JSON.stringify(size);

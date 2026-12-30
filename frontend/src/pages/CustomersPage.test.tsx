@@ -213,6 +213,20 @@ describe('Pelanggan', () => {
     });
   });
 
+  it('mencari hanya saat Enter ditekan, dan "/" memindahkan ke kotaknya', async () => {
+    const { user, queries } = await openCustomersAs();
+    const search = screen.getByRole('searchbox', { name: text.searchLabel });
+    const asked = queries.length;
+
+    await user.keyboard('/');
+    expect(search).toHaveFocus();
+    await user.type(search, 'sinar');
+    // Longer than the pause after which a list of documents searches by itself.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+
+    expect(queries).toHaveLength(asked);
+  });
+
   it('menghapus pencarian dan filter status sekaligus saat tidak ada yang cocok', async () => {
     const { user, queries } = await openCustomersAs();
     const search = () => screen.getByRole('searchbox', { name: text.searchLabel });

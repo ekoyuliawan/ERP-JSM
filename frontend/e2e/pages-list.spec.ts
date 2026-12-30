@@ -6,7 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { busy, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
+import { busy, fewOf, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
 import { huge, longName, posted, unbroken } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
@@ -347,6 +347,55 @@ test.describe('daftar dokumen', () => {
     });
   }
 
+  // However few the rows: a foot under three rows floated in the middle of the window (#635).
+  for (const [width, height] of [
+    [1280, 600],
+    [1366, 650],
+    [1920, 950],
+  ] as const) {
+    test(`kaki daftar tiga baris di ujung bawah jendela pada ${String(width)} x ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const few = Object.fromEntries(
+        Object.entries(responses).map(([path, body]) => [
+          path,
+          path === '/api/v1/me' ? body : fewOf(body),
+        ]),
+      );
+      await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), few);
+
+      const foot = await box(pages(page).locator('..'));
+      expect(foot.y + foot.height).toBeCloseTo(height, 0);
+      // The hints of its keys stand on the line of the pages, not above it.
+      const middle = async (part: Locator) => {
+        const { y, height: tall } = await box(part);
+        return y + tall / 2;
+      };
+      const hint = page.locator('main kbd').filter({ hasText: 'Enter' });
+      expect(Math.abs((await middle(hint)) - (await middle(pages(page))))).toBeLessThanOrEqual(1.5);
+    });
+  }
+
+  test('tanda kalender di panel Saring berdiri di ujung isiannya, seperti tanda isian lain', async ({
+    page,
+  }) => {
+    await openList(page, 1366);
+    await page.getByRole('button', { name: text.filter, exact: true }).click();
+    const panel = page.locator('.ant-popover');
+    const end = async (part: Locator) => {
+      const { x, width } = await box(part);
+      return x + width;
+    };
+    await expect
+      .poll(
+        async () =>
+          (await end(panel.locator('.ant-picker-suffix'))) -
+          (await end(panel.locator('.ant-select-suffix').first())),
+      )
+      .toBeCloseTo(0, 0);
+  });
+
   test('hanya baris yang bergulir: kepala kolom dan kaki tetap', async ({ page }) => {
     await openWorst(page, '/sales/invoices', 1280, 600);
     const before = [await box(head(page)), await box(pages(page))];
@@ -652,7 +701,7 @@ test.describe('daftar dokumen', () => {
     page,
   }) => {
     await openList(page, 1440);
-    const [rail, margin] = [80, 16];
+    const [rail, margin] = [96, 16];
     await expect(page.locator('main > *')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const { x, width } = await box(page.getByRole('table'));
     expect([x, x + width]).toEqual([rail, 1440]);

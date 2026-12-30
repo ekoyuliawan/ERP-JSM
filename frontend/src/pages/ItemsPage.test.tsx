@@ -122,7 +122,7 @@ describe('Barang & Jasa', () => {
     const os = within(row('OS-01'));
     expect(os.getByText('Jasa')).toBeInTheDocument();
     expect(os.getByText('Orang')).toBeInTheDocument();
-    expect(os.getByText('4101 - Pendapatan Jasa')).toBeInTheDocument();
+    expect(os.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
     expect(os.getByText('PPN12')).toBeInTheDocument();
     expect(os.getByText(text.active)).toBeInTheDocument();
     const feeRow = within(row('FEE'));
@@ -179,8 +179,8 @@ describe('Barang & Jasa', () => {
     await user.type(await within(dialog).findByLabelText(text.codeLabel), 'OS-01');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Jasa Outsourcing Tenaga Kerja');
     await user.type(within(dialog).getByLabelText(text.unitLabel), 'Orang');
-    await choose(user, dialog, text.revenueAccountLabel, '4101 - Pendapatan Jasa');
-    await choose(user, dialog, text.defaultTaxCodeLabel, 'PPN12 - PPN 12%');
+    await choose(user, dialog, text.revenueAccountLabel, '4101 — Pendapatan Jasa');
+    await choose(user, dialog, text.defaultTaxCodeLabel, 'PPN12 — PPN 12%');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     expect(await screen.findByText(text.saved)).toBeInTheDocument();
@@ -243,14 +243,14 @@ describe('Barang & Jasa', () => {
     await user.type(await within(dialog).findByLabelText(text.codeLabel), 'BARU');
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Jasa');
     await user.type(within(dialog).getByLabelText(text.unitLabel), 'Paket');
-    await choose(user, dialog, text.revenueAccountLabel, '4102 - Pendapatan Fee');
+    await choose(user, dialog, text.revenueAccountLabel, '4102 — Pendapatan Fee');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
     await waitFor(() => {
       expect(
         within(dialog).getByRole('combobox', { name: text.revenueAccountLabel }),
       ).toHaveAccessibleDescription(
-        '4102 - Pendapatan Fee harus Akun Detail aktif bertipe Pendapatan',
+        '4102 — Pendapatan Fee harus Akun Detail aktif bertipe Pendapatan',
       );
     });
   });
@@ -276,7 +276,7 @@ describe('Barang & Jasa', () => {
     const unit = within(dialog).getByLabelText(text.unitLabel);
     await user.clear(unit);
     await user.type(unit, 'Paket');
-    await choose(user, dialog, text.revenueAccountLabel, '4102 - Pendapatan Fee');
+    await choose(user, dialog, text.revenueAccountLabel, '4102 — Pendapatan Fee');
     await user.click(within(dialog).getByRole('checkbox', { name: text.activeLabel }));
     // The clear icon of the default Tax Code appears when hovering its select.
     const taxCode = within(dialog).getByRole('combobox', { name: text.defaultTaxCodeLabel });
@@ -308,7 +308,7 @@ describe('Barang & Jasa', () => {
     await user.click(within(row('FEE')).getByRole('button', { name: /^Ubah / }));
     const dialog = await screen.findByRole('dialog', { name: text.editTitle('FEE') });
 
-    expect(await within(dialog).findByTitle('4103 - Pendapatan Lama')).toBeInTheDocument();
+    expect(await within(dialog).findByTitle('4103 — Pendapatan Lama')).toBeInTheDocument();
   });
 
   it('menyebut batas 100 karakter di isian nama sebelum dikirim', async () => {
@@ -359,9 +359,9 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
     {
       field: 'revenue_account_id',
       label: text.revenueAccountLabel,
-      chosen: '4101 - Pendapatan Jasa',
+      chosen: '4101 — Pendapatan Jasa',
     },
-    { field: 'default_tax_code_id', label: text.defaultTaxCodeLabel, chosen: 'PPN12 - PPN 12%' },
+    { field: 'default_tax_code_id', label: text.defaultTaxCodeLabel, chosen: 'PPN12 — PPN 12%' },
   ])('menampilkan penolakan server atas $label di isiannya dan memfokuskannya', async (refusal) => {
     server.use(
       http.put('/api/v1/items/{itemId}', ({ response }) =>
@@ -387,8 +387,8 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
 
   it('menampilkan keduanya dengan satu pesan gagal, dan Coba lagi memuat keduanya', async () => {
     const { user, dialog } = await openEditDialog();
-    expect(within(dialog).getByTitle('4101 - Pendapatan Jasa')).toBeInTheDocument();
-    expect(within(dialog).getByTitle(`${ppn12.code} - ${ppn12.name}`)).toBeInTheDocument();
+    expect(within(dialog).getByTitle('4101 — Pendapatan Jasa')).toBeInTheDocument();
+    expect(within(dialog).getByTitle(`${ppn12.code} — ${ppn12.name}`)).toBeInTheDocument();
     server.use(
       http.get('/api/v1/items/form-options', ({ response }) => response(200).json(formOptions)),
     );
@@ -400,7 +400,7 @@ describe('Barang & Jasa saat pilihan Akun Pendapatan dan Kode Pajak gagal dimuat
     });
     // The focus stays beside where Coba lagi was: the choice just above it.
     expect(within(dialog).getByRole('combobox', { name: text.defaultTaxCodeLabel })).toHaveFocus();
-    await choose(user, dialog, text.revenueAccountLabel, '4102 - Pendapatan Fee');
-    expect(within(dialog).getByTitle('4102 - Pendapatan Fee')).toBeInTheDocument();
+    await choose(user, dialog, text.revenueAccountLabel, '4102 — Pendapatan Fee');
+    expect(within(dialog).getByTitle('4102 — Pendapatan Fee')).toBeInTheDocument();
   });
 });

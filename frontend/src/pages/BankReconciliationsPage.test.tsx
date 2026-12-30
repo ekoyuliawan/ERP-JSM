@@ -159,7 +159,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     const { user, queries } = await openListAs();
 
     await user.click(screen.getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
 
     await waitFor(() => {
       expect(queries.at(-1)?.get('cash_account_id')).toBe(kas.id);
@@ -185,13 +185,13 @@ describe('Daftar Rekonsiliasi Bank', () => {
     );
 
     await user.click(screen.getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
     await waitFor(() => {
       expect(region).toHaveTextContent(text.total(1));
     });
 
     await user.click(screen.getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('BCA - Bank BCA Operasional'));
+    await user.click(await screen.findByText('BCA — Bank BCA Operasional'));
     await waitFor(() => {
       expect(region).toHaveTextContent(text.emptyFiltered);
     });
@@ -219,7 +219,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     await user.click(screen.getByRole('button', { name: text.start }));
     const dialog = await screen.findByRole('dialog', { name: text.startTitle });
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
     await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '-250,5');
     server.use(
@@ -366,7 +366,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     });
     expect(account()).toHaveFocus();
     await user.click(account());
-    expect(await screen.findByText('KAS - Kas Kecil')).toBeInTheDocument();
+    expect(await screen.findByText('KAS — Kas Kecil')).toBeInTheDocument();
     expect(within(dialog).getByLabelText(text.statementDateLabel)).toHaveValue('30 Apr 2026');
     expect(within(dialog).getByLabelText(text.statementBalanceLabel)).toHaveValue('-250,5');
   });
@@ -374,7 +374,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
   it('rekening yang sudah dipilih tetap terlihat dan bisa dikirim bila pilihannya gagal dimuat ulang', async () => {
     const { user, dialog, queryClient } = await openStartDialog();
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
     await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
     let sent: unknown;
@@ -391,7 +391,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     await reconnectAndSettle(queryClient);
 
     expect(within(dialog).getByText(text.optionsFailed)).toBeInTheDocument();
-    expect(within(dialog).getByTitle('KAS - Kas Kecil')).toBeInTheDocument();
+    expect(within(dialog).getByTitle('KAS — Kas Kecil')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
     await waitFor(() => {
       expect(sent).toEqual(expect.objectContaining({ cash_account_id: kas.id }));
@@ -425,7 +425,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
     expect(within(dialog).getByText(text.statementBalanceInvalid)).toBeInTheDocument();
 
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
     await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '31/3/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
     await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));
@@ -507,7 +507,7 @@ describe('Daftar Rekonsiliasi Bank', () => {
       }),
     );
     await user.click(within(dialog).getByLabelText(text.cashAccountLabel));
-    await user.click(await screen.findByText('KAS - Kas Kecil'));
+    await user.click(await screen.findByText('KAS — Kas Kecil'));
     await typeDate(user, within(dialog).getByLabelText(text.statementDateLabel), '30/4/2026');
     await user.type(within(dialog).getByLabelText(text.statementBalanceLabel), '0');
     await user.click(within(dialog).getByRole('button', { name: text.startSubmit }));

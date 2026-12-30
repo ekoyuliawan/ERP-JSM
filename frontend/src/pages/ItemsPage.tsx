@@ -15,9 +15,9 @@ import {
   itemDefaults,
   itemFields,
   itemSchema,
-  refLabel,
   updateItemRequest,
 } from '../lib/itemForm';
+import { refLabel } from '../lib/messages/shared';
 import { messages } from '../lib/messages';
 
 const text = messages.items;
@@ -75,13 +75,15 @@ const items: MasterRecordDeclaration<
     {
       key: 'type',
       title: text.typeLabel,
-      width: 'count',
+      width: 'date',
       yields: 3,
       render: ({ item_type }) => text.type[item_type],
     },
     nameColumn<Item>('unit', text.unitLabel, (item) => item.unit, { width: 'count', yields: 1 }),
     nameColumn<Item>('revenue_account', text.revenueAccountLabel, ({ revenue_account }) =>
-      revenue_account === undefined ? text.noRevenueAccount : refLabel(revenue_account),
+      revenue_account === undefined
+        ? text.noRevenueAccount
+        : refLabel(revenue_account.code, revenue_account.name),
     ),
     {
       key: 'default_tax_code',

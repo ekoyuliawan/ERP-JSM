@@ -5,9 +5,9 @@ const searchDelay = 300;
 
 /**
  * What stands in a search box whose word is kept in the address: it is searched once the typing
- * pauses, or at once with `send`, and a word that comes from elsewhere, such as Back, replaces it.
+ * pauses (unless not `live`), or at once with `send`, and a word that comes from elsewhere, such as Back, replaces it.
  */
-export function useSearchDraft(word: string, search: (word: string) => void) {
+export function useSearchDraft(word: string, search: (word: string) => void, live = true) {
   const [state, setState] = useState({ draft: word, sent: word, seen: word });
   // Taken while drawing, so an outside change never shows the old word first. Our own word coming
   // back is no change, even when more has been typed since.
@@ -29,14 +29,14 @@ export function useSearchDraft(word: string, search: (word: string) => void) {
     send(draft);
   });
   useEffect(() => {
-    if (draft === sent) {
+    if (!live || draft === sent) {
       return;
     }
     const timer = setTimeout(pause, searchDelay);
     return () => {
       clearTimeout(timer);
     };
-  }, [draft, sent]);
+  }, [draft, sent, live]);
   return {
     draft,
     type: (next: string) => {

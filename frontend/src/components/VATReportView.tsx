@@ -11,6 +11,7 @@ import { wholeClass } from './pageTable';
 import { growClass, resultClass, resultStrongClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 import { RowsTitle } from './RowsTitle';
+import { refLabel } from '../lib/messages/shared';
 
 const text = messages.vatReport;
 
@@ -337,10 +338,10 @@ function LedgerTable({
           className: growClass,
           render: (_, { name, ledger }) => (
             <ReportName>
-              {`${name} — ${
+              {`${name}: ${
                 ledger.account === null
                   ? text.ledgerUnmapped
-                  : `${ledger.account.code} ${ledger.account.name}`
+                  : refLabel(ledger.account.code, ledger.account.name)
               }`}
             </ReportName>
           ),

@@ -8,6 +8,9 @@ import { ReportSheetContext } from './reportSheetContext';
 /** The column of a name or description, which takes what the other columns leave. */
 export const growClass = styles.grow ?? '';
 
+/** The same column of a statement that stands beside a comparative. */
+export const comparedClass = styles.compared ?? '';
+
 /** Words that are cut only where they are longer than a name in a list. */
 export const boundedClass = styles.bounded ?? '';
 

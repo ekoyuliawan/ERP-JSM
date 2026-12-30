@@ -368,7 +368,7 @@ describe('Bagan Akun', () => {
     await user.click(within(dialog).getByRole('radio', { name: text.type.ASSET }));
     await user.click(within(dialog).getByRole('radio', { name: text.kind.detail }));
     await user.click(within(dialog).getByRole('combobox', { name: text.parentLabel }));
-    await user.click(await screen.findByTitle('1000 · Aset'));
+    await user.click(await screen.findByTitle('1000 — Aset'));
     await user.click(within(dialog).getByRole('combobox', { name: text.reportLineLabel }));
     await user.click(await screen.findByTitle('Kas dan setara kas'));
     await user.click(within(dialog).getByRole('checkbox', { name: text.costCenterRequiredLabel }));
@@ -436,7 +436,7 @@ describe('Bagan Akun', () => {
     await user.type(within(dialog).getByLabelText(text.nameLabel), 'Beban Gaji');
     await user.click(within(dialog).getByRole('radio', { name: text.type.EXPENSE }));
     await user.click(within(dialog).getByRole('combobox', { name: text.parentLabel }));
-    await user.click(await screen.findByTitle('6000 · Beban Usaha'));
+    await user.click(await screen.findByTitle('6000 — Beban Usaha'));
     await user.click(within(dialog).getByRole('combobox', { name: text.reportLineLabel }));
     await user.click(await screen.findByTitle('Beban umum dan administrasi'));
     await user.click(within(dialog).getByRole('button', { name: text.submit }));

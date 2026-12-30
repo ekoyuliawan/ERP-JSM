@@ -1,8 +1,9 @@
-/* A box that scrolls what it holds by itself, taking what the page leaves it. */
+/* A box that scrolls what it holds by itself, taking what the page leaves it: all of it, so what
+   stands under it is at the end of the window however few the rows. */
 .box {
   /* Positioned, so what is hidden in it for screen readers does not lengthen the page. */
   position: relative;
-  flex: 0 1 auto;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-x: auto;
   outline: none;
