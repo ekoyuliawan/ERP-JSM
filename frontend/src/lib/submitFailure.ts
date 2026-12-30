@@ -1,3 +1,4 @@
+import { UnauthenticatedError } from './api/client';
 import {
   NotFoundError,
   PermissionDeniedError,
@@ -25,6 +26,9 @@ export function submitFailureReason(
   }
   if (error instanceof VersionConflictError) {
     return text.submitConflict;
+  }
+  if (error instanceof UnauthenticatedError) {
+    return text.submitSessionEnded;
   }
   if (error instanceof PermissionDeniedError) {
     return messages.noPermission;

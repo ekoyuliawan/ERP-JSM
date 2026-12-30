@@ -43,6 +43,11 @@ export function useLogin() {
   return useMutation({
     mutationFn: login,
     onSuccess: (me) => {
+      // Nothing read before belongs to whoever this is: a Session that ended leaves its cache
+      // behind when the User goes Back to here.
+      queryClient.removeQueries({
+        predicate: ({ queryKey }) => queryKey[0] !== queryKeys.me.all[0],
+      });
       queryClient.setQueryData(queryKeys.me.all, me);
     },
   });
@@ -50,11 +55,17 @@ export function useLogin() {
 
 /**
  * Signs in where a Session ended, over what is on screen. `userId` is who it was: what someone
- * else reads must not be what was cached for them.
+ * else reads must not be what was cached for them. The User with a Temporary Password is not back
+ * until `resume` is called, once they have replaced it.
  */
 export function useSignInAgain(userId: string, onSignedIn: (other: boolean) => void) {
   const queryClient = useQueryClient();
-  return useMutation({
+  const resume = () => {
+    onSignedIn(false);
+    // What failed to load while the Session was gone, and what may have changed since.
+    void queryClient.invalidateQueries();
+  };
+  const signIn = useMutation({
     mutationFn: login,
     onSuccess: (me) => {
       const other = me.id !== userId;
@@ -64,13 +75,14 @@ export function useSignInAgain(userId: string, onSignedIn: (other: boolean) => v
         });
       }
       queryClient.setQueryData(queryKeys.me.all, me);
-      onSignedIn(other);
-      if (!other) {
-        // What failed to load while the Session was gone, and what may have changed since.
-        void queryClient.invalidateQueries();
+      if (other) {
+        onSignedIn(true);
+      } else if (!me.must_change_password) {
+        resume();
       }
     },
   });
+  return { signIn, resume };
 }
 
 async function logout(): Promise<void> {

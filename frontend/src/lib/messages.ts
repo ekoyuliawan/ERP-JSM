@@ -34,6 +34,12 @@ const paymentTermDiscount = (percent: string, days: number, net: number) =>
   `${percent}/${String(days)} n/${String(net)}`;
 
 /** What Catat Faktur Pajak says on a Faktur Penjualan and on a Tagihan Vendor alike. */
+const askOrSaveHelp = {
+  question: 'Simpan draf atau Simpan & ajukan?',
+  answer:
+    'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form mengatakan apakah dokumennya sudah siap.',
+};
+
 const taxInvoiceText = {
   recordTaxInvoice: 'Catat Faktur Pajak',
   taxInvoiceNumberLabel: 'Nomor Faktur Pajak',
@@ -275,6 +281,8 @@ export const messages = {
   sessionExpired: {
     title: 'Sesi Anda sudah habis',
     body: 'Masuk lagi untuk melanjutkan. Halaman ini dan isiannya masih ada di belakang kotak ini.',
+    /** Beside the change of a Temporary Password asked for there. */
+    kept: 'Halaman dan isiannya masih ada di belakang kotak ini.',
     otherUser: 'Masuk dengan akun lain akan membuang isian itu.',
     submit: 'Masuk lagi',
   },
@@ -692,6 +700,7 @@ export const messages = {
     submitRefused: 'gagal diajukan. Coba lagi beberapa saat lagi',
     submitConflict: 'sudah diubah orang lain',
     submitGone: 'sudah tidak ada',
+    submitSessionEnded: 'sesi habis sebelum diajukan',
     /** Heads the print of several documents, and names its tab. */
     printTitle: (chosen: number, label: string) => `Cetak ${count(chosen)} ${label}`,
     printNothing: 'Tidak ada dokumen yang dipilih untuk dicetak.',
@@ -789,26 +798,18 @@ export const messages = {
       },
     ],
     form: [
-      {
-        question: 'Simpan draf atau Simpan & ajukan?',
-        answer:
-          'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form menyebut apa yang masih kurang.',
-      },
+      askOrSaveHelp,
       {
         question: 'Salah sesudah diposting?',
         answer: 'Buka dokumennya, pilih Aksi lain, lalu Void. Sesudah itu buat dokumen baru.',
       },
     ],
     salesInvoiceForm: [
-      {
-        question: 'Simpan draf atau Simpan & ajukan?',
-        answer:
-          'Simpan draf menyimpan tanpa mengirimnya ke pemeriksa. Simpan & ajukan mengirimnya untuk diperiksa. Bagian bawah form menyebut apa yang masih kurang.',
-      },
+      askOrSaveHelp,
       {
         question: 'Harga terakhir dari mana?',
         answer:
-          'Dari Faktur Penjualan terbaru yang sudah Diposting untuk Pelanggan, barang/jasa, dan satuan yang sama. Harganya tidak pernah terisi sendiri.',
+          'Dari Faktur Penjualan terbaru yang sudah Diposting untuk Pelanggan, Barang/Jasa, dan satuan yang sama. Harganya tidak pernah terisi sendiri.',
       },
       {
         question: 'Salah sesudah diposting?',
@@ -841,7 +842,7 @@ export const messages = {
     anywhere: 'Di mana saja',
     search: 'Cari dokumen, Pelanggan, Vendor, atau halaman',
     list: 'Buka atau tutup Bantuan ini',
-    close: 'Tutup menu, pencarian, dialog, atau Bantuan',
+    close: 'Tutup menu, pencarian, dialog, atau Bantuan yang sedang Anda pakai',
     form: {
       title: 'Di form dokumen',
       enter: 'Terima isian lalu ke isian berikutnya',

@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
+import { queryKeys } from '../lib/queryKeys';
 import { admin, signedInAs, unauthenticated } from '../test/auth';
 import { idr } from '../test/fixtures';
 import { renderApp } from '../test/renderApp';
@@ -109,6 +110,81 @@ describe('sesi yang habis di tengah form', () => {
     });
     expect(screen.queryByRole('dialog', { name: text.title })).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(path);
+  });
+
+  it('tetap ke /login lewat Keluar bila server tidak bisa dihubungi', async () => {
+    const { user, dialog, router } = await saveAfterTheSessionEnded();
+    server.use(http.post('/api/v1/auth/logout', () => HttpResponse.error()));
+
+    await user.click(dialog.getByRole('button', { name: messages.auth.logout }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/login');
+    });
+  });
+
+  it('tidak meninggalkan data lama bagi yang masuk sesudah Kembali ke /login', async () => {
+    const { user, renew, router, queryClient } = await saveAfterTheSessionEnded();
+    renew(other);
+    await router.navigate({ to: '/login', ignoreBlocker: true });
+    expect(queryClient.getQueryCache().getAll().length).toBeGreaterThan(1);
+
+    await user.type(await screen.findByLabelText(messages.auth.emailLabel), other.email);
+    await user.type(screen.getByLabelText(messages.auth.passwordLabel), 'rahasia-kantor');
+    server.use(signedInAs(other));
+    const before = new Set(queryClient.getQueryCache().getAll());
+    await user.click(screen.getByRole('button', { name: messages.auth.submit }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/');
+    });
+    const kept = queryClient
+      .getQueryCache()
+      .getAll()
+      .filter((query) => before.has(query) && query.queryKey[0] !== 'me');
+    expect(kept).toEqual([]);
+  });
+
+  it('mengganti password sementara di kotak yang sama, tanpa membuang isian', async () => {
+    const { user, dialog, renew } = await saveAfterTheSessionEnded();
+    // An Administrator reset it while the form was being filled.
+    renew({ ...admin, must_change_password: true });
+    server.use(
+      http.put('/api/v1/me/password', () => {
+        server.use(signedInAs(admin));
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await signIn(user, dialog);
+
+    const current = await dialog.findByLabelText(messages.password.current);
+    await waitFor(() => {
+      expect(current).toHaveFocus();
+    });
+    expect(reference()).toHaveValue('REF-1');
+    await user.type(current, 'rahasia-kantor');
+    await user.type(dialog.getByLabelText(messages.password.new), 'kata-sandi-baru-1');
+    await user.type(dialog.getByLabelText(messages.password.repeat), 'kata-sandi-baru-1');
+    await user.click(dialog.getByRole('button', { name: messages.password.submit }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(reference()).toHaveValue('REF-1');
+  });
+
+  it('membandingkan dengan User yang sesinya habis, bukan yang terbaca kemudian', async () => {
+    const { user, dialog, renew, queryClient } = await saveAfterTheSessionEnded();
+    // Someone else signed in from another tab, and /me was read again.
+    renew(other);
+    await queryClient.refetchQueries({ queryKey: queryKeys.me.all });
+
+    await signIn(user, dialog);
+
+    await waitFor(() => {
+      expect(reference()).toHaveValue('');
+    });
   });
 
   it('tetap bertanya bila passwordnya salah', async () => {

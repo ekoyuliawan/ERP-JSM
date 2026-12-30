@@ -6,8 +6,8 @@ import { isMac } from '../lib/shortcuts';
 export const typedInto =
   'input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable]:not([contenteditable="false"])';
 
-/** Runs `search` on Ctrl K (Cmd K on a Mac), from anywhere, and `list` on "?" outside a field. */
-export function useShortcutKeys({ search, list }: { search: () => void; list: () => void }): void {
+/** Runs `search` on Ctrl K (Cmd K on a Mac), from anywhere, and `help` on "?" outside a field. */
+export function useShortcutKeys({ search, help }: { search: () => void; help: () => void }): void {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const [command, other] = isMac()
       ? [event.metaKey, event.ctrlKey]
@@ -27,7 +27,7 @@ export function useShortcutKeys({ search, list }: { search: () => void; list: ()
       !(event.target instanceof Element && event.target.closest(typedInto) !== null)
     ) {
       event.preventDefault();
-      list();
+      help();
     }
   });
   useEffect(() => {

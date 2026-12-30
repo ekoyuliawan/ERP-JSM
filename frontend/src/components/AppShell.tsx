@@ -58,7 +58,7 @@ function Shell() {
   const rail = useRef<RailHandle>(null);
   const userButton = useRef<HTMLButtonElement>(null);
   const [searching, setSearching] = useState(false);
-  const [listing, setListing] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
   const [changingPassword, setChangingPassword] = useState(false);
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
   const [pageHelp, addPageHelp] = usePageHelpLists();
@@ -69,19 +69,21 @@ function Shell() {
   // Without the User there is nothing to search or list: a key pressed then must not open a
   // dialog over the failure, nor once the Session is read after all.
   // Nor over the change of a Temporary Password, which stands in for the whole application.
-  const forced = me.data?.must_change_password === true;
+  const temporary = me.data?.must_change_password === true;
+  const session = useSessionExpiry(me.data !== undefined && !temporary);
+  // One set while the User was in the middle of the page is replaced over it, not in place of it.
+  const forced = temporary && !session.expired;
   const signedIn = me.data !== undefined && !forced;
-  const session = useSessionExpiry(signedIn);
   // Nor over the question to sign in again, which nothing may stand in front of.
   const answering = signedIn && !session.expired;
   useShortcutKeys({
     search: () => {
       setSearching(answering);
     },
-    list: () => {
+    help: () => {
       // Over a dialog it would open behind it, and take the focus out of it.
       const inDialog = document.activeElement?.closest('[role="dialog"]') !== null;
-      setListing((open) => answering && !open && !inDialog);
+      setHelpOpen((open) => answering && !open && !inDialog);
     },
   });
 
@@ -127,7 +129,7 @@ function Shell() {
     }
     // Neither Bantuan over a narrow page nor the drawer the search was opened over stays on it.
     if (narrow) {
-      setListing(false);
+      setHelpOpen(false);
     }
     setOpenedBySearch((count) => count + 1);
     const from = pathname;
@@ -226,12 +228,12 @@ function Shell() {
                       icon={<QuestionIcon aria-hidden />}
                       aria-label={messages.help.title}
                       title={messages.help.title}
-                      aria-expanded={listing}
+                      aria-expanded={helpOpen}
                       aria-keyshortcuts="?"
                       onClick={(event) => {
                         // As for the search: Bantuan gives the focus back to what had it.
                         event.currentTarget.focus();
-                        setListing((open) => !open);
+                        setHelpOpen((open) => !open);
                       }}
                     />
                     <Dropdown
@@ -258,7 +260,7 @@ function Shell() {
                                 onClick: () => {
                                   // The item closes with its menu: the focus goes back to the button.
                                   userButton.current?.focus();
-                                  setListing(true);
+                                  setHelpOpen(true);
                                 },
                               },
                               {
@@ -328,12 +330,12 @@ function Shell() {
                   </PageHelpContext>
                 </div>
               </Layout.Content>
-              {listing && !narrow && (
+              {helpOpen && !narrow && (
                 <HelpPanel
                   help={pageHelp.flat()}
                   screenLists={screenShortcuts}
                   onClose={() => {
-                    setListing(false);
+                    setHelpOpen(false);
                   }}
                 />
               )}
@@ -341,7 +343,7 @@ function Shell() {
           </div>
         </div>
         {session.expired && me.data !== undefined && (
-          <SessionExpiredDialog me={me.data} onSignedIn={session.renew} onLogout={handleLogout} />
+          <SessionExpiredDialog me={me.data} onSignedIn={session.renew} />
         )}
         {changingPassword && (
           <ChangePasswordDialog
@@ -362,11 +364,11 @@ function Shell() {
           />
           {narrow && (
             <HelpDrawer
-              open={listing}
+              open={helpOpen}
               help={pageHelp.flat()}
               screenLists={screenShortcuts}
               onClose={() => {
-                setListing(false);
+                setHelpOpen(false);
               }}
             />
           )}

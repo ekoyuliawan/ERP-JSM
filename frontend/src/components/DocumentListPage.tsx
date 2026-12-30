@@ -286,7 +286,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
   const columns = useMemo(() => listColumns(list, overdue, sentBack), [list, overdue, sentBack]);
   // The choice is of the rows on the page: another page, queue, or filter has none.
   const selection = useListSelection(JSON.stringify(askedSearch(search)), rows);
-  const { submit, at } = useBulkSubmit(document);
+  const { submit, at, result } = useBulkSubmit(document);
   const { sentFrom, mayFocus } = useActionFocus();
   const exported = useExcelExport((ids: readonly string[] | undefined) =>
     document.api.export(
@@ -467,7 +467,7 @@ function DocumentList<Summary extends DocumentSummary, Search extends DocumentSe
           submitting={
             submit.isPending ? listText.submitting(at, submit.variables.length, noun) : undefined
           }
-          submitted={submit.data}
+          submitted={result}
           noun={noun}
           detail={document.routes.detail}
           lineError={cycle.lineError}
