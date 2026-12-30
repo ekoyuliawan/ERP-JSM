@@ -162,8 +162,8 @@ func depositNumber(d store.LockCustomerDepositsRow) string {
 	return d.DraftCode
 }
 
-// taxCodesOfDeposits resolves the Tax Codes of deposits, whose rules never change once made.
-func taxCodesOfDeposits(ctx context.Context, fin finance.Service, ids []*uuid.UUID) (map[uuid.UUID]finance.TaxCodeRef, error) {
+// taxCodesByID resolves the Tax Codes of ids, nil ones skipped; their rules never change once made.
+func taxCodesByID(ctx context.Context, fin finance.Service, ids []*uuid.UUID) (map[uuid.UUID]finance.TaxCodeRef, error) {
 	var taxCodeIDs []uuid.UUID
 	for _, id := range ids {
 		if id != nil {
@@ -210,7 +210,7 @@ func (s *service) priceDeposits(
 	for _, d := range deposits {
 		taxCodeIDs = append(taxCodeIDs, d.TaxCodeID)
 	}
-	taxCodes, err := taxCodesOfDeposits(ctx, s.finance, taxCodeIDs)
+	taxCodes, err := taxCodesByID(ctx, s.finance, taxCodeIDs)
 	if err != nil {
 		return out, nil, err
 	}
@@ -357,7 +357,7 @@ func (c invoiceChecker) checkDeposits(
 	for _, d := range deposits {
 		taxCodeIDs = append(taxCodeIDs, d.TaxCodeID)
 	}
-	taxCodes, err := taxCodesOfDeposits(ctx, c.finance, taxCodeIDs)
+	taxCodes, err := taxCodesByID(ctx, c.finance, taxCodeIDs)
 	if err != nil {
 		return out, nil, err
 	}
@@ -509,7 +509,7 @@ func (s *service) OpenCustomerDeposits(ctx context.Context, customerID uuid.UUID
 	for _, r := range rows {
 		taxCodeIDs = append(taxCodeIDs, r.TaxCodeID)
 	}
-	taxCodes, err := taxCodesOfDeposits(ctx, s.finance, taxCodeIDs)
+	taxCodes, err := taxCodesByID(ctx, s.finance, taxCodeIDs)
 	if err != nil {
 		return nil, err
 	}

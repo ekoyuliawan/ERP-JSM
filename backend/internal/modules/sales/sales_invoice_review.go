@@ -150,7 +150,7 @@ func (s *service) depositTaxDifferences(
 	for _, l := range lines {
 		taxCodeIDs = append(taxCodeIDs, l.TaxCodeID)
 	}
-	taxCodes, err := taxCodesOfDeposits(ctx, s.finance, taxCodeIDs)
+	taxCodes, err := taxCodesByID(ctx, s.finance, taxCodeIDs)
 	if err != nil {
 		return nil, err
 	}
