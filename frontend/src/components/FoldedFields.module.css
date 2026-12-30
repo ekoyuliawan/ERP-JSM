@@ -27,10 +27,15 @@
   box-shadow: var(--ant-box-shadow-secondary);
 }
 
-/* Several fields stand side by side, as wide as they need. */
+/* Several fields stand side by side, as wide as they need, with room between their lines. */
 .panel[data-opens]:has([data-header-fields]) {
   width: max-content;
   max-width: 80vw;
+  padding-block: var(--ant-padding-xs);
+}
+
+.panel[data-opens] [data-header-fields] {
+  row-gap: var(--ant-margin-xs);
 }
 
 /* Beside the button, level with it: what is below, the first line among it, stays in reach. Only a
