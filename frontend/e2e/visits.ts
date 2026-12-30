@@ -644,9 +644,6 @@ function otherIncompleteRecords(trail: Schemas['DocumentTrail']) {
     receipt.lines[0],
     journal.lines[0],
   ];
-  if (!billLine || !noteLine || !cashLine || !receiptLine || !journalLine) {
-    throw new Error('the fixtures have no line to leave incomplete');
-  }
   // A second line with an amount and no Akun, and a total of the first alone.
   const movement = (first: Schemas['CashMovementLine']) => ({
     lines: [
