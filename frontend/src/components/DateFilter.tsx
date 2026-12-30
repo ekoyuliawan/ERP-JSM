@@ -117,7 +117,7 @@ function RangeInputs({ label, from, to }: Pick<DateRangeFilterProps, 'label' | '
             aria-label={name}
             placeholder={placeholder}
             // One calendar mark for the range, at its end.
-            {...(index === 0 && { suffixIcon: null })}
+            {...(index === 0 && { suffix: null })}
             aria-invalid={message !== undefined}
             {...(message !== undefined && { 'aria-describedby': helpId, status: 'error' })}
             onChange={change}

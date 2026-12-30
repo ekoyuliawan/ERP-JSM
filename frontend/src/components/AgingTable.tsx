@@ -1,10 +1,12 @@
 import { Table, type TableColumnsType } from 'antd';
 
+import { useMediaQuery } from '../hooks/useMediaQuery';
 import { ageGroups, creditDeduction } from '../lib/aging';
 import type { AgingAmounts, AgingInvoice } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatStatementAmount } from '../lib/money';
+import { windowQueries } from '../theme';
 import { CutText } from './CutText';
 import { wholeClass } from './pageTable';
 import { boundedClass, growClass, pinnedEndClass } from './ReportSheet';
@@ -78,9 +80,15 @@ function rowsOf(parties: AgingParty[], text: AgingText): AgingRow[] {
   ]);
 }
 
-const columnCount = ageGroups.length + 5;
+/** Which columns stand before the ages: without the documents' own dates where room is short. */
+const factCount = (dated: boolean) => (dated ? 4 : 3);
 
-function columns(text: AgingText, minorUnit: number, printed: boolean): TableColumnsType<AgingRow> {
+function columns(
+  text: AgingText,
+  minorUnit: number,
+  printed: boolean,
+  dated: boolean,
+): TableColumnsType<AgingRow> {
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
   // A party's heading runs across the table; the other columns of its row give way.
   const cell = (row: AgingRow) => ({ colSpan: row.kind === 'party' ? 0 : 1 });
@@ -92,7 +100,9 @@ function columns(text: AgingText, minorUnit: number, printed: boolean): TableCol
       title: text.partyColumn,
       key: 'label',
       className: growClass,
-      onCell: (row) => ({ colSpan: row.kind === 'party' ? columnCount : 1 }),
+      onCell: (row) => ({
+        colSpan: row.kind === 'party' ? factCount(dated) + ageGroups.length + 1 : 1,
+      }),
       render: (_, row) => {
         switch (row.kind) {
           case 'party':
@@ -120,12 +130,16 @@ function columns(text: AgingText, minorUnit: number, printed: boolean): TableCol
         }
       },
     },
-    {
-      title: text.dateColumn,
-      key: 'date',
-      onCell: cell,
-      render: date((line) => formatDate(line.date)),
-    },
+    ...(dated
+      ? [
+          {
+            title: text.dateColumn,
+            key: 'date',
+            onCell: cell,
+            render: date((line) => formatDate(line.date)),
+          },
+        ]
+      : []),
     {
       title: text.dueDateLabel,
       key: 'due-date',
@@ -188,13 +202,18 @@ interface AgingTableProps {
 export function AgingTable({ text, figures, loading, printed = false }: AgingTableProps) {
   const minorUnit = figures?.minorUnit ?? 0;
   const money = (amount: string) => formatStatementAmount(amount, minorUnit);
+  // An age is told by the due date. Paper and the Excel file always have both dates.
+  const narrow = useMediaQuery(windowQueries.below1366);
+  const dated = printed || !narrow;
+  const facts = factCount(dated);
+  const last = facts + ageGroups.length;
   return (
     <ReportTable<AgingRow>
       label={text.title}
       printed={printed}
       rowKey="key"
       paper={{ bordered: true, size: 'small' }}
-      columns={columns(text, minorUnit, printed)}
+      columns={columns(text, minorUnit, printed, dated)}
       dataSource={figures === undefined ? undefined : rowsOf(figures.parties, text)}
       loading={loading}
       emptyText={text.empty}
@@ -214,12 +233,8 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
             {deduction !== null && (
               <Table.Summary.Row>
                 <Table.Summary.Cell index={0}>{text.creditLabel}</Table.Summary.Cell>
-                {blanks(1, columnCount - 2)}
-                <Table.Summary.Cell
-                  index={columnCount - 1}
-                  align="right"
-                  className={pinnedEndClass}
-                >
+                {blanks(1, last - 1)}
+                <Table.Summary.Cell index={last} align="right" className={pinnedEndClass}>
                   {money(deduction)}
                 </Table.Summary.Cell>
               </Table.Summary.Row>
@@ -228,13 +243,13 @@ export function AgingTable({ text, figures, loading, printed = false }: AgingTab
               <Table.Summary.Cell index={0}>
                 <strong>{messages.reports.totalLabel}</strong>
               </Table.Summary.Cell>
-              {blanks(1, 3)}
+              {blanks(1, facts - 1)}
               {ageGroups.map(({ key }, i) => (
-                <Table.Summary.Cell key={key} index={i + 4} align="right">
+                <Table.Summary.Cell key={key} index={i + facts} align="right">
                   <strong>{money(buckets[key])}</strong>
                 </Table.Summary.Cell>
               ))}
-              <Table.Summary.Cell index={columnCount - 1} align="right" className={pinnedEndClass}>
+              <Table.Summary.Cell index={last} align="right" className={pinnedEndClass}>
                 <strong>{money(balance)}</strong>
               </Table.Summary.Cell>
             </Table.Summary.Row>

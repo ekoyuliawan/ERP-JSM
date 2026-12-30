@@ -14,16 +14,6 @@
   width: var(--ant-filter-compare-width);
 }
 
-.filters .status {
-  width: var(--ant-filter-status-width);
-}
-
-.filters .account,
-.filters .search {
+.filters .account {
   width: var(--ant-filter-account-width);
-}
-
-/* In line with the isian beside it, not set in by a button's padding. */
-.filters .clear {
-  padding-inline: 0;
 }

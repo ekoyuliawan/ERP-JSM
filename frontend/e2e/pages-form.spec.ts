@@ -1169,6 +1169,36 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
           .map((each) => each.getAttribute('title') ?? each.textContent),
       );
 
+  for (const [name, path] of forms) {
+    test(`${name}: angka di kolom terakhir berhenti di tepi isi halaman, tidak di tepi jendela`, async ({
+      page,
+    }) => {
+      await openForm(page, 1440, path);
+
+      const gaps = await lines(page).evaluate((table) =>
+        ['thead th', 'tbody tr[data-line] td', 'tfoot td'].map((cells) => {
+          const cell = [...table.querySelectorAll(cells)].filter((each) =>
+            each.matches(':last-child'),
+          )[0];
+          const range = document.createRange();
+          range.selectNodeContents(cell ?? table);
+          const text = document.createTreeWalker(cell ?? table, NodeFilter.SHOW_TEXT);
+          let last: Node | null = null;
+          while (text.nextNode()) {
+            last = text.currentNode;
+          }
+          if (last !== null) {
+            range.selectNodeContents(last);
+          }
+          return Math.round(
+            table.getBoundingClientRect().right - range.getBoundingClientRect().right,
+          );
+        }),
+      );
+      expect(gaps).toEqual([16, 16, 16]);
+    });
+  }
+
   const deductionLabels = [
     messages.customerPayments.discountLabel,
     messages.customerPayments.pph23Label,
@@ -1614,12 +1644,25 @@ test.describe('form Tagihan Vendor', () => {
 
     test(`pesan salah di kepala form tidak menggeser kisi pada ${size}`, async ({ page }) => {
       await openUsual(page, width, height);
-      const place = () => boxOf(lines(page).locator('thead th').first());
+      const first = lines(page).locator('thead th').first();
+      // Where the lines come to rest: a message grows into place, and read at once they have yet to
+      // move, which hid that it did move them (#612).
+      const place = async () => {
+        await first.evaluate(async (head) => {
+          for (let still = 0, y = NaN; still < 10; still += 1) {
+            await new Promise(requestAnimationFrame);
+            const now = head.getBoundingClientRect().y;
+            still = now === y ? still : 0;
+            y = now;
+          }
+        });
+        return boxOf(first);
+      };
       const before = await place();
       for (const [label, typed] of [
-        // One in each row of isian. Not Nomor Faktur Pajak, whose message stands under the
-        // sentence it keeps, and pushes the lines down at every height.
+        // One in each row of isian, and the number that may come later, which says so inside it.
         [text.billNumberLabel, unbroken + unbroken],
+        [text.taxInvoiceNumberLabel, '123'],
         [text.taxInvoiceDateLabel, ''],
       ] as const) {
         await headInput(page, label).fill(typed);

@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { useScrollRegion } from '../hooks/useScrollRegion';
+import { useStickyTable } from '../hooks/usePrinting';
 import { useStickyOffset } from '../hooks/useStickyHead';
 import { lineRow } from '../lib/lineChecks';
 import { formatAmount } from '../lib/money';
@@ -157,6 +158,7 @@ export function SheetLines<Row extends object>({
   minWidth,
 }: SheetLinesProps<Row>) {
   const offsetHeader = useStickyOffset();
+  const stickyTable = useStickyTable(minWidth ?? true, { offsetHeader });
   const scrollRegion = useScrollRegion(label);
   const [all, setAll] = useState(false);
   const around = useRef<HTMLDivElement>(null);
@@ -191,8 +193,7 @@ export function SheetLines<Row extends object>({
               ...(anchored ? lineRow((index ?? 0) + 1) : { tabIndex: -1 }),
               ...(collapsed && (index ?? 0) >= sheetRows && { hidden: true }),
             })}
-            scroll={{ x: minWidth ?? true }}
-            sticky={{ offsetHeader }}
+            {...stickyTable}
             className={styles.lines ?? ''}
             classNames={{
               header: { cell: styles.headCell ?? '' },

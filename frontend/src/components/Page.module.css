@@ -63,9 +63,9 @@
   color: var(--ant-color-text-secondary);
 }
 
-/* A list on paper keeps its title and leaves out what can be pressed. */
+/* A page on paper keeps its title and leaves out what can be pressed. */
 @media print {
-  .head:has(+ .fill) .actions {
+  .head .actions {
     display: none;
   }
 }

@@ -174,7 +174,6 @@ const vendorBillText = {
   deductionsTitle: 'Baris pengurang',
   addDeduction: 'Tambah baris pengurang',
   deductionRemoved: (no: number) => `Baris pengurang ${String(no)} dihapus.`,
-  deductionNumber: (no: number) => `Baris pengurang ${String(no)}`,
   removeDeduction: (no: number) => `Hapus baris pengurang ${String(no)}`,
   deductionAccountLabel: 'Akun pengurang',
   deductionDescriptionLabel: 'Keterangan pengurang',
@@ -237,7 +236,7 @@ const vendorBillText = {
   ...taxInvoiceText,
   taxInvoiceHelp:
     'Salin nomor dan tanggal dari Faktur Pajak Vendor. Mencatat ini tidak menjurnal dan tidak mengubah status tagihan; mencatat lagi mengganti yang sebelumnya.',
-  taxInvoiceFormHelp: 'Boleh dicatat belakangan.',
+  taxInvoicePlaceholder: 'Boleh menyusul',
   taxInvoiceMissing: 'Belum diterima',
 };
 
@@ -621,7 +620,6 @@ export const messages = {
     openChangedDocument: 'Buka dokumennya',
     allStatuses: 'Semua',
     invalidRange: 'Tanggal akhir tidak boleh sebelum tanggal awal.',
-    activeFilters: (count: number) => `${String(count)} filter aktif`,
     clearFilters: 'Hapus semua filter',
     rangeFrom: 'dari',
     rangeTo: 'sampai',

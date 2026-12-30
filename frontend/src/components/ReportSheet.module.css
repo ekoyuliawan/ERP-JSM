@@ -75,6 +75,35 @@
   background: var(--ant-color-bg-layout);
 }
 
+/* An amount partly under it would read as a smaller one: it fades out there, until the last column
+   is scrolled into view. A table that fits scrolls nowhere, so nothing in it fades. */
+@supports (animation-timeline: scroll()) {
+  .box :global(.ant-table-wrapper) .pinnedEnd::after {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 100%;
+    width: calc(var(--ant-margin-xl) * 2);
+    opacity: 0;
+    background: linear-gradient(to left, var(--ant-color-bg-container) 40%, transparent);
+    pointer-events: none;
+    animation: covered linear;
+    animation-timeline: scroll(nearest inline);
+  }
+
+  .box :global(.ant-table-wrapper) thead .pinnedEnd::after,
+  .box :global(.ant-table-wrapper) tfoot .pinnedEnd::after {
+    background: linear-gradient(to left, var(--ant-color-bg-layout) 40%, transparent);
+  }
+}
+
+@keyframes covered {
+  0%,
+  99% {
+    opacity: 1;
+  }
+}
+
 /* The column that takes what the others leave, and ends a long name in an ellipsis. */
 .box .grow {
   width: 100%;
@@ -91,6 +120,13 @@
   .box :global(.ant-table-wrapper) th:last-child,
   .box :global(.ant-table-wrapper) td:last-child {
     padding-inline-end: var(--ant-padding-xs);
+  }
+}
+
+/* An aging has ten, which an ordinary laptop shows whole only when held as close. */
+@media screen and (max-width: 1679.98px) {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):not(:first-child, :last-child) {
+    padding-inline: var(--ant-padding-xxs);
   }
 }
 
@@ -135,6 +171,10 @@
   .box :global(.ant-table-wrapper) .pinnedEnd {
     position: static;
     border-inline-start: 0;
+  }
+
+  .box :global(.ant-table-wrapper) .pinnedEnd::after {
+    display: none;
   }
 
   .bounded {

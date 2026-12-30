@@ -139,7 +139,6 @@ const shape = {
   listPanelWidth: 300,
   // Not AntD tokens: how wide the filters of a list are, so they stand in one row.
   filterAccountWidth: 280,
-  filterStatusWidth: 120,
   // What a statement is compared with, under its longest choice.
   filterCompareWidth: 240,
   filterDateWidth: 100,

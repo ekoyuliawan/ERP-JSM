@@ -406,7 +406,7 @@ export function LineDate<Values extends FieldValues, Name extends FieldPath<Valu
           aria-label={nameOf(label, line)}
           placeholder={emptyText(isLeftWrong, undefined, label)}
           // The column names it, and is too narrow for a mark beside the value.
-          {...(inGrid && { suffixIcon: null })}
+          {...(inGrid && { suffix: null })}
           style={{ width }}
           value={field.value}
           onChange={field.onChange}

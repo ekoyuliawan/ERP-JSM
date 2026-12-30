@@ -773,10 +773,17 @@ test.describe('nama User 100 karakter tanpa spasi', () => {
 });
 
 // Every page of the application, not one per kind (#288): axe, and no sideways scroll, at both
-// desktop widths. Lists, details and edit forms hold the worst data; a print holds ordinary data,
+// desktop widths, and the latter in every window it is used in. Lists, details and edit forms hold the worst data; a print holds ordinary data,
 // since paper has one width. The pages and their answers are in visits.ts, and the last test holds
 // that list to the router.
 test.describe('setiap halaman', () => {
+  // The rest of the windows the application is used in (#540): a short laptop to a large screen.
+  const otherWindows = [
+    [1280, 600],
+    [1366, 768],
+    [1440, 900],
+    [1920, 950],
+  ] as const;
   for (const { route, path, state, instead, worst, checkedWorst } of visits) {
     const name = state === undefined ? route : `${route} (${state})`;
     test(`${name} lolos axe dan tidak bergulir ke samping`, async ({ page }) => {
@@ -817,6 +824,14 @@ test.describe('setiap halaman', () => {
           .toEqual([]);
         expect
           .soft(await pageOverflow(page), `meluap pada ${String(width)}px`)
+          .toBeLessThanOrEqual(0);
+      }
+      // Paper has one width.
+      for (const [width, height] of route.startsWith('/print/') ? [] : otherWindows) {
+        await page.setViewportSize({ width, height });
+        await expect(loaded).toBeVisible();
+        expect
+          .soft(await pageOverflow(page), `meluap pada ${String(width)} × ${String(height)}`)
           .toBeLessThanOrEqual(0);
       }
       expect(unanswered).toEqual([]);
@@ -930,6 +945,23 @@ test.describe('setiap halaman', () => {
           'Jasa pengamanan, kebersihan, dan pengemudi untuk gedung kantor pusat serta gudang Cakung di Jakarta ',
         service_period_from: '2025-12-01',
         service_period_to: '2026-01-01',
+      },
+    },
+    {
+      title: 'Faktur Penjualan untuk Pemungut PPN dengan Hal 100 karakter dan alamat 120 karakter',
+      path: '/print/sales/invoices',
+      api: 'sales-invoices',
+      document: {
+        ...collectedInvoice,
+        subject:
+          'Jasa pengamanan, kebersihan, dan pengemudi untuk gedung kantor pusat serta gudang Cakung di Jakarta ',
+        service_period_from: '2025-12-01',
+        service_period_to: '2026-01-01',
+        billed_customer: {
+          ...collectedInvoice.billed_customer,
+          billing_address:
+            'Gedung Graha Sentosa Lantai 12 Suite 1205-1208, Jl. Jenderal Gatot Subroto Kavling 27-29, RT 004 RW 002, Kuningan Timur',
+        },
       },
     },
     {

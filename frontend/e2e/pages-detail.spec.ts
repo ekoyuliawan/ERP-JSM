@@ -525,6 +525,27 @@ test.describe('detail dokumen', () => {
     await expect(last).toBeVisible();
   });
 
+  // Ctrl P once drew the heads in the widths of the screen: Debit stood over the credits, Kredit
+  // was cut, and the buttons were on paper (#540).
+  test('Ctrl P mencetak tiap judul kolom di atas angkanya, tanpa tombol', async ({ page }) => {
+    await openInvoice(page, posted, 1366);
+
+    await page.evaluate(() => window.dispatchEvent(new Event('beforeprint')));
+    await page.emulateMedia({ media: 'print' });
+    await page.setViewportSize({ width: 703, height: 1000 });
+
+    const journal = page.getByRole('region', { name: cycle.journalEntryTitle });
+    await expect(journal.getByRole('table')).toHaveCount(1);
+    const { side } = messages.journalEntry;
+    const head = await journal.getByRole('columnheader', { name: side.CREDIT }).boundingBox();
+    const amounts = journal.getByRole('row').nth(1).getByRole('cell');
+    const credit = await amounts.last().boundingBox();
+    expect(head?.width).toBeGreaterThan(0);
+    expect(head?.x).toBe(credit?.x);
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    await expect(page.getByRole('button', { name: cycle.moreActions })).toBeHidden();
+  });
+
   test('tampil seperti gambar acuan', async ({ page }) => {
     await openInvoice(page, posted, 1200);
     await expect(page).toHaveScreenshot('detail.png', { animations: 'disabled', fullPage: true });
@@ -724,6 +745,27 @@ test.describe('detail dokumen lain', () => {
       });
     }
   }
+
+  // A name of 100 characters with no space once ran under the Nominal, Kode Pajak and all (#540).
+  test('Keterangan Uang Muka yang panjang tidak mendorong Kode Pajak keluar', async ({ page }) => {
+    for (const visit of visits.filter(({ route }) =>
+      ['/sales/deposits/$customerDepositId', '/purchasing/deposits/$vendorDepositId'].includes(
+        route,
+      ),
+    )) {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openAt(page, visit.path, title(page), visit.worst);
+      const value = page.getByRole('table').last();
+      await expect(value).toBeVisible();
+
+      expect(
+        await value.evaluate((table) => {
+          const box = table.parentElement;
+          return box === null ? undefined : box.scrollWidth - box.clientWidth;
+        }),
+      ).toBeLessThanOrEqual(0);
+    }
+  });
 
   // #238: a table that scrolls sideways has no link in every row to carry the keyboard into it.
   test('tabel baris yang lebar bisa difokus dan digulir dengan papan ketik', async ({ page }) => {

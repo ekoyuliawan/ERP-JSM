@@ -23,6 +23,8 @@ interface TextFieldProps<
   multiline?: boolean | 'folded';
   /** Marks the label and tells the input it has to be filled in. */
   required?: boolean;
+  /** What stands in the input while it is empty, such as that it may stay so for now. */
+  placeholder?: string;
   /** Said under the input, whether or not it has an error. */
   extra?: ReactNode;
   /**
@@ -47,6 +49,7 @@ export function TextField<
   idPrefix,
   multiline = false,
   required = false,
+  placeholder,
   extra,
   revalidates,
 }: TextFieldProps<Values, Name>) {
@@ -65,6 +68,7 @@ export function TextField<
           'aria-invalid': help !== undefined,
           'aria-describedby': help === undefined ? undefined : helpId,
           ...(required ? { 'aria-required': true } : {}),
+          ...(placeholder !== undefined && { placeholder }),
         };
         return (
           <Form.Item

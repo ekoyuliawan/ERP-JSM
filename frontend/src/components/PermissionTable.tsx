@@ -1,6 +1,7 @@
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
 import { Checkbox, Flex, Table, type TableColumnsType, Tabs, theme, Typography } from 'antd';
 
+import { useStickyTable } from '../hooks/usePrinting';
 import { useScrollRegion } from '../hooks/useScrollRegion';
 import type { Permission } from '../lib/api/client';
 import { messages } from '../lib/messages';
@@ -94,6 +95,7 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
   const { token } = theme.useToken();
   const label = `${text.permissionsTitle} ${group.module}`;
   const scrollRegion = useScrollRegion(label);
+  const stickyTable = useStickyTable(true, true);
   const held = new Set(value);
 
   const columns: TableColumnsType<TableRow> = [
@@ -152,8 +154,7 @@ function PermissionTable({ group, value, onChange }: PermissionProps & { group: 
           columns={columns}
           dataSource={sectioned(group)}
           pagination={false}
-          scroll={{ x: true }}
-          sticky
+          {...stickyTable}
         />
       </div>
       {notes.length > 0 && (

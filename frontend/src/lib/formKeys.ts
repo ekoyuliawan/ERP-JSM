@@ -88,7 +88,9 @@ export function afterIsian(event: KeyboardEvent<HTMLElement>, atEnd: () => void)
       if (document.activeElement === target) {
         goOn(form, target, atEnd);
       } else if (!target.isConnected && document.activeElement === document.body) {
-        next?.focus();
+        if (next !== undefined) {
+          arriveAt(next);
+        }
       }
     });
   } else if (key === 'Tab') {
@@ -120,7 +122,15 @@ function tabOn(event: KeyboardEvent, form: Element, from: HTMLElement): void {
   const next = stops[stops.indexOf(from) + (event.shiftKey ? -1 : 1)];
   if (next !== undefined) {
     event.preventDefault();
-    next.focus();
+    arriveAt(next);
+  }
+}
+
+/** Focuses `next` with what it holds selected, as the browser's own Tab does: typing replaces it. */
+function arriveAt(next: HTMLElement): void {
+  next.focus();
+  if (next instanceof HTMLInputElement) {
+    next.select();
   }
 }
 
@@ -133,6 +143,6 @@ function goOn(form: Element, from: HTMLElement, atEnd: () => void): void {
   if (next === undefined) {
     atEnd();
   } else {
-    next.focus();
+    arriveAt(next);
   }
 }

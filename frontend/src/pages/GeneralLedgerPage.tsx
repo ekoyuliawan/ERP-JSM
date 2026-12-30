@@ -48,7 +48,7 @@ export function GeneralLedgerPage() {
 /** "12.500.000,50 D": the amount and the side it lies on; a zero balance has no side. */
 function formatBalance(balance: Balance, minorUnit: number): string {
   const amount = formatAmount(balance.amount, minorUnit);
-  return balance.side === undefined ? amount : `${amount} ${text.sideShort[balance.side]}`;
+  return balance.side === undefined ? amount : `${amount}\u00a0${text.sideShort[balance.side]}`;
 }
 
 /**
