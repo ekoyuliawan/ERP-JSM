@@ -20,7 +20,12 @@ import {
   subtractAmounts,
   sumAmounts,
 } from './money';
-import { expectedTermDiscount, type DiscountedLine, termDiscountOnLeaving } from './termDiscount';
+import {
+  type DiscountedLine,
+  expectedTermDiscount,
+  givenTerm,
+  termDiscountOnLeaving,
+} from './termDiscount';
 
 const text = messages.customerPayments;
 
@@ -409,19 +414,20 @@ export function discountOnLeaving(
   invoice: OpenInvoice,
   line: CustomerPaymentLineValues,
   minorUnit: number,
+  noted: string,
   cashReceived?: string,
 ): string | undefined {
-  const { discount } = expectedDeductions(invoice);
+  const given = givenTerm(expectedDeductions(invoice).discount, noted);
   const cash =
     cashReceived === undefined
       ? line.cash
       : followingCash(
           invoice.outstanding,
-          { ...line, discount: formatAmount(discount, minorUnit) },
+          { ...line, discount: formatAmount(given, minorUnit) },
           cashReceived,
           minorUnit,
         );
-  return termDiscountOnLeaving(termDiscountOf(invoice, { ...line, cash }), line, minorUnit);
+  return termDiscountOnLeaving(termDiscountOf(invoice, { ...line, cash }), noted, line, minorUnit);
 }
 
 /** What an invoice leaves to be received as Tunai once its deductions settle their part. */

@@ -257,6 +257,19 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(figure(text.overpaymentLabel)).toBe('20.000,00');
   });
 
+  it('mengosongkan diskon sesudah tanggal melewati batas diskon dan Tunai diterima dikurangi', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    server.use(...serveReceiptForm([{ ...source, discount: '0' }]));
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '01/07/2026');
+    await screen.findByText(text.discountDiffers('0,00'));
+
+    await user.type(receivedField(), '5000000');
+    await user.tab();
+
+    expect(lineField(text.discountLabel, 1)).toHaveValue('');
+    expect(lineField(text.cashLabel, 1)).toHaveValue('5.000.000,00');
+  });
+
   it('menyimpan diskon yang terisi lagi beserta Tunai barisnya saat Ctrl+S ditekan di Tunai diterima', async () => {
     let saved: CustomerPaymentInput | undefined;
     const draft = customerPayment.draft();

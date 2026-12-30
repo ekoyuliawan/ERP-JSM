@@ -58,6 +58,7 @@ import {
   vendorDeposits,
   vendorPayments,
 } from '../lib/sourceDocuments';
+import { noteTerms, notedTerm } from '../lib/termDiscount';
 import {
   billLine,
   discountOf,
@@ -205,6 +206,7 @@ function useBillCandidates(control: Control<VendorPaymentValues>) {
   const vendorId = useWatch({ control, name: 'vendor_id' });
   const date = useWatch({ control, name: 'document_date' });
   const open = useOpenBills(vendorId, date);
+  noteTerms(control, open.data);
   const candidates = useMemo(
     () =>
       (open.data ?? []).map((bill) => ({
@@ -325,7 +327,8 @@ function AmountCell({
   // A Potongan the Termin gave is for a bill the Tunai pay off.
   const judge = (openBill: OpenBill, index: number) => {
     const line = form.getValues(lineAt(index));
-    const discount = discountOnLeaving(openBill, line, currency.minor_unit);
+    const noted = notedTerm(form.control, openBill.id);
+    const discount = discountOnLeaving(openBill, line, currency.minor_unit, noted);
     if (discount !== undefined) {
       fillValue(form, linePath(index, 'discount'), discount);
     }

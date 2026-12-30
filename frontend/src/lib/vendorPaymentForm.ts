@@ -226,8 +226,9 @@ export function discountOnLeaving(
   bill: OpenBill,
   line: VendorPaymentLineValues,
   minorUnit: number,
+  noted: string,
 ): string | undefined {
-  return termDiscountOnLeaving(termDiscountOf(bill, line), line, minorUnit);
+  return termDiscountOnLeaving(termDiscountOf(bill, line), noted, line, minorUnit);
 }
 
 /** The Total Potongan the lines typed so far add up to. */
