@@ -10,11 +10,8 @@ export const users = {
     name: 'Rina Pengaju',
     roles: ['Staf Penjualan', 'Staf Kas & Bank', 'Staf Pembelian'],
   },
-  pemeriksa: {
-    email: 'pemeriksa@uji.test',
-    name: 'Bayu Pemeriksa',
-    roles: ['Akuntan', 'Pimpinan'],
-  },
+  akuntan: { email: 'akuntan@uji.test', name: 'Dewi Akuntan', roles: ['Akuntan'] },
+  pemeriksa: { email: 'pemeriksa@uji.test', name: 'Bayu Pemeriksa', roles: ['Pimpinan'] },
 } as const;
 
 export type UserKey = keyof typeof users;
