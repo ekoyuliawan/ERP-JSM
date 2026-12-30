@@ -240,6 +240,7 @@ export const responses: Record<string, unknown> = {
   '/api/v1/invoice-handovers/form-options': handoverFormOptions,
   [`/api/v1/invoice-handovers/${handover.id}`]: handover,
   '/api/v1/me': me,
+  '/api/v1/sign-in-brand': { legal_name: me.company.legal_name },
   '/api/v1/fiscal-years': fiscalYears,
   '/api/v1/sales-invoices': summed(summaries),
   '/api/v1/sales-invoices/filter-options': { customers: [customer] },
