@@ -578,7 +578,7 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
             const first =
               element.tagName.toLowerCase() === 'svg'
                 ? element.getBoundingClientRect()
-                : range.getClientRects()[0];
+                : Array.from(range.getClientRects()).at(0);
             const left = (first?.left ?? 0) - card.getBoundingClientRect().left - card.clientLeft;
             return `${element.tagName.toLowerCase()} ${String(Math.round(left))}`;
           }),
@@ -613,7 +613,7 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
       part.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
-        const box = range.getClientRects()[0];
+        const box = Array.from(range.getClientRects()).at(0);
         return { x: box?.x ?? 0, top: box?.top ?? 0, bottom: box?.bottom ?? 0 };
       });
     const head = await start(page.getByText(messages.roles.modulesLabel, { exact: true }));
@@ -624,7 +624,7 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     expect(names.length).toBeGreaterThan(3);
     for (const [at, name] of names.entries()) {
       expect(name.x).toBeCloseTo(head.x, 0);
-      const above = names[at - 1];
+      const above = at === 0 ? undefined : names.at(at - 1);
       if (above !== undefined) {
         expect(Math.abs(name.top - above.bottom - 24)).toBeLessThanOrEqual(2);
       }
