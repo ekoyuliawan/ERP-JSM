@@ -98,6 +98,7 @@ export function formShortcuts({
           ? [
               { keys: ['Alt ↑', 'Alt ↓'], does: form.move },
               { keys: ['Alt Delete'], does: picked ? form.uncheck : form.remove },
+              ...(picked ? [{ keys: [form.spaceKey], does: form.check }] : []),
               ...(picked
                 ? []
                 : [

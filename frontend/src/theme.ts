@@ -159,6 +159,12 @@ export const windowQueries = {
 
 export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 
+/** A short window, such as a laptop's browser, from the width where a form is as tall as it. */
+export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
+
+/** The isian above a form's lines in such a window: lower, so more lines show (#569). */
+export const shortHeadTheme: ThemeConfig = { token: { controlHeight: 32 } };
+
 const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
   below1240 ? 6 : below1366 ? 8 : 10;
 

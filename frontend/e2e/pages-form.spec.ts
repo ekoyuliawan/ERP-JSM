@@ -1544,6 +1544,112 @@ test.describe('form Tagihan Vendor', () => {
     await expect.poll(() => uncovered(cell(page, text.ppnLabel, 2))).toBe(true);
   });
 
+  // The short window of a laptop, where an ordinary bill left its way to add a line under the bar
+  // (#569).
+  const openUsual = async (page: Page, width: number, height: number) => {
+    await page.setViewportSize({ width, height });
+    await openAt(
+      page,
+      `/purchasing/bills/${billForms.usualBill.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      billForms.usual,
+    );
+    await page.clock.runFor(1_000);
+  };
+  /** How far the page itself can still be scrolled down. */
+  const pageScroll = (page: Page) =>
+    page.evaluate(() =>
+      Math.max(
+        ...[document.documentElement, ...document.querySelectorAll('main')].map(
+          (box) => box.scrollHeight - box.clientHeight,
+        ),
+      ),
+    );
+  /** The lines whole between the column names and the lane. */
+  const linesSeen = (page: Page) =>
+    lines(page).evaluate((table) => {
+      const top = table.querySelector('thead th')?.getBoundingClientRect().bottom ?? 0;
+      const foot = table.closest('#baris')?.getBoundingClientRect().bottom ?? 0;
+      return [...table.querySelectorAll('tbody tr[data-line]')]
+        .map((row) => row.getBoundingClientRect())
+        .filter((row) => row.top >= top - 1 && row.bottom <= foot + 1).length;
+    });
+  const headInput = (page: Page, label: string) => page.getByLabel(label, { exact: true });
+  const terms = (page: Page) => page.getByRole('region', { name: text.termTitle });
+  const boxOf = async (part: Locator) => {
+    const box = await part.boundingBox();
+    if (box === null) {
+      throw new Error('tidak tergambar');
+    }
+    return box;
+  };
+
+  for (const [width, height] of [
+    [1280, 600],
+    [1366, 650],
+  ] as const) {
+    const size = `${String(width)} × ${String(height)}`;
+
+    test(`tagihan biasa pada ${size}: Tambah baris dan tiga baris tampak tanpa menggulir`, async ({
+      page,
+    }) => {
+      await openUsual(page, width, height);
+
+      expect(await pageScroll(page)).toBeLessThanOrEqual(0);
+      const add = page.getByRole('button', { name: shared.addLine, exact: true });
+      await expect(add).toBeInViewport({ ratio: 1 });
+      expect(await uncovered(add)).toBe(true);
+      expect(await linesSeen(page)).toBeGreaterThanOrEqual(3);
+      // The keys of the lines give their room up: Bantuan names them.
+      await expect(page.getByText(shared.addLine, { exact: true })).toBeVisible();
+      await expect(page.getByText('salin dari atas')).toBeHidden();
+      expect((await boxOf(headInput(page, text.billNumberLabel))).height).toBe(32);
+      // Termin pembayaran stands beside the second row of isian, not under it.
+      const second = await boxOf(headInput(page, text.taxInvoiceDateLabel));
+      const term = await boxOf(terms(page));
+      expect(term.y).toBeLessThan(second.y + second.height);
+      expect(term.x).toBeGreaterThan(second.x + second.width);
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test(`pesan salah di kepala form tidak menggeser kisi pada ${size}`, async ({ page }) => {
+      await openUsual(page, width, height);
+      const place = () => boxOf(lines(page).locator('thead th').first());
+      const before = await place();
+      for (const [label, typed] of [
+        // One in each row of isian. Not Nomor Faktur Pajak, whose message stands under the
+        // sentence it keeps, and pushes the lines down at every height.
+        [text.billNumberLabel, unbroken + unbroken],
+        [text.taxInvoiceDateLabel, ''],
+      ] as const) {
+        await headInput(page, label).fill(typed);
+        await headInput(page, label).press('Tab');
+        await expect(headInput(page, label)).toHaveAttribute('aria-invalid', 'true');
+        expect(await place()).toEqual(before);
+      }
+      expect(await pageScroll(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  test('di jendela yang tinggi kepala form dan petunjuk tombol tetap seperti biasa', async ({
+    page,
+  }) => {
+    await openUsual(page, 1280, 761);
+
+    await expect(page.getByText('salin dari atas')).toBeVisible();
+    expect((await boxOf(headInput(page, text.billNumberLabel))).height).toBe(36);
+    const second = await boxOf(headInput(page, text.taxInvoiceDateLabel));
+    expect((await boxOf(terms(page))).y).toBeGreaterThan(second.y + second.height);
+
+    // Made shorter while something is typed in: the isian is not drawn anew.
+    await headInput(page, text.billNumberLabel).focus();
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await expect
+      .poll(async () => (await boxOf(headInput(page, text.billNumberLabel))).height)
+      .toBe(32);
+    await expect(headInput(page, text.billNumberLabel)).toBeFocused();
+  });
+
   test('kesalahan pada pajak sebuah baris membawa ke isiannya di jalur', async ({ page }) => {
     await openForm(page, 1440);
     await cell(page, text.ppnLabel, 2).fill('1,5');
@@ -1555,6 +1661,111 @@ test.describe('form Tagihan Vendor', () => {
     expect(await shown(page, 2)).toBe(true);
     await expect(page.getByText(text.taxWholeUnit, { exact: true })).toBeVisible();
     expect(await uncovered(cell(page, text.ppnLabel, 2))).toBe(true);
+  });
+});
+
+// What gives the lines their room in a short window pushes nothing off the page (#569).
+test.describe('form dokumen di jendela pendek', () => {
+  const shared = messages.documentForm;
+  const openShort = async (page: Page, path: string) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openAt(
+      page,
+      path,
+      page.getByText(shared.save, { exact: true }),
+      visits.find((visit) => visit.path === path)?.instead,
+    );
+    await page.clock.runFor(1_000);
+  };
+
+  // With nobody chosen, the Termin says why it has none: a sentence, beside the isian.
+  for (const path of ['/sales/invoices/new', '/purchasing/deposits/new']) {
+    test(`${path} tidak bergulir ke samping`, async ({ page }) => {
+      await openShort(page, path);
+
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
+  // A Termin with a discount and an address says the most: chosen, it takes no line from the grid.
+  const whom = {
+    ...formOptions.customers[0],
+    payment_term: {
+      id: '0190f1d2-0000-7000-8000-0000000f1002',
+      name: 'Net 30',
+      net_days: 30,
+      discount_percent: '2',
+      discount_days: 10,
+    },
+  };
+  for (const width of [1024, 1280, 1366]) {
+    test(`memilih Pelanggan tidak menggeser kisi pada ${String(width)} × 600`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 600 });
+      await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+        '/api/v1/sales-invoices/form-options': { ...formOptions, customers: [whom] },
+      });
+      await page.clock.runFor(1_000);
+      const place = () => page.locator('#baris thead th').first().boundingBox();
+      const before = await place();
+
+      await page.getByRole('combobox', { name: messages.salesInvoices.customerLabel }).click();
+      await page.getByTitle(whom.name).last().click();
+      await expect(
+        page.getByRole('region', { name: messages.salesInvoices.termTitle }),
+      ).toContainText('Diskon 2%');
+
+      expect(await place()).toEqual(before);
+    });
+  }
+
+  // The room kept for the box about the PPN is as high as the box that comes.
+  test('pilihan PPN dipungut yang menjadi ruang kosong tidak menggeser kisi', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await openAt(page, '/sales/invoices/new', page.getByText(shared.save, { exact: true }), {
+      '/api/v1/sales-invoices/form-options': {
+        ...formOptions,
+        customers: [{ ...whom, vat_collector: 'GOVERNMENT' }],
+      },
+    });
+    await page.clock.runFor(1_000);
+    await page.getByRole('combobox', { name: messages.salesInvoices.customerLabel }).click();
+    await page.getByTitle(whom.name).last().click();
+    const place = () => page.locator('#baris thead th').first().boundingBox();
+    const before = await place();
+
+    // A line with PPN brings the box, in the room kept for it.
+    await page
+      .getByRole('combobox', { name: shared.inLine(messages.salesInvoices.itemLabel, 1) })
+      .click();
+    await page.getByTitle(formOptions.items[0].name).last().click();
+    await page
+      .getByRole('combobox', { name: shared.inLine(messages.salesInvoices.taxCodeLabel, 1) })
+      .click();
+    await page.getByTitle(/PPN12/).last().click();
+    await page
+      .getByRole('textbox', {
+        name: shared.inLine(messages.salesInvoices.quantityLabel, 1),
+        exact: true,
+      })
+      .fill('1');
+    await page
+      .getByRole('textbox', {
+        name: shared.inLine(messages.salesInvoices.unitPriceLabel, 1),
+        exact: true,
+      })
+      .fill('1000000');
+    await expect(page.getByRole('checkbox')).toBeVisible();
+
+    expect(await place()).toEqual(before);
+  });
+
+  test('kalimat panjang di bilah tidak diperas ke banyak baris oleh angkanya', async ({ page }) => {
+    await openShort(page, '/sales/invoices/0190f1d2-0000-7000-8000-00000000f017/edit');
+
+    const sentence = page
+      .getByRole('group', { name: shared.barLabel })
+      .getByText(/sehingga ditolak/);
+    expect((await sentence.boundingBox())?.height).toBeLessThan(45);
   });
 });
 

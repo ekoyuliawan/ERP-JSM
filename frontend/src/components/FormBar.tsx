@@ -11,6 +11,9 @@ import styles from './FormBar.module.css';
 
 const text = messages.documentForm;
 
+/** The longest thing said at the start of the bar that may turn to more lines for the figures. */
+const briefLength = 40;
+
 const marks = {
   ready: CheckCircleIcon,
   open: CircleDashedIcon,
@@ -61,6 +64,9 @@ export function FormBar({
   );
   const mark = counted !== null ? 'wrong' : standing?.isReady === true ? 'ready' : 'open';
   const Mark = marks[mark];
+  const isBrief =
+    standing !== undefined &&
+    [...standing.said, ...(standing.notes ?? [])].every((part) => part.length <= briefLength);
   return (
     <div ref={bar} role="group" aria-label={text.barLabel} className={styles.bar}>
       {standing === undefined ? (
@@ -69,7 +75,7 @@ export function FormBar({
           {count}
         </div>
       ) : (
-        <div className={styles.standing}>
+        <div className={styles.standing} data-brief={isBrief || undefined}>
           <Mark
             aria-hidden
             weight={mark === 'open' ? 'regular' : 'fill'}

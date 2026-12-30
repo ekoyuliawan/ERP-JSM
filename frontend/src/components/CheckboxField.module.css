@@ -20,6 +20,5 @@
 
 /* Holds the line of a box that is not offered yet. */
 .room {
-  height: var(--ant-control-height);
   margin-bottom: var(--ant-padding-xs);
 }

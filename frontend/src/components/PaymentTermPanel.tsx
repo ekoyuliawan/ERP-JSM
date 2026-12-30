@@ -13,7 +13,7 @@ interface PaymentTermPanelText {
 
 /**
  * The Termin pembayaran of who a form's document is with, and what else is said about them, on one
- * line under the fields. `missing` says why there is no Termin: nobody chosen, or one no longer offered.
+ * line under the fields, or on a few beside them in a short window. `missing` says why there is no Termin: nobody chosen, or one no longer offered.
  */
 export function PaymentTermPanel({
   term,
@@ -29,15 +29,17 @@ export function PaymentTermPanel({
 }) {
   const id = useId();
   return (
-    <section aria-labelledby={id} className={styles.line}>
-      <h2 id={id} className={styles.title}>
-        {text.termTitle}
-      </h2>
-      {term === undefined ? (
-        <Typography.Text type="secondary">{missing}</Typography.Text>
-      ) : (
-        <Term term={term} text={text} note={note} />
-      )}
+    <section aria-labelledby={id} className={styles.panel}>
+      <div className={styles.line}>
+        <h2 id={id} className={styles.title}>
+          {text.termTitle}
+        </h2>
+        {term === undefined ? (
+          <Typography.Text type="secondary">{missing}</Typography.Text>
+        ) : (
+          <Term term={term} text={text} note={note} />
+        )}
+      </div>
     </section>
   );
 }
