@@ -1346,7 +1346,7 @@ export interface paths {
     get?: never;
     /**
      * Mencatat atau mengganti nomor dan tanggal Faktur Pajak dari Coretax pada Faktur Penjualan POSTED
-     * @description Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2 kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan. Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada `tax_invoice`.
+     * @description Hanya Faktur Penjualan POSTED yang menerima Faktur Pajak; status lain ditolak 422 pada `status` (faktur VOIDED tetap menyimpan yang pernah dicatat). Nomor terdiri atas 17 angka tanpa pemisah (2 kode transaksi, 2 kode status, 13 nomor seri; PER-11/PJ/2025 Pasal 37) dan unik di antara Faktur Penjualan. Dua angka pertama nomor yang baru mengikuti pemungut PPN-nya: `02` bila dipungut instansi pemerintah, `03` bila BUMN atau pemungut lain, dan selain keduanya bila dipungut JSM; yang tidak cocok ditolak 422 pada `number`. Nomor yang sama dicatat ulang tidak diperiksa. Mencatat lagi mengganti nomor dan tanggal sebelumnya (misal Faktur Pajak Pengganti) selama belum ada Nota Kredit POSTED yang merujuk faktur itu. Pencatatan tidak menjurnal, tidak mengubah status, `version`, atau isi faktur; pelaku dan waktunya tersimpan pada `tax_invoice`.
      */
     put: operations['recordSalesInvoiceTaxInvoice'];
     post?: never;
@@ -8567,7 +8567,7 @@ export interface components {
       party_npwp: string | null;
       /** @description Dasar yang dipakai Faktur Pajak, termasuk DPP Nilai Lain */
       dpp: components['schemas']['Decimal4'];
-      /** @description Positif, juga bagi Nota Kredit */
+      /** @description Positif, juga bagi Nota Kredit, kecuali di `output_collected`, tempat Nota Kredit negatif */
       ppn: components['schemas']['Decimal4'];
       /** @description Masa pengkreditan lebih dari 3 bulan sesudah bulan Faktur Pajaknya */
       late_credit: boolean;
@@ -8607,6 +8607,8 @@ export interface components {
       credit_notes: components['schemas']['VATSection'];
       /** @description PPN Masukan yang dikreditkan */
       input: components['schemas']['VATSection'];
+      /** @description PPN dipungut Pelanggan: Faktur Penjualan, Uang Muka Pelanggan, dan Nota Kredit (negatif) yang PPN-nya disetor Pelanggan sendiri. Tidak ikut PPN Keluaran, `balance`, maupun `output_ledger` */
+      output_collected: components['schemas']['VATSection'];
       /** @description PPN Masukan yang belum punya Faktur Pajak, tidak dijumlahkan */
       input_without_tax_invoice: components['schemas']['VATSection'];
       /** @description PPN Uang Muka Pelanggan yang belum punya Faktur Pajak dan uangnya belum diterima, tidak dijumlahkan */

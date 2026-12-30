@@ -931,6 +931,9 @@ export const messages = {
     output: 'PPN Keluaran',
     creditNotes: 'Nota Kredit',
     input: 'PPN Masukan',
+    outputCollected: 'PPN dipungut Pelanggan',
+    outputCollectedNote:
+      'Disetor Pelanggan sendiri, tidak masuk PPN Keluaran maupun Kurang atau Lebih bayar.',
     outputNotReceived: 'PPN uang muka belum diterima',
     inputWithoutTaxInvoice: 'PPN Masukan tanpa Faktur Pajak',
     inputNotCreditable: 'PPN tidak dapat dikreditkan',
