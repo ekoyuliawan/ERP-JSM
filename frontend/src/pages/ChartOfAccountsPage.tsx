@@ -71,6 +71,7 @@ import type {
 } from '../lib/api/client';
 import { AccountMappedError, PermissionDeniedError } from '../lib/api/errors';
 import { messages } from '../lib/messages';
+import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
@@ -105,6 +106,13 @@ function toRows(nodes: AccountTreeNode[]): AccountRow[] {
   );
 }
 
+function countPostable(nodes: AccountTreeNode[]): number {
+  return nodes.reduce(
+    (sum, { account, children }) => sum + (account.is_postable ? 1 : 0) + countPostable(children),
+    0,
+  );
+}
+
 function parentKeys(rows: AccountRow[]): string[] {
   return rows.flatMap((row) =>
     row.children === undefined ? [] : [row.key, ...parentKeys(row.children)],
@@ -132,16 +140,19 @@ function ChartOfAccountsContent() {
   // While searching every branch of the result is open, and one folded there is folded for that
   // word only, so the folds above come back when the search is cleared.
   const word = accountWord(search.q);
-  const [foldedFor, setFoldedFor] = useState<{ word: string; keys: ReadonlySet<string> }>({
-    word: '',
-    keys: new Set(),
-  });
-  const folded = word === '' ? collapsed : foldedFor.word === word ? foldedFor.keys : noKeys;
+  const [searchFolds, setSearchFolds] = useState({ of: '', keys: noKeys });
+  const searched = `${String(search.unmapped)} ${word}`;
+  // Forgotten while drawing, as soon as what is searched changes, so the same word typed again
+  // does not come back folded.
+  if (searchFolds.of !== searched) {
+    setSearchFolds({ of: searched, keys: noKeys });
+  }
+  const folded = word === '' ? collapsed : searchFolds.keys;
   const setFolded = (keys: ReadonlySet<string>) => {
     if (word === '') {
       setCollapsed(keys);
     } else {
-      setFoldedFor({ word, keys });
+      setSearchFolds({ of: searched, keys });
     }
   };
 
@@ -168,6 +179,9 @@ function ChartOfAccountsContent() {
   const editable = chart.data !== undefined && catalog.data !== undefined;
   // A tree with a part still missing says so; what was loaded before stays beside the message.
   const complete = editable && hasOwnData(listed);
+  // Under "Belum dipetakan" the headers are there only to say where an Akun stands.
+  const total =
+    found === undefined ? 0 : search.unmapped ? countPostable(found.nodes) : found.count;
   const canCreate = can(me.data, 'account.create');
   const canUpdate = can(me.data, 'account.update');
   const open = (next: Editor) => {
@@ -243,6 +257,11 @@ function ChartOfAccountsContent() {
           word={search.q}
           onSearch={(q) => {
             void navigate({ search: (prev) => ({ ...prev, q }), replace: true });
+            // A new result is read from its top, wherever the last one was scrolled to.
+            const sheet = document.getElementById(workScrollerId);
+            if (sheet !== null) {
+              sheet.scrollTop = 0;
+            }
           }}
         />
       }
@@ -281,7 +300,6 @@ function ChartOfAccountsContent() {
         </Checkbox>
         <Flex gap="small">
           <Button
-            type="text"
             disabled={word !== '' || parents.length === 0}
             onClick={() => {
               setCollapsed(new Set(parents));
@@ -290,7 +308,6 @@ function ChartOfAccountsContent() {
             {text.collapseAll}
           </Button>
           <Button
-            type="text"
             disabled={word !== '' || parents.length === 0}
             onClick={() => {
               setCollapsed(new Set());
@@ -311,14 +328,8 @@ function ChartOfAccountsContent() {
             columns={columns}
             {...tableContent(
               { dataSource: complete ? rows : undefined, loading: !complete },
-              <NoData filtered={search.unmapped || word !== ''}>
-                {/* Gives the table no width of its own, so a long word wraps instead of pushing the
-                    columns off the page. */}
-                <span
-                  style={{ display: 'block', contain: 'inline-size', overflowWrap: 'anywhere' }}
-                >
-                  {empty}
-                </span>
+              <NoData filtered={search.unmapped || word !== ''} quoting>
+                {empty}
               </NoData>,
             )}
             scroll={{ x: true }}
@@ -344,7 +355,8 @@ function ChartOfAccountsContent() {
       )}
       <ResultAnnouncement
         query={{
-          data: found === undefined ? undefined : { total: found.count },
+          // Nothing is said of a tree that is not on the page.
+          data: complete ? { total } : undefined,
           isError: listed.isError,
           isFetching: listed.isFetching,
           isPlaceholderData: listed.isPlaceholderData,

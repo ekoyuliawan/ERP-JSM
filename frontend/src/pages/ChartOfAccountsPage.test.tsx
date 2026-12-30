@@ -912,6 +912,10 @@ describe('Cari dan cabang di Bagan Akun', () => {
     await waitFor(() => {
       expect(codes()).toEqual(['1000', '1101']);
     });
+    // Aset is there only to say where Kas stands.
+    await waitFor(() => {
+      expect(resultAnnouncement()).toHaveTextContent(text.total(1));
+    });
     expect(router.state.location.search).toEqual({ unmapped: true, q: 'a' });
     await searchFor(user, 'gaji');
     expect((await screen.findAllByText(text.noMatchUnmapped('gaji'))).length).toBeGreaterThan(0);
@@ -941,7 +945,12 @@ describe('Cari dan cabang di Bagan Akun', () => {
     // A branch of the result can still be folded, for this word only.
     await user.click(button('Perkecil 6000 — Beban Usaha'));
     expect(codes()).toEqual(['6000']);
+    // Another word, then the same one again, comes back open.
     await searchFor(user, 'beban g');
+    await waitFor(() => {
+      expect(codes()).toEqual(['6000', '6101']);
+    });
+    await searchFor(user, 'gaji');
     await waitFor(() => {
       expect(codes()).toEqual(['6000', '6101']);
     });
