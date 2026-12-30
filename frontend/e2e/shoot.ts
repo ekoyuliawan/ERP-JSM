@@ -1,6 +1,7 @@
 /// <reference lib="dom" />
-// `npm run shoot -- <route atau alamat> [--keadaan memuat|kosong|gagal|terburuk]` photographs one
-// page, answered with the data of the browser checks, at 1440 × 900 and 1200 × 900 into .scratch/.
+// `npm run shoot -- <route atau alamat> [--keadaan memuat|kosong|sedikit|gagal|terburuk]`
+// photographs one page, answered with the data of the browser checks, at 1440 × 900, 1366 × 650, and
+// 1200 × 900 into .scratch/.
 // It starts its own Vite server, so it needs no build, backend, or Docker.
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -9,14 +10,18 @@ import { type Page, chromium, devices } from '@playwright/test';
 import { createServer } from 'vite';
 
 import config from '../playwright.config.ts';
-import { busy, still } from './browser.ts';
+import { busy, fewOf, listKeys, still } from './browser.ts';
 import { healthy } from './fixtures.ts';
 import { responses } from './fixtures/responses.ts';
 import { type Visit, visits } from './visits.ts';
 
-const states = ['memuat', 'kosong', 'gagal', 'terburuk'];
+const states = ['memuat', 'kosong', 'sedikit', 'gagal', 'terburuk'];
 const usage = `Pemakaian: npm run shoot -- <route atau alamat> [--keadaan ${states.join('|')}]`;
-const widths = [1440, 1200];
+const sizes = [
+  { width: 1440, height: 900 },
+  { width: 1366, height: 650 },
+  { width: 1200, height: 900 },
+];
 /** Always answered as usual, so the frame of the application stays. */
 const me = '/api/v1/me';
 
@@ -120,8 +125,7 @@ function emptied(pathname: string, body: unknown) {
   }
   const choices = pathname.endsWith('/form-options');
   const lists = Object.entries(body).filter(
-    ([key, value]) =>
-      Array.isArray(value) && (choices || ['items', 'rows', 'customers'].includes(key)),
+    ([key, value]) => Array.isArray(value) && (choices || listKeys.includes(key)),
   );
   if (lists.length === 0) {
     return undefined;
@@ -133,6 +137,15 @@ function emptied(pathname: string, body: unknown) {
     ...('totals' in body ? { totals: zeroed(body.totals) } : {}),
     ...('summary' in body ? { summary: zeroed(body.summary) } : {}),
   };
+}
+
+/** What `state` makes of an answer; undefined where it leaves it as it is. */
+function answeredIn(state: string | undefined, pathname: string, body: unknown) {
+  if (state === 'kosong') {
+    return emptied(pathname, body);
+  }
+  const few = state === 'sedikit' ? fewOf(body) : body;
+  return few === body ? undefined : few;
 }
 
 /** Answers the API for `page` in `state`, and keeps count of what that did. */
@@ -160,9 +173,9 @@ async function serve(page: Page, state: string | undefined, bodyFor: (path: stri
         await route.fulfill({ status: 500, body: `no fixture for ${pathname}` });
         return;
       }
-      const empty = data && state === 'kosong' ? emptied(pathname, body) : undefined;
-      seen.changed += empty === undefined ? 0 : 1;
-      await route.fulfill({ json: empty ?? body });
+      const other = data ? answeredIn(state, pathname, body) : undefined;
+      seen.changed += other === undefined ? 0 : 1;
+      await route.fulfill({ json: other ?? body });
     },
   );
   return seen;
@@ -204,7 +217,7 @@ async function main() {
       const page = await browser.newPage({
         ...devices['Desktop Chrome'],
         baseURL: server.resolvedUrls?.local[0],
-        viewport: { width: 1440, height: 900 },
+        viewport: sizes[0] ?? null,
       });
       const errors: string[] = [];
       page.on('pageerror', (error) => errors.push(error.message));
@@ -212,8 +225,8 @@ async function main() {
       const seen = await serve(page, state, bodyFor);
       await page.goto(address);
 
-      for (const width of widths) {
-        await page.setViewportSize({ width, height: 900 });
+      for (const { width, height } of sizes) {
+        await page.setViewportSize({ width, height });
         await settle(page, seen, state);
         if (state !== undefined && state !== 'terburuk' && seen.changed === 0) {
           throw new Refusal(`Halaman ${visit.route} tidak punya keadaan ${state}.`);
