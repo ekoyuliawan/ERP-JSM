@@ -91,7 +91,7 @@ describe('Cetak Faktur Penjualan', () => {
         .map((cell) => cell.textContent),
     ).toEqual([
       '1',
-      'JASA Jasa Outsourcing',
+      'JASA — Jasa Outsourcing',
       'Jasa Outsourcing Maret',
       '2,5',
       'Orang',

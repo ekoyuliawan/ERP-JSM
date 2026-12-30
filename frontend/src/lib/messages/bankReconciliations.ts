@@ -1,4 +1,4 @@
-import { count } from './shared.ts';
+import { count, refLabel } from './shared.ts';
 
 export const bankReconciliations = {
   title: 'Rekonsiliasi Bank',
@@ -30,7 +30,7 @@ export const bankReconciliations = {
   statementDateRequired: 'Tanggal rekening koran wajib diisi',
   statementBalanceInvalid: 'Saldo rekening koran harus berupa angka, misal 1.500.000,50',
   heading: (code: string, name: string, date: string) =>
-    `Rekonsiliasi Bank ${code} ${name} per ${date}`,
+    `Rekonsiliasi Bank ${refLabel(code, name)} per ${date}`,
   linesTitle: 'Baris Akun rekening',
   noLines: 'Tidak ada baris Akun rekening sampai tanggal rekening koran.',
   tickedColumn: 'Cocok',
@@ -58,5 +58,5 @@ export const bankReconciliations = {
   inTransitTitle: 'Mutasi dalam perjalanan',
   noInTransit: 'Tidak ada mutasi dalam perjalanan.',
   printTitle: 'Laporan Rekonsiliasi Bank',
-  printAccount: (code: string, name: string) => `Rekening Kas/Bank ${code} ${name}`,
+  printAccount: (code: string, name: string) => `Rekening Kas/Bank ${refLabel(code, name)}`,
 } as const;

@@ -33,22 +33,6 @@ body {
   margin: -5px -5px -5px -4px;
 }
 
-/* A column head is medium on every table (4B), and the column sorted on strong. Not by a token of
-   Table's, which would make every strong word in a table medium too. */
-body .ant-table-wrapper .ant-table-thead > tr > th:not(.ant-table-column-sort, .printed-report *) {
-  font-weight: var(--ant-font-weight-medium);
-}
-
-/* A key's name stands clear of the edges of its key. */
-.app-theme .ant-typography kbd {
-  padding-block: calc(var(--ant-padding-xxs) - var(--ant-line-width));
-}
-
-/* An icon inside an isian stands as far from the text as any icon from its word. */
-body .ant-input-affix-wrapper > .ant-input-prefix {
-  margin-inline-end: var(--ant-icon-gap);
-}
-
 .app-theme h1:not(.printed-report *) {
   line-height: var(--ant-line-height-heading-4);
   letter-spacing: var(--ant-letter-spacing-title);

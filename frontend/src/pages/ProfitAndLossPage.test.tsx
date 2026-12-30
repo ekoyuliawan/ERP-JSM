@@ -384,7 +384,7 @@ describe('Laporan Laba Rugi tercetak', () => {
       'Laporan Laba Rugi',
       '1 Januari 2026 s.d. 31 Maret 2026',
       '(Dinyatakan dalam Rupiah)',
-      'Pusat Biaya BPO Business Process Outsourcing',
+      'Pusat Biaya BPO — Business Process Outsourcing',
       `Dicetak 12 Desember 2026 09:05 oleh ${financialReportReader.name}`,
     ]);
     // Every Report Line is printed open, its Accounts under it.

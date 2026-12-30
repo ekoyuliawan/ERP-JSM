@@ -6,7 +6,6 @@ import { useReturnFocus } from '../hooks/useReturnFocus';
 import { messages } from '../lib/messages';
 import type { HelpEntry } from '../lib/pageHelp';
 import { type ShortcutList, shortcutsAnywhere } from '../lib/shortcuts';
-import { FocusableText } from './FocusableText';
 import styles from './HelpPanel.module.css';
 
 const text = messages.help;
@@ -77,9 +76,9 @@ export function HelpDrawer({
       onClose={onClose}
     >
       {/* The list is longer than a small screen: the keyboard scrolls it from here. */}
-      <FocusableText>
+      <div tabIndex={0} role="group" aria-label={text.title}>
         <Sections {...content} />
-      </FocusableText>
+      </div>
     </Drawer>
   );
 }

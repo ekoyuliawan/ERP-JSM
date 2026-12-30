@@ -377,6 +377,25 @@ test.describe('daftar dokumen', () => {
     });
   }
 
+  test('antrean dan saringan Faktur Penjualan tetap satu baris pada 1200px', async ({ page }) => {
+    await openList(page, 1200);
+    const [first, filters] = [
+      await box(page.getByRole('radiogroup')),
+      await box(page.getByRole('button', { name: text.filter, exact: true })),
+    ];
+    expect(filters.y).toBeLessThan(first.y + first.height);
+  });
+
+  // A list with no name column gave the checkboxes a share of the room left over.
+  test('Kode Saldo Awal Utang sekolom dengan kata Total, seperti daftar lain', async ({ page }) => {
+    await openWorst(page, '/purchasing/opening-payables', 1366, 650);
+    const code = await box(
+      page.getByRole('cell').filter({ hasText: 'DRAFT-0101' }).first().locator('a'),
+    );
+    const total = await box(pages(page).locator('..').getByText('Total', { exact: true }).first());
+    expect(total.x).toBeCloseTo(code.x, 0);
+  });
+
   test('tanda kalender di panel Saring berdiri di ujung isiannya, seperti tanda isian lain', async ({
     page,
   }) => {
@@ -387,13 +406,13 @@ test.describe('daftar dokumen', () => {
       const { x, width } = await box(part);
       return x + width;
     };
-    await expect
-      .poll(
-        async () =>
-          (await end(panel.locator('.ant-picker-suffix'))) -
-          (await end(panel.locator('.ant-select-suffix').first())),
-      )
-      .toBeCloseTo(0, 0);
+    // The panel zooms in, and nothing in it is where it will be until it has.
+    await expect(panel).not.toHaveClass(/ant-zoom/);
+    await expect(panel.locator('.ant-picker-suffix')).toBeVisible();
+    expect(await end(panel.locator('.ant-picker-suffix'))).toBeCloseTo(
+      await end(panel.locator('.ant-select-suffix').first()),
+      0,
+    );
   });
 
   test('hanya baris yang bergulir: kepala kolom dan kaki tetap', async ({ page }) => {

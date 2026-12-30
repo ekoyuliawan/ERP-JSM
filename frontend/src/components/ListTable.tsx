@@ -198,6 +198,9 @@ export function ListTable<Row extends { id: string }>({
 
   // Moving the focus changes only which link is the stop, so the table is not drawn again.
   const table = useMemo(() => {
+    // A name takes what the others leave; a list with none gives it to the status. Shared out
+    // instead, the room would widen the checkboxes and move the Kode off its column (#635).
+    const named = columns.some(({ width }) => width === 'name');
     const shown: TableColumnsType<Row> = columns.map((column) => {
       const { key, title, width, align, fixed, render } = column;
       return {
@@ -206,8 +209,7 @@ export function ListTable<Row extends { id: string }>({
         ...(align !== undefined && { align }),
         // The column that stays at the end holds the actions of the row.
         ...(fixed !== undefined && { fixed, className: styles.actions ?? '' }),
-        // A name takes what the others leave.
-        ...(width !== 'name' && { width: widths[width] }),
+        ...((named ? width !== 'name' : key !== 'status') && { width: widths[width] }),
         ...sorting(column, sort),
         render: (_: unknown, row: Row) => render(row),
       };

@@ -4,6 +4,7 @@ import type { ConfigProviderProps, ThemeConfig } from 'antd';
 
 import fieldMessage from './components/FieldMessage.module.css';
 import invalidFocus from './components/InvalidFocus.module.css';
+import look from './components/Appearance.module.css';
 import primaryButton from './components/PrimaryButton.module.css';
 
 // The palette. Purple marks what is chosen or focused, and links; yellow is the one next step;
@@ -94,7 +95,6 @@ const shape = {
   totalRuleWidth: 4,
   meterHeight: 8,
   totalsWidth: 320,
-  // Not an AntD token: the room of a second, shorter name in the same row, as a Pusat Biaya.
   // Not an AntD token: how wide the question before a Posting is, so a Total is read on one line.
   recapWidth: 360,
   lineNoteWidth: 88,
@@ -192,6 +192,7 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     listTextWidth: below1240 ? 240 : 320,
     filterRefWidth: below1240 ? 172 : 184,
     lineNameWidth: below1240 ? 160 : 200,
+    // Not an AntD token: the room of a second, shorter name in the same row, as a Pusat Biaya.
     shortNameWidth: below1240 ? 104 : 120,
     gridFontSize: below1366 ? '13px' : '14px',
     gridCellPadding: gridPadding({ below1240, below1366 }),
@@ -526,7 +527,8 @@ const invalidFocusConfig = { classNames: { root: invalidFocus.field ?? '' } };
 export const appearance: ConfigProviderProps = {
   // Its edge is no token of AntD's.
   button: { classNames: { root: primaryButton.button ?? '' } },
-  input: invalidFocusConfig,
+  // An icon inside an isian stands as far from the text as any icon from its word.
+  input: { ...invalidFocusConfig, styles: { prefix: { marginInlineEnd: shape.iconGap } } },
   textArea: invalidFocusConfig,
   inputNumber: invalidFocusConfig,
   inputPassword: invalidFocusConfig,
@@ -534,6 +536,8 @@ export const appearance: ConfigProviderProps = {
   datePicker: invalidFocusConfig,
   // How far a message stands from its isian is no token of AntD's.
   form: { classNames: { root: fieldMessage.form ?? '' } },
+  table: { classNames: { root: look.table ?? '' } },
+  typography: { classNames: { root: look.text ?? '' } },
   // A long title turns to a second line instead of being cut off.
   card: { styles: { title: { whiteSpace: 'normal' } } },
 };
