@@ -1,0 +1,48 @@
+.steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The icon, then the step's name with its time at the end; who did it and why under the name. */
+.step {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--ant-icon-gap);
+  padding-block: var(--ant-padding-xxs);
+  overflow-wrap: anywhere;
+}
+
+/* The first step stands nearer its card's title than that title stands to the card above. */
+.step:first-child {
+  padding-block-start: 0;
+}
+
+/* As tall as a line of the name, so it stands on its first line. */
+.icon {
+  align-self: start;
+  height: var(--ant-font-height);
+  color: var(--ant-color-primary);
+}
+
+.label {
+  font-weight: var(--ant-font-weight-medium);
+}
+
+.when,
+.who,
+.why {
+  font-size: var(--ant-font-size-sm);
+  color: var(--ant-color-text-secondary);
+}
+
+.when {
+  margin-inline-start: var(--ant-margin-xxs);
+  white-space: nowrap;
+}
+
+.who,
+.why {
+  grid-column: 2 / -1;
+}

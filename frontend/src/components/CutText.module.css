@@ -5,6 +5,11 @@
   white-space: nowrap;
 }
 
+.cut:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: var(--ant-line-width);
+}
+
 /* A name with no space turns to the next line instead of leaving its box. */
 .whole {
   overflow-wrap: anywhere;

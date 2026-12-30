@@ -163,7 +163,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
     {
       title: text.costCenterLabel,
       key: 'cost-center',
-      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} />,
+      render: (_, { cost_center }) => <LineCostCenter costCenter={cost_center} roomy />,
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
       title: text.side[side],

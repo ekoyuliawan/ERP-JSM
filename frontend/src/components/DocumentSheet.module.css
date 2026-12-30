@@ -1,3 +1,9 @@
+/* The strip ends the head: no rule under it, and the sheet as far from it as from a card. */
+header.head {
+  margin-bottom: calc(var(--ant-page-gap) - var(--ant-padding-xs));
+  border-bottom: none;
+}
+
 .top {
   display: flex;
   flex-wrap: wrap;
@@ -83,9 +89,19 @@
   min-width: min(var(--ant-party-width), 100%);
 }
 
+/* As wide as its caption, which keeps one line; a long value turns under it. */
 .fact {
   flex: 0 1 auto;
-  max-width: min(var(--ant-party-width), 100%);
+  max-width: 100%;
+}
+
+.fact .factLabel,
+.money .factLabel {
+  white-space: nowrap;
+}
+
+.fact .factValue {
+  max-width: var(--ant-party-width);
 }
 
 .money {

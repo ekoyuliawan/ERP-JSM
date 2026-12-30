@@ -1,32 +1,4 @@
 // The details of documents, and their prints.
 import type { Row } from './rows.ts';
 
-export const detail: readonly Row[] = [
-  '/cash-bank/disbursements/$cashDisbursementId [Belum lengkap] · label · dt.label | dd.value',
-  '/cash-bank/disbursements/$cashDisbursementId · label · dt.label | dd.value',
-  '/cash-bank/receipts/$cashReceiptId [Belum lengkap] · label · dt.label | dd.value',
-  '/cash-bank/receipts/$cashReceiptId · label · dt.label | dd.value',
-  '/cash-bank/transfers/$cashTransferId · label · dt.label | dd.value',
-  '/finance/manual-journals/$manualJournalId [Belum lengkap] · label · dt.label | dd.value',
-  '/finance/manual-journals/$manualJournalId · label · dt.label | dd.value',
-  '/purchasing/bills/$apBillId [Belum lengkap] · label · dt.label | dd.value',
-  '/purchasing/bills/$apBillId · label · dt.label | dd.value',
-  '/purchasing/deposits/$vendorDepositId [Belum lengkap] · label · dt.label | dd.value',
-  '/purchasing/deposits/$vendorDepositId · label · dt.label | dd.value',
-  '/purchasing/opening-payables/$openingPayableId · label · dt.label | dd.value',
-  '/purchasing/payments/$vendorPaymentId · label · dt.label | dd.value',
-  '/sales/credit-notes/$creditNoteId [Belum lengkap] · label · dt.label | dd.value',
-  '/sales/credit-notes/$creditNoteId [PPN dipungut] · label · dt.label | dd.value',
-  '/sales/credit-notes/$creditNoteId · label · dt.label | dd.value',
-  '/sales/customer-payments/$customerPaymentId · label · dt.label | dd.value',
-  '/sales/customer-refunds/$customerRefundId · label · dt.label | dd.value',
-  '/sales/deposits/$customerDepositId [Belum lengkap] · label · dt.label | dd.value',
-  '/sales/deposits/$customerDepositId [PPN dipungut] · label · dt.label | dd.value',
-  '/sales/deposits/$customerDepositId · label · dt.label | dd.value',
-  '/sales/invoice-handovers/$invoiceHandoverId · label · dt.label | dd.value',
-  '/sales/invoices/$salesInvoiceId [Belum lengkap] · label · dt.label | dd.value',
-  '/sales/invoices/$salesInvoiceId [Diajukan] · label · dt.label | dd.value',
-  '/sales/invoices/$salesInvoiceId [Dikembalikan] · label · dt.label | dd.value',
-  '/sales/invoices/$salesInvoiceId · label · dt.label | dd.value',
-  '/sales/opening-receivables/$openingReceivableId · label · dt.label | dd.value',
-];
+export const detail: readonly Row[] = [];

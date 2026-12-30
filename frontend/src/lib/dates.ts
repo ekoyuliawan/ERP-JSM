@@ -90,6 +90,13 @@ export function formatDateTime(timestamp: string): string {
   return dateTimeFormat.format(new Date(timestamp));
 }
 
+const momentFormat = new Intl.DateTimeFormat('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
+
+/** "17 Des 2026, 09.05", the local moment of a step in a trail beside a record. */
+export function formatMoment(timestamp: string): string {
+  return momentFormat.format(new Date(timestamp));
+}
+
 /** "12 Desember 2026 09:05", the local moment a report was printed. */
 export function formatPrintedAt(moment: Date): string {
   return `${formatLongDate(today(moment))} ${pad(moment.getHours())}:${pad(moment.getMinutes())}`;

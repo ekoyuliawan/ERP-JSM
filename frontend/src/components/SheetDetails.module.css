@@ -1,22 +1,21 @@
-/* Facts side by side, each caption with its value. */
+/* The captions in one column and their values in another, however long either is. */
 .facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ant-margin-xxs) var(--ant-margin-lg);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--ant-margin-xxs) var(--ant-margin);
   margin: 0;
 }
 
 .fact {
-  display: flex;
-  gap: var(--ant-margin-xxs);
+  display: contents;
+}
+
+.value {
   min-width: 0;
+  margin: 0;
   overflow-wrap: anywhere;
 }
 
 .label {
   color: var(--ant-color-text-secondary);
-}
-
-.value {
-  margin: 0;
 }

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Me, SalesInvoice, Settlement } from '../lib/api/client';
-import { formatDate, formatDateTime } from '../lib/dates';
+import { formatDate, formatMoment } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { cycleText, salesInvoices } from '../lib/sourceDocuments';
 import { admin, salesInvoiceReader, signedInAs, without } from '../test/auth';
@@ -247,10 +247,23 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
       cycle.voidedLabel,
     ]);
     const voided = steps.at(-1);
-    expect(voided).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
+    expect(voided).toHaveTextContent(formatMoment('2026-04-02T02:00:00Z'));
     expect(voided).toHaveTextContent(admin.name);
     expect(voided).toHaveTextContent(`${cycle.voidDateLabel}: ${formatDate('2026-04-02')}`);
     expect(voided).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
+  });
+
+  it('menulis tiap langkah berurutan: nama langkah, waktunya, nama User, lalu alasannya', async () => {
+    await openDetail(salesInvoice.voided());
+
+    const voided = within(screen.getByRole('region', { name: cycle.trailTitle }))
+      .getByText(cycle.voidedLabel)
+      .closest('li');
+    expect(voided).toHaveTextContent(
+      new RegExp(
+        `^${cycle.voidedLabel}${formatMoment('2026-04-02T02:00:00Z')}${admin.name}${cycle.voidDateLabel}`,
+      ),
+    );
   });
 
   it('menaruh Penerimaan Pelanggan, dokumen terkait, dan Jejak Dokumen di kolom samping', async () => {
@@ -269,6 +282,28 @@ describe('Lembar dan kolom samping detail Faktur Penjualan', () => {
     expect(
       aside.getByRole('link', { name: 'PP/BCA/2026/03/0001' }).closest('li'),
     ).toHaveTextContent('PP/BCA/2026/03/000131 Mar 2026100.000,00');
+  });
+});
+
+describe('Baris detail Faktur Penjualan', () => {
+  const lineOf = () => screen.getByRole('row', { name: /PPN12/ });
+
+  it('menulis Kode Pajak sebagai kode, DPP, lalu PPN, dengan nama pajaknya saat berfokus', async () => {
+    await openDetail(salesInvoice.posted());
+
+    const code = within(lineOf()).getByText('PPN12');
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+
+    await userEvent.setup().click(code);
+
+    expect(await screen.findByRole('tooltip')).toHaveTextContent('PPN 12%');
+    expect(code).toHaveFocus();
+  });
+
+  it('menulis Pusat Biaya sebagai kode dan nama dalam satu baris', async () => {
+    await openDetail(salesInvoice.posted());
+
+    expect(within(lineOf()).getByText('BPO — Business Process')).toBeInTheDocument();
   });
 });
 

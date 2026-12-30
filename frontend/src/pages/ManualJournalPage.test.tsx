@@ -68,8 +68,8 @@ describe('Detail Jurnal Umum', () => {
     expect(screen.getByText(text.currencyValue('IDR', '1'))).toBeInTheDocument();
     const salary = within(lineRow(shared.refLabel(salaries.code, salaries.name)));
     // The memo reads like the Pusat Biaya's code.
-    expect(salary.getAllByText(bpo.code)).toHaveLength(2);
-    expect(salary.getByText(bpo.name)).toBeInTheDocument();
+    expect(salary.getByText(bpo.code)).toBeInTheDocument();
+    expect(salary.getByText(shared.refLabel(bpo.code, bpo.name))).toBeInTheDocument();
     expect(salary.getAllByText(amountText('1.500.000,50'))).toHaveLength(1);
     const paid = within(lineRow(shared.refLabel(cash.code, cash.name)));
     expect(paid.getByText(amountText('1.500.000,50'))).toBeInTheDocument();
