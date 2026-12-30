@@ -112,7 +112,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: center;
-  gap: var(--ant-margin-xs) var(--ant-margin-sm);
+  gap: var(--ant-margin-xs) var(--ant-margin-md);
   margin-inline-start: auto;
 }
 

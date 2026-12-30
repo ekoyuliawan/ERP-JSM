@@ -146,6 +146,12 @@
     height: var(--ant-lane-height);
   }
 
+  /* Of the lane that is seen: the active line's, or the first's while none is (LineGrid). */
+  .area:has(tr[data-active] + tr [data-crowded]) > .lanePlace,
+  .area:has(tbody:not(:has(tr[data-active])) tr[data-line='0'] + tr [data-crowded]) > .lanePlace {
+    height: calc(var(--ant-lane-height) + var(--ant-margin));
+  }
+
   /* As the lines do, never so low that the lane covers them. */
   .area {
     min-height: calc(4 * var(--ant-control-height) + var(--ant-lane-height));

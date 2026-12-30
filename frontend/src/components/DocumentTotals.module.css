@@ -69,7 +69,7 @@
   flex-wrap: wrap;
   justify-content: flex-end;
   align-items: flex-start;
-  gap: var(--ant-margin-xxs) var(--ant-margin-sm);
+  gap: var(--ant-margin-xxs) var(--ant-margin-md);
 }
 
 .figures .row {

@@ -14,11 +14,20 @@
 
 .deposits :global(.ant-table-tbody) td:has(input[inputmode='decimal']) {
   padding-inline: 0;
+  border-inline: var(--ant-line-width) solid var(--ant-color-border-secondary);
 }
 
 .name {
   max-width: var(--ant-notes-width);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+}
+
+/* Why it cannot be deducted stands under it, clear of the row's edges. */
+.refusal {
+  padding-bottom: var(--ant-padding-xxs);
+}
+
+/* What is only read stands on the colour of the heads, as in the grid above, so the amount that is
+   typed is told apart from it. */
+.deposits :global(.ant-table-tbody) td.reads {
+  background: var(--ant-color-info-bg);
 }

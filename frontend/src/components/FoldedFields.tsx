@@ -57,6 +57,14 @@ export function FoldedFields({ label, icon, isFilled, isInvalid, children }: Fol
       <div
         className={styles.panel}
         data-opens={opens}
+        // A click on a name or on the room between two isian would take the focus out, and fold
+        // them away under the pointer.
+        onMouseDown={(event) => {
+          const { target } = event;
+          if (!(target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement)) {
+            event.preventDefault();
+          }
+        }}
         onFocus={() => {
           const { left = 0, right = 0 } = place.current?.getBoundingClientRect() ?? {};
           setOpens(window.innerWidth - left >= right ? 'start' : 'end');

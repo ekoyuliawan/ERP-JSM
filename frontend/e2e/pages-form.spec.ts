@@ -1825,6 +1825,22 @@ test.describe('form Tagihan Vendor', () => {
     await page.keyboard.press('Tab');
     await expect(date).toBeFocused();
     await expect(date).toBeInViewport({ ratio: 1 });
+
+    // A click between two isian does not fold them away.
+    const first = await boxOf(number);
+    await page.mouse.click(first.x + first.width + 6, first.y + first.height / 2);
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(date).toBeFocused();
+
+    // What is wrong with one of them does not lie over the name of the next.
+    await number.fill('123');
+    await date.focus();
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    const said = page.getByText(text.taxInvoiceNumberInvalid, { exact: true });
+    const next = page.locator('label', { hasText: text.notesLabel });
+    await expect
+      .poll(async () => (await boxOf(next)).y - (await boxOf(said)).y - (await boxOf(said)).height)
+      .toBeGreaterThanOrEqual(0);
   });
 
   test('isian uang muka setinggi baris kisi, dan judulnya 8px dari tabelnya, 16px dari atasnya', async ({
@@ -1846,6 +1862,30 @@ test.describe('form Tagihan Vendor', () => {
     const above = await boxOf(lines(page));
     expect(head.y - (title.y + title.height)).toBeCloseTo(8, 0);
     expect(title.y - (above.y + above.height)).toBeCloseTo(16, 0);
+  });
+
+  // What differs of both taxes takes a line more, and nothing of it, or of the lines, is covered.
+  test('jalur pajak dengan dua selisih terbaca utuh tanpa menutupi baris', async ({ page }) => {
+    await openUsual(page, 1280, 600);
+    const holder = lane(page, 1).locator('..');
+    const low = await boxOf(holder);
+    for (const label of [text.ppnLabel, text.pph23Label]) {
+      await cell(page, label, 1).fill('1');
+      await cell(page, label, 1).press('Tab');
+    }
+
+    for (const name of [text.restorePpn, text.restorePph23]) {
+      await expect(lane(page, 1).getByRole('button', { name: new RegExp(name) })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    const hidden = await holder.evaluate((part) => part.scrollHeight - part.clientHeight);
+    expect(hidden).toBeLessThanOrEqual(0);
+    // The window of the lines ends where the lane, now higher, begins.
+    const high = await boxOf(holder);
+    expect(high.height).toBeGreaterThan(low.height);
+    const window = await boxOf(page.locator('#baris'));
+    expect(window.y + window.height).toBeLessThanOrEqual(high.y + 1);
   });
 
   test('jalur pajak memberi ruang yang sama di atas dan di bawah isiannya', async ({ page }) => {

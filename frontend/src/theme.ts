@@ -186,9 +186,8 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
 function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
   return {
-    // The lane under a line grid: a line of isian with the same room above and under it, or, with
-    // what differs from the computation, under it; of each tax on its own line where the window is
-    // too narrow for both.
+    // The lane under a line grid: a line of isian with the same room above and under it; where the
+    // window is too narrow for both taxes beside each other, a second one under it.
     laneHeight: gridRowHeight(short) + 20 + (below1240 ? 26 : 0),
     // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
     // so a form keeps them on as few lines, and no name is left alone on one.
@@ -200,7 +199,7 @@ function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize)
     // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
     fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
     fieldAmountWidth: 184,
-    fieldCodeWidth: below1240 ? 132 : 160,
+    fieldCodeWidth: 160,
     fieldDateWidth: below1240 ? 132 : 148,
     fieldReadWidth: below1240 ? 88 : 104,
     titleHeight: short ? 48 : 56,

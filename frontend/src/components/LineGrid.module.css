@@ -307,14 +307,19 @@
     display: flex;
     flex-direction: column;
     justify-content: safe center;
-    /* What differs of both taxes takes a second row, which grows up over the lines, and moves
-       none. */
-    min-height: var(--ant-lane-height);
+    height: var(--ant-lane-height);
+    overflow-y: auto;
     padding: var(--ant-padding-xxs) var(--ant-page-padding);
     border-top: var(--ant-line-width) solid var(--ant-color-border-secondary);
     background: var(--ant-color-primary-bg);
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* A line more for two things said of the taxes. The place kept for the lane grows with it
+     (DocumentFormPage), so it covers no line. */
+  .lane:has([data-crowded]) {
+    height: calc(var(--ant-lane-height) + var(--ant-margin));
   }
 
   .grid[data-lane] tbody:not(:has(tr[data-active])) tr[data-line='0'] + .note .lane,
