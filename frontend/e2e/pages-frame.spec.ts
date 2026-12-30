@@ -865,6 +865,78 @@ test.describe('setiap halaman', () => {
     });
   }
 
+  // Fourteen and three ordinary rows once printed a fourth sheet with nothing on it, and other
+  // counts left the heading of a table alone at the foot of a page (#588).
+  test('cetakan Laporan PPN tanpa lembar kosong, judul bersama tabelnya', async ({ page }) => {
+    const { vatReport } = reportData;
+    const none = { rows: [], total_dpp: '0', total_ppn: '0' };
+    const ordinary = (section: typeof vatReport.output, count: number) => ({
+      ...section,
+      rows: section.rows.slice(0, count).map((row, index) => ({
+        ...row,
+        party_name: 'PT Maju Bersama',
+        document_number: `INV/2026/04/${String(index + 1)}`,
+        tax_invoice_date: '2026-04-10',
+        late_credit: false,
+      })),
+    });
+    const output = ordinary(vatReport.output, 12);
+    await page.setViewportSize({ width: paper.landscape, height: 800 });
+    await open(page, '/print/finance/vat-report?period=2026-04', {
+      ...reportData.answers,
+      '/api/v1/reports/vat': {
+        ...vatReport,
+        output: {
+          ...output,
+          rows: [
+            ...output.rows,
+            ...output.rows
+              .slice(0, 2)
+              .map((row) => ({ ...row, document_id: `${row.document_id}b` })),
+          ],
+        },
+        input: ordinary(vatReport.input, 3),
+        credit_notes: none,
+        output_collected: none,
+        output_not_received: none,
+        input_without_tax_invoice: none,
+        input_not_creditable: none,
+        voided_later: [],
+      },
+    });
+    await expect(page.locator('.printed-report td').first()).toBeVisible();
+    await expect(page.locator(busy)).toHaveCount(0);
+    await printInArial(page);
+
+    const pdf = await page.pdf({ preferCSSPageSize: true });
+
+    expect.soft(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(3);
+    // Where a page ends cannot be read from the PDF, so what keeps a heading with its table is
+    // asked for instead: no break after it, and no box of its own between the two.
+    await page.emulateMedia({ media: 'print' });
+    const heading = page.getByRole('heading', { level: 2, name: messages.vatReport.input });
+    await expect.soft(heading).toHaveCSS('break-after', 'avoid');
+    const spacer = await page
+      .locator('.printed-report .ant-table-wrapper')
+      .first()
+      .evaluate((wrapper) => getComputedStyle(wrapper, '::before').display);
+    expect(spacer).toBe('none');
+  });
+
+  test('peringatan dan catatan di bawah judul cetakan Laporan PPN menempel tabelnya', async ({
+    page,
+  }) => {
+    await open(page, '/print/finance/vat-report?period=2026-04', reportData.answers);
+    await page.emulateMedia({ media: 'print' });
+
+    const warning = page.getByRole('alert');
+
+    await expect(warning).toContainText(messages.vatReport.voidedLaterWarning);
+    await expect(warning).toHaveCSS('break-after', 'avoid');
+    const note = page.getByText(messages.vatReport.outputCollectedNote);
+    await expect(note).toHaveCSS('break-after', 'avoid');
+  });
+
   // The paper is filled by as many lines as a document has, so where a page ends cannot be chosen:
   // what keeps the labels with their lines is asked for instead.
   test('baris tanda tangan tidak pernah terbelah halaman', async ({ page }) => {

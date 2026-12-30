@@ -65,6 +65,14 @@ export function PrintedPage({ orientation, company, children }: PrintedPageProps
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
       .printed-report tfoot { display: table-row-group; }
+      /* The paper has its own margin: padding under the last line would take one more sheet. */
+      .printed-report { padding-block: 0 !important; }
+      /* A heading, with the note or warning under it, is never left alone at the foot of a page.
+         Ant Design puts an empty box above a table, where a browser would still break. */
+      .printed-report h2,
+      .printed-report h2 + .ant-alert,
+      .printed-report h2 + .ant-typography { break-after: avoid; }
+      .printed-report .ant-table-wrapper::before { display: none; }
     }
   `;
   return (
