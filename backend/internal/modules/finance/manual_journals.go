@@ -180,8 +180,10 @@ func manualJournalDocument(q *store.Queries) SourceDocument {
 			if err != nil {
 				return DocumentCheck{}, err
 			}
+			// An incomplete line is why the journal would not balance, a missing Keterangan is not.
+			lacksLine := slices.ContainsFunc(missing, func(v PostingViolation) bool { return v.Field != "description" })
 			return DocumentCheck{
-				Journal: request, Violations: missing, JournalIncomplete: len(missing) > 0,
+				Journal: request, Violations: missing, JournalIncomplete: lacksLine,
 				Describe: func(string) string { return description },
 			}, nil
 		},

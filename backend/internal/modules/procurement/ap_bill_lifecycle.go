@@ -208,7 +208,8 @@ func (c billChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage f
 	owing := header
 	owing.TotalDeposit, owing.TotalDepositPpn, owing.TotalDepositPph23 = deposits.total, deposits.ppn, deposits.pph23
 	net := netPayable(owing, withheld)
-	incomplete := len(missing) > 0
+	// A missing No. tagihan leaves the totals whole, so what is wrong with them is still said.
+	incomplete := slices.ContainsFunc(missing, func(v finance.PostingViolation) bool { return v.Field != "vendor_bill_number" })
 	switch {
 	// Its totals leave out what is missing, so nothing is said of them.
 	case incomplete:

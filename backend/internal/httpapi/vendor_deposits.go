@@ -176,6 +176,12 @@ func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
 	if len(b.Lines) > 0 {
 		line = b.Lines[0]
 	}
+	// Without a Keterangan the line is incomplete and has no amount yet, while the Nominal typed is its
+	// price: a Uang Muka's quantity is one.
+	amount := line.Amount
+	if !amount.Valid {
+		amount = line.UnitPrice
+	}
 	deposit := gen.VendorDeposit{
 		Id:               b.ID,
 		DraftCode:        b.DraftCode,
@@ -193,7 +199,7 @@ func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
 
 		Provisional: b.Provisional,
 		Description: line.Description,
-		Amount:      optionalDecimal(line.Amount),
+		Amount:      optionalDecimal(amount),
 		DppAmount:   optionalDecimal(line.DPPAmount),
 		PpnAmount:   optionalDecimal(line.PPNAmount),
 		Pph23Amount: optionalDecimal(line.PPh23Amount),

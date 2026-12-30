@@ -3,6 +3,7 @@ package httpserver_test
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -58,7 +59,7 @@ func (w world) refusedSubmit(t *testing.T, client documentClient, got incomplete
 	problem := client.transition(t, w.srv.URL, w.admin, "submit", got.ID, got.Version).postingProblem(t)
 	fields := make([]string, 0, len(want))
 	for _, f := range problem.fields {
-		fields = append(fields, f[:len(f)-1]) // "field code", with no code
+		fields = append(fields, strings.TrimSuffix(f, " ")) // "field code", the code often empty
 	}
 	slices.Sort(fields)
 	slices.Sort(want)
@@ -171,4 +172,28 @@ func TestADraftJournalIsSavedIncompleteAndUnbalancedAndCannotBeSubmitted(t *test
 	equalText(t, "total_debit", got.TotalDebit, "100")
 	equalText(t, "total_credit", got.TotalCredit, "0")
 	w.refusedSubmit(t, manualJournals, got, "description", "lines.1.account_id", "lines.2.amount")
+}
+
+// The Nominal of a Uang Muka is the price of its one line, so it stays while the Keterangan is missing.
+func TestADraftVendorDepositKeepsItsNominalWithoutADescription(t *testing.T) {
+	w := newWorld(t)
+	body := depositBody(w.pkpVendor(t), "UM/1", "2026-03-10", "1000", nil)
+	body["description"] = ""
+
+	got := w.savedIncomplete(t, vendorDeposits, body)
+
+	equalText(t, "amount", got.Amount, "1000")
+	equalText(t, "total", got.Total, "0")
+	w.refusedSubmit(t, vendorDeposits, got, "description")
+}
+
+// A missing header text hides nothing of what else is wrong: submit names it all at once.
+func TestAMissingHeaderTextIsRefusedTogetherWithWhatElseIsWrong(t *testing.T) {
+	w := newWorld(t)
+	journal := w.savedIncomplete(t, manualJournals, journalBody("2026-03-31", "",
+		line(w.salaries, "DEBIT", "100"), line(w.cash, "CREDIT", "70")))
+	w.refusedSubmit(t, manualJournals, journal, "description", "lines JOURNAL_UNBALANCED")
+
+	bill := w.savedIncomplete(t, apBills, apBillBody(w.pkpVendor(t), "", "2026-03-10", "2026-03-10"))
+	w.refusedSubmit(t, apBills, bill, "vendor_bill_number", "lines")
 }
