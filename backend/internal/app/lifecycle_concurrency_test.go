@@ -305,8 +305,19 @@ func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhil
 func (in instance) startRemap(t *testing.T, racers *sync.WaitGroup, code finance.AccountMappingCode, to finance.Account, waiting int) <-chan error {
 	t.Helper()
 	ctx := context.Background()
+	// Its own connection: a poll through the pool could take the one that has just rolled back and
+	// write over the query it is looking for.
+	watch, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		t.Fatalf("connect to watch the remapping: %v", err)
+	}
+	defer func() {
+		if err := watch.Close(ctx); err != nil {
+			t.Errorf("close the watching connection: %v", err)
+		}
+	}()
 	var since time.Time
-	if err := in.Pool.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&since); err != nil {
+	if err := watch.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&since); err != nil {
 		t.Fatalf("read the database clock: %v", err)
 	}
 	done := make(chan error, 1)
@@ -322,7 +333,7 @@ func (in instance) startRemap(t *testing.T, racers *sync.WaitGroup, code finance
 		default:
 		}
 		var stopped bool
-		if err := in.Pool.QueryRow(ctx,
+		if err := watch.QueryRow(ctx,
 			`SELECT count(*) FILTER (WHERE wait_event_type = 'Lock') >= $1
 			     OR count(*) FILTER (WHERE query = 'rollback' AND state_change > $2) > 0
 			 FROM pg_stat_activity WHERE datname = current_database()`, waiting, since,

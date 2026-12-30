@@ -277,7 +277,7 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 	return out, nil
 }
 
-// MapAccount never waits for a lock while it holds another. A Posting locks the Account Mappings
+// MapAccount does not wait for the mapping while it holds the target Account. A Posting locks the Account Mappings
 // its lines name, then the Accounts, then the control account mappings, so no order of locking the
 // target Account and the mapping is safe against every journal. The Account is locked first and may
 // be waited for; a held mapping rolls the change back to start over, and the Posting wins.
