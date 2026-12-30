@@ -98,6 +98,11 @@ interface NoDataProps {
   filtered?: boolean;
   /** Inside a control, such as the choices of a select, where it keeps less room around it. */
   small?: boolean;
+  /**
+   * Its sentence quotes what the User typed, which may be long and have no space: it wraps at any
+   * letter and gives a table no width of its own, which would push the columns off the page.
+   */
+  quoting?: boolean;
   children?: ReactNode;
 }
 
@@ -105,7 +110,12 @@ interface NoDataProps {
  * What stands where there is nothing to show: nothing yet, or nothing the filters let through. One
  * icon of the theme's, not AntD's drawing, whose shadow this theme paints black.
  */
-export function NoData({ filtered = false, small = false, children }: NoDataProps) {
+export function NoData({
+  filtered = false,
+  small = false,
+  quoting = false,
+  children,
+}: NoDataProps) {
   const { token } = theme.useToken();
   const Icon = filtered ? FunnelIcon : TrayIcon;
   return (
@@ -114,6 +124,7 @@ export function NoData({ filtered = false, small = false, children }: NoDataProp
       styles={{ image: { height: 'auto' } }}
       {...(small && { style: { marginBlock: token.marginXS } })}
       image={<Icon aria-hidden size="1em" className={styles.emptyIcon} />}
+      {...(quoting && { classNames: { description: styles.quoting ?? '' } })}
       description={children}
     />
   );

@@ -40,6 +40,28 @@ export const chart: Schemas['AccountTree'] = {
     },
   ],
 };
+/** A chart as large as a company's own (#586): 402 Accounts in three levels, made up. */
+export const largeChart: Schemas['AccountTree'] = {
+  items: Array.from({ length: 6 }, (_, top) => {
+    const header = (code: string, name: string) => akun(code, name, { is_postable: false });
+    return {
+      account: header(`${String(top + 1)}000`, `Kelompok Contoh ${String(top + 1)}`),
+      children: Array.from({ length: 6 }, (_, middle) => {
+        const at = `${String(top + 1)}${String(middle + 1)}`;
+        return {
+          account: header(`${at}00`, `Subkelompok Contoh ${at}`),
+          children: Array.from({ length: 10 }, (_, leaf) => {
+            const code = `${at}${String(leaf + 1).padStart(2, '0')}`;
+            return {
+              account: akun(code, code === '1101' ? unbroken : `Akun Contoh ${code}`),
+              children: [],
+            };
+          }),
+        };
+      }),
+    };
+  }),
+};
 export const reportLines: Schemas['ReportLineCatalog'] = {
   items: [
     {
