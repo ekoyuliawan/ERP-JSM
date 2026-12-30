@@ -46,3 +46,20 @@
     flex: 0 1000 auto;
   }
 }
+
+/* In a short window it takes what the last row of isian leaves, on several lines, as high as that
+   row: a width of its own, not that of its words, so choosing another Vendor moves nothing
+   (DocumentFormPage). */
+@media screen and (min-width: 1024px) and (max-height: 760px) {
+  :global([data-aside]) > .line {
+    flex: 1 1 var(--ant-field-name-width);
+    flex-wrap: wrap;
+    align-self: center;
+    min-width: 0;
+  }
+
+  /* Its words turn too where little is left, such as beside a form with nobody chosen yet. */
+  :global([data-aside]) > .line > :not(.name, .note) {
+    flex: 0 1 auto;
+  }
+}
