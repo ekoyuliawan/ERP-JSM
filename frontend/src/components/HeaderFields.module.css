@@ -54,6 +54,29 @@
   min-width: 0;
 }
 
+/* In a pair each has its own width: the pair would otherwise be as wide as what is chosen in them,
+   and move as it is chosen. */
+.pair > .field {
+  flex: none;
+  width: var(--ant-field-date-width);
+}
+
+.pair > .field[data-holds='account'] {
+  width: var(--ant-field-name-width);
+}
+
+.pair > .field[data-holds='number'] {
+  width: var(--ant-field-number-width);
+}
+
+.pair > .field[data-holds='amount'] {
+  width: var(--ant-field-amount-width);
+}
+
+.pair > .field[data-holds='code'] {
+  width: var(--ant-field-code-width);
+}
+
 .field[data-holds='name'] {
   flex: 1 1 var(--ant-field-name-width);
   max-width: var(--ant-field-name-max-width);
@@ -152,6 +175,10 @@
     flex: 1 1 100%;
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .pair > .field:nth-child(n) {
+    width: auto;
   }
 }
 

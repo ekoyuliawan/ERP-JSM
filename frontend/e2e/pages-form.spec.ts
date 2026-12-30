@@ -2384,6 +2384,21 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
     expect(Math.min(...rooms)).toBeGreaterThanOrEqual(4);
   });
 
+  test('memilih Akun biaya tidak menggeser Nominal biaya di sampingnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const transfer = visits.find(({ route }) => route === '/cash-bank/transfers/new');
+    const amount = page.getByLabel(messages.cashTransfers.feeAmountLabel, { exact: true });
+    await openAt(page, transfer?.path ?? '', amount, transfer?.instead);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await amount.boundingBox();
+
+    await page.getByRole('combobox', { name: messages.cashTransfers.feeAccountLabel }).click();
+    await page.locator('.ant-select-item-option').first().click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+
+    expect(await amount.boundingBox()).toEqual(before);
+  });
+
   test('menu baris berdiri 16px dari tepi jendela', async ({ page }) => {
     await openInvoice(page);
 
