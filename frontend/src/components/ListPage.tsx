@@ -202,6 +202,7 @@ export function ListPage<Row extends { id: string }>({
             rangeIgnored={word !== ''}
             filters={filters}
             filterButtonId={filterButtonId}
+            onClear={onClear}
             columns={columns}
             view={view}
           />

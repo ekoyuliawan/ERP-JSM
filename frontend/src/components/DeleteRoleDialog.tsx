@@ -1,11 +1,14 @@
-import { Modal } from 'antd';
+import type { ButtonProps } from 'antd';
+import type { RefAttributes } from 'react';
 
 import { useActionFocus } from '../hooks/useActionFocus';
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import { useDeleteRole } from '../hooks/useRoles';
 import type { RoleDetail } from '../lib/api/client';
 import { VersionConflictError } from '../lib/api/errors';
+import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { messages } from '../lib/messages';
+import { Dialog } from './Dialog';
 import { ReloadableConflict } from './ReloadableConflict';
 import { SaveErrors } from './SaveErrors';
 
@@ -34,9 +37,11 @@ export function DeleteRoleDialog({
   const remove = useDeleteRole();
   const { sentFrom, mayFocus } = useActionFocus();
   useReturnFocus();
+  // Not `autoFocus`, which does nothing in a popup: without it the close button would have the focus.
+  const cancelProps: ButtonProps & RefAttributes<HTMLButtonElement> = { ref: useFocusOnMount() };
   const conflict = remove.error instanceof VersionConflictError ? remove.error : null;
   return (
-    <Modal
+    <Dialog
       open
       title={text.deleteTitle(role.name)}
       okText={text.delete}
@@ -48,8 +53,7 @@ export function DeleteRoleDialog({
       }}
       onCancel={onClose}
       okButtonProps={{ danger: true, disabled: conflict !== null }}
-      cancelButtonProps={{ autoFocus: true }}
-      closable={false}
+      cancelButtonProps={cancelProps}
     >
       {conflict !== null ? (
         <ReloadableConflict
@@ -68,6 +72,6 @@ export function DeleteRoleDialog({
         />
       )}
       {text.deleteHelp}
-    </Modal>
+    </Dialog>
   );
 }

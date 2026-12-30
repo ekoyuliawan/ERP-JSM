@@ -12,3 +12,19 @@
 .grouped {
   gap: var(--ant-margin);
 }
+
+.title {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: var(--ant-font-weight-strong);
+}
+
+/* The band a dialog ends with (Dialog.module.css), out to the edges of the panel. */
+.foot {
+  display: flex;
+  margin: 0 calc(-1 * var(--ant-padding-sm)) calc(-1 * var(--ant-padding-sm));
+  padding: var(--ant-padding-xs) var(--ant-padding-sm);
+  border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
+  border-radius: 0 0 var(--ant-border-radius-lg) var(--ant-border-radius-lg);
+  background: var(--ant-color-totals-bg);
+}

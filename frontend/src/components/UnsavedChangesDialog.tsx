@@ -1,8 +1,10 @@
-import { Button, Modal } from 'antd';
-import { useState } from 'react';
+import { Button, type ButtonProps } from 'antd';
+import { type RefAttributes, useState } from 'react';
 
 import type { UnsavedChanges } from '../hooks/useUnsavedChanges';
+import { useFocusOnMount } from '../hooks/useFocusOnMount';
 import { messages } from '../lib/messages';
+import { Dialog } from './Dialog';
 
 const text = messages.unsavedChanges;
 
@@ -22,6 +24,8 @@ export function UnsavedChangesDialog({ changes, title, onSave }: UnsavedChangesD
   // Answered with Simpan draf: the question is out of the way while the save runs, so what the
   // save says, and the field it may put the focus on, are the form's to show.
   const [saving, setSaving] = useState(false);
+  // Not `autoFocus`, which does nothing in a popup: without it the close button would have the focus.
+  const cancelProps: ButtonProps & RefAttributes<HTMLButtonElement> = { ref: useFocusOnMount() };
   const save = () => {
     setSaving(true);
     void onSave?.().finally(() => {
@@ -29,17 +33,16 @@ export function UnsavedChangesDialog({ changes, title, onSave }: UnsavedChangesD
     });
   };
   return (
-    <Modal
+    <Dialog
       open={changes.asking && !saving}
       title={title}
-      closable={false}
       destroyOnHidden
       okText={onSave === undefined ? text.discard : messages.documentForm.save}
       cancelText={text.stay}
       onOk={onSave === undefined ? changes.discard : save}
       onCancel={changes.stay}
       okButtonProps={{ danger: onSave === undefined }}
-      cancelButtonProps={{ autoFocus: true }}
+      cancelButtonProps={cancelProps}
       // What held the focus is behind the save by then.
       focusable={{ focusTriggerAfterClose: !saving }}
       {...(onSave !== undefined && {
@@ -53,6 +56,6 @@ export function UnsavedChangesDialog({ changes, title, onSave }: UnsavedChangesD
       })}
     >
       {text.body}
-    </Modal>
+    </Dialog>
   );
 }

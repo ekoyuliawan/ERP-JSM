@@ -417,7 +417,15 @@ describe('Dialog master yang sudah diubah', () => {
     },
     {
       way: 'tombol tutup',
-      close: (user: User) => user.click(screen.getByRole('button', { name: 'Tutup' })),
+      // The question before input is lost has a close button of its own, and stays in jsdom
+      // after it is answered: the form's dialog opened first, so its button comes first.
+      close: (user: User) => {
+        const [button] = screen.getAllByRole('button', { name: 'Tutup' });
+        if (button === undefined) {
+          throw new Error('no close button');
+        }
+        return user.click(button);
+      },
     },
     {
       way: 'Batal',

@@ -637,7 +637,8 @@ describe('Pelanggan', () => {
       within(dialog).getByRole('columnheader', { name: text.creditAmountColumn }),
     ).toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: text.creditClose }));
+    // Its words: the close button at the top is named the same.
+    await user.click(within(dialog).getByText(text.creditClose));
     await user.click(
       within(row('TUNAI')).getByRole('button', { name: text.creditTitle('Pembeli Tunai') }),
     );
@@ -667,7 +668,10 @@ describe('Pelanggan', () => {
 
     expect(await within(dialog).findByText(text.creditEmpty)).toBeInTheDocument();
     expect(within(dialog).queryByText(text.creditFailed)).not.toBeInTheDocument();
-    const close = within(dialog).getByRole('button', { name: text.creditClose });
+    const close = within(dialog).getByText(text.creditClose).closest('button');
+    if (close === null) {
+      throw new Error('no button to close the dialog');
+    }
     // Coba lagi has left with the message: the focus stays in the dialog.
     expect(close).toHaveFocus();
     await user.click(close);

@@ -1,8 +1,9 @@
-import { Button, Flex, Modal, theme } from 'antd';
+import { Button } from 'antd';
 import type { ReactNode } from 'react';
 
 import { useReturnFocus } from '../hooks/useReturnFocus';
 import type { DocumentPage } from '../lib/sourceDocuments';
+import { Dialog, DialogButtons } from './Dialog';
 import { DocumentNumber } from './DocumentNumber';
 
 /** Why a posted document cannot be voided yet, and the ways out. */
@@ -31,9 +32,8 @@ export function VoidBlockedDialog({
   onClose,
 }: VoidBlockedDialogProps) {
   useReturnFocus();
-  const { token } = theme.useToken();
   return (
-    <Modal open title={title} onCancel={onClose} footer={null} destroyOnHidden>
+    <Dialog open title={title} onCancel={onClose} footer={null} destroyOnHidden>
       {help.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
@@ -44,10 +44,10 @@ export function VoidBlockedDialog({
           </li>
         ))}
       </ul>
-      <Flex justify="end" gap={token.marginSM}>
+      <DialogButtons>
         <Button onClick={onClose}>{closeLabel}</Button>
         {action}
-      </Flex>
-    </Modal>
+      </DialogButtons>
+    </Dialog>
   );
 }

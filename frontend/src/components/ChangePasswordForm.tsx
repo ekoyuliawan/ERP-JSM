@@ -1,4 +1,4 @@
-import { Button, ConfigProvider, Flex, Form, Input, theme } from 'antd';
+import { Button, ConfigProvider, Form, Input } from 'antd';
 import idID from 'antd/locale/id_ID';
 import type { ReactNode } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
@@ -12,6 +12,7 @@ import {
   type ChangePasswordValues,
 } from '../lib/passwordForm';
 import { placeServerErrors } from '../lib/serverErrors';
+import { DialogButtons } from './Dialog';
 import { FormField } from './FormField';
 import { requiredMark } from './RequiredMark';
 import { SaveErrors } from './SaveErrors';
@@ -56,7 +57,6 @@ interface ChangePasswordFormProps {
 
 /** The User's current password, the new one twice, and what a password has to be. */
 export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangePasswordFormProps) {
-  const { token } = theme.useToken();
   const change = useChangePassword();
   const { control, handleSubmit, setError, setFocus, getFieldState, trigger, formState } = form;
   const save = async (values: ChangePasswordValues) => {
@@ -125,7 +125,7 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
             </FormField>
           );
         })}
-        <Flex justify="end" gap={token.marginSM}>
+        <DialogButtons>
           {secondaryAction}
           <Button
             type="primary"
@@ -134,7 +134,7 @@ export function ChangePasswordForm({ form, onChanged, secondaryAction }: ChangeP
           >
             {text.submit}
           </Button>
-        </Flex>
+        </DialogButtons>
       </Form>
     </>
   );

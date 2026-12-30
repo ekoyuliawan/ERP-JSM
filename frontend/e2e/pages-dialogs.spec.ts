@@ -1,0 +1,325 @@
+/// <reference lib="dom" />
+// The room of what opens over a page: a dialog, a question, a menu and the panel of filters (#638).
+// pages-spacing.spec.ts measures the pages with nothing open; here one of each kind is opened in the
+// two short windows of a laptop. What these checks are for, and what answers them: browser.ts.
+import { type Locator, type Page, expect, test } from '@playwright/test';
+
+import type { components } from '../src/lib/api/schema.d.ts';
+import { messages } from '../src/lib/messages/index.ts';
+import { answerHealth, open } from './browser.ts';
+import { me, posted } from './fixtures.ts';
+import * as masterData from './fixtures/masters.ts';
+import * as userData from './fixtures/users.ts';
+import { measureRoom } from './spacing/measure.ts';
+import { visits } from './visits.ts';
+
+type Schemas = components['schemas'];
+
+const windows = [
+  { width: 1366, height: 650 },
+  { width: 1280, height: 600 },
+];
+
+/** The least a popup keeps from the edge of the window, and a dialog from its height in all. */
+const edge = 8;
+const dialogMargin = 48;
+
+const answersOf = (path: string) =>
+  visits.find((visit) => visit.path === path && visit.state === undefined)?.instead ?? {};
+
+interface Opened {
+  /** What opened: its box is what keeps off the edges of the window. */
+  box: Locator;
+  /** The button the User needs, seen without scrolling; a menu and a panel have none. */
+  primary?: Locator;
+}
+
+interface Kind {
+  name: string;
+  path: string;
+  answers: Record<string, unknown>;
+  opens: (page: Page) => Promise<Opened>;
+}
+
+/** An opening popup zooms in: it is measured once it stands still. */
+async function settled(popup: Locator) {
+  await expect(popup).toBeVisible();
+  await expect(
+    popup
+      .page()
+      .locator('[class*="ant-zoom"][class*="-appear"], [class*="ant-slide"][class*="-appear"]'),
+  ).toHaveCount(0);
+  await expect(
+    popup
+      .page()
+      .locator('[class*="ant-zoom"][class*="-enter"], [class*="ant-slide"][class*="-enter"]'),
+  ).toHaveCount(0);
+}
+
+const dialogBox = (page: Page) => page.locator('.ant-modal-container');
+const popoverBox = (page: Page) => page.locator('.ant-popover-container');
+const menuBox = (page: Page) => page.locator('.ant-dropdown-menu').first();
+
+const unpaid: Schemas['SalesInvoice'] = {
+  ...posted,
+  settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
+};
+const invoice = messages.sourceDocument(messages.salesInvoices.title);
+
+const credit: Kind = {
+  name: 'tabel',
+  path: '/sales/customers',
+  answers: masterData.answers(masterData.short),
+  opens: async (page) => {
+    const name = messages.customers.creditTitle(masterData.short.customers.items[0].name);
+    await page.getByRole('button', { name }).first().click();
+    const dialog = page.getByRole('dialog', { name });
+    await settled(dialog);
+    await expect(dialog.getByRole('columnheader').first()).toBeVisible();
+    return {
+      box: dialogBox(page),
+      primary: page.locator('.ant-modal-footer button'),
+    };
+  },
+};
+
+const voided: Kind = {
+  name: 'Void',
+  path: `/sales/invoices/${posted.id}`,
+  // Unpaid: with a Penerimaan on it the dialog would only say why it cannot be voided.
+  answers: {
+    ...answersOf(`/sales/invoices/${posted.id}`),
+    [`/api/v1/sales-invoices/${posted.id}`]: unpaid,
+  },
+  opens: async (page) => {
+    await page.getByRole('button', { name: invoice.moreActions }).click();
+    await page.getByRole('menuitem', { name: invoice.void }).click();
+    const dialog = page.getByRole('dialog');
+    await settled(dialog);
+    await expect(dialog.getByRole('table').last()).toBeVisible();
+    return { box: dialogBox(page), primary: dialog.locator('button[type="submit"]') };
+  },
+};
+
+const kinds: Kind[] = [
+  {
+    name: 'isian',
+    path: '/sales/items',
+    answers: masterData.answers(masterData.short),
+    opens: async (page) => {
+      await page.getByRole('button', { name: messages.items.add }).click();
+      const dialog = page.getByRole('dialog', { name: messages.items.addTitle });
+      await settled(dialog);
+      const save = dialog.getByRole('button', { name: messages.items.submit });
+      // A wrong value in each isian: the room of its message is measured too.
+      await save.click();
+      await expect(dialog.locator('.ant-form-item-explain-error').first()).toBeVisible();
+      return { box: dialogBox(page), primary: save };
+    },
+  },
+  credit,
+  voided,
+  {
+    name: 'konfirmasi',
+    path: '/settings/users',
+    answers: { '/api/v1/me': userData.manager, '/api/v1/users': userData.list },
+    opens: async (page) => {
+      await page
+        .getByRole('button', { name: messages.users.resetRow(userData.list.items[1].name) })
+        .click();
+      const question = page.locator('.ant-popconfirm');
+      await settled(question);
+      return {
+        box: popoverBox(page),
+        primary: question.getByRole('button', { name: messages.users.resetConfirm }),
+      };
+    },
+  },
+  {
+    name: 'menu baris',
+    path: '/sales/invoices/new',
+    answers: answersOf('/sales/invoices/new'),
+    opens: async (page) => {
+      await page.getByRole('button', { name: messages.documentForm.lineMenu(1) }).click();
+      await settled(page.getByRole('menu'));
+      return { box: menuBox(page) };
+    },
+  },
+  {
+    name: 'menu akun',
+    path: '/sales/customers',
+    answers: masterData.answers(masterData.short),
+    opens: async (page) => {
+      await page.getByRole('banner').getByRole('button', { name: me.name }).click();
+      await settled(page.getByRole('menu'));
+      return { box: menuBox(page) };
+    },
+  },
+  {
+    name: 'panel Saring',
+    path: '/sales/invoices',
+    answers: answersOf('/sales/invoices'),
+    opens: async (page) => {
+      await page.getByRole('button', { name: messages.documentList.filter, exact: true }).click();
+      const panel = page.getByRole('dialog', { name: messages.documentList.filterTitle });
+      await settled(panel);
+      return { box: popoverBox(page) };
+    },
+  },
+  {
+    name: 'menu Beranda',
+    path: '/',
+    answers: answersOf('/'),
+    opens: async (page) => {
+      await page.getByRole('button', { name: new RegExp(messages.home.returned) }).click();
+      await settled(page.getByRole('menu'));
+      return { box: menuBox(page) };
+    },
+  },
+];
+
+/** A field scrolled under the band of a dialog's buttons is not seen: it is measured in its turn. */
+async function hideScrolledUnder(page: Page) {
+  await page.evaluate(() => {
+    const body = document.querySelector('.ant-modal-body');
+    const band = body?.querySelector<HTMLElement>('button[type="submit"]')?.parentElement;
+    if (!body || !band) {
+      return;
+    }
+    const { top, bottom } = band.getBoundingClientRect();
+    for (const element of body.querySelectorAll<HTMLElement>('*')) {
+      const at = element.getBoundingClientRect();
+      if (
+        !band.contains(element) &&
+        !element.contains(band) &&
+        at.bottom > top &&
+        at.top < bottom
+      ) {
+        element.style.setProperty('visibility', 'hidden');
+      }
+    }
+  });
+}
+
+/**
+ * The room what is open does not give: the page under it is hidden, so only what is over it is
+ * measured. The panel of filters stands inside the page, and stays.
+ */
+async function roomOfPopups(page: Page) {
+  await page.evaluate(() => {
+    const app = document.querySelector<HTMLElement>('#root');
+    app?.style.setProperty('visibility', 'hidden');
+    for (const popup of document.querySelectorAll<HTMLElement>('.ant-popover')) {
+      popup.style.setProperty('visibility', 'visible');
+      // Nor are the lines of the bar it stands in edges of what it holds.
+      for (let at = popup.parentElement; at !== null; at = at.parentElement) {
+        at.style.setProperty('border-color', 'transparent');
+      }
+    }
+  });
+  const found = await page.evaluate(measureRoom);
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('#root')?.style.removeProperty('visibility');
+  });
+  return found.map(({ kind, element, gap }) => `${kind} · ${element} · ${String(gap)}px`);
+}
+
+/** How far the box stands from each edge of the window. */
+async function fromEdges(page: Page, box: Locator) {
+  const at = await box.boundingBox();
+  const window = page.viewportSize();
+  if (at === null || window === null) {
+    throw new Error('popup tidak terlihat');
+  }
+  return {
+    left: at.x,
+    top: at.y,
+    right: window.width - at.x - at.width,
+    bottom: window.height - at.y - at.height,
+    height: at.height,
+  };
+}
+
+/** Seen whole, with nothing over it. */
+async function seenWhole(part: Locator) {
+  await expect(part).toBeInViewport({ ratio: 1 });
+  expect(
+    await part.evaluate((element) => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return element.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    }),
+  ).toBe(true);
+}
+
+async function arrive(page: Page, { path, answers }: Pick<Kind, 'path' | 'answers'>) {
+  await answerHealth(page);
+  await open(page, path, answers);
+  await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  await page.evaluate(() => document.fonts.ready);
+}
+
+for (const window of windows) {
+  test.describe(`pada ${String(window.width)} x ${String(window.height)}`, () => {
+    test.use({ viewport: window });
+
+    for (const kind of kinds) {
+      test(`${kind.name} berjarak cukup dan tombolnya terlihat`, async ({ page }, info) => {
+        await arrive(page, kind);
+        const { box, primary } = await kind.opens(page);
+        await page.screenshot({ path: info.outputPath('popup.png') });
+
+        const gaps = await fromEdges(page, box);
+        for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+          expect.soft(gaps[side], `${side} dari tepi jendela`).toBeGreaterThanOrEqual(edge);
+        }
+        if (await box.evaluate((element) => element.matches('.ant-modal-container'))) {
+          expect.soft(gaps.height).toBeLessThanOrEqual(window.height - dialogMargin);
+          await expect.soft(page.locator('.ant-modal-close')).toBeVisible();
+        }
+        if (primary !== undefined) {
+          await seenWhole(primary);
+        }
+        await hideScrolledUnder(page);
+        expect.soft(await roomOfPopups(page)).toEqual([]);
+      });
+    }
+
+    test('Jurnal Pembalik terbaca seluruhnya dengan menggulir isi dialog Void', async ({
+      page,
+    }) => {
+      await arrive(page, voided);
+      const { primary } = await voided.opens(page);
+      const last = page.getByRole('dialog').getByRole('table').last().getByRole('row').last();
+
+      await last.scrollIntoViewIfNeeded();
+
+      await seenWhole(last);
+      await seenWhole(primary ?? last);
+    });
+
+    test('nomor dokumen di Kredit Pelanggan tidak patah', async ({ page }) => {
+      await arrive(page, credit);
+      await credit.opens(page);
+
+      const broken = await page.getByRole('dialog').evaluate((dialog) => {
+        const found: string[] = [];
+        const texts = document.createTreeWalker(dialog, NodeFilter.SHOW_TEXT);
+        while (texts.nextNode()) {
+          const node = texts.currentNode;
+          for (const number of (node.textContent ?? '').matchAll(/[A-Z]+\/\d{4}\/\d{2}\/\d{4}/g)) {
+            const range = document.createRange();
+            range.setStart(node, number.index);
+            range.setEnd(node, number.index + number[0].length);
+            const lines = [...range.getClientRects()].map(({ bottom }) => Math.round(bottom));
+            if (new Set(lines).size > 1) {
+              found.push(number[0]);
+            }
+          }
+        }
+        return found;
+      });
+      expect(broken).toEqual([]);
+    });
+  });
+}

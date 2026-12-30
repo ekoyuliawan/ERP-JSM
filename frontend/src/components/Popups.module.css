@@ -1,0 +1,38 @@
+/* A menu, a question and a panel keep 8px from the edges of the window. AntD sets one against the
+   edge it would cross, so the room is part of the popup: at its sides, and away from what opened
+   it, which leaves it as near that as before. */
+.popup {
+  padding-inline: var(--ant-margin-xs);
+}
+
+/* 12px, for a popup moved into the window ends 4px past it: its offset from what opened it. */
+.popup[class*='-placement-bottom'] {
+  padding-bottom: var(--ant-padding-sm);
+}
+
+.popup[class*='-placement-top'] {
+  padding-top: var(--ant-padding-sm);
+}
+
+/* A menu longer than the window scrolls inside itself. */
+.popup :global(.ant-dropdown-menu) {
+  max-height: calc(100dvh - var(--ant-margin-lg));
+  overflow-y: auto;
+}
+
+/* A question: 16px around what it says, two buttons of 32px, and a title that is read as one
+   with or without an explanation. Named with AntD's own classes, to outweigh its rules added
+   after this file. */
+.question:global(.ant-popconfirm) :global(.ant-popover-container) {
+  padding: var(--ant-padding);
+}
+
+.question:global(.ant-popconfirm) :global(.ant-popconfirm-buttons) button {
+  height: var(--ant-question-button-height);
+}
+
+.question:global(.ant-popconfirm)
+  :global(.ant-popconfirm-message)
+  :global(.ant-popconfirm-title):global(.ant-popconfirm-title) {
+  font-weight: var(--ant-font-weight-strong);
+}

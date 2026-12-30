@@ -1,15 +1,5 @@
-import {
-  Alert,
-  Button,
-  Descriptions,
-  Flex,
-  Modal,
-  Spin,
-  Table,
-  type TableColumnsType,
-  theme,
-} from 'antd';
-import { useId, useState } from 'react';
+import { Alert, Button, Descriptions, Flex, Spin, Table, type TableColumnsType, theme } from 'antd';
+import { Fragment, useId, useState } from 'react';
 
 import { useCustomerCredit } from '../hooks/useCustomerCredit';
 import { useKeepFocusInPage } from '../hooks/useKeepFocusInPage';
@@ -21,7 +11,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatAmount } from '../lib/money';
 import { ReadValue } from './ReadValue';
-import { textColumn } from './listColumns';
+import { Dialog } from './Dialog';
 import { LoadFailed } from './LoadFailed';
 import { rowActionClass, wholeClass } from './pageTable';
 
@@ -32,7 +22,11 @@ type CreditCustomer = Pick<Customer, 'id' | 'name'>;
 function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
   const money = (amount: string) => formatAmount(amount, minorUnit);
   return [
-    { title: text.creditSourceColumn, dataIndex: 'number', key: 'number' },
+    {
+      title: text.creditSourceColumn,
+      key: 'number',
+      render: (_, { number }) => <span className={wholeClass}>{number}</span>,
+    },
     {
       title: text.creditKindColumn,
       key: 'kind',
@@ -63,11 +57,20 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
       align: 'right',
       render: (_, { available }) => money(available),
     },
-    textColumn('uses', text.creditUsedByColumn, ({ uses }) =>
-      uses.length === 0
-        ? text.creditNotUsed
-        : uses.map(({ number, amount }) => `${number} (${money(amount)})`).join(', '),
-    ),
+    {
+      title: text.creditUsedByColumn,
+      key: 'uses',
+      // The column that gives way: it turns to a new line between documents, never inside one.
+      render: (_, { uses }) =>
+        uses.length === 0
+          ? text.creditNotUsed
+          : uses.map(({ document_id, number, amount }, index) => (
+              <Fragment key={document_id}>
+                {index > 0 && ', '}
+                <span className={wholeClass}>{`${number} (${money(amount)})`}</span>
+              </Fragment>
+            )),
+    },
   ];
 }
 
@@ -80,7 +83,7 @@ function CreditBody({ credit }: { credit: CustomerCredit }) {
   }
   return (
     <Flex vertical gap={token.margin}>
-      <Descriptions column={1} size="small">
+      <Descriptions column={1} size="small" colon={false}>
         <Descriptions.Item label={text.creditAvailableLabel}>
           <ReadValue aria-label={text.creditAvailableLabel}>
             {formatAmount(credit.available, minorUnit)}
@@ -131,11 +134,10 @@ export function CreditDialog({
     body = <CreditBody credit={credit.data} />;
   }
   return (
-    <Modal
+    <Dialog
       open
-      width={1040}
+      wide
       title={text.creditTitle(customer.name)}
-      closable={false}
       onCancel={onClose}
       footer={
         <Button id={closeId} onClick={onClose}>
@@ -144,7 +146,7 @@ export function CreditDialog({
       }
     >
       {body}
-    </Modal>
+    </Dialog>
   );
 }
 

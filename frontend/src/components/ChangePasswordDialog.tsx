@@ -1,10 +1,11 @@
-import { Button, Flex } from 'antd';
+import { Button } from 'antd';
 import { useState } from 'react';
 
 import { useChangePasswordForm } from '../hooks/useChangePasswordForm';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import { messages } from '../lib/messages';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { DialogButtons } from './Dialog';
 import { FormDialog } from './FormDialog';
 import { SuccessMessage } from './SuccessMessage';
 
@@ -26,9 +27,9 @@ export function ChangePasswordDialog({ onClose }: { onClose: () => void }) {
         changed ? (
           <>
             <SuccessMessage message={text.changed} />
-            <Flex justify="end">
+            <DialogButtons>
               <Button onClick={close}>{text.done}</Button>
-            </Flex>
+            </DialogButtons>
           </>
         ) : (
           <ChangePasswordForm

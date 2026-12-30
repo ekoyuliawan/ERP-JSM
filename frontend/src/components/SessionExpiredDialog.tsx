@@ -1,4 +1,4 @@
-import { Button, Modal, Typography } from 'antd';
+import { Button, Typography } from 'antd';
 import { useState } from 'react';
 
 import { useSignInAgain } from '../hooks/useAuth';
@@ -9,6 +9,7 @@ import { useSignOut } from '../hooks/useSignOut';
 import type { Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { ChangePasswordForm } from './ChangePasswordForm';
+import { Dialog } from './Dialog';
 import { LoginForm } from './LoginForm';
 
 const text = messages.sessionExpired;
@@ -37,7 +38,7 @@ export function SessionExpiredDialog({ me, onSignedIn }: SessionExpiredDialogPro
   const focusPassword = useDialogFocus('input[type="password"]', { over: true });
   const leave = <Button onClick={signOut}>{messages.auth.logout}</Button>;
   return (
-    <Modal
+    <Dialog
       open
       title={temporary ? messages.password.title : text.title}
       closable={false}
@@ -68,6 +69,6 @@ export function SessionExpiredDialog({ me, onSignedIn }: SessionExpiredDialogPro
           />
         )}
       </div>
-    </Modal>
+    </Dialog>
   );
 }

@@ -97,3 +97,8 @@
     display: none;
   }
 }
+
+/* Clears the filters: its words stand on the left edge of the labels over it. */
+.bar .clear {
+  padding-inline: 0;
+}
