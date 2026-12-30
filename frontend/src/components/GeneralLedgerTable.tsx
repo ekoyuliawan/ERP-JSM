@@ -35,6 +35,13 @@ const openingId = 'general-ledger-opening';
 const closingId = 'general-ledger-closing';
 const columnCount = 7;
 
+/** The words and the figure of the closing balance, the same in the foot and in a row. */
+const closingLabel = <span id={closingId}>{text.closingBalance}</span>;
+
+function closingFigure(balance: Balance, minorUnit: number) {
+  return <strong aria-labelledby={closingId}>{formatBalance(balance, minorUnit)}</strong>;
+}
+
 function lineColumns(
   minorUnit: number,
   gap: number,
@@ -62,7 +69,7 @@ function lineColumns(
           case 'empty':
             return text.ledgerEmpty;
           case 'closing':
-            return <strong id={closingId}>{text.closingBalance}</strong>;
+            return <strong>{closingLabel}</strong>;
         }
       },
     },
@@ -174,9 +181,7 @@ function lineColumns(
           case 'empty':
             return '';
           case 'closing':
-            return (
-              <strong aria-labelledby={closingId}>{formatBalance(row.balance, minorUnit)}</strong>
-            );
+            return closingFigure(row.balance, minorUnit);
         }
       },
     },
@@ -219,12 +224,10 @@ export function GeneralLedgerTable({
           summary: () => (
             <Table.Summary.Row>
               <Table.Summary.Cell index={0} colSpan={columnCount - 1}>
-                <span id={closingId}>{text.closingBalance}</span>
+                {closingLabel}
               </Table.Summary.Cell>
               <Table.Summary.Cell index={columnCount - 1} align="right">
-                <strong aria-labelledby={closingId}>
-                  {formatBalance(ledger.closing_balance, minorUnit)}
-                </strong>
+                {closingFigure(ledger.closing_balance, minorUnit)}
               </Table.Summary.Cell>
             </Table.Summary.Row>
           ),

@@ -17,6 +17,8 @@ export interface PrintedPageProps {
   company?: Me['company'];
   /** What Cetak waits for is still loading, or must not go to paper at all. */
   cannotPrint?: 'loading' | 'withheld' | undefined;
+  /** Sets the rows close, for a table that runs to many sheets. */
+  dense?: boolean | undefined;
   children: ReactNode;
 }
 
@@ -32,8 +34,15 @@ const noButtonsOnPaper = (root: string) =>
  * numbered in their margin, a Cetak button that is not printed, and nothing of the
  * application around it.
  */
-export function PrintedPage({ orientation, company, cannotPrint, children }: PrintedPageProps) {
+export function PrintedPage({
+  orientation,
+  company,
+  cannotPrint,
+  dense = false,
+  children,
+}: PrintedPageProps) {
   const { token } = theme.useToken();
+  const close = dense || company !== undefined;
   const contentTheme = useContentTheme();
   // The logo version that has finished loading, or failed to: printing sooner would miss it.
   const [settledLogo, setSettledLogo] = useState<string>();
@@ -62,7 +71,7 @@ export function PrintedPage({ orientation, company, cannotPrint, children }: Pri
     ${batch === undefined ? '' : `.printed-${orientation} { page: ${sheet}; }`}
     @media print { .printed-report-controls { display: none !important; } }
     ${noButtonsOnPaper('printed-report')}
-    ${company === undefined ? '' : closeLines}
+    ${close ? closeLines : ''}
     @media print {
       /* A row stays whole on one page, and the Total closes the table once, not every page. */
       .printed-report tr { break-inside: avoid; }
@@ -115,7 +124,7 @@ export function PrintedPage({ orientation, company, cannotPrint, children }: Pri
         componentSize="small"
         theme={{
           token: { fontSize: token.fontSizeSM },
-          ...(company && {
+          ...(close && {
             components: { Table: { cellPaddingBlockSM: token.paddingXXS } },
           }),
         }}

@@ -25,6 +25,7 @@ import {
   type GeneralLedgerSearch,
   generalLedgerFilter,
   generalLedgerPageSize,
+  generalLedgerPrintSearchSchema,
   generalLedgerQuery,
   isRangeValid,
   reportRange,
@@ -93,12 +94,7 @@ function GeneralLedgerContent() {
           />
           <PrintLink
             to="/print/finance/general-ledger"
-            search={{
-              date_from: search.date_from,
-              date_to: search.date_to,
-              account_id: search.account_id,
-              cost_center_id: search.cost_center_id,
-            }}
+            search={generalLedgerPrintSearchSchema.parse(search)}
             disabled={!chosen || !rangeValid}
           />
         </>

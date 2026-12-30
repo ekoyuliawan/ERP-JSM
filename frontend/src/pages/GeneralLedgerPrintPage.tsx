@@ -1,5 +1,5 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
-import { Alert, Flex, theme } from 'antd';
+import { createLink, getRouteApi } from '@tanstack/react-router';
+import { Alert, ConfigProvider, Flex, theme, Typography } from 'antd';
 
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
@@ -7,9 +7,9 @@ import { GeneralLedgerTable } from '../components/GeneralLedgerTable';
 import { LoadedContent } from '../components/LoadedContent';
 import { PrintedReport } from '../components/PrintedReport';
 import { RequirePermission } from '../components/RequirePermission';
+import { useContentTheme } from '../hooks/useContentTheme';
 import { exportGeneralLedger } from '../hooks/useReportExports';
 import { useWholeGeneralLedger } from '../hooks/useReports';
-import type { GeneralLedgerFilter } from '../lib/reportSearch';
 import { LedgerChangedError, PermissionDeniedError } from '../lib/api/errors';
 import { formatLongRange } from '../lib/dates';
 import { messages } from '../lib/messages';
@@ -18,11 +18,13 @@ import {
   generalLedgerPrintLimit,
   isRangeValid,
   reportRange,
+  type GeneralLedgerFilter,
   type GeneralLedgerPrintSearch,
 } from '../lib/reportSearch';
 
 const text = messages.reports;
 const route = getRouteApi('/print/finance/general-ledger');
+const ShortenLink = createLink(Typography.Link);
 
 export function GeneralLedgerPrintPage() {
   return (
@@ -61,6 +63,7 @@ function GeneralLedgerPrint() {
       currencyCode={data?.currency.code}
       orientation="landscape"
       cannotPrint={cannotPrint}
+      dense
     >
       {!chosen ? (
         <Alert type="warning" showIcon title={text.chooseAccount} />
@@ -95,20 +98,24 @@ interface TooLongProps {
 /** What stands for a ledger past the print limit: its size, and the two ways round it. */
 function TooLong({ total, filter, search }: TooLongProps) {
   const { token } = theme.useToken();
+  const contentTheme = useContentTheme();
   return (
-    <Flex vertical align="start" gap={token.marginSM}>
-      <Alert
-        type="warning"
-        showIcon
-        title={text.ledgerTooLong(total, generalLedgerPrintLimit)}
-        description={text.ledgerTooLongHelp}
-      />
-      <Flex className="printed-report-controls" align="center" gap={token.marginMD}>
-        <ExcelExportButton download={() => exportGeneralLedger(filter)} disabled={false} />
-        <Link to="/finance/general-ledger" search={search}>
-          {text.ledgerShortenPeriod}
-        </Link>
+    // Not on paper but read and clicked, so it wears the application's look, as Cetak does.
+    <ConfigProvider theme={contentTheme}>
+      <Flex vertical gap={token.marginSM}>
+        <Alert
+          type="warning"
+          showIcon
+          title={text.ledgerTooLong(total, generalLedgerPrintLimit)}
+          description={text.ledgerTooLongHelp}
+        />
+        <Flex className="printed-report-controls" align="center" gap={token.marginMD}>
+          <ExcelExportButton download={() => exportGeneralLedger(filter)} disabled={false} />
+          <ShortenLink to="/finance/general-ledger" search={search}>
+            {text.ledgerShortenPeriod}
+          </ShortenLink>
+        </Flex>
       </Flex>
-    </Flex>
+    </ConfigProvider>
   );
 }

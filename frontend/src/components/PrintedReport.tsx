@@ -19,6 +19,7 @@ interface PrintedReportProps {
   account?: AccountRef | undefined;
   /** Why Cetak cannot be pressed yet, or at all. */
   cannotPrint?: PrintedPageProps['cannotPrint'];
+  dense?: PrintedPageProps['dense'];
   /** The report's currency, once the report has loaded. */
   currencyCode: string | undefined;
   orientation: 'portrait' | 'landscape';
@@ -32,6 +33,7 @@ export function PrintedReport({
   costCenter,
   account,
   cannotPrint,
+  dense,
   currencyCode,
   orientation,
   children,
@@ -45,7 +47,7 @@ export function PrintedReport({
     return null;
   }
   return (
-    <PrintedPage orientation={orientation} cannotPrint={cannotPrint}>
+    <PrintedPage orientation={orientation} cannotPrint={cannotPrint} dense={dense}>
       <header style={{ marginBottom: token.marginLG }}>
         <div style={{ fontSize: token.fontSizeLG, fontWeight: token.fontWeightStrong }}>
           {me.data.company.legal_name}
