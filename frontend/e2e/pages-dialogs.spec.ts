@@ -262,6 +262,7 @@ async function fromEdges(page: Page, box: Locator) {
     top: at.y,
     right: window.width - at.x - at.width,
     bottom: window.height - at.y - at.height,
+    width: at.width,
     height: at.height,
   };
 }
@@ -385,6 +386,37 @@ for (const window of windows) {
           .getByRole('dialog')
           .getByRole('columnheader', { name: messages.customers.creditLeftColumn }),
       );
+    });
+
+    // The worst data a popup takes (break-ui).
+    test('tiap pemakai Kredit Pelanggan satu baris bersama nominalnya', async ({ page }) => {
+      await arrive(page, credit);
+      await credit.opens(page);
+
+      const lines = await page
+        .getByRole('dialog')
+        .getByRole('cell', { name: /BKM\/2026\/04\/0002/ })
+        .evaluate((cell) => {
+          const range = document.createRange();
+          range.selectNodeContents(cell);
+          return new Set([...range.getClientRects()].map(({ bottom }) => Math.round(bottom))).size;
+        });
+
+      expect(lines).toBe(1);
+    });
+
+    test('pertanyaan dengan nama 100 huruf selebar dialog paling banyak', async ({ page }) => {
+      const name = userData.worstList.items[0].name;
+      await arrive(page, {
+        path: '/settings/users',
+        answers: { '/api/v1/me': userData.manager, '/api/v1/users': userData.worstList },
+      });
+      await page.getByRole('button', { name: messages.users.resetRow(name) }).click();
+      await settled(page.locator('.ant-popconfirm'));
+
+      const { width } = await fromEdges(page, popoverBox(page));
+
+      expect(width).toBeLessThanOrEqual(480);
     });
 
     test('nomor dokumen di Kredit Pelanggan tidak patah', async ({ page }) => {

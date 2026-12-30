@@ -62,15 +62,16 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
     {
       title: text.creditUsedByColumn,
       key: 'uses',
-      // The column that gives way: it turns to a new line between documents, never inside one.
+      // The column that gives way: each document with its amount is one line of it.
       render: (_, { uses }) =>
         uses.length === 0
           ? text.creditNotUsed
           : uses.map(({ document_id, number, amount }, index) => (
               <Fragment key={document_id}>
                 {index > 0 && ', '}
-                <span className={wholeClass}>{number}</span>{' '}
-                <span className={wholeClass}>({money(amount)})</span>
+                <span className={wholeClass}>
+                  {number} ({money(amount)})
+                </span>
               </Fragment>
             )),
     },

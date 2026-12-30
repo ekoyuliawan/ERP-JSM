@@ -23,7 +23,11 @@
 /* A question: 16px around what it says, two buttons of 32px, and a title that is read as one
    with or without an explanation. Named with AntD's own classes, to outweigh its rules added
    after this file. */
+/* No wider than a dialog of isian, so a long name turns to a new line in it. */
 .question:global(.ant-popconfirm) :global(.ant-popover-container) {
+  box-sizing: border-box;
+  max-width: 480px;
+  overflow-wrap: anywhere;
   padding: var(--ant-padding);
 }
 
