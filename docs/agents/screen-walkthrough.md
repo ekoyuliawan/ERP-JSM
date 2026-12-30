@@ -19,7 +19,7 @@ await h.as('pengaju'); await h.visit(m.nav.sales, m.nav.salesInvoices); return h
 JS
 ```
 
-`h.as('admin' | 'pengaju' | 'akuntan' | 'pemeriksa')` switches User (the akuntan makes the Jurnal Umum and Saldo Awal, the pemeriksa holds Pimpinan and posts); `frontend/e2e/walk/sample-invoice.walk` is one Faktur Penjualan made by the one and posted by the other. `scripts/walk-app.sh empty` leaves out the seed, for a walk that starts from another chart of accounts; `npm run walk:seed` then keeps that chart and adds the rest (`ERP_WALK_REVENUE=<kode>` names its revenue Akun). `scripts/walk-app.sh stop` stops the server and the browser and deletes that database.
+`h.as('admin' | 'pengaju' | 'akuntan' | 'pemeriksa')` switches User (the akuntan makes the Jurnal Umum and Saldo Awal, the pemeriksa, an Akuntan too, posts; the Role Pimpinan only reads); `frontend/e2e/walk/sample-invoice.walk` is one Faktur Penjualan made by the one and posted by the other. `scripts/walk-app.sh empty` leaves out the seed, for a walk that starts from another chart of accounts; `npm run walk:seed` then keeps that chart and adds the rest (`ERP_WALK_REVENUE=<kode>` names its revenue Akun). `scripts/walk-app.sh stop` stops the server and the browser and deletes that database.
 
 ## Walk
 
