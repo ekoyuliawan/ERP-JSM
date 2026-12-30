@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { Me, SalesInvoice } from '../lib/api/client';
-import { formatDateTime } from '../lib/dates';
+import { formatMoment } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { amountText } from '../test/amount';
 import { typeDate } from '../test/date';
@@ -194,8 +194,7 @@ describe('Detail Faktur Penjualan', () => {
     expect(service.getByText(amountText('229.168,96'))).toBeInTheDocument();
     expect(service.getByText(amountText('27.500,28'))).toBeInTheDocument();
     expect(service.getByText('4101 — Pendapatan Jasa')).toBeInTheDocument();
-    expect(service.getByText('BPO')).toBeInTheDocument();
-    expect(service.getByText('Business Process')).toBeInTheDocument();
+    expect(service.getByText('BPO — Business Process')).toBeInTheDocument();
     const shipping = within(lineRow('Biaya kirim'));
     expect(shipping.getByText(text.noTax)).toBeInTheDocument();
     expect(shipping.getByText(amountText('33.333,335'))).toBeInTheDocument();
@@ -611,7 +610,7 @@ describe('Detail Faktur Penjualan', () => {
       expect(voids).toEqual([{ version: 5, void_date: '2026-04-02', reason: 'Salah harga' }]);
       const voidStep = trailStep(cycle.voidedLabel);
       expect(voidStep).toHaveTextContent(`${cycle.voidReasonShownLabel}: Salah harga`);
-      expect(voidStep).toHaveTextContent(formatDateTime('2026-04-02T02:00:00Z'));
+      expect(voidStep).toHaveTextContent(formatMoment('2026-04-02T02:00:00Z'));
       expect(voidStep).toHaveTextContent(admin.name);
       const reversal = screen.getByRole('region', { name: cycle.reversalTitle });
       const ledger = new URL(

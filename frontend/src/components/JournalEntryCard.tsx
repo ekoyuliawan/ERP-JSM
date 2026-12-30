@@ -9,6 +9,7 @@ import { isForeignEntry } from '../lib/journal';
 import { formatAmount, sumAmounts } from '../lib/money';
 import { can } from '../lib/permissions';
 import { Amount } from './Amount';
+import { CutText } from './CutText';
 import styles from './JournalEntryCard.module.css';
 import { SheetLines } from './SheetLines';
 
@@ -170,9 +171,8 @@ function columns(
       key: 'cost-center',
       // Set on the column: with a fixed layout the sheet's Table takes no width from a cell's class.
       width: 'var(--ant-short-name-width)',
-      className: styles.centre ?? '',
       render: (_, { cost_center: center }) =>
-        center === undefined ? '–' : text.refLabel(center.code, center.name),
+        center === undefined ? '–' : <CutText whole={text.refLabel(center.code, center.name)} />,
     },
     ...(['DEBIT', 'CREDIT'] as const).map((side) => ({
       title: text.side[side],

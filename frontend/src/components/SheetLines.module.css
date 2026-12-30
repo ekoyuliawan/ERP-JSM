@@ -13,6 +13,13 @@
 
 /* A title turns to a second line where its column is narrower than it: AntD sizes the columns
    with titles that may, so one held on a line would run under the next. */
+.lines .headCell,
+.lines :global(.ant-table-measure-row) {
+  /* As small as a list's column heads, so "Pusat Biaya" keeps one line beside the figures. Also
+     where AntD draws the titles once more, unseen, to size the columns. */
+  font-size: var(--ant-font-size-sm);
+}
+
 .lines .headCell {
   border-bottom-color: var(--ant-color-border-secondary);
 }
@@ -26,15 +33,17 @@
   background: var(--ant-control-item-bg-active);
 }
 
-/* A name with no space would otherwise set the width of its column. */
+/* A name with no space would otherwise set the width of its column. The least width is that of the
+   column, its cell's sides included: beside figures of 13 digits there is no more to give. */
 .name {
-  min-width: var(--ant-line-name-width);
+  min-width: calc(var(--ant-line-name-width) - var(--ant-padding));
   overflow-wrap: anywhere;
 }
 
 .note,
 .figureNote {
   font-size: var(--ant-font-size-sm);
+  line-height: var(--ant-line-height-sm);
   color: var(--ant-color-text-secondary);
 }
 
@@ -49,6 +58,41 @@
   white-space: nowrap;
 }
 
+/* A Kode Pajak says its name to whom points at it or rests the keyboard on it. */
+.taxCode:focus-visible {
+  outline: var(--ant-line-width-focus) solid var(--ant-color-primary);
+  outline-offset: var(--ant-line-width);
+}
+
+/* Read out, and drawn on paper only. */
+.taxName {
+  position: absolute;
+  overflow: hidden;
+  width: var(--ant-line-width);
+  height: var(--ant-line-width);
+  clip-path: inset(50%);
+  opacity: 0;
+  white-space: nowrap;
+}
+
+/* One line, cut short where the name is long: it takes what its column has, which is never less
+   than the title, and asks for no more, as the names and figures beside it need the room. A wide
+   window has some to spare. */
+.centre {
+  width: 0;
+  min-width: 100%;
+}
+
+.centreTitle {
+  white-space: nowrap;
+}
+
+@media (min-width: 1440px) {
+  .centre {
+    width: var(--ant-short-name-width);
+  }
+}
+
 .more {
   padding-inline: var(--ant-padding-xs);
   border-bottom: var(--ant-line-width) solid var(--ant-color-border-secondary);
@@ -61,7 +105,7 @@
   align-items: flex-start;
   gap: var(--ant-margin) var(--ant-margin-xl);
   padding: var(--ant-padding-sm) var(--ant-padding);
-  background: var(--ant-color-fill-quaternary);
+  background: var(--ant-color-totals-bg);
 }
 
 .about {
@@ -93,5 +137,14 @@
 
   .more {
     display: none;
+  }
+
+  .taxName {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    opacity: 1;
+    white-space: normal;
   }
 }

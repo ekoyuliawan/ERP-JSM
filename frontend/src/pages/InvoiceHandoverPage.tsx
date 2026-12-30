@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CheckCircleIcon } from '@phosphor-icons/react/dist/csr/CheckCircle';
+import { ProhibitIcon } from '@phosphor-icons/react/dist/csr/Prohibit';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button, Flex, Form, theme, Typography, type TableColumnsType } from 'antd';
 import { useState } from 'react';
@@ -23,6 +25,7 @@ import { SheetNotes, SheetParty } from '../components/SheetParty';
 import { SideSection } from '../components/SideSection';
 import { SuccessMessage } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
+import { type TrailStep, TrailSteps } from '../components/TrailSteps';
 import { Loading, Unavailable } from '../components/Unavailable';
 import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useActionFocus } from '../hooks/useActionFocus';
@@ -35,7 +38,7 @@ import { useArrivalNotice } from '../hooks/useSaveOutcome';
 import { useUnsavedChanges } from '../hooks/useUnsavedChanges';
 import type { InvoiceHandover, InvoiceHandoverInvoice, Me } from '../lib/api/client';
 import { NotFoundError, PermissionDeniedError } from '../lib/api/errors';
-import { formatDate, formatDateTime, today } from '../lib/dates';
+import { formatDate, today } from '../lib/dates';
 import {
   type HandoverCancelValues,
   type HandoverReceiptValues,
@@ -225,26 +228,33 @@ function HandoverDetail({ handover, me, reloadFailure }: HandoverDetailProps) {
 
 function HandoverTrail({ handover }: { handover: InvoiceHandover }) {
   const { created_by: createdBy, created_at: createdAt, receipt, cancellation } = handover;
+  const steps: TrailStep[] = [
+    { Icon: CheckCircleIcon, label: text.createdLabel, at: createdAt, by: createdBy.name },
+    ...(receipt === undefined
+      ? []
+      : [
+          {
+            Icon: CheckCircleIcon,
+            label: text.receivedLabel,
+            at: receipt.recorded_at,
+            by: receipt.recorded_by.name,
+          },
+        ]),
+    ...(cancellation === undefined
+      ? []
+      : [
+          {
+            Icon: ProhibitIcon,
+            label: text.cancelledLabel,
+            at: cancellation.cancelled_at,
+            by: cancellation.cancelled_by.name,
+            notes: [text.cancelReason(cancellation.reason)],
+          },
+        ]),
+  ];
   return (
     <SideSection title={text.trailTitle}>
-      <Typography.Paragraph>
-        {text.createdBy(createdBy.name, formatDateTime(createdAt))}
-      </Typography.Paragraph>
-      {receipt !== undefined && (
-        <Typography.Paragraph>
-          {text.receivedBy(receipt.recorded_by.name, formatDateTime(receipt.recorded_at))}
-        </Typography.Paragraph>
-      )}
-      {cancellation !== undefined && (
-        <Typography.Paragraph>
-          {text.cancelledBy(
-            cancellation.cancelled_by.name,
-            formatDateTime(cancellation.cancelled_at),
-          )}
-          <br />
-          {text.cancelReason(cancellation.reason)}
-        </Typography.Paragraph>
-      )}
+      <TrailSteps steps={steps} />
     </SideSection>
   );
 }
@@ -316,7 +326,10 @@ function invoiceColumns(minorUnit: number): TableColumnsType<InvoiceHandoverInvo
       key: 'number',
       render: (_, { id, kind, number, status }) => (
         <>
-          <DocumentNumber page={documentPage(handed[kind], id)}>{number}</DocumentNumber>
+          {/* As heavy as the number links of the other tables. */}
+          <Typography.Text strong>
+            <DocumentNumber page={documentPage(handed[kind], id)}>{number}</DocumentNumber>
+          </Typography.Text>
           {status === 'VOIDED' && (
             <Typography.Text type="danger"> {text.voidedInvoice}</Typography.Text>
           )}
@@ -369,7 +382,12 @@ function ReceiptDialog({ handover, onClose, onDone }: HandoverDialogProps) {
   });
   const unsaved = useUnsavedChanges(formState.isDirty);
   const { sentFrom, mayFocus } = useActionFocus();
-  const title = text.receiptTitle(handover.number);
+  // Read once: saving a first penerimaan must not rename the dialog as it closes.
+  const [title] = useState(() =>
+    handover.receipt === undefined
+      ? text.receiptTitle(handover.number)
+      : text.correctTitle(handover.number),
+  );
   const onSubmit = handleSubmit(async (body) => {
     sentFrom();
     try {
@@ -414,7 +432,7 @@ function ReceiptDialog({ handover, onClose, onDone }: HandoverDialogProps) {
               required
             />
             <Flex justify="end" gap={token.marginSM}>
-              <Button onClick={close}>{text.dialogClose}</Button>
+              <Button onClick={close}>{text.receiptCancel}</Button>
               <Button type="primary" htmlType="submit" loading={change.isPending}>
                 {text.receiptSubmit}
               </Button>

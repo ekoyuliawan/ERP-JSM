@@ -1,4 +1,4 @@
-import { Button, ConfigProvider, Table, type TableProps, Typography } from 'antd';
+import { Button, ConfigProvider, Table, type TableProps, Tooltip, Typography } from 'antd';
 import { useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -10,6 +10,7 @@ import { formatAmount } from '../lib/money';
 import { messages } from '../lib/messages';
 import { sheetLinesTheme } from '../theme';
 import { Amount } from './Amount';
+import { CutText } from './CutText';
 import styles from './SheetLines.module.css';
 
 /** What a line is for. It keeps its room, however many figures stand beside it. */
@@ -63,8 +64,11 @@ export function LineTax({
   const money = (amount: string) => <Amount shown={formatAmount(amount, minorUnit)} />;
   return (
     <>
-      <LineCode>{line.tax_code === undefined ? text.noTax : line.tax_code.code}</LineCode>
-      {line.tax_code !== undefined && <LineNote>{line.tax_code.name}</LineNote>}
+      {line.tax_code === undefined ? (
+        <LineCode>{text.noTax}</LineCode>
+      ) : (
+        <TaxCode {...line.tax_code} />
+      )}
       {line.dpp_amount !== undefined && (
         <LineNote figure>
           <span>{text.dppLabel}</span> <span>{money(line.dpp_amount)}</span>
@@ -80,19 +84,36 @@ export function LineTax({
   );
 }
 
-/** A line's Pusat Biaya, its code over its name; nothing while it has none. */
+function TaxCode({ code, name }: { code: string; name: string }) {
+  return (
+    <LineCode>
+      <Tooltip title={name} trigger={['hover', 'focus']} placement="bottomLeft" arrow={false}>
+        <span tabIndex={0} className={styles.taxCode}>
+          {code}
+        </span>
+      </Tooltip>
+      <span className={`${styles.note ?? ''} ${styles.taxName ?? ''}`}>{name}</span>
+    </LineCode>
+  );
+}
+
+/** From about this many characters a Pusat Biaya is cut, so it takes the focus to be read whole. */
+const centreCutFrom = 14;
+
+/** A line's Pusat Biaya, its code and name in one line; empty while it has none. */
 export function LineCostCenter({
   costCenter,
 }: {
   costCenter: { code: string; name: string } | undefined;
 }) {
+  if (costCenter === undefined) {
+    return <div className={styles.centre} />;
+  }
+  const label = messages.documentForm.refLabel(costCenter.code, costCenter.name);
   return (
-    costCenter !== undefined && (
-      <>
-        <LineCode>{costCenter.code}</LineCode>
-        <LineNote>{costCenter.name}</LineNote>
-      </>
-    )
+    <div className={styles.centre} {...(label.length > centreCutFrom && { tabIndex: 0 })}>
+      <CutText whole={label} />
+    </div>
   );
 }
 
@@ -119,6 +140,18 @@ export function SheetFoot({
       </div>
       <div className={styles.totals}>{children}</div>
     </div>
+  );
+}
+
+/**
+ * `columns` with the Pusat Biaya's title kept on one line. In the title itself, as AntD sizes the
+ * columns by drawing their titles.
+ */
+function keptTitles<Row>(columns: NonNullable<TableProps<Row>['columns']>) {
+  return columns.map((column) =>
+    column.key === 'cost-center' && typeof column.title === 'string'
+      ? { ...column, title: <span className={styles.centreTitle}>{column.title}</span> }
+      : column,
   );
 }
 
@@ -181,7 +214,7 @@ export function SheetLines<Row extends object>({
           <Table<Row>
             // AntD takes each of these only when it has one.
             {...(rowKey !== undefined && { rowKey })}
-            {...(columns !== undefined && { columns })}
+            {...(columns !== undefined && { columns: keptTitles(columns) })}
             {...(dataSource !== undefined && { dataSource })}
             {...(locale !== undefined && { locale })}
             {...(summary !== undefined && { summary })}
