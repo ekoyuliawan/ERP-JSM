@@ -70,6 +70,14 @@
   overflow-wrap: anywhere;
 }
 
+/* A narrow window holds the figures closer, so the party's Hal and Periode jasa keep their line. */
+@media screen and (max-width: 1239.98px) {
+  .fact,
+  .money {
+    padding-inline: var(--ant-padding-sm);
+  }
+}
+
 .party {
   flex: 1 1 var(--ant-party-width);
   min-width: min(var(--ant-party-width), 100%);

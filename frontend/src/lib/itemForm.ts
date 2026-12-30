@@ -11,6 +11,7 @@ import type {
 import { documentText } from './documentForm';
 import { withHeld } from './masterRecords';
 import { messages } from './messages';
+import { refLabel } from './messages/shared';
 
 const text = messages.items;
 
@@ -82,13 +83,12 @@ export function updateItemRequest(values: ItemValues): Omit<UpdateItemRequest, '
   return { ...fieldsOf(values), is_active: values.is_active };
 }
 
-export function refLabel({ code, name }: AccountRef | TaxCodeRef): string {
-  return `${code} - ${name}`;
-}
-
 /** What the form may choose, plus what the Item holds. */
 export function itemChoices(options: ItemFormOptions | undefined, item?: Item) {
-  const toOption = (ref: AccountRef | TaxCodeRef) => ({ value: ref.id, label: refLabel(ref) });
+  const toOption = ({ id, code, name }: AccountRef | TaxCodeRef) => ({
+    value: id,
+    label: refLabel(code, name),
+  });
   return {
     revenueAccounts: withHeld(options?.revenue_accounts, item?.revenue_account).map(toOption),
     taxCodes: withHeld(options?.tax_codes, item?.default_tax_code).map(toOption),

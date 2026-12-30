@@ -101,11 +101,18 @@
   }
 }
 
-/* The sums and the room past the checkboxes leave no line for a third hint, Spasi's. */
-@media screen and (max-width: 1279.98px) {
-  .summed .hints > * > :nth-child(3) {
-    display: none;
-  }
+/* The hints take what the sums leave: one that does not fit beside the others goes out of sight
+   whole, instead of pushing a sum to a second line. */
+.summed .hints {
+  flex: 1 1 0;
+  min-width: 0;
+  height: var(--ant-control-height-sm);
+  overflow: hidden;
+}
+
+.summed .hints > * {
+  row-gap: var(--ant-list-foot-height);
+  line-height: var(--ant-control-height-sm);
 }
 
 /* The page scrolls, and the foot stays at the end of the window over it. */

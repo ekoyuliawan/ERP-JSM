@@ -1,7 +1,7 @@
 .status {
   display: inline-flex;
   align-items: center;
-  gap: var(--ant-margin-xxs);
+  gap: var(--ant-icon-gap);
   font-weight: var(--ant-font-weight-medium);
   white-space: nowrap;
   /* Its icon would otherwise set the baseline and make the row taller than one line of text. */

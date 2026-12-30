@@ -3,6 +3,9 @@ export const count = (total: number) => counts.format(total);
 
 export const counts = new Intl.NumberFormat('id-ID');
 
+/** A Kode and the name it stands for, written one way everywhere. */
+export const refLabel = (code: string, name: string) => `${code} — ${name}`;
+
 /** A record a copy left empty, with the lines that lose it. */
 export const emptiedOnLines = (label: string, name: string, lines: string) =>
   `${label} ${name} (baris ${lines})`;

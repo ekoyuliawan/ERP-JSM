@@ -13,7 +13,7 @@ import { messages } from '../lib/messages';
 import { formatPercentOf, formatStatementAmount, isPositive, subtractAmounts } from '../lib/money';
 import { CutText } from './CutText';
 import { sectionClass, totalRowClass } from './pageTable';
-import { bandRowClass, growClass } from './ReportSheet';
+import { bandRowClass, comparedClass, growClass } from './ReportSheet';
 import { ReportName, ReportTable } from './ReportTable';
 
 const text = messages.reports;
@@ -332,7 +332,7 @@ export function StatementTable({
         {
           title: firstTitle,
           key: 'label',
-          className: growClass,
+          className: comparativeTitle === undefined ? growClass : `${growClass} ${comparedClass}`,
           render: (_, row) => (printed ? printedName(row) : screenName(row)),
         },
         ...columns.map(({ key, title: heading, value }): TableColumnsType<TableRow>[number] => ({

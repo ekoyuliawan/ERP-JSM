@@ -1,0 +1,15 @@
+/* What no token of AntD's says, set on every one of a component by `appearance` in theme.ts. */
+
+/* A column head is medium on every table (4B), and the column sorted on strong. Not by a token of
+   Table's, which would make every strong word in a table medium too. */
+.table
+  :global(.ant-table-thead)
+  > tr
+  > th:not(:global(.ant-table-column-sort), :global(.printed-report) *) {
+  font-weight: var(--ant-font-weight-medium);
+}
+
+/* A key's name stands clear of the edges of its key. */
+.text :global(kbd) {
+  padding-block: calc(var(--ant-padding-xxs) - var(--ant-line-width));
+}

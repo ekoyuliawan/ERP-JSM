@@ -85,6 +85,13 @@
   gap: var(--ant-margin-xs);
 }
 
+/* A narrow window holds the queues closer, so the filters stay on their line. */
+@media screen and (max-width: 1239.98px) {
+  .bar .queues {
+    column-gap: var(--ant-margin);
+  }
+}
+
 @media print {
   .bar {
     display: none;

@@ -9,7 +9,7 @@ import type {
 } from './api/client';
 import { documentText } from './documentForm';
 import { documentLimits } from './documentLimits';
-import { refLabel } from './itemForm';
+import { refLabel } from './messages/shared';
 import { withHeld } from './masterRecords';
 import { messages } from './messages';
 
@@ -141,7 +141,7 @@ export function updateCashAccountRequest(
 export function accountChoices(options: CashAccountFormOptions | undefined, account?: CashAccount) {
   return withHeld(options?.accounts, account?.account).map((a) => ({
     value: a.id,
-    label: refLabel(a),
+    label: refLabel(a.code, a.name),
   }));
 }
 

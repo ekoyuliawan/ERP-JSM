@@ -3,6 +3,7 @@ import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import { Empty, Flex, theme } from 'antd';
 import type { ReactNode } from 'react';
 
+import { CenteredNotice } from './CenteredNotice';
 import styles from './Page.module.css';
 import pageHead from './PageHead.module.css';
 
@@ -118,13 +119,17 @@ export function NoData({
 }: NoDataProps) {
   const { token } = theme.useToken();
   const Icon = filtered ? FunnelIcon : TrayIcon;
+  // What says why there is nothing looks as it does in place of the rows of a list.
+  if (!small && children !== undefined) {
+    const said = <CenteredNotice Icon={Icon}>{children}</CenteredNotice>;
+    return quoting ? <div className={styles.quoting}>{said}</div> : said;
+  }
   return (
     <Empty
       // AntD keeps the height of its drawing, which the one icon leaves mostly blank.
       styles={{ image: { height: 'auto' } }}
       {...(small && { style: { marginBlock: token.marginXS } })}
       image={<Icon aria-hidden size="1em" className={styles.emptyIcon} />}
-      {...(quoting && { classNames: { description: styles.quoting ?? '' } })}
       description={children}
     />
   );

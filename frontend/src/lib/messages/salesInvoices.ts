@@ -5,6 +5,7 @@ import {
   customerBillText,
   documentNotFound,
   documentNotPrintable,
+  refLabel,
   regards,
   taxInvoiceText,
   emptiedOnLines,
@@ -81,7 +82,7 @@ export const salesInvoicePrint = {
   unitLabel: 'Satuan',
   unitPriceLabel: 'Harga Satuan',
   amountLabel: 'Jumlah',
-  itemRef: (code: string, name: string) => `${code} ${name}`,
+  itemRef: refLabel,
   earlyDiscount: (percent: string, deadline: string) =>
     `Diskon ${percent}% bila dilunasi paling lambat ${deadline}`,
   totalsTitle: 'Total faktur',

@@ -1,7 +1,7 @@
 .period {
   display: inline-flex;
   align-items: center;
-  gap: var(--ant-margin-xxs);
+  gap: var(--ant-icon-gap);
   margin-inline-end: var(--ant-margin-xs);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);

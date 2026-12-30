@@ -75,7 +75,10 @@ export function HelpDrawer({
       closable={{ 'aria-label': text.close }}
       onClose={onClose}
     >
-      <Sections {...content} />
+      {/* The list is longer than a small screen: the keyboard scrolls it from here. */}
+      <div tabIndex={0} role="group" aria-label={text.title}>
+        <Sections {...content} />
+      </div>
     </Drawer>
   );
 }

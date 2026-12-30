@@ -1,3 +1,5 @@
+import { refLabel } from './shared.ts';
+
 export const journalEntry = {
   // Shown where an entry was made in another currency than its amounts read in.
   baseAmounts: 'Nominal dalam mata uang dasar.',
@@ -6,5 +8,5 @@ export const journalEntry = {
   costCenterLabel: 'Pusat Biaya',
   memoLabel: 'Keterangan',
   side: { DEBIT: 'Debit', CREDIT: 'Kredit' },
-  refLabel: (code: string, name: string) => `${code} — ${name}`,
+  refLabel,
 } as const;

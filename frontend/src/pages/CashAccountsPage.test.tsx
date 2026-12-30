@@ -103,7 +103,7 @@ async function chooseKind(
 
 async function chooseAccount(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement) {
   await user.click(within(dialog).getByLabelText(text.accountLabel));
-  await user.click(await screen.findByText('1103 - Bank Mandiri'));
+  await user.click(await screen.findByText('1103 — Bank Mandiri'));
 }
 
 async function replaceText(
@@ -290,7 +290,7 @@ describe('Rekening Kas/Bank', () => {
 
     await waitFor(() => {
       expect(within(dialog).getByLabelText(text.accountLabel)).toHaveAccessibleDescription(
-        '1103 - Bank Mandiri sudah dimiliki Rekening Kas/Bank lain',
+        '1103 — Bank Mandiri sudah dimiliki Rekening Kas/Bank lain',
       );
     });
   });
@@ -482,7 +482,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
     const account = within(dialog).getByRole('combobox', { name: text.accountLabel });
     await waitFor(() => {
       expect(account).toHaveAccessibleDescription(
-        '1102 - Bank BCA sudah dipetakan di Pemetaan Akun',
+        '1102 — Bank BCA sudah dipetakan di Pemetaan Akun',
       );
     });
     expect(account).toHaveFocus();
@@ -498,7 +498,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
     );
     const { user, dialog } = await openEditDialog('BCA');
 
-    expect(within(dialog).getByTitle('1102 - Bank BCA')).toBeInTheDocument();
+    expect(within(dialog).getByTitle('1102 — Bank BCA')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText(text.nameLabel), ' Utama');
     await user.click(within(dialog).getByRole('button', { name: text.submit }));
 
@@ -526,7 +526,7 @@ describe('Rekening Kas/Bank saat pilihan Akun gagal dimuat', () => {
     expect(within(dialog).getByRole('combobox', { name: text.accountLabel })).toHaveFocus();
     expect(within(dialog).getByLabelText(text.nameLabel)).toHaveValue('Bank BCA Operasional Utama');
     await chooseAccount(user, dialog);
-    expect(within(dialog).getByTitle('1103 - Bank Mandiri')).toBeInTheDocument();
+    expect(within(dialog).getByTitle('1103 — Bank Mandiri')).toBeInTheDocument();
   });
 
   it('meminta Akun pada dialog tambah dan memfokuskannya, tanpa mengirim request', async () => {

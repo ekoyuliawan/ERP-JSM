@@ -12,7 +12,6 @@ export const form: readonly Row[] = [
   '/sales/customer-payments/new · tepi · table.grid>th dalam table.grid>th',
   '/sales/invoices/$salesInvoiceId/edit [Belum lengkap] · kolom · table.grid: Kuantitas | Satuan',
   '/sales/invoices/$salesInvoiceId/edit [Dikembalikan] · kolom · table.grid: Kuantitas | Satuan',
-  '/sales/invoices/$salesInvoiceId/edit [PPN dipungut] · kolom · div.ant-table-body>table: Sisa uang muka | Nilai dipotong',
   '/sales/invoices/$salesInvoiceId/edit [PPN dipungut] · kolom · table.grid: Kuantitas | Satuan',
   '/sales/invoices/$salesInvoiceId/edit · kolom · table.grid: Kuantitas | Satuan',
 ];

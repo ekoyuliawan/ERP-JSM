@@ -7,6 +7,7 @@
 
 .help {
   display: block;
+  margin-top: var(--ant-margin-xs);
 }
 
 /* What the report is narrowed by, which its isian say on the screen. */

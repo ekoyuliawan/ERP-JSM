@@ -4,6 +4,7 @@ import { requiredDate } from './dates';
 import type { BankReconciliationLine, CashAccountRef } from './api/client';
 import { messages } from './messages';
 import { parseAmount, subtractAmounts, sumAmounts } from './money';
+import { refLabel } from './messages/shared';
 
 const text = messages.bankReconciliations;
 
@@ -28,7 +29,7 @@ export function parseSignedAmount(typed: string): string | null {
 }
 
 export function cashAccountOptions(cashAccounts: readonly CashAccountRef[]) {
-  return cashAccounts.map(({ id, code, name }) => ({ value: id, label: `${code} - ${name}` }));
+  return cashAccounts.map(({ id, code, name }) => ({ value: id, label: refLabel(code, name) }));
 }
 
 /** The Draf the dialog starts: field names follow the API, so a server error lands on its input. */

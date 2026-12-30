@@ -1,4 +1,4 @@
-import { count } from './shared.ts';
+import { count, refLabel } from './shared.ts';
 
 export const reports = {
   generalLedgerTitle: 'Buku Besar',
@@ -12,7 +12,7 @@ export const reports = {
   printAsOf: (date: string) => `Per ${date}`,
   // Under the title, as Indonesian financial statements name their currency.
   printCurrency: (code: string) => `(Dinyatakan dalam ${code === 'IDR' ? 'Rupiah' : code})`,
-  printCostCenter: (code: string, name: string) => `Pusat Biaya ${code} ${name}`,
+  printCostCenter: (code: string, name: string) => `Pusat Biaya ${refLabel(code, name)}`,
   printedBy: (at: string, name: string) => `Dicetak ${at} oleh ${name}`,
   // CSS content of the margin box under each printed page.
   printPageNumber: '"Halaman " counter(page) " dari " counter(pages)',
@@ -66,7 +66,7 @@ export const reports = {
   credit: 'Kredit',
   balanceLabel: 'Saldo',
   sideShort: { DEBIT: 'D', CREDIT: 'K' },
-  refLabel: (code: string, name: string) => `${code} — ${name}`,
+  refLabel,
   total: (total: number) => `${count(total)} baris`,
   ledgerEmpty: 'Tidak ada baris Entri Jurnal dalam rentang ini.',
   trialBalanceEmpty: 'Belum ada saldo maupun mutasi sampai tanggal akhir rentang ini.',

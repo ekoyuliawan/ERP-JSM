@@ -2,7 +2,7 @@ import { ColumnsIcon } from '@phosphor-icons/react/dist/csr/Columns';
 import { FunnelIcon } from '@phosphor-icons/react/dist/csr/Funnel';
 import { TrayIcon } from '@phosphor-icons/react/dist/csr/Tray';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { Button, ConfigProvider, Input } from 'antd';
+import { Button, ConfigProvider } from 'antd';
 import { type ReactNode, useContext } from 'react';
 
 import { usePageHelp } from '../hooks/useScreenShortcuts';
@@ -24,6 +24,7 @@ import { QueueTabs, ViewPanel } from './ListBar';
 import bar from './ListBar.module.css';
 import { ListFoot } from './ListFoot';
 import page from './ListPage.module.css';
+import { ListSearch } from './ListSearch';
 import { ListTable, RowButton, RowLink } from './ListTable';
 import { LoadedContent } from './LoadedContent';
 import styles from './MasterList.module.css';
@@ -148,7 +149,27 @@ export function MasterList<Record extends ListedRecord>({
   };
 
   return (
-    <Page fill title={text.title} actions={add}>
+    <Page
+      fill
+      title={text.title}
+      search={
+        master.searchable && (
+          <ListSearch
+            id={`${master.idPrefix}-search`}
+            list={text.title}
+            {...(text.searchLabel !== undefined && { label: text.searchLabel })}
+            {...(text.searchPlaceholder !== undefined && { placeholder: text.searchPlaceholder })}
+            live={false}
+            word={q}
+            onSearch={(typed) => {
+              // A different search has different pages, so it starts from the first.
+              onSearch({ q: typed.trim(), page: 1 });
+            }}
+          />
+        )
+      }
+      actions={add}
+    >
       <ListNotices>{notice}</ListNotices>
       <ConfigProvider theme={listBarTheme}>
         <div className={bar.bar}>
@@ -164,21 +185,6 @@ export function MasterList<Record extends ListedRecord>({
             }}
           />
           <div className={bar.controls}>
-            {master.searchable && (
-              <Input.Search
-                // A new URL, such as the browser's back button, resets what is typed to it.
-                key={q}
-                aria-label={text.searchLabel}
-                placeholder={text.searchPlaceholder}
-                defaultValue={q}
-                allowClear
-                className={styles.search ?? ''}
-                onSearch={(typed) => {
-                  // A different search has different pages, so it starts from the first.
-                  onSearch({ q: typed.trim(), page: 1 });
-                }}
-              />
-            )}
             <PanelButton
               type="text"
               icon={<ColumnsIcon aria-hidden />}

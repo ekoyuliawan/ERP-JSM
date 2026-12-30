@@ -128,7 +128,7 @@ async function confirmPosting(page: Page, cycle: ReturnType<typeof messages.sour
 }
 
 interface JournalLine {
-  /** The Account as the journal form lists it: "9101 · Kas Smoke". */
+  /** The Account as the journal form lists it: "9101 — Kas Smoke". */
   account: string;
   /** As typed in Indonesian: "1500000,50". */
   amount: string;
@@ -243,7 +243,7 @@ test('Bagan Akun, Tahun Fiskal, Jurnal Umum diajukan lalu diposting, Neraca Sald
       name,
       type: 'ASSET',
       kind: 'detail',
-      parent: '9000 · Aset Smoke',
+      parent: '9000 — Aset Smoke',
       reportLine: 'Kas dan setara kas',
     });
   }
@@ -312,7 +312,7 @@ test('Pos Laporan, Laba Ditahan, Laba Rugi dan Neraca, tutup tahun, Jurnal Penut
   }
 
   await visit(page, messages.nav.finance, messages.nav.accountMappings);
-  await mapAccount(page, 'RETAINED_EARNINGS', '9301 · Laba Ditahan Smoke');
+  await mapAccount(page, 'RETAINED_EARNINGS', '9301 — Laba Ditahan Smoke');
 
   await postJournal(
     page,
@@ -440,8 +440,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   }
 
   await visit(page, messages.nav.finance, messages.nav.accountMappings);
-  await mapAccount(page, 'AR_TRADE', `${receivable.code} · ${receivable.name}`);
-  await mapAccount(page, 'PPN_OUT', `${ppnOut.code} · ${ppnOut.name}`);
+  await mapAccount(page, 'AR_TRADE', `${receivable.code} — ${receivable.name}`);
+  await mapAccount(page, 'PPN_OUT', `${ppnOut.code} — ${ppnOut.name}`);
 
   const taxCodes = messages.taxCodes;
   await visit(page, messages.nav.finance, messages.nav.taxCodes);
@@ -504,8 +504,8 @@ test('Kode Pajak, Pelanggan, Barang/Jasa, Faktur Penjualan diposting, dicetak, l
   await itemDialog.getByLabel(items.codeLabel, { exact: true }).fill(item.code);
   await itemDialog.getByLabel(items.nameLabel, { exact: true }).fill(item.name);
   await itemDialog.getByLabel(items.unitLabel, { exact: true }).fill('Orang');
-  await choose(page, items.revenueAccountLabel, `${revenue.code} - ${revenue.name}`);
-  await choose(page, items.defaultTaxCodeLabel, 'PPN12 - PPN 12% DPP 11/12');
+  await choose(page, items.revenueAccountLabel, `${revenue.code} — ${revenue.name}`);
+  await choose(page, items.defaultTaxCodeLabel, 'PPN12 — PPN 12% DPP 11/12');
   await itemDialog.getByRole('button', { name: items.submit }).click();
   await expect(itemDialog).toBeHidden();
 
@@ -613,7 +613,7 @@ test('Kas Masuk diposting, lalu dicetak dengan empat penanda tangan sebaris', as
   const dialog = page.getByRole('dialog', { name: accounts.addTitle });
   await dialog.getByLabel(accounts.codeLabel, { exact: true }).fill('KSM');
   await dialog.getByLabel(accounts.nameLabel, { exact: true }).fill('Kas Cetak Smoke');
-  await choose(page, accounts.accountLabel, '9102 - Bank Smoke');
+  await choose(page, accounts.accountLabel, '9102 — Bank Smoke');
   await dialog.getByRole('button', { name: accounts.submit }).click();
   await expect(dialog).toBeHidden();
 

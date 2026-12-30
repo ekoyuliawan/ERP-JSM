@@ -15,7 +15,7 @@
 /* The mark of a sortable column stands by its name, not at the far edge. */
 .scroller .table thead :global(.ant-table-column-sorters) {
   justify-content: flex-start;
-  gap: calc(var(--ant-margin-xxs) / 2);
+  gap: var(--ant-icon-gap);
 }
 
 .scroller .table thead :global(.ant-table-column-title) {
@@ -61,6 +61,15 @@
   padding-inline-start: var(--ant-page-padding);
   /* What stands at the page's edge has more room before it, which the longest number needs. */
   padding-inline-end: var(--ant-padding-xxs);
+}
+
+/* The Kode stands clear of the checkbox before it, which fills what is left of its column. */
+.scroller .selectable tr > *:first-child {
+  padding-inline-end: var(--ant-padding-xs);
+}
+
+.scroller .selectable thead th:first-child {
+  overflow: visible;
 }
 
 .scroller .table tr > *:last-child {

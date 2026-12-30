@@ -238,7 +238,7 @@ describe('kosong', () => {
     renderApp('/finance/trial-balance?date_from=2026-03-01&date_to=2026-03-31');
 
     const words = await screen.findByText(messages.reports.trialBalanceEmpty);
-    expect(words.closest('.ant-empty')?.querySelector('svg')).toBeInstanceOf(SVGElement);
+    expect(words.parentElement?.querySelector('svg')).toBeInstanceOf(SVGElement);
     expect(drawing()).toBeNull();
   });
 

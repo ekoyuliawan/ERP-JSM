@@ -118,7 +118,7 @@ function userMaster(ownId: string | undefined, rowActions: UserMaster['rowAction
     searchable: true,
     codeLocked: false,
     columns: [
-      nameColumn<User>('email', text.emailLabel, (user) => user.email),
+      nameColumn<User>('email', text.emailLabel, (user) => user.email, { width: 'email' }),
       nameColumn<User>('roles', text.rolesLabel, (user) => user.roles.map(roleName).join(', ')),
       nameColumn<User>(
         'last_login',

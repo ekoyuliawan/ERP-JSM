@@ -6,7 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import { workScrollerSelector } from '../src/lib/pageScroller.ts';
-import { busy, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
+import { busy, fewOf, onScreen, openAt, pageOverflow, wcag, widths, worstOf } from './browser.ts';
 import { huge, longName, posted, unbroken } from './fixtures.ts';
 import { manualJournals } from './fixtures/documents.ts';
 import { reconciliation } from './fixtures/records.ts';
@@ -347,6 +347,82 @@ test.describe('daftar dokumen', () => {
     });
   }
 
+  // However few the rows: a foot under three rows floated in the middle of the window (#635).
+  for (const [width, height] of [
+    [1280, 600],
+    [1366, 650],
+    [1920, 950],
+  ] as const) {
+    test(`kaki daftar tiga baris di ujung bawah jendela pada ${String(width)} x ${String(height)}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height });
+      const few = Object.fromEntries(
+        Object.entries(responses).map(([path, body]) => [
+          path,
+          path === '/api/v1/me' ? body : fewOf(body),
+        ]),
+      );
+      await openAt(page, '/sales/invoices', page.locator('tbody tr[data-row-key]').first(), few);
+
+      const foot = await box(pages(page).locator('..'));
+      expect(foot.y + foot.height).toBeCloseTo(height, 0);
+      // The hints of its keys stand on the line of the pages, not above it.
+      const middle = async (part: Locator) => {
+        const { y, height: tall } = await box(part);
+        return y + tall / 2;
+      };
+      const hint = page.locator('main kbd').filter({ hasText: 'Enter' });
+      expect(Math.abs((await middle(hint)) - (await middle(pages(page))))).toBeLessThanOrEqual(1.5);
+    });
+  }
+
+  test('antrean dan saringan Faktur Penjualan tetap satu baris pada 1200px', async ({ page }) => {
+    await openList(page, 1200);
+    const [first, filters] = [
+      await box(page.getByRole('radiogroup')),
+      await box(page.getByRole('button', { name: text.filter, exact: true })),
+    ];
+    expect(filters.y).toBeLessThan(first.y + first.height);
+  });
+
+  // The wider rail took this column from the list at 1366px (#635).
+  for (const path of ['/purchasing/bills', '/purchasing/deposits']) {
+    test(`kolom No. tagihan Vendor tetap ada di ${path} pada 1366px`, async ({ page }) => {
+      await openWorst(page, path, 1366, 800);
+      await expect(page.getByRole('columnheader', { name: /No\. tagihan Vendor/ })).toBeVisible();
+    });
+  }
+
+  // A list with no name column gave the checkboxes a share of the room left over.
+  test('Kode Saldo Awal Utang sekolom dengan kata Total, seperti daftar lain', async ({ page }) => {
+    await openWorst(page, '/purchasing/opening-payables', 1366, 650);
+    const code = await box(
+      page.getByRole('cell').filter({ hasText: 'DRAFT-0101' }).first().locator('a'),
+    );
+    const total = await box(pages(page).locator('..').getByText('Total', { exact: true }).first());
+    expect(total.x).toBeCloseTo(code.x, 0);
+  });
+
+  test('tanda kalender di panel Saring berdiri di ujung isiannya, seperti tanda isian lain', async ({
+    page,
+  }) => {
+    await openList(page, 1366);
+    await page.getByRole('button', { name: text.filter, exact: true }).click();
+    const panel = page.locator('.ant-popover');
+    const end = async (part: Locator) => {
+      const { x, width } = await box(part);
+      return x + width;
+    };
+    // The panel zooms in, and nothing in it is where it will be until it has.
+    await expect(panel).not.toHaveClass(/ant-zoom/);
+    await expect(panel.locator('.ant-picker-suffix')).toBeVisible();
+    expect(await end(panel.locator('.ant-picker-suffix'))).toBeCloseTo(
+      await end(panel.locator('.ant-select-suffix').first()),
+      0,
+    );
+  });
+
   test('hanya baris yang bergulir: kepala kolom dan kaki tetap', async ({ page }) => {
     await openWorst(page, '/sales/invoices', 1280, 600);
     const before = [await box(head(page)), await box(pages(page))];
@@ -652,7 +728,7 @@ test.describe('daftar dokumen', () => {
     page,
   }) => {
     await openList(page, 1440);
-    const [rail, margin] = [80, 16];
+    const [rail, margin] = [96, 16];
     await expect(page.locator('main > *')).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     const { x, width } = await box(page.getByRole('table'));
     expect([x, x + width]).toEqual([rail, 1440]);

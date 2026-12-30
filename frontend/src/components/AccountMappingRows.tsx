@@ -8,6 +8,7 @@ import { CutText } from './CutText';
 import { SelectInput } from './SelectInput';
 import { StatusLabel } from './StatusLabel';
 import styles from './AccountMappingRows.module.css';
+import { refLabel } from '../lib/messages/shared';
 
 const text = messages.accountMappings;
 const codeText: Record<AccountMappingCode, { label: string; hint: string }> = text.codes;
@@ -24,7 +25,7 @@ export function MappingHead() {
 }
 
 function accountLabel({ code, name }: AccountRef): string {
-  return `${code} · ${name}`;
+  return refLabel(code, name);
 }
 
 function Unmapped({ mapping }: { mapping: AccountMapping }) {

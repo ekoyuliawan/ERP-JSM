@@ -137,7 +137,7 @@ export function QueueTabs({ label, value, options, onChange }: QueueTabsProps) {
 /** Which columns of a list are shown, and how close its rows stand. */
 export function ViewPanel({ columns, view }: Pick<ListBarProps, 'columns' | 'view'>) {
   return (
-    <FilterPanel>
+    <FilterPanel grouped>
       <Form.Item label={text.columns}>
         <div role="group" aria-label={text.columns} className={styles.columns}>
           {columns.map(({ key, title, always = false }) => (
