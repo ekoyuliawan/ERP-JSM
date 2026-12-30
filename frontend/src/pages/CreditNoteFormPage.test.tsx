@@ -799,8 +799,15 @@ describe('Form Nota Kredit', () => {
 
       expect(await screen.findByText(said)).toBeInTheDocument();
       expect(screen.queryByText(shared.readyToSubmit)).not.toBeInTheDocument();
+      // Such a note splits into nothing, so no split of it is shown: it would be below zero.
+      expect(screen.queryByLabelText(text.reductionLabel)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(text.creditMadeLabel)).not.toBeInTheDocument();
 
-      // A line without its value is told that, not of a correction worked from nothing.
+      // A line without its value is told that, not of a correction worked from nothing: nor is one of 0.
+      await user.type(amountOf(1), '{Control>}a{/Control}0');
+      await waitFor(() => {
+        expect(screen.queryByText(/lebih besar dari/)).not.toBeInTheDocument();
+      });
       await user.clear(amountOf(1));
       expect(
         await screen.findByText(shared.incompleteLines([1]), { exact: false }),

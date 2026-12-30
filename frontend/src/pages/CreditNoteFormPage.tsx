@@ -584,7 +584,13 @@ function useNoteFigures(props: PartProps) {
   return {
     invoice,
     collected,
-    worked: { lines, totals, correction, ...creditNoteNetTotal(totals, collected) },
+    worked: {
+      lines,
+      invoiceLines,
+      totals,
+      correction,
+      ...creditNoteNetTotal(totals, collected),
+    },
   };
 }
 
@@ -594,7 +600,7 @@ function useNoteStanding(props: PartProps) {
   const { collected, worked } = useNoteFigures(props);
   const [invoiceId, reason] = useWatch({ control, name: ['sales_invoice_id', 'reason'] });
   const lines = useWatch({ control, name: 'lines' });
-  const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
+  const invoiceLines = worked?.invoiceLines ?? [];
   // Named as the rows are, by the invoice line they cancel.
   const incompleteAt = lines
     .filter(isIncompleteCreditNoteLine)
@@ -613,7 +619,7 @@ function useNoteStanding(props: PartProps) {
   const overCorrected =
     worked !== undefined &&
     lines.length > 0 &&
-    incompleteAt.length === 0 &&
+    lines.every((line) => isPositive(parseAmount(line.amount) ?? '0')) &&
     compareAmounts(worked.correction, worked.netTotal) > 0;
   const format = (amount: string) => formatAmount(amount, currency.minor_unit);
   return {
@@ -647,8 +653,9 @@ function NoteTotal(props: PartProps) {
     return <DocumentTotals rows={outstandingRows} minorUnit={currency.minor_unit} />;
   }
   const { lines, totals, ppnCollected, netTotal, correction } = worked;
+  // No split of a note smaller than its Koreksi PPh 23, which Ajukan refuses: it would be below zero.
   const allocation =
-    invoice === undefined
+    invoice === undefined || compareAmounts(correction, netTotal) > 0
       ? undefined
       : invoiceAllocation(subtractAmounts(netTotal, correction), invoice.outstanding);
   const provisional = lines.some(isIncompleteCreditNoteLine);
