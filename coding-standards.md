@@ -26,7 +26,7 @@
 - **Error RFC 9457:** Respons error memakai `application/problem+json` dengan field `code` stabil (misal `PERMISSION_DENIED`, `VALIDATION_FAILED`).
 - **Optimistic Locking:** Update master data & konfigurasi wajib mengirim `version`; ketidakcocokan menghasilkan 409.
 - **Immutable Posted Records & Ledgers:** DILARANG mengeksekusi SQL `DELETE` pada tabel buku besar (`fin_journal_*`, `inv_stock_ledger`) maupun dokumen bisnis yang sudah berstatus `SUBMITTED`/`APPROVED`/`POSTED`. Gunakan transisi status `VOIDED` atau jurnal pembalik (*reversing entry*). Penghapusan baris item (`*_lines`) hanya diizinkan saat dokumen induk masih berstatus `DRAFT`.
-- **Row-Level Locking:** Setiap mutasi saldo stok (`inv_warehouse_stocks`) dan penomoran resmi dokumen (`core_document_sequences`) di dalam `pgx.Tx` wajib mengunci baris dengan `SELECT ... FOR UPDATE`.
+- **Row-Level Locking:** Setiap mutasi saldo stok (`inv_warehouse_stocks`) dan penomoran resmi dokumen (`core_document_sequences`) di dalam `pgx.Tx` wajib mengunci baris dengan `SELECT ... FOR UPDATE`. Posting Engine mengunci berurutan: pemetaan akun yang dipakai baris jurnal, lalu Akun, lalu pemetaan akun kontrol; perubahan data induk yang mengunci lebih dari satu di antaranya tidak boleh menunggu kunci selagi memegang kunci lain (`MapAccount` memakai `NOWAIT` lalu mengulang).
 - **Explicit Error Wrapping:** Bungkus error dengan konteks menggunakan `fmt.Errorf("...: %w", err)` dan petakan domain error secara eksplisit ke HTTP status code standar.
 
 ## 3. React TypeScript Frontend (`React 19` + `Vite 8` + `AntD v6` + `Zod v4`)

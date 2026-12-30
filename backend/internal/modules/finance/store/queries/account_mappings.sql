@@ -32,11 +32,11 @@ ORDER BY lower(code);
 
 -- name: LockAccountMapping :one
 -- FOR UPDATE: two Users changing one mapping take turns, and a posting reading it FOR SHARE
--- waits for the change.
+-- waits for the change. NOWAIT: MapAccount holds the target Account here, so it may not wait.
 SELECT account_id, version
 FROM fin_account_mappings
 WHERE code = @code
-FOR UPDATE;
+FOR UPDATE NOWAIT;
 
 -- name: AccountsWithJournalEntryLines :many
 -- Which of ids already have a Journal Entry line.

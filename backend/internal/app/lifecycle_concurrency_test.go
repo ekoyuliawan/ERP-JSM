@@ -11,8 +11,10 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/shopspring/decimal"
 
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
 )
 
@@ -290,5 +292,155 @@ func TestAnInvoiceIsNeverSubmittedOrPostedNamingAMasterRecordDeactivatedMeanwhil
 				}
 			})
 		}
+	}
+}
+
+// A Posting locks in three steps: the Account Mappings its lines name, then the Accounts, then the control
+// account mappings. MapAccount locks the target Account and then the mapping, so it must not wait for the
+// mapping while it holds the Account. The tests below stop a Posting partway on one held Account, start a
+// remapping of Piutang Usaha beside it, and let the Account go.
+
+// startRemap runs MapAccount of code to the Account to among racers, and returns once a lock has stopped
+// it: it waits on one, making waiting connections in all, or it rolled back to try again.
+func (in instance) startRemap(t *testing.T, racers *sync.WaitGroup, code finance.AccountMappingCode, to finance.Account, waiting int) <-chan error {
+	t.Helper()
+	ctx := context.Background()
+	// Its own connection: a poll through the pool could take the one that has just rolled back and
+	// write over the query it is looking for.
+	watch, err := pgx.ConnectConfig(ctx, in.Pool.Config().ConnConfig.Copy())
+	if err != nil {
+		t.Fatalf("connect to watch the remapping: %v", err)
+	}
+	defer func() {
+		if err := watch.Close(ctx); err != nil {
+			t.Errorf("close the watching connection: %v", err)
+		}
+	}()
+	var since time.Time
+	if err := watch.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&since); err != nil {
+		t.Fatalf("read the database clock: %v", err)
+	}
+	done := make(chan error, 1)
+	racers.Go(func() {
+		_, err := in.Finance.MapAccount(ctx, in.By(), code, to.ID, 1)
+		done <- err
+	})
+	deadline := time.Now().Add(10 * time.Second)
+	for {
+		select {
+		case err := <-done:
+			t.Fatalf("remapping %s finished while the lock was held: %v", code, err)
+		default:
+		}
+		var stopped bool
+		if err := watch.QueryRow(ctx,
+			`SELECT count(*) FILTER (WHERE wait_event_type = 'Lock') >= $1
+			     OR count(*) FILTER (WHERE query = 'rollback' AND state_change > $2) > 0
+			 FROM pg_stat_activity WHERE datname = current_database()`, waiting, since,
+		).Scan(&stopped); err != nil {
+			t.Fatalf("see whether the remapping is stopped: %v", err)
+		}
+		if stopped {
+			return done
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("remapping %s neither waited on a lock nor rolled back after 10s", code)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+func TestRemappingPiutangUsahaWhileAPostingRunsIsRefusedRatherThanDeadlocked(t *testing.T) {
+	for _, c := range []struct {
+		doc          sourceDocument
+		held, target func(in instance) finance.Account
+		refused      string
+	}{
+		// The invoice names AR_TRADE, so it holds that mapping while it waits for the Account. Asking for
+		// the mapping before the Account would not deadlock here, but would with the Jurnal Umum below.
+		{
+			salesInvoice,
+			func(in instance) finance.Account { return in.Receivables },
+			func(in instance) finance.Account { return in.Revenue },
+			"harus Akun Detail aktif bertipe Aset yang tidak mewajibkan Pusat Biaya",
+		},
+		// The journal names no mapping: it takes the control account mappings only after its Accounts.
+		{
+			manualJournal,
+			func(in instance) finance.Account { return in.Salaries },
+			func(in instance) finance.Account { return in.Cash },
+			"sudah memiliki transaksi; Piutang Usaha harus Akun tanpa transaksi agar saldonya hanya dari faktur",
+		},
+	} {
+		t.Run(c.doc.name, func(t *testing.T) {
+			t.Parallel()
+			in := newInstance(t)
+			before := inStatus(t, in, c.doc, "SUBMITTED")
+
+			racers, release := holdRow(t, in, "SELECT 1 FROM fin_accounts WHERE id = $1 FOR UPDATE", c.held(in).ID)
+			posted := make(chan error, 1)
+			racers.Go(func() { posted <- post(in)(ref(c.doc, before.ID, before.Version)) })
+			if done, err := untilWaiting(t, in, 1, posted); done {
+				t.Fatalf("the Posting finished while its Account was held: %v", err)
+			}
+			remapped := in.startRemap(t, racers, finance.AccountMappingARTrade, c.target(in), 2)
+			release()
+
+			if err := <-posted; err != nil {
+				t.Errorf("the Posting answered %v, want it posted", err)
+			}
+			err := <-remapped
+			invalid, ok := errors.AsType[*core.ValidationError](err)
+			if want := []core.FieldError{{Field: "account_id", Message: c.refused}}; !ok || !slices.Equal(invalid.Fields, want) {
+				t.Errorf("remapping Piutang Usaha answered %v, want it refused with %+v", err, want)
+			}
+		})
+	}
+}
+
+// holdReceivablesMapping holds the AR_TRADE mapping as a Posting does.
+func holdReceivablesMapping(t *testing.T, in instance) (racers *sync.WaitGroup, release func()) {
+	t.Helper()
+	return holdRow(t, in, "SELECT 1 FROM fin_account_mappings WHERE account_id = $1 FOR SHARE", in.Receivables.ID)
+}
+
+func TestRemappingAMappingAPostingHoldsGoesThroughOnceItIsLetGo(t *testing.T) {
+	t.Parallel()
+	in := newInstance(t)
+	other := in.Leaf(t, "1202", "Piutang Jasa", finance.AccountTypeAsset, "TRADE_RECEIVABLES")
+
+	racers, release := holdReceivablesMapping(t, in)
+	remapped := in.startRemap(t, racers, finance.AccountMappingARTrade, other, 1)
+	release()
+
+	if err := <-remapped; err != nil {
+		t.Errorf("remapping Piutang Usaha: %v, want it done once the mapping was let go", err)
+	}
+}
+
+func TestRemappingAMappingThatStaysHeldGivesUp(t *testing.T) {
+	t.Parallel()
+	in := newInstance(t)
+	other := in.Leaf(t, "1202", "Piutang Jasa", finance.AccountTypeAsset, "TRADE_RECEIVABLES")
+	holdReceivablesMapping(t, in)
+	remap := func(patience time.Duration) error {
+		ctx, cancel := context.WithTimeout(context.Background(), patience)
+		defer cancel()
+		_, err := in.Finance.MapAccount(ctx, in.By(), finance.AccountMappingARTrade, other.ID, 1)
+		return err
+	}
+
+	// 20 tries again, 50 ms apart, then the database's own answer: lock_not_available.
+	start := time.Now()
+	err := remap(30 * time.Second)
+	if pgErr, ok := errors.AsType[*pgconn.PgError](err); !ok || pgErr.Code != "55P03" {
+		t.Errorf("remapping a held mapping answered %v, want SQLSTATE 55P03", err)
+	}
+	if took := time.Since(start); took < time.Second {
+		t.Errorf("remapping a held mapping gave up after %v, want it to keep trying for a second", took)
+	}
+	// A request that ends first ends the trying with it.
+	if err := remap(200 * time.Millisecond); !errors.Is(err, context.DeadlineExceeded) {
+		t.Errorf("remapping a held mapping answered %v after its context ended, want the context's error", err)
 	}
 }
