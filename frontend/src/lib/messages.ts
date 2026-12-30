@@ -2645,9 +2645,10 @@ export const messages = {
     copiedDueUnset: 'Jatuh tempo terisi sesudah Pelanggan dipilih.',
     copiedReferenceCleared: (reference: string) =>
       `Referensi Pelanggan (No. PO) ${reference} dikosongkan.`,
-    copiedMonth: (lines: string, from: string, to: string) =>
-      `Deskripsi baris ${lines}: ${from} menjadi ${to}.`,
-    copiedSubjectMonth: (from: string, to: string) => `Hal: ${from} menjadi ${to}.`,
+    copiedMonth: (lines: string, moves: readonly (readonly [string, string])[]) =>
+      `Deskripsi baris ${lines}: ${moves.map(([from, to]) => `${from} menjadi ${to}`).join(', ')}.`,
+    copiedSubjectMonth: (moves: readonly (readonly [string, string])[]) =>
+      `Hal: ${moves.map(([from, to]) => `${from} menjadi ${to}`).join(', ')}.`,
     copiedPeriod: (from: string, to: string) => `Periode jasa ${from} menjadi ${to}.`,
     copiedEmptied: 'Dikosongkan karena sudah nonaktif:',
     copiedUntaxed: (lines: string) =>
