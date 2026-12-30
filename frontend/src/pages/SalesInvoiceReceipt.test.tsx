@@ -232,6 +232,59 @@ describe('Form Penerimaan Pelanggan yang dibuka dari Faktur Penjualan', () => {
     expect(figure(text.overpaymentLabel)).toBe(overpayment);
   });
 
+  it('mengosongkan Diskon pelunasan selama Tunai diterima tidak melunasi fakturnya, dan mengisinya lagi saat cukup', async () => {
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    const retype = async (amount: string) => {
+      await user.clear(receivedField());
+      await user.type(receivedField(), amount);
+      await user.tab();
+    };
+
+    await retype('12979999');
+    expect(lineField(text.discountLabel, 2)).toHaveValue('');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('12.979.999,00');
+
+    await retype('12980000');
+    expect(lineField(text.discountLabel, 2)).toHaveValue('100.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('12.980.000,00');
+
+    await retype('5000000');
+    expect(lineField(text.discountLabel, 2)).toHaveValue('');
+    // More than it takes: the discount comes back, and the rest is Lebih bayar.
+    await retype('13000000');
+    expect(lineField(text.discountLabel, 2)).toHaveValue('100.000,00');
+    expect(lineField(text.cashLabel, 2)).toHaveValue('12.980.000,00');
+    expect(figure(text.overpaymentLabel)).toBe('20.000,00');
+  });
+
+  it('menyimpan diskon yang terisi lagi beserta Tunai barisnya saat Ctrl+S ditekan di Tunai diterima', async () => {
+    let saved: CustomerPaymentInput | undefined;
+    const draft = customerPayment.draft();
+    const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
+    server.use(
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        saved = await request.json();
+        return response(201).json(draft);
+      }),
+      http.get('/api/v1/customer-payments/{customerPaymentId}', ({ response }) =>
+        response(200).json(draft),
+      ),
+    );
+    await user.click(screen.getByRole('combobox', { name: text.cashAccountLabel }));
+    await user.click(await screen.findByTitle(shared.refLabel(bcaRef.code, bcaRef.name)));
+    await user.type(receivedField(), '5000000');
+    await user.tab();
+
+    await user.clear(receivedField());
+    await user.type(receivedField(), '13000000');
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(saved).toBeDefined();
+    });
+    expect(saved?.allocations).toMatchObject([{ cash: '12980000', discount: '100000' }]);
+  });
+
   it('menghitung ulang Tunai baris saat Diskon pelunasan, PPh 23, dan Kredit dipakai diubah', async () => {
     const user = await openFromInvoice(salesInvoice.posted({ settlement: unpaid }));
     await user.type(receivedField(), '13320000');

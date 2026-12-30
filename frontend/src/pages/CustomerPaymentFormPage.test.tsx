@@ -1100,7 +1100,8 @@ describe('Form Penerimaan Pelanggan', () => {
     server.use(
       signedInAs(admin),
       serveOptions,
-      serveOpenInvoices([], [{ ...salesInvoice, discount: '20000' }]),
+      // The Draf's 600.000 pay off what is left of it, so its term discount is expected.
+      serveOpenInvoices([], [{ ...salesInvoice, outstanding: '600000', discount: '20000' }]),
       serveDocument(customerPayment.draft()),
     );
     const user = userEvent.setup();
@@ -1546,6 +1547,184 @@ describe('Form Penerimaan Pelanggan', () => {
       expect(await unsavedQuestion()).toBeInTheDocument();
     },
   );
+});
+
+describe('Form Penerimaan Pelanggan: Diskon pelunasan hanya bila faktur menjadi lunas', () => {
+  // 2% of the 1.000.000 it owes: paid off with 980.000 of Tunai.
+  const first: OpenInvoice = { ...salesInvoice, due_date: '2026-12-20', discount: '20000' };
+  // PPh 23 of 40.000 and a discount of 40.000: paid off with 1.920.000 of Tunai.
+  const second: OpenInvoice = {
+    ...salesInvoice,
+    id: '0190f1d2-0000-7000-8000-00000000a002',
+    number: 'INV/2026/12/0002',
+    due_date: '2026-12-25',
+    total: '2000000',
+    outstanding: '2000000',
+    estimated_pph23: '40000',
+    discount: '40000',
+  };
+  const third: OpenInvoice = {
+    ...salesInvoice,
+    id: '0190f1d2-0000-7000-8000-00000000a003',
+    number: 'INV/2026/12/0003',
+    total: '28305000',
+    outstanding: '28305000',
+    discount: '566100',
+  };
+
+  async function openPayment(invoices: readonly OpenInvoice[]) {
+    server.use(signedInAs(admin), serveOptions, serveCredit(), serveOpenInvoices([], invoices));
+    const user = await openNew();
+    await startPayment(user);
+    await listed(invoices[0]?.number);
+    return user;
+  }
+
+  /** Types `amount` over what the isian holds, and leaves it. */
+  async function retype(user: User, field: HTMLElement, amount: string) {
+    await user.clear(field);
+    await user.type(field, amount);
+    await user.tab();
+  }
+
+  it('Isi dari yang terlama mengosongkan diskon faktur terakhir yang hanya terbayar sebagian', async () => {
+    const user = await openPayment([first, second, third]);
+    // 980.000 and 1.920.000 pay the first two off; 4.522.200 are left for the third.
+    await user.type(cashReceivedField(), '7422200');
+
+    await user.click(screen.getByRole('button', { name: text.fillFromOldest }));
+
+    await waitFor(() => {
+      expect(cashLines()).toBe(3);
+    });
+    expect(discountOf(1)).toHaveValue('20.000,00');
+    expect(discountOf(2)).toHaveValue('40.000,00');
+    expect(discountOf(3)).toHaveValue('');
+    expect(cashOf(3)).toHaveValue('4.522.200,00');
+    expect(figure(text.discountTotalLabel)).toBe('60.000,00');
+    await pastTypingPause();
+    expect(screen.queryByText(text.discountDiffers('0,00'))).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['tepat', '2900000', '40.000,00', '1.920.000,00'],
+    ['kurang satu', '2899999', '', '1.919.999,00'],
+  ])(
+    'Isi dari yang terlama dengan Tunai %s dari yang melunasi faktur terakhir',
+    async (_, received, discount, cash) => {
+      const user = await openPayment([first, second]);
+      await user.type(cashReceivedField(), received);
+
+      await user.click(screen.getByRole('button', { name: text.fillFromOldest }));
+
+      await waitFor(() => {
+        expect(cashLines()).toBe(2);
+      });
+      expect(discountOf(2)).toHaveValue(discount);
+      expect(cashOf(2)).toHaveValue(cash);
+    },
+  );
+
+  it('mengosongkan diskon begitu Tunai baris yang tidak cukup ditinggalkan, dan mengisinya lagi saat jumlahnya tepat', async () => {
+    const user = await openPayment([second]);
+    await user.click(checkOf(second.number));
+    expect(discountOf(1)).toHaveValue('40.000,00');
+
+    await user.clear(cashOf(1));
+    await user.type(cashOf(1), '1919999');
+    // Not before the isian is left.
+    expect(discountOf(1)).toHaveValue('40.000,00');
+    await user.tab();
+    expect(discountOf(1)).toHaveValue('');
+
+    await retype(user, cashOf(1), '1920000');
+    expect(discountOf(1)).toHaveValue('40.000,00');
+  });
+
+  it('menghitung PPh 23 dipotong dan Kredit dipakai sebagai bagian pelunasan', async () => {
+    const user = await openPayment([second]);
+    await user.click(checkOf(second.number));
+
+    await retype(user, pph23Of(1), '30000');
+    expect(discountOf(1)).toHaveValue('');
+    await retype(user, pph23Of(1), '40000');
+    expect(discountOf(1)).toHaveValue('40.000,00');
+
+    await retype(user, creditOf(1), '100000');
+    await retype(user, cashOf(1), '1820000');
+    expect(discountOf(1)).toHaveValue('40.000,00');
+    await retype(user, cashOf(1), '1819999');
+    expect(discountOf(1)).toHaveValue('');
+    await retype(user, creditOf(1), '100001');
+    expect(discountOf(1)).toHaveValue('40.000,00');
+  });
+
+  it('tidak mengisikan diskon pada baris yang dimulai dengan mengetik Tunai sebagian, dan Ctrl+S menyimpannya tanpa diskon', async () => {
+    const bodies: CustomerPaymentInput[] = [];
+    const user = await openPayment([first]);
+    server.use(
+      http.post('/api/v1/customer-payments', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(customerPayment.draft());
+      }),
+      serveDocument(customerPayment.draft()),
+    );
+    await user.type(cashReceivedField(), '500000');
+
+    await user.type(cashOf(1), '500000');
+    // Saved from inside the isian, which leaves it first.
+    await user.keyboard('{Control>}s{/Control}');
+
+    await waitFor(() => {
+      expect(bodies).toHaveLength(1);
+    });
+    expect(bodies.at(0)?.allocations).toEqual([
+      { invoice_kind: 'SALES_INVOICE', invoice_id: first.id, cash: '500000' },
+    ]);
+  });
+
+  it('tidak pernah mengubah diskon yang diketik sendiri, dan memperingatkannya pada faktur yang baru dibayar sebagian', async () => {
+    const user = await openPayment([first]);
+    await user.click(checkOf(first.number));
+    await retype(user, cashOf(1), '500000');
+
+    // The same figure the form would have filled, typed by the User.
+    await retype(user, discountOf(1), '20000');
+    await retype(user, cashOf(1), '600000');
+
+    expect(discountOf(1)).toHaveValue('20.000,00');
+    expect(await screen.findByText(text.discountDiffers('0,00'))).toHaveAttribute('role', 'status');
+
+    // Nor filled again once the User has emptied it.
+    await user.clear(discountOf(1));
+    await retype(user, cashOf(1), '980000');
+    expect(discountOf(1)).toHaveValue('');
+  });
+
+  it('tidak mengubah diskon Draf tersimpan yang nominalnya hanya dimasuki lalu ditinggalkan', async () => {
+    const draft = customerPayment.draft();
+    const [line] = draft.allocations;
+    if (line === undefined) {
+      throw new Error('the draft has no allocation');
+    }
+    server.use(
+      signedInAs(admin),
+      serveOptions,
+      serveCredit(),
+      serveOpenInvoices([], [first]),
+      serveDocument({ ...draft, allocations: [{ ...line, discount: '20000' }] }),
+    );
+    const user = userEvent.setup();
+    renderApp(`/sales/customer-payments/${documentId}/edit`);
+    await screen.findByRole('button', { name: shared.save });
+    // Said once the open invoices are in: 600.000 of 1.000.000 does not pay it off.
+    await screen.findByText(text.discountDiffers('0,00'));
+
+    await visitAmounts(user);
+
+    expect(discountOf(1)).toHaveValue('20.000,00');
+    expect(unloadPrevented()).toBe(false);
+  });
 });
 
 describe('Form Penerimaan Pelanggan bila faktur terbuka gagal dimuat', () => {

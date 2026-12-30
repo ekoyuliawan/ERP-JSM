@@ -251,6 +251,8 @@ interface NumberInputProps<
   placeholder?: string;
   /** Called when the User changes what it holds, not when the form fills it in. */
   onTyped?: () => void;
+  /** Called each time the isian is left, once what it holds is laid out. */
+  onLeft?: () => void;
 }
 
 /** A number typed in id-ID form and shown back formatted once left: "1500000,5" → "1.500.000,50". */
@@ -266,6 +268,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
   format,
   placeholder,
   onTyped,
+  onLeft,
 }: NumberInputProps<Values, Name>) {
   const inGrid = useContext(InGrid);
   return (
@@ -298,6 +301,7 @@ export function NumberInput<Values extends FieldValues, Name extends FieldPath<V
               field.onChange(format(number));
             }
             field.onBlur();
+            onLeft?.();
           }}
           {...describedBy}
         />
