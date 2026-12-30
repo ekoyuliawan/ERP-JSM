@@ -1,8 +1,11 @@
 /// <reference lib="dom" />
 // The room of every page: how far text, columns, icons, and boxes stand from each other.
 // What these checks are for, and what answers them: browser.ts.
+import { fileURLToPath } from 'node:url';
+
 import { type Page, expect, test } from '@playwright/test';
 
+import config from '../playwright.config.ts';
 import { messages } from '../src/lib/messages/index.ts';
 import { answerHealth, busy, fewOf, open, printInArial } from './browser.ts';
 import { responses } from './fixtures/responses.ts';
@@ -17,6 +20,18 @@ import { type PageKind, type Row, kindOf, pageOf } from './spacing/rows.ts';
 import { type Answers, type Visit, visits } from './visits.ts';
 
 const window = { width: 1366, height: 650 };
+
+// A measure of Room is that of CI. A cloud container hints its fonts otherwise than the CI runner,
+// and a column then stands up to 5px wider or narrower: there this file alone hints them as CI does.
+if (process.env.CLAUDE_CODE_REMOTE === 'true') {
+  const fonts = fileURLToPath(new URL('./fontconfig-cloud.conf', import.meta.url));
+  test.use({
+    launchOptions: {
+      ...config.use?.launchOptions,
+      env: { ...process.env, FONTCONFIG_FILE: fonts },
+    },
+  });
+}
 
 const lists: Record<PageKind, readonly Row[]> = { daftar, detail, form, master, laporan };
 const rowOf = (visit: Visit, { kind, element }: Finding): Row =>

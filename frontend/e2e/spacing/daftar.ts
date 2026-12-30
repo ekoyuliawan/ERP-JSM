@@ -79,7 +79,6 @@ export const daftar: readonly Row[] = [
   '/sales/invoice-handovers · ikon · div.ant-table-column-sorters',
   '/sales/invoice-handovers · ikon · span.status',
   '/sales/invoice-handovers · kaki · div.foot.summed',
-  '/sales/invoice-handovers · kolom · div.ant-table-content>table: Nomor | Pelanggan',
   '/sales/invoice-handovers · tepi · span.ant-typography>kbd dalam span.ant-typography>kbd',
   '/sales/invoices · ikon · div.ant-table-column-sorters',
   '/sales/invoices · ikon · span.status',
