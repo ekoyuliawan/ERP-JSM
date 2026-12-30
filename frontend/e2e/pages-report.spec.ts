@@ -634,9 +634,50 @@ test.describe('jarak laporan dan alat Keuangan', () => {
       'font-size',
       '13px',
     );
+    // Its label stands level with the heading of the figures beside it.
+    const top = async (part: Locator) => (await part.boundingBox())?.y ?? 0;
+    expect(
+      Math.abs(
+        (await top(page.locator('label[for="reconciliation-statement-balance"]'))) -
+          (await top(
+            page.getByRole('heading', { name: messages.bankReconciliations.summaryTitle }),
+          )),
+      ),
+    ).toBeLessThanOrEqual(1);
     const bar = page.getByRole('group', { name: messages.documentForm.barLabel });
     await expect(bar).toHaveCSS('background-color', 'rgb(241, 239, 245)');
   });
+
+  test('kepala kolom Pemetaan Akun sejajar dengan isinya', async ({ page }) => {
+    const visit = visited('/finance/account-mappings');
+    await openSized(page, visit.path, 1366, visit.instead ?? {});
+
+    const lefts = (selector: string) =>
+      page
+        .locator(selector)
+        .first()
+        .evaluate((row) => [...row.children].map((cell) => cell.getBoundingClientRect().left));
+    const heads = await lefts('main [class*="_head_"][aria-hidden]');
+    const cells = await lefts('main form[class*="_row_"]');
+    // Mapping, Akun, and what it is for, each under its head.
+    for (const column of [0, 1, 2]) {
+      expect(cells[column]).toBeCloseTo(heads[column] ?? -1, 0);
+    }
+  });
+
+  for (const name of ['Umur Piutang', 'Laba Rugi'] as const) {
+    test(`baris ${name} setinggi baris laporan lain dengan huruf yang lebih kecil`, async ({
+      page,
+    }) => {
+      await openSized(page, pathOf(name), 1200, answers, 650);
+
+      // Every row, a heading that opens included.
+      const heights = await page
+        .locator('main tbody tr.ant-table-row')
+        .evaluateAll((rows) => rows.slice(0, 8).map((row) => row.getBoundingClientRect().height));
+      expect(new Set(heights)).toEqual(new Set([30]));
+    });
+  }
 
   test('tombol buka Bagan Akun mulai di tepi Kode induknya', async ({ page }) => {
     const visit = visited('/finance/accounts');

@@ -49,6 +49,11 @@
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
 }
 
+/* A heading that opens is as high as one that does not. */
+.box tbody td :global(.ant-btn-variant-link) {
+  border-width: 0;
+}
+
 /* Parts of a report that are not its table, such as the title over one. */
 .box section > h2,
 .box section > :global(.ant-typography),
@@ -114,6 +119,8 @@
 @media screen and (max-width: 1239.98px) {
   .box :global(.ant-table-wrapper):has(.compared) :is(th, td) {
     font-size: var(--ant-font-size-sm);
+    /* Smaller letters on the same line, so a row is as high as any report's. */
+    line-height: calc(var(--ant-line-height) * var(--ant-font-size));
   }
 
   /* A heading that opens is as large as one that does not. */
@@ -134,6 +141,7 @@
 @media screen and (max-width: 1439.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td) {
     font-size: var(--ant-font-size-sm);
+    line-height: calc(var(--ant-line-height) * var(--ant-font-size));
   }
 }
 
@@ -181,7 +189,6 @@
    Buku Besar: what the rows leave is a row of nothing under them, so none of them is stretched. */
 @media screen and (min-width: 1024px) {
   .tall {
-    composes: box;
     /* Its height is the window's to give, so its table can be told to be as tall. */
     container-type: size;
   }

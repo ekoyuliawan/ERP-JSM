@@ -7,7 +7,8 @@
       calc(var(--ant-control-height) * 8),
       1.5fr
     )
-    minmax(calc(var(--ant-control-height) * 6), 2fr) calc(var(--ant-control-height) * 3);
+    /* The buttons' column is one width for the head and the rows, whose controls are lower. */
+    minmax(calc(var(--ant-control-height) * 6), 2fr) var(--ant-filter-date-width);
   align-items: center;
   column-gap: var(--ant-margin);
   padding-inline: var(--ant-page-padding);
@@ -16,7 +17,8 @@
 
 .head {
   min-height: var(--ant-list-head-height);
-  background: var(--ant-color-bg-layout);
+  /* The ground of any table's column heads. */
+  background: var(--ant-color-info-bg);
   color: var(--ant-color-text-secondary);
   font-size: var(--ant-font-size-sm);
   font-weight: var(--ant-font-weight-medium);

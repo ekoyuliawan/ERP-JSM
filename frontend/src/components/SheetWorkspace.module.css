@@ -10,7 +10,11 @@
   border-bottom: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
 }
 
-/* An isian of the strip, named as the isian of any form. */
+/* An isian of the strip, named as the isian of any form, level with the headings beside it. */
+.strip:has(> .field) {
+  align-items: flex-start;
+}
+
 .field > label {
   display: block;
   margin-bottom: var(--ant-margin-xxs);
