@@ -60,9 +60,7 @@ async function settled(popup: Locator) {
 /** A message under an isian unfolds: it is measured at its full height. */
 async function unfolded(page: Page) {
   await expect(
-    page.locator(
-      '[class*="ant-show-help"][class*="-appear"], [class*="ant-show-help"][class*="-enter"]',
-    ),
+    page.locator('[class*="show-help"][class*="-appear"], [class*="show-help"][class*="-enter"]'),
   ).toHaveCount(0);
 }
 
