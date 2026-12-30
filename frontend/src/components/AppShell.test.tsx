@@ -1,9 +1,9 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../lib/messages';
-import { admin, healthy, signedIn, signedOut, unauthenticated } from '../test/auth';
+import { admin, healthy, signedIn, signedInAs, signedOut, unauthenticated } from '../test/auth';
 import { renderApp } from '../test/renderApp';
 import { http, server } from '../test/server';
 
@@ -26,6 +26,26 @@ describe('shell aplikasi', () => {
 
     expect(await screen.findByText(admin.email)).toBeInTheDocument();
     expect(screen.getAllByText(admin.name)).toHaveLength(2);
+  });
+
+  const role = (name: string, isSystem = false) => ({
+    id: `0190f1d2-7a3b-7c4d-8e5f-${name.length.toString(16).padStart(12, '0')}`,
+    name,
+    is_system: isSystem,
+  });
+
+  it.each([
+    ['satu Role', [role('Akuntan')], 'Akuntan'],
+    ['lebih dari satu Role', [role('Akuntan'), role('Kasir Kantor')], 'Akuntan dan 1 lainnya'],
+    ['Role Administrator', [role('ADMINISTRATOR', true)], 'Administrator'],
+  ])('menyebut %s di bawah nama User', async (_case, roles, shown) => {
+    server.use(signedInAs({ ...admin, roles }), healthy);
+    renderApp('/');
+
+    const account = await screen.findByRole('button', { name: admin.name });
+
+    expect(within(account).getByText(shown)).toBeInTheDocument();
+    expect(account).toHaveAccessibleDescription(shown);
   });
 
   it('menampilkan User yang login dan kembali ke /login setelah logout', async () => {

@@ -16588,6 +16588,7 @@ components:
         - email
         - name
         - permissions
+        - roles
         - fiscal_year_start_month
         - company
         - uses_cost_centers
@@ -16605,6 +16606,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Permission"
+        roles:
+          description: Role yang dipegang User, diurutkan menurut nama
+          type: array
+          items:
+            $ref: "#/components/schemas/UserRole"
         fiscal_year_start_month:
           description: >
             Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang

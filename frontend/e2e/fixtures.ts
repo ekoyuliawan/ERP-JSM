@@ -26,6 +26,7 @@ export const me: Schemas['Me'] = {
   fiscal_year_start_month: 1,
   uses_cost_centers: true,
   must_change_password: false,
+  roles: [{ id: '0190f1d2-0000-7000-8000-0000000d0001', name: 'Akuntan', is_system: false }],
   company: {
     legal_name: 'PT Jaya Sentosa Makmur',
     npwp: '0123456789012345',

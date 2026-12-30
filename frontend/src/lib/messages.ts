@@ -785,6 +785,9 @@ export const messages = {
     related: 'Laporan terkait',
     closePanel: 'Tutup menu',
     toHome: (appName: string) => `${appName}, ke Beranda`,
+    /** The Role under the User's name, and how many more they hold. */
+    rolesHeld: (first: string, others: number) =>
+      others === 0 ? first : `${first} dan ${count(others)} lainnya`,
     openPeriod: (month: string) => `Terbuka mulai ${month}`,
     noOpenPeriod: 'Tidak ada periode terbuka',
     home: 'Beranda',

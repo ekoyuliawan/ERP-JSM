@@ -122,16 +122,20 @@ func toUserWithTemporaryPassword(issued core.UserWithTemporaryPassword) gen.User
 	}
 }
 
-func toUser(u core.UserAccount) gen.User {
-	roles := make([]gen.UserRole, 0, len(u.Roles))
-	for _, r := range u.Roles {
+func toUserRoles(held []core.UserRole) []gen.UserRole {
+	roles := make([]gen.UserRole, 0, len(held))
+	for _, r := range held {
 		roles = append(roles, gen.UserRole{Id: r.ID, Name: r.Name, IsSystem: r.IsSystem})
 	}
+	return roles
+}
+
+func toUser(u core.UserAccount) gen.User {
 	user := gen.User{
 		Id:          u.ID,
 		Email:       u.Email,
 		Name:        u.Name,
-		Roles:       roles,
+		Roles:       toUserRoles(u.Roles),
 		IsActive:    u.IsActive,
 		LastLoginAt: u.LastLoginAt,
 		Version:     int(u.Version),

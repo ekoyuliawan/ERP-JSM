@@ -244,6 +244,10 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	if err != nil {
 		return gen.Me{}, fmt.Errorf("read cost centers: %w", err)
 	}
+	roles, err := s.core.RolesOfUser(ctx, user.ID)
+	if err != nil {
+		return gen.Me{}, fmt.Errorf("read roles: %w", err)
+	}
 	company := gen.CompanyHeading{
 		LegalName: settings.LegalName, Npwp: settings.NPWP, Address: settings.Address,
 		PaymentInstructions: settings.PaymentInstructions,
@@ -255,6 +259,7 @@ func (s *Server) me(ctx context.Context, user core.User) (gen.Me, error) {
 	}
 	return gen.Me{
 		Id: user.ID, Email: user.Email, Name: user.Name, Permissions: permissions,
+		Roles:                toUserRoles(roles),
 		MustChangePassword:   user.MustChangePassword,
 		UsesCostCenters:      len(costCenters) > 0,
 		FiscalYearStartMonth: int(settings.FiscalYearStartMonth),

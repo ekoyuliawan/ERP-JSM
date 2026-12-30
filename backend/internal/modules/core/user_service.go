@@ -405,6 +405,18 @@ func addDetails(ctx context.Context, q *store.Queries, users []UserAccount) erro
 	return nil
 }
 
+func (s *service) RolesOfUser(ctx context.Context, id uuid.UUID) ([]UserRole, error) {
+	rows, err := s.q.ListRolesOfUsers(ctx, []uuid.UUID{id})
+	if err != nil {
+		return nil, fmt.Errorf("list roles of user %s: %w", id, err)
+	}
+	roles := make([]UserRole, 0, len(rows))
+	for _, row := range rows {
+		roles = append(roles, UserRole{ID: row.ID, Name: row.Name, IsSystem: row.IsSystem})
+	}
+	return roles, nil
+}
+
 func toUserAccount(row store.GetUserRow) UserAccount {
 	account := UserAccount{
 		ID:        row.ID,

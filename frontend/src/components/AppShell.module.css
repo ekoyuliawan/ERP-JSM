@@ -44,7 +44,10 @@
   margin-inline-start: auto;
 }
 
+/* Two lines of text: the name, and the Role under it. */
 .tools .user {
+  height: auto;
+  padding-block: 0;
   padding-inline: var(--ant-padding-xxs);
 }
 
@@ -55,11 +58,24 @@
   font-weight: var(--ant-font-weight-strong);
 }
 
-.userName {
+.who {
   display: none;
+  flex-direction: column;
   max-width: var(--ant-account-width);
+  line-height: var(--ant-line-height-sm);
+  text-align: start;
+}
+
+.userName,
+.userRoles {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.userRoles {
+  color: var(--ant-color-text-secondary);
+  font-size: var(--ant-font-size-sm);
+  font-weight: normal;
 }
 
 /* A name or email with no space turns to the next line instead of widening the menu. */
@@ -126,8 +142,8 @@
 }
 
 @media (min-width: 1200px) {
-  .userName {
-    display: block;
+  .who {
+    display: flex;
   }
 }
 

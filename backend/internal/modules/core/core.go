@@ -18,6 +18,8 @@ type Service interface {
 	// Provision sets up this Instance exactly once, atomically (ADR 0006).
 	Provision(ctx context.Context, in ProvisionInput) error
 	Login(ctx context.Context, email, password string) (LoginResult, error)
+	// RolesOfUser lists the Roles a User holds, by name.
+	RolesOfUser(ctx context.Context, id uuid.UUID) ([]UserRole, error)
 	// Authenticate resolves a Session token to its User, or fails with ErrUnauthenticated.
 	Authenticate(ctx context.Context, token SessionToken) (User, error)
 	Logout(ctx context.Context, token SessionToken) error

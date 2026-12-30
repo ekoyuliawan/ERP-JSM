@@ -5,7 +5,7 @@ import { QuestionIcon } from '@phosphor-icons/react/dist/csr/Question';
 import { SignOutIcon } from '@phosphor-icons/react/dist/csr/SignOut';
 import { Outlet, useNavigate, useRouter, useRouterState } from '@tanstack/react-router';
 import { Avatar, Button, ConfigProvider, Dropdown, Flex, Layout, Spin, Typography } from 'antd';
-import { type MouseEvent, useRef, useState } from 'react';
+import { type MouseEvent, useId, useRef, useState } from 'react';
 
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -20,6 +20,7 @@ import { personInitials } from '../lib/initials';
 import { messages } from '../lib/messages';
 import { findPage, homePage, modulesFor, navModules } from '../lib/navigation';
 import { contentId, narrowScreen } from '../lib/pageScroller';
+import { roleName } from '../lib/roleForm';
 import { ScreenShortcutsContext, searchKeys } from '../lib/shortcuts';
 import type { Destination } from '../lib/sourceDocuments';
 import { instantTheme } from '../theme';
@@ -53,6 +54,7 @@ export function AppShell() {
   const [screenShortcuts, addScreenShortcuts] = useScreenShortcutLists();
   // Counts the pages opened from the search: the menu starts over with each.
   const [openedBySearch, setOpenedBySearch] = useState(0);
+  const rolesId = useId();
   const failure = useLoadFailure(me);
   useScrollKeys(shell, content);
   // Without the User there is nothing to search or list: a key pressed then must not open a
@@ -90,6 +92,12 @@ export function AppShell() {
   if (forced) {
     return <ForcedPasswordChange onLogout={handleLogout} />;
   }
+
+  const [firstRole, ...otherRoles] = me.data?.roles ?? [];
+  const roles =
+    firstRole === undefined
+      ? undefined
+      : messages.nav.rolesHeld(roleName(firstRole), otherRoles.length);
 
   const focusContent = () => {
     content.current?.focus({ preventScroll: true });
@@ -264,12 +272,18 @@ export function AppShell() {
                         type="text"
                         className={styles.user ?? ''}
                         aria-label={me.data.name}
+                        aria-describedby={roles === undefined ? undefined : rolesId}
                         title={me.data.name}
                       >
                         <Avatar aria-hidden size="small" className={styles.initials ?? ''}>
                           <span data-initials={personInitials(me.data.name)} />
                         </Avatar>
-                        <span className={styles.userName}>{me.data.name}</span>
+                        <span className={styles.who}>
+                          <span className={styles.userName}>{me.data.name}</span>
+                          <span id={rolesId} className={styles.userRoles}>
+                            {roles}
+                          </span>
+                        </span>
                         <CaretDownIcon aria-hidden size="1em" />
                       </Button>
                     </Dropdown>

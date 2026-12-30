@@ -4536,6 +4536,9 @@ type Me struct {
 	// Permissions Permission efektif, gabungan seluruh Role milik User
 	Permissions []Permission `json:"permissions"`
 
+	// Roles Role yang dipegang User, diurutkan menurut nama
+	Roles []UserRole `json:"roles"`
+
 	// UsesCostCenters Apakah perusahaan punya Pusat Biaya aktif, agar pemeriksa tanpa `cost_center.read` tetap diingatkan atas baris tanpa Pusat Biaya
 	UsesCostCenters bool `json:"uses_cost_centers"`
 }

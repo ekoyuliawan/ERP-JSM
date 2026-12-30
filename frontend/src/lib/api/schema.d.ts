@@ -8100,6 +8100,8 @@ export interface components {
       name: string;
       /** @description Permission efektif, gabungan seluruh Role milik User */
       permissions: components['schemas']['Permission'][];
+      /** @description Role yang dipegang User, diurutkan menurut nama */
+      roles: components['schemas']['UserRole'][];
       /** @description Bulan pertama Tahun Fiskal perusahaan (1-12), agar laporan dapat memulai rentang bawaannya dari awal Tahun Fiskal berjalan tanpa izin Pengaturan Perusahaan */
       fiscal_year_start_month: number;
       company: components['schemas']['CompanyHeading'];
