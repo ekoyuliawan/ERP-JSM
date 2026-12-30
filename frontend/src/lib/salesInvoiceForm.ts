@@ -344,7 +344,7 @@ function offers(offered: readonly { id: string }[], ref: Ref): boolean {
 
 /**
  * The Periode jasa of a copy made on `day`, as many months after that of `source` as `day` is after
- * its date, and the months whose name moves in the copy's texts: the first and the last of the
+ * its date, and the months whose name moves in the copy's texts: every one of the
  * Periode jasa, or without one the month of the source's date.
  */
 function copiedService(source: SalesInvoice, day: string) {
@@ -355,11 +355,12 @@ function copiedService(source: SalesInvoice, day: string) {
   const months = monthsBetween(source.invoice_date, day);
   const moved = { from: monthRange(from, -months).from, to: monthRange(to, -months).from };
   return {
-    named: [
-      { from, to: moved.from },
-      // One month is its first and its last, and is moved, and said, once.
-      ...(to === from ? [] : [{ from: to, to: moved.to }]),
-    ],
+    // Every month of the period, since a text may list them: moving only the first and the last of
+    // "Oktober, November, Desember" would write November twice.
+    named: Array.from({ length: monthsBetween(from, to) + 1 }, (_, i) => {
+      const month = monthRange(from, -i).from;
+      return { from: month, to: monthRange(month, -months).from };
+    }),
     period: { before: monthSpan(from, to), after: monthSpan(moved.from, moved.to), ...moved },
   };
 }
