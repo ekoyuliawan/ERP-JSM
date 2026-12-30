@@ -25,10 +25,15 @@ export function SignInFrame({ title, children }: SignInFrameProps) {
           <SignInBrand />
         </div>
         <div className={styles.side}>
-          <Card rootClassName={styles.sheet ?? ''} styles={{ body: { padding: token.paddingXL } }}>
-            <h1 className={styles.title}>{title}</h1>
-            <ConfigProvider theme={signInTheme}>{children}</ConfigProvider>
-          </Card>
+          <div className={styles.room}>
+            <Card
+              rootClassName={styles.sheet ?? ''}
+              styles={{ body: { padding: token.paddingXL } }}
+            >
+              <h1 className={styles.title}>{title}</h1>
+              <ConfigProvider theme={signInTheme}>{children}</ConfigProvider>
+            </Card>
+          </div>
         </div>
       </main>
     </>

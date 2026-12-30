@@ -34,9 +34,14 @@
     align-items: center;
     padding: var(--ant-padding-lg);
   }
+
+  /* Centred with room for its complaints, so no isian moves when one appears. */
+  .room {
+    min-height: var(--ant-sign-in-sheet-height);
+  }
 }
 
-.sheet {
+.room {
   width: var(--ant-sign-in-width);
   max-width: 100%;
 }

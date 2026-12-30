@@ -82,6 +82,8 @@ const shape = {
   signInLogoHeightNarrow: 64,
   signInBrandHeight: 224,
   signInBrandHeightNarrow: 192,
+  // Not an AntD token: the room of the sheet with its complaints, so it grows downwards in it.
+  signInSheetHeight: 400,
   // Not AntD tokens: the frame of every page. The rail of modules, the panel one opens, the bar
   // above the page, and the margin at a page's sides.
   railWidth: 96,

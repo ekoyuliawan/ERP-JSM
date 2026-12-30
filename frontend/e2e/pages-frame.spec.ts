@@ -259,8 +259,12 @@ test.describe('halaman login', () => {
   }) => {
     await openLogin(page);
     await expect(page.locator('.ant-card-body')).toHaveCSS('padding', '32px');
+    const email = page.getByLabel(messages.auth.emailLabel);
+    const before = await email.boundingBox();
     await submit(page).click();
     await expect(page.getByText(messages.auth.passwordRequired)).toBeVisible();
+    // The sheet grows downwards: what was typed in stays under the eye and the pointer.
+    expect(await email.boundingBox()).toEqual(before);
 
     const boxes = await page.locator('form').evaluate((form) => {
       const at = (selector: string) =>
