@@ -55,6 +55,42 @@ func (q *Queries) InsertSalesInvoiceDeposit(ctx context.Context, arg InsertSales
 	return err
 }
 
+const listDeductedDepositTaxCodes = `-- name: ListDeductedDepositTaxCodes :many
+SELECT u.customer_deposit_id, COALESCE(d.number, d.draft_code)::text AS number, l.tax_code_id::uuid AS tax_code_id
+FROM sls_sales_invoice_deposits u
+JOIN sls_sales_invoices d ON d.id = u.customer_deposit_id
+JOIN sls_sales_invoice_lines l ON l.sales_invoice_id = d.id AND l.line_no = 1
+WHERE u.sales_invoice_id = $1 AND d.total_ppn > 0
+ORDER BY u.line_no
+`
+
+type ListDeductedDepositTaxCodesRow struct {
+	CustomerDepositID uuid.UUID
+	Number            string
+	TaxCodeID         uuid.UUID
+}
+
+// The Tax Code of each deducted Uang Muka Pelanggan that billed PPN, for the review of its invoice.
+func (q *Queries) ListDeductedDepositTaxCodes(ctx context.Context, salesInvoiceID uuid.UUID) ([]ListDeductedDepositTaxCodesRow, error) {
+	rows, err := q.db.Query(ctx, listDeductedDepositTaxCodes, salesInvoiceID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListDeductedDepositTaxCodesRow
+	for rows.Next() {
+		var i ListDeductedDepositTaxCodesRow
+		if err := rows.Scan(&i.CustomerDepositID, &i.Number, &i.TaxCodeID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listDepositDeductions = `-- name: ListDepositDeductions :many
 SELECT u.customer_deposit_id, u.sales_invoice_id, i.number::text AS number, i.invoice_date, i.void_date,
        u.amount, u.dpp_amount, u.ppn_amount, u.pph23_amount

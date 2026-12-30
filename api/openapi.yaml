@@ -13401,7 +13401,7 @@ components:
     SalesInvoiceReview:
       type: object
       additionalProperties: false
-      required: [period_open, customer_npwp_recorded, po_missing_usual, price_differences, po_used, duplicates]
+      required: [period_open, customer_npwp_recorded, po_missing_usual, price_differences, po_used, duplicates, deposit_tax_differences]
       properties:
         period_open:
           description: Periode Fiskal tanggal faktur terbuka
@@ -13429,6 +13429,34 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ReviewedInvoice"
+        deposit_tax_differences:
+          description: >
+            Uang muka ber-PPN yang dipotong dengan rasio DPP atau tarif PPN yang berbeda dari baris faktur,
+            satu per uang muka dan Kode Pajak baris
+          type: array
+          items:
+            $ref: "#/components/schemas/DepositTaxDifference"
+    DepositTaxDifference:
+      type: object
+      additionalProperties: false
+      required: [customer_deposit_id, number, tax_code, line_tax_code, line_nos]
+      properties:
+        customer_deposit_id:
+          type: string
+          format: uuid
+        number:
+          description: Nomor Uang Muka Pelanggan
+          type: string
+        tax_code:
+          description: Kode Pajak uang muka
+          type: string
+        line_tax_code:
+          description: Kode Pajak baris faktur yang berbeda
+          type: string
+        line_nos:
+          type: array
+          items:
+            type: integer
     PriceDifference:
       type: object
       additionalProperties: false

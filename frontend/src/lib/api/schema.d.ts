@@ -6395,6 +6395,19 @@ export interface components {
       po_used: components['schemas']['ReviewedInvoice'][];
       /** @description Faktur lain dengan No. PO, Total, dan bulan faktur yang sama, kemungkinan tagihan ganda */
       duplicates: components['schemas']['ReviewedInvoice'][];
+      /** @description Uang muka ber-PPN yang dipotong dengan rasio DPP atau tarif PPN yang berbeda dari baris faktur, satu per uang muka dan Kode Pajak baris */
+      deposit_tax_differences: components['schemas']['DepositTaxDifference'][];
+    };
+    DepositTaxDifference: {
+      /** Format: uuid */
+      customer_deposit_id: string;
+      /** @description Nomor Uang Muka Pelanggan */
+      number: string;
+      /** @description Kode Pajak uang muka */
+      tax_code: string;
+      /** @description Kode Pajak baris faktur yang berbeda */
+      line_tax_code: string;
+      line_nos: number[];
     };
     PriceDifference: {
       line_no: number;
