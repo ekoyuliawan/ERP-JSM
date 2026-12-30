@@ -66,7 +66,8 @@ export function measureRoom(): Finding[] {
   // what is not seen at all: text for screen readers only, the field of a folded panel, and what a
   // box that scrolls sideways holds past its edge.
   const seenOf = (holder: Element, rect: DOMRect) => {
-    let { left, right, top, bottom } = rect;
+    const { top, bottom } = rect;
+    let { left, right } = rect;
     // Said to screen readers from far off the page.
     if (right + window.scrollX <= 0 || bottom + window.scrollY <= 0) {
       return null;
@@ -202,7 +203,7 @@ export function measureRoom(): Finding[] {
   };
   // A count in its pill is drawn tight on purpose.
   const countPill = (box: Element) =>
-    /^\d+\+?$/.test(box.textContent?.trim() ?? '') &&
+    /^\d+\+?$/.test(box.textContent.trim()) &&
     parseFloat(styleOf(box).borderTopLeftRadius) >= box.getBoundingClientRect().height / 2 - 1;
 
   const insets = (fragments: Fragment[]) => {
@@ -304,18 +305,21 @@ export function measureRoom(): Finding[] {
       const head = (table.closest('.ant-table') ?? table).querySelector('thead tr:last-child');
       const titles = new Map(
         head instanceof HTMLTableRowElement
-          ? columnsOf(head).map(({ cell, at }) => [at, cell.textContent?.trim() ?? ''])
+          ? columnsOf(head).map(({ cell, at }) => [at, cell.textContent.trim()])
           : [],
       );
-      const titleOf = (at: number) => titles.get(at) || `kolom ${String(at + 1)}`;
+      const titleOf = (at: number) => {
+        const title = titles.get(at) ?? '';
+        return title === '' ? `kolom ${String(at + 1)}` : title;
+      };
       for (const row of table.rows) {
         const cells = columnsOf(row).map((entry) => ({
           ...entry,
           content: shown(entry.cell) ? contentOf(entry.cell, fragments) : undefined,
         }));
         cells.forEach(({ content, at }, index) => {
-          const next = cells[index + 1];
-          if (content === undefined || next?.content === undefined) {
+          const next = cells.at(index + 1);
+          if (content === undefined || !next?.content) {
             return;
           }
           const gap = next.content.left - content.right;

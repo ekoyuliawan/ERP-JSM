@@ -142,14 +142,15 @@ export function fewOf(body: unknown): unknown {
   const cut = Object.entries(body).flatMap(([key, value]) =>
     listKeys.includes(key) && Array.isArray(value) ? [[key, value.slice(0, 3)] as const] : [],
   );
-  const [first] = cut;
-  return first === undefined
-    ? body
-    : {
-        ...body,
-        ...Object.fromEntries(cut),
-        ...('total' in body && typeof body.total === 'number' ? { total: first[1].length } : {}),
-      };
+  if (cut.length === 0) {
+    return body;
+  }
+  const kept = cut[0]?.[1].length ?? 0;
+  return {
+    ...body,
+    ...Object.fromEntries(cut),
+    ...('total' in body && typeof body.total === 'number' ? { total: kept } : {}),
+  };
 }
 
 /** Fixes the clock, and stills the page so nothing is read halfway through a fade. */
