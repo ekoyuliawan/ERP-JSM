@@ -620,9 +620,10 @@ describe('Pelanggan', () => {
       'PP/BCA/2026/11/0003',
       text.creditSourceKind.CUSTOMER_PAYMENT,
       '28 Nov 2026',
-      '500.000,00',
-      '500.000,00',
+      // What is left stands before how it came about (#638).
       '0,00',
+      '500.000,00',
+      '500.000,00',
       'PP/BCA/2026/12/0001 (300.000,00), PDP/BCA/2026/12/0001 (200.000,00)',
     ]);
     const open = within(dialog).getByText('NK/2026/12/0003').closest('tr');

@@ -40,6 +40,13 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
         <span className={wholeClass}>{formatDate(document_date)}</span>
       ),
     },
+    // What is left comes first of the amounts: in sight before any scrolling.
+    {
+      title: text.creditLeftColumn,
+      key: 'available',
+      align: 'right',
+      render: (_, { available }) => money(available),
+    },
     {
       title: text.creditAmountColumn,
       key: 'amount',
@@ -51,12 +58,6 @@ function sourceColumns(minorUnit: number): TableColumnsType<CreditSource> {
       key: 'used',
       align: 'right',
       render: (_, { used }) => money(used),
-    },
-    {
-      title: text.creditLeftColumn,
-      key: 'available',
-      align: 'right',
-      render: (_, { available }) => money(available),
     },
     {
       title: text.creditUsedByColumn,

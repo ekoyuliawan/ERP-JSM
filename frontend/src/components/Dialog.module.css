@@ -17,7 +17,15 @@
 }
 
 .container :global(.ant-modal-close) {
-  top: var(--ant-padding);
+  /* The close button is taller than the title's line: their middles meet. */
+  top: calc(
+    var(--ant-padding) +
+      (
+        var(--ant-modal-title-font-size) * var(--ant-modal-title-line-height) -
+          var(--ant-control-height)
+      ) /
+      2
+  );
   inset-inline-end: var(--ant-padding-sm);
 }
 
@@ -26,10 +34,10 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0 var(--ant-padding-lg) var(--ant-padding);
-  /* A field brought into sight is not left under the band of buttons. */
-  scroll-padding-bottom: calc(
-    var(--ant-control-height) + 2 * var(--ant-padding-sm) + var(--ant-line-width)
-  );
+  /* A field brought into sight is left neither under the band of buttons nor without its label
+     under the title. */
+  scroll-padding-block: calc(var(--ant-control-height) + var(--ant-margin-xs))
+    calc(var(--ant-control-height) + 2 * var(--ant-padding-sm) + var(--ant-line-width));
 }
 
 .body:global(.ant-modal-body):has(.band) {
@@ -52,7 +60,8 @@
   background: var(--ant-color-totals-bg);
 }
 
-.band:global(.ant-modal-footer) > :global(.ant-btn) {
+/* The gap alone parts them: AntD adds a margin of its own between two. */
+.band:global(.ant-modal-footer):global(.ant-modal-footer) > :global(.ant-btn) {
   margin: 0;
 }
 
@@ -61,6 +70,13 @@
   bottom: 0;
   z-index: 10;
   margin-inline: calc(-1 * var(--ant-padding-lg));
+}
+
+/* Focus on a button of the band does not scroll the body: the band is always in sight. */
+.body .band > * {
+  scroll-margin-bottom: calc(
+    -1 * (var(--ant-control-height) + 2 * var(--ant-padding-sm) + var(--ant-line-width))
+  );
 }
 
 /* What is said under an isian fills the room kept for a message, so the next label stands as far

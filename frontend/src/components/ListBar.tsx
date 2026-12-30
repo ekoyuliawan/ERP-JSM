@@ -49,6 +49,8 @@ interface ListBarProps {
   filterButtonId: string;
   /** Lifts every filter of Saring at once. */
   onClear: () => void;
+  /** Some filter narrows the list, so there is one to lift. */
+  filtered: boolean;
   columns: readonly { key: string; title: string; always?: boolean }[];
   view: ListViewControl;
 }
@@ -62,6 +64,7 @@ export function ListBar({
   filters,
   filterButtonId,
   onClear,
+  filtered,
   columns,
   view,
 }: ListBarProps) {
@@ -94,7 +97,13 @@ export function ListBar({
               <FilterPanel
                 title={text.filterTitle}
                 foot={
-                  <Button type="link" size="small" className={styles.clear ?? ''} onClick={onClear}>
+                  <Button
+                    type="link"
+                    size="small"
+                    className={styles.clear ?? ''}
+                    disabled={!filtered}
+                    onClick={onClear}
+                  >
                     {text.clear}
                   </Button>
                 }

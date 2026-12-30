@@ -203,6 +203,7 @@ export function ListPage<Row extends { id: string }>({
             filters={filters}
             filterButtonId={filterButtonId}
             onClear={onClear}
+            filtered={activeFilters.length > 0}
             columns={columns}
             view={view}
           />

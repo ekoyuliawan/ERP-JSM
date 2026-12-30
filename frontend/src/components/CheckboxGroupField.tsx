@@ -57,7 +57,7 @@ export function OptionsFailed({
         <LoadFailed
           message={message}
           retry={[query]}
-          style={{ marginBlock: token.marginXS, ...(first && { marginBlockStart: 0 }) }}
+          style={{ marginBlock: first ? 0 : token.marginXS }}
         />
       </div>
     )

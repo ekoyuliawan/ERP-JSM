@@ -54,6 +54,16 @@ async function settled(popup: Locator) {
       .page()
       .locator('[class*="ant-zoom"][class*="-enter"], [class*="ant-slide"][class*="-enter"]'),
   ).toHaveCount(0);
+  await unfolded(popup.page());
+}
+
+/** A message under an isian unfolds: it is measured at its full height. */
+async function unfolded(page: Page) {
+  await expect(
+    page.locator(
+      '[class*="ant-show-help"][class*="-appear"], [class*="ant-show-help"][class*="-enter"]',
+    ),
+  ).toHaveCount(0);
 }
 
 const dialogBox = (page: Page) => page.locator('.ant-modal-container');
@@ -65,6 +75,19 @@ const unpaid: Schemas['SalesInvoice'] = {
   settlement: { outstanding: '13320000', status: 'UNPAID', payments: [], credit_notes: [] },
 };
 const invoice = messages.sourceDocument(messages.salesInvoices.title);
+
+const entry = posted.trail.journal_entry;
+
+/** As `unpaid`, with a Jurnal Pembalik of more lines than the dialog shows at once. */
+const longReversal: Schemas['SalesInvoice'] = {
+  ...unpaid,
+  trail: {
+    ...unpaid.trail,
+    ...(entry !== undefined && {
+      journal_entry: { ...entry, lines: [0, 1, 2, 3].flatMap(() => entry.lines) },
+    }),
+  },
+};
 
 const credit: Kind = {
   name: 'tabel',
@@ -101,22 +124,25 @@ const voided: Kind = {
   },
 };
 
-const kinds: Kind[] = [
-  {
-    name: 'isian',
-    path: '/sales/items',
-    answers: masterData.answers(masterData.short),
-    opens: async (page) => {
-      await page.getByRole('button', { name: messages.items.add }).click();
-      const dialog = page.getByRole('dialog', { name: messages.items.addTitle });
-      await settled(dialog);
-      const save = dialog.getByRole('button', { name: messages.items.submit });
-      // A wrong value in each isian: the room of its message is measured too.
-      await save.click();
-      await expect(dialog.locator('.ant-form-item-explain-error').first()).toBeVisible();
-      return { box: dialogBox(page), primary: save };
-    },
+const item: Kind = {
+  name: 'isian',
+  path: '/sales/items',
+  answers: masterData.answers(masterData.short),
+  opens: async (page) => {
+    await page.getByRole('button', { name: messages.items.add }).click();
+    const dialog = page.getByRole('dialog', { name: messages.items.addTitle });
+    await settled(dialog);
+    const save = dialog.getByRole('button', { name: messages.items.submit });
+    // A wrong value in each isian: the room of its message is measured too.
+    await save.click();
+    await expect(dialog.locator('.ant-form-item-explain-error').first()).toBeVisible();
+    await unfolded(page);
+    return { box: dialogBox(page), primary: save };
   },
+};
+
+const kinds: Kind[] = [
+  item,
   credit,
   voided,
   {
@@ -288,14 +314,77 @@ for (const window of windows) {
     test('Jurnal Pembalik terbaca seluruhnya dengan menggulir isi dialog Void', async ({
       page,
     }) => {
-      await arrive(page, voided);
+      await arrive(page, {
+        ...voided,
+        answers: { ...voided.answers, [`/api/v1/sales-invoices/${posted.id}`]: longReversal },
+      });
       const { primary } = await voided.opens(page);
       const last = page.getByRole('dialog').getByRole('table').last().getByRole('row').last();
+      await expect(last).not.toBeInViewport({ ratio: 1 });
 
       await last.scrollIntoViewIfNeeded();
 
       await seenWhole(last);
       await seenWhole(primary ?? last);
+    });
+
+    test('fokus pada tombol di pita tidak menggulir isi dialog', async ({ page }) => {
+      await arrive(page, item);
+      const { primary } = await item.opens(page);
+      const body = page.locator('.ant-modal-body');
+      await body.evaluate((element) => element.scrollTo(0, 0));
+
+      await (primary ?? body).focus();
+
+      expect(await body.evaluate((element) => element.scrollTop)).toBe(0);
+    });
+
+    test('isian yang difokus dari bawah terlihat bersama labelnya', async ({ page }) => {
+      await arrive(page, item);
+      await item.opens(page);
+      const dialog = page.getByRole('dialog');
+      // Saving focused the first field with an error: the focus moves on before it comes back.
+      await dialog.getByRole('textbox').nth(1).focus();
+      await dialog.locator('.ant-modal-body').evaluate((element) => {
+        element.scrollTo(0, element.scrollHeight);
+      });
+
+      await dialog.getByRole('textbox').first().focus();
+
+      await seenWhole(dialog.locator('label').first());
+    });
+
+    test('tombol di kaki pertanyaan berjarak 8px', async ({ page }) => {
+      await arrive(page, item);
+      await item.opens(page);
+      await page.getByRole('dialog').getByRole('textbox').first().fill('X');
+      await page.keyboard.press('Escape');
+      const buttons = page.locator('.ant-modal-footer button');
+      await expect(buttons).toHaveCount(2);
+      await settled(buttons.first());
+
+      const [first, second] = [
+        await buttons.nth(0).boundingBox(),
+        await buttons.nth(1).boundingBox(),
+      ];
+
+      expect((second?.x ?? 0) - (first?.x ?? 0) - (first?.width ?? 0)).toBeCloseTo(edge, 0);
+    });
+
+    test('yang tersisa di Kredit Pelanggan terlihat tanpa menggulir', async ({ page }) => {
+      await arrive(page, credit);
+      await credit.opens(page);
+
+      await expect(
+        page
+          .getByRole('dialog')
+          .getByRole('columnheader', { name: messages.customers.creditLeftColumn }),
+      ).toBeInViewport({ ratio: 1 });
+      await seenWhole(
+        page
+          .getByRole('dialog')
+          .getByRole('columnheader', { name: messages.customers.creditLeftColumn }),
+      );
     });
 
     test('nomor dokumen di Kredit Pelanggan tidak patah', async ({ page }) => {
