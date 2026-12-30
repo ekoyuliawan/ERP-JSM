@@ -234,6 +234,12 @@ const field = { activeBorderColor: purple, hoverBorderColor: ink };
 /** A menu that fits on neither side of its button moves along it, and is seen whole. */
 export const menuOverflow = { adjustX: 1, adjustY: 1, shiftY: true } as const;
 
+/**
+ * How far each level of a tree of Akun stands in: its button and the room after it, so a child's
+ * button starts under its parent's Kode.
+ */
+export const treeIndent = 27;
+
 /** The sheet a User signs in on keeps its isian 16px apart, closer than a form of records. */
 export const signInTheme: ThemeConfig = { components: { Form: { itemMarginBottom: 16 } } };
 

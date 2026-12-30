@@ -5,6 +5,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  ConfigProvider,
   Flex,
   Form,
   Radio,
@@ -76,6 +77,7 @@ import { workScrollerId } from '../lib/pageScroller';
 import { can } from '../lib/permissions';
 import { hasOwnData } from '../lib/queryState';
 import { SelectInput } from '../components/SelectInput';
+import { listBarTheme, treeIndent } from '../theme';
 
 const text = messages.accounts;
 const route = getRouteApi('/shell/finance/accounts');
@@ -283,42 +285,47 @@ function ChartOfAccountsContent() {
       }
     >
       <SuccessAnnouncement message={saved ? text.saved : undefined} />
-      <PageBar
-        choices={[
-          search.unmapped && text.unmapped,
-          word !== '' &&
-            messages.documentList.filterValue(messages.documentList.searchLabel(text.title), typed),
-        ]}
-      >
-        <Checkbox
-          checked={search.unmapped}
-          onChange={(event) => {
-            void navigate({
-              search: (prev) => ({ ...prev, unmapped: event.target.checked }),
-            });
-          }}
+      <ConfigProvider theme={listBarTheme}>
+        <PageBar
+          choices={[
+            search.unmapped && text.unmapped,
+            word !== '' &&
+              messages.documentList.filterValue(
+                messages.documentList.searchLabel(text.title),
+                typed,
+              ),
+          ]}
         >
-          {text.unmapped}
-        </Checkbox>
-        <Flex gap="small">
-          <Button
-            disabled={word !== '' || parents.length === 0}
-            onClick={() => {
-              setCollapsed(new Set(parents));
+          <Checkbox
+            checked={search.unmapped}
+            onChange={(event) => {
+              void navigate({
+                search: (prev) => ({ ...prev, unmapped: event.target.checked }),
+              });
             }}
           >
-            {text.collapseAll}
-          </Button>
-          <Button
-            disabled={word !== '' || parents.length === 0}
-            onClick={() => {
-              setCollapsed(new Set());
-            }}
-          >
-            {text.expandAll}
-          </Button>
-        </Flex>
-      </PageBar>
+            {text.unmapped}
+          </Checkbox>
+          <Flex gap="small">
+            <Button
+              disabled={word !== '' || parents.length === 0}
+              onClick={() => {
+                setCollapsed(new Set(parents));
+              }}
+            >
+              {text.collapseAll}
+            </Button>
+            <Button
+              disabled={word !== '' || parents.length === 0}
+              onClick={() => {
+                setCollapsed(new Set());
+              }}
+            >
+              {text.expandAll}
+            </Button>
+          </Flex>
+        </PageBar>
+      </ConfigProvider>
       {failed.length > 0 && (
         <ListNotices>
           <LoadFailed message={text.loadFailed} retry={failed} />
@@ -340,6 +347,7 @@ function ChartOfAccountsContent() {
             components={{ ExpandIcon: AccountExpandIcon }}
             rowClassName={({ account }) => (account.is_active ? '' : mutedRowClass)}
             expandable={{
+              indentSize: treeIndent,
               expandedRowKeys: parents.filter((key) => !folded.has(key)),
               onExpand: (expanded, { key }) => {
                 const next = new Set(folded);

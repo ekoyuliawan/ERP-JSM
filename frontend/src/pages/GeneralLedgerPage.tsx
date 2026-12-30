@@ -1,9 +1,10 @@
 import { ArrowUUpLeftIcon } from '@phosphor-icons/react/dist/csr/ArrowUUpLeft';
 import { getRouteApi } from '@tanstack/react-router';
-import { Alert, Pagination, Table, Typography, type TableColumnsType } from 'antd';
+import { Alert, Pagination, Table, theme, Typography, type TableColumnsType } from 'antd';
 
 import { AccountFilter } from '../components/AccountFilter';
 import { CostCenterFilter } from '../components/CostCenterFilter';
+import { CutText } from '../components/CutText';
 import { ReportRangeFilter } from '../components/DateFilter';
 import { ExcelExportButton } from '../components/ExcelExportButton';
 import { Forbidden } from '../components/Forbidden';
@@ -12,7 +13,13 @@ import { NoData } from '../components/Page';
 import { codeClass, wholeClass } from '../components/pageTable';
 import { ReportNotice } from '../components/ReportNotice';
 import { ReportPage } from '../components/ReportPage';
-import { growClass, pagerClass, pinnedRowClass, ReportSheet } from '../components/ReportSheet';
+import {
+  fittedClass,
+  growClass,
+  pagerClass,
+  pinnedRowClass,
+  ReportSheet,
+} from '../components/ReportSheet';
 import { ReportName, ReportTable } from '../components/ReportTable';
 import { RequirePermission } from '../components/RequirePermission';
 import { StatusLabel } from '../components/StatusLabel';
@@ -64,7 +71,7 @@ const openingId = 'general-ledger-opening';
 const closingId = 'general-ledger-closing';
 const columnCount = 7;
 
-function lineColumns(minorUnit: number): TableColumnsType<LedgerRow> {
+function lineColumns(minorUnit: number, gap: number): TableColumnsType<LedgerRow> {
   const amountOn = (row: LedgerRow, side: GeneralLedgerLine['side']) =>
     row.kind === 'line' && row.line.side === side ? formatAmount(row.line.amount, minorUnit) : '';
   // The words of an empty ledger run across the table; the other columns of its row give way.
@@ -114,9 +121,12 @@ function lineColumns(minorUnit: number): TableColumnsType<LedgerRow> {
           <ReportName whole={whole}>
             {reversal && (
               <>
-                <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention">
-                  {text.reversal}
-                </StatusLabel>{' '}
+                {/* As far from the words after it as a label from its value. */}
+                <span style={{ marginInlineEnd: gap }}>
+                  <StatusLabel Icon={ArrowUUpLeftIcon} tone="attention">
+                    {text.reversal}
+                  </StatusLabel>
+                </span>{' '}
               </>
             )}
             <span>{description}</span>
@@ -134,14 +144,17 @@ function lineColumns(minorUnit: number): TableColumnsType<LedgerRow> {
       title: text.costCenterLabel,
       key: 'cost-center',
       onCell: cell,
-      render: (_, row) =>
-        row.kind === 'line' && row.line.cost_center !== undefined ? (
-          <ReportName short>
-            {text.refLabel(row.line.cost_center.code, row.line.cost_center.name)}
-          </ReportName>
-        ) : (
-          ''
-        ),
+      render: (_, row) => {
+        if (row.kind !== 'line' || row.line.cost_center === undefined) {
+          return '';
+        }
+        const { code, name } = row.line.cost_center;
+        return (
+          <div className={fittedClass}>
+            <CutText whole={text.refLabel(code, name)} />
+          </div>
+        );
+      },
     },
     {
       title: text.debit,
@@ -291,11 +304,13 @@ interface LedgerTableProps {
 
 /** The lines under the opening balance, and at the foot the closing balance and the pages. */
 function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
+  const { token } = theme.useToken();
   const minorUnit = ledger?.currency.minor_unit ?? 0;
   const first = (page - 1) * generalLedgerPageSize;
   return (
     <ReportSheet
       label={text.generalLedgerTitle}
+      footAtEnd
       foot={
         ledger !== undefined &&
         ledger.total > 0 && (
@@ -316,7 +331,7 @@ function LedgerTable({ ledger, loading, page, onPage }: LedgerTableProps) {
       <ReportTable<LedgerRow>
         label={text.generalLedgerTitle}
         rowKey="key"
-        columns={lineColumns(minorUnit)}
+        columns={lineColumns(minorUnit, token.marginXS)}
         dataSource={ledger === undefined ? undefined : ledgerRows(ledger, first)}
         loading={loading}
         rowClassName={(row) => (row.kind === 'opening' ? pinnedRowClass : '')}

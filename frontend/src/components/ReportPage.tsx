@@ -68,7 +68,7 @@ function OptionsFailed({ options }: { options: NonNullable<ReportPageProps['opti
       <LoadFailed
         message={messages.reports.optionsFailed}
         retry={[options]}
-        style={{ marginBottom: token.marginXS }}
+        style={{ marginBlock: token.marginXS }}
       />
     )
   );

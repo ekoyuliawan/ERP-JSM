@@ -49,6 +49,11 @@
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border);
 }
 
+/* A heading that opens is as high as one that does not. */
+.box tbody td :global(.ant-btn-variant-link) {
+  border-width: 0;
+}
+
 /* Parts of a report that are not its table, such as the title over one. */
 .box section > h2,
 .box section > :global(.ant-typography),
@@ -109,11 +114,13 @@
   width: 100%;
 }
 
-/* A statement compared with another has six columns: a narrower window holds them closer. */
+/* A statement compared with another has six columns: a narrower window sets it in the smaller
+   letters of a list, and its columns keep the room of any other table. */
 @media screen and (max-width: 1239.98px) {
-  /* And in the smaller letters of a list there. */
   .box :global(.ant-table-wrapper):has(.compared) :is(th, td) {
     font-size: var(--ant-font-size-sm);
+    /* Smaller letters on the same line, so a row is as high as any report's. */
+    line-height: calc(var(--ant-line-height) * var(--ant-font-size));
   }
 
   /* A heading that opens is as large as one that does not. */
@@ -121,23 +128,50 @@
     font-size: inherit;
     line-height: inherit;
   }
+}
 
-  .box :global(.ant-table-wrapper) th:not(:first-child),
-  .box :global(.ant-table-wrapper) td:not(:first-child) {
+/* Below 1200px six columns of 13 digits have no room to stand that far apart: they are held closer,
+   so none is left past the edge. */
+@media screen and (max-width: 1199.98px) {
+  .box :global(.ant-table-wrapper):has(.compared) :is(th, td):not(:first-child) {
     padding-inline: var(--ant-padding-xxs);
   }
 
   /* The last figures still stand clear of the window's edge. */
-  .box :global(.ant-table-wrapper) th:last-child,
-  .box :global(.ant-table-wrapper) td:last-child {
+  .box :global(.ant-table-wrapper):has(.compared) :is(th, td):last-child {
     padding-inline-end: var(--ant-padding-xs);
   }
 }
 
-/* An aging has ten, which an ordinary laptop shows whole only when held as close. */
+/* An aging has ten, which keep no more than the room between two columns below 1680px. */
 @media screen and (max-width: 1679.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):not(:first-child, :last-child) {
-    padding-inline: var(--ant-padding-xxs);
+    padding-inline: var(--ant-padding-xs);
+  }
+}
+
+/* With that room between them, a laptop shows the ten whole in the smaller letters of a list. */
+@media screen and (max-width: 1439.98px) {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td) {
+    font-size: var(--ant-font-size-sm);
+    line-height: calc(var(--ant-line-height) * var(--ant-font-size));
+  }
+
+  /* A head longer than what stands under it takes two lines, within the height of one row of heads,
+     and leaves its width to the figures. Folded always, not only where the table is short of room:
+     a table with a column of 100% never asks its other heads to fold. */
+  .box .folding {
+    display: inline-block;
+    width: min-content;
+    white-space: normal;
+    line-height: calc(var(--ant-list-head-height) / 2);
+  }
+}
+
+/* The last age stands as far from the line of the Jumlah as two columns stand apart. */
+@media screen {
+  .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):has(+ .pinnedEnd) {
+    padding-inline-end: var(--ant-padding);
   }
 }
 
@@ -162,10 +196,46 @@
   }
 }
 
+/* Words shown whole up to a bound, such as a Pusat Biaya: their column is as wide as they are. */
+.fitted {
+  width: max-content;
+  max-width: var(--ant-field-name-width);
+}
+
+@media screen and (max-width: 1199.98px) {
+  .fitted {
+    max-width: var(--ant-short-name-width);
+  }
+}
+
+/* A report whose final total stands at the end of the window also over few rows, such as a paged
+   Buku Besar: what the rows leave is a row of nothing under them, so none of them is stretched. */
+@media screen and (min-width: 1024px) {
+  .tall {
+    /* Its height is the window's to give, so its table can be told to be as tall. */
+    container-type: size;
+  }
+
+  .tall :global(.ant-table-wrapper) table {
+    height: 100cqh;
+  }
+
+  .tall :global(.ant-table-wrapper) tbody::after {
+    content: '';
+    display: table-row;
+    height: 100%;
+  }
+}
+
 /* On paper nothing scrolls or stays, and names turn to the next line. */
 @media print {
   .content {
     width: auto;
+  }
+
+  .fitted {
+    width: auto;
+    max-width: none;
   }
 
   .box tbody td {
@@ -235,7 +305,9 @@
 .pager {
   flex: none;
   justify-content: flex-end;
+  min-height: var(--ant-list-foot-height);
   padding: var(--ant-padding-xxs) var(--ant-page-padding);
+  background: var(--ant-color-bg-layout);
   border-top: var(--ant-line-width) var(--ant-line-type) var(--ant-color-border-secondary);
 }
 

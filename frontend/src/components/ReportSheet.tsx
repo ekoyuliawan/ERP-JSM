@@ -16,12 +16,17 @@ export const boundedClass = styles.bounded ?? '';
 
 /** A column that stays at the end of the box, such as the total of an aging. */
 export const pinnedEndClass = styles.pinnedEnd ?? '';
+/** The words of a column head that take two lines where room is short, such as an aging's days overdue. */
+export const foldingHeadClass = styles.folding ?? '';
 
 /** A row that stays under the column heads. */
 export const pinnedRowClass = styles.pinned ?? '';
 
 /** A row that heads a part of a statement or sums it up. */
 export const bandRowClass = styles.band ?? '';
+
+/** Words shown whole up to a bound, whose column is as wide as they are. */
+export const fittedClass = styles.fitted ?? '';
 
 /** The pages of a long report, under its foot. */
 export const pagerClass = styles.pager ?? '';
@@ -32,11 +37,15 @@ export const resultClass = styles.result ?? '';
 /** The figure in a result that the report is read for. */
 export const resultStrongClass = styles.strong ?? '';
 
+const tallBox = [styles.box, styles.tall].join(' ');
+
 interface ReportSheetProps {
   /** Names the box to the keyboard. */
   label: string;
   /** What stands under the box whatever it scrolls to, such as a report's result. */
   foot?: ReactNode;
+  /** The final total stands at the end of the window also over few rows. */
+  footAtEnd?: boolean;
   children: ReactNode;
 }
 
@@ -44,7 +53,7 @@ interface ReportSheetProps {
  * The table of a report on screen: only this scrolls, under its column heads and above its final
  * total, and every table in it keeps a row to one line.
  */
-export function ReportSheet({ label, foot, children }: ReportSheetProps) {
+export function ReportSheet({ label, foot, footAtEnd = false, children }: ReportSheetProps) {
   const box = useScrollBox(label);
   return (
     <ReportSheetContext value>
@@ -52,7 +61,7 @@ export function ReportSheet({ label, foot, children }: ReportSheetProps) {
         ref={box}
         id={workScrollerId}
         data-scroll-restoration-id={workScrollerId}
-        className={styles.box}
+        className={footAtEnd ? tallBox : styles.box}
       >
         <div className={styles.content}>{children}</div>
       </div>
