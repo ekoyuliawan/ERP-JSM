@@ -2,9 +2,14 @@
   min-width: 0;
 }
 
-/* A failure inside a card of no padding keeps off its edges. */
+/* A failure and the outline of what is still loading keep off the edges of a card of no padding.
+   The failure's own margin is written on the element. */
 .section [data-load-failed] {
-  margin: var(--ant-padding-sm) var(--ant-padding);
+  margin: var(--ant-padding) !important;
+}
+
+.section [aria-busy='true'] {
+  padding: var(--ant-padding-sm) var(--ant-padding);
 }
 
 .title {

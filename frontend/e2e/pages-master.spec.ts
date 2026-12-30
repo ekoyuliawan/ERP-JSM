@@ -6,6 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import {
+  answer,
   answerHealth,
   clippedText,
   onScreen,
@@ -16,6 +17,7 @@ import {
   widths,
   wcag,
   scrolledDown,
+  still,
 } from './browser.ts';
 import { visits } from './visits.ts';
 import { huge, me, unbroken } from './fixtures.ts';
@@ -617,6 +619,24 @@ test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
     const head = page.getByRole('columnheader', { name: messages.salesInvoices.customerLabel });
     expect((await head.boundingBox())?.height).toBeLessThan(48);
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('garis besar Beranda yang masih memuat 16px dari tepi kartunya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await still(page);
+    await answer(page, visitOf('/')?.instead ?? {});
+    // Never answered, so the card stays loading.
+    await page.route(
+      ({ pathname }) => pathname === '/api/v1/cash-accounts',
+      () => undefined,
+    );
+    await page.goto('/');
+
+    const card = page.getByRole('region', { name: messages.home.cash }).locator('.ant-card');
+    const bar = card.locator('.ant-skeleton-title');
+    await expect(bar).toBeVisible();
+    const [outer, inner] = [await card.boundingBox(), await bar.boundingBox()];
+    expect((inner?.x ?? 0) - (outer?.x ?? 0)).toBeGreaterThanOrEqual(16);
   });
 
   test('nama modul Role sejajar kepalanya, berjarak 24px', async ({ page }) => {

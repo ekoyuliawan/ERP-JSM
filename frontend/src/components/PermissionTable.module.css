@@ -15,7 +15,8 @@
 /* Each name starts where the head of the list does, 24px under the name before it, and the one
    chosen is marked by its ground (4B). The classes are said twice to outweigh AntD's. */
 .tabs.tabs :global(.ant-tabs-nav .ant-tabs-tab) {
-  margin: 0;
+  /* Off the line that parts the modules from their pages. */
+  margin: 0 var(--ant-margin-xs) 0 0;
   padding: var(--ant-padding-xs) var(--ant-padding-sm);
   border-radius: var(--ant-border-radius);
 }

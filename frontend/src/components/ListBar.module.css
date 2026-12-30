@@ -96,12 +96,13 @@
     column-gap: var(--ant-margin-sm);
   }
 
-  .bar .controls :global(.ant-btn) {
+  /* Its own buttons, not those of a panel open beside one. */
+  .bar .controls > span > :global(.ant-btn) {
     padding-inline: var(--ant-padding-xs);
   }
 
   /* The dates say what their button is of without the calendar beside them. */
-  .bar .controls > :first-child :global(.ant-btn-icon) {
+  .bar .controls .dates > :global(.ant-btn-icon) {
     display: none;
   }
 }

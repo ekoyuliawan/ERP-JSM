@@ -21,7 +21,7 @@ function HealthStatus({ status, testId }: HealthStatusProps) {
     <span data-testid={testId}>
       <StatusLabel
         Icon={healthy ? CheckCircleIcon : WarningCircleIcon}
-        tone={healthy ? 'posted' : 'attention'}
+        tone={healthy ? 'posted' : 'error'}
         solid
       >
         {messages.health.statusLabel[status]}
@@ -56,13 +56,13 @@ export function HealthPage() {
   const health = useHealth();
   return (
     <Page title={messages.health.title} paper={false}>
-      <Card>
-        <FormColumn>
+      <FormColumn>
+        <Card>
           <LoadedData message={messages.health.unreachable} query={health}>
             {(data) => <Status {...data} />}
           </LoadedData>
-        </FormColumn>
-      </Card>
+        </Card>
+      </FormColumn>
     </Page>
   );
 }

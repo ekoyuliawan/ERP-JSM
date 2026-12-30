@@ -8,7 +8,7 @@ interface StatusLabelProps {
    * The colour of the icon, named after the Document Status that has it, or what it asks for; that of the
    * text around them when left out.
    */
-  tone?: 'draft' | 'submitted' | 'posted' | 'attention' | 'voided' | 'info';
+  tone?: 'draft' | 'submitted' | 'posted' | 'attention' | 'voided' | 'error' | 'info';
   /** Drawn solid, as a state reached or work waiting is; in outline when left out. */
   solid?: boolean;
   /** The status itself, for what reads the page rather than looks at it. */
