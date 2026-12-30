@@ -1176,22 +1176,24 @@ test.describe('form Penerimaan Pelanggan, Pembayaran Vendor, dan Nota Kredit', (
       await openForm(page, 1440, path);
 
       // Where the text of the last cell of each part ends, from the end of the table.
-      const gaps = await lines(page).evaluate((table) =>
-        ['thead th:last-child', 'tbody tr[data-line] td:last-child', 'tfoot td:last-child'].map(
-          (last) => {
-            const cell = table.querySelector(last) ?? table;
-            const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
-            const range = document.createRange();
-            while (text.nextNode()) {
-              range.selectNodeContents(text.currentNode);
-            }
-            return Math.round(
-              table.getBoundingClientRect().right - range.getBoundingClientRect().right,
-            );
-          },
-        ),
-      );
-      expect(gaps).toEqual([16, 16, 16]);
+      const gaps = () =>
+        lines(page).evaluate((table) =>
+          ['thead th:last-child', 'tbody tr[data-line] td:last-child', 'tfoot td:last-child'].map(
+            (last) => {
+              const cell = table.querySelector(last) ?? table;
+              const text = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+              const range = document.createRange();
+              while (text.nextNode()) {
+                range.selectNodeContents(text.currentNode);
+              }
+              return Math.round(
+                table.getBoundingClientRect().right - range.getBoundingClientRect().right,
+              );
+            },
+          ),
+        );
+      // The figures come a moment after the rows they stand in.
+      await expect.poll(gaps).toEqual([16, 16, 16]);
     });
   }
 
