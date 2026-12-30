@@ -352,3 +352,15 @@ func TestEachInvoiceHandoverActionNeedsItsPermission(t *testing.T) {
 		t.Errorf("read: status %d, want 200; body %s", res.status, res.body)
 	}
 }
+
+func TestAnInvoiceHandoverOfAVATCollectorListsWhatItTransfers(t *testing.T) {
+	w := newWorld(t, marchClock())
+	invoice := w.collectorsInvoice(t, "100000000")
+
+	handover := mustCreateHandover(t, w.served, w.handoverBody("2026-03-12", invoice.ID))
+
+	if handover.Total != "100000000" || handover.Invoices[0].Total != "100000000" {
+		t.Errorf("total %s invoice %s, want the Tagihan bersih 100000000 without the collected PPN",
+			handover.Total, handover.Invoices[0].Total)
+	}
+}

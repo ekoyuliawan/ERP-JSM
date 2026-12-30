@@ -92,7 +92,7 @@ const getCreditNote = `-- name: GetCreditNote :one
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.ppn_collected_by_customer, n.net_total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.ppn_collected_by_customer, n.net_total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number, coalesce(i.customer_vat_collector, 'NONE')::text AS invoice_vat_collector,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
@@ -134,6 +134,7 @@ type GetCreditNoteRow struct {
 	Version                int32
 	InvoiceTotalPpn        decimal.Decimal
 	TaxInvoiceNumber       *string
+	InvoiceVatCollector    string
 	CreatedAt              time.Time
 	CreatedByUserID        uuid.UUID
 	UpdatedAt              time.Time
@@ -187,6 +188,7 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 		&i.Version,
 		&i.InvoiceTotalPpn,
 		&i.TaxInvoiceNumber,
+		&i.InvoiceVatCollector,
 		&i.CreatedAt,
 		&i.CreatedByUserID,
 		&i.UpdatedAt,

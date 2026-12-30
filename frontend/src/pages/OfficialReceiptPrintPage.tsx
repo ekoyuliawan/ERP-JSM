@@ -12,7 +12,7 @@ import type {
 } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { formatAmount, isPositive, sumAmounts } from '../lib/money';
-import { hasInvoiceReceipt, hasPaymentReceipt } from '../lib/officialReceipt';
+import { hasInvoiceReceipt, hasPaymentReceipt, receiptPpnCollected } from '../lib/officialReceipt';
 import { customerDeposits, customerPayments, salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.officialReceipt;
@@ -30,7 +30,7 @@ export function SalesInvoiceReceiptPage() {
   );
 }
 
-/** The Kuitansi of a posted Uang Muka Pelanggan: its Total. */
+/** The Kuitansi of a posted Uang Muka Pelanggan: its Tagihan bersih. */
 export function CustomerDepositReceiptPage() {
   const { customerDepositId } = depositRoute.useParams();
   return (
@@ -71,6 +71,7 @@ function InvoiceReceipt({ invoice, company }: { invoice: SalesInvoice; company: 
       receivedFrom={invoice.billed_customer?.name ?? invoice.customer.name}
       currency={invoice.currency}
       amount={amount}
+      ppnCollected={receiptPpnCollected(invoice)}
       purpose={[text.invoicePurpose(number, lines[0]?.description ?? '', lines.length > 1)]}
       date={invoice.invoice_date}
       awaitingFunds={isPositive(settlement.outstanding)}
@@ -97,7 +98,8 @@ function DepositReceipt({
       source={{ label: text.depositNumberLabel, number }}
       receivedFrom={deposit.billed_customer?.name ?? deposit.customer.name}
       currency={deposit.currency}
-      amount={deposit.total}
+      amount={deposit.net_total}
+      ppnCollected={deposit.ppn_collected}
       purpose={[text.depositPurpose(number, deposit.description)]}
       date={deposit.invoice_date}
       awaitingFunds={isPositive(settlement.outstanding)}

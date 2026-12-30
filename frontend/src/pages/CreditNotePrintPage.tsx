@@ -15,6 +15,7 @@ import { creditNoteAmountColumns } from '../lib/creditNoteColumns';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { shownAmount } from '../lib/money';
+import { ppnCollectedRows } from '../lib/printedPpnCollected';
 import { spellsRupiah } from '../lib/salesInvoicePrint';
 import { creditNotes } from '../lib/sourceDocuments';
 import { terbilangRupiah } from '../lib/terbilang';
@@ -68,11 +69,15 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
     { label: text.reasonLabel, value: note.reason },
     ...(note.notes === undefined ? [] : [{ label: text.notesLabel, value: note.notes }]),
   ];
+  const collected = ppnCollectedRows(note);
   const totals = [
     { label: text.subtotalLabel, amount: note.subtotal },
     { label: text.dppLabel, amount: note.total_dpp },
     { label: text.ppnLabel, amount: note.total_ppn },
     { label: text.totalLabel, amount: note.total },
+    ...(collected.length === 0
+      ? []
+      : [...collected, { label: text.netTotalLabel, amount: note.net_total }]),
   ];
   return (
     <PrintedPage orientation="portrait" company={company}>
@@ -93,7 +98,7 @@ function PrintedCreditNote({ note, company }: { note: CreditNote; company: Me['c
       />
       {spellsRupiah(note) && (
         <p style={{ marginTop: token.marginMD, fontStyle: 'italic' }}>
-          {text.inWords(terbilangRupiah(note.total))}
+          {text.inWords(terbilangRupiah(note.net_total))}
         </p>
       )}
       {hasSignatureDetails(company) ? (

@@ -15098,7 +15098,7 @@ components:
     CreditNote:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, ppn_collected_by_customer, ppn_collected, net_total, version, trail, provisional]
+      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, vat_collector, ppn_collected_by_customer, ppn_collected, net_total, version, trail, provisional]
       properties:
         provisional:
           description: >-
@@ -15121,6 +15121,11 @@ components:
           $ref: "#/components/schemas/CreditNoteInvoiceRef"
         invoice_tax:
           $ref: "#/components/schemas/CreditNoteInvoiceTax"
+        vat_collector:
+          description: >-
+            Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan
+          allOf:
+            - $ref: "#/components/schemas/VATCollector"
         document_date:
           type: string
           format: date

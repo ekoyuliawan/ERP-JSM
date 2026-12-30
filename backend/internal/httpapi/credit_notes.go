@@ -214,7 +214,7 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
 		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total,
-		PpnCollectedByCustomer: d.PPNCollectedByCustomer, PpnCollected: d.PPNCollected, NetTotal: d.NetTotal, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Pph23Correction: d.PPh23Correction, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+		PpnCollectedByCustomer: d.PPNCollectedByCustomer, VatCollector: gen.VATCollector(d.VATCollector), PpnCollected: d.PPNCollected, NetTotal: d.NetTotal, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Pph23Correction: d.PPh23Correction, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
 		Provisional: d.Provisional,
 	}
 }

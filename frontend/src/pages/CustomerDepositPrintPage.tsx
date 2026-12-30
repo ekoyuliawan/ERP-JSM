@@ -7,6 +7,7 @@ import { PrintedSourceDocument } from '../components/PrintedSourceDocument';
 import type { CustomerDeposit, Me } from '../lib/api/client';
 import { messages } from '../lib/messages';
 import { shownAmount } from '../lib/money';
+import { ppnCollectedRows } from '../lib/printedPpnCollected';
 import { customerDeposits } from '../lib/sourceDocuments';
 
 const text = messages.customerDepositPrint;
@@ -52,6 +53,7 @@ function PrintedDeposit({
   company: Me['company'];
 }) {
   const { token } = theme.useToken();
+  const collected = ppnCollectedRows(deposit);
   return (
     <PrintedBill
       bill={deposit}
@@ -65,8 +67,11 @@ function PrintedDeposit({
         { label: shared.totalDppLabel, amount: deposit.dpp_amount ?? '0' },
         { label: shared.totalPpnLabel, amount: deposit.ppn_amount ?? '0' },
         { label: shared.totalLabel, amount: deposit.total },
+        ...(collected.length === 0
+          ? []
+          : [...collected, { label: shared.netTotalLabel, amount: deposit.net_total }]),
       ]}
-      amountDue={deposit.total}
+      amountDue={deposit.net_total}
     >
       <Table<CustomerDeposit>
         rowKey="id"

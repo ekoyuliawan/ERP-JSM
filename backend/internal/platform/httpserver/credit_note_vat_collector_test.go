@@ -12,6 +12,7 @@ type collectedCreditNote struct {
 	PPNCollectedByCustomer bool   `json:"ppn_collected_by_customer"`
 	PPNCollected           string `json:"ppn_collected"`
 	NetTotal               string `json:"net_total"`
+	VATCollector           string `json:"vat_collector"`
 }
 
 // draftCollectedNote saves a Nota Kredit of invoice on date cancelling amounts, with the buyer's note.
@@ -57,6 +58,10 @@ func TestACreditNoteOverAVATCollectorsInvoiceTakesOffOnlyTheValueOfTheServices(t
 	invoice := w.collectorsInvoice(t, "100000000")
 
 	draft := w.draftCollectedNote(t, invoice, "2026-03-20", "40000000")
+	// The print names the Faktur Pajak code from the collector frozen on the invoice.
+	if draft.VATCollector != "OTHER" {
+		t.Errorf("vat_collector = %q, want OTHER", draft.VATCollector)
+	}
 	if !draft.PPNCollectedByCustomer || draft.Total != "44400000" || draft.PPNCollected != "4400000" || draft.NetTotal != "40000000" {
 		t.Fatalf("draft collected %v total %s PPN %s net %s, want true 44400000 4400000 40000000",
 			draft.PPNCollectedByCustomer, draft.Total, draft.PPNCollected, draft.NetTotal)

@@ -9,6 +9,7 @@ import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
 import { formatQuantity, shownAmount } from '../lib/money';
 import { percentText } from '../lib/paymentTermForm';
+import { ppnCollectedRows } from '../lib/printedPpnCollected';
 import { salesInvoices } from '../lib/sourceDocuments';
 
 const text = messages.salesInvoicePrint;
@@ -80,6 +81,7 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
     term?.discount_percent === undefined || term.discount_deadline === undefined
       ? undefined
       : { percent: term.discount_percent, deadline: term.discount_deadline };
+  const collected = ppnCollectedRows(invoice);
   const totals = [
     { label: text.subtotalLabel, amount: invoice.subtotal },
     { label: text.totalDppLabel, amount: invoice.total_dpp },
@@ -89,7 +91,8 @@ function PrintedInvoice({ invoice, company }: PrintedInvoiceProps) {
       { label: text.depositDeducted(deposit.number), amount: deposit.amount },
       { label: text.depositPpnDeducted(deposit.number), amount: deposit.ppn_amount },
     ]),
-    ...(invoice.deposits.length === 0
+    ...collected,
+    ...(invoice.deposits.length === 0 && collected.length === 0
       ? []
       : [{ label: text.netTotalLabel, amount: invoice.net_total }]),
   ];

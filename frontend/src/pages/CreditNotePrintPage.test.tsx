@@ -87,6 +87,35 @@ describe('Cetak Nota Kredit', () => {
     expect(screen.queryByText(text.notesLabel)).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['GOVERNMENT', '02'],
+    ['OTHER', '03'],
+  ] as const)(
+    'Pemungut PPN %s: baris PPN dipungut (kode %s), lalu yang mengurangi tagihan dan Terbilangnya',
+    async (collector, code) => {
+      await openPrint({
+        ...posted,
+        vat_collector: collector,
+        ppn_collected_by_customer: true,
+        ppn_collected: '550000',
+        net_total: '5000000',
+      });
+
+      const totals = within(screen.getByRole('region', { name: text.totalsTitle }));
+      expect(
+        totals
+          .getAllByRole('row')
+          .map((row) => row.textContent)
+          .slice(3),
+      ).toEqual([
+        `${text.totalLabel}5.550.000,00`,
+        `PPN dipungut dan disetor oleh Pelanggan (kode ${code})550.000,00`,
+        `${text.netTotalLabel}5.000.000,00`,
+      ]);
+      expect(screen.getByText(text.inWords('Lima juta rupiah'))).toBeInTheDocument();
+    },
+  );
+
   it('menandai Nota Kredit yang di-void', async () => {
     await openPrint(creditNote.voided());
 

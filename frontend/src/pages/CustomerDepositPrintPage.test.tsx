@@ -23,6 +23,16 @@ const paid = customerDeposit.posted({
   settlement: { ...unpaid, outstanding: '0', status: 'PAID' },
 });
 
+function collected(collector: 'GOVERNMENT' | 'OTHER', of = posted): CustomerDeposit {
+  return {
+    ...of,
+    vat_collector: collector,
+    ppn_collected_by_customer: true,
+    ppn_collected: '1320000',
+    net_total: '12000000',
+  };
+}
+
 function open(deposit: CustomerDeposit, path: string) {
   server.use(
     signedInAs({
@@ -69,6 +79,32 @@ describe('Cetak Faktur Uang Muka', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('BCA 123 a.n. PT JSM')).toBeInTheDocument();
   });
+
+  it.each([
+    ['GOVERNMENT', '02'],
+    ['OTHER', '03'],
+  ] as const)(
+    'Pemungut PPN %s: baris PPN dipungut (kode %s), Tagihan bersih, dan Terbilangnya',
+    async (collector, code) => {
+      open(collected(collector), `/print/sales/deposits/${posted.id}`);
+      await printButton();
+
+      const totals = within(screen.getByRole('region', { name: text.totalsTitle }));
+      expect(
+        totals
+          .getAllByRole('row')
+          .map((row) => row.textContent)
+          .slice(3),
+      ).toEqual([
+        `${messages.salesInvoicePrint.totalLabel}13.320.000,00`,
+        `PPN dipungut dan disetor oleh Pelanggan (kode ${code})1.320.000,00`,
+        `${messages.salesInvoicePrint.netTotalLabel}12.000.000,00`,
+      ]);
+      expect(
+        screen.getByText(messages.salesInvoicePrint.inWords('Dua belas juta rupiah')),
+      ).toBeInTheDocument();
+    },
+  );
 
   it('draf tidak dapat dicetak', async () => {
     const draft = customerDeposit.draft();
@@ -136,6 +172,22 @@ describe('Cetak Kuitansi dari Uang Muka Pelanggan', () => {
 
     expect(screen.getByText('Rp 13.320.000,00')).toBeInTheDocument();
     expect(screen.queryByText(receipt.awaitingFunds)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['belum diterima', posted],
+    ['sudah diterima', paid],
+  ])('Pemungut PPN, %s: nominal Tagihan bersih dan PPN yang tidak termasuk', async (_, of) => {
+    open(collected('OTHER', of), `/print/sales/deposits/${of.id}/receipt`);
+    await printButton();
+
+    expect(screen.getByText('Rp 12.000.000,00')).toBeInTheDocument();
+    expect(valueOf(receipt.inWordsLabel)).toBe('Dua belas juta rupiah');
+    expect(
+      screen.getByText(
+        'Belum termasuk PPN Rp 1.320.000,00 yang dipungut dan disetor oleh Pelanggan.',
+      ),
+    ).toBeInTheDocument();
   });
 
   it('draf tidak punya Kuitansi', async () => {

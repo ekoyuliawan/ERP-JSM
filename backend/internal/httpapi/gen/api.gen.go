@@ -3067,8 +3067,11 @@ type CreditNote struct {
 	TotalPpn Decimal4 `json:"total_ppn"`
 
 	// Trail Document Trail sebuah Source Document, sama bentuknya di setiap jenis dokumen: siapa dan kapan membuat, terakhir mengubah, mengajukan, memposting, dan me-void, beserta tanggal dan alasan void, Entri Jurnal, dan Jurnal Pembalik, serta pengembalian terakhir ke Draf. Status, kode draf, nomor, dan versi milik dokumen itu sendiri.
-	Trail   DocumentTrail `json:"trail"`
-	Version int           `json:"version"`
+	Trail DocumentTrail `json:"trail"`
+
+	// VatCollector Jenis pemungut PPN yang dibekukan pada faktur asalnya, penentu kode Faktur Pajak di cetakan
+	VatCollector VATCollector `json:"vat_collector"`
+	Version      int          `json:"version"`
 }
 
 // CreditNoteFilterOptions defines model for CreditNoteFilterOptions.
