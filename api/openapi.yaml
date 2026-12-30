@@ -13855,7 +13855,7 @@ components:
           $ref: "#/components/schemas/TaxInvoice"
         total_after_credit_notes:
           description: >
-            Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu
+            Tagihan bersih dikurangi Σ net_total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu
             nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
@@ -15069,7 +15069,7 @@ components:
     CreditNote:
       type: object
       additionalProperties: false
-      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, version, trail, provisional]
+      required: [id, draft_code, status, customer, sales_invoice, invoice_tax, document_date, reason, currency, exchange_rate, lines, subtotal, total_dpp, total_ppn, total, ppn_collected_by_customer, ppn_collected, net_total, version, trail, provisional]
       properties:
         provisional:
           description: >-
@@ -15128,16 +15128,27 @@ components:
           description: Σ Nilai dibatalkan + Σ PPN
           allOf:
             - $ref: "#/components/schemas/Decimal4"
+        ppn_collected_by_customer:
+          description: PPN faktur asalnya dipungut Pelanggan (Pemungut PPN), dan Nota Kredit mengikutinya
+          type: boolean
+        ppn_collected:
+          description: PPN yang dipungut Pelanggan, yaitu seluruh PPN Nota Kredit bila dipungut, selain itu 0
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
+        net_total:
+          description: Nilai ke piutang, yaitu Total dikurangi PPN yang dipungut Pelanggan
+          allOf:
+            - $ref: "#/components/schemas/Decimal4"
         invoice_reduction:
-          description: Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
+          description: Bagian net_total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         credit_amount:
-          description: Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
+          description: Bagian net_total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         pph23_correction:
-          description: Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED
+          description: Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = net_total; baru ada setelah POSTED
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         version:
@@ -15195,7 +15206,7 @@ components:
       description: Faktur Penjualan POSTED yang masih punya baris untuk dibatalkan, lunas atau belum, yang boleh dipilih sebuah Nota Kredit
       type: object
       additionalProperties: false
-      required: [id, number, invoice_date, customer, total, outstanding, pph23_withheld_left, total_deposit_pph23, tax]
+      required: [id, number, invoice_date, customer, total, ppn_collected_by_customer, outstanding, pph23_withheld_left, total_deposit_pph23, tax]
       properties:
         id:
           type: string
@@ -15209,8 +15220,11 @@ components:
           $ref: "#/components/schemas/CustomerRef"
         total:
           $ref: "#/components/schemas/Decimal4"
+        ppn_collected_by_customer:
+          description: PPN faktur ini dipungut Pelanggan, sehingga Nota Kredit atasnya hanya mengurangi piutang sebesar nilai jasanya
+          type: boolean
         outstanding:
-          description: Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
+          description: Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan
           allOf:
             - $ref: "#/components/schemas/Decimal4"
         pph23_withheld_left:

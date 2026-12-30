@@ -103,7 +103,7 @@ type SalesInvoice struct {
 	TaxInvoice     *finance.TaxInvoice
 	// Settlement is what is left of the invoice and who settled the rest; nil until it is POSTED.
 	Settlement *Settlement
-	// TotalAfterCreditNotes is NetTotal less the Total of every POSTED Credit Note over the invoice, never
+	// TotalAfterCreditNotes is NetTotal less the NetTotal of every POSTED Credit Note over the invoice, never
 	// below zero, what a Kuitansi (GLOSSARY: Official Receipt) printed from it states; nil until it is POSTED.
 	TotalAfterCreditNotes *decimal.Decimal
 	Version               int32
@@ -572,14 +572,14 @@ func invoiceSettlement(row store.GetSalesInvoiceRow, reductions []finance.Reduct
 	return &settlement
 }
 
-// totalAfterCreditNotes is total less the Total of each Credit Note of settlement, never below zero, or nil
+// totalAfterCreditNotes is total less the NetTotal of each Credit Note of settlement, never below zero, or nil
 // without one.
 func totalAfterCreditNotes(total decimal.Decimal, settlement *Settlement) *decimal.Decimal {
 	if settlement == nil {
 		return nil
 	}
 	for _, note := range settlement.CreditNotes {
-		total = total.Sub(note.Total)
+		total = total.Sub(note.NetTotal)
 	}
 	return new(decimal.Max(total, decimal.Zero))
 }

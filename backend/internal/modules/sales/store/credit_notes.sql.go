@@ -27,7 +27,7 @@ type AllocateCreditNoteParams struct {
 }
 
 // The posting effect: what the Credit Note took off its invoice, what exceeded it (the Kredit Pelanggan) and the
-// PPh 23 it corrected, which together are its Total.
+// PPh 23 it corrected, which together are its net_total.
 func (q *Queries) AllocateCreditNote(ctx context.Context, arg AllocateCreditNoteParams) error {
 	_, err := q.db.Exec(ctx, allocateCreditNote,
 		arg.InvoiceReduction,
@@ -92,7 +92,7 @@ const getCreditNote = `-- name: GetCreditNote :one
 SELECT n.id, n.draft_code, n.number, n.status, n.sales_invoice_id, i.number AS invoice_number, i.invoice_date,
        i.customer_name AS billed_name, n.customer_id, c.code AS customer_code, c.name AS customer_name,
        n.document_date, n.reason, n.buyer_note_number, n.buyer_note_date, n.notes, n.currency_code, n.exchange_rate,
-       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
+       n.subtotal, n.total_dpp, n.total_ppn, n.total, n.ppn_collected_by_customer, n.net_total, n.invoice_reduction, n.credit_amount, n.pph23_correction, n.version, i.total_ppn AS invoice_total_ppn, i.tax_invoice_number,
        n.created_at, n.created_by_user_id, n.updated_at, n.updated_by_user_id,
        n.submitted_at, n.submitted_by_user_id, n.posted_at, n.posted_by_user_id, n.journal_entry_id,
        n.voided_at, n.voided_by_user_id, n.void_date, n.void_reason, n.reversal_journal_entry_id,
@@ -126,6 +126,8 @@ type GetCreditNoteRow struct {
 	TotalDpp               decimal.Decimal
 	TotalPpn               decimal.Decimal
 	Total                  decimal.Decimal
+	PpnCollectedByCustomer bool
+	NetTotal               decimal.Decimal
 	InvoiceReduction       decimal.NullDecimal
 	CreditAmount           decimal.NullDecimal
 	Pph23Correction        decimal.NullDecimal
@@ -177,6 +179,8 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 		&i.TotalDpp,
 		&i.TotalPpn,
 		&i.Total,
+		&i.PpnCollectedByCustomer,
+		&i.NetTotal,
 		&i.InvoiceReduction,
 		&i.CreditAmount,
 		&i.Pph23Correction,
@@ -205,33 +209,34 @@ func (q *Queries) GetCreditNote(ctx context.Context, id uuid.UUID) (GetCreditNot
 }
 
 const insertCreditNote = `-- name: InsertCreditNote :one
-INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, document_date, reason, buyer_note_number,
+INSERT INTO sls_credit_notes (draft_code, sales_invoice_id, customer_id, ppn_collected_by_customer, document_date, reason, buyer_note_number,
                               buyer_note_date, notes, currency_code, exchange_rate, subtotal, total_dpp, total_ppn,
                               total, created_at, created_by_user_id, updated_at, updated_by_user_id)
-VALUES ($1, $2, $3, $4, $5, $6,
-        $7, $8, $9, $10::numeric,
-        $11::numeric, $12::numeric, $13::numeric,
-        $14::numeric, $15, $16, $15, $16)
+VALUES ($1, $2, $3, $4, $5, $6, $7,
+        $8, $9, $10, $11::numeric,
+        $12::numeric, $13::numeric, $14::numeric,
+        $15::numeric, $16, $17, $16, $17)
 RETURNING id
 `
 
 type InsertCreditNoteParams struct {
-	DraftCode       string
-	SalesInvoiceID  uuid.UUID
-	CustomerID      uuid.UUID
-	DocumentDate    time.Time
-	Reason          string
-	BuyerNoteNumber *string
-	BuyerNoteDate   *time.Time
-	Notes           *string
-	CurrencyCode    string
-	ExchangeRate    decimal.Decimal
-	Subtotal        decimal.Decimal
-	TotalDpp        decimal.Decimal
-	TotalPpn        decimal.Decimal
-	Total           decimal.Decimal
-	Now             time.Time
-	By              uuid.UUID
+	DraftCode              string
+	SalesInvoiceID         uuid.UUID
+	CustomerID             uuid.UUID
+	PpnCollectedByCustomer bool
+	DocumentDate           time.Time
+	Reason                 string
+	BuyerNoteNumber        *string
+	BuyerNoteDate          *time.Time
+	Notes                  *string
+	CurrencyCode           string
+	ExchangeRate           decimal.Decimal
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	Total                  decimal.Decimal
+	Now                    time.Time
+	By                     uuid.UUID
 }
 
 func (q *Queries) InsertCreditNote(ctx context.Context, arg InsertCreditNoteParams) (uuid.UUID, error) {
@@ -239,6 +244,7 @@ func (q *Queries) InsertCreditNote(ctx context.Context, arg InsertCreditNotePara
 		arg.DraftCode,
 		arg.SalesInvoiceID,
 		arg.CustomerID,
+		arg.PpnCollectedByCustomer,
 		arg.DocumentDate,
 		arg.Reason,
 		arg.BuyerNoteNumber,
@@ -286,8 +292,8 @@ func (q *Queries) InsertCreditNoteLine(ctx context.Context, arg InsertCreditNote
 }
 
 const listCancellableInvoices = `-- name: ListCancellableInvoices :many
-SELECT id, number, invoice_date, customer_id, customer_code, customer_name, total, total_ppn, total_deposit_pph23, tax_invoice_number, outstanding, pph23_withheld_left FROM (
-    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.total_deposit_pph23, i.tax_invoice_number,
+SELECT id, number, invoice_date, customer_id, customer_code, customer_name, total, total_ppn, ppn_collected_by_customer, total_deposit_pph23, tax_invoice_number, outstanding, pph23_withheld_left FROM (
+    SELECT i.id, i.number::text AS number, i.invoice_date, i.customer_id, c.code AS customer_code, c.name AS customer_name, i.total, i.total_ppn, i.ppn_collected_by_customer, i.total_deposit_pph23, i.tax_invoice_number,
            (i.net_total - COALESCE((SELECT sum(r.amount) FROM sls_invoice_reductions r
                                 WHERE r.invoice_id = i.id AND r.void_date IS NULL), 0))::numeric AS outstanding,
            (COALESCE((SELECT sum(a.pph23_withheld)
@@ -310,18 +316,19 @@ ORDER BY invoice_date DESC, number DESC, id
 `
 
 type ListCancellableInvoicesRow struct {
-	ID                uuid.UUID
-	Number            string
-	InvoiceDate       time.Time
-	CustomerID        uuid.UUID
-	CustomerCode      string
-	CustomerName      string
-	Total             decimal.Decimal
-	TotalPpn          decimal.Decimal
-	TotalDepositPph23 decimal.Decimal
-	TaxInvoiceNumber  *string
-	Outstanding       decimal.Decimal
-	Pph23WithheldLeft decimal.Decimal
+	ID                     uuid.UUID
+	Number                 string
+	InvoiceDate            time.Time
+	CustomerID             uuid.UUID
+	CustomerCode           string
+	CustomerName           string
+	Total                  decimal.Decimal
+	TotalPpn               decimal.Decimal
+	PpnCollectedByCustomer bool
+	TotalDepositPph23      decimal.Decimal
+	TaxInvoiceNumber       *string
+	Outstanding            decimal.Decimal
+	Pph23WithheldLeft      decimal.Decimal
 }
 
 // The POSTED Sales Invoices with value left to cancel, paid or not, newest first: the ones a Credit Note may
@@ -344,6 +351,7 @@ func (q *Queries) ListCancellableInvoices(ctx context.Context) ([]ListCancellabl
 			&i.CustomerName,
 			&i.Total,
 			&i.TotalPpn,
+			&i.PpnCollectedByCustomer,
 			&i.TotalDepositPph23,
 			&i.TaxInvoiceNumber,
 			&i.Outstanding,
@@ -995,43 +1003,46 @@ const updateCreditNote = `-- name: UpdateCreditNote :execrows
 UPDATE sls_credit_notes SET
     sales_invoice_id   = $1,
     customer_id        = $2,
-    document_date      = $3,
-    reason             = $4,
-    buyer_note_number  = $5,
-    buyer_note_date    = $6,
-    notes              = $7,
-    subtotal           = $8::numeric,
-    total_dpp          = $9::numeric,
-    total_ppn          = $10::numeric,
-    total              = $11::numeric,
-    updated_at         = $12,
-    updated_by_user_id = $13,
+    ppn_collected_by_customer = $3,
+    document_date      = $4,
+    reason             = $5,
+    buyer_note_number  = $6,
+    buyer_note_date    = $7,
+    notes              = $8,
+    subtotal           = $9::numeric,
+    total_dpp          = $10::numeric,
+    total_ppn          = $11::numeric,
+    total              = $12::numeric,
+    updated_at         = $13,
+    updated_by_user_id = $14,
     version            = version + 1
-WHERE id = $14 AND version = $15 AND status = 'DRAFT'
+WHERE id = $15 AND version = $16 AND status = 'DRAFT'
 `
 
 type UpdateCreditNoteParams struct {
-	SalesInvoiceID  uuid.UUID
-	CustomerID      uuid.UUID
-	DocumentDate    time.Time
-	Reason          string
-	BuyerNoteNumber *string
-	BuyerNoteDate   *time.Time
-	Notes           *string
-	Subtotal        decimal.Decimal
-	TotalDpp        decimal.Decimal
-	TotalPpn        decimal.Decimal
-	Total           decimal.Decimal
-	Now             time.Time
-	By              uuid.UUID
-	ID              uuid.UUID
-	Version         int32
+	SalesInvoiceID         uuid.UUID
+	CustomerID             uuid.UUID
+	PpnCollectedByCustomer bool
+	DocumentDate           time.Time
+	Reason                 string
+	BuyerNoteNumber        *string
+	BuyerNoteDate          *time.Time
+	Notes                  *string
+	Subtotal               decimal.Decimal
+	TotalDpp               decimal.Decimal
+	TotalPpn               decimal.Decimal
+	Total                  decimal.Decimal
+	Now                    time.Time
+	By                     uuid.UUID
+	ID                     uuid.UUID
+	Version                int32
 }
 
 func (q *Queries) UpdateCreditNote(ctx context.Context, arg UpdateCreditNoteParams) (int64, error) {
 	result, err := q.db.Exec(ctx, updateCreditNote,
 		arg.SalesInvoiceID,
 		arg.CustomerID,
+		arg.PpnCollectedByCustomer,
 		arg.DocumentDate,
 		arg.Reason,
 		arg.BuyerNoteNumber,

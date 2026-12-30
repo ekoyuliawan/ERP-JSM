@@ -236,17 +236,3 @@ func TestSubmitRefusesTheFlagForACustomerThatDoesNotCollectPPN(t *testing.T) {
 		t.Errorf("submit answered %s, want a violation on ppn_collected_by_customer", res.body)
 	}
 }
-
-func TestACreditNoteOverAVATCollectorsInvoiceIsRefused(t *testing.T) {
-	w := newWorld(t)
-	markCollector(t, w, "OTHER")
-	invoice := w.postedCollected(t, w.collectedBody("2026-03-10", "100000000", true))
-	body := withBuyerNote(creditNoteBody(invoice.submittedInvoice, "2026-03-20", "Batal", cancelLine(1, "1000000")), "NP-1")
-	note := decodeInto[creditNote](t, creditNotes.mustCreate(t, w.srv.URL, w.admin, body))
-
-	res := creditNotes.transition(t, w.srv.URL, w.admin, "submit", note.ID, note.Version)
-
-	if got := violation(t, res, "sales_invoice_id"); !strings.Contains(got, "dipungut Pelanggan") {
-		t.Errorf("violation = %q, want the refusal of a collected invoice; body %s", got, res.body)
-	}
-}

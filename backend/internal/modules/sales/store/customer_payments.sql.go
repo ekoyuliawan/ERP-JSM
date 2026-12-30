@@ -871,7 +871,7 @@ func (q *Queries) ListReceivableCustomerRefs(ctx context.Context) ([]ListReceiva
 }
 
 const listSalesInvoiceCreditNotes = `-- name: ListSalesInvoiceCreditNotes :many
-SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
+SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, n.net_total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = $1
 ORDER BY n.posted_at, n.id
@@ -882,6 +882,7 @@ type ListSalesInvoiceCreditNotesRow struct {
 	Number       string
 	DocumentDate time.Time
 	Total        decimal.Decimal
+	NetTotal     decimal.Decimal
 	Reduction    decimal.Decimal
 }
 
@@ -900,6 +901,7 @@ func (q *Queries) ListSalesInvoiceCreditNotes(ctx context.Context, salesInvoiceI
 			&i.Number,
 			&i.DocumentDate,
 			&i.Total,
+			&i.NetTotal,
 			&i.Reduction,
 		); err != nil {
 			return nil, err

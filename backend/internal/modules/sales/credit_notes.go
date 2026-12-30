@@ -67,12 +67,18 @@ type CreditNote struct {
 	TotalDPP decimal.Decimal
 	TotalPPN decimal.Decimal
 	Total    decimal.Decimal
+	// PPNCollectedByCustomer says its invoice's PPN is paid to the state by the Customer (VAT Collector), which
+	// the Credit Note follows. PPNCollected is then its whole PPN, and NetTotal what reaches the receivable:
+	// the Total less it.
+	PPNCollectedByCustomer bool
+	PPNCollected           decimal.Decimal
+	NetTotal               decimal.Decimal
 	// InvoiceReduction is what the POSTED Credit Note took off what its invoice still owed, and CreditAmount
 	// what exceeded that and became Kredit Pelanggan (ADR 0016); nil until the Credit Note is posted.
 	InvoiceReduction *decimal.Decimal
 	CreditAmount     *decimal.Decimal
 	// PPh23Correction (Koreksi PPh 23) is the PPh 23 the POSTED Credit Note corrected: what the Customer withheld on the
-	// invoice above the Estimated PPh 23 of the services that stay. InvoiceReduction + CreditAmount + PPh23Correction is the Total; nil until posted.
+	// invoice above the Estimated PPh 23 of the services that stay. InvoiceReduction + CreditAmount + PPh23Correction is the NetTotal; nil until posted.
 	PPh23Correction *decimal.Decimal
 	// InvoiceTax is what the invoice's tax asks of the buyer's cancellation note.
 	InvoiceTax CreditNoteInvoiceTax
@@ -162,7 +168,10 @@ type CancellableInvoice struct {
 	InvoiceDate time.Time
 	Customer    CustomerRef
 	Total       decimal.Decimal
-	// Outstanding is what the invoice still owes: what a Credit Note over it takes off the open invoices; the rest of its Total becomes Kredit Pelanggan.
+	// PPNCollectedByCustomer says the Customer pays the invoice's PPN to the state, so a Credit Note over it takes
+	// only the value of the services off the receivable.
+	PPNCollectedByCustomer bool
+	// Outstanding is what the invoice still owes: what a Credit Note over it takes off the open invoices; the rest of its net_total becomes Kredit Pelanggan.
 	Outstanding decimal.Decimal
 	// PPh23WithheldLeft is the PPh 23 Customers withheld on the invoice that no POSTED Credit Note has corrected yet: what a new one corrects above the Estimated PPh 23 of the services that stay, which the form needs to show the correction the server will make.
 	PPh23WithheldLeft decimal.Decimal
@@ -212,7 +221,8 @@ func (s *service) CreateCreditNote(ctx context.Context, by uuid.UUID, draft Cred
 		}
 		id, err = q.InsertCreditNote(ctx, store.InsertCreditNoteParams{
 			DraftCode: finance.DraftCode(n), SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
-			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
+			PpnCollectedByCustomer: priced.ppnCollected,
+			DocumentDate:           draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
 			BuyerNoteDate: draft.BuyerNoteDate, Notes: core.OptionalText(draft.Notes), CurrencyCode: currency.Code,
 			ExchangeRate: currency.ExchangeRate, Subtotal: priced.totals.Subtotal, TotalDpp: priced.totals.TotalDPP,
 			TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: s.now(), By: by,
@@ -243,7 +253,8 @@ func (s *service) UpdateCreditNote(ctx context.Context, by uuid.UUID, id uuid.UU
 		}
 		rows, err := q.UpdateCreditNote(ctx, store.UpdateCreditNoteParams{
 			ID: id, Version: w.Version, SalesInvoiceID: draft.SalesInvoiceID, CustomerID: priced.customerID,
-			DocumentDate: draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
+			PpnCollectedByCustomer: priced.ppnCollected,
+			DocumentDate:           draft.DocumentDate, Reason: draft.Reason, BuyerNoteNumber: core.OptionalText(draft.BuyerNoteNumber),
 			BuyerNoteDate: draft.BuyerNoteDate, Notes: core.OptionalText(draft.Notes), Subtotal: priced.totals.Subtotal,
 			TotalDpp: priced.totals.TotalDPP, TotalPpn: priced.totals.TotalPPN, Total: priced.totals.Total, Now: w.At, By: w.By,
 		})
@@ -269,11 +280,13 @@ func insertCreditNoteLines(ctx context.Context, q *store.Queries, id uuid.UUID, 
 	return nil
 }
 
-// pricedCreditNote is a draft as it is stored: its lines, the totals its header carries, and the invoice's Customer.
+// pricedCreditNote is a draft as it is stored: its lines, the totals its header carries, and what the invoice
+// says of its Customer and of who pays its PPN.
 type pricedCreditNote struct {
-	customerID uuid.UUID
-	lines      []store.InsertCreditNoteLineParams
-	totals     finance.DocumentTotals
+	customerID   uuid.UUID
+	ppnCollected bool
+	lines        []store.InsertCreditNoteLineParams
+	totals       finance.DocumentTotals
 }
 
 // priceCreditNote trims draft, rejects what no draft may hold with every problem at once, and works out
@@ -302,6 +315,7 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 
 	var invoiceLines map[int32]store.ListInvoiceLinesToCancelRow
 	var customerID uuid.UUID
+	var ppnCollected bool
 	invoice, err := q.GetSalesInvoice(ctx, store.GetSalesInvoiceParams{ID: draft.SalesInvoiceID, Kind: salesInvoiceDocument.kind()})
 	switch {
 	case draft.SalesInvoiceID == uuid.Nil:
@@ -313,7 +327,7 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 	case invoice.Status != string(finance.DocumentPosted):
 		fields = append(fields, core.FieldError{Field: "sales_invoice_id", Message: "harus Faktur Penjualan yang diposting"})
 	default:
-		customerID = invoice.CustomerID
+		customerID, ppnCollected = invoice.CustomerID, invoice.PpnCollectedByCustomer
 		if !draft.DocumentDate.IsZero() && draft.DocumentDate.Before(invoice.InvoiceDate) {
 			fields = append(fields, core.FieldError{Field: "document_date", Message: "tidak boleh lebih awal dari tanggal faktur"})
 		}
@@ -340,7 +354,7 @@ func (s *service) priceCreditNote(ctx context.Context, q *store.Queries, draft *
 			priced.Lines[i] = creditedTax(priced.Lines[i], invoiceLines[l.InvoiceLineNo])
 		}
 	}
-	out := pricedCreditNote{customerID: customerID, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: finance.TotalsOf(priced.Lines)}
+	out := pricedCreditNote{customerID: customerID, ppnCollected: ppnCollected, lines: make([]store.InsertCreditNoteLineParams, 0, len(draft.Lines)), totals: finance.TotalsOf(priced.Lines)}
 	for i, l := range draft.Lines {
 		params := store.InsertCreditNoteLineParams{
 			LineNo:             int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
@@ -447,27 +461,30 @@ func (s *service) CreditNote(ctx context.Context, id uuid.UUID) (CreditNote, err
 	}
 	return CreditNote{
 		ID: row.ID, DraftCode: row.DraftCode, Number: row.Number, Status: finance.DocumentStatus(row.Status),
-		Customer:         CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
-		SalesInvoice:     CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
-		DocumentDate:     row.DocumentDate,
-		Reason:           row.Reason,
-		BuyerNoteNumber:  db.TextOf(row.BuyerNoteNumber),
-		BuyerNoteDate:    row.BuyerNoteDate,
-		Notes:            db.TextOf(row.Notes),
-		Currency:         currency,
-		ExchangeRate:     row.ExchangeRate,
-		Lines:            lines,
-		Provisional:      isProvisionalCreditNote(finance.DocumentStatus(row.Status), row.Reason, lines),
-		Subtotal:         row.Subtotal,
-		TotalDPP:         row.TotalDpp,
-		TotalPPN:         row.TotalPpn,
-		Total:            row.Total,
-		InvoiceReduction: nullableDecimal(row.InvoiceReduction),
-		CreditAmount:     nullableDecimal(row.CreditAmount),
-		PPh23Correction:  nullableDecimal(row.Pph23Correction),
-		InvoiceTax:       CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
-		Version:          row.Version,
-		Trail:            trail,
+		Customer:               CustomerRef{ID: row.CustomerID, Code: row.CustomerCode, Name: row.CustomerName},
+		SalesInvoice:           CreditNoteInvoice{ID: row.SalesInvoiceID, Number: db.TextOf(row.InvoiceNumber), InvoiceDate: row.InvoiceDate},
+		DocumentDate:           row.DocumentDate,
+		Reason:                 row.Reason,
+		BuyerNoteNumber:        db.TextOf(row.BuyerNoteNumber),
+		BuyerNoteDate:          row.BuyerNoteDate,
+		Notes:                  db.TextOf(row.Notes),
+		Currency:               currency,
+		ExchangeRate:           row.ExchangeRate,
+		Lines:                  lines,
+		Provisional:            isProvisionalCreditNote(finance.DocumentStatus(row.Status), row.Reason, lines),
+		Subtotal:               row.Subtotal,
+		TotalDPP:               row.TotalDpp,
+		TotalPPN:               row.TotalPpn,
+		Total:                  row.Total,
+		PPNCollectedByCustomer: row.PpnCollectedByCustomer,
+		PPNCollected:           row.Total.Sub(row.NetTotal),
+		NetTotal:               row.NetTotal,
+		InvoiceReduction:       nullableDecimal(row.InvoiceReduction),
+		CreditAmount:           nullableDecimal(row.CreditAmount),
+		PPh23Correction:        nullableDecimal(row.Pph23Correction),
+		InvoiceTax:             CreditNoteInvoiceTax{TotalPPN: row.InvoiceTotalPpn, TaxInvoiceNumber: row.TaxInvoiceNumber},
+		Version:                row.Version,
+		Trail:                  trail,
 	}, nil
 }
 
@@ -591,7 +608,7 @@ func (s *service) CreditNoteFormOptions(ctx context.Context) (CreditNoteFormOpti
 	for _, r := range rows {
 		options.Invoices = append(options.Invoices, CancellableInvoice{
 			ID: r.ID, Number: r.Number, InvoiceDate: r.InvoiceDate, Customer: CustomerRef{ID: r.CustomerID, Code: r.CustomerCode, Name: r.CustomerName},
-			Total: r.Total, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, DepositPPh23: r.TotalDepositPph23, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
+			Total: r.Total, PPNCollectedByCustomer: r.PpnCollectedByCustomer, Outstanding: r.Outstanding, PPh23WithheldLeft: r.Pph23WithheldLeft, DepositPPh23: r.TotalDepositPph23, Tax: CreditNoteInvoiceTax{TotalPPN: r.TotalPpn, TaxInvoiceNumber: r.TaxInvoiceNumber},
 		})
 	}
 	return options, nil
