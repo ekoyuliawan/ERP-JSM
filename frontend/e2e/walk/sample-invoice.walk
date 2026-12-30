@@ -1,0 +1,24 @@
+// Proof that the helpers work, on the data of `walk:seed`: a Faktur Penjualan made and submitted by
+// the pengaju, then posted by the pemeriksa.
+//   curl -s --noproxy 127.0.0.1 --data-binary @e2e/walk/sample-invoice.walk http://127.0.0.1:9333/
+const invoices = m.salesInvoices;
+const cycle = m.sourceDocument('Faktur Penjualan');
+const status = (name) => p.locator('[data-status]', { hasText: m.documentStatus[name] }).first();
+const line = (label) => m.documentForm.inLine(label, 1);
+let p = await h.as('pengaju');
+await h.visit(m.nav.sales, m.nav.salesInvoices);
+await p.getByRole('link', { name: invoices.create }).click();
+await h.pick(invoices.customerLabel, 'PT Pelanggan Contoh');
+await h.pick(line(invoices.itemLabel), 'JSA-01');
+await h.fill(line(invoices.quantityLabel), '2');
+await h.fill(line(invoices.unitPriceLabel), '4500000');
+await p.getByRole('button', { name: m.documentForm.save }).click();
+await p.getByRole('button', { name: cycle.submit, exact: true }).click();
+await expect(status('SUBMITTED')).toBeVisible();
+const url = new URL(p.url()).pathname;
+p = await h.as('pemeriksa');
+await p.goto(url);
+await p.getByRole('button', { name: cycle.post, exact: true }).click();
+await p.getByRole('button', { name: cycle.confirmPost }).click();
+await expect(status('POSTED')).toBeVisible();
+return h.text();
