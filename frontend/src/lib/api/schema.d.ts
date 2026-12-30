@@ -2928,7 +2928,7 @@ export interface paths {
     put?: never;
     /**
      * Mengajukan Nota Kredit DRAFT untuk diperiksa
-     * @description Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED lain (`CREDIT_NOTE_LINE_EXCEEDED`), Total tidak melebihi sisa faktur (kelebihannya kelak menjadi Kredit Pelanggan), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT. Kelengkapan pajak atas faktur ber-PPN (Faktur Pajak faktur tercatat, nota pembatalan pembeli terisi, tanggal sama) tidak diperiksa di sini, karena nota pembeli bisa datang belakangan: form hanya memperingatkannya, dan Posting yang menolak.
+     * @description Dalam satu transaksi memeriksa fakturnya masih POSTED, tanggal tidak lebih awal dari tanggal faktur, setiap baris tidak melebihi sisa baris faktur yang belum dibatalkan Nota Kredit POSTED lain (`CREDIT_NOTE_LINE_EXCEEDED`), minimal satu baris, pemetaan `AR_TRADE` dan `PPN_OUT`, lalu seluruh aturan Posting Engine atas jurnalnya tanpa menulis ke buku besar. Semua pelanggaran dijawab sekaligus dalam satu 422; dokumen tetap DRAFT. Kelengkapan pajak atas faktur ber-PPN (Faktur Pajak faktur tercatat, nota pembatalan pembeli terisi, tanggal sama) tidak diperiksa di sini, karena nota pembeli bisa datang belakangan: form hanya memperingatkannya, dan Posting yang menolak.
      */
     post: operations['submitCreditNote'];
     delete?: never;
@@ -2948,7 +2948,7 @@ export interface paths {
     put?: never;
     /**
      * Memposting Nota Kredit SUBMITTED ke buku besar
-     * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Nilainya mengurangi sisa faktur. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai. Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan kode `CREDIT_NOTE_TAX_INCOMPLETE`. Faktur tanpa PPN tidak mensyaratkannya.
+     * @description Dalam satu transaksi: faktur dan barisnya dikunci, lalu semua pemeriksaan Ajukan diulang, sehingga dua Nota Kredit atas baris yang sama yang bersama melebihi nilai baris tidak keduanya lolos; dokumen mendapat nomor resmi tanpa celah (`NK/{YYYY}/{MM}/{SEQ:4}`, dihitung ulang tiap bulan); lalu Posting Engine menulis Entri Jurnalnya: Debit Akun Pendapatan per baris, Debit PPN Keluaran, dan Kredit Piutang Usaha sebesar Total. Atas faktur yang PPN-nya dipungut Pelanggan, Kredit Piutang Usaha sebesar `net_total` dan PPN yang dipungut dikredit ke Akun PPN Keluaran. `net_total` dikurangi Koreksi PPh 23 mengurangi sisa faktur; kelebihannya menjadi Kredit Pelanggan. Bila ada yang dilanggar, 422 dengan semua pelanggarannya; dokumen tetap SUBMITTED dan tidak ada nomor yang terpakai. Untuk faktur dengan PPN > 0, Posting juga mensyaratkan Faktur Pajak faktur tercatat (field `sales_invoice_id`), nomor dan tanggal nota pembatalan pembeli terisi (`buyer_note_number`), dan tanggal Nota Kredit sama dengan tanggal nota itu (`document_date`); kekurangannya dijawab dengan kode `CREDIT_NOTE_TAX_INCOMPLETE`. Faktur tanpa PPN tidak mensyaratkannya.
      */
     post: operations['postCreditNote'];
     delete?: never;
@@ -6596,7 +6596,7 @@ export interface components {
       billed_customer?: components['schemas']['BilledCustomer'];
       payment_term?: components['schemas']['InvoicePaymentTerm'];
       tax_invoice?: components['schemas']['TaxInvoice'];
-      /** @description Tagihan bersih dikurangi Σ Total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
+      /** @description Tagihan bersih dikurangi Σ net_total Nota Kredit POSTED atas faktur, paling sedikit 0, yaitu nominal Kuitansi yang dicetak darinya; baru ada setelah POSTED */
       total_after_credit_notes?: components['schemas']['Decimal4'];
       /** @description Sisa, status pelunasan, dan daftar Penerimaan Pelanggan yang melunasinya; baru ada setelah POSTED */
       settlement?: components['schemas']['Settlement'];
@@ -6929,7 +6929,7 @@ export interface components {
       document_date: string;
       /** @description Nilai Nota Kredit itu, PPN termasuk */
       total: components['schemas']['Decimal4'];
-      /** @description Bagian Total yang mengurangi sisa faktur saat Nota Kredit diposting; selebihnya Kredit Pelanggan */
+      /** @description Bagian nilai ke piutang (`net_total`) yang mengurangi sisa faktur saat Nota Kredit diposting */
       reduction: components['schemas']['Decimal4'];
     };
     /** @description Sisa faktur POSTED, daftar Penerimaan Pelanggan POSTED yang melunasinya, dan Nota Kredit POSTED yang membatalkannya */
@@ -7292,11 +7292,17 @@ export interface components {
       total_ppn: components['schemas']['Decimal4'];
       /** @description Σ Nilai dibatalkan + Σ PPN */
       total: components['schemas']['Decimal4'];
-      /** @description Bagian Total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED */
+      /** @description PPN faktur asalnya dipungut Pelanggan (Pemungut PPN), dan Nota Kredit mengikutinya */
+      ppn_collected_by_customer: boolean;
+      /** @description PPN yang dipungut Pelanggan, yaitu seluruh PPN Nota Kredit bila dipungut, selain itu 0 */
+      ppn_collected: components['schemas']['Decimal4'];
+      /** @description Nilai ke piutang, yaitu Total dikurangi PPN yang dipungut Pelanggan */
+      net_total: components['schemas']['Decimal4'];
+      /** @description Bagian net_total yang mengurangi sisa faktur (Pengurang sisa faktur); baru ada setelah POSTED */
       invoice_reduction?: components['schemas']['Decimal4'];
-      /** @description Bagian Total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED */
+      /** @description Bagian net_total yang melebihi sisa faktur dan menjadi Kredit Pelanggan; baru ada setelah POSTED */
       credit_amount?: components['schemas']['Decimal4'];
-      /** @description Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = Total; baru ada setelah POSTED */
+      /** @description Koreksi PPh 23, yaitu kelebihan PPh 23 yang dipotong Pelanggan atas faktur dan belum dikoreksi di atas Perkiraan PPh 23 jasa yang tersisa sesudah Nota Kredit ini (tidak kurang dari 0); dijurnal Debit Piutang Usaha / Kredit PPh 23 Dibayar Dimuka, sehingga Pengurang sisa faktur + Kredit Pelanggan + Koreksi PPh 23 = net_total; baru ada setelah POSTED */
       pph23_correction?: components['schemas']['Decimal4'];
       version: number;
       trail: components['schemas']['DocumentTrail'];
@@ -7334,7 +7340,9 @@ export interface components {
       invoice_date: string;
       customer: components['schemas']['CustomerRef'];
       total: components['schemas']['Decimal4'];
-      /** @description Sisa faktur; Total sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
+      /** @description PPN faktur ini dipungut Pelanggan, sehingga Nota Kredit atasnya hanya mengurangi piutang sebesar nilai jasanya */
+      ppn_collected_by_customer: boolean;
+      /** @description Sisa faktur; nilai ke piutang (net_total) sebuah Nota Kredit lebih dulu mengurangi ini, kelebihannya menjadi Kredit Pelanggan */
       outstanding: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong Pelanggan atas faktur ini dan belum dikoreksi Nota Kredit POSTED; yang dikurangi Perkiraan PPh 23 jasa yang tersisa menjadi Koreksi PPh 23 sebuah Nota Kredit baru, agar form menghitungnya seperti server */
       pph23_withheld_left: components['schemas']['Decimal4'];

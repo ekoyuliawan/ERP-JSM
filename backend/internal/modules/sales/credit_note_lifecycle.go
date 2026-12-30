@@ -112,8 +112,8 @@ type creditNoteChecker struct {
 // change while the document waits. Only post goes further: it needs the tax notes of an invoice with PPN
 // (taxNoteGaps), since the buyer's note may come after submit, and it splits the Total into what reduces the
 // invoice and what becomes Kredit Pelanggan, from what the invoice owes under the lock (AfterPost stores it). Both
-// are of what reaches the receivable, the Total less the PPh 23 the Credit Note corrects (pph23Correction), which
-// AfterPost also takes off the invoice's Withholding Certificates.
+// are of what reaches the receivable, the Total less the PPN the Customer collects (ADR 0025) and the PPh 23 the
+// Credit Note corrects (pph23Correction), which AfterPost also takes off the invoice's Withholding Certificates.
 func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, stage finance.CheckStage) (finance.DocumentCheck, error) {
 	q := c.q.WithTx(tx)
 	header, err := q.GetCreditNote(ctx, id)
@@ -153,15 +153,11 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 
 	var violations []finance.PostingViolation
 	incomplete := false
-	net := header.Total.Sub(correction)
+	net := header.Total.Sub(creditNoteCollectedPPN(header)).Sub(correction)
 	reduction := decimal.Zero
 	switch {
 	case len(invoices) == 0 || invoices[0].Status != string(finance.DocumentPosted):
 		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("faktur %s belum diposting atau sudah dibatalkan", db.TextOf(header.InvoiceNumber))})
-	case invoices[0].PpnCollectedByCustomer:
-		// Until a Nota Kredit can follow such an invoice (#550), its journal would take off what was never owed.
-		violations = append(violations, finance.PostingViolation{Field: "sales_invoice_id", Message: fmt.Sprintf("PPN faktur %s dipungut Pelanggan; Nota Kredit untuk faktur seperti ini belum bisa dibuat", db.TextOf(header.InvoiceNumber))})
-		incomplete = true
 	default:
 		if stage == finance.CheckPost {
 			violations = append(violations, taxNoteGaps(CreditNoteInvoiceTax{TotalPPN: invoices[0].TotalPpn, TaxInvoiceNumber: invoices[0].TaxInvoiceNumber}, header.BuyerNoteNumber, header.BuyerNoteDate, header.DocumentDate)...)
@@ -378,9 +374,17 @@ func (c creditNoteChecker) correctedBuktiPotongViolations(ctx context.Context, t
 	}}, nil
 }
 
+// creditNoteCollectedPPN is the PPN of a Credit Note that its invoice's Customer pays to the state: all of
+// it when the invoice's PPN is collected. It is worked from the totals retax leaves, which net_total, a column
+// of the stored ones, may not match yet.
+func creditNoteCollectedPPN(header store.GetCreditNoteRow) decimal.Decimal {
+	return collectedPPN(header.PpnCollectedByCustomer, header.TotalPpn, decimal.Zero)
+}
+
 // creditNoteJournal is the Journal Entry a Credit Note posts: Debit each line's Revenue Account by the
 // value it cancels, Debit PPN Keluaran by the total PPN when above zero, and Kredit Piutang Usaha by the
-// Total. It reverses the invoice for the part cancelled. When the Customer withheld PPh 23 on it, the correction
+// Total. It reverses the invoice for the part cancelled. PPN the Customer collects was never owed, so Piutang
+// Usaha is credited the Total less it and PPN Keluaran is credited back by it, as the invoice debited it. When the Customer withheld PPh 23 on it, the correction
 // is journalled gross as a payment's withholding is: Debit Piutang Usaha and Kredit PPh 23 Dibayar Dimuka, so the
 // tax credit the Bukti Potong no longer supports does not stay.
 func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, correction decimal.Decimal) finance.JournalRequest {
@@ -397,7 +401,11 @@ func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNo
 	if header.TotalPpn.IsPositive() {
 		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideDebit, AmountTx: header.TotalPpn})
 	}
-	j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: header.Total})
+	collected := creditNoteCollectedPPN(header)
+	j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideCredit, AmountTx: header.Total.Sub(collected)})
+	if collected.IsPositive() {
+		j.Lines = append(j.Lines, finance.JournalRequestLine{Mapping: finance.AccountMappingPPNOut, Side: finance.JournalSideCredit, AmountTx: collected})
+	}
 	if correction.IsPositive() {
 		j.Lines = append(j.Lines,
 			finance.JournalRequestLine{Mapping: finance.AccountMappingARTrade, Side: finance.JournalSideDebit, AmountTx: correction},

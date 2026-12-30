@@ -36,8 +36,10 @@ type SettlementCreditNote struct {
 	DocumentDate time.Time
 	// Total is the value of the Credit Note, PPN included.
 	Total decimal.Decimal
-	// Reduction is the part of Total that took off what the invoice still owed when the Credit Note was
-	// posted; the rest of Total is Kredit Pelanggan.
+	// NetTotal is what of the Total reaches the receivable: without the PPN the Customer collects.
+	NetTotal decimal.Decimal
+	// Reduction is the part of NetTotal that took off what the invoice still owed when the Credit Note was
+	// posted; the rest of it, less the Koreksi PPh 23, is Kredit Pelanggan.
 	Reduction decimal.Decimal
 }
 
@@ -155,7 +157,7 @@ func checkOpeningReceivableVoid(ctx context.Context, tx pgx.Tx, q *store.Queries
 func creditNotesOf(rows []store.ListSalesInvoiceCreditNotesRow) []SettlementCreditNote {
 	notes := make([]SettlementCreditNote, 0, len(rows))
 	for _, r := range rows {
-		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total, Reduction: r.Reduction})
+		notes = append(notes, SettlementCreditNote{CreditNoteID: r.CreditNoteID, Number: r.Number, DocumentDate: r.DocumentDate, Total: r.Total, NetTotal: r.NetTotal, Reduction: r.Reduction})
 	}
 	return notes
 }

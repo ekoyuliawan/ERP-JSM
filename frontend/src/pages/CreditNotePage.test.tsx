@@ -150,6 +150,48 @@ describe('Detail Nota Kredit', () => {
     );
   });
 
+  it('menampilkan Total, PPN dipungut Pelanggan, dan nilai ke piutang bila faktur asalnya begitu', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(
+          creditNote.posted({
+            ppn_collected_by_customer: true,
+            ppn_collected: '550000',
+            net_total: '5000000',
+            invoice_reduction: '5000000',
+            credit_amount: '0',
+          }),
+        ),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('NK/2026/03/0001') });
+
+    expect(screen.getByLabelText(text.totalLabel)).toHaveTextContent('5.550.000,00');
+    expect(screen.getByLabelText(text.ppnCollectedLabel)).toHaveTextContent('550.000,00');
+    // In the strip of facts, and under the lines.
+    const net = screen.getAllByLabelText(text.netTotalLabel);
+    expect(net).toHaveLength(2);
+    for (const shown of net) {
+      expect(shown).toHaveTextContent('5.000.000,00');
+    }
+  });
+
+  it('tidak menyebut PPN dipungut Pelanggan pada Nota Kredit lain', async () => {
+    server.use(
+      signedInAs(admin),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    renderApp(`/sales/credit-notes/${documentId}`);
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+
+    expect(screen.queryByText(text.ppnCollectedLabel)).not.toBeInTheDocument();
+    expect(screen.queryByText(text.netTotalLabel)).not.toBeInTheDocument();
+  });
+
   it('mencoret Total Nota Kredit yang Dibatalkan', async () => {
     server.use(
       signedInAs(admin),

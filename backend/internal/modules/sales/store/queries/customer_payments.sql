@@ -284,7 +284,7 @@ ORDER BY due_date, number, id;
 
 -- name: ListSalesInvoiceCreditNotes :many
 -- The POSTED Credit Notes that took something off a Sales Invoice, in the order they were posted.
-SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
+SELECT n.id AS credit_note_id, n.number::text AS number, n.document_date, n.total, n.net_total, COALESCE(n.invoice_reduction, 0)::numeric AS reduction
 FROM sls_credit_notes n
 WHERE n.status = 'POSTED' AND n.sales_invoice_id = @sales_invoice_id
 ORDER BY n.posted_at, n.id;
