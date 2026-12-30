@@ -130,6 +130,19 @@
   }
 }
 
+/* Below 1200px six columns of 13 digits have no room to stand that far apart: they are held closer,
+   so none is left past the edge. */
+@media screen and (max-width: 1199.98px) {
+  .box :global(.ant-table-wrapper):has(.compared) :is(th, td):not(:first-child) {
+    padding-inline: var(--ant-padding-xxs);
+  }
+
+  /* The last figures still stand clear of the window's edge. */
+  .box :global(.ant-table-wrapper):has(.compared) :is(th, td):last-child {
+    padding-inline-end: var(--ant-padding-xs);
+  }
+}
+
 /* An aging has ten, which keep no more than the room between two columns below 1680px. */
 @media screen and (max-width: 1679.98px) {
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td):not(:first-child, :last-child) {
@@ -142,6 +155,16 @@
   .box :global(.ant-table-wrapper):has(.pinnedEnd) :is(th, td) {
     font-size: var(--ant-font-size-sm);
     line-height: calc(var(--ant-line-height) * var(--ant-font-size));
+  }
+
+  /* A head longer than what stands under it takes two lines, within the height of one row of heads,
+     and leaves its width to the figures. Folded always, not only where the table is short of room:
+     a table with a column of 100% never asks its other heads to fold. */
+  .box .folding {
+    display: inline-block;
+    width: min-content;
+    white-space: normal;
+    line-height: calc(var(--ant-list-head-height) / 2);
   }
 }
 

@@ -16,6 +16,8 @@ export const boundedClass = styles.bounded ?? '';
 
 /** A column that stays at the end of the box, such as the total of an aging. */
 export const pinnedEndClass = styles.pinnedEnd ?? '';
+/** The words of a column head that take two lines where room is short, such as an aging's days overdue. */
+export const foldingHeadClass = styles.folding ?? '';
 
 /** A row that stays under the column heads. */
 export const pinnedRowClass = styles.pinned ?? '';
