@@ -48,4 +48,13 @@ Score every item from 0 to 4: 4 genuinely excellent, 3 good with minor gaps, 2 p
 
 **Technical (20)**: accessibility, performance, theming, responsive design and integrity of the implementation, by `.claude/skills/impeccable/reference/audit.md`.
 
+**Tidiness (16, passed or not by itself, outside the 108)**: each of the four at least 3. A page type that fails sets the score of its item.
+
+| | Aspect | What it asks |
+| --- | --- | --- |
+| T1 | Room | Point 8 of "What every 4B screen keeps" in `docs/agents/ui-ticket.md`, measured in pixels |
+| T2 | Alignment | Edges, baselines, columns and icons that should share a line do |
+| T3 | Rhythm | What belongs together stands closer than what does not; no hole, and no part that floats |
+| T4 | Consistency | The same part looks and stands the same on every page, dialogs and messages included |
+
 **Character** (no score): this company's own premium tool, or a template, a marketing page, an entertainment app?

@@ -62,7 +62,7 @@ It takes about two seconds a board. It reports what a picture hides at the seven
 
 ## 6. Audit
 
-Two judges at once, as subagents with a fresh context: one for the design, one who measures. This skill asks for them; the limit of one reviewer is for a PR. Their prompts, the scoring and the shape of a report are in [`judges.md`](judges.md). **Done when both reports are files, all 27 items have a score with its reason, and every finding has a place, a measured number or a picture, and a priority.**
+Two judges at once, as subagents with a fresh context: one for the design, one who measures. This skill asks for them; the limit of one reviewer is for a PR. Their prompts, the scoring and the shape of a report are in [`judges.md`](judges.md). **Done when both reports are files, all 31 items have a score with its reason, and every finding has a place, a measured number or a picture, and a priority.**
 
 ## 7. Redraw, score again
 
@@ -70,7 +70,7 @@ Two judges at once, as subagents with a fresh context: one for the design, one w
 2. Measure each fix with the worst data of the brief, the fixes a judge proposed included: two of the last three P2s of 4B were judge's fixes that had only been drawn with sample figures.
 3. Score again (**Later rounds** in `judges.md`).
 
-**Stop** when no P0 or P1 is left and the score is at least 90 of 108. Stop also when a round gains under three points or after the fifth, and say which it was: a fresh reader always finds something else.
+**Stop** when no P0 or P1 is left, the score is at least 90 of 108, and Tidiness passes. Stop also when a round gains under three points or after the fifth, and say which it was: a fresh reader always finds something else.
 
 ## 8. Report and hand over
 
