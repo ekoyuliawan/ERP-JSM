@@ -386,6 +386,14 @@ test.describe('daftar dokumen', () => {
     expect(filters.y).toBeLessThan(first.y + first.height);
   });
 
+  // The wider rail took this column from the list at 1366px (#635).
+  for (const path of ['/purchasing/bills', '/purchasing/deposits']) {
+    test(`kolom No. tagihan Vendor tetap ada di ${path} pada 1366px`, async ({ page }) => {
+      await openWorst(page, path, 1366, 800);
+      await expect(page.getByRole('columnheader', { name: /No\. tagihan Vendor/ })).toBeVisible();
+    });
+  }
+
   // A list with no name column gave the checkboxes a share of the room left over.
   test('Kode Saldo Awal Utang sekolom dengan kata Total, seperti daftar lain', async ({ page }) => {
     await openWorst(page, '/purchasing/opening-payables', 1366, 650);

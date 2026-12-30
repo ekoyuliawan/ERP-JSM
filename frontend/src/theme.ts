@@ -446,7 +446,7 @@ export function listWidthsAt({ below1366 }: WindowSize) {
     code: 148,
     // Of a number that names its Rekening Kas/Bank, such as PP/BCA1/2026/04/0011.
     longCode: 184,
-    name: below1366 ? 140 : 144,
+    name: 138,
     // Under a heading as long as "Tanggal faktur", and as "Tanggal pengembalian".
     date: below1366 ? 112 : 116,
     longDate: below1366 ? 156 : 160,
