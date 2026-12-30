@@ -60,6 +60,18 @@ function save(user: ReturnType<typeof userEvent.setup>) {
 }
 
 describe('Form Tanda Terima Faktur', () => {
+  it('dijawab Bantuan dengan pertanyaan tentang formnya', async () => {
+    serve();
+    await openForm();
+
+    await userEvent.setup().click(screen.getByRole('button', { name: messages.help.title }));
+
+    const panel = screen.getByRole('complementary', { name: messages.help.title });
+    for (const { question } of messages.help.handoverForm) {
+      expect(within(panel).getByText(question)).toBeInTheDocument();
+    }
+  });
+
   it('mencentang dokumen lewat barisnya, tidak hanya kotaknya', async () => {
     const user = userEvent.setup();
     serve();

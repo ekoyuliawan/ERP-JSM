@@ -5,6 +5,7 @@ import { Alert, Button, Card, Flex, Form, Typography } from 'antd';
 import { type ReactNode, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useFocusFirstEmpty } from '../hooks/useFocusFirstEmpty';
 import { useOneSave } from '../hooks/useOneSave';
 
@@ -50,6 +51,7 @@ interface RoleFormProps {
 
 /** The name and Permissions of a Role, with its way of saving in sight at the foot of the window. */
 export function RoleForm({ role, copied, onReload, reloading = false, children }: RoleFormProps) {
+  usePageHelp(messages.help.role);
   const save = useSaveRole();
   const navigate = useNavigate();
   // What the input on screen started from, its version included. Newer data takes its place only

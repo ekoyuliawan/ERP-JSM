@@ -826,6 +826,79 @@ export const messages = {
         answer: 'Bisa, dengan tombol Ekspor Excel di atas laporan.',
       },
     ],
+    account: [
+      {
+        question: 'Akun ini tidak dipakai lagi?',
+        answer:
+          'Buka akunnya, hilangkan centang Aktif, lalu simpan. Akun yang dipakai di Pemetaan Akun dipindahkan dulu di sana.',
+      },
+    ],
+    roles: [
+      {
+        question: 'Role tidak dipakai lagi?',
+        answer:
+          'Buka Role itu, pilih Aksi lain, lalu Hapus Role. Hanya bisa bila tidak diberikan ke User mana pun, juga yang nonaktif.',
+      },
+    ],
+    role: [
+      {
+        question: 'Ingin Role yang mirip?',
+        answer: 'Buka Role yang paling dekat, pilih Salin Role, lalu ubah izinnya.',
+      },
+      {
+        question: 'Bagaimana memberikannya ke User?',
+        answer: 'Di halaman User, buka User itu lalu pilih Role-nya.',
+      },
+    ],
+    handover: [
+      {
+        question: 'Isinya salah?',
+        answer: 'Tanda Terima tidak bisa diubah. Pilih Batalkan Tanda Terima, lalu buat yang baru.',
+      },
+      {
+        question: 'Pelanggan sudah menandatangani?',
+        answer:
+          'Pilih Catat penerimaan, lalu isi nama penerima dan tanggal terima. Bila salah isi, pakai Koreksi penerimaan.',
+      },
+    ],
+    handoverForm: [
+      {
+        question: 'Faktur yang dicari tidak ada?',
+        answer:
+          'Yang ditawarkan hanya milik Pelanggan yang dipilih, sudah Diposting, dan belum ada di Tanda Terima lain.',
+      },
+      {
+        question: 'Bisa diubah sesudah disimpan?',
+        answer: 'Tidak. Yang salah dibatalkan, lalu dibuat baru.',
+      },
+    ],
+    certificates: [
+      {
+        question: 'Bukti Potong dari Pelanggan sudah datang?',
+        answer: 'Centang barisnya, pilih Terima Bukti Potong, lalu isi nomor dan tanggalnya.',
+      },
+      {
+        question: 'Salah dicatat?',
+        answer: 'Centang barisnya, lalu pilih Batalkan penerimaan.',
+      },
+    ],
+    reconciliations: [
+      {
+        question: 'Bagaimana memulainya?',
+        answer: 'Pilih Mulai Rekonsiliasi, lalu isi rekening, tanggal, dan saldo rekening koran.',
+      },
+    ],
+    reconciliation: [
+      {
+        question: 'Kenapa Selesai belum bisa dipilih?',
+        answer:
+          'Selisihnya harus 0. Centang baris yang sudah ada di rekening koran, dan periksa saldo rekening koran.',
+      },
+      {
+        question: 'Ada baris yang belum tampil di rekening koran?',
+        answer: 'Biarkan tidak dicentang. Baris itu terbawa ke rekonsiliasi berikutnya.',
+      },
+    ],
     master: [
       {
         question: 'Data ini tidak dipakai lagi?',

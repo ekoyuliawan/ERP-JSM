@@ -32,6 +32,7 @@ import { RequirePermission } from '../components/RequirePermission';
 import { StatusLabel } from '../components/StatusLabel';
 import { SuccessAnnouncement } from '../components/SuccessMessage';
 import { TextField } from '../components/TextField';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { accountApi, useAccounts, useReportLines } from '../hooks/useAccounts';
 import { useMe } from '../hooks/useAuth';
 import { useLoadFailure } from '../hooks/useLoadFailure';
@@ -98,6 +99,7 @@ function parentKeys(rows: AccountRow[]): string[] {
 }
 
 function ChartOfAccountsContent() {
+  usePageHelp(messages.help.account);
   const me = useMe();
   const search = route.useSearch();
   const navigate = route.useNavigate();

@@ -15,6 +15,7 @@ import { ListNotices } from '../components/MasterList';
 import { Page } from '../components/Page';
 import { RequirePermission } from '../components/RequirePermission';
 import { SuccessMessage } from '../components/SuccessMessage';
+import { usePageHelp } from '../hooks/useScreenShortcuts';
 import { useMe } from '../hooks/useAuth';
 import { useListWidths } from '../hooks/useContentTheme';
 import { useListView } from '../hooks/useListView';
@@ -49,6 +50,7 @@ function lastChange(role: Role): string {
 }
 
 function RoleList() {
+  usePageHelp(messages.help.roles);
   const query = useRoles();
   const me = useMe();
   const { notice } = useArrivalNotice();

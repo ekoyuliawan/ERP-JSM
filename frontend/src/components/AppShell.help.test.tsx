@@ -88,6 +88,22 @@ describe('panel Bantuan di samping halaman', () => {
     expect(panel()).toBeInTheDocument();
   });
 
+  it.each([
+    ['/finance/accounts', text.account],
+    ['/settings/roles', text.roles],
+    ['/settings/roles/new', text.role],
+    ['/sales/withholding-certificates', text.certificates],
+    ['/cash-bank/reconciliations', text.reconciliations],
+  ])('menjawab juga di %s', async (path, entries) => {
+    const { user } = await openShell(path);
+
+    await user.click(button());
+
+    await waitFor(() => {
+      expect(questions()).toEqual(asked(entries));
+    });
+  });
+
   it('tidak dibuka dengan ? di atas dialog', async () => {
     const { user } = await openShell('/finance/cost-centers');
     await user.click(await screen.findByRole('button', { name: messages.costCenters.add }));
