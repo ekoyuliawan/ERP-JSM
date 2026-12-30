@@ -1,8 +1,9 @@
 -- +goose Up
 -- The starting Roles of 00046 get the Permissions of the documents that came after them: Pembelian,
 -- Uang Muka Pelanggan and Tanda Terima Faktur (issue #590). Who makes and submits a document does
--- not post it. Only a starting Role nobody changed is completed: it still has its name, no User
--- saved it, and it holds exactly what 00046 gave it. Each Permission is written out, as there.
+-- not post it, except Akuntan for Jurnal Umum, Saldo Awal Piutang and Saldo Awal Utang. Only a
+-- starting Role nobody changed is completed: it still has its name, no User saved it, and it holds
+-- exactly what 00046 gave it. Each Permission is written out, as there.
 WITH given (name, permission_code) AS (
     VALUES
         ('Staf Penjualan', 'sales_invoice.create'),
