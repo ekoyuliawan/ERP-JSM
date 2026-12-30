@@ -30,7 +30,7 @@ import {
 } from './documentForm';
 import { documentTotals, previewLine, taxRuleOf } from './lineTax';
 import { messages } from './messages';
-import { monthSpan, monthsBetween, monthYear, moveMonth } from './months';
+import { monthSpan, monthsBetween, monthYear, type MonthMove, moveMonths } from './months';
 import { formatAmount, formatQuantity, isPositive, parseAmount } from './money';
 import { depositsCollected, filledVatCollected } from './vatCollector';
 
@@ -344,18 +344,22 @@ function offers(offered: readonly { id: string }[], ref: Ref): boolean {
 
 /**
  * The Periode jasa of a copy made on `day`, as many months after that of `source` as `day` is after
- * its date, and the two months whose name moves in the copy's texts: the start of each Periode jasa,
- * or without one the month of each date.
+ * its date, and the months whose name moves in the copy's texts: the first and the last of the
+ * Periode jasa, or without one the month of the source's date.
  */
 function copiedService(source: SalesInvoice, day: string) {
   const { service_period_from: from, service_period_to: to } = source;
   if (from === undefined || to === undefined) {
-    return { named: { from: source.invoice_date, to: day }, period: undefined };
+    return { named: [{ from: source.invoice_date, to: day }], period: undefined };
   }
   const months = monthsBetween(source.invoice_date, day);
   const moved = { from: monthRange(from, -months).from, to: monthRange(to, -months).from };
   return {
-    named: { from, to: moved.from },
+    named: [
+      { from, to: moved.from },
+      // One month is its first and its last, and is moved, and said, once.
+      ...(to === from ? [] : [{ from: to, to: moved.to }]),
+    ],
     period: { before: monthSpan(from, to), after: monthSpan(moved.from, moved.to), ...moved },
   };
 }
@@ -394,16 +398,17 @@ export function salesInvoiceCopy(
     return '';
   };
   const renamed: number[] = [];
+  const renamings = new Set<MonthMove>();
   const values = salesInvoiceValues(source);
-  const { named: month, period } = copiedService(source, day);
+  const { named: moving, period } = copiedService(source, day);
   // The rule without a Periode jasa is of the Deskripsi alone.
-  const subject =
-    period === undefined ? values.subject : moveMonth(values.subject, month.from, month.to);
+  const subject = moveMonths(values.subject, period === undefined ? [] : moving);
   const lines = source.lines.map((line, index) => {
     const no = index + 1;
-    const description = moveMonth(line.description, month.from, month.to);
-    if (description !== line.description) {
+    const { text: description, moved } = moveMonths(line.description, moving);
+    if (moved.length > 0) {
       renamed.push(no);
+      moved.forEach((move) => renamings.add(move));
     }
     return {
       ...(values.lines[index] ?? emptyLine()),
@@ -413,6 +418,8 @@ export function salesInvoiceCopy(
       cost_center_id: idIfOffered(options.cost_centers, text.costCenterLabel, line.cost_center, no),
     };
   });
+  const spoken = (moves: readonly MonthMove[]) =>
+    moves.map(({ from, to }) => [monthYear(from), monthYear(to)] as const);
   const changes = [
     text.copiedDate(formatDate(day)),
     customer === undefined ? text.copiedDueUnset : text.copiedDueByTerm,
@@ -424,10 +431,13 @@ export function salesInvoiceCopy(
       : [text.copiedPeriod(period.before, period.after)]),
     ...(renamed.length === 0
       ? []
-      : [text.copiedMonth(renamed.join(', '), monthYear(month.from), monthYear(month.to))]),
-    ...(subject === values.subject
-      ? []
-      : [text.copiedSubjectMonth(monthYear(month.from), monthYear(month.to))]),
+      : [
+          text.copiedMonth(
+            renamed.join(', '),
+            spoken(moving.filter((move) => renamings.has(move))),
+          ),
+        ]),
+    ...(subject.moved.length === 0 ? [] : [text.copiedSubjectMonth(spoken(subject.moved))]),
   ];
   // Named by kind, in the order of the form's columns.
   const kinds: string[] = [text.itemLabel, text.taxCodeLabel, text.costCenterLabel];
@@ -453,7 +463,7 @@ export function salesInvoiceCopy(
       customer_id: customer?.id ?? '',
       invoice_date: day,
       customer_reference: '',
-      subject,
+      subject: subject.text,
       // One month is its start alone, as on the Draf it becomes.
       service_period_from: period?.from ?? '',
       service_period_to: period === undefined || period.to === period.from ? '' : period.to,

@@ -53,26 +53,49 @@ export function monthsBetween(from: string, to: string): number {
   return at(to) - at(from);
 }
 
+/** A month to move in a text, both as API dates. */
+export interface MonthMove {
+  from: string;
+  to: string;
+}
+
 /**
- * `text` with the month name of the date `from` turned into that of `to`, and the year written
- * right after it along with it: "Desember 2026", "Desember, 2026", "Desember '26". A month
+ * `text` with the month name of each move's `from` turned into that of its `to`, and the year
+ * written right after it along with it: "Desember 2026", "Desember, 2026", "Desember '26". A month
  * followed by another year speaks of another period and stays, as does a year on its own, such
- * as that of a contract number.
+ * as that of a contract number. All the moves are made at once, so that a month one of them writes
+ * is not moved again by the next. `moved` are those that changed something.
  */
-export function moveMonth(text: string, from: string, to: string): string {
-  const old = monthOf(from);
-  const next = monthOf(to);
-  return text.replace(
-    new RegExp(`\\b(${old.name})\\b(?:([\\s,(/-]{0,3})(\\d{4}|['’]\\d{2})\\b)?`, 'gi'),
+export function moveMonths(
+  text: string,
+  moves: readonly MonthMove[],
+): { text: string; moved: MonthMove[] } {
+  const all = moves.map((move) => ({ move, old: monthOf(move.from), next: monthOf(move.to) }));
+  const names = [...new Set(all.map(({ old }) => old.name))].join('|');
+  const applied = new Set<MonthMove>();
+  const moved = text.replace(
+    new RegExp(`\\b(${names})\\b(?:([\\s,(/-]{0,3})(\\d{4}|['’]\\d{2})\\b)?`, 'gi'),
     (found: string, name: string, separator: string | undefined, year: string | undefined) => {
-      const moved = capitalsLike(name, next.name);
-      if (year === undefined) {
-        return moved;
-      }
       // Written whole, or as its last two digits after an apostrophe.
-      const mark = year.length === 4 ? '' : year.slice(0, 1);
+      const mark = year === undefined || year.length === 4 ? '' : year.slice(0, 1);
       const written = (whole: string) => (mark === '' ? whole : mark + whole.slice(-2));
-      return year === written(old.year) ? `${moved}${separator ?? ''}${written(next.year)}` : found;
+      // Without a year, the earliest of the moves with that month name speaks for it.
+      const match = all.find(
+        ({ old }) =>
+          old.name.toLowerCase() === name.toLowerCase() &&
+          (year === undefined || year === written(old.year)),
+      );
+      if (match === undefined) {
+        return found;
+      }
+      const result =
+        capitalsLike(name, match.next.name) +
+        (year === undefined ? '' : `${separator ?? ''}${written(match.next.year)}`);
+      if (result !== found) {
+        applied.add(match.move);
+      }
+      return result;
     },
   );
+  return { text: moved, moved: moves.filter((move) => applied.has(move)) };
 }

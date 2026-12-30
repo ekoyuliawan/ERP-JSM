@@ -146,7 +146,7 @@ describe('Salin faktur', () => {
       text.copiedDate('5 Jan 2027'),
       text.copiedDueByTerm,
       text.copiedReferenceCleared('PO-NLP/2026/1204'),
-      text.copiedMonth('1, 2', 'Desember 2026', 'Januari 2027'),
+      text.copiedMonth('1, 2', [['Desember 2026', 'Januari 2027']]),
     ]) {
       expect(said.getByText(change)).toBeVisible();
     }
@@ -452,7 +452,7 @@ describe('Salin faktur dengan Periode jasa', () => {
     lines: [{ ...draftLine, description: 'Pengamanan Oktober 2026, ditagih November 2026' }],
   });
 
-  it('menggeser periode dan nama bulan awalnya sebanyak selisih bulan faktur', async () => {
+  it('menggeser periode dan nama bulan awal serta akhirnya sebanyak selisih bulan faktur', async () => {
     const bodies: SalesInvoiceInput[] = [];
     server.use(
       signedInAs(admin),
@@ -469,7 +469,8 @@ describe('Salin faktur dengan Periode jasa', () => {
     expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
       'Jasa keamanan Desember 2026',
     );
-    expect(description(1)).toHaveValue('Pengamanan Desember 2026, ditagih November 2026');
+    // November is the last month of the Periode jasa, so it moves too.
+    expect(description(1)).toHaveValue('Pengamanan Desember 2026, ditagih Januari 2027');
     expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue(
       'Des 2026',
     );
@@ -479,8 +480,11 @@ describe('Salin faktur dengan Periode jasa', () => {
     const said = within(screen.getByRole('region', { name: text.copiedFrom(billed.number ?? '') }));
     for (const change of [
       text.copiedPeriod('Oktober sampai November 2026', 'Desember 2026 sampai Januari 2027'),
-      text.copiedMonth('1', 'Oktober 2026', 'Desember 2026'),
-      text.copiedSubjectMonth('Oktober 2026', 'Desember 2026'),
+      text.copiedMonth('1', [
+        ['Oktober 2026', 'Desember 2026'],
+        ['November 2026', 'Januari 2027'],
+      ]),
+      text.copiedSubjectMonth([['Oktober 2026', 'Desember 2026']]),
     ]) {
       expect(said.getByText(change)).toBeVisible();
     }
@@ -496,6 +500,25 @@ describe('Salin faktur dengan Periode jasa', () => {
     });
   });
 
+  it('menggeser bulan awal dan akhir sekali saja, juga yang melewati tahun', async () => {
+    // December to January, copied one month on: the new January must not move again.
+    const overNewYear = salesInvoice.posted({
+      invoice_date: '2026-12-10',
+      due_date: '2026-12-20',
+      subject: 'Jasa keamanan Desember 2026 sampai Januari 2027',
+      service_period_from: '2026-12-01',
+      service_period_to: '2027-01-01',
+      lines: [{ ...draftLine, description: 'DESEMBER - JANUARI 2027, sisa Januari 2026' }],
+    });
+    server.use(signedInAs(admin), serveOptions(), serveInvoice(overNewYear));
+    await openCopy(overNewYear);
+
+    expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
+      'Jasa keamanan Januari 2027 sampai Februari 2027',
+    );
+    expect(description(1)).toHaveValue('JANUARI - FEBRUARI 2027, sisa Januari 2026');
+  });
+
   it('tanpa Periode jasa membiarkan Hal apa adanya', async () => {
     server.use(
       signedInAs(admin),
@@ -509,7 +532,7 @@ describe('Salin faktur dengan Periode jasa', () => {
     );
     expect(screen.getByRole('textbox', { name: text.servicePeriodFromLabel })).toHaveValue('');
     expect(
-      within(notice()).queryByText(text.copiedSubjectMonth('Desember 2026', 'Januari 2027')),
+      within(notice()).queryByText(text.copiedSubjectMonth([['Desember 2026', 'Januari 2027']])),
     ).not.toBeInTheDocument();
   });
 });
