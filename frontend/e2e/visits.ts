@@ -626,6 +626,139 @@ function batchPrintVisits(): Visit[] {
 }
 
 /**
+ * The other documents a Draf may be saved incomplete (#535), each with a complete line and one that
+ * lacks its value, without the header text Ajukan asks for.
+ */
+function otherIncompleteRecords(trail: Schemas['DocumentTrail']) {
+  const unfinished = {
+    status: 'DRAFT' as const,
+    number: undefined,
+    draft_code: 'DRAFT-0016',
+    provisional: true,
+    trail,
+  };
+  const [billLine, noteLine, cashLine, receiptLine, journalLine] = [
+    apBill.lines[0],
+    note.lines[0],
+    disbursement.lines[0],
+    receipt.lines[0],
+    journal.lines[0],
+  ];
+  if (!billLine || !noteLine || !cashLine || !receiptLine || !journalLine) {
+    throw new Error('the fixtures have no line to leave incomplete');
+  }
+  // A second line with an amount and no Akun, and a total of the first alone.
+  const movement = (first: Schemas['CashMovementLine']) => ({
+    lines: [
+      first,
+      { ...first, line_no: 2, incomplete: true, account: undefined, account_type: undefined },
+    ],
+    net_total: first.amount ?? '0',
+  });
+  // Nothing on a Draf has been posted: no share of an invoice, no correction.
+  const unposted = { invoice_reduction: undefined, credit_amount: undefined };
+  const unfinishedNote: Schemas['CreditNote'] = {
+    ...note,
+    ...unfinished,
+    ...unposted,
+    pph23_correction: undefined,
+    reason: '',
+    lines: [
+      noteLine,
+      {
+        ...noteLine,
+        line_no: 2,
+        invoice_line_no: noteLine.invoice_line_no + 1,
+        incomplete: true,
+        amount: undefined,
+        dpp_amount: undefined,
+        ppn_amount: undefined,
+      },
+    ],
+  };
+  const records = [
+    {
+      at: '/purchasing/bills',
+      api: 'ap-bills',
+      param: 'apBillId',
+      id: '0190f1d2-0000-7000-8000-00000000b116',
+      ordinary: {
+        ...apBill,
+        ...unfinished,
+        vendor_bill_number: '',
+        lines: [
+          billLine,
+          { line_no: 2, description: 'Sewa alat menyusul', incomplete: true, ppn_creditable: true },
+        ],
+        deductions: [{ line_no: 1, description: 'Retensi menyusul', incomplete: true }],
+      },
+    },
+    {
+      at: '/purchasing/deposits',
+      api: 'vendor-deposits',
+      param: 'vendorDepositId',
+      id: '0190f1d2-0000-7000-8000-00000000b416',
+      ordinary: {
+        ...vendorDeposit,
+        ...unfinished,
+        vendor_bill_number: '',
+        description: '',
+        amount: undefined,
+        dpp_amount: undefined,
+        ppn_amount: undefined,
+        total: '0',
+        net_payable: '0',
+        pph23_amount: undefined,
+        ppn_computed: '0',
+        pph23_computed: '0',
+      },
+    },
+    {
+      at: '/sales/credit-notes',
+      api: 'credit-notes',
+      param: 'creditNoteId',
+      id: '0190f1d2-0000-7000-8000-00000000a216',
+      ordinary: unfinishedNote,
+      // Its form lists the lines of the invoice, here as many as it has itself.
+      lines: { '/api/v1/credit-notes/invoice-lines': cancellable(unfinishedNote) },
+      worstLines: { '/api/v1/credit-notes/invoice-lines': cancellable(worstOf(unfinishedNote)) },
+    },
+    {
+      at: '/cash-bank/receipts',
+      api: 'cash-receipts',
+      param: 'cashReceiptId',
+      id: '0190f1d2-0000-7000-8000-00000000a516',
+      ordinary: { ...receipt, ...unfinished, ...movement({ ...receiptLine, side: 'CREDIT' }) },
+    },
+    {
+      at: '/cash-bank/disbursements',
+      api: 'cash-disbursements',
+      param: 'cashDisbursementId',
+      id: '0190f1d2-0000-7000-8000-00000000a616',
+      ordinary: { ...disbursement, ...unfinished, ...movement(cashLine) },
+    },
+    {
+      at: '/finance/manual-journals',
+      api: 'manual-journals',
+      param: 'manualJournalId',
+      id: '0190f1d2-0000-7000-8000-00000000a816',
+      ordinary: {
+        ...journal,
+        ...unfinished,
+        description: '',
+        lines: [journalLine, { side: 'CREDIT' as const, memo: 'Menyusul', incomplete: true }],
+        total_debit: journalLine.amount ?? '0',
+        total_credit: '0',
+      },
+    },
+  ];
+  return records.map(({ ordinary, ...record }) => {
+    const document = { ...ordinary, id: record.id };
+    return { ...record, ordinary: document, worst: { ...worstOf(document), id: record.id } };
+  });
+}
+
+/**
  * A Draf saved before it is complete (#534), on its detail and its form: a complete line, one
  * without its Harga satuan, and one with only its Deskripsi. The worst is 60 lines of those.
  */
@@ -703,15 +836,16 @@ function incompleteVisits(): Visit[] {
       ordinary: deposit,
       worst: { ...worstOf(deposit), id: depositId },
     },
+    ...otherIncompleteRecords(trail),
   ];
-  return records.flatMap(({ at, api, param, id, ordinary, worst }) => {
+  return records.flatMap(({ at, api, param, id, ordinary, worst, ...also }) => {
     const answer = `/api/v1/${api}/${id}`;
     return ['', '/edit'].map((page) => ({
       route: `${at}/$${param}${page}`,
       state: 'Belum lengkap',
       path: `${at}/${id}${page}`,
-      instead: { ...formAnswers, [answer]: ordinary },
-      worst: { ...formAnswers, [answer]: worst },
+      instead: { ...formAnswers, ...('lines' in also && also.lines), [answer]: ordinary },
+      worst: { ...formAnswers, ...('worstLines' in also && also.worstLines), [answer]: worst },
       checkedWorst: true,
     }));
   });
