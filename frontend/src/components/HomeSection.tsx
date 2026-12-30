@@ -1,4 +1,4 @@
-import { Card } from 'antd';
+import { Card, theme } from 'antd';
 import { type ReactNode, useId } from 'react';
 
 import styles from './Home.module.css';
@@ -14,6 +14,7 @@ export function HomeSection({
   children: ReactNode;
 }) {
   const id = useId();
+  const { token } = theme.useToken();
   return (
     <section aria-labelledby={id} className={styles.section}>
       <Card
@@ -24,7 +25,14 @@ export function HomeSection({
           </h2>
         }
         extra={more}
-        styles={{ body: { padding: 0 } }}
+        styles={{
+          // The bar of a title and its sides are those of the board; a small card's are tighter.
+          header: {
+            minHeight: token.controlHeight + token.paddingXS,
+            paddingInline: token.padding,
+          },
+          body: { padding: 0 },
+        }}
       >
         {children}
       </Card>

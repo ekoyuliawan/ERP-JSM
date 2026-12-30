@@ -45,7 +45,8 @@ export function OverdueInvoices() {
               rowKey="id"
               pagination={false}
               tableLayout="fixed"
-              scroll={{ x: 'max(100%, 30rem)' }}
+              // The fixed columns take 28rem, so the Pelanggan keeps room for a name.
+              scroll={{ x: 'max(100%, 36rem)' }}
               dataSource={items}
               columns={[
                 {

@@ -21,6 +21,7 @@ function entityKeys<const Root extends string>(root: Root) {
 
 export const queryKeys = {
   me: entityKeys('me'),
+  signInBrand: entityKeys('sign-in-brand'),
   /** What Ctrl K found for a word; nothing invalidates it, as the next search asks anew. */
   search: entityKeys('search'),
   health: entityKeys('health'),

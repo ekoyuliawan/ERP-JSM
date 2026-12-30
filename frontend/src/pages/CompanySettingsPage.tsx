@@ -102,12 +102,12 @@ function CompanySettingsContent() {
               onSave={update.mutateAsync}
               aside={
                 <>
-                  <Card>
+                  <CardSection title={text.logoLabel}>
                     <CompanyLogoField
                       version={me.data.company.logo_version}
                       editable={can(me.data, 'company_settings.update')}
                     />
-                  </Card>
+                  </CardSection>
                   <Card>
                     <Typography.Text type="secondary">{lastChange(query.data)}</Typography.Text>
                   </Card>
