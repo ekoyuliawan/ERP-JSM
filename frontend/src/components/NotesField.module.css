@@ -20,20 +20,45 @@
 .panel {
   position: absolute;
   z-index: 4;
-  top: 100%;
   width: min(var(--ant-notes-width), 80vw);
-  padding: var(--ant-padding-sm);
+  padding: var(--ant-padding-xxs) var(--ant-padding-sm);
   border-radius: var(--ant-border-radius-lg);
   background: var(--ant-color-bg-container);
   box-shadow: var(--ant-box-shadow-secondary);
 }
 
+/* Beside the button, level with it: what is below, the first line among it, stays in reach. Only a
+   Catatan of several lines grows down over it. */
+.panel[data-opens] {
+  top: 0;
+}
+
 .panel[data-opens='start'] {
-  inset-inline-start: 0;
+  inset-inline-start: 100%;
 }
 
 .panel[data-opens='end'] {
-  inset-inline-end: 0;
+  inset-inline-end: 100%;
+}
+
+/* Room for its message comes only with one, so one line of it is no taller than the row. */
+.panel[data-opens] :global(.ant-form-item) {
+  margin-bottom: 0;
+}
+
+/* In a window narrower than a tablet upright there is no room beside the button on either side. */
+@media (max-width: 767px) {
+  .panel[data-opens] {
+    top: 100%;
+  }
+
+  .panel[data-opens='start'] {
+    inset-inline-start: 0;
+  }
+
+  .panel[data-opens='end'] {
+    inset-inline-end: 0;
+  }
 }
 
 /* Folded it takes no room and is not seen, but the keyboard still reaches the isian. */
