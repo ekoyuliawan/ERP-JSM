@@ -1404,10 +1404,12 @@ describe('Meninggalkan form dokumen yang sudah diubah', () => {
     expect(window.location.pathname).toBe('/sales/customers');
   });
 
+  // The answers of the question: the close button at its top has no words.
   const askedButtons = async () =>
     within(await unsavedQuestion())
       .getAllByRole('button')
-      .map((button) => button.textContent);
+      .map((button) => button.textContent)
+      .filter((words) => words !== '');
 
   it('menyebut Draf baru dan menawarkan Simpan draf, lalu meneruskan perpindahannya', async () => {
     let sent = 0;
