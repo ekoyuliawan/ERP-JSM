@@ -223,6 +223,48 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "403":
           $ref: "#/components/responses/PermissionDenied"
+  /api/v1/sign-in-brand:
+    get:
+      operationId: getSignInBrand
+      summary: Tanda perusahaan untuk halaman Masuk
+      description: >
+        Tanpa Session. Hanya nama perusahaan dan penanda logo; data perusahaan lain tidak boleh
+        ditambahkan di sini, karena siapa pun yang dapat membuka aplikasi membacanya.
+      x-public: true
+      responses:
+        "200":
+          description: Nama perusahaan, dan penanda logo bila ada
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SignInBrand"
+  /api/v1/sign-in-brand/logo:
+    get:
+      operationId: getSignInBrandLogo
+      summary: Logo perusahaan untuk halaman Masuk
+      description: >
+        Tanpa Session. Alamat gambarnya memuat `logo_version` dari `SignInBrand` (`?v=`), sehingga
+        logo baru tidak tertahan cache.
+      x-public: true
+      responses:
+        "200":
+          description: Berkas logo seperti yang diunggah, dengan jenis yang dibaca dari isinya
+          headers:
+            X-Content-Type-Options:
+              required: true
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+        "404":
+          $ref: "#/components/responses/NotFound"
   /api/v1/accounts:
     get:
       operationId: listAccounts
@@ -16737,6 +16779,18 @@ components:
         phone:
           type: string
         email:
+          type: string
+    SignInBrand:
+      type: object
+      additionalProperties: false
+      required: [legal_name]
+      properties:
+        legal_name:
+          type: string
+        logo_version:
+          description: >
+            Penanda logo saat ini untuk alamat `GET /api/v1/sign-in-brand/logo?v=`; tidak ada bila
+            belum ada logo
           type: string
     HealthStatus:
       type: string

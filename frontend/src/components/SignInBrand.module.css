@@ -1,0 +1,60 @@
+/* As tall with nothing to show as with everything, so what is under it stays put. */
+.brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: var(--ant-sign-in-width);
+  max-width: 100%;
+  min-height: var(--ant-sign-in-brand-height-narrow);
+  text-align: center;
+}
+
+@media (min-width: 1024px) {
+  .brand {
+    min-height: var(--ant-sign-in-brand-height);
+  }
+}
+
+.tile {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--ant-sign-in-logo-height-narrow);
+  max-width: 100%;
+  height: var(--ant-sign-in-logo-height-narrow);
+  margin-bottom: var(--ant-margin);
+  padding: var(--ant-padding-sm);
+  background: var(--ant-color-bg-container);
+  border-radius: var(--ant-border-radius-lg);
+}
+
+@media (min-width: 1024px) {
+  .tile {
+    min-width: var(--ant-sign-in-logo-height);
+    height: var(--ant-sign-in-logo-height);
+  }
+}
+
+/* A very wide or very tall logo is scaled down whole inside the tile. */
+.logo {
+  min-width: 0;
+  max-width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A long unbroken name wraps instead of leaving its half. */
+.company {
+  max-width: 100%;
+  margin: 0 0 var(--ant-margin-xs);
+  overflow-wrap: anywhere;
+  font-size: var(--ant-font-size-heading-4);
+  font-weight: var(--ant-font-weight-strong);
+  line-height: var(--ant-line-height-heading-4);
+}
+
+.application {
+  margin: 0;
+  font-size: var(--ant-font-size);
+}
