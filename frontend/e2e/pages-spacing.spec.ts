@@ -38,6 +38,9 @@ async function openWhole(page: Page, { route, path }: Visit, instead: Answers) {
       ? page.getByRole('button', { name: messages.auth.submit })
       : page.getByRole('heading', { level: 1 }).first();
   await expect(loaded).toBeVisible();
+  // What a form asks for once its record has arrived, such as the open uang muka of a Faktur, shows
+  // no spinner until it is asked: measured before that, its rows would seem gone.
+  await page.waitForLoadState('networkidle');
   await expect(page.locator(busy)).toHaveCount(0);
   // The page is what it shows when loaded, not why it could not be.
   await expect(page.locator('.ant-alert-error, .ant-result')).toHaveCount(0);
