@@ -5,6 +5,8 @@ package httpserver_test
 import (
 	"strings"
 	"testing"
+
+	"github.com/shopspring/decimal"
 )
 
 // collectedDeposit is a Uang Muka Pelanggan with what it says of the PPN its Customer collects.
@@ -114,11 +116,17 @@ func TestThreePartialDeductionsOfAVATCollectorsDepositLeaveNothingBehind(t *test
 	markCollector(t, w, "OTHER")
 	deposit := w.receivedDeposit(t, bank, "2026-03-01", "10000001", true)
 
-	for _, part := range []string{"3333333", "3333333", "3333335"} {
+	// Each part's PPN rounds down on its own, so the last must take what the first two left.
+	deductedPPN := decimal.Zero
+	for _, part := range []string{"3333332", "3333332", "3333337"} {
 		invoice := w.postedCollected(t, w.deductingCollected("2026-03-10", "20000000", true, fromDeposit(deposit.customerDeposit, part)))
 		w.postedReceipt(t, bank, "2026-03-31", invoice.NetTotal, invoiceAllocation(invoice.submittedInvoice, invoice.NetTotal))
+		deductedPPN = deductedPPN.Add(decimal.RequireFromString(invoice.Deposits[0].PPNAmount))
 	}
 
+	if deductedPPN.String() != "1100000" {
+		t.Errorf("deducted PPN = %s in all, want the deposit's 1100000", deductedPPN)
+	}
 	w.requireZeroed(t)
 	if balance := w.balanceOf(t, deposit.customerDeposit); balance.Balance == nil || balance.Balance.Remaining != "0" {
 		t.Errorf("balance = %+v, want nothing remaining", balance.Balance)

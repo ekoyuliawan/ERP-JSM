@@ -12,11 +12,12 @@ import (
 // collectedInvoice is a Faktur Penjualan with what it says of the PPN its Customer collects.
 type collectedInvoice struct {
 	submittedInvoice
-	VATCollector           string      `json:"vat_collector"`
-	PPNCollectedByCustomer bool        `json:"ppn_collected_by_customer"`
-	PPNCollected           string      `json:"ppn_collected"`
-	NetTotal               string      `json:"net_total"`
-	Settlement             *settlement `json:"settlement"`
+	VATCollector           string           `json:"vat_collector"`
+	PPNCollectedByCustomer bool             `json:"ppn_collected_by_customer"`
+	PPNCollected           string           `json:"ppn_collected"`
+	NetTotal               string           `json:"net_total"`
+	Settlement             *settlement      `json:"settlement"`
+	Deposits               []invoiceDeposit `json:"deposits"`
 }
 
 // markCollector sets whom the Customer SINAR collects PPN for, "NONE", "GOVERNMENT" or "OTHER".

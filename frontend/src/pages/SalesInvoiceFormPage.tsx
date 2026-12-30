@@ -57,7 +57,12 @@ import {
 } from '../lib/money';
 import { can } from '../lib/permissions';
 import { chosenCustomerShare } from '../lib/salesInvoiceDeposits';
-import { collectedStanding, depositsCollected, previewCollected } from '../lib/vatCollector';
+import {
+  collectedStanding,
+  depositsCollected,
+  previewCollected,
+  collectedDiffers,
+} from '../lib/vatCollector';
 import {
   type SalesInvoiceLineValues,
   type SalesInvoiceValues,
@@ -395,9 +400,9 @@ function usePreview(
   const differing = !ppn.hasPpn
     ? []
     : deposits.flatMap((chosen) =>
-        chosen.ppn_collected === null || chosen.ppn_collected === ppn.collected
-          ? []
-          : [numberOf(chosen.customer_deposit_id, open, saved)],
+        collectedDiffers(chosen, ppn.collected)
+          ? [numberOf(chosen.customer_deposit_id, open, saved)]
+          : [],
       );
   return {
     ...totals,

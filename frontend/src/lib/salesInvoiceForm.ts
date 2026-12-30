@@ -52,7 +52,7 @@ export interface SalesInvoiceDepositValues {
   customer_deposit_id: string;
   amount: string;
   /** Whether the Pelanggan collects the deposit's PPN; null on a deposit without PPN. */
-  ppn_collected: boolean | null;
+  ppn_collected_by_customer: boolean | null;
 }
 
 export interface SalesInvoiceValues {
@@ -86,7 +86,7 @@ export function salesInvoiceSchema(currency: Currency) {
       z.object({
         customer_deposit_id: z.string(),
         amount: positiveAmount(currency, text),
-        ppn_collected: z.boolean().nullable(),
+        ppn_collected_by_customer: z.boolean().nullable(),
       }),
     ),
     ppn_collected_by_customer: z.boolean().nullable(),
@@ -176,7 +176,7 @@ export function salesInvoiceValues(invoice: SalesInvoice): SalesInvoiceValues {
   const deposits = invoice.deposits.map((deposit) => ({
     customer_deposit_id: deposit.customer_deposit_id,
     amount: formatAmount(deposit.amount, invoice.currency.minor_unit),
-    ppn_collected: depositCollected(deposit),
+    ppn_collected_by_customer: depositCollected(deposit),
   }));
   // A Draf whose stored choice differs from the fill-in was chosen by the User.
   const filled = filledVatCollected(

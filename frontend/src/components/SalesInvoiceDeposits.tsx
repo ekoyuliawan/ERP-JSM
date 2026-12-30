@@ -11,6 +11,7 @@ import {
   depositCollected,
   type SalesInvoiceValues,
 } from '../lib/salesInvoiceForm';
+import { collectedDiffers } from '../lib/vatCollector';
 import { DepositDeductions } from './DepositDeductions';
 import type { DocumentPartProps } from './DocumentFormPage';
 import { LoadFailed } from './LoadFailed';
@@ -85,7 +86,7 @@ export function SalesInvoiceDeposits({
           {
             customer_deposit_id: id,
             amount,
-            ppn_collected: open === undefined ? null : depositCollected(open),
+            ppn_collected_by_customer: open === undefined ? null : depositCollected(open),
           },
           { shouldFocus: false },
         );
@@ -97,13 +98,12 @@ export function SalesInvoiceDeposits({
 
 /** What is said of a deducted deposit whose PPN is paid by the other one than the invoice's. */
 function differing(
-  chosen: { ppn_collected: boolean | null } | undefined,
+  chosen: { ppn_collected_by_customer: boolean | null } | undefined,
   collected: boolean | undefined,
 ) {
-  if (chosen === undefined || chosen.ppn_collected === null || collected === undefined) {
+  if (chosen === undefined || collected === undefined || !collectedDiffers(chosen, collected)) {
     return undefined;
   }
-  return chosen.ppn_collected === collected
-    ? undefined
-    : text.depositCollectedBy(chosen.ppn_collected);
+  // The deposit's is the other one, whichever the invoice's is.
+  return text.depositCollectedBy(!collected);
 }

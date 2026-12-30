@@ -36,12 +36,20 @@ export function fakturPajakCode(collector: VATCollector): '02' | '03' | undefine
  * holds null.
  */
 export function depositsCollected(
-  deposits: readonly { ppn_collected: boolean | null }[],
+  deposits: readonly { ppn_collected_by_customer: boolean | null }[],
 ): boolean | undefined {
-  const [first, ...others] = deposits.flatMap(({ ppn_collected }) =>
-    ppn_collected === null ? [] : [ppn_collected],
+  const [first, ...others] = deposits.flatMap(({ ppn_collected_by_customer: byCustomer }) =>
+    byCustomer === null ? [] : [byCustomer],
   );
   return others.every((other) => other === first) ? first : undefined;
+}
+
+/** Whether a deducted Uang Muka pays its PPN by the other one than `collected` says of the invoice. */
+export function collectedDiffers(
+  { ppn_collected_by_customer: byCustomer }: { ppn_collected_by_customer: boolean | null },
+  collected: boolean,
+): boolean {
+  return byCustomer !== null && byCustomer !== collected;
 }
 
 /**
