@@ -2,9 +2,14 @@
   min-width: 0;
 }
 
-/* A failure inside a card of no padding keeps off its edges. */
+/* A failure and the outline of what is still loading keep off the edges of a card of no padding.
+   The failure's own margin is written on the element. */
 .section [data-load-failed] {
-  margin: var(--ant-padding-sm) var(--ant-padding);
+  margin: var(--ant-padding) !important;
+}
+
+.section [aria-busy='true'] {
+  padding: var(--ant-padding-sm) var(--ant-padding);
 }
 
 .title {
@@ -13,9 +18,20 @@
   white-space: normal;
 }
 
-.padded {
+.section .padded {
+  /* AntD keeps a margin under a paragraph, which left a card taller than what it holds. */
   margin: 0;
   padding: var(--ant-padding-sm) var(--ant-padding);
+}
+
+/* The first and last words of a row stand as far from the card's edge as its title. The class is
+   said twice to outweigh the padding AntD gives a small table; its measure row keeps none. */
+.section.section :global(.ant-table) tr:not(:global(.ant-table-measure-row)) > :first-child {
+  padding-inline-start: var(--ant-padding);
+}
+
+.section.section :global(.ant-table) tr:not(:global(.ant-table-measure-row)) > :last-child {
+  padding-inline-end: var(--ant-padding);
 }
 
 /* What is owed, and beside it what waits; under one another where there is no room for both. */
@@ -103,6 +119,13 @@
 .rowName:hover,
 .rowName:focus-visible {
   text-decoration: underline;
+}
+
+/* In a window as narrow as a phone, or zoomed as far, the sum is set smaller rather than cut. */
+@media (max-width: 420px) {
+  .figure {
+    font-size: var(--ant-font-size-heading-3);
+  }
 }
 
 .account {
@@ -252,6 +275,10 @@ a.task:hover,
 .taskTitle {
   flex: 1;
   min-width: 0;
+}
+
+.padded > div:first-child > .module {
+  margin-top: 0;
 }
 
 .module {
