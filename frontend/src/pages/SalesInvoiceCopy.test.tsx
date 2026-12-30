@@ -519,6 +519,36 @@ describe('Salin faktur dengan Periode jasa', () => {
     expect(description(1)).toHaveValue('JANUARI - FEBRUARI 2027, sisa Januari 2026');
   });
 
+  it('menggeser juga bulan di tengah periode yang disebut satu per satu', async () => {
+    const quarter = salesInvoice.posted({
+      invoice_date: '2026-12-10',
+      due_date: '2026-12-20',
+      subject: 'Jasa keamanan Oktober, November, Desember 2026',
+      service_period_from: '2026-10-01',
+      service_period_to: '2026-12-01',
+      lines: [{ ...draftLine, description: 'Lembur NOVEMBER 2026, sisa November 2025' }],
+    });
+    server.use(signedInAs(admin), serveOptions(), serveInvoice(quarter));
+    await openCopy(quarter);
+
+    expect(screen.getByRole('textbox', { name: text.subjectLabel })).toHaveValue(
+      'Jasa keamanan November, Desember, Januari 2027',
+    );
+    expect(description(1)).toHaveValue('Lembur DESEMBER 2026, sisa November 2025');
+    const said = within(
+      screen.getByRole('region', { name: text.copiedFrom(quarter.number ?? '') }),
+    );
+    expect(
+      said.getByText(
+        text.copiedSubjectMonth([
+          ['Oktober 2026', 'November 2026'],
+          ['November 2026', 'Desember 2026'],
+          ['Desember 2026', 'Januari 2027'],
+        ]),
+      ),
+    ).toBeVisible();
+  });
+
   it('tanpa Periode jasa membiarkan Hal apa adanya', async () => {
     server.use(
       signedInAs(admin),
