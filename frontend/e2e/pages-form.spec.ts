@@ -2311,7 +2311,8 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
     );
 
   for (const visit of visits.filter(
-    ({ route }) => /\/(new|edit)$/.test(route) && !route.includes('/settings/'),
+    // The forms of documents: those of masters have cards, not fields over lines.
+    ({ route }) => /\/(new|edit)$/.test(route) && !/\/(settings|customers|vendors)\//.test(route),
   )) {
     test(`tidak ada isian sendirian di baris kedua: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
       page,
@@ -2325,6 +2326,9 @@ test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
         await openAt(page, visit.path, page.locator('form').first(), visit.instead);
         await page.evaluate(() => document.fonts.ready);
         await expect(page.locator(busy)).toHaveCount(0);
+
+        // A form without fields of its own would pass for saying nothing.
+        await expect(page.locator('form [data-header-fields]').first()).toBeVisible();
 
         // At 1200px there are two lines, and Catatan goes to the second with an isian.
         expect(await alone(page, width === 1200), `${String(width)}px`).toEqual([]);
