@@ -156,7 +156,7 @@ const lockAccountMapping = `-- name: LockAccountMapping :one
 SELECT account_id, version
 FROM fin_account_mappings
 WHERE code = $1
-FOR UPDATE
+FOR UPDATE NOWAIT
 `
 
 type LockAccountMappingRow struct {
@@ -165,7 +165,7 @@ type LockAccountMappingRow struct {
 }
 
 // FOR UPDATE: two Users changing one mapping take turns, and a posting reading it FOR SHARE
-// waits for the change.
+// waits for the change. NOWAIT: MapAccount holds the target Account here, so it may not wait.
 func (q *Queries) LockAccountMapping(ctx context.Context, code string) (LockAccountMappingRow, error) {
 	row := q.db.QueryRow(ctx, lockAccountMapping, code)
 	var i LockAccountMappingRow

@@ -6,12 +6,20 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance/store"
+	"github.com/ekoyuliawan/ERP-JSM/backend/internal/platform/db"
+)
+
+// MapAccount tries again this often, this far apart, while the mapping is held.
+const (
+	mappingRetries    = 20
+	mappingRetryPause = 50 * time.Millisecond
 )
 
 // AccountMappingCode is an event code the application posts to a client-chosen Account.
@@ -269,6 +277,10 @@ func readAccountMappings(ctx context.Context, q *store.Queries) ([]AccountMappin
 	return out, nil
 }
 
+// MapAccount never waits for a lock while it holds another. A Posting locks the Account Mappings
+// its lines name, then the Accounts, then the control account mappings, so no order of locking the
+// target Account and the mapping is safe against every journal. The Account is locked first and may
+// be waited for; a held mapping rolls the change back to start over, and the Posting wins.
 func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, accountID uuid.UUID, version int) (AccountMapping, error) {
 	demand, ok := demandOf(code)
 	if !ok {
@@ -278,6 +290,25 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 	if version < 0 || version > math.MaxInt32 {
 		return AccountMapping{}, ErrVersionConflict
 	}
+	for retry := 0; ; retry++ {
+		saved, err := s.tryMapAccount(ctx, by, code, demand, accountID, version)
+		if err != nil && retry < mappingRetries && db.IsLockNotAvailable(err) {
+			select {
+			case <-time.After(mappingRetryPause):
+				continue
+			case <-ctx.Done():
+				err = ctx.Err()
+			}
+		}
+		if err != nil {
+			return AccountMapping{}, fmt.Errorf("map account: %w", err)
+		}
+		return saved, nil
+	}
+}
+
+// tryMapAccount is one attempt of MapAccount, in its own tx.
+func (s *service) tryMapAccount(ctx context.Context, by uuid.UUID, code AccountMappingCode, demand mappableAccount, accountID uuid.UUID, version int) (AccountMapping, error) {
 	var saved AccountMapping
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
@@ -289,8 +320,6 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 			return fmt.Errorf("lock account: %w", err)
 		}
 		targetMissing := errors.Is(err, pgx.ErrNoRows)
-		// The mapping is locked after the Account, the order a journal check takes them in, so
-		// the two never wait on each other in a cycle.
 		current, err := q.LockAccountMapping(ctx, string(code))
 		mapped := err == nil
 		if err != nil && !errors.Is(err, pgx.ErrNoRows) {
@@ -346,10 +375,7 @@ func (s *service) MapAccount(ctx context.Context, by uuid.UUID, code AccountMapp
 		saved = all[idx]
 		return nil
 	})
-	if err != nil {
-		return AccountMapping{}, fmt.Errorf("map account: %w", err)
-	}
-	return saved, nil
+	return saved, err
 }
 
 // guardControlAccount keeps a control account's ledger whole (ADR 0013). Its mapping cannot

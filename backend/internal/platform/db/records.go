@@ -13,6 +13,9 @@ import (
 // uniqueViolation is the SQLSTATE of a broken unique constraint or index.
 const uniqueViolation = "23505"
 
+// lockNotAvailable is the SQLSTATE of a lock asked for with NOWAIT while another holds it.
+const lockNotAvailable = "55P03"
+
 // TextOf is the text of a nullable column, "" for NULL.
 func TextOf(s *string) string {
 	if s == nil {
@@ -69,4 +72,10 @@ func SearchPattern(search string) *string {
 func IsUniqueViolation(err error, constraint string) bool {
 	pgErr, ok := errors.AsType[*pgconn.PgError](err)
 	return ok && pgErr.Code == uniqueViolation && pgErr.ConstraintName == constraint
+}
+
+// IsLockNotAvailable reports whether err is a NOWAIT lock that found its row held.
+func IsLockNotAvailable(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == lockNotAvailable
 }
