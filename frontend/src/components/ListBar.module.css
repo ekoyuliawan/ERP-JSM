@@ -85,10 +85,24 @@
   gap: var(--ant-margin-xs);
 }
 
-/* A narrow window holds the queues closer, so the filters stay on their line. */
+/* A narrow window holds the queues and the filters closer, so the filters stay on their line,
+   also while a range that crosses a year is on. */
 @media screen and (max-width: 1239.98px) {
+  .bar {
+    column-gap: var(--ant-margin-sm);
+  }
+
   .bar .queues {
-    column-gap: var(--ant-margin);
+    column-gap: var(--ant-margin-sm);
+  }
+
+  .bar .controls :global(.ant-btn) {
+    padding-inline: var(--ant-padding-xs);
+  }
+
+  /* The dates say what their button is of without the calendar beside them. */
+  .bar .controls > :first-child :global(.ant-btn-icon) {
+    display: none;
   }
 }
 

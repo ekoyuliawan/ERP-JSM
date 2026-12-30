@@ -13,9 +13,20 @@
   white-space: normal;
 }
 
-.padded {
+.section .padded {
+  /* AntD keeps a margin under a paragraph, which left a card taller than what it holds. */
   margin: 0;
   padding: var(--ant-padding-sm) var(--ant-padding);
+}
+
+/* The first and last words of a row stand as far from the card's edge as its title. The class is
+   said twice to outweigh the padding AntD gives a small table; its measure row keeps none. */
+.section.section :global(.ant-table) tr:not(:global(.ant-table-measure-row)) > :first-child {
+  padding-inline-start: var(--ant-padding);
+}
+
+.section.section :global(.ant-table) tr:not(:global(.ant-table-measure-row)) > :last-child {
+  padding-inline-end: var(--ant-padding);
 }
 
 /* What is owed, and beside it what waits; under one another where there is no room for both. */
@@ -252,6 +263,10 @@ a.task:hover,
 .taskTitle {
   flex: 1;
   min-width: 0;
+}
+
+.padded > div:first-child > .module {
+  margin-top: 0;
 }
 
 .module {

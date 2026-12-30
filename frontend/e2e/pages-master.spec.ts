@@ -6,6 +6,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 
 import { messages } from '../src/lib/messages/index.ts';
 import {
+  answerHealth,
   clippedText,
   onScreen,
   openAt,
@@ -531,4 +532,122 @@ test('bilah Simpan Pengaturan Perusahaan tetap di dasar jendela yang tinggi', as
 
   const box = await bar.boundingBox();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(height - 2);
+});
+
+// Room that the measurer of pages-spacing does not see: edges that stand in line (#639).
+test.describe('tepi Beranda, Role, Pengaturan, dan Kesehatan Sistem', () => {
+  const visitOf = (route: string) => visits.find((entry) => entry.route === route);
+
+  /** Where the words of `part` start and end, from the edges of the card that holds them. */
+  const insetOf = (part: Locator) =>
+    part.evaluate((element) => {
+      const card = element.closest('.ant-card') ?? element;
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      const words = [...range.getClientRects()].filter(({ width }) => width > 0);
+      const box = card.getBoundingClientRect();
+      return {
+        left: Math.round(Math.min(...words.map(({ left }) => left)) - box.left - card.clientLeft),
+        under: Math.round(box.bottom - Math.max(...words.map(({ bottom }) => bottom))),
+      };
+    });
+
+  for (const window of [
+    { width: 1280, height: 600 },
+    { width: 1366, height: 650 },
+    { width: 1920, height: 950 },
+  ]) {
+    test(`isi tiap kartu Beranda 16px dari tepinya pada ${String(window.width)}px`, async ({
+      page,
+    }) => {
+      const home = visitOf('/');
+      await page.setViewportSize(window);
+      await openAt(page, '/', page.getByRole('table').first(), home?.instead);
+      await expect(page.locator(busy)).toHaveCount(0);
+
+      const cards = page.getByRole('main').locator('.ant-card');
+      const parts = cards.locator(
+        'h2, h3, thead th:first-child, tbody tr.ant-table-row > :first-child, li:first-child > a > svg:first-child, p > span:first-child',
+      );
+      const insets = await Promise.all(
+        (await parts.all()).map(async (part) =>
+          part.evaluate((element) => {
+            const card = element.closest('.ant-card') ?? element;
+            const range = document.createRange();
+            range.selectNodeContents(element);
+            const first =
+              element.tagName.toLowerCase() === 'svg'
+                ? element.getBoundingClientRect()
+                : range.getClientRects()[0];
+            const left = (first?.left ?? 0) - card.getBoundingClientRect().left - card.clientLeft;
+            return `${element.tagName.toLowerCase()} ${String(Math.round(left))}`;
+          }),
+        ),
+      );
+
+      expect(insets.length).toBeGreaterThan(8);
+      expect(insets.filter((each) => !each.endsWith(' 16'))).toEqual([]);
+      // The bar of a title is as tall as that of the board.
+      const bar = await cards.locator('.ant-card-head').first().boundingBox();
+      expect(bar?.height).toBeGreaterThanOrEqual(44);
+    });
+  }
+
+  test('kartu Beranda yang tidak berisi setinggi kalimatnya', async ({ page }) => {
+    const home = visitOf('/');
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(page, '/', page.getByText(messages.home.noOverdueInvoices), {
+      ...home?.instead,
+      '/api/v1/sales-invoices': { items: [], total: 0 },
+    });
+
+    expect((await insetOf(page.getByText(messages.home.noOverdueInvoices))).under).toBeLessThan(20);
+  });
+
+  test('nama modul Role sejajar kepalanya, berjarak 24px', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const tabs = page.getByRole('tab');
+    await openAt(page, '/settings/roles/new', tabs.first(), { '/api/v1/me': roleData.manager });
+
+    const start = async (part: Locator) =>
+      part.evaluate((element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        const box = range.getClientRects()[0];
+        return { x: box?.x ?? 0, top: box?.top ?? 0, bottom: box?.bottom ?? 0 };
+      });
+    const head = await start(page.getByText(messages.roles.modulesLabel, { exact: true }));
+    const names = await Promise.all(
+      (await tabs.all()).map((tab) => start(tab.locator('span').first())),
+    );
+
+    expect(names.length).toBeGreaterThan(3);
+    for (const [at, name] of names.entries()) {
+      expect(name.x).toBeCloseTo(head.x, 0);
+      const above = names[at - 1];
+      if (above !== undefined) {
+        expect(Math.abs(name.top - above.bottom - 24)).toBeLessThanOrEqual(2);
+      }
+    }
+  });
+
+  test('kartu Logo berjudul seperti kartu lain, tanpa ruang sisa di bawahnya', async ({ page }) => {
+    const visit = visitOf('/settings/company');
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const title = page.getByRole('heading', { level: 2, name: messages.companySettings.logoLabel });
+    await openAt(page, visit?.path ?? '', title, visit?.instead);
+
+    const help = page.getByText(messages.companySettings.logoHelp);
+    expect((await insetOf(help)).under).toBeLessThan(24);
+    expect((await insetOf(title)).left).toBe(16);
+  });
+
+  test('Kesehatan Sistem di atas lembar, dengan status tanpa Tag', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await answerHealth(page);
+    await openAt(page, '/settings/health', page.getByTestId('health-database'));
+
+    await expect(page.getByRole('main').locator('.ant-tag')).toHaveCount(0);
+    await expect(page.getByRole('main').locator('.ant-card')).toHaveCount(1);
+  });
 });
