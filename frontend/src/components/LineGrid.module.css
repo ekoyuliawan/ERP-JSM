@@ -25,7 +25,13 @@
   top: 0;
   z-index: 3;
   height: var(--ant-list-head-height);
+  padding-block: var(--ant-padding-xxs);
   line-height: var(--ant-head-line-height);
+}
+
+/* What belongs to the column before it stands as far from it as two columns do. */
+.grid thead th[data-muted] {
+  padding-inline-start: var(--ant-grid-cell-padding);
 }
 
 /* Each line is as tall as one line of text, whatever is said of its cells: no line ever moves. */
@@ -116,7 +122,7 @@
 }
 
 .cell[data-muted] output {
-  padding-inline-start: 0;
+  padding-inline-start: calc(var(--ant-margin) - var(--ant-grid-cell-padding));
   color: var(--ant-color-text-secondary);
 }
 
@@ -216,6 +222,11 @@
   white-space: nowrap;
 }
 
+/* The last button of a line ends where the page's content does, not at the edge of the window. */
+.grid tbody tr[data-line] > td.remove {
+  padding-inline-end: var(--ant-page-padding);
+}
+
 .grid .remove button {
   width: var(--ant-line-button-width);
   height: var(--ant-line-button-width);
@@ -237,11 +248,11 @@
 }
 
 .removeColumn {
-  width: calc(var(--ant-line-button-width) + var(--ant-padding-xs));
+  width: calc(var(--ant-line-button-width) + var(--ant-page-padding));
 }
 
 .menuColumn {
-  width: calc(2 * var(--ant-line-button-width) + var(--ant-padding-xs));
+  width: calc(2 * var(--ant-line-button-width) + var(--ant-page-padding));
 }
 
 .figureColumn {
@@ -293,6 +304,9 @@
     position: absolute;
     inset-inline: 0;
     bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: safe center;
     height: var(--ant-lane-height);
     overflow-y: auto;
     padding: var(--ant-padding-xxs) var(--ant-page-padding);
@@ -300,6 +314,12 @@
     background: var(--ant-color-primary-bg);
     opacity: 0;
     pointer-events: none;
+  }
+
+  /* A line more for two things said of the taxes. The place kept for the lane grows with it
+     (DocumentFormPage), so it covers no line. */
+  .lane:has([data-crowded]) {
+    height: calc(var(--ant-lane-height) + var(--ant-margin));
   }
 
   .grid[data-lane] tbody:not(:has(tr[data-active])) tr[data-line='0'] + .note .lane,

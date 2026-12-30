@@ -7,6 +7,7 @@ import { type Locator, type Page, expect, test } from '@playwright/test';
 import { messages } from '../src/lib/messages/index.ts';
 import {
   answer,
+  busy,
   clippedText,
   faintPlaceholders,
   openAt,
@@ -260,6 +261,7 @@ test.describe('form dokumen', () => {
   // short one with every figure of the bar at its longest.
   for (const [width, height, id, least] of [
     [1440, 900, longDraft.id, 14],
+    [1366, 650, longDraft.id, 10],
     [1280, 600, worstDraft.id, 7],
   ] as const) {
     test(`paling sedikit ${String(least)} baris terlihat pada ${String(width)} × ${String(height)}`, async ({
@@ -1696,6 +1698,12 @@ test.describe('form Tagihan Vendor', () => {
     }
     return box;
   };
+  /** Where the box starts that a date is typed in: the input stands lower, inside it. */
+  const isianTop = (input: Locator) =>
+    input.evaluate(
+      (part) =>
+        (part.closest('.ant-picker, .ant-input-affix-wrapper') ?? part).getBoundingClientRect().y,
+    );
 
   for (const [width, height] of [
     [1280, 600],
@@ -1717,11 +1725,10 @@ test.describe('form Tagihan Vendor', () => {
       await expect(page.getByText(shared.addLine, { exact: true })).toBeVisible();
       await expect(page.getByText('salin dari atas')).toBeHidden();
       expect((await boxOf(headInput(page, text.billNumberLabel))).height).toBe(32);
-      // Termin pembayaran stands beside the second row of isian, not under it.
-      const second = await boxOf(headInput(page, text.taxInvoiceDateLabel));
-      const term = await boxOf(terms(page));
-      expect(term.y).toBeLessThan(second.y + second.height);
-      expect(term.x).toBeGreaterThan(second.x + second.width);
+      // The isian stand on one line, the seldom filled ones behind Lainnya, with the Termin under.
+      const first = await boxOf(headInput(page, text.billNumberLabel));
+      expect(await isianTop(headInput(page, text.dueDateLabel))).toBe(first.y);
+      expect((await boxOf(terms(page))).y).toBeGreaterThan(first.y + first.height);
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
 
@@ -1747,15 +1754,150 @@ test.describe('form Tagihan Vendor', () => {
         [text.billNumberLabel, unbroken + unbroken],
         [text.taxInvoiceNumberLabel, '123'],
         [text.taxInvoiceDateLabel, ''],
+        // The longest one, under the narrowest isian.
+        [text.dueDateLabel, 'abc'],
       ] as const) {
-        await headInput(page, label).fill(typed);
-        await headInput(page, label).press('Tab');
-        await expect(headInput(page, label)).toHaveAttribute('aria-invalid', 'true');
+        const input = headInput(page, label);
+        await input.fill(typed);
+        await input.press('Tab');
+        await expect(input).toHaveAttribute('aria-invalid', 'true');
         expect(await place()).toEqual(before);
+        const gap = await input.evaluate((element) => {
+          const item = element.closest('.ant-form-item');
+          const box = element.closest('.ant-picker, .ant-input-affix-wrapper') ?? element;
+          const said = item?.querySelector('.ant-form-item-explain');
+          return (said?.getBoundingClientRect().top ?? 0) - box.getBoundingClientRect().bottom;
+        });
+        expect(gap).toBeCloseTo(4, 0);
       }
       expect(await pageScroll(page)).toBeLessThanOrEqual(0);
     });
   }
+
+  // The lines of a bill are what is checked against the paper one (#637).
+  for (const [width, height, least] of [
+    [1280, 600, 7],
+    [1366, 650, 9],
+  ] as const) {
+    test(`tagihan biasa memperlihatkan paling sedikit ${String(least)} baris pada ${String(width)} × ${String(height)}`, async ({
+      page,
+    }) => {
+      const usual = billForms.usualBill;
+      await page.setViewportSize({ width, height });
+      await openAt(
+        page,
+        `/purchasing/bills/${usual.id}/edit`,
+        page.getByText(shared.save, { exact: true }),
+        {
+          ...billForms.usual,
+          [`/api/v1/ap-bills/${usual.id}`]: {
+            ...usual,
+            lines: Array.from({ length: 12 }, (_, index) => ({
+              ...usual.lines[0],
+              line_no: index + 1,
+            })),
+          },
+        },
+      );
+
+      expect(await linesSeen(page)).toBeGreaterThanOrEqual(least);
+    });
+  }
+
+  test('Faktur Pajak di balik Lainnya dicapai dengan Tab, dan tombolnya menandai yang terisi', async ({
+    page,
+  }) => {
+    await openUsual(page, 1366, 650);
+    const more = page.getByRole('button', { name: shared.moreFields });
+    const number = headInput(page, text.taxInvoiceNumberLabel);
+    await expect(number).not.toBeInViewport({ ratio: 1 });
+    await expect(more.getByRole('img', { name: shared.notesFilled })).toBeVisible();
+
+    await headInput(page, text.dueDateLabel).focus();
+    await page.keyboard.press('Tab');
+
+    await expect(number).toBeFocused();
+    await expect(number).toBeInViewport({ ratio: 1 });
+    expect(await uncovered(number)).toBe(true);
+    // Its date stands beside it.
+    const date = headInput(page, text.taxInvoiceDateLabel);
+    expect(await isianTop(date)).toBe((await boxOf(number)).y);
+    await page.keyboard.press('Tab');
+    await expect(date).toBeFocused();
+    await expect(date).toBeInViewport({ ratio: 1 });
+
+    // A click between two isian does not fold them away.
+    const first = await boxOf(number);
+    await page.mouse.click(first.x + first.width + 6, first.y + first.height / 2);
+    await expect(more).toHaveAttribute('aria-expanded', 'true');
+    await expect(date).toBeFocused();
+
+    // What is wrong with one of them does not lie over the name of the next.
+    await number.fill('123');
+    await date.focus();
+    await expect(number).toHaveAttribute('aria-invalid', 'true');
+    const said = page.getByText(text.taxInvoiceNumberInvalid, { exact: true });
+    const next = page.locator('label', { hasText: text.notesLabel });
+    await expect
+      .poll(async () => (await boxOf(next)).y - (await boxOf(said)).y - (await boxOf(said)).height)
+      .toBeGreaterThanOrEqual(0);
+  });
+
+  test('isian uang muka setinggi baris kisi, dan judulnya 8px dari tabelnya, 16px dari atasnya', async ({
+    page,
+  }) => {
+    await openUsual(page, 1366, 650);
+    await page.getByRole('button', { name: /^Potong uang muka/ }).click();
+    const group = page.getByRole('group', { name: text.depositsTitle });
+    await group.getByRole('checkbox').check();
+
+    const row = await boxOf(group.locator('tbody tr.ant-table-row'));
+    const input = await boxOf(group.locator('tbody input[inputmode="decimal"]'));
+    const line = await boxOf(lines(page).locator('tbody tr[data-line]').first());
+    expect(row.height).toBeCloseTo(line.height, 0);
+    expect(row.height - input.height).toBeLessThanOrEqual(1);
+
+    const title = await boxOf(group.getByRole('heading', { name: text.depositsTitle }));
+    const head = await boxOf(group.locator('thead'));
+    const above = await boxOf(lines(page));
+    expect(head.y - (title.y + title.height)).toBeCloseTo(8, 0);
+    expect(title.y - (above.y + above.height)).toBeCloseTo(16, 0);
+  });
+
+  // What differs of both taxes takes a line more, and nothing of it, or of the lines, is covered.
+  test('jalur pajak dengan dua selisih terbaca utuh tanpa menutupi baris', async ({ page }) => {
+    await openUsual(page, 1280, 600);
+    const holder = lane(page, 1).locator('..');
+    const low = await boxOf(holder);
+    for (const label of [text.ppnLabel, text.pph23Label]) {
+      await cell(page, label, 1).fill('1');
+      await cell(page, label, 1).press('Tab');
+    }
+
+    for (const name of [text.restorePpn, text.restorePph23]) {
+      await expect(lane(page, 1).getByRole('button', { name: new RegExp(name) })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+    const hidden = await holder.evaluate((part) => part.scrollHeight - part.clientHeight);
+    expect(hidden).toBeLessThanOrEqual(0);
+    // The window of the lines ends where the lane, now higher, begins.
+    const high = await boxOf(holder);
+    expect(high.height).toBeGreaterThan(low.height);
+    const window = await boxOf(page.locator('#baris'));
+    expect(window.y + window.height).toBeLessThanOrEqual(high.y + 1);
+  });
+
+  test('jalur pajak memberi ruang yang sama di atas dan di bawah isiannya', async ({ page }) => {
+    await openUsual(page, 1366, 650);
+    const input = await boxOf(cell(page, text.ppnLabel, 1));
+    // The lane itself, drawn around the group of the line's taxes.
+    const holder = await boxOf(lane(page, 1).locator('..'));
+
+    const above = input.y - holder.y;
+    const below = holder.y + holder.height - (input.y + input.height);
+    expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+  });
 
   test('di jendela yang tinggi kepala form dan petunjuk tombol tetap seperti biasa', async ({
     page,
@@ -1764,8 +1906,8 @@ test.describe('form Tagihan Vendor', () => {
 
     await expect(page.getByText('salin dari atas')).toBeVisible();
     expect((await boxOf(headInput(page, text.billNumberLabel))).height).toBe(36);
-    const second = await boxOf(headInput(page, text.taxInvoiceDateLabel));
-    expect((await boxOf(terms(page))).y).toBeGreaterThan(second.y + second.height);
+    const first = await boxOf(headInput(page, text.billNumberLabel));
+    expect((await boxOf(terms(page))).y).toBeGreaterThan(first.y + first.height);
 
     // Made shorter while something is typed in: the isian is not drawn anew.
     await headInput(page, text.billNumberLabel).focus();
@@ -2100,6 +2242,45 @@ test.describe('form Tanda Terima', () => {
   const text = messages.invoiceHandovers;
   const visit = visits.find(({ route }) => route === '/sales/invoice-handovers/new');
 
+  test('isiannya setinggi dan serapat form lain, dan pesan salah tidak menggeser dokumennya', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const save = page.getByRole('button', { name: text.save });
+    await openAt(page, visit?.path ?? '', save, visit?.instead);
+    const boxAt = async (part: Locator) => {
+      const box = await part.boundingBox();
+      expect(box).not.toBeNull();
+      return box ?? { x: 0, y: 0, width: 0, height: 0 };
+    };
+    const select = page.locator('.ant-select', {
+      has: page.getByRole('combobox', { name: text.customerLabel }),
+    });
+    const date = page.getByLabel(text.handoverDateLabel);
+    const picker = page.locator('.ant-picker', { has: date });
+
+    const chosen = await boxAt(select);
+    const dated = await boxAt(picker);
+    expect(chosen.height).toBe(32);
+    expect(dated.height).toBe(32);
+    expect(dated.x - (chosen.x + chosen.width)).toBeCloseTo(12, 0);
+
+    // The sentence about the checkboxes is close under them, and clear of the documents.
+    const tick = await boxAt(
+      page.getByRole('group', { name: text.enclosuresLabel }).locator('label').first(),
+    );
+    const hint = await boxAt(page.getByText(text.enclosuresHelp, { exact: true }));
+    const documents = await boxAt(page.locator('#baris'));
+    expect(hint.y - (tick.y + tick.height)).toBeGreaterThanOrEqual(4);
+    expect(hint.y - (tick.y + tick.height)).toBeLessThanOrEqual(8);
+    expect(documents.y - (hint.y + hint.height)).toBeGreaterThanOrEqual(12);
+
+    await date.fill('abc');
+    await date.press('Tab');
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
+    await expect.poll(async () => (await boxAt(page.locator('#baris'))).y).toBe(documents.y);
+  });
+
   // The fields over the documents turn to more lines in a narrow window.
   for (const [width, height] of [
     [1024, 600],
@@ -2123,4 +2304,203 @@ test.describe('form Tanda Terima', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
     });
   }
+});
+
+// The room of a document's form: its head, the end of its lines, and its bar (#637).
+test.describe('kepala, ujung baris, dan bilah form dokumen', () => {
+  const text = messages.salesInvoices;
+  const shared = messages.documentForm;
+  const openInvoice = async (page: Page, instead: Record<string, unknown> = {}) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    await openAt(
+      page,
+      `/sales/invoices/${draft.id}/edit`,
+      page.getByText(shared.save, { exact: true }),
+      instead,
+    );
+  };
+
+  /**
+   * The isian that stand alone on a second or later line of a form's fields; with `buttons`, the
+   * button an isian is folded behind counts as one.
+   */
+  const alone = (page: Page, buttons: boolean) =>
+    page.locator('form [data-header-fields]').evaluateAll(
+      (groups, buttons) =>
+        groups.flatMap((group) => {
+          // What is folded behind a button has lines of its own.
+          if (group.closest('button[aria-expanded] + div') !== null) {
+            return [];
+          }
+          const lines: { bottom: number; labels: string[]; count: number }[] = [];
+          for (const part of group.children) {
+            const { top, bottom, height } = part.getBoundingClientRect();
+            if (height === 0) {
+              continue;
+            }
+            const folded = part.querySelector(':scope > button') !== null;
+            const count = folded ? Number(buttons) : part.querySelectorAll('.ant-form-item').length;
+            let line = lines.at(-1);
+            if (line === undefined || top >= line.bottom) {
+              line = { bottom, labels: [], count: 0 };
+              lines.push(line);
+            }
+            line.bottom = Math.max(line.bottom, bottom);
+            line.count += count;
+            line.labels.push(part.textContent);
+          }
+          return lines
+            .slice(1)
+            .flatMap((line) => (line.count < 2 ? [line.labels.join(' | ')] : []));
+        }),
+      buttons,
+    );
+
+  for (const visit of visits.filter(
+    // The forms of documents: those of masters have cards, not fields over lines.
+    ({ route }) => /\/(new|edit)$/.test(route) && !/\/(settings|customers|vendors)\//.test(route),
+  )) {
+    test(`tidak ada isian sendirian di baris kedua: ${visit.route}${visit.state === undefined ? '' : ` (${visit.state})`}`, async ({
+      page,
+    }) => {
+      for (const [width, height] of [
+        [1366, 650],
+        [1280, 600],
+        [1200, 900],
+      ] as const) {
+        await page.setViewportSize({ width, height });
+        await openAt(page, visit.path, page.locator('form').first(), visit.instead);
+        await page.evaluate(() => document.fonts.ready);
+        await expect(page.locator(busy)).toHaveCount(0);
+
+        // A form without fields of its own would pass for saying nothing.
+        await expect(page.locator('form [data-header-fields]').first()).toBeVisible();
+
+        // At 1200px there are two lines, and Catatan goes to the second with an isian.
+        expect(await alone(page, width === 1200), `${String(width)}px`).toEqual([]);
+      }
+    });
+  }
+
+  test('nama Pelanggan 24 huruf utuh pada 1366px', async ({ page }) => {
+    const name = 'PT Sinar Jaya Abadi Raya';
+    expect(name).toHaveLength(24);
+    const named = { ...customer, name };
+    await openInvoice(page, {
+      '/api/v1/sales-invoices/form-options': {
+        ...formOptions,
+        customers: [{ ...formOptions.customers[0], name }],
+      },
+      [`/api/v1/sales-invoices/${draft.id}`]: { ...draft, customer: named },
+    });
+    const chosen = page
+      .locator('.ant-select', {
+        has: page.getByRole('combobox', { name: text.customerLabel }),
+      })
+      .locator('.ant-select-content');
+
+    await expect(chosen).toContainText(name);
+    expect(await chosen.evaluate((part) => part.scrollWidth - part.clientWidth)).toBe(0);
+  });
+
+  test('kepala tabel dua baris berjarak 4px dari tepi atas dan bawahnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    const receipt = visits.find(({ route }) => route === '/sales/customer-payments/new');
+    await openAt(
+      page,
+      receipt?.path ?? '',
+      page.locator('#baris thead th').first(),
+      receipt?.instead,
+    );
+    await page.evaluate(() => document.fonts.ready);
+
+    const rooms = await page.locator('#baris thead th').evaluateAll((heads) =>
+      heads.flatMap((head) => {
+        const words = document.createRange();
+        words.selectNodeContents(head);
+        const inner = words.getBoundingClientRect();
+        const outer = head.getBoundingClientRect();
+        return inner.height === 0
+          ? []
+          : [Math.min(inner.top - outer.top, outer.bottom - inner.bottom)];
+      }),
+    );
+
+    expect(rooms.length).toBeGreaterThan(1);
+    expect(Math.min(...rooms)).toBeGreaterThanOrEqual(4);
+  });
+
+  test('memilih Akun biaya tidak menggeser Nominal biaya di sampingnya', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const transfer = visits.find(({ route }) => route === '/cash-bank/transfers/new');
+    const amount = page.getByLabel(messages.cashTransfers.feeAmountLabel, { exact: true });
+    await openAt(page, transfer?.path ?? '', amount, transfer?.instead);
+    await page.evaluate(() => document.fonts.ready);
+    const before = await amount.boundingBox();
+
+    await page.getByRole('combobox', { name: messages.cashTransfers.feeAccountLabel }).click();
+    await page.locator('.ant-select-item-option').first().click();
+    await expect(page.locator('.ant-select-dropdown:visible')).toHaveCount(0);
+
+    expect(await amount.boundingBox()).toEqual(before);
+  });
+
+  test('menu baris berdiri 16px dari tepi jendela', async ({ page }) => {
+    await openInvoice(page);
+
+    const menu = page.getByRole('button', { name: shared.lineMenu(1) });
+    const box = await menu.boundingBox();
+
+    expect(1366 - ((box?.x ?? 0) + (box?.width ?? 0))).toBeCloseTo(16, 0);
+  });
+
+  test('label angka di bilah sebaris, dan angkanya duduk di satu garis dasar', async ({ page }) => {
+    await openInvoice(page);
+
+    const measured = await page.locator('form output[aria-labelledby]').evaluateAll((outputs) =>
+      outputs.map((output) => {
+        const label = document.getElementById(output.getAttribute('aria-labelledby') ?? '');
+        // An empty box inside the digits stands on their baseline.
+        const mark = document.createElement('span');
+        mark.style.display = 'inline-block';
+        (output.firstElementChild ?? output).append(mark);
+        const baseline = mark.getBoundingClientRect().bottom;
+        mark.remove();
+        return { label: label?.getBoundingClientRect().top ?? 0, baseline };
+      }),
+    );
+
+    expect(measured.length).toBeGreaterThan(1);
+    for (const key of ['label', 'baseline'] as const) {
+      const all = measured.map((each) => each[key]);
+      expect(Math.max(...all) - Math.min(...all), key).toBeLessThanOrEqual(0.5);
+    }
+  });
+
+  test('petunjuk berdiri dekat di bawah isian dan berjarak dari tabel', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 650 });
+    const receipt = visits.find(({ route }) => route === '/cash-bank/receipts/new');
+    await openAt(
+      page,
+      receipt?.path ?? '',
+      page.getByText(shared.save, { exact: true }),
+      receipt?.instead,
+    );
+    // Its words, not the box around them, which keeps the room over the table as padding.
+    const hint = await page
+      .getByText(messages.cashReceipts.linesHelp, { exact: true })
+      .evaluate((part) => {
+        const words = document.createRange();
+        words.selectNodeContents(part);
+        const { y, height } = words.getBoundingClientRect();
+        return { y, height };
+      });
+    const input = await page.getByLabel(messages.cashReceipts.referenceLabel).boundingBox();
+    const table = await page.getByRole('table', { name: shared.linesTitle }).boundingBox();
+
+    const under = hint.y - ((input?.y ?? 0) + (input?.height ?? 0));
+    expect(under).toBeGreaterThanOrEqual(4);
+    expect(under).toBeLessThanOrEqual(8);
+    expect((table?.y ?? 0) - (hint.y + hint.height)).toBeGreaterThanOrEqual(12);
+  });
 });

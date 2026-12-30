@@ -98,6 +98,7 @@ function BillHeader({ form, options, saved, idPrefix }: PartProps) {
       options={options}
       saved={saved}
       idPrefix={idPrefix}
+      foldsRare
       onVendorChosen={() => {
         // The deposits chosen are the old Vendor's.
         form.setValue('deposits', [], { shouldDirty: true });

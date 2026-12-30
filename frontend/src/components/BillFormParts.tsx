@@ -1,5 +1,6 @@
+import { DotsThreeIcon } from '@phosphor-icons/react/dist/csr/DotsThree';
 import { type ReactNode, useRef } from 'react';
-import { type FieldValues, type UseFormReturn, useWatch } from 'react-hook-form';
+import { type FieldValues, type UseFormReturn, useFormState, useWatch } from 'react-hook-form';
 
 import type { APBill, APBillFormOptions } from '../lib/api/client';
 import {
@@ -14,7 +15,8 @@ import { messages } from '../lib/messages';
 import { asksFirstDate } from '../lib/taxInvoiceForm';
 import { DateField, RefSelect } from './DocumentFormFields';
 import { DuplicateBills } from './DuplicateBills';
-import { HeaderField, HeaderFields } from './HeaderFields';
+import { FoldedFields } from './FoldedFields';
+import { HeaderField, HeaderFields, HeaderPair } from './HeaderFields';
 import { NotesField } from './NotesField';
 import { PaymentTermPanel } from './PaymentTermPanel';
 import { TextField } from './TextField';
@@ -58,6 +60,11 @@ interface BillHeaderFieldsProps<Values extends BillHeaderValues> {
   onVendorChosen: () => void;
   /** What the bill is for, as HeaderFields, where that is in the header too: before Catatan. */
   children?: ReactNode;
+  /**
+   * Folds the Faktur Pajak, which may come later, and Catatan behind Lainnya, so the fields stand
+   * on one line and the lines of the bill have the room.
+   */
+  foldsRare?: boolean;
 }
 
 /** The fields of the Vendor's bill itself: who, its number and dates, its Faktur Pajak. */
@@ -68,6 +75,7 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   idPrefix,
   onVendorChosen,
   children,
+  foldsRare = false,
 }: BillHeaderFieldsProps<Values>) {
   const form = billHeaderForm(ownForm);
   const { control, getValues, trigger } = form;
@@ -101,6 +109,47 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
   const [vendorId, number] = useWatch({ control, name: ['vendor_id', 'vendor_bill_number'] });
   const duplicates =
     vendorId === saved?.vendor.id && number === saved.vendor_bill_number ? saved.duplicates : [];
+  const taxInvoice = (
+    <>
+      <HeaderField holds="number">
+        <TextField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_number"
+          label={text.taxInvoiceNumberLabel}
+          placeholder={text.taxInvoicePlaceholder}
+          revalidates={['tax_invoice_date']}
+        />
+      </HeaderField>
+      <HeaderField>
+        <DateField
+          control={control}
+          idPrefix={idPrefix}
+          name="tax_invoice_date"
+          label={text.taxInvoiceDateLabel}
+          id={`${idPrefix}-tax-invoice-date`}
+          onChanged={recheckTaxInvoice}
+        />
+      </HeaderField>
+      {asksFirstDate(taxInvoiceNumber, held?.number ?? '') && (
+        <HeaderField>
+          <DateField
+            control={control}
+            idPrefix={idPrefix}
+            name="tax_invoice_first_date"
+            label={text.taxInvoiceFirstDateLabel}
+            extra={
+              held?.number === taxInvoiceNumber
+                ? text.taxInvoiceFirstDateKept(formatDate(held.first_date))
+                : text.taxInvoiceFirstDateHelp
+            }
+            id={`${idPrefix}-tax-invoice-first-date`}
+            required={held?.number !== taxInvoiceNumber}
+          />
+        </HeaderField>
+      )}
+    </>
+  );
   return (
     <HeaderFields>
       <HeaderField holds="name">
@@ -168,46 +217,55 @@ export function BillHeaderFields<Values extends BillHeaderValues & FieldValues>(
           required
         />
       </HeaderField>
-      <HeaderField holds="number">
-        <TextField
-          control={control}
-          idPrefix={idPrefix}
-          name="tax_invoice_number"
-          label={text.taxInvoiceNumberLabel}
-          placeholder={text.taxInvoicePlaceholder}
-          revalidates={['tax_invoice_date']}
-        />
-      </HeaderField>
-      <HeaderField>
-        <DateField
-          control={control}
-          idPrefix={idPrefix}
-          name="tax_invoice_date"
-          label={text.taxInvoiceDateLabel}
-          id={`${idPrefix}-tax-invoice-date`}
-          onChanged={recheckTaxInvoice}
-        />
-      </HeaderField>
-      {asksFirstDate(taxInvoiceNumber, held?.number ?? '') && (
-        <HeaderField>
-          <DateField
-            control={control}
-            idPrefix={idPrefix}
-            name="tax_invoice_first_date"
-            label={text.taxInvoiceFirstDateLabel}
-            extra={
-              held?.number === taxInvoiceNumber
-                ? text.taxInvoiceFirstDateKept(formatDate(held.first_date))
-                : text.taxInvoiceFirstDateHelp
-            }
-            id={`${idPrefix}-tax-invoice-first-date`}
-            required={held?.number !== taxInvoiceNumber}
-          />
-        </HeaderField>
+      {foldsRare ? (
+        <RareFields form={form}>
+          {taxInvoice}
+          <HeaderField holds="name">
+            <TextField
+              control={control}
+              idPrefix={idPrefix}
+              name="notes"
+              label={text.notesLabel}
+              multiline
+            />
+          </HeaderField>
+        </RareFields>
+      ) : (
+        <HeaderPair>{taxInvoice}</HeaderPair>
       )}
       {children}
-      <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
+      {!foldsRare && (
+        <NotesField control={control} idPrefix={idPrefix} name="notes" label={text.notesLabel} />
+      )}
     </HeaderFields>
+  );
+}
+
+/** The fields of a bill that are seldom filled in with it, behind Lainnya. */
+function RareFields({
+  form,
+  children,
+}: {
+  form: UseFormReturn<BillHeaderValues>;
+  children: ReactNode;
+}) {
+  const names = [
+    'tax_invoice_number',
+    'tax_invoice_date',
+    'tax_invoice_first_date',
+    'notes',
+  ] as const;
+  const held = useWatch({ control: form.control, name: names });
+  const { errors } = useFormState({ control: form.control, name: names });
+  return (
+    <FoldedFields
+      label={messages.documentForm.moreFields}
+      icon={<DotsThreeIcon aria-hidden />}
+      isFilled={held.some((value) => value.trim() !== '')}
+      isInvalid={names.some((name) => errors[name] !== undefined)}
+    >
+      <HeaderFields>{children}</HeaderFields>
+    </FoldedFields>
   );
 }
 

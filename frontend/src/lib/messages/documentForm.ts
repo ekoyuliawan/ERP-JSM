@@ -30,6 +30,8 @@ export const documentForm = {
   wrongEmpty: 'Wajib',
   wrongUnchosen: 'Pilih…',
   notesFilled: 'sudah diisi',
+  /** Folds the isian of a header that are seldom filled in, such as a Faktur Pajak that may come later. */
+  moreFields: 'Lainnya',
   readyToSubmit: 'Siap diajukan',
   submitRefused: (draft: string) => `Belum diajukan, tersimpan sebagai ${draft}`,
   unchangedSinceReturn: 'Belum ada perubahan sejak dikembalikan',

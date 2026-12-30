@@ -146,6 +146,12 @@
     height: var(--ant-lane-height);
   }
 
+  /* Of the lane that is seen: the active line's, or the first's while none is (LineGrid). */
+  .area:has(tr[data-active] + tr [data-crowded]) > .lanePlace,
+  .area:has(tbody:not(:has(tr[data-active])) tr[data-line='0'] + tr [data-crowded]) > .lanePlace {
+    height: calc(var(--ant-lane-height) + var(--ant-margin));
+  }
+
   /* As the lines do, never so low that the lane covers them. */
   .area {
     min-height: calc(4 * var(--ant-control-height) + var(--ant-lane-height));
@@ -175,6 +181,14 @@
 
 /* A laptop's browser is short: what the lines can do without gives them its room (#569). */
 @media screen and (min-width: 1024px) and (max-height: 760px) {
+  .head {
+    padding-top: var(--ant-padding-xxs);
+  }
+
+  .head[data-aside] section > div {
+    padding-bottom: var(--ant-padding-xxs);
+  }
+
   /* Bantuan names these keys too. */
   .lineHints {
     display: none;

@@ -24,7 +24,7 @@ export function DueDateField({
           : text.dueFollowsTerm(customer.payment_term.name)
       }
     >
-      {due !== undefined && formatDate(due)}
+      {due === undefined ? '–' : formatDate(due)}
     </ReadField>
   );
 }

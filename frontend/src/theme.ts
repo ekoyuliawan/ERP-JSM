@@ -122,15 +122,7 @@ const shape = {
   lineGridMinWidth: 900,
   // Not AntD tokens: the fields above a form's lines, each as wide as what it holds; how far a name
   // may stretch; the height of the label over them; and the folded Catatan once it is open.
-  fieldNameWidth: 240,
   fieldNameMaxWidth: 480,
-  fieldPartyWidth: 172,
-  fieldSubjectWidth: 120,
-  fieldNumberWidth: 190,
-  fieldAmountWidth: 184,
-  fieldCodeWidth: 160,
-  fieldDateWidth: 148,
-  fieldReadWidth: 104,
   fieldLabelHeight: 20,
   notesWidth: 360,
   // Not AntD tokens: the buttons at the end of a line.
@@ -177,8 +169,14 @@ export type WindowSize = Record<keyof typeof windowQueries, boolean>;
 /** A short window, such as a laptop's browser, from the width where a form is as tall as it. */
 export const shortFormQuery = `(min-width: 1024px) and ${windowQueries.short}`;
 
-/** The isian above a form's lines in such a window: lower, so more lines show (#569). */
-export const shortHeadTheme: ThemeConfig = { token: { controlHeight: 32 } };
+/**
+ * The isian above a form's lines in such a window: lower, and with the room of one line of a
+ * message under them, so more lines show (#569).
+ */
+export const shortHeadTheme: ThemeConfig = {
+  token: { controlHeight: 32 },
+  components: { Form: { itemMarginBottom: 24 } },
+};
 
 const gridPadding = ({ below1240, below1366 }: Pick<WindowSize, 'below1240' | 'below1366'>) =>
   below1240 ? 6 : below1366 ? 8 : 10;
@@ -193,9 +191,22 @@ const gridRowHeight = (short: boolean) => (short ? 30 : 36);
 // sides of a cell, and the columns. An amount's holds 13 digits and the sen.
 function sized({ short, below1240, below1366, below1440, from1680 }: WindowSize) {
   return {
-    // The lane under a line grid: a line of isian, and under it what differs from the computation,
-    // of each tax on its own line where the window is too narrow for both.
-    laneHeight: gridRowHeight(short) + (below1240 ? 2 : 1) * 26 + 8,
+    // The lane under a line grid: a line of isian with the same room above and under it; where the
+    // window is too narrow for both taxes beside each other, a second one under it.
+    laneHeight: gridRowHeight(short) + 20 + (below1240 ? 26 : 0),
+    // The fields above a form's lines, each as wide as what it holds: narrower where the window is,
+    // so a form keeps them on as few lines, and no name is left alone on one.
+    fieldNameWidth: below1240 ? 200 : below1366 ? 220 : 240,
+    // A Pelanggan beside many fields; from 1366px its name of 24 letters is whole. Below 1240px the
+    // fields take two lines whatever it has, so it is wide enough that the second is not Catatan alone.
+    fieldPartyWidth: below1240 ? 340 : below1366 ? 180 : 280,
+    fieldSubjectWidth: 104,
+    // The longest label of a number, a Pelanggan's No. PO, holds it wider than these.
+    fieldNumberWidth: below1240 ? 160 : below1440 ? 176 : 190,
+    fieldAmountWidth: 184,
+    fieldCodeWidth: 160,
+    fieldDateWidth: below1240 ? 132 : 148,
+    fieldReadWidth: below1240 ? 88 : 104,
     titleHeight: short ? 48 : 56,
     listBarHeight: short ? 44 : 48,
     stripHeight: short ? 36 : 44,

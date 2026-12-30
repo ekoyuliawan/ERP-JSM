@@ -1,12 +1,16 @@
-import { Alert, Checkbox, type TableColumnsType, theme } from 'antd';
+import { Alert, Checkbox, ConfigProvider, type TableColumnsType, Typography, theme } from 'antd';
 import type { Control, FieldValues, Path } from 'react-hook-form';
 
+import { useLineGridTheme } from '../hooks/useContentTheme';
 import type { Currency } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { proposedDeduction } from '../lib/depositDeduction';
 import { formatAmount } from '../lib/money';
 import { Amount } from './Amount';
+import { CutText } from './CutText';
+import styles from './DepositDeductions.module.css';
 import { NumberInput } from './DocumentFormFields';
+import lineStyles from './LineGrid.module.css';
 import { RowsTitle } from './RowsTitle';
 import { LineNote, SheetLines } from './SheetLines';
 
@@ -71,6 +75,7 @@ export function DepositDeductions<Values extends FieldValues>({
   onRemove,
 }: DepositDeductionsProps<Values>) {
   const { token } = theme.useToken();
+  const cellTheme = useLineGridTheme();
   const money = (amount: string) => <Amount shown={formatAmount(amount, currency.minor_unit)} />;
   const undeducted =
     rows.every((row) => row.chosen < 0) && rows.some((row) => row.refusal === undefined);
@@ -100,21 +105,36 @@ export function DepositDeductions<Values extends FieldValues>({
       key: 'number',
       render: (_, row) => (
         <>
-          {row.number}
-          {row.open !== undefined && <LineNote>{row.open.description}</LineNote>}
-          {row.refusal !== undefined && <LineNote>{row.refusal}</LineNote>}
+          {row.open === undefined ? (
+            row.number
+          ) : (
+            // One line, as a row of the grid above is.
+            <div className={styles.name}>
+              <CutText whole={`${row.number} ${row.open.description}`}>
+                {row.number}{' '}
+                <Typography.Text type="secondary">{row.open.description}</Typography.Text>
+              </CutText>
+            </div>
+          )}
+          {row.refusal !== undefined && (
+            <div className={styles.refusal}>
+              <LineNote>{row.refusal}</LineNote>
+            </div>
+          )}
         </>
       ),
     },
     {
       title: text.depositDateLabel,
       key: 'date',
+      className: styles.reads ?? '',
       render: (_, { open }) => open !== undefined && formatDate(open.date),
     },
     {
       title: text.depositRemainingLabel,
       key: 'remaining',
       align: 'right',
+      className: styles.reads ?? '',
       render: (_, { open }) => open !== undefined && money(open.remaining),
     },
     {
@@ -122,23 +142,28 @@ export function DepositDeductions<Values extends FieldValues>({
       key: 'amount',
       align: 'right',
       width: 'var(--ant-amount-column-width)',
+      // A cell of the grid above: the isian fills it and has no box of its own.
+      className: lineStyles.cell ?? '',
       render: (_, row) =>
         row.chosen >= 0 && (
-          <NumberInput
-            control={control}
-            idPrefix={idPrefix}
-            name={amountPath(row.chosen)}
-            label={text.depositAmountOf(row.number)}
-            required
-            width="100%"
-            format={(amount) => formatAmount(amount, currency.minor_unit)}
-          />
+          <ConfigProvider theme={cellTheme} variant="borderless">
+            <NumberInput
+              control={control}
+              idPrefix={idPrefix}
+              name={amountPath(row.chosen)}
+              label={text.depositAmountOf(row.number)}
+              required
+              width="100%"
+              format={(amount) => formatAmount(amount, currency.minor_unit)}
+            />
+          </ConfigProvider>
         ),
     },
     {
       title: text.depositPpnLabel,
       key: 'ppn',
       align: 'right',
+      className: styles.reads ?? '',
       render: (_, { share }) => share !== undefined && money(share.ppn),
     },
     ...(pph23Label === undefined
@@ -148,6 +173,7 @@ export function DepositDeductions<Values extends FieldValues>({
             title: pph23Label,
             key: 'pph23',
             align: 'right' as const,
+            className: styles.reads ?? '',
             render: (_: unknown, { share }: DeductionRow) =>
               share !== undefined && money(share.pph23),
           },
@@ -155,7 +181,13 @@ export function DepositDeductions<Values extends FieldValues>({
   ];
 
   return (
-    <div role="group" aria-label={text.depositsTitle}>
+    // Its amounts draw their own frame, as the cells of the grid above do.
+    <div
+      role="group"
+      aria-label={text.depositsTitle}
+      className={styles.deposits}
+      data-marks-invalid
+    >
       <RowsTitle>{text.depositsTitle}</RowsTitle>
       {undeducted && (
         <Alert

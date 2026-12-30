@@ -105,6 +105,12 @@ interface TaxDifferenceProps {
   onRestore: () => void;
 }
 
+/** Whether a tax was made something other than what the computation gives. */
+function differsFrom(held: string | null, computed: string): boolean {
+  const typed = typedTax(held);
+  return typed !== null && compareAmounts(typed, computed) !== 0;
+}
+
 /**
  * Under a tax that differs from the computation: what that is, and the way back to it. Nothing is
  * refused for it.
@@ -118,8 +124,7 @@ function TaxDifference({
   differs,
   onRestore,
 }: TaxDifferenceProps) {
-  const typed = typedTax(held);
-  const isChanged = typed !== null && compareAmounts(typed, computed) !== 0;
+  const isChanged = differsFrom(held, computed);
   const { token } = theme.useToken();
   return (
     <Flex align="center" gap={token.marginXS}>
@@ -180,9 +185,23 @@ export function LineTaxFields({
     computed !== null && bears.pph23 ? (typedTax(held.pph23) ?? computed.pph23) : '0';
   const showsPpn = computed !== null && bears.ppn;
   const showsPph23 = computed !== null && bears.pph23;
-  // What is typed stands on the first row, what differs from the computation under it.
+  const warnsIndividual = isIndividual && compareAmounts(withheld, '0') > 0;
+  // Two things said of the taxes do not fit beside the isian: the lane takes a line more for them.
+  const isCrowded =
+    [
+      showsPpn && differsFrom(held.ppn, computed.ppn),
+      showsPph23 && differsFrom(held.pph23, computed.pph23),
+      warnsIndividual,
+    ].filter(Boolean).length > 1;
+  // What is typed comes first, then what differs from the computation: beside it where there is
+  // room, so the taxes of a line take one row.
   return (
-    <Flex vertical align="start" gap={token.marginXXS}>
+    <Flex
+      align="center"
+      gap={`0 ${String(token.marginLG)}px`}
+      wrap
+      data-crowded={isCrowded || undefined}
+    >
       <Flex align="start" gap={token.marginLG} wrap>
         {showsPpn && (
           <>
@@ -234,7 +253,6 @@ export function LineTaxFields({
           />
         )}
       </Flex>
-      {/* Wrapped close, or the second difference would fall under the foot of the lane. */}
       <Flex align="center" gap={`${String(token.marginXXS)}px ${String(token.marginLG)}px`} wrap>
         {showsPpn && (
           <TaxDifference
@@ -262,10 +280,7 @@ export function LineTaxFields({
             }}
           />
         )}
-        <SettledWarning
-          type="warning"
-          message={isIndividual && compareAmounts(withheld, '0') > 0 ? text.pph23Individual : null}
-        />
+        <SettledWarning type="warning" message={warnsIndividual ? text.pph23Individual : null} />
       </Flex>
     </Flex>
   );

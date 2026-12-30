@@ -66,7 +66,9 @@ function TotalRow({ id, label, amount, final, minorUnit }: DocumentTotal & { min
         {label}
       </span>
       <ReadValue aria-labelledby={id} className={styles.amount}>
-        <Amount shown={formatAmount(amount, minorUnit)} />
+        <span className={styles.digits}>
+          <Amount shown={formatAmount(amount, minorUnit)} />
+        </span>
       </ReadValue>
     </div>
   );

@@ -68,7 +68,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-end;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: var(--ant-margin-xxs) var(--ant-margin-md);
 }
 
@@ -84,12 +84,22 @@
   line-height: var(--ant-line-height-sm);
 }
 
+/* One line box of the largest size for every amount, so the captions stand on one line and the
+   digits, large and small, on one baseline. */
 .figures .amount {
+  font-size: var(--ant-font-size-xl);
   font-weight: var(--ant-font-weight-medium);
+  line-height: var(--ant-font-height-lg);
+}
+
+.figures .digits {
+  font-size: var(--ant-font-size);
 }
 
 .figures .lead .amount {
-  font-size: var(--ant-font-size-xl);
   font-weight: var(--ant-font-weight-strong);
-  line-height: var(--ant-line-height-heading-4);
+}
+
+.figures .lead .digits {
+  font-size: var(--ant-font-size-xl);
 }

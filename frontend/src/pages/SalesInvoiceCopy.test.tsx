@@ -206,7 +206,7 @@ describe('Salin faktur', () => {
       const field = screen.getByRole('combobox', { name: label }).closest('.ant-select');
       expect(field).not.toHaveTextContent(/SINAR|JASA|Jasa Outsourcing|PPN12|BPO/);
     }
-    expect(screen.getByLabelText(text.dueDateLabel)).toBeEmptyDOMElement();
+    expect(screen.getByLabelText(text.dueDateLabel)).toHaveTextContent(/^–$/);
     const said = within(notice());
     expect(said.getByText(text.copiedDueUnset)).toBeVisible();
     // Without its Kode Pajak a line is priced without PPN, which the Total alone would not say.
