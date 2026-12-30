@@ -131,6 +131,28 @@ export function worsened(value: unknown, key: string): unknown {
   return value;
 }
 
+/** The keys an answer holds its rows under. */
+export const listKeys = ['items', 'rows', 'customers'];
+
+/** `body` on a quiet day: each list of rows cut to three, and `total` with it. */
+export function fewOf(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null) {
+    return body;
+  }
+  const cut = Object.entries(body).flatMap(([key, value]) =>
+    listKeys.includes(key) && Array.isArray(value) ? [[key, value.slice(0, 3)] as const] : [],
+  );
+  if (cut.length === 0) {
+    return body;
+  }
+  const kept = cut[0]?.[1].length ?? 0;
+  return {
+    ...body,
+    ...Object.fromEntries(cut),
+    ...('total' in body && typeof body.total === 'number' ? { total: kept } : {}),
+  };
+}
+
 /** Fixes the clock, and stills the page so nothing is read halfway through a fade. */
 export async function still(page: Page) {
   await page.clock.setFixedTime(today);
