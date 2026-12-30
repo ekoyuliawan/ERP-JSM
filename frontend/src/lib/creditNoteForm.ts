@@ -52,17 +52,21 @@ export interface CreditNoteValues {
   lines: CreditNoteLineValues[];
 }
 
-/** The draft rules the server also checks, so most mistakes show before saving. */
+/**
+ * The draft rules the server also checks, so most mistakes show before saving. A Draf may leave
+ * the Alasan and a line's Nilai dibatalkan empty: it is saved incomplete, and Ajukan says what is
+ * missing.
+ */
 export function creditNoteSchema(currency: Currency) {
   const line = z.object({
     invoice_line_no: z.string().min(1, { error: text.invoiceLineRequired }),
-    amount: positiveAmount(currency, text),
+    amount: positiveAmount(currency, text, { partial: true }),
   });
   return z
     .object({
       sales_invoice_id: z.string().min(1, { error: text.invoiceRequired }),
       document_date: requiredDate(text.dateRequired),
-      reason: documentText('long', text.reasonRequired),
+      reason: documentText('long'),
       buyer_note_number: documentText('short'),
       buyer_note_date: optionalDate(),
       notes: documentText('long'),
@@ -125,12 +129,15 @@ export function creditNoteValues(document: CreditNote): CreditNoteValues {
       .toSorted((a, b) => a.invoice_line_no - b.invoice_line_no)
       .map((line) => ({
         invoice_line_no: String(line.invoice_line_no),
-        amount: formatAmount(line.amount, minorUnit),
+        amount: line.amount === undefined ? '' : formatAmount(line.amount, minorUnit),
       })),
   };
 }
 
-/** The request for values that passed the schema: amounts become exact decimal strings. */
+/**
+ * The request for values that passed the schema: amounts become exact decimal strings, and one
+ * not typed yet is left out.
+ */
 export function creditNoteInput(values: CreditNoteValues): CreditNoteInput {
   return {
     sales_invoice_id: values.sales_invoice_id,
@@ -142,7 +149,7 @@ export function creditNoteInput(values: CreditNoteValues): CreditNoteInput {
     ...(values.notes === '' ? {} : { notes: values.notes }),
     lines: values.lines.map((line) => ({
       invoice_line_no: Number(line.invoice_line_no),
-      amount: parseAmount(line.amount) ?? line.amount,
+      ...(line.amount.trim() === '' ? {} : { amount: parseAmount(line.amount) ?? line.amount }),
     })),
   };
 }
@@ -306,6 +313,11 @@ export function pricedLine(
     dpp: reversed(priced.dpp, invoiceLine.dpp_left),
     ppn: reversed(priced.ppn, invoiceLine.ppn_left),
   };
+}
+
+/** Whether a checked line still lacks its Nilai dibatalkan. */
+export function isIncompleteCreditNoteLine({ amount }: CreditNoteLineValues): boolean {
+  return amount.trim() === '';
 }
 
 /** The totals of the lines typed so far; a line not yet priced counts as nothing. */

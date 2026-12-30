@@ -119,7 +119,7 @@ function entryLine(document: SourceDocument, line: EntryPlan['lines'][number]): 
     throw new Error('the document builders post at exchange rate 1 only');
   }
   return {
-    account: line.account,
+    account: given(line.account),
     side: line.side,
     currency_code: document.currency.code,
     exchange_rate: document.exchange_rate,
@@ -251,6 +251,7 @@ function draftTrail(day: string): DocumentTrail {
 /** Gaji Desember: Beban Gaji against Kas, balanced, so every stage can post it. */
 export const manualJournal = documentFixtures<ManualJournal>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000a001',
     draft_code: 'DRAFT-0007',
     journal_date: '2026-12-10',
@@ -262,6 +263,7 @@ export const manualJournal = documentFixtures<ManualJournal>({
     total_credit: '1500000.5',
     lines: [
       {
+        incomplete: false,
         account: salaries,
         account_type: 'EXPENSE',
         side: 'DEBIT',
@@ -269,7 +271,13 @@ export const manualJournal = documentFixtures<ManualJournal>({
         cost_center: bpo,
         memo: 'BPO',
       },
-      { account: cash, account_type: 'ASSET', side: 'CREDIT', amount: '1500000.5' },
+      {
+        incomplete: false,
+        account: cash,
+        account_type: 'ASSET',
+        side: 'CREDIT',
+        amount: '1500000.5',
+      },
     ],
     version: 3,
     trail: draftTrail('2026-12-10'),
@@ -285,14 +293,22 @@ export const manualJournal = documentFixtures<ManualJournal>({
     entry_date: journal.journal_date,
     description: journal.description,
     lines: journal.lines.map(({ account, side, amount, cost_center, memo }) => ({
-      account,
+      account: given(account),
       side,
-      amount,
+      amount: given(amount),
       ...(cost_center === undefined ? {} : { cost_center }),
       ...(memo === undefined ? {} : { memo }),
     })),
   }),
 });
+
+/** What a posted document always names, which a Draf saved incomplete may not. */
+function given<Value>(value: Value | undefined): Value {
+  if (value === undefined) {
+    throw new Error('the fixture leaves out what a posted document names');
+  }
+  return value;
+}
 
 function isZero(amount: string): boolean {
   return /^0(\.0*)?$/.test(amount);
@@ -454,6 +470,7 @@ export const customerDeposit = documentFixtures<CustomerDeposit>({
  */
 export const apBill = documentFixtures<APBill>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000b001',
     draft_code: 'DRAFT-0001',
     status: 'DRAFT',
@@ -466,6 +483,7 @@ export const apBill = documentFixtures<APBill>({
     exchange_rate: '1',
     lines: [
       {
+        incomplete: false,
         line_no: 1,
         description: 'Jasa pemeliharaan',
         account: salaries,
@@ -519,9 +537,9 @@ export const apBill = documentFixtures<APBill>({
     description: `Tagihan Vendor ${bill.number ?? ''} - ${bill.billed_vendor.name}`,
     lines: [
       ...bill.lines.map((line) => ({
-        account: line.account,
+        account: given(line.account),
         side: 'DEBIT' as const,
-        amount: line.amount,
+        amount: given(line.amount),
         ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
         memo: line.description,
       })),
@@ -543,6 +561,7 @@ export const apBill = documentFixtures<APBill>({
  */
 export const vendorDeposit = documentFixtures<VendorDeposit>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000b401',
     draft_code: 'DRAFT-0001',
     status: 'DRAFT',
@@ -591,11 +610,11 @@ export const vendorDeposit = documentFixtures<VendorDeposit>({
       {
         account: purchaseDeposit,
         side: 'DEBIT' as const,
-        amount: deposit.amount,
+        amount: given(deposit.amount),
         memo: deposit.description,
       },
-      { account: ppnIn, side: 'DEBIT' as const, amount: deposit.ppn_amount },
-      { account: pph23Payable, side: 'CREDIT' as const, amount: deposit.pph23_amount },
+      { account: ppnIn, side: 'DEBIT' as const, amount: given(deposit.ppn_amount) },
+      { account: pph23Payable, side: 'CREDIT' as const, amount: given(deposit.pph23_amount) },
       {
         account: payables,
         side: 'CREDIT' as const,
@@ -679,6 +698,7 @@ export const openingReceivable = documentFixtures<OpeningReceivable>({
  */
 export const cashDisbursement = documentFixtures<CashDisbursement>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000e001',
     draft_code: 'DRAFT-0001',
     status: 'DRAFT',
@@ -690,6 +710,7 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
     exchange_rate: '1',
     lines: [
       {
+        incomplete: false,
         line_no: 1,
         account: rent,
         account_type: 'EXPENSE',
@@ -699,6 +720,7 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
         cost_center: bpo,
       },
       {
+        incomplete: false,
         line_no: 2,
         account: rent,
         account_type: 'EXPENSE',
@@ -723,9 +745,9 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
     description: `Kas Keluar ${document.number ?? ''}`,
     lines: [
       ...document.lines.map((line) => ({
-        account: line.account,
+        account: given(line.account),
         side: line.side,
-        amount: line.amount,
+        amount: given(line.amount),
         ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
         ...(line.description === undefined ? {} : { memo: line.description }),
       })),
@@ -740,6 +762,7 @@ export const cashDisbursement = documentFixtures<CashDisbursement>({
  */
 export const cashReceipt = documentFixtures<CashReceipt>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000f001',
     draft_code: 'DRAFT-0001',
     status: 'DRAFT',
@@ -751,6 +774,7 @@ export const cashReceipt = documentFixtures<CashReceipt>({
     exchange_rate: '1',
     lines: [
       {
+        incomplete: false,
         line_no: 1,
         account: revenue,
         account_type: 'REVENUE',
@@ -760,6 +784,7 @@ export const cashReceipt = documentFixtures<CashReceipt>({
         cost_center: bpo,
       },
       {
+        incomplete: false,
         line_no: 2,
         account: salaries,
         account_type: 'EXPENSE',
@@ -784,9 +809,9 @@ export const cashReceipt = documentFixtures<CashReceipt>({
     description: `Kas Masuk ${document.number ?? ''}`,
     lines: [
       ...document.lines.map((line) => ({
-        account: line.account,
+        account: given(line.account),
         side: line.side,
-        amount: line.amount,
+        amount: given(line.amount),
         ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
         ...(line.description === undefined ? {} : { memo: line.description }),
       })),
@@ -1033,6 +1058,7 @@ export const customerRefund = documentFixtures<CustomerRefund>({
  */
 export const creditNote = documentFixtures<CreditNote>({
   draft: {
+    provisional: false,
     id: '0190f1d2-0000-7000-8000-00000000f201',
     draft_code: 'DRAFT-0001',
     status: 'DRAFT',
@@ -1050,6 +1076,7 @@ export const creditNote = documentFixtures<CreditNote>({
     exchange_rate: '1',
     lines: [
       {
+        incomplete: false,
         line_no: 1,
         invoice_line_no: 1,
         item: jasa,
@@ -1084,7 +1111,7 @@ export const creditNote = documentFixtures<CreditNote>({
       ...note.lines.map((line) => ({
         account: line.revenue_account,
         side: 'DEBIT' as const,
-        amount: line.amount,
+        amount: given(line.amount),
         ...(line.cost_center === undefined ? {} : { cost_center: line.cost_center }),
         memo: line.description,
       })),

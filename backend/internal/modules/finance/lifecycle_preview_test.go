@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/shopspring/decimal"
 
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/core"
 	"github.com/ekoyuliawan/ERP-JSM/backend/internal/modules/finance"
@@ -55,8 +56,8 @@ func TestPreviewingWhileADocumentIsPostedNeverLocksEitherOut(t *testing.T) {
 	salaries := b.salaryJournal()
 	draft, err := b.Finance.CreateManualJournal(ctx, b.By(), finance.ManualJournalDraft{
 		JournalDate: salaries.Date, Description: "Gaji", Lines: []finance.ManualJournalDraftLine{
-			{AccountID: b.Salaries.ID, Side: finance.JournalSideDebit, Amount: amount("1000")},
-			{AccountID: b.Cash.ID, Side: finance.JournalSideCredit, Amount: amount("1000")},
+			{AccountID: b.Salaries.ID, Side: finance.JournalSideDebit, Amount: decimal.NewNullDecimal(amount("1000"))},
+			{AccountID: b.Cash.ID, Side: finance.JournalSideCredit, Amount: decimal.NewNullDecimal(amount("1000"))},
 		},
 	})
 	if err != nil {

@@ -472,8 +472,8 @@ func TestACashMovementDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 			{"more lines than a document may hold", on("", slices.Repeat([]map[string]any{good()}, core.MaxDocumentLines+1)...), []string{"lines"}},
 			{"too long a " + k.counterparty, on(strings.Repeat("a", 101), good()), []string{k.counterparty}},
 			{
-				"a line without Account, Side or amount above zero", on("", map[string]any{"amount": "0", "side": "SIDEWAYS"}),
-				[]string{"lines.0.account_id", "lines.0.amount", "lines.0.side"},
+				"a line without Side or amount above zero", on("", map[string]any{"amount": "0", "side": "SIDEWAYS"}),
+				[]string{"lines.0.amount", "lines.0.side"},
 			},
 			{"a negative amount", on("", k.line(k.passing(w), "-5", "")), []string{"lines.0.amount"}},
 			{"too many decimals for the currency", on("", k.line(k.passing(w), "1.234567", "")), []string{"lines.0.amount"}},

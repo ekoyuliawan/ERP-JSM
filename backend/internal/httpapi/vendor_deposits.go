@@ -160,7 +160,7 @@ func vendorDepositDraftOf(body gen.VendorDepositInput) procurement.APBillDraft {
 		TaxInvoice:       taxInvoiceInputOf(body.TaxInvoiceNumber, body.TaxInvoiceDate, body.TaxInvoiceFirstDate),
 		Lines: []procurement.APBillLineInput{{
 			Description: body.Description,
-			UnitPrice:   body.Amount,
+			UnitPrice:   nullDecimalOf(body.Amount),
 			TaxCodeID:   body.TaxCodeId,
 
 			PPNAmount:        body.PpnAmount,
@@ -171,8 +171,17 @@ func vendorDepositDraftOf(body gen.VendorDepositInput) procurement.APBillDraft {
 }
 
 func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
-	// Saving writes exactly one line (procurement.apDocument).
-	line := b.Lines[0]
+	// Saving writes one line (procurement.apDocument), or none when nothing of it is filled in yet.
+	line := procurement.APBillLine{PPNCreditable: true}
+	if len(b.Lines) > 0 {
+		line = b.Lines[0]
+	}
+	// Without a Keterangan the line is incomplete and has no amount yet, while the Nominal typed is its
+	// price: a Uang Muka's quantity is one.
+	amount := line.Amount
+	if !amount.Valid {
+		amount = line.UnitPrice
+	}
 	deposit := gen.VendorDeposit{
 		Id:               b.ID,
 		DraftCode:        b.DraftCode,
@@ -188,11 +197,12 @@ func toVendorDeposit(b procurement.APBill) gen.VendorDeposit {
 		ExchangeRate:     b.ExchangeRate,
 		TaxInvoice:       toTaxInvoice(b.TaxInvoice),
 
+		Provisional: b.Provisional,
 		Description: line.Description,
-		Amount:      line.Amount,
-		DppAmount:   line.DPPAmount,
-		PpnAmount:   line.PPNAmount,
-		Pph23Amount: line.PPh23Amount,
+		Amount:      optionalDecimal(amount),
+		DppAmount:   optionalDecimal(line.DPPAmount),
+		PpnAmount:   optionalDecimal(line.PPNAmount),
+		Pph23Amount: optionalDecimal(line.PPh23Amount),
 
 		PpnComputed:     line.PPNComputed,
 		Pph23Computed:   line.PPh23Computed,

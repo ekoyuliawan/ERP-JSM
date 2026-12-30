@@ -373,9 +373,9 @@ VALUES ($1, $2, $3, $4, $5::numeric, $6)
 type InsertAPBillDeductionParams struct {
 	ApBillID     uuid.UUID
 	LineNo       int32
-	Description  string
-	AccountID    uuid.UUID
-	Amount       decimal.Decimal
+	Description  *string
+	AccountID    *uuid.UUID
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 }
 
@@ -403,15 +403,15 @@ VALUES ($1, $2, $3, $4, $5::numeric, $6::numeric,
 type InsertAPBillLineParams struct {
 	ApBillID        uuid.UUID
 	LineNo          int32
-	Description     string
+	Description     *string
 	AccountID       *uuid.UUID
-	Quantity        decimal.Decimal
-	UnitPrice       decimal.Decimal
-	Amount          decimal.Decimal
+	Quantity        decimal.NullDecimal
+	UnitPrice       decimal.NullDecimal
+	Amount          decimal.NullDecimal
 	TaxCodeID       *uuid.UUID
-	DppAmount       decimal.Decimal
-	PpnAmount       decimal.Decimal
-	Pph23Amount     decimal.Decimal
+	DppAmount       decimal.NullDecimal
+	PpnAmount       decimal.NullDecimal
+	Pph23Amount     decimal.NullDecimal
 	CostCenterID    *uuid.UUID
 	PpnOverridden   bool
 	Pph23Overridden bool
@@ -449,9 +449,9 @@ ORDER BY line_no
 type ListAPBillDeductionsRow struct {
 	ApBillID     uuid.UUID
 	LineNo       int32
-	Description  string
-	AccountID    uuid.UUID
-	Amount       decimal.Decimal
+	Description  *string
+	AccountID    *uuid.UUID
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 }
 
@@ -493,15 +493,15 @@ ORDER BY line_no
 type ListAPBillLinesRow struct {
 	ApBillID        uuid.UUID
 	LineNo          int32
-	Description     string
+	Description     *string
 	AccountID       *uuid.UUID
-	Quantity        decimal.Decimal
-	UnitPrice       decimal.Decimal
-	Amount          decimal.Decimal
+	Quantity        decimal.NullDecimal
+	UnitPrice       decimal.NullDecimal
+	Amount          decimal.NullDecimal
 	TaxCodeID       *uuid.UUID
-	DppAmount       decimal.Decimal
-	PpnAmount       decimal.Decimal
-	Pph23Amount     decimal.Decimal
+	DppAmount       decimal.NullDecimal
+	PpnAmount       decimal.NullDecimal
+	Pph23Amount     decimal.NullDecimal
 	CostCenterID    *uuid.UUID
 	PpnOverridden   bool
 	Pph23Overridden bool
@@ -548,6 +548,7 @@ const listAPBills = `-- name: ListAPBills :many
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total,
        b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled,
+       b.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_ap_bills back
                WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -638,6 +639,7 @@ type ListAPBillsRow struct {
 	AwaitingTaxInvoice bool
 	Outstanding        decimal.Decimal
 	Settled            bool
+	Provisional        bool
 	Returned           bool
 }
 
@@ -690,6 +692,7 @@ func (q *Queries) ListAPBills(ctx context.Context, arg ListAPBillsParams) ([]Lis
 			&i.AwaitingTaxInvoice,
 			&i.Outstanding,
 			&i.Settled,
+			&i.Provisional,
 			&i.Returned,
 		); err != nil {
 			return nil, err

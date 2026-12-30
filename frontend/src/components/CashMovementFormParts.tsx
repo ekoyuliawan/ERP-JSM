@@ -7,7 +7,14 @@ import {
   cashMovementControl,
   cashMovementNetTotal,
 } from '../lib/cashMovementForm';
-import { linePath, moneyHeaderControl } from '../lib/documentForm';
+import {
+  isBlankLine,
+  isIncompleteAmountLine,
+  linePath,
+  moneyHeaderControl,
+} from '../lib/documentForm';
+import { lineNumbers } from '../lib/lineChecks';
+import { messages } from '../lib/messages';
 import { isPositive } from '../lib/money';
 import { type AmountCellProps, type AmountLineText, amountLineColumns } from './AmountLineColumns';
 import { LineText, RefSelect } from './DocumentFormFields';
@@ -25,6 +32,7 @@ export interface CashMovementFormText extends AmountLineText {
   descriptionLabel: string;
   linesHelp: string;
   netTotalLabel: string;
+  provisionalNetTotalLabel: string;
 }
 
 interface CashMovementPartProps<Values extends CashMovementFormValues> {
@@ -121,20 +129,32 @@ export function CashMovementNetTotal<Values extends CashMovementFormValues>({
   return (
     <TotalFigure
       id={`${idPrefix}-net-total`}
-      label={text.netTotalLabel}
+      label={
+        lines.some(isIncompleteAmountLine) ? text.provisionalNetTotalLabel : text.netTotalLabel
+      }
       amount={cashMovementNetTotal(lines, positiveSide)}
       minorUnit={currency.minor_unit}
     />
   );
 }
 
-/** That a Total bersih of 0 or less cannot be submitted; nothing for one above it. */
+/**
+ * What keeps the movement from Ajukan: a line still incomplete or none at all, which a Draf is saved
+ * with, or else a Total bersih of 0 or less.
+ */
 export function useCashMovementStanding<Values extends CashMovementFormValues>(
   form: UseFormReturn<Values>,
   positiveSide: 'DEBIT' | 'CREDIT',
   text: { notPositive: string },
 ) {
   const lines = useWatch({ control: cashMovementControl(form.control), name: 'lines' });
+  const incompleteAt = lineNumbers(lines, isIncompleteAmountLine);
+  if (incompleteAt.length > 0) {
+    return { blocks: true, lacking: messages.documentForm.incompleteLines(incompleteAt) };
+  }
+  if (lines.every(isBlankLine)) {
+    return { blocks: true, lacking: messages.documentForm.noLines };
+  }
   return isPositive(cashMovementNetTotal(lines, positiveSide))
     ? undefined
     : { said: text.notPositive, blocks: true };

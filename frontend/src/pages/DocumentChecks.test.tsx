@@ -429,7 +429,7 @@ describe('Pemeriksaan baris tiap dokumen', () => {
   });
 
   /** One line on each type of Account, the last with the Pusat Biaya the others lack. */
-  const perType: [AccountRef, ManualJournalLine['account_type'], boolean][] = [
+  const perType: [AccountRef, NonNullable<ManualJournalLine['account_type']>, boolean][] = [
     [cash, 'ASSET', false],
     [ppnOut, 'LIABILITY', false],
     [openingEquity, 'EQUITY', false],
@@ -440,6 +440,7 @@ describe('Pemeriksaan baris tiap dokumen', () => {
   const sheetLines = (types: typeof perType) =>
     types.map(([account, account_type, centred], index) => ({
       line_no: index + 1,
+      incomplete: false,
       account,
       account_type,
       side: 'DEBIT' as const,
@@ -448,6 +449,7 @@ describe('Pemeriksaan baris tiap dokumen', () => {
     }));
   const journalLines = (types: typeof perType) =>
     sheetLines(types).map(({ account, account_type, side, amount, cost_center }) => ({
+      incomplete: false,
       account,
       account_type,
       side,

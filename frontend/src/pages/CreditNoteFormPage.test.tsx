@@ -225,6 +225,45 @@ function rejected(errors: { field: string; code: ErrorCode; message: string }[])
 }
 
 describe('Form Nota Kredit', () => {
+  it('menyimpan baris yang Nilai dibatalkannya belum diisi, tanpa Alasan, dan menyebut yang kurang di bilah', async () => {
+    const bodies: CreditNoteInput[] = [];
+    server.use(
+      signedInAs(admin),
+      serveOptions(),
+      serveInvoiceLines,
+      http.post('/api/v1/credit-notes', async ({ request, response }) => {
+        bodies.push(await request.json());
+        return response(201).json(creditNote.draft());
+      }),
+      http.get('/api/v1/credit-notes/{creditNoteId}', ({ response }) =>
+        response(200).json(creditNote.draft()),
+      ),
+    );
+    const user = await openNew();
+    await user.click(screen.getByRole('combobox', { name: text.invoiceLabel }));
+    await user.click(await screen.findByTitle(/INV\/2026\/03\/0001/));
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '20/3/2026');
+    await checkAll(user);
+    await user.clear(amountOf(2));
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(
+      within(bar).getByText(`${text.reasonMissing}; ${shared.incompleteLines([2])}`),
+    ).toBeInTheDocument();
+    expect(within(bar).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(within(bar).getByLabelText(shared.provisionalTotalLabel)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies.map(({ reason, lines }) => ({ reason, lines }))).toEqual([
+      {
+        reason: '',
+        lines: [{ invoice_line_no: 1, amount: '10000000' }, { invoice_line_no: 2 }],
+      },
+    ]);
+  });
+
   it('berjudul selama form dari faktur menunggu baris fakturnya', async () => {
     const held = deferred();
     server.use(
@@ -734,7 +773,7 @@ describe('Form Nota Kredit', () => {
     });
   });
 
-  it('menolak alasan kosong dan nomor nota pembatalan tanpa tanggal sebelum mengirim', async () => {
+  it('menolak nomor nota pembatalan tanpa tanggal sebelum mengirim, sedangkan Alasan boleh menyusul', async () => {
     let posted = 0;
     server.use(
       signedInAs(admin),
@@ -752,8 +791,7 @@ describe('Form Nota Kredit', () => {
 
     await user.click(screen.getByRole('button', { name: shared.save }));
 
-    expect(await screen.findByText(text.reasonRequired)).toBeInTheDocument();
-    expect(screen.getByText(text.buyerNotePair)).toBeInTheDocument();
+    expect(await screen.findByText(text.buyerNotePair)).toBeInTheDocument();
     expect(posted).toBe(0);
   });
 
@@ -1119,21 +1157,22 @@ describe('Form ubah Nota Kredit yang Drafnya diubah orang lain', () => {
 });
 
 describe('Form Nota Kredit: pesan atas isian yang diisi form', () => {
-  it('menghilangkan "Nilai dibatalkan wajib diisi" begitu barisnya dilepas lalu dicentang lagi', async () => {
+  it('menghilangkan pesan atas Nilai dibatalkan begitu barisnya dilepas lalu dicentang lagi', async () => {
     server.use(signedInAs(admin), serveOptions(), serveInvoiceLines);
     const user = await openNew();
     await startNote(user);
     await checkAll(user);
     await user.clear(amountOf(1));
+    await user.type(amountOf(1), '0');
     await user.tab();
-    expect(await screen.findByText(text.amountRequired)).toBeInTheDocument();
+    expect(await screen.findByText(text.amountPositive)).toBeInTheDocument();
 
     await user.click(checkOf(first));
     await user.click(checkOf(first));
 
     expect(amountOf(1)).toHaveValue('10.000.000,00');
     await waitFor(() => {
-      expect(screen.queryByText(text.amountRequired)).not.toBeInTheDocument();
+      expect(screen.queryByText(text.amountPositive)).not.toBeInTheDocument();
     });
   });
 });

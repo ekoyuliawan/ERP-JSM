@@ -190,9 +190,9 @@ WHERE j.id = $7
 
 type InsertManualJournalLineParams struct {
 	LineNo          int32
-	AccountID       uuid.UUID
+	AccountID       *uuid.UUID
 	Side            string
-	Amount          decimal.Decimal
+	Amount          decimal.NullDecimal
 	CostCenterID    *uuid.UUID
 	Memo            *string
 	ManualJournalID uuid.UUID
@@ -248,21 +248,21 @@ func (q *Queries) ListAccountRefs(ctx context.Context, ids []uuid.UUID) ([]ListA
 }
 
 const listManualJournalLines = `-- name: ListManualJournalLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.side,
-       l.amount_tx AS amount, l.cost_center_id, l.memo
+SELECT l.account_id, COALESCE(a.code, '')::text AS account_code, COALESCE(a.name, '')::text AS account_name,
+       COALESCE(a.account_type, '')::text AS account_type, l.side, l.amount_tx AS amount, l.cost_center_id, l.memo
 FROM fin_manual_journal_lines l
-JOIN fin_accounts a ON a.id = l.account_id
+LEFT JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.manual_journal_id = $1
 ORDER BY l.line_no
 `
 
 type ListManualJournalLinesRow struct {
-	AccountID    uuid.UUID
+	AccountID    *uuid.UUID
 	AccountCode  string
 	AccountName  string
 	AccountType  string
 	Side         string
-	Amount       decimal.Decimal
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 	Memo         *string
 }
@@ -298,7 +298,7 @@ func (q *Queries) ListManualJournalLines(ctx context.Context, manualJournalID uu
 
 const listManualJournals = `-- name: ListManualJournals :many
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code, j.total_debit, j.total_credit,
+       j.status, j.currency_code, j.total_debit, j.total_credit, j.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_manual_journals back
                WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -352,6 +352,7 @@ type ListManualJournalsRow struct {
 	CurrencyCode      string
 	TotalDebit        decimal.Decimal
 	TotalCredit       decimal.Decimal
+	Provisional       bool
 	Returned          bool
 }
 
@@ -388,6 +389,7 @@ func (q *Queries) ListManualJournals(ctx context.Context, arg ListManualJournals
 			&i.CurrencyCode,
 			&i.TotalDebit,
 			&i.TotalCredit,
+			&i.Provisional,
 			&i.Returned,
 		); err != nil {
 			return nil, err

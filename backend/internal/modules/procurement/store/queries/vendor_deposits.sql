@@ -37,7 +37,8 @@ WHERE id = @id;
 -- FOR UPDATE a void takes, but not with the FOR KEY SHARE that saving a draft naming one takes.
 SELECT d.id, COALESCE(d.number, d.draft_code)::text AS number, d.status, d.vendor_id, d.posting_date, d.vendor_bill_number,
        d.subtotal, d.total_ppn, d.total_pph23, d.net_payable::numeric AS net_payable, d.deposit_account_id,
-       (SELECT l.ppn_creditable FROM prc_ap_bill_lines l WHERE l.ap_bill_id = d.id AND l.line_no = 1)::boolean AS ppn_creditable
+       -- A Draf may still have no line (ADR 0019); only a POSTED one is deducted.
+       COALESCE((SELECT l.ppn_creditable FROM prc_ap_bill_lines l WHERE l.ap_bill_id = d.id AND l.line_no = 1), true)::boolean AS ppn_creditable
 FROM prc_ap_bills d
 WHERE d.id = ANY(@ids::uuid[]) AND d.kind = 'VENDOR_DEPOSIT'
 ORDER BY d.id
@@ -62,7 +63,7 @@ WHERE a.vendor_payment_id = @vendor_payment_id AND b.kind = 'VENDOR_DEPOSIT';
 -- name: ListPostedVendorDeposits :many
 -- The POSTED Uang Muka Vendor of a Vendor, oldest first.
 SELECT d.id, d.number::text AS number, d.vendor_bill_number, d.posting_date, d.subtotal, d.total_ppn, d.total_pph23,
-       d.net_payable::numeric AS net_payable, l.description
+       d.net_payable::numeric AS net_payable, l.description::text AS description
 FROM prc_ap_bills d
 JOIN prc_ap_bill_lines l ON l.ap_bill_id = d.id AND l.line_no = 1
 WHERE d.kind = 'VENDOR_DEPOSIT' AND d.status = 'POSTED' AND d.vendor_id = @vendor_id

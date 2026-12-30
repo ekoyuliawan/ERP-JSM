@@ -26,6 +26,7 @@ func (s *Server) ListManualJournals(ctx context.Context, request gen.ListManualJ
 	for _, j := range page.Items {
 		items = append(items, gen.ManualJournalSummary{
 			Returned:          j.Returned,
+			Provisional:       j.Provisional,
 			Id:                j.ID,
 			DraftCode:         j.DraftCode,
 			Number:            j.Number,
@@ -157,9 +158,9 @@ func draftOf(date openapi_types.Date, description string, reference *string, lin
 	}
 	for _, l := range lines {
 		draft.Lines = append(draft.Lines, finance.ManualJournalDraftLine{
-			AccountID:    l.AccountId,
+			AccountID:    idOrZero(l.AccountId),
 			Side:         finance.JournalSide(l.Side),
-			Amount:       l.Amount,
+			Amount:       nullDecimalOf(l.Amount),
 			CostCenterID: l.CostCenterId,
 			Memo:         textOrEmpty(l.Memo),
 		})
@@ -171,10 +172,11 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 	lines := make([]gen.ManualJournalLine, 0, len(j.Lines))
 	for _, l := range j.Lines {
 		line := gen.ManualJournalLine{
-			Account:     toAccountRef(l.Account),
-			AccountType: gen.AccountType(l.AccountType),
+			Incomplete:  l.Incomplete,
+			Account:     optionalAccountRef(l.Account),
+			AccountType: optionalAccountType(l.AccountType),
 			Side:        gen.JournalSide(l.Side),
-			Amount:      l.Amount,
+			Amount:      optionalDecimal(l.Amount),
 			Memo:        optionalString(l.Memo),
 		}
 		if l.CostCenter != nil {
@@ -198,6 +200,7 @@ func toManualJournal(j finance.ManualJournal) gen.ManualJournal {
 		TotalCredit:       j.TotalCredit,
 		Version:           int(j.Version),
 		Trail:             toDocumentTrail(j.Trail),
+		Provisional:       j.Provisional,
 	}
 }
 

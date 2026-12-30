@@ -435,9 +435,10 @@ type ManualJournalDraft struct {
 }
 
 type ManualJournalDraftLine struct {
+	// AccountID is uuid.Nil and Amount invalid while the line has none yet (ADR 0019).
 	AccountID    uuid.UUID
 	Side         JournalSide
-	Amount       decimal.Decimal
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 	Memo         string
 }
@@ -454,10 +455,12 @@ type ManualJournal struct {
 	Currency          Currency
 	ExchangeRate      decimal.Decimal
 	Lines             []ManualJournalLine
-	TotalDebit        decimal.Decimal
-	TotalCredit       decimal.Decimal
-	Version           int32
-	Trail             DocumentTrail
+	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
+	Provisional bool
+	TotalDebit  decimal.Decimal
+	TotalCredit decimal.Decimal
+	Version     int32
+	Trail       DocumentTrail
 }
 
 // JournalSourceType names the kind of source document a Journal Entry was posted from.
@@ -508,18 +511,23 @@ type JournalEntryLine struct {
 }
 
 type ManualJournalLine struct {
+	// Account is the zero value and Amount invalid on a line without one, which only a DRAFT has.
 	Account     AccountRef
 	AccountType AccountType
 	Side        JournalSide
-	Amount      decimal.Decimal
+	Amount      decimal.NullDecimal
 	CostCenter  *core.CostCenterRef
 	Memo        string
+	// Incomplete says the line lacks an Account or an Amount, so it is in no total.
+	Incomplete bool
 }
 
 // ManualJournalSummary is a Manual Journal as a list shows it, without its lines.
 type ManualJournalSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned          bool
+	Returned bool
+	// Provisional says a DRAFT is not complete yet, so its totals are those of its complete lines.
+	Provisional       bool
 	ID                uuid.UUID
 	DraftCode         string
 	Number            *string

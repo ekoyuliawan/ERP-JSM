@@ -15,14 +15,14 @@ import {
 import { DocumentTotals } from '../components/DocumentTotals';
 import { RelatedDocuments } from '../components/RelatedDocuments';
 import { SettlementStanding } from '../components/Settlement';
-import { SheetFoot, SheetLines } from '../components/SheetLines';
+import { LineNote, SheetFoot, SheetLines } from '../components/SheetLines';
 import { SheetNotes } from '../components/SheetParty';
 import { type DocumentActions, SourceDocumentPage } from '../components/SourceDocumentPage';
 import { useRecordVendorDepositTaxInvoice } from '../hooks/useVendorDeposits';
 import type { VendorDeposit } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { messages } from '../lib/messages';
-import { formatAmount, isPositive } from '../lib/money';
+import { formatAmount, isPositive, shownAmount } from '../lib/money';
 import { apBills, vendorDeposits } from '../lib/sourceDocuments';
 
 const text = messages.vendorDeposits;
@@ -41,7 +41,9 @@ export function VendorDepositPage() {
           of: (deposit) => shared.refLabel(deposit.vendor.code, deposit.vendor.name),
         },
         date: (deposit) => deposit.posting_date,
-        facts: (deposit) => billFacts(deposit, text, remainingFact(deposit)),
+        facts: (deposit) =>
+          billFacts(deposit, text, remainingFact(deposit), totalsProvisional(deposit)),
+        incomplete: (deposit) => deposit.provisional,
         standing: (deposit) =>
           deposit.settlement !== undefined && (
             <SettlementStanding status={deposit.settlement.status} />
@@ -62,8 +64,13 @@ export function VendorDepositPage() {
   );
 }
 
+/** Whether its totals leave out the value, which a Draf may be saved without. */
+function totalsProvisional(deposit: VendorDeposit): boolean {
+  return deposit.provisional && (deposit.amount === undefined || deposit.description === '');
+}
+
 /** A Uang Muka with PPN waits for the Vendor's Faktur Pajak. */
-const bearsPpn = (deposit: VendorDeposit) => isPositive(deposit.ppn_amount);
+const bearsPpn = (deposit: VendorDeposit) => isPositive(deposit.ppn_amount ?? '0');
 
 function useDepositActions(deposit: VendorDeposit): DocumentActions {
   const record = useRecordVendorDepositTaxInvoice();
@@ -127,6 +134,7 @@ function Uses({ deposit }: { deposit: VendorDeposit }) {
 /** The Uang Muka as a document: who it is from, its own dates and number, its value and totals. */
 function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
   const minorUnit = deposit.currency.minor_unit;
+  const provisional = totalsProvisional(deposit);
   return (
     <>
       <SheetLines<VendorDeposit>
@@ -151,21 +159,43 @@ function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
         <DocumentTotals
           minorUnit={minorUnit}
           rows={[
-            { id: 'vendor-deposit-amount', label: text.amountLabel, amount: deposit.amount },
-            { id: 'vendor-deposit-dpp', label: text.totalDppLabel, amount: deposit.dpp_amount },
-            { id: 'vendor-deposit-ppn', label: text.totalPpnLabel, amount: deposit.ppn_amount },
+            // A provisional one counts nothing yet, and a Nominal of 0 beside the one typed would
+            // read as lost.
+            ...(provisional
+              ? []
+              : [
+                  {
+                    id: 'vendor-deposit-amount',
+                    label: text.amountLabel,
+                    amount: deposit.amount ?? '0',
+                  },
+                ]),
+            {
+              id: 'vendor-deposit-dpp',
+              label: text.totalDppLabel,
+              amount: deposit.dpp_amount ?? '0',
+            },
+            {
+              id: 'vendor-deposit-ppn',
+              label: text.totalPpnLabel,
+              amount: deposit.ppn_amount ?? '0',
+            },
             {
               id: 'vendor-deposit-total',
-              label: text.totalLabel,
+              label: provisional ? shared.provisionalTotalLabel : text.totalLabel,
               amount: deposit.total,
               final: true,
             },
             {
               id: 'vendor-deposit-pph23',
               label: text.totalPph23Label,
-              amount: deposit.pph23_amount,
+              amount: deposit.pph23_amount ?? '0',
             },
-            { id: 'vendor-deposit-net', label: text.netPayableLabel, amount: deposit.net_payable },
+            {
+              id: 'vendor-deposit-net',
+              label: provisional ? text.provisionalNetPayableLabel : text.netPayableLabel,
+              amount: deposit.net_payable,
+            },
           ]}
         />
       </SheetFoot>
@@ -175,7 +205,16 @@ function DepositSheet({ deposit }: { deposit: VendorDeposit }) {
 
 function valueColumns(minorUnit: number): TableColumnsType<VendorDeposit> {
   return [
-    { title: text.descriptionLabel, dataIndex: 'description', key: 'description' },
+    {
+      title: text.descriptionLabel,
+      key: 'description',
+      render: (_, deposit) => (
+        <>
+          <div>{deposit.description === '' ? '–' : deposit.description}</div>
+          {totalsProvisional(deposit) && <LineNote>{shared.incompleteLabel}</LineNote>}
+        </>
+      ),
+    },
     {
       title: text.taxCodeLabel,
       key: 'tax-code',
@@ -186,7 +225,7 @@ function valueColumns(minorUnit: number): TableColumnsType<VendorDeposit> {
       key: 'amount',
       align: 'right',
       fixed: 'end',
-      render: (_, deposit) => <Amount shown={formatAmount(deposit.amount, minorUnit)} />,
+      render: (_, deposit) => <Amount shown={shownAmount(deposit.amount, minorUnit)} />,
     },
   ];
 }

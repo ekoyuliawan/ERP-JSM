@@ -18,8 +18,8 @@ RETURNING id;
 -- name: InsertManualJournalLine :execrows
 -- amount_base converts at the journal header's exchange_rate, so the two cannot disagree.
 INSERT INTO fin_manual_journal_lines (manual_journal_id, line_no, account_id, side, amount_tx, amount_base, cost_center_id, memo)
-SELECT j.id, @line_no, @account_id, @side, sqlc.arg(amount)::numeric,
-       round(sqlc.arg(amount)::numeric * j.exchange_rate, 4), sqlc.narg(cost_center_id), sqlc.narg(memo)
+SELECT j.id, @line_no, sqlc.narg(account_id), @side, sqlc.narg(amount)::numeric,
+       round(sqlc.narg(amount)::numeric * j.exchange_rate, 4), sqlc.narg(cost_center_id), sqlc.narg(memo)
 FROM fin_manual_journals j
 WHERE j.id = @manual_journal_id;
 
@@ -34,10 +34,10 @@ FROM fin_manual_journals
 WHERE id = @id;
 
 -- name: ListManualJournalLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.side,
-       l.amount_tx AS amount, l.cost_center_id, l.memo
+SELECT l.account_id, COALESCE(a.code, '')::text AS account_code, COALESCE(a.name, '')::text AS account_name,
+       COALESCE(a.account_type, '')::text AS account_type, l.side, l.amount_tx AS amount, l.cost_center_id, l.memo
 FROM fin_manual_journal_lines l
-JOIN fin_accounts a ON a.id = l.account_id
+LEFT JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.manual_journal_id = @manual_journal_id
 ORDER BY l.line_no;
 
@@ -115,7 +115,7 @@ WHERE id = @id AND version = @version AND status = 'DRAFT';
 -- name: ListManualJournals :many
 -- The filters are those of SummarizeManualJournals: change both.
 SELECT j.id, j.draft_code, j.number, j.journal_date, j.description, j.external_reference,
-       j.status, j.currency_code, j.total_debit, j.total_credit,
+       j.status, j.currency_code, j.total_debit, j.total_credit, j.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_manual_journals back
                WHERE back.id = j.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned

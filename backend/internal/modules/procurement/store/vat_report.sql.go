@@ -96,7 +96,7 @@ func (q *Queries) ListVATBills(ctx context.Context, arg ListVATBillsParams) ([]L
 
 const listVATDeductions = `-- name: ListVATDeductions :many
 SELECT u.ap_bill_id, u.vendor_deposit_id, u.amount, u.ppn_amount, b.void_date,
-       dep.subtotal, dep.currency_code, dl.dpp_amount, dl.ppn_creditable
+       dep.subtotal, dep.currency_code, dl.dpp_amount::numeric AS dpp_amount, dl.ppn_creditable
 FROM prc_ap_bill_deposits u
 JOIN prc_ap_bills b ON b.id = u.ap_bill_id
 JOIN prc_ap_bills dep ON dep.id = u.vendor_deposit_id

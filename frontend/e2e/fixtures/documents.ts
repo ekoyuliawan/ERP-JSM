@@ -199,6 +199,7 @@ export const payment: Schemas['CustomerPayment'] = {
   overpayment: '71750',
 };
 export const note: Schemas['CreditNote'] = {
+  provisional: false,
   ...numbered('a201', 'NK/2026/03/0001'),
   customer,
   sales_invoice: paidInvoice,
@@ -209,6 +210,7 @@ export const note: Schemas['CreditNote'] = {
   buyer_note_date: '2026-03-20',
   lines: [
     {
+      incomplete: false,
       line_no: 1,
       invoice_line_no: 1,
       item: line.item,
@@ -301,6 +303,7 @@ export const costCenter = {
 export const longAccount = account('6301', 'Beban Administrasi Bank dan Biaya Transfer Antarbank');
 export const cashLines: Schemas['CashMovementLine'][] = [
   {
+    incomplete: false,
     line_no: 1,
     account: account('6201', 'Beban Sewa Gudang dan Kantor Cabang'),
     account_type: 'EXPENSE',
@@ -309,7 +312,14 @@ export const cashLines: Schemas['CashMovementLine'][] = [
     amount: '98071750.5',
     cost_center: costCenter,
   },
-  { line_no: 2, account: longAccount, account_type: 'EXPENSE', side: 'CREDIT', amount: '500000' },
+  {
+    incomplete: false,
+    line_no: 2,
+    account: longAccount,
+    account_type: 'EXPENSE',
+    side: 'CREDIT',
+    amount: '500000',
+  },
 ];
 export const movement = {
   cash_account: bankAccount,
@@ -320,11 +330,13 @@ export const movement = {
   net_total: '97571750.5',
 };
 export const receipt: Schemas['CashReceipt'] = {
+  provisional: false,
   ...numbered('a501', 'BKM/BCA/2026/03/0001'),
   ...movement,
   payer: 'PT Nusantara Logistik Prima',
 };
 export const disbursement: Schemas['CashDisbursement'] = {
+  provisional: false,
   ...numbered('a601', 'BKK/BCA/2026/03/0001'),
   ...movement,
   payee: 'PT Graha Sewa Properti Indonesia',
@@ -345,6 +357,7 @@ export const transfer: Schemas['CashTransfer'] = {
   inflow_amount: '98071750',
 };
 export const journal: Schemas['ManualJournal'] = {
+  provisional: false,
   ...numbered('a801', 'JV/2026/03/0001'),
   journal_date: '2026-03-31',
   description: 'Penyesuaian akrual gaji dan tunjangan karyawan outsourcing Maret 2026',
@@ -353,6 +366,7 @@ export const journal: Schemas['ManualJournal'] = {
   total_credit: '98071750.5',
   lines: [
     {
+      incomplete: false,
       account: account('6101', 'Beban Gaji dan Tunjangan Karyawan Outsourcing'),
       account_type: 'EXPENSE',
       side: 'DEBIT',
@@ -361,6 +375,7 @@ export const journal: Schemas['ManualJournal'] = {
       memo: 'Akrual gaji bulan berjalan untuk seluruh penempatan',
     },
     {
+      incomplete: false,
       account: account('2101', 'Utang Gaji'),
       account_type: 'LIABILITY',
       side: 'CREDIT',
@@ -412,6 +427,7 @@ export const waiting = [
 });
 
 export const apBill: Schemas['APBill'] = {
+  provisional: false,
   ...numbered('a901', 'TV/2026/03/0001'),
   vendor,
   vendor_bill_number: 'INV/2026/031',
@@ -421,6 +437,7 @@ export const apBill: Schemas['APBill'] = {
   notes: 'Pemeliharaan bulan Maret',
   lines: [
     {
+      incomplete: false,
       line_no: 1,
       description: 'Jasa pemeliharaan gudang',
       account: account('6201', 'Beban Sewa Gudang dan Kantor Cabang'),
@@ -463,6 +480,7 @@ export const apBill: Schemas['APBill'] = {
 };
 
 export const vendorDeposit: Schemas['VendorDeposit'] = {
+  provisional: false,
   ...numbered('a902', 'UMV/2026/03/0001'),
   vendor,
   vendor_bill_number: 'DP/2026/007',

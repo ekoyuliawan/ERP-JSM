@@ -5,14 +5,20 @@ import { Amount } from '../components/Amount';
 import { amountFigure, type DocumentFacts } from '../components/DocumentSheet';
 import { DocumentTotals } from '../components/DocumentTotals';
 import { closingFacts, SheetDetails } from '../components/SheetDetails';
-import { LineAccount, LineCostCenter, SheetFoot, SheetLines } from '../components/SheetLines';
+import {
+  LineAccount,
+  LineCostCenter,
+  LineNote,
+  SheetFoot,
+  SheetLines,
+} from '../components/SheetLines';
 import { SheetParty } from '../components/SheetParty';
 import { SourceDocumentPage } from '../components/SourceDocumentPage';
 import type { ManualJournal, ManualJournalLine } from '../lib/api/client';
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { compareAmounts, shownAmount, subtractAmounts } from '../lib/money';
 import { manualJournals } from '../lib/sourceDocuments';
 
 const text = messages.manualJournals;
@@ -31,21 +37,38 @@ export function ManualJournalPage() {
           uncentred: uncentredResultLines(journal.lines),
         }),
         facts: journalFacts,
+        incomplete: (journal) => journal.provisional,
         sheet: (journal) => <JournalSheet journal={journal} />,
       }}
     />
   );
 }
 
+/** Whether its totals leave something out: no line yet, or one that is incomplete. */
+function totalsProvisional(journal: ManualJournal): boolean {
+  return (
+    journal.provisional &&
+    (journal.lines.length === 0 || journal.lines.some((line) => line.incomplete))
+  );
+}
+
+/** The labels of the two totals, which say "sementara" while a line is left out of them. */
+function totalLabels(journal: ManualJournal) {
+  return totalsProvisional(journal)
+    ? { debit: text.provisionalTotalDebitLabel, credit: text.provisionalTotalCreditLabel }
+    : { debit: text.totalDebitLabel, credit: text.totalCreditLabel };
+}
+
 /** Its date and reference, and both totals, which a Draf may still have apart. */
 function journalFacts(journal: ManualJournal): DocumentFacts {
+  const labels = totalLabels(journal);
   return [
     { label: text.dateLabel, value: formatDate(journal.journal_date) },
     journal.external_reference === undefined
       ? undefined
       : { label: text.referenceLabel, value: journal.external_reference },
-    { ...amountFigure(text.totalDebitLabel, journal.total_debit, journal), lead: true },
-    amountFigure(text.totalCreditLabel, journal.total_credit, journal),
+    { ...amountFigure(labels.debit, journal.total_debit, journal), lead: true },
+    amountFigure(labels.credit, journal.total_credit, journal),
   ];
 }
 
@@ -57,6 +80,8 @@ interface NumberedLine extends ManualJournalLine {
 /** The journal as a document: what it is for, each line on its side, and both totals. */
 function JournalSheet({ journal }: { journal: ManualJournal }) {
   const minorUnit = journal.currency.minor_unit;
+  const labels = totalLabels(journal);
+  const apart = compareAmounts(journal.total_debit, journal.total_credit);
   return (
     <>
       <SheetLines<NumberedLine>
@@ -65,7 +90,7 @@ function JournalSheet({ journal }: { journal: ManualJournal }) {
         dataSource={journal.lines.map((line, index) => ({ ...line, no: index + 1 }))}
       />
       <SheetFoot
-        notes={<SheetParty label={text.descriptionLabel} lines={[journal.description]} />}
+        notes={<SheetParty label={text.descriptionLabel} lines={[journal.description || '–']} />}
         details={<SheetDetails facts={closingFacts(text, manualJournals.label, journal)} />}
       >
         <DocumentTotals
@@ -73,15 +98,28 @@ function JournalSheet({ journal }: { journal: ManualJournal }) {
           rows={[
             {
               id: 'manual-journal-total-debit',
-              label: text.totalDebitLabel,
+              label: labels.debit,
               amount: journal.total_debit,
               final: true,
             },
             {
               id: 'manual-journal-total-credit',
-              label: text.totalCreditLabel,
+              label: labels.credit,
               amount: journal.total_credit,
             },
+            // A Draf may still have the two sides apart (ADR 0019).
+            ...(apart === 0
+              ? []
+              : [
+                  {
+                    id: 'manual-journal-difference',
+                    label: text.differenceLabel,
+                    amount:
+                      apart > 0
+                        ? subtractAmounts(journal.total_debit, journal.total_credit)
+                        : subtractAmounts(journal.total_credit, journal.total_debit),
+                  },
+                ]),
           ]}
         />
       </SheetFoot>
@@ -95,7 +133,12 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account, memo }) => <LineAccount account={account} note={memo} />,
+      render: (_, { account, memo, incomplete }) => (
+        <>
+          <LineAccount account={account} note={memo} />
+          {incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
+        </>
+      ),
     },
     {
       title: text.costCenterLabel,
@@ -108,7 +151,7 @@ function lineColumns(minorUnit: number): TableColumnsType<NumberedLine> {
       align: 'right' as const,
       fixed: 'end' as const,
       render: (_: unknown, line: NumberedLine) =>
-        line.side === side && <Amount shown={formatAmount(line.amount, minorUnit)} />,
+        line.side === side && <Amount shown={shownAmount(line.amount, minorUnit)} />,
     })),
   ];
 }

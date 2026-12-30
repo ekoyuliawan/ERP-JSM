@@ -141,10 +141,12 @@ describe('Form Kas Keluar', () => {
     await screen.findByRole('button', { name: shared.save });
     expect(netTotal()).toBe('0,00');
 
+    await choose(user, shared.inLine(text.accountLabel, 1), shared.refLabel('6201', 'Beban Sewa'));
     await user.type(field(text.amountLabel, 1), '1500000,5');
     expect(netTotal()).toBe('1.500.000,50');
 
     await user.click(screen.getByRole('button', { name: shared.addLine }));
+    await choose(user, shared.inLine(text.accountLabel, 2), shared.refLabel('6201', 'Beban Sewa'));
     await user.type(field(text.amountLabel, 2), '500000');
     expect(netTotal()).toBe('2.000.000,50');
 
@@ -225,15 +227,16 @@ describe('Form Kas Keluar', () => {
     expect(screen.getByTitle(shared.refLabel('BCA', 'Bank BCA Operasional'))).toBeInTheDocument();
   });
 
-  it('menolak Draf tanpa Rekening Kas/Bank atau tanpa baris yang terisi tanpa memanggil server', async () => {
-    let posts = 0;
+  it('menolak Draf tanpa Rekening Kas/Bank, lalu menyimpan baris yang belum lengkap dan menyebutnya di bilah', async () => {
+    const bodies: CashDisbursementInput[] = [];
     server.use(
       signedInAs(admin),
       serveOptions,
-      http.post('/api/v1/cash-disbursements', ({ response }) => {
-        posts += 1;
+      http.post('/api/v1/cash-disbursements', async ({ request, response }) => {
+        bodies.push(await request.json());
         return response(201).json(cashDisbursement.draft());
       }),
+      serveDisbursement(cashDisbursement.draft()),
     );
     const user = userEvent.setup();
     renderApp('/cash-bank/disbursements/new');
@@ -243,9 +246,29 @@ describe('Form Kas Keluar', () => {
     await user.click(screen.getByRole('button', { name: shared.save }));
 
     expect(await screen.findByText(text.cashAccountRequired)).toBeInTheDocument();
-    expect(screen.getByText(text.accountRequired)).toBeInTheDocument();
-    expect(screen.getByText(text.amountRequired)).toBeInTheDocument();
-    expect(posts).toBe(0);
+    expect(bodies).toEqual([]);
+
+    await choose(user, text.cashAccountLabel, shared.refLabel('BCA', 'Bank BCA Operasional'));
+    await typeDate(user, screen.getByLabelText(text.dateLabel), '10/12/2026');
+    await user.type(field(text.amountLabel, 1), '750000');
+    // A second line with nothing on it, which the Draf does not keep.
+    await user.click(screen.getByRole('button', { name: shared.addLine }));
+
+    const bar = screen.getByRole('group', { name: shared.barLabel });
+    expect(within(bar).getByText(shared.incompleteLines([1]))).toBeInTheDocument();
+    expect(within(bar).getByText(shared.draftStillSaves)).toBeInTheDocument();
+    expect(within(bar).getByLabelText(text.provisionalNetTotalLabel)).toHaveTextContent('0,00');
+
+    await user.click(screen.getByRole('button', { name: shared.save }));
+
+    await screen.findByRole('heading', { name: cycle.detailTitle('DRAFT-0001') });
+    expect(bodies).toEqual([
+      {
+        cash_account_id: bcaRef.id,
+        document_date: '2026-12-10',
+        lines: [{ side: 'DEBIT', amount: '750000' }],
+      },
+    ]);
   });
 
   it('menampilkan alasan penolakan Posting Engine pada baris yang dituju saat mengajukan', async () => {

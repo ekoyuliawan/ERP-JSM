@@ -23,6 +23,7 @@ function summary(
 ): CreditNoteSummary {
   return {
     returned: false,
+    provisional: false,
     status: 'DRAFT',
     customer: sinar,
     sales_invoice: {

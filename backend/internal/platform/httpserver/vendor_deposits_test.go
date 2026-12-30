@@ -128,7 +128,7 @@ func TestAVendorDepositNamesEveryProblemOnItsOwnFields(t *testing.T) {
 	res := vendorDeposits.create(t, w.srv.URL, w.admin, body)
 
 	got := res.invalidFields(t)
-	want := []string{"vendor_bill_number", "description", "amount", "tax_code_id"}
+	want := []string{"amount", "tax_code_id"}
 	slices.Sort(got)
 	slices.Sort(want)
 	if !slices.Equal(got, want) {

@@ -53,11 +53,13 @@ type APBillDraft struct {
 	Deposits []APBillDepositInput
 }
 
+// APBillLineInput is a line as typed. A Draf may lack its Account (uuid.Nil), Description, quantity or
+// price (ADR 0019).
 type APBillLineInput struct {
 	Description string
 	AccountID   uuid.UUID
-	Quantity    decimal.Decimal
-	UnitPrice   decimal.Decimal
+	Quantity    decimal.NullDecimal
+	UnitPrice   decimal.NullDecimal
 	// TaxCodeID is nil for a line that bears neither PPN nor PPh 23.
 	TaxCodeID    *uuid.UUID
 	CostCenterID *uuid.UUID
@@ -74,7 +76,7 @@ type APBillLineInput struct {
 type APBillDeductionInput struct {
 	Description  string
 	AccountID    uuid.UUID
-	Amount       decimal.Decimal
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 }
 
@@ -126,8 +128,11 @@ type APBill struct {
 	// Settlement is what is left of a POSTED bill and the payments that settled the rest; nil for
 	// any other status.
 	Settlement *Settlement
-	Version    int32
-	Trail      finance.DocumentTrail
+	// Provisional says the DRAFT could not be submitted as it stands; its amounts are those of the
+	// complete lines only.
+	Provisional bool
+	Version     int32
+	Trail       finance.DocumentTrail
 }
 
 // BilledVendor is the Vendor and Payment Term a bill is worked out from.
@@ -168,14 +173,16 @@ type APBillLine struct {
 	LineNo      int32
 	Description string
 	Account     finance.AccountRef
-	Quantity    decimal.Decimal
-	UnitPrice   decimal.Decimal
-	// Amount is Quantity × UnitPrice rounded half-up to the currency's minor unit.
-	Amount      decimal.Decimal
+	Quantity    decimal.NullDecimal
+	UnitPrice   decimal.NullDecimal
+	// Amount is Quantity × UnitPrice rounded half-up to the currency's minor unit. It is absent, with
+	// DPPAmount, on an Incomplete line, whose PPNAmount and PPh23Amount are only what the User typed.
+	Amount      decimal.NullDecimal
 	TaxCode     *finance.TaxCodeRef
-	DPPAmount   decimal.Decimal
-	PPNAmount   decimal.Decimal
-	PPh23Amount decimal.Decimal
+	DPPAmount   decimal.NullDecimal
+	PPNAmount   decimal.NullDecimal
+	PPh23Amount decimal.NullDecimal
+	Incomplete  bool
 	// PPNComputed and PPh23Computed are what the Tax Code gives the line, which PPNAmount and
 	// PPh23Amount differ from once the User changed them (PPNOverridden, PPh23Overridden).
 	PPNComputed     decimal.Decimal
@@ -190,8 +197,9 @@ type APBillDeduction struct {
 	LineNo      int32
 	Description string
 	Account     finance.AccountRef
-	Amount      decimal.Decimal
+	Amount      decimal.NullDecimal
 	CostCenter  *core.CostCenterRef
+	Incomplete  bool
 }
 
 func (s billDocuments) Create(ctx context.Context, by uuid.UUID, draft APBillDraft) (APBill, error) {
@@ -363,14 +371,11 @@ func (s billDocuments) priceAPBill(
 		}
 		// One value: its Account is the mapping's, and it has nothing to take off.
 		draft.Lines = []APBillLineInput{draft.Lines[0]}
-		draft.Lines[0].Quantity, draft.Lines[0].AccountID, draft.Lines[0].CostCenterID = decimal.NewFromInt(1), uuid.Nil, nil
+		draft.Lines[0].Quantity, draft.Lines[0].AccountID, draft.Lines[0].CostCenterID = decimal.NewNullDecimal(decimal.NewFromInt(1)), uuid.Nil, nil
 		draft.Deductions, draft.Deposits = nil, nil
 	}
 	var fields []core.FieldError
 	draft.VendorBillNumber, draft.Notes = strings.TrimSpace(draft.VendorBillNumber), strings.TrimSpace(draft.Notes)
-	if draft.VendorBillNumber == "" {
-		fields = append(fields, core.FieldError{Field: "vendor_bill_number", Message: "wajib diisi"})
-	}
 	fields = core.AppendTooLong(fields, "vendor_bill_number", draft.VendorBillNumber, core.MaxShortText)
 	fields = core.AppendTooLong(fields, "notes", draft.Notes, core.MaxLongText)
 	counts := map[string]int{"lines": len(draft.Lines), "deductions": len(draft.Deductions), "deposits": len(draft.Deposits)}
@@ -402,28 +407,33 @@ func (s billDocuments) priceAPBill(
 	if err != nil {
 		return pricedAPBill{}, err
 	}
-	pricing := make([]finance.PricingLine, 0, len(draft.Lines))
-	for _, l := range draft.Lines {
-		var taxCode *finance.TaxCodeRef
+	pricing := make([]finance.DraftPricingLine, 0, len(draft.Lines))
+	for i := range draft.Lines {
+		l := &draft.Lines[i]
+		l.Description = strings.TrimSpace(l.Description)
+		values := lineValues{description: l.Description, quantity: l.Quantity, unitPrice: l.UnitPrice}
+		if l.AccountID != uuid.Nil {
+			values.accountID = &l.AccountID
+		}
+		line := finance.DraftPricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice, Incomplete: len(s.doc.missing(values)) > 0}
 		if l.TaxCodeID != nil {
 			if ref, found := refs.taxCodes[*l.TaxCodeID]; found {
-				taxCode = &ref
+				rule := ref.ForPayee(hasNPWP)
+				line.Tax = &rule
 			}
 		}
-		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, taxCode, hasNPWP))
+		pricing = append(pricing, line)
 	}
-	priced := finance.PriceLines(pricing, currency)
+	priced := finance.PriceDraftLines(pricing, currency)
 	out := pricedAPBill{lines: make([]store.InsertAPBillLineParams, 0, len(draft.Lines))}
 	for i, l := range draft.Lines {
-		l.Description = strings.TrimSpace(l.Description)
-		at := func(field string) string { return s.doc.lineField(i, field) }
-		if l.Description == "" {
-			fields = append(fields, core.FieldError{Field: at("description"), Message: "wajib diisi"})
-		} else {
-			fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
+		if s.doc.isBlank(l) {
+			continue
 		}
+		at := func(field string) string { return s.doc.lineField(i, field) }
+		fields = core.AppendTooLong(fields, at("description"), l.Description, core.MaxLongText)
 		var accountID *uuid.UUID
-		if !s.doc.deposit {
+		if !s.doc.deposit && l.AccountID != uuid.Nil {
 			accountID = &l.AccountID
 			if _, found := refs.accounts[l.AccountID]; !found {
 				fields = append(fields, core.FieldError{Field: at("account_id"), Message: "harus Akun yang terdaftar"})
@@ -443,42 +453,55 @@ func (s billDocuments) priceAPBill(
 				fields = append(fields, core.FieldError{Field: at("cost_center_id"), Message: "harus Pusat Biaya yang terdaftar"})
 			}
 		}
-		line := priced.Lines[i]
-		// What the Tax Code gives, unless the User made something else of it.
-		tax := pricing[i].Tax
-		ppn, ppnOverridden, message := overriddenTax(l.PPNAmount, line.PPN, tax != nil && tax.PPNRate.IsPositive(), "PPN", currency)
-		if message != "" && (l.TaxCodeID == nil || tax != nil) {
-			fields = append(fields, core.FieldError{Field: at("ppn_amount"), Message: message})
-		}
-		pph23, pph23Overridden, message := overriddenTax(l.PPh23Amount, line.PPh23, tax != nil && tax.PPh23Rate.IsPositive(), "PPh 23", currency)
-		if message == "" && pph23Overridden && pph23.GreaterThan(line.Amount) {
-			message = "tidak boleh melebihi Jumlah baris"
-			if s.doc.deposit {
-				message = "tidak boleh melebihi Nominal"
-			}
-		}
-		if message != "" && (l.TaxCodeID == nil || tax != nil) {
-			fields = append(fields, core.FieldError{Field: at("pph23_amount"), Message: message})
-		}
-		priced.Lines[i].PPN, priced.Lines[i].PPh23 = ppn, pph23
-		out.lines = append(out.lines, store.InsertAPBillLineParams{
-			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
-			Description:  l.Description,
+		params := store.InsertAPBillLineParams{
+			LineNo:       int32(len(out.lines) + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  core.OptionalText(l.Description),
 			AccountID:    accountID,
 			Quantity:     l.Quantity,
 			UnitPrice:    l.UnitPrice,
-			Amount:       priced.Lines[i].Amount,
 			TaxCodeID:    l.TaxCodeID,
-			DppAmount:    priced.Lines[i].DPP,
-			PpnAmount:    priced.Lines[i].PPN,
-			Pph23Amount:  priced.Lines[i].PPh23,
 			CostCenterID: l.CostCenterID,
-
-			PpnOverridden:   ppnOverridden,
-			Pph23Overridden: pph23Overridden,
-			// A line without PPN has none to credit or not.
-			PpnCreditable: !l.PPNNotCreditable || tax == nil || !tax.PPNRate.IsPositive(),
-		})
+		}
+		tax := pricing[i].Tax
+		bearsPPN, bearsPPh23 := tax != nil && tax.PPNRate.IsPositive(), tax != nil && tax.PPh23Rate.IsPositive()
+		// A line without PPN has none to credit or not; an incomplete one without a Tax Code keeps the
+		// choice, since its code may still come.
+		params.PpnCreditable = !l.PPNNotCreditable || !bearsPPN && (tax != nil || !pricing[i].Incomplete)
+		// What is said about a tax of a Tax Code not found would repeat what is said of the code.
+		refuseTax := func(field, message string) {
+			if message != "" && (l.TaxCodeID == nil || tax != nil) {
+				fields = append(fields, core.FieldError{Field: at(field), Message: message})
+			}
+		}
+		if pricing[i].Incomplete {
+			// Its amounts wait; only what the User typed of the taxes is kept.
+			var message string
+			params.PpnAmount, message = keptTax(l.PPNAmount, bearsPPN, "PPN", currency)
+			refuseTax("ppn_amount", message)
+			params.Pph23Amount, message = keptTax(l.PPh23Amount, bearsPPh23, "PPh 23", currency)
+			refuseTax("pph23_amount", message)
+			params.PpnOverridden, params.Pph23Overridden = params.PpnAmount.Valid, params.Pph23Amount.Valid
+		} else {
+			line := priced.Lines[i]
+			// What the Tax Code gives, unless the User made something else of it.
+			ppn, ppnOverridden, message := overriddenTax(l.PPNAmount, line.PPN, bearsPPN, "PPN", currency)
+			refuseTax("ppn_amount", message)
+			pph23, pph23Overridden, message := overriddenTax(l.PPh23Amount, line.PPh23, bearsPPh23, "PPh 23", currency)
+			if message == "" && pph23Overridden && pph23.GreaterThan(line.Amount) {
+				message = "tidak boleh melebihi Jumlah baris"
+				if s.doc.deposit {
+					message = "tidak boleh melebihi Nominal"
+				}
+			}
+			refuseTax("pph23_amount", message)
+			priced.Lines[i].PPN, priced.Lines[i].PPh23 = ppn, pph23
+			params.Amount = decimal.NewNullDecimal(line.Amount)
+			params.DppAmount = decimal.NewNullDecimal(line.DPP)
+			params.PpnAmount = decimal.NewNullDecimal(ppn)
+			params.Pph23Amount = decimal.NewNullDecimal(pph23)
+			params.PpnOverridden, params.Pph23Overridden = ppnOverridden, pph23Overridden
+		}
+		out.lines = append(out.lines, params)
 	}
 	out.totals = finance.TotalsOf(priced.Lines)
 	var violations []core.FieldError
@@ -505,21 +528,40 @@ func overriddenTax(
 	if typed == nil || typed.Equal(computed) {
 		return computed, false, ""
 	}
+	if message := typedTaxRefusal(*typed, bears, name, currency); message != "" {
+		return computed, false, message
+	}
+	return *typed, true, ""
+}
+
+// keptTax is what an incomplete line holds of one of its taxes: what the User typed, if anything.
+func keptTax(typed *decimal.Decimal, bears bool, name string, currency finance.Currency) (decimal.NullDecimal, string) {
+	if typed == nil || !bears && typed.IsZero() {
+		return decimal.NullDecimal{}, ""
+	}
+	if message := typedTaxRefusal(*typed, bears, name, currency); message != "" {
+		return decimal.NullDecimal{}, message
+	}
+	return decimal.NewNullDecimal(*typed), ""
+}
+
+// typedTaxRefusal says why a line cannot hold typed as one of its taxes, or "".
+func typedTaxRefusal(typed decimal.Decimal, bears bool, name string, currency finance.Currency) string {
 	decimals := currency.TaxDecimals()
 	switch {
 	case !bears:
-		return computed, false, "Kode Pajak baris ini tidak mengenakan " + name
+		return "Kode Pajak baris ini tidak mengenakan " + name
 	case typed.IsNegative():
-		return computed, false, "tidak boleh negatif"
+		return "tidak boleh negatif"
 	case !typed.Equal(typed.Truncate(decimals)):
 		if decimals == 0 {
-			return computed, false, "harus rupiah penuh"
+			return "harus rupiah penuh"
 		}
-		return computed, false, fmt.Sprintf("paling banyak %d desimal", decimals)
-	case core.IsAmountTooLarge(*typed):
-		return computed, false, "terlalu besar"
+		return fmt.Sprintf("paling banyak %d desimal", decimals)
+	case core.IsAmountTooLarge(typed):
+		return "terlalu besar"
 	}
-	return *typed, true, ""
+	return ""
 }
 
 func deductionField(i int, field string) string {
@@ -534,36 +576,43 @@ func priceDeductions(
 	minorUnit := int32(currency.MinorUnit) //nolint:gosec // ISO 4217 minor units are 0 to 4.
 	stored = make([]store.InsertAPBillDeductionParams, 0, len(deductions))
 	for i, d := range deductions {
+		d.Description = strings.TrimSpace(d.Description)
+		if isBlankDeduction(d) {
+			continue
+		}
 		refuse := func(field, message string) {
 			fields = append(fields, core.FieldError{Field: deductionField(i, field), Message: message})
 		}
-		d.Description = strings.TrimSpace(d.Description)
-		if d.Description == "" {
-			refuse("description", "wajib diisi")
-		} else {
-			fields = core.AppendTooLong(fields, deductionField(i, "description"), d.Description, core.MaxLongText)
+		fields = core.AppendTooLong(fields, deductionField(i, "description"), d.Description, core.MaxLongText)
+		var accountID *uuid.UUID
+		if d.AccountID != uuid.Nil {
+			accountID = &d.AccountID
+			if _, found := refs.accounts[d.AccountID]; !found {
+				refuse("account_id", "harus Akun yang terdaftar")
+			}
 		}
-		if _, found := refs.accounts[d.AccountID]; !found {
-			refuse("account_id", "harus Akun yang terdaftar")
-		}
-		switch {
-		case !d.Amount.IsPositive():
-			refuse("amount", "harus lebih dari 0")
-		case !d.Amount.Equal(d.Amount.Truncate(minorUnit)):
-			refuse("amount", fmt.Sprintf("paling banyak %d desimal", minorUnit))
-		case core.IsAmountTooLarge(d.Amount):
-			refuse("amount", "terlalu besar")
+		if amount := d.Amount.Decimal; d.Amount.Valid {
+			switch {
+			case !amount.IsPositive():
+				refuse("amount", "harus lebih dari 0")
+			case !amount.Equal(amount.Truncate(minorUnit)):
+				refuse("amount", fmt.Sprintf("paling banyak %d desimal", minorUnit))
+			case core.IsAmountTooLarge(amount):
+				refuse("amount", "terlalu besar")
+			}
 		}
 		if d.CostCenterID != nil {
 			if _, found := refs.costCenters[*d.CostCenterID]; !found {
 				refuse("cost_center_id", "harus Pusat Biaya yang terdaftar")
 			}
 		}
-		total = total.Add(d.Amount)
+		if len(missingDeduction(d.Description, accountID, d.Amount)) == 0 {
+			total = total.Add(d.Amount.Decimal)
+		}
 		stored = append(stored, store.InsertAPBillDeductionParams{
-			LineNo:       int32(i + 1), //nolint:gosec // a draft holds far fewer lines than int32.
-			Description:  d.Description,
-			AccountID:    d.AccountID,
+			LineNo:       int32(len(stored) + 1), //nolint:gosec // a draft holds far fewer lines than int32.
+			Description:  core.OptionalText(d.Description),
+			AccountID:    accountID,
 			Amount:       d.Amount,
 			CostCenterID: d.CostCenterID,
 		})
@@ -604,13 +653,17 @@ type billRefs struct {
 func (s *service) lockBillRefs(ctx context.Context, tx pgx.Tx, draft APBillDraft) (billRefs, error) {
 	var accountIDs, taxCodeIDs, costCenterIDs []uuid.UUID
 	for _, d := range draft.Deductions {
-		accountIDs = append(accountIDs, d.AccountID)
+		if d.AccountID != uuid.Nil {
+			accountIDs = append(accountIDs, d.AccountID)
+		}
 		if d.CostCenterID != nil {
 			costCenterIDs = append(costCenterIDs, *d.CostCenterID)
 		}
 	}
 	for _, l := range draft.Lines {
-		accountIDs = append(accountIDs, l.AccountID)
+		if l.AccountID != uuid.Nil {
+			accountIDs = append(accountIDs, l.AccountID)
+		}
 		if l.TaxCodeID != nil {
 			taxCodeIDs = append(taxCodeIDs, *l.TaxCodeID)
 		}
@@ -661,7 +714,7 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		if deducted, err = billDeductions(ctx, q, id); err != nil {
 			return none, err
 		}
-		if row.Status == string(finance.DocumentDraft) {
+		if row.Status == string(finance.DocumentDraft) && row.VendorBillNumber != "" {
 			duplicates, err = q.ListAPBillsOfVendorNumber(ctx, store.ListAPBillsOfVendorNumberParams{
 				VendorID: row.VendorID, VendorBillNumber: row.VendorBillNumber, ExcludedID: id,
 			})
@@ -718,10 +771,13 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 	if row.Status == string(finance.DocumentDraft) {
 		withheld = decimal.Zero
 		for i := range lines {
-			if !lines[i].PPh23Overridden {
-				lines[i].PPh23Amount = lines[i].PPh23Computed
+			if lines[i].Incomplete {
+				continue
 			}
-			withheld = withheld.Add(lines[i].PPh23Amount)
+			if !lines[i].PPh23Overridden {
+				lines[i].PPh23Amount = decimal.NewNullDecimal(lines[i].PPh23Computed)
+			}
+			withheld = withheld.Add(lines[i].PPh23Amount.Decimal)
 		}
 	}
 	bill := APBill{
@@ -755,6 +811,7 @@ func (s billDocuments) Get(ctx context.Context, id uuid.UUID) (APBill, error) {
 		TotalDepositPPN:   row.TotalDepositPpn,
 		TotalDepositPPh23: row.TotalDepositPph23,
 		Settlement:        settlement,
+		Provisional:       isProvisionalBill(finance.DocumentStatus(row.Status), row.VendorBillNumber, lines, deductions),
 		Version:           row.Version,
 		Trail:             trail,
 	}
@@ -789,23 +846,18 @@ func billLines(ctx context.Context, q *store.Queries, id uuid.UUID) ([]store.Lis
 	return rows, nil
 }
 
-// pricingLine is a bill line as it is priced, taxed for a Vendor with or without NPWP.
-func pricingLine(quantity, unitPrice decimal.Decimal, taxCode *finance.TaxCodeRef, hasNPWP bool) finance.PricingLine {
-	line := finance.PricingLine{Quantity: quantity, UnitPrice: unitPrice}
-	if taxCode != nil {
-		rule := taxCode.ForPayee(hasNPWP)
-		line.Tax = &rule
-	}
-	return line
-}
-
 // workOutTaxes sets on each line what its Tax Code gives it, for a Vendor with or without NPWP.
 func workOutTaxes(lines []APBillLine, hasNPWP bool, currency finance.Currency) {
-	pricing := make([]finance.PricingLine, 0, len(lines))
+	pricing := make([]finance.DraftPricingLine, 0, len(lines))
 	for _, l := range lines {
-		pricing = append(pricing, pricingLine(l.Quantity, l.UnitPrice, l.TaxCode, hasNPWP))
+		line := finance.DraftPricingLine{Quantity: l.Quantity, UnitPrice: l.UnitPrice, Incomplete: l.Incomplete}
+		if l.TaxCode != nil {
+			rule := l.TaxCode.ForPayee(hasNPWP)
+			line.Tax = &rule
+		}
+		pricing = append(pricing, line)
 	}
-	for i, priced := range finance.PriceLines(pricing, currency).Lines {
+	for i, priced := range finance.PriceDraftLines(pricing, currency).Lines {
 		lines[i].PPNComputed, lines[i].PPh23Computed = priced.PPN, priced.PPh23
 	}
 }
@@ -821,7 +873,9 @@ func billDeductions(ctx context.Context, q *store.Queries, id uuid.UUID) ([]stor
 func (s *service) toAPBillDeductions(ctx context.Context, rows []store.ListAPBillDeductionsRow) ([]APBillDeduction, error) {
 	var accountIDs, costCenterIDs []uuid.UUID
 	for _, row := range rows {
-		accountIDs = append(accountIDs, row.AccountID)
+		if row.AccountID != nil {
+			accountIDs = append(accountIDs, *row.AccountID)
+		}
 		if row.CostCenterID != nil {
 			costCenterIDs = append(costCenterIDs, *row.CostCenterID)
 		}
@@ -837,7 +891,11 @@ func (s *service) toAPBillDeductions(ctx context.Context, rows []store.ListAPBil
 	deductions := make([]APBillDeduction, 0, len(rows))
 	for _, row := range rows {
 		d := APBillDeduction{
-			LineNo: row.LineNo, Description: row.Description, Account: accounts[row.AccountID].AccountRef, Amount: row.Amount,
+			LineNo: row.LineNo, Description: db.TextOf(row.Description), Amount: row.Amount,
+			Incomplete: len(missingDeduction(db.TextOf(row.Description), row.AccountID, row.Amount)) > 0,
+		}
+		if row.AccountID != nil {
+			d.Account = accounts[*row.AccountID].AccountRef
 		}
 		if row.CostCenterID != nil {
 			ref := costCenters[*row.CostCenterID]
@@ -921,7 +979,8 @@ func (s *service) toAPBillLines(ctx context.Context, rows []store.ListAPBillLine
 	for _, row := range rows {
 		l := APBillLine{
 			LineNo:      row.LineNo,
-			Description: row.Description,
+			Description: db.TextOf(row.Description),
+			Incomplete:  !row.Amount.Valid,
 			Quantity:    row.Quantity,
 			UnitPrice:   row.UnitPrice,
 			Amount:      row.Amount,
@@ -1117,7 +1176,9 @@ var billSortKeys = []string{"code", "vendor", "date", "due_date", "total", "outs
 // APBillSummary is one row of the AP Bill list.
 type APBillSummary struct {
 	// Returned marks a Draf sent back and not submitted since.
-	Returned         bool
+	Returned bool
+	// Provisional marks a DRAFT that could not be submitted as it stands; its Total is not final.
+	Provisional      bool
 	ID               uuid.UUID
 	DraftCode        string
 	Number           *string
@@ -1233,6 +1294,7 @@ func (s billDocuments) List(ctx context.Context, filter APBillFilter, page core.
 		}
 		items = append(items, APBillSummary{
 			Returned:         row.Returned,
+			Provisional:      row.Provisional,
 			ID:               row.ID,
 			DraftCode:        row.DraftCode,
 			Number:           row.Number,

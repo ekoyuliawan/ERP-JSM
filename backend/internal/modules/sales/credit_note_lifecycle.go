@@ -181,11 +181,20 @@ func (c creditNoteChecker) check(ctx context.Context, tx pgx.Tx, id uuid.UUID, s
 	for _, r := range invoiceLines {
 		left[r.ID] = r.Amount.Sub(r.Cancelled)
 	}
+	if header.Reason == "" {
+		violations = append(violations, finance.PostingViolation{Field: "reason", Message: "Alasan pembatalan wajib diisi"})
+		incomplete = true
+	}
 	for i, l := range lines {
-		if l.Amount.GreaterThan(left[l.SalesInvoiceLineID]) {
+		if !l.Amount.Valid {
+			violations = append(violations, finance.PostingViolation{Field: finance.LineField(i, "amount"), Message: "Nilai dibatalkan wajib diisi"})
+			incomplete = true
+			continue
+		}
+		if l.Amount.Decimal.GreaterThan(left[l.SalesInvoiceLineID]) {
 			violations = append(violations, finance.PostingViolation{
 				Code: finance.PostingCreditNoteLineExceeded, Field: finance.LineField(i, "amount"),
-				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", l.Amount, l.InvoiceLineNo, left[l.SalesInvoiceLineID]),
+				Message: fmt.Sprintf("Nilai dibatalkan %s melebihi sisa baris faktur %d yang dapat dibatalkan, yaitu %s", l.Amount.Decimal, l.InvoiceLineNo, left[l.SalesInvoiceLineID]),
 			})
 		}
 	}
@@ -242,19 +251,22 @@ func (c creditNoteChecker) retax(ctx context.Context, tx pgx.Tx, header *store.G
 	for _, l := range invoiceLines {
 		invoiceLineByID[l.ID] = l
 	}
-	pricing := make([]finance.PricingLine, len(lines))
+	pricing := make([]finance.DraftPricingLine, len(lines))
 	for i, l := range lines {
-		pricing[i] = finance.PricingLine{Quantity: decimal.NewFromInt(1), UnitPrice: l.Amount}
+		pricing[i] = finance.DraftPricingLine{Quantity: decimal.NewNullDecimal(decimal.NewFromInt(1)), UnitPrice: l.Amount, Incomplete: !l.Amount.Valid}
 		if l.TaxCodeID != nil {
 			if taxCode, ok := taxCodes[*l.TaxCodeID]; ok {
 				pricing[i].Tax = &taxCode.TaxRule
 			}
 		}
 	}
-	priced := finance.PriceLines(pricing, currency).Lines
+	priced := finance.PriceDraftLines(pricing, currency).Lines
 	for i, l := range lines {
+		if !l.Amount.Valid {
+			continue
+		}
 		priced[i] = creditedTax(priced[i], invoiceLineByID[l.SalesInvoiceLineID])
-		lines[i].DppAmount, lines[i].PpnAmount = priced[i].DPP, priced[i].PPN
+		lines[i].DppAmount, lines[i].PpnAmount = decimal.NewNullDecimal(priced[i].DPP), decimal.NewNullDecimal(priced[i].PPN)
 	}
 	totals := finance.TotalsOf(priced)
 	header.TotalDpp, header.TotalPpn, header.Total = totals.TotalDPP, totals.TotalPPN, totals.Total
@@ -265,7 +277,7 @@ func (c creditNoteChecker) retax(ctx context.Context, tx pgx.Tx, header *store.G
 func (c creditNoteChecker) storeTax(ctx context.Context, tx pgx.Tx, header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow) error {
 	q := c.q.WithTx(tx)
 	for _, l := range lines {
-		if err := q.SetCreditNoteLineTax(ctx, store.SetCreditNoteLineTaxParams{CreditNoteID: header.ID, LineNo: l.LineNo, DppAmount: l.DppAmount, PpnAmount: l.PpnAmount}); err != nil {
+		if err := q.SetCreditNoteLineTax(ctx, store.SetCreditNoteLineTaxParams{CreditNoteID: header.ID, LineNo: l.LineNo, DppAmount: l.DppAmount.Decimal, PpnAmount: l.PpnAmount.Decimal}); err != nil {
 			return fmt.Errorf("store the tax of credit note line %d: %w", l.LineNo, err)
 		}
 	}
@@ -288,7 +300,7 @@ func (c creditNoteChecker) pph23Correction(ctx context.Context, tx pgx.Tx, heade
 	}
 	cancelledNow := make(map[uuid.UUID]decimal.Decimal, len(lines))
 	for _, l := range lines {
-		cancelledNow[l.SalesInvoiceLineID] = cancelledNow[l.SalesInvoiceLineID].Add(l.Amount)
+		cancelledNow[l.SalesInvoiceLineID] = cancelledNow[l.SalesInvoiceLineID].Add(l.Amount.Decimal)
 	}
 	estimate, err := estimatedPPh23Left(ctx, tx, c.finance, invoiceLines, currency, cancelledNow)
 	if err != nil {
@@ -374,8 +386,11 @@ func (c creditNoteChecker) correctedBuktiPotongViolations(ctx context.Context, t
 func creditNoteJournal(header store.GetCreditNoteRow, lines []store.ListCreditNoteLinesRow, correction decimal.Decimal) finance.JournalRequest {
 	j := finance.JournalRequest{Date: header.DocumentDate, DateField: "document_date", CurrencyCode: header.CurrencyCode, ExchangeRate: header.ExchangeRate}
 	for i, l := range lines {
+		if !l.Amount.Valid {
+			continue
+		}
 		j.Lines = append(j.Lines, finance.JournalRequestLine{
-			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideDebit, AmountTx: l.Amount, CostCenterID: l.CostCenterID, Memo: l.Description,
+			AccountID: valueOfID(l.RevenueAccountID), Side: finance.JournalSideDebit, AmountTx: l.Amount.Decimal, CostCenterID: l.CostCenterID, Memo: l.Description,
 			Fields: finance.JournalLineFields{Account: finance.LineField(i, "revenue_account_id"), CostCenter: finance.LineField(i, "cost_center_id")},
 		})
 	}

@@ -403,8 +403,8 @@ func TestAnAPBillSaveNamesEveryProblemAtOnce(t *testing.T) {
 	})
 
 	want := []string{
-		"due_date", "lines.0.account_id", "lines.0.cost_center_id", "lines.0.description", "lines.0.quantity",
-		"lines.0.tax_code_id", "lines.0.unit_price", "posting_date", "vendor_bill_number", "vendor_id",
+		"due_date", "lines.0.account_id", "lines.0.cost_center_id", "lines.0.quantity",
+		"lines.0.tax_code_id", "lines.0.unit_price", "posting_date", "vendor_id",
 	}
 	if got := res.invalidFields(t); !slices.Equal(got, want) {
 		t.Errorf("invalid fields = %v, want %v", got, want)
@@ -685,8 +685,7 @@ func TestAnAPBillDeductionRefusesAnAccountItMayNotCredit(t *testing.T) {
 		map[string]any{"account_id": unknown, "description": " ", "amount": "0", "cost_center_id": unknown},
 		apDeduction(w.payables, "Retensi", "1.001")))
 	want := []string{
-		"deductions.0.account_id", "deductions.0.amount", "deductions.0.cost_center_id", "deductions.0.description",
-		"deductions.1.amount",
+		"deductions.0.account_id", "deductions.0.amount", "deductions.0.cost_center_id", "deductions.1.amount",
 	}
 	if got := res.invalidFields(t); !slices.Equal(got, want) {
 		t.Errorf("invalid fields = %v, want %v", got, want)

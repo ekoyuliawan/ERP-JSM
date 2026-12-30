@@ -19,6 +19,7 @@ const text = messages.apBills;
 const summary = (): APBillSummary => {
   const bill = apBill.draft();
   return {
+    provisional: false,
     id: bill.id,
     draft_code: bill.draft_code,
     status: bill.status,

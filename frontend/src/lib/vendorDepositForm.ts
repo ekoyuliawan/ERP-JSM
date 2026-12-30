@@ -67,8 +67,9 @@ export function vendorDepositSchema(
   return z
     .object({
       ...billHeaderShape,
-      description: documentText('long', text.descriptionRequired),
-      amount: positiveAmount(currency, text),
+      // A Draf may be saved without them; Ajukan asks for both.
+      description: documentText('long'),
+      amount: positiveAmount(currency, text, { partial: true }),
       tax_code_id: z.string(),
       ppn_amount: z.string().nullable(),
       pph23_amount: z.string().nullable(),
@@ -112,14 +113,17 @@ export function newVendorDepositValues(today: string): VendorDepositValues {
 
 export function vendorDepositValues(deposit: VendorDeposit): VendorDepositValues {
   const minorUnit = deposit.currency.minor_unit;
-  const amount = formatAmount(deposit.amount, minorUnit);
+  // What a Draf saved incomplete lacks is left empty.
+  const typed = (value: string | undefined) =>
+    value === undefined ? '' : formatAmount(value, minorUnit);
+  const amount = typed(deposit.amount);
   return {
     ...billHeaderValues(deposit),
     description: deposit.description,
     amount,
     tax_code_id: deposit.tax_code?.id ?? '',
-    ppn_amount: deposit.ppn_overridden ? formatAmount(deposit.ppn_amount, minorUnit) : null,
-    pph23_amount: deposit.pph23_overridden ? formatAmount(deposit.pph23_amount, minorUnit) : null,
+    ppn_amount: deposit.ppn_overridden ? typed(deposit.ppn_amount) : null,
+    pph23_amount: deposit.pph23_overridden ? typed(deposit.pph23_amount) : null,
     tax_basis: lineValue({ quantity: '1', unit_price: amount }),
     ppn_creditable: deposit.ppn_creditable,
   };
@@ -130,7 +134,7 @@ export function vendorDepositInput(values: VendorDepositValues): VendorDepositIn
   return {
     ...billHeaderInput(values),
     description: values.description,
-    amount: parseAmount(values.amount) ?? values.amount,
+    ...(values.amount.trim() === '' ? {} : { amount: parseAmount(values.amount) ?? values.amount }),
     ...(values.tax_code_id === '' ? {} : { tax_code_id: values.tax_code_id }),
     ...changedTaxes(depositLine(values)),
     ...(values.ppn_creditable ? {} : { ppn_creditable: false }),

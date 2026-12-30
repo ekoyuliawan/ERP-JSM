@@ -176,7 +176,12 @@ export const billVoidWarning = (bill: Bill) =>
  * Its dates and number on the Vendor's own invoice, what it owes to the Vendor, and once posted
  * what it still owes; `left` is what a Uang Muka has left, in place of the number.
  */
-export function billFacts(bill: Bill, text: BillText, left?: DocumentFact): DocumentFacts {
+export function billFacts(
+  bill: Bill,
+  text: BillText,
+  left?: DocumentFact,
+  provisional = false,
+): DocumentFacts {
   const minorUnit = bill.currency.minor_unit;
   const { settlement } = bill;
   return [
@@ -189,9 +194,16 @@ export function billFacts(bill: Bill, text: BillText, left?: DocumentFact): Docu
     ),
     // Also at the foot of the sheet, where a Uang Muka's balance takes its place.
     left === undefined
-      ? { label: text.billNumberLabel, value: bill.vendor_bill_number }
+      ? { label: text.billNumberLabel, value: bill.vendor_bill_number || '–' }
       : undefined,
-    { ...amountFigure(text.netPayableLabel, bill.net_payable, bill), lead: true },
+    {
+      ...amountFigure(
+        provisional ? text.provisionalNetPayableLabel : text.netPayableLabel,
+        bill.net_payable,
+        bill,
+      ),
+      lead: true,
+    },
     settlement === undefined
       ? undefined
       : {
@@ -222,7 +234,7 @@ export function BillSheetDetails({
 }) {
   const vendor = bill.billed_vendor;
   const facts: SheetFact[] = [
-    { label: text.billNumberLabel, value: numbered ? bill.vendor_bill_number : undefined },
+    { label: text.billNumberLabel, value: numbered ? bill.vendor_bill_number || '–' : undefined },
     { label: text.billDateLabel, value: formatDate(bill.bill_date) },
     {
       label: messages.customers.paymentTermLabel,
@@ -262,10 +274,13 @@ type TaxedValue = Pick<
   | 'pph23_computed'
 >;
 
+// An incomplete line has no computed tax yet, so nothing it holds differs from one.
+const differsFrom = (value: TaxedValue, held: string | undefined, computed: string) =>
+  value.dpp_amount !== undefined && compareAmounts(held ?? '0', computed) !== 0;
 export const ppnChanged = (value: TaxedValue) =>
-  compareAmounts(value.ppn_amount, value.ppn_computed) !== 0;
+  differsFrom(value, value.ppn_amount, value.ppn_computed);
 export const pph23Changed = (value: TaxedValue) =>
-  compareAmounts(value.pph23_amount, value.pph23_computed) !== 0;
+  differsFrom(value, value.pph23_amount, value.pph23_computed);
 
 /** The Kode Pajak of a value with what it gave: DPP, PPN, PPh 23, and what the User changed. */
 export function BillTax({
@@ -281,14 +296,14 @@ export function BillTax({
   return (
     <LineTax line={value} text={text} minorUnit={minorUnit}>
       {ppnChanged(value) && <LineNote>{text.ppnDiffers(money(value.ppn_computed))}</LineNote>}
-      {!value.ppn_creditable && isPositive(value.ppn_amount) && (
+      {!value.ppn_creditable && isPositive(value.ppn_amount ?? '0') && (
         <LineNote>{text.ppnNotCredited}</LineNote>
       )}
-      {(isPositive(value.pph23_amount) || pph23Changed(value)) && (
+      {(isPositive(value.pph23_amount ?? '0') || pph23Changed(value)) && (
         <LineNote figure>
           <span>{text.pph23Label}</span>{' '}
           <span>
-            <Amount shown={money(value.pph23_amount)} />
+            <Amount shown={money(value.pph23_amount ?? '0')} />
           </span>
         </LineNote>
       )}

@@ -49,6 +49,7 @@ import {
   creditNoteValues,
   emptyLine,
   invoiceLineOf,
+  isIncompleteCreditNoteLine,
   leftOf,
   newCreditNoteValues,
   newCreditNoteValuesFor,
@@ -71,6 +72,7 @@ import { creditNotes, documentPermission } from '../lib/sourceDocuments';
 import { SelectInput } from '../components/SelectInput';
 
 const text = messages.creditNotes;
+const shared = messages.documentForm;
 const editRoute = getRouteApi('/shell/sales/credit-notes/$creditNoteId/edit');
 const newRoute = getRouteApi('/shell/sales/credit-notes/new');
 
@@ -548,14 +550,26 @@ function usePreviewTotals({ form, currency }: PartProps) {
 
 function useNoteStanding({ form }: PartProps) {
   const { control } = form;
-  const invoiceId = useWatch({ control, name: 'sales_invoice_id' });
+  const [invoiceId, reason] = useWatch({ control, name: ['sales_invoice_id', 'reason'] });
   const lines = useWatch({ control, name: 'lines' });
   const invoiceLines = useInvoiceLines(invoiceId).data ?? [];
+  // Named as the rows are, by the invoice line they cancel.
+  const incompleteAt = lines
+    .filter(isIncompleteCreditNoteLine)
+    .map((line) => Number(line.invoice_line_no))
+    .toSorted((a, b) => a - b);
+  const lacking = [
+    ...(reason.trim() === '' ? [text.reasonMissing] : []),
+    ...(incompleteAt.length > 0 ? [shared.incompleteLines(incompleteAt)] : []),
+    ...(lines.length === 0 ? [shared.noLines] : []),
+  ].join('; ');
+  const exceeds = lines.some((line) => {
+    const chosen = invoiceLineOf(invoiceLines, line);
+    return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
+  });
   return {
-    blocks: lines.some((line) => {
-      const chosen = invoiceLineOf(invoiceLines, line);
-      return chosen !== undefined && exceedsLeft(line, leftOf(chosen));
-    }),
+    ...(lacking === '' ? {} : { lacking }),
+    blocks: lacking !== '' || exceeds,
   };
 }
 
@@ -623,7 +637,9 @@ function NoteTotal(props: PartProps) {
             ]),
       ]}
       id="credit-note-total"
-      label={text.totalLabel}
+      label={
+        lines.some(isIncompleteCreditNoteLine) ? shared.provisionalTotalLabel : text.totalLabel
+      }
       amount={totals.total}
       minorUnit={currency.minor_unit}
     />

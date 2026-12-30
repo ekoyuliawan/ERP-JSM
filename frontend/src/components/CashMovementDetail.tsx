@@ -5,13 +5,20 @@ import type { CashMovementCashAccount, CashMovementLine } from '../lib/api/clien
 import { formatDate } from '../lib/dates';
 import { uncentredResultLines } from '../lib/lineChecks';
 import { messages } from '../lib/messages';
-import { formatAmount } from '../lib/money';
+import { shownAmount } from '../lib/money';
 import { isPrintable } from '../lib/sourceDocuments';
 import { Amount } from './Amount';
 import { amountFigure, type DocumentFacts } from './DocumentSheet';
 import { DocumentTotals } from './DocumentTotals';
 import { closingFacts, SheetDetails } from './SheetDetails';
-import { LineAccount, LineCode, LineCostCenter, SheetFoot, SheetLines } from './SheetLines';
+import {
+  LineAccount,
+  LineCode,
+  LineCostCenter,
+  LineNote,
+  SheetFoot,
+  SheetLines,
+} from './SheetLines';
 import { SheetNotes } from './SheetParty';
 import type { Arrangement, CycleDocument, Party } from './SourceDocumentPage';
 
@@ -26,6 +33,8 @@ export interface CashMovement extends CycleDocument {
   notes?: string;
   lines: CashMovementLine[];
   net_total: string;
+  /** Whether a Draf could not be submitted as it stands. */
+  provisional: boolean;
 }
 
 /** The labels of the detail page; each document's messages hold them under the same names. */
@@ -42,10 +51,19 @@ export interface CashMovementDetailText {
   side: Record<CashMovementLine['side'], string>;
   amountLabel: string;
   netTotalLabel: string;
+  provisionalNetTotalLabel: string;
 }
 
 /** The party a movement names: Penerima of a Kas Keluar, Pemberi of a Kas Masuk. */
 export type Counterparty<Movement> = Party<Movement>;
+
+/** The label of the Total bersih, which says "sementara" while a line is left out of it. */
+function netTotalLabel(movement: CashMovement, text: CashMovementDetailText): string {
+  const leavesOut =
+    movement.provisional &&
+    (movement.lines.length === 0 || movement.lines.some((line) => line.incomplete));
+  return leavesOut ? text.provisionalNetTotalLabel : text.netTotalLabel;
+}
 
 /** How a Kas Keluar or Kas Masuk is arranged on its detail page (DocumentSheet). */
 export function cashMovementArrangement<Movement extends CashMovement>(
@@ -70,8 +88,9 @@ export function cashMovementArrangement<Movement extends CashMovement>(
       movement.reference === undefined
         ? undefined
         : { label: text.referenceLabel, value: movement.reference },
-      { ...amountFigure(text.netTotalLabel, movement.net_total, movement), lead: true },
+      { ...amountFigure(netTotalLabel(movement, text), movement.net_total, movement), lead: true },
     ],
+    incomplete: (movement) => movement.provisional,
     sheet: (movement) => (
       <MovementSheet movement={movement} text={text} documentLabel={documentLabel} />
     ),
@@ -109,7 +128,7 @@ function MovementSheet({
           rows={[
             {
               id: 'cash-movement-net-total',
-              label: text.netTotalLabel,
+              label: netTotalLabel(movement, text),
               amount: movement.net_total,
               final: true,
             },
@@ -129,7 +148,12 @@ function lineColumns(
     {
       title: text.accountLabel,
       key: 'account',
-      render: (_, { account, description }) => <LineAccount account={account} note={description} />,
+      render: (_, { account, description, incomplete }) => (
+        <>
+          <LineAccount account={account} note={description} />
+          {incomplete && <LineNote>{shared.incompleteLabel}</LineNote>}
+        </>
+      ),
     },
     {
       title: text.costCenterLabel,
@@ -146,7 +170,7 @@ function lineColumns(
       key: 'amount',
       align: 'right',
       fixed: 'end',
-      render: (_, { amount }) => <Amount shown={formatAmount(amount, minorUnit)} />,
+      render: (_, { amount }) => <Amount shown={shownAmount(amount, minorUnit)} />,
     },
   ];
 }

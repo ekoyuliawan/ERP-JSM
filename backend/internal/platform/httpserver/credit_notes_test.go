@@ -163,7 +163,6 @@ func TestACreditNoteDraftIsRefusedForWhatNoDraftMayHold(t *testing.T) {
 		body   map[string]any
 		fields []string
 	}{
-		"no reason": {creditNoteBody(invoice, "2026-03-20", " ", cancelLine(1, "1000")), []string{"reason"}},
 		"before the invoice": {
 			creditNoteBody(invoice, "2026-03-09", "Batal", cancelLine(1, "1000")), []string{"document_date"},
 		},

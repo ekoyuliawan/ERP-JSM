@@ -76,8 +76,8 @@ func (s *Server) ListCreditNotes(ctx context.Context, request gen.ListCreditNote
 	}
 	items := mapSlice(page.Items, func(d sales.CreditNoteSummary) gen.CreditNoteSummary {
 		return gen.CreditNoteSummary{
-			Returned: d.Returned,
-			Id:       d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
+			Returned: d.Returned, Provisional: d.Provisional,
+			Id: d.ID, DraftCode: d.DraftCode, Number: d.Number, Status: gen.DocumentStatus(d.Status),
 			Customer:     gen.CustomerRef{Id: d.Customer.ID, Code: d.Customer.Code, Name: d.Customer.Name},
 			SalesInvoice: toCreditNoteInvoiceRef(d.SalesInvoice), DocumentDate: openapi_types.Date{Time: d.DocumentDate},
 			Currency: toCurrency(d.Currency), Total: d.Total,
@@ -176,7 +176,7 @@ func creditNoteDraftOf(body gen.CreditNoteInput) sales.CreditNoteDraft {
 		SalesInvoiceID: body.SalesInvoiceId, DocumentDate: body.DocumentDate.Time, Reason: body.Reason,
 		BuyerNoteNumber: valueOr(body.BuyerNoteNumber), BuyerNoteDate: dateOf(body.BuyerNoteDate), Notes: valueOr(body.Notes),
 		Lines: mapSlice(body.Lines, func(l gen.CreditNoteLineInput) sales.CreditNoteLineInput {
-			return sales.CreditNoteLineInput{InvoiceLineNo: int32(l.InvoiceLineNo), Amount: l.Amount} //nolint:gosec // a line number far below int32.
+			return sales.CreditNoteLineInput{InvoiceLineNo: int32(l.InvoiceLineNo), Amount: nullDecimalOf(l.Amount)} //nolint:gosec // a line number far below int32.
 		}),
 	}
 }
@@ -193,7 +193,8 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 	lines := mapSlice(d.Lines, func(l sales.CreditNoteLine) gen.CreditNoteLine {
 		line := gen.CreditNoteLine{
 			LineNo: int(l.LineNo), InvoiceLineNo: int(l.InvoiceLineNo), Item: gen.ItemRef{Id: l.Item.ID, Code: l.Item.Code, Name: l.Item.Name},
-			Description: l.Description, InvoiceLineAmount: l.InvoiceLineAmount, Amount: l.Amount, DppAmount: l.DPPAmount, PpnAmount: l.PPNAmount,
+			Description: l.Description, InvoiceLineAmount: l.InvoiceLineAmount, Incomplete: l.Incomplete,
+			Amount: optionalDecimal(l.Amount), DppAmount: optionalDecimal(l.DPPAmount), PpnAmount: optionalDecimal(l.PPNAmount),
 			RevenueAccount: toAccountRef(l.RevenueAccount),
 		}
 		if l.TaxCode != nil {
@@ -213,6 +214,7 @@ func toCreditNote(d sales.CreditNote) gen.CreditNote {
 		Reason: d.Reason, BuyerNoteNumber: optionalString(d.BuyerNoteNumber), BuyerNoteDate: optionalDate(d.BuyerNoteDate),
 		Notes: optionalString(d.Notes), Currency: toCurrency(d.Currency), ExchangeRate: d.ExchangeRate, Lines: lines,
 		Subtotal: d.Subtotal, TotalDpp: d.TotalDPP, TotalPpn: d.TotalPPN, Total: d.Total, InvoiceReduction: d.InvoiceReduction, CreditAmount: d.CreditAmount, Pph23Correction: d.PPh23Correction, Version: int(d.Version), Trail: toDocumentTrail(d.Trail),
+		Provisional: d.Provisional,
 	}
 }
 

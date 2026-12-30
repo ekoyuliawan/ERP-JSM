@@ -72,6 +72,14 @@ func statusColumn[T any](of func(T) string) listColumn[T] {
 	return textColumn("Status", 16, of)
 }
 
+// draftStatusCell is the status of a document as its list shows it: an incomplete Draf says so.
+func draftStatusCell(status finance.DocumentStatus, provisional bool) string {
+	if provisional {
+		return incompleteLabel
+	}
+	return documentStatusLabels[status]
+}
+
 func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportManualJournalsRequestObject) (gen.ExportManualJournalsResponseObject, error) {
 	params, err := listParamsOf[gen.ListManualJournalsParams](request.Params)
 	if err != nil {
@@ -90,7 +98,7 @@ func (s *Server) ExportManualJournals(ctx context.Context, request gen.ExportMan
 			codeColumn("Kode", func(j row) (*string, string) { return j.Number, j.DraftCode }),
 			dateColumnOf("Tanggal", func(j row) time.Time { return j.JournalDate }),
 			textColumn("Deskripsi", 40, func(j row) string { return j.Description }),
-			statusColumn(func(j row) string { return documentStatusLabels[j.Status] }),
+			statusColumn(func(j row) string { return draftStatusCell(j.Status, j.Provisional) }),
 			amountOf("Total Debit", debit).summed(debit),
 			amountOf("Total Kredit", credit).summed(credit),
 		},
@@ -204,7 +212,12 @@ func (s *Server) exportBills(ctx context.Context, docs procurement.BillDocuments
 	}
 	columns = append(columns, overdueColumn(params.Queue, func(b row) *int { return b.DaysOverdue })...)
 	columns = append(columns,
-		statusColumn(func(b row) string { return statusCell(b.Status, b.Settlement) }),
+		statusColumn(func(b row) string {
+			if b.Provisional {
+				return incompleteLabel
+			}
+			return statusCell(b.Status, b.Settlement)
+		}),
 		taxInvoiceColumn(taxInvoiceStillExpected, func(b row) (*string, bool) { return b.TaxInvoiceNumber, b.AwaitingTaxInvoice }),
 		amountOf("Total tagihan", total).totalled(total),
 		outstandingColumn(func(b row) *finance.SettlementStanding { return b.Settlement }),
@@ -291,7 +304,7 @@ func (s *Server) exportCashMovements(ctx context.Context, kind cashMovementKindA
 			textColumn(counterparty, 36, func(m row) string { return m.Counterparty }),
 			dateColumnOf("Tanggal", func(m row) time.Time { return m.DocumentDate }),
 			textColumn("Rekening Kas/Bank", 28, func(m row) string { return m.CashAccount.Name }),
-			statusColumn(func(m row) string { return documentStatusLabels[m.Status] }),
+			statusColumn(func(m row) string { return draftStatusCell(m.Status, m.Provisional) }),
 			amountOf("Total bersih", total).totalled(total),
 		},
 		ids:    ids,
@@ -479,7 +492,7 @@ func (s *Server) ExportCreditNotes(ctx context.Context, request gen.ExportCredit
 			textColumn("Pelanggan", 36, func(n row) string { return n.Customer.Name }),
 			dateColumnOf("Tanggal Nota Kredit", func(n row) time.Time { return n.DocumentDate }),
 			textColumn("Faktur Penjualan", 22, func(n row) string { return n.SalesInvoice.Number }),
-			statusColumn(func(n row) string { return documentStatusLabels[n.Status] }),
+			statusColumn(func(n row) string { return draftStatusCell(n.Status, n.Provisional) }),
 			amountOf("Total", total).totalled(total),
 		},
 		ids:    request.Params.Ids,

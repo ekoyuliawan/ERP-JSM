@@ -92,6 +92,7 @@ export const worstNote: Schemas['CreditNote'] = {
     item: each.item,
     description: each.description,
     invoice_line_amount: each.amount,
+    incomplete: false,
     tax_code: line.tax_code,
     amount: big,
     dpp_amount: big,

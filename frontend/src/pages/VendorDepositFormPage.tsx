@@ -180,6 +180,11 @@ function DepositAside({ form, options, saved }: PartProps) {
   return <VendorTermAside options={options} saved={saved} vendorId={vendorId} discounted={false} />;
 }
 
+/** Whether the value lacks what Ajukan asks of it, which a Draf is saved without. */
+function lacksValue(description: string, amount: string): boolean {
+  return description.trim() === '' || amount.trim() === '';
+}
+
 /** The totals of the form as the server will work them out, with what is owed to the Vendor. */
 function usePreview(
   control: Control<VendorDepositValues>,
@@ -188,10 +193,13 @@ function usePreview(
   currency: Currency,
 ) {
   const rules = useMemo(() => taxRulesOf(options.tax_codes), [options]);
-  const vendorId = useWatch({ control, name: 'vendor_id' });
+  const [vendorId, description] = useWatch({ control, name: ['vendor_id', 'description'] });
   const line = useDepositLine(control);
   const { hasNpwp } = chosenVendor(options, saved, vendorId);
-  const computed = previewTaxes(line, rules, hasNpwp, currency);
+  // Only a complete value counts, as on the saved Draf.
+  const computed = lacksValue(description, line.unit_price)
+    ? null
+    : previewTaxes(line, rules, hasNpwp, currency);
   const totals = documentTotals([computed === null ? null : withTypedTaxes(computed, line)]);
   return { ...totals, netPayable: subtractAmounts(totals.total, totals.estimatedPph23) };
 }
@@ -199,15 +207,30 @@ function usePreview(
 /** The figures of the bar: what is used, and the Utang ke Vendor they come to. */
 function DepositTotal({ form, options, saved, currency }: PartProps) {
   const totals = usePreview(form.control, options, saved, currency);
-  const used = (id: string, label: string, amount: string) =>
-    compareAmounts(amount, '0') === 0 ? [] : [{ id, label, amount }];
+  const [description, amount] = useWatch({
+    control: form.control,
+    name: ['description', 'amount'],
+  });
+  // A new form is not provisional before anything is typed.
+  const provisional =
+    lacksValue(description, amount) &&
+    (saved !== undefined || description.trim() !== '' || amount.trim() !== '');
+  const used = (id: string, label: string, figure: string) =>
+    compareAmounts(figure, '0') === 0 ? [] : [{ id, label, amount: figure }];
   return (
     <TotalFigure
       before={[
-        { id: 'vendor-deposit-amount', label: text.amountLabel, amount: totals.subtotal },
+        // Left out while provisional: a 0 under the Nominal just typed would read as lost.
+        ...(provisional
+          ? []
+          : [{ id: 'vendor-deposit-amount', label: text.amountLabel, amount: totals.subtotal }]),
         ...used('vendor-deposit-dpp', text.totalDppLabel, totals.totalDpp),
         ...used('vendor-deposit-ppn', text.ppnLabel, totals.totalPpn),
-        { id: 'vendor-deposit-total', label: text.totalLabel, amount: totals.total },
+        {
+          id: 'vendor-deposit-total',
+          label: provisional ? messages.documentForm.provisionalTotalLabel : text.totalLabel,
+          amount: totals.total,
+        },
         ...used(
           'vendor-deposit-pph23',
           text.totalPph23Label,
@@ -215,11 +238,23 @@ function DepositTotal({ form, options, saved, currency }: PartProps) {
         ),
       ]}
       id="vendor-deposit-net-payable"
-      label={text.netPayableLabel}
+      label={provisional ? text.provisionalNetPayableLabel : text.netPayableLabel}
       amount={totals.netPayable}
       minorUnit={currency.minor_unit}
     />
   );
+}
+
+function useDepositStanding({ form }: PartProps) {
+  const [billNumber, description, amount] = useWatch({
+    control: form.control,
+    name: ['vendor_bill_number', 'description', 'amount'],
+  });
+  const lacking = [
+    ...(billNumber.trim() === '' ? [text.billNumberMissing] : []),
+    ...(lacksValue(description, amount) ? [messages.documentForm.incompleteLabel] : []),
+  ].join('; ');
+  return lacking === '' ? undefined : { blocks: true, lacking };
 }
 
 const vendorDepositForm: DocumentFormDeclaration<
@@ -241,6 +276,7 @@ const vendorDepositForm: DocumentFormDeclaration<
   toInput: vendorDepositInput,
   held: (deposit) => [deposit.vendor, deposit.tax_code],
   focusFirstEmpty: ['vendor_id', 'vendor_bill_number', 'bill_date', 'description', 'amount'],
+  useStanding: useDepositStanding,
   Header: DepositHeader,
   framed: { Aside: DepositAside, Total: DepositTotal },
 };

@@ -78,8 +78,8 @@ export const worstBill: Schemas['APBill'] = {
   vendor_bill_number: unbroken.slice(0, 50),
   lines,
   deductions: [
-    { line_no: 1, description: unbroken, account: longAccount, amount: huge },
-    { line_no: 2, description: 'Retensi', account: longAccount, amount: huge },
+    { incomplete: false, line_no: 1, description: unbroken, account: longAccount, amount: huge },
+    { incomplete: false, line_no: 2, description: 'Retensi', account: longAccount, amount: huge },
   ],
   total_deductions: huge,
   deposits: [

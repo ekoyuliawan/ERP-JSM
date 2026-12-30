@@ -5529,17 +5529,18 @@ export interface components {
       code: string;
       name: string;
     };
+    /** @description Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak. PPN dan PPh 23 yang diketik tetap tersimpan pada baris yang belum lengkap */
     APBillLineInput: {
-      description: string;
+      description?: string;
       /**
        * Format: uuid
        * @description Akun Detail aktif bertipe Beban, Aset, atau Liabilitas
        */
-      account_id: string;
+      account_id?: string;
       /** @description Lebih dari 0 */
-      quantity: components['schemas']['Decimal4'];
+      quantity?: components['schemas']['Decimal4'];
       /** @description 0 atau lebih */
-      unit_price: components['schemas']['Decimal4'];
+      unit_price?: components['schemas']['Decimal4'];
       /**
        * Format: uuid
        * @description Kosong untuk baris tanpa PPN dan PPh 23
@@ -5556,14 +5557,14 @@ export interface components {
     };
     /** @description Baris pengurang: mengurangi Utang ke Vendor dengan mengkredit satu Akun, misal PPh 4 ayat (2), PPh 21, atau retensi. */
     APBillDeductionInput: {
-      description: string;
+      description?: string;
       /**
        * Format: uuid
        * @description Akun Detail aktif bertipe Aset atau Liabilitas
        */
-      account_id: string;
+      account_id?: string;
       /** @description Lebih dari 0, paling banyak sebanyak desimal mata uang */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       /** Format: uuid */
       cost_center_id?: string;
     };
@@ -5571,7 +5572,7 @@ export interface components {
     APBillInput: {
       /** Format: uuid */
       vendor_id: string;
-      /** @description Nomor tagihan dari Vendor */
+      /** @description Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan */
       vendor_bill_number: string;
       /**
        * Format: date
@@ -5677,7 +5678,7 @@ export interface components {
     VendorDepositInput: {
       /** Format: uuid */
       vendor_id: string;
-      /** @description Nomor tagihan dari Vendor */
+      /** @description Nomor tagihan dari Vendor; boleh kosong pada Draf, wajib untuk diajukan */
       vendor_bill_number: string;
       /**
        * Format: date
@@ -5710,7 +5711,7 @@ export interface components {
       /** @description Keterangan */
       description: string;
       /** @description Nominal uang muka sebelum PPN; lebih dari 0 untuk diajukan */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       /**
        * Format: uuid
        * @description Kosong untuk uang muka tanpa PPN dan PPh 23
@@ -5728,6 +5729,8 @@ export interface components {
       version: number;
     };
     VendorDeposit: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -5747,13 +5750,13 @@ export interface components {
       currency: components['schemas']['Currency'];
       exchange_rate: components['schemas']['Decimal6'];
       /** @description Nominal uang muka sebelum PPN */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       description: string;
       tax_code?: components['schemas']['TaxCodeRef'];
-      dpp_amount: components['schemas']['Decimal4'];
-      ppn_amount: components['schemas']['Decimal4'];
+      dpp_amount?: components['schemas']['Decimal4'];
+      ppn_amount?: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong dari Vendor atas uang muka ini */
-      pph23_amount: components['schemas']['Decimal4'];
+      pph23_amount?: components['schemas']['Decimal4'];
       /** @description PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah */
       ppn_computed: components['schemas']['Decimal4'];
       pph23_computed: components['schemas']['Decimal4'];
@@ -5784,18 +5787,20 @@ export interface components {
       tax_codes: components['schemas']['InvoiceTaxCode'][];
     };
     APBillLine: {
+      /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
+      incomplete: boolean;
       line_no: number;
       description: string;
-      account: components['schemas']['AccountRef'];
-      quantity: components['schemas']['Decimal4'];
-      unit_price: components['schemas']['Decimal4'];
+      account?: components['schemas']['AccountRef'];
+      quantity?: components['schemas']['Decimal4'];
+      unit_price?: components['schemas']['Decimal4'];
       /** @description Kuantitas × harga satuan, dibulatkan half-up ke minor unit mata uang */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       tax_code?: components['schemas']['TaxCodeRef'];
-      dpp_amount: components['schemas']['Decimal4'];
-      ppn_amount: components['schemas']['Decimal4'];
+      dpp_amount?: components['schemas']['Decimal4'];
+      ppn_amount?: components['schemas']['Decimal4'];
       /** @description PPh 23 yang dipotong dari Vendor atas baris ini */
-      pph23_amount: components['schemas']['Decimal4'];
+      pph23_amount?: components['schemas']['Decimal4'];
       /** @description PPN hasil hitungan dari Kode Pajak; berbeda dari ppn_amount bila diubah */
       ppn_computed: components['schemas']['Decimal4'];
       pph23_computed: components['schemas']['Decimal4'];
@@ -5806,10 +5811,12 @@ export interface components {
       cost_center?: components['schemas']['CostCenterRef'];
     };
     APBillDeduction: {
+      /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
+      incomplete: boolean;
       line_no: number;
       description: string;
-      account: components['schemas']['AccountRef'];
-      amount: components['schemas']['Decimal4'];
+      account?: components['schemas']['AccountRef'];
+      amount?: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];
     };
     VendorRef: {
@@ -5864,6 +5871,8 @@ export interface components {
       cost_centers: components['schemas']['CostCenterRef'][];
     };
     APBillSummary: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -6139,6 +6148,8 @@ export interface components {
       payments: components['schemas']['APBillPayment'][];
     };
     APBill: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -7184,7 +7195,7 @@ export interface components {
       /** @description Nomor baris Faktur Penjualan yang dibatalkan; sebuah baris faktur hanya boleh sekali per Nota Kredit */
       invoice_line_no: number;
       /** @description Nilai dibatalkan: lebih dari 0 dan tidak melebihi nilai baris faktur dikurangi Σ Nilai dibatalkan Nota Kredit POSTED lain atas baris itu */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
     };
     /** @description Header dan seluruh baris Nota Kredit. Error per baris memakai field `lines.<indeks>.<field>` dengan indeks mulai 0, misal `lines.1.amount`. */
     CreditNoteInput: {
@@ -7198,7 +7209,7 @@ export interface components {
        * @description Tanggal Nota Kredit, tidak lebih awal dari tanggal faktur; tanggal Entri Jurnalnya
        */
       document_date: string;
-      /** @description Alasan pembatalan; wajib */
+      /** @description Alasan pembatalan; boleh kosong pada Draf, wajib untuk diajukan */
       reason: string;
       /** @description Nomor nota pembatalan yang dibuat pembeli; diisi bersama `buyer_note_date` */
       buyer_note_number?: string;
@@ -7230,6 +7241,8 @@ export interface components {
       tax_invoice_number?: string;
     };
     CreditNoteLine: {
+      /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
+      incomplete: boolean;
       line_no: number;
       /** @description Nomor baris Faktur Penjualan yang dibatalkan */
       invoice_line_no: number;
@@ -7240,16 +7253,18 @@ export interface components {
       invoice_line_amount: components['schemas']['Decimal4'];
       tax_code?: components['schemas']['TaxCodeRef'];
       /** @description Nilai dibatalkan */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       /** @description DPP Nilai Lain atas Nilai dibatalkan; 0 tanpa Kode Pajak */
-      dpp_amount: components['schemas']['Decimal4'];
+      dpp_amount?: components['schemas']['Decimal4'];
       /** @description PPN atas Nilai dibatalkan; 0 tanpa Kode Pajak */
-      ppn_amount: components['schemas']['Decimal4'];
+      ppn_amount?: components['schemas']['Decimal4'];
       /** @description Akun Pendapatan baris faktur */
       revenue_account: components['schemas']['AccountRef'];
       cost_center?: components['schemas']['CostCenterRef'];
     };
     CreditNote: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -7287,6 +7302,8 @@ export interface components {
       trail: components['schemas']['DocumentTrail'];
     };
     CreditNoteSummary: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -7398,17 +7415,17 @@ export interface components {
       allow_overdraft: boolean;
       is_active: boolean;
     };
-    /** @description Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya. */
+    /** @description Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang dikirim; keduanya hanya berbeda sisi bawaannya. Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak */
     CashMovementLineInput: {
       /**
        * Format: uuid
        * @description Akun Detail yang dibebani atau diisi; bukan Akun kontrol dan bukan Akun milik Rekening Kas/Bank mana pun
        */
-      account_id: string;
+      account_id?: string;
       /** @description Sisi baris. Bawaan Kas Keluar DEBIT (pengeluaran) dan bawaan Kas Masuk CREDIT (penerimaan); sisi sebaliknya untuk pengurang seperti potongan yang dikembalikan atau pajak jasa giro yang dipotong bank */
       side: components['schemas']['JournalSide'];
       /** @description Nominal baris; lebih dari 0 */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       /** @description Keterangan baris */
       description?: string;
       /**
@@ -7442,13 +7459,15 @@ export interface components {
     };
     /** @description Bentuk bersama satu baris Kas Keluar atau Kas Masuk yang tersimpan. */
     CashMovementLine: {
+      /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
+      incomplete: boolean;
       line_no: number;
-      account: components['schemas']['AccountRef'];
+      account?: components['schemas']['AccountRef'];
       /** @description Tipe Akun baris ini */
-      account_type: components['schemas']['AccountType'];
+      account_type?: components['schemas']['AccountType'];
       description?: string;
       side: components['schemas']['JournalSide'];
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];
     };
     /** @description Bentuk bersama pilihan isian Kas Keluar atau Kas Masuk. */
@@ -7467,6 +7486,8 @@ export interface components {
       cash_accounts: components['schemas']['CashMovementCashAccount'][];
     };
     CashDisbursementSummary: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -7490,6 +7511,8 @@ export interface components {
       total: number;
     };
     CashDisbursement: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -7536,6 +7559,8 @@ export interface components {
       version: number;
     };
     CashReceiptSummary: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -7752,6 +7777,8 @@ export interface components {
       total: number;
     };
     CashReceipt: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       /** @description Kode sementara DRAFT-xxxx, diberikan saat dibuat */
@@ -8172,12 +8199,13 @@ export interface components {
       code: string;
       name: string;
     };
+    /** @description Pada Draf setiap isian boleh kosong; baris yang belum lengkap tidak dihitung ke total dan menahan Ajukan. Baris yang seluruhnya kosong tidak disimpan. Isian yang salah tetap ditolak */
     ManualJournalLineInput: {
       /** Format: uuid */
-      account_id: string;
+      account_id?: string;
       side: components['schemas']['JournalSide'];
       /** @description Nominal dalam mata uang jurnal; lebih dari 0, desimal tidak melebihi minor unit-nya */
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       /** Format: uuid */
       cost_center_id?: string;
       memo?: string;
@@ -8197,15 +8225,19 @@ export interface components {
       version: number;
     };
     ManualJournalLine: {
-      account: components['schemas']['AccountRef'];
+      /** @description Baris Draf yang belum lengkap; tidak dihitung ke total */
+      incomplete: boolean;
+      account?: components['schemas']['AccountRef'];
       /** @description Tipe Akun baris ini */
-      account_type: components['schemas']['AccountType'];
+      account_type?: components['schemas']['AccountType'];
       side: components['schemas']['JournalSide'];
-      amount: components['schemas']['Decimal4'];
+      amount?: components['schemas']['Decimal4'];
       cost_center?: components['schemas']['CostCenterRef'];
       memo?: string;
     };
     ManualJournalSummary: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** @description Draf yang dikembalikan ke Draf dan belum diajukan lagi */
       returned: boolean;
       /** Format: uuid */
@@ -8224,6 +8256,8 @@ export interface components {
       total_credit: components['schemas']['Decimal4'];
     };
     ManualJournal: {
+      /** @description Draf belum lengkap: tidak bisa diajukan apa adanya, dan angkanya hanya dari baris yang lengkap */
+      provisional: boolean;
       /** Format: uuid */
       id: string;
       draft_code: string;

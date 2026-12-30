@@ -289,10 +289,10 @@ WHERE d.id = $7
 
 type InsertCashMovementLineParams struct {
 	LineNo         int32
-	AccountID      uuid.UUID
+	AccountID      *uuid.UUID
 	Description    *string
 	Side           string
-	Amount         decimal.Decimal
+	Amount         decimal.NullDecimal
 	CostCenterID   *uuid.UUID
 	CashMovementID uuid.UUID
 }
@@ -314,22 +314,22 @@ func (q *Queries) InsertCashMovementLine(ctx context.Context, arg InsertCashMove
 }
 
 const listCashMovementLines = `-- name: ListCashMovementLines :many
-SELECT l.account_id, a.code AS account_code, a.name AS account_name, a.account_type, l.description, l.side,
-       l.amount, l.cost_center_id
+SELECT l.account_id, COALESCE(a.code, '')::text AS account_code, COALESCE(a.name, '')::text AS account_name,
+       COALESCE(a.account_type, '')::text AS account_type, l.description, l.side, l.amount, l.cost_center_id
 FROM fin_cash_movement_lines l
-JOIN fin_accounts a ON a.id = l.account_id
+LEFT JOIN fin_accounts a ON a.id = l.account_id
 WHERE l.cash_movement_id = $1
 ORDER BY l.line_no
 `
 
 type ListCashMovementLinesRow struct {
-	AccountID    uuid.UUID
+	AccountID    *uuid.UUID
 	AccountCode  string
 	AccountName  string
 	AccountType  string
 	Description  *string
 	Side         string
-	Amount       decimal.Decimal
+	Amount       decimal.NullDecimal
 	CostCenterID *uuid.UUID
 }
 
@@ -366,7 +366,7 @@ const listCashMovements = `-- name: ListCashMovements :many
 SELECT d.id, d.draft_code, d.number, d.status, d.cash_account_id, c.code AS cash_account_code,
        c.name AS cash_account_name, c.kind AS cash_account_kind, c.account_id, a.code AS account_code,
        a.name AS account_name, c.allow_overdraft, c.is_active, d.document_date, d.counterparty, d.reference,
-       d.currency_code, d.net_total,
+       d.currency_code, d.net_total, d.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM fin_cash_movements back
                WHERE back.id = d.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned
@@ -436,6 +436,7 @@ type ListCashMovementsRow struct {
 	Reference       *string
 	CurrencyCode    string
 	NetTotal        decimal.Decimal
+	Provisional     bool
 	Returned        bool
 }
 
@@ -482,6 +483,7 @@ func (q *Queries) ListCashMovements(ctx context.Context, arg ListCashMovementsPa
 			&i.Reference,
 			&i.CurrencyCode,
 			&i.NetTotal,
+			&i.Provisional,
 			&i.Returned,
 		); err != nil {
 			return nil, err

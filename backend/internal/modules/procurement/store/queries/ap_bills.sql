@@ -30,13 +30,13 @@ RETURNING id;
 INSERT INTO prc_ap_bill_lines (ap_bill_id, line_no, description, account_id, quantity, unit_price, amount, tax_code_id,
                                dpp_amount, ppn_amount, pph23_amount, cost_center_id,
                                ppn_overridden, pph23_overridden, ppn_creditable)
-VALUES (@ap_bill_id, @line_no, @description, @account_id, sqlc.arg(quantity)::numeric, sqlc.arg(unit_price)::numeric,
-        sqlc.arg(amount)::numeric, sqlc.narg(tax_code_id), sqlc.arg(dpp_amount)::numeric, sqlc.arg(ppn_amount)::numeric,
-        sqlc.arg(pph23_amount)::numeric, sqlc.narg(cost_center_id), @ppn_overridden, @pph23_overridden, @ppn_creditable);
+VALUES (@ap_bill_id, @line_no, sqlc.narg(description), @account_id, sqlc.narg(quantity)::numeric, sqlc.narg(unit_price)::numeric,
+        sqlc.narg(amount)::numeric, sqlc.narg(tax_code_id), sqlc.narg(dpp_amount)::numeric, sqlc.narg(ppn_amount)::numeric,
+        sqlc.narg(pph23_amount)::numeric, sqlc.narg(cost_center_id), @ppn_overridden, @pph23_overridden, @ppn_creditable);
 
 -- name: InsertAPBillDeduction :exec
 INSERT INTO prc_ap_bill_deductions (ap_bill_id, line_no, description, account_id, amount, cost_center_id)
-VALUES (@ap_bill_id, @line_no, @description, @account_id, sqlc.arg(amount)::numeric, sqlc.narg(cost_center_id));
+VALUES (@ap_bill_id, @line_no, sqlc.narg(description), sqlc.narg(account_id), sqlc.narg(amount)::numeric, sqlc.narg(cost_center_id));
 
 -- name: GetAPBill :one
 -- The Vendor as it is now; a bill no longer DRAFT reads the frozen columns instead.
@@ -153,6 +153,7 @@ WHERE id = @id AND kind = @kind AND version = @version AND status = 'DRAFT';
 SELECT b.id, b.draft_code, b.number, b.status, b.vendor_id, b.vendor_code, b.vendor_name,
        b.vendor_bill_number, b.bill_date, b.posting_date, b.due_date, b.currency_code, b.total,
        b.tax_invoice_number, b.awaiting_tax_invoice, b.outstanding, b.settled,
+       b.provisional,
        -- A Draf sent back and not submitted since (the list marks it).
        EXISTS (SELECT 1 FROM prc_ap_bills back
                WHERE back.id = b.id AND back.status = 'DRAFT' AND back.returned_at IS NOT NULL)::boolean AS returned

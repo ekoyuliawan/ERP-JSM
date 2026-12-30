@@ -48,7 +48,8 @@ export interface BillHeaderValues {
 /** The header rules the server also checks, field by field; refineBillHeader has the rest. */
 export const billHeaderShape = {
   vendor_id: z.string().min(1, { error: text.vendorRequired }),
-  vendor_bill_number: documentText('short', text.billNumberRequired),
+  // A Draf may be saved without the number; Ajukan asks for it.
+  vendor_bill_number: documentText('short'),
   bill_date: requiredDate(text.billDateRequired),
   posting_date: requiredDate(text.postingDateRequired),
   due_date: requiredDate(text.dueDateRequired),
@@ -194,10 +195,12 @@ export function lineValue({ quantity, unit_price }: Pick<TaxedLine, 'quantity' |
 
 /**
  * What the User typed for a tax, while the line is still worth what it was typed against; null
- * otherwise, and the computation holds.
+ * otherwise, and the computation holds. A line whose value is not known yet, on a Draf saved
+ * incomplete, keeps what it holds.
  */
 export function heldTax(line: TaxedLine, field: TaxField): string | null {
-  return line.tax_basis === lineValue(line) ? line[field] : null;
+  const value = lineValue(line);
+  return line.tax_basis === '' || value === '' || line.tax_basis === value ? line[field] : null;
 }
 
 /** The line's taxes as the bill will hold them: the User's where changed, `computed` otherwise. */
